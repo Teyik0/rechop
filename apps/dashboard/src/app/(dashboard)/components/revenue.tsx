@@ -182,7 +182,7 @@ function RevenueChart({ days, previousRevenue }: OrderModel.revenue) {
           role="img"
         >
           {days.map(({ date, revenue, orders }) => (
-            <Tooltip key={new Date(date).toISOString()}>
+            <Tooltip key={formatDate(date)}>
               <TooltipTrigger
                 delay={0}
                 render={<div className="flex h-full flex-1 items-end" />}
@@ -207,7 +207,7 @@ function RevenueChart({ days, previousRevenue }: OrderModel.revenue) {
             <caption>Daily revenue</caption>
             <tbody>
               {days.map(({ date, revenue, orders }) => (
-                <tr key={new Date(date).toISOString()}>
+                <tr key={formatDate(date)}>
                   <th scope="row">{formatDate(date)}</th>
                   <td>{formatPrice(revenue)}</td>
                   <td>
@@ -223,10 +223,7 @@ function RevenueChart({ days, previousRevenue }: OrderModel.revenue) {
           className={`text-muted-foreground col-start-2 mt-1.5 flex text-[11px] whitespace-nowrap ${days.length > 30 ? "gap-px" : "gap-1"}`}
         >
           {days.map(({ date }, i) => (
-            <span
-              className={`flex flex-1 ${align(i)}`}
-              key={new Date(date).toISOString()}
-            >
+            <span className={`flex flex-1 ${align(i)}`} key={formatDate(date)}>
               {label(i)}
             </span>
           ))}
