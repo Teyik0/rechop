@@ -10,6 +10,7 @@ import { Elysia, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
 import { uuidGuard, versionHeaders } from "../shared";
+import { LevelSortForbidden } from "./errors";
 import * as ProductModel from "./model";
 import { productService } from "./service";
 
@@ -56,6 +57,9 @@ export const productsRouter = new Elysia({
       },
     },
     async ({ query, user }) => {
+      if (query.sortBy === "level" && !isAdmin(user)) {
+        return new LevelSortForbidden();
+      }
       const products = await productService.get({
         ...query,
         ...(isAdmin(user) ? {} : { status: "PUBLISHED" }),
