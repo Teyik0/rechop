@@ -2,6 +2,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { ordersRouter } from "@spice-world/server/modules/orders";
+import type {
+  OrderStatus,
+  ShippingStatus,
+} from "@spice-world/server/modules/orders/model";
 import { orderService } from "@spice-world/server/modules/orders/service";
 
 import { imageTable } from "../../drizzle/schema";
@@ -383,18 +387,41 @@ describe.concurrent("orders routes", () => {
     expect(data).toMatchObject({ items: [], total: 0 });
   });
 
-  test("counts the orders of each status matching the search", async () => {
+  test("sums the orders of the search into status counts, revenue and work to do", async () => {
     const userId = await createTestUser(testDb);
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+    const order = (
+      status: OrderStatus,
+      totalAmount: number,
+      days: number,
+      shippingStatus: ShippingStatus = "PENDING",
+    ) =>
+      createTestOrder(testDb, userId, status, {
+        totalAmount,
+        createdAt: daysAgo(days),
+        shippingStatus,
+      });
     await Promise.all([
-      createTestOrder(testDb, userId, "PAID"),
-      createTestOrder(testDb, userId, "PAID"),
-      createTestOrder(testDb, userId, "CANCELLED"),
+      order("PAID", 1000, 1),
+      order("FULFILLED", 3000, 2),
+      order("FULFILLED", 2000, 3, "SHIPPED"),
+      order("PAID", 4000, 45),
+      order("PAID", 500, 70),
+      order("REFUNDED", 9999, 1),
+      order("CANCELLED", 9999, 1),
+      order("PENDING", 9999, 1),
     ]);
     const { data } = await admin.orders.facets.get({ query: { q: userId } });
-    expect(data?.toSorted((a, b) => a.status.localeCompare(b.status))).toEqual([
-      { status: "CANCELLED", count: 1 },
-      { status: "PAID", count: 2 },
-    ]);
+    expect(data).toMatchObject({
+      status: { PENDING: 1, PAID: 3, FULFILLED: 2, CANCELLED: 1, REFUNDED: 1 },
+      revenue: 6000,
+      previousRevenue: 4000,
+      paidOrders: 3,
+      toFulfil: 3,
+      toShip: 1,
+      inTransit: 1,
+    });
+    expect(data?.oldestToFulfil?.getTime()).toBeLessThan(daysAgo(69).getTime());
   });
 
   test("keeps the facets and the shipping to admins", async () => {

@@ -24,10 +24,12 @@ import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { SearchIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { LoadMore } from "../../../components/load-more";
 import { Page } from "../../../components/page";
+import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import {
   formatAgo,
@@ -71,28 +73,65 @@ export const route = defineRoute("/(dashboard)/orders/")
     return { facets: facets.data };
   })
   .head(() => ({ meta: [{ title: "Orders — Spice World" }] }))
-  .page(({ facets, query }) => {
-    const counts = new Map(facets.map(({ status, count }) => [status, count]));
-    const all = facets.reduce((sum, { count }) => sum + count, 0);
-    return (
-      <Page title="Orders">
-        <header className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Orders</h1>
-          <p className="text-muted-foreground text-sm tabular-nums">
-            {formatCount(all)} orders{query.q ? ` matching “${query.q}”` : ""}
-          </p>
-        </header>
-        <OrdersToolbar
-          counts={[
-            ["ALL", all],
-            ...STATUSES.map((s) => [s, counts.get(s) ?? 0] as const),
-          ]}
-          query={query}
-        />
-        <OrdersTable query={query} />
-      </Page>
-    );
-  });
+  .page(({ facets, query }) => (
+    <Page title="Orders">
+      <Stats items={statsOf(facets)} />
+      <OrdersToolbar
+        counts={[
+          ["ALL", Object.values(facets.status).reduce((a, b) => a + b, 0)],
+          ...STATUSES.map((s) => [s, facets.status[s]] as const),
+        ]}
+        query={query}
+      />
+      <OrdersTable query={query} />
+    </Page>
+  ));
+
+const STUCK_AFTER = 2 * 86_400_000;
+
+function statsOf(
+  facets: OrderModel.facets,
+): ComponentProps<typeof Stats>["items"] {
+  const change = facets.previousRevenue
+    ? Math.round(
+        ((facets.revenue - facets.previousRevenue) / facets.previousRevenue) *
+          100,
+      )
+    : null;
+  const oldest = facets.oldestToFulfil;
+  return [
+    {
+      label: "Revenue · 30 Days",
+      value: formatPrice(facets.revenue),
+      hint:
+        change === null
+          ? undefined
+          : `${change >= 0 ? "+" : "−"}${Math.abs(change)} %`,
+      tone: change !== null && change < 0 ? "destructive" : "success",
+    },
+    {
+      label: "Average Order · 30 Days",
+      value: facets.paidOrders
+        ? formatPrice(Math.round(facets.revenue / facets.paidOrders))
+        : "—",
+      hint: `${formatCount(facets.paidOrders)} paid`,
+    },
+    {
+      label: "To Fulfil",
+      value: formatCount(facets.toFulfil),
+      hint: oldest ? `oldest ${formatAgo(oldest)}` : undefined,
+      tone:
+        oldest && Date.now() - new Date(oldest).getTime() > STUCK_AFTER
+          ? "warning"
+          : undefined,
+    },
+    {
+      label: "To Ship",
+      value: formatCount(facets.toShip),
+      hint: `${formatCount(facets.inTransit)} in transit`,
+    },
+  ];
+}
 
 function useUpdateQuery(query: OrdersQuery) {
   const navigate = useNavigate();
