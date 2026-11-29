@@ -4,17 +4,9 @@ import { Badge } from "@spice-world/ui/components/badge";
 import { Button } from "@spice-world/ui/components/button";
 import { Checkbox } from "@spice-world/ui/components/checkbox";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  MENU_CONTENT,
   MENU_ITEM,
-  MENU_LABEL,
 } from "@spice-world/ui/components/dropdown-menu";
 import {
   Empty,
@@ -34,16 +26,15 @@ import {
 } from "@spice-world/ui/components/table";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link } from "@teyik0/furin/link";
-import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  ChevronDownIcon,
-  PencilIcon,
-} from "lucide-react";
-import type { ReactNode } from "react";
+import { PencilIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { FilterGroup, MenuCount } from "../../../../components/filters";
+import type { SortOption } from "../../../../components/filters";
+import {
+  ColumnHeader,
+  FilterGroup,
+  MenuCount,
+} from "../../../../components/filters";
 import { api } from "../../../../lib/api";
 import {
   formatAgo,
@@ -111,107 +102,23 @@ function Stock({
   );
 }
 
-type SortOption = readonly [
-  NonNullable<ProductsQuery["sortBy"]>,
-  "asc" | "desc",
-  string,
-];
-const NAME_SORTS: SortOption[] = [
+type ProductSort = SortOption<NonNullable<ProductsQuery["sortBy"]>>;
+const NAME_SORTS: ProductSort[] = [
   ["name", "asc", "A → Z"],
   ["name", "desc", "Z → A"],
 ];
-const PRICE_SORTS: SortOption[] = [
+const PRICE_SORTS: ProductSort[] = [
   ["priceMin", "asc", "Lowest First"],
   ["priceMax", "desc", "Highest First"],
 ];
-const UPDATED_SORTS: SortOption[] = [
+const UPDATED_SORTS: ProductSort[] = [
   ["updatedAt", "desc", "Newest First"],
   ["updatedAt", "asc", "Oldest First"],
 ];
-const STOCK_SORTS: SortOption[] = [
+const STOCK_SORTS: ProductSort[] = [
   ["stock", "asc", "Out First"],
   ["stock", "desc", "In Stock First"],
 ];
-
-function ColumnHeader({
-  align = "start",
-  children,
-  filtered = false,
-  sorts = [],
-  title,
-}: {
-  align?: "start" | "end";
-  children?: ReactNode;
-  filtered?: boolean;
-  sorts?: SortOption[];
-  title: string;
-}) {
-  const [query, update] = useProductsQuery();
-  const sortBy = query.sortBy ?? "name";
-  const sortDir = query.sortDir ?? "asc";
-  const sorted = sorts.some(([by]) => by === sortBy);
-  const SortIcon = sortDir === "asc" ? ArrowUpIcon : ArrowDownIcon;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            className={`group -mx-2.5 h-7 px-2.5 ${filtered || sorted ? "" : "text-muted-foreground"}`}
-            size="sm"
-            variant="ghost"
-          />
-        }
-      >
-        {title}
-        {filtered ? (
-          <span
-            aria-label="Filtered"
-            className="bg-primary size-1.5 rounded-full"
-            role="img"
-          />
-        ) : null}
-        {sorted ? (
-          <SortIcon
-            aria-label={`Sorted ${sortDir === "asc" ? "ascending" : "descending"}`}
-          />
-        ) : (
-          <ChevronDownIcon className="opacity-0 transition-opacity group-hover:opacity-50 group-focus-visible:opacity-50 group-data-popup-open:opacity-50" />
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className={MENU_CONTENT}>
-        {sorts.length > 0 ? (
-          <DropdownMenuGroup>
-            <DropdownMenuLabel className={MENU_LABEL}>Sort</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              onValueChange={(value) => {
-                const pick = sorts.find(
-                  ([by, dir]) => `${by}:${dir}` === value,
-                );
-                if (pick) {
-                  update({ sortBy: pick[0], sortDir: pick[1] });
-                }
-              }}
-              value={`${sortBy}:${sortDir}`}
-            >
-              {sorts.map(([by, dir, text]) => (
-                <DropdownMenuRadioItem
-                  className={MENU_ITEM}
-                  key={text}
-                  value={`${by}:${dir}`}
-                >
-                  {text}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuGroup>
-        ) : null}
-        {sorts.length > 0 && children ? <DropdownMenuSeparator /> : null}
-        {children}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
 
 export function ProductsTable({
   categories,
@@ -224,6 +131,11 @@ export function ProductsTable({
 }) {
   const total = facets.status[query.status ?? "ALL"];
   const [current, update] = useProductsQuery();
+  const sorting = {
+    sortBy: current.sortBy ?? "name",
+    sortDir: current.sortDir ?? "asc",
+    onSort: update,
+  };
   const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
     (index) =>
       api.products.get.live({
@@ -296,7 +208,7 @@ export function ProductsTable({
                 />
               </TableHead>
               <TableHead>
-                <ColumnHeader sorts={NAME_SORTS} title="Product" />
+                <ColumnHeader {...sorting} sorts={NAME_SORTS} title="Product" />
               </TableHead>
               <TableHead>
                 <ColumnHeader filtered={Boolean(current.status)} title="Status">
@@ -333,12 +245,18 @@ export function ProductsTable({
                 </ColumnHeader>
               </TableHead>
               <TableHead className="text-right">
-                <ColumnHeader align="end" sorts={PRICE_SORTS} title="Price" />
+                <ColumnHeader
+                  align="end"
+                  {...sorting}
+                  sorts={PRICE_SORTS}
+                  title="Price"
+                />
               </TableHead>
               <TableHead className="text-right">
                 <ColumnHeader
                   align="end"
                   filtered={Boolean(current.stock)}
+                  {...sorting}
                   sorts={STOCK_SORTS}
                   title="Stock"
                 >
@@ -370,7 +288,11 @@ export function ProductsTable({
                 </ColumnHeader>
               </TableHead>
               <TableHead className="hidden lg:table-cell">
-                <ColumnHeader sorts={UPDATED_SORTS} title="Updated" />
+                <ColumnHeader
+                  {...sorting}
+                  sorts={UPDATED_SORTS}
+                  title="Updated"
+                />
               </TableHead>
               <TableHead className="w-12 pr-3">
                 <span className="sr-only">Actions</span>

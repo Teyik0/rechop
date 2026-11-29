@@ -36,8 +36,10 @@ import { t } from "elysia";
 import { CalendarIcon, ListFilterIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 
+import type { QueryState, SortOption } from "../../../components/filters";
 import {
   ActiveFilters,
+  ColumnHeader,
   FilterGroup,
   MenuCount,
   SearchInput,
@@ -89,6 +91,16 @@ const SORTS = { createdAt: "Date", totalAmount: "Total" } satisfies Record<
   string
 >;
 
+type OrderSort = SortOption<NonNullable<OrdersQuery["sortBy"]>>;
+const DATE_SORTS: OrderSort[] = [
+  ["createdAt", "desc", "Newest First"],
+  ["createdAt", "asc", "Oldest First"],
+];
+const TOTAL_SORTS: OrderSort[] = [
+  ["totalAmount", "desc", "Highest First"],
+  ["totalAmount", "asc", "Lowest First"],
+];
+
 const ordersQuery = t.Omit(OrderModel.getQuery, ["page", "limit"], {
   additionalProperties: false,
 });
@@ -124,8 +136,7 @@ export const route = defineRoute("/(dashboard)/orders/")
   .page(({ facets, query }) => (
     <Page title="Orders">
       <Stats items={statsOf(facets)} />
-      <OrdersToolbar facets={facets} query={query} />
-      <OrdersTable query={query} />
+      <Orders facets={facets} query={query} />
     </Page>
   ));
 
@@ -160,7 +171,29 @@ function statsOf(
   ];
 }
 
-function OrdersToolbar({
+const countAll = (facets: OrderModel.facets) =>
+  Object.values(facets.status).reduce((a, b) => a + b, 0);
+
+const toggleShipping = (
+  shipping: OrdersQuery["shipping"],
+  value: OrderModel.ShippingStatus,
+  checked: boolean,
+) => {
+  const next = new Set(shipping);
+  if (checked) {
+    next.add(value);
+  } else {
+    next.delete(value);
+  }
+  return next.size ? [...next] : undefined;
+};
+
+interface OrdersState {
+  facets: OrderModel.facets;
+  state: QueryState<OrdersQuery>;
+}
+
+function Orders({
   facets,
   query,
 }: {
@@ -168,24 +201,102 @@ function OrdersToolbar({
   query: OrdersQuery;
 }) {
   const navigate = useNavigate();
-  const [current, update] = useQueryState(query, (search) =>
+  const state = useQueryState(query, (search) =>
     navigate({ to: "/orders", search, replace: true }),
   );
-  const all = Object.values(facets.status).reduce((a, b) => a + b, 0);
-  const picked = new Set(current.shipping);
+  return (
+    <>
+      <OrdersToolbar facets={facets} state={state} />
+      <OrdersTable facets={facets} query={query} state={state} />
+    </>
+  );
+}
+
+function StatusFilter({ facets, state: [current, update] }: OrdersState) {
+  return (
+    <FilterGroup>
+      <DropdownMenuRadioGroup
+        onValueChange={(value) =>
+          update({ status: STATUSES.find((s) => s === value) })
+        }
+        value={current.status ?? "ALL"}
+      >
+        {(["ALL", ...STATUSES] as const).map((status) => (
+          <DropdownMenuRadioItem
+            className={MENU_ITEM}
+            key={status}
+            value={status}
+          >
+            {label(status)}
+            <MenuCount
+              value={
+                status === "ALL" ? countAll(facets) : facets.status[status]
+              }
+            />
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </FilterGroup>
+  );
+}
+
+function ShippingFilter({ facets, state: [current, update] }: OrdersState) {
+  return (
+    <FilterGroup>
+      {SHIPPING_STATUSES.map((shipping) => (
+        <DropdownMenuCheckboxItem
+          checked={current.shipping?.includes(shipping) ?? false}
+          className={MENU_ITEM}
+          key={shipping}
+          onCheckedChange={(checked) =>
+            update({
+              shipping: toggleShipping(current.shipping, shipping, checked),
+            })
+          }
+        >
+          {SHIPPING[shipping]}
+          <MenuCount value={facets.shipping[shipping]} />
+        </DropdownMenuCheckboxItem>
+      ))}
+    </FilterGroup>
+  );
+}
+
+function PeriodFilter({
+  state: [current, update],
+}: Pick<OrdersState, "state">) {
+  return (
+    <FilterGroup>
+      <DropdownMenuRadioGroup
+        onValueChange={(value) =>
+          update({ period: PERIOD_KEYS.find((p) => p === value) })
+        }
+        value={current.period ?? "any"}
+      >
+        <DropdownMenuRadioItem className={MENU_ITEM} value="any">
+          Any Time
+        </DropdownMenuRadioItem>
+        {PERIOD_KEYS.map((period) => (
+          <DropdownMenuRadioItem
+            className={MENU_ITEM}
+            key={period}
+            value={period}
+          >
+            {PERIODS[period]}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </FilterGroup>
+  );
+}
+
+function OrdersToolbar({ facets, state }: OrdersState) {
+  const [current, update] = state;
+  const all = countAll(facets);
   const toShip =
     current.status === "FULFILLED" &&
     current.shipping?.length === 1 &&
     current.shipping[0] === "PENDING";
-  const pick = (shipping: OrderModel.ShippingStatus, checked: boolean) => {
-    const next = new Set(picked);
-    if (checked) {
-      next.add(shipping);
-    } else {
-      next.delete(shipping);
-    }
-    update({ shipping: next.size ? [...next] : undefined });
-  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -234,19 +345,7 @@ function OrdersToolbar({
             ) : null}
           </DropdownMenuTrigger>
           <DropdownMenuContent className={MENU_CONTENT}>
-            <FilterGroup>
-              {SHIPPING_STATUSES.map((shipping) => (
-                <DropdownMenuCheckboxItem
-                  checked={picked.has(shipping)}
-                  className={MENU_ITEM}
-                  key={shipping}
-                  onCheckedChange={(checked) => pick(shipping, checked)}
-                >
-                  {SHIPPING[shipping]}
-                  <MenuCount value={facets.shipping[shipping]} />
-                </DropdownMenuCheckboxItem>
-              ))}
-            </FilterGroup>
+            <ShippingFilter facets={facets} state={state} />
           </DropdownMenuContent>
         </DropdownMenu>
         <DropdownMenu>
@@ -255,27 +354,7 @@ function OrdersToolbar({
             {current.period ? PERIODS[current.period] : "Any Time"}
           </DropdownMenuTrigger>
           <DropdownMenuContent className={MENU_CONTENT}>
-            <FilterGroup>
-              <DropdownMenuRadioGroup
-                onValueChange={(value) =>
-                  update({ period: PERIOD_KEYS.find((p) => p === value) })
-                }
-                value={current.period ?? "any"}
-              >
-                <DropdownMenuRadioItem className={MENU_ITEM} value="any">
-                  Any Time
-                </DropdownMenuRadioItem>
-                {PERIOD_KEYS.map((period) => (
-                  <DropdownMenuRadioItem
-                    className={MENU_ITEM}
-                    key={period}
-                    value={period}
-                  >
-                    {PERIODS[period]}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </FilterGroup>
+            <PeriodFilter state={state} />
           </DropdownMenuContent>
         </DropdownMenu>
         <SortMenu
@@ -299,7 +378,10 @@ function OrdersToolbar({
           ...(current.shipping ?? []).map((shipping) => ({
             key: shipping,
             text: `Shipping: ${SHIPPING[shipping]}`,
-            onRemove: () => pick(shipping, false),
+            onRemove: () =>
+              update({
+                shipping: toggleShipping(current.shipping, shipping, false),
+              }),
           })),
           ...(current.period
             ? [
@@ -342,7 +424,17 @@ function OrdersToolbar({
   );
 }
 
-function OrdersTable({ query }: { query: OrdersQuery }) {
+function OrdersTable({
+  facets,
+  query,
+  state,
+}: OrdersState & { query: OrdersQuery }) {
+  const [current, update] = state;
+  const sorting = {
+    sortBy: current.sortBy ?? "createdAt",
+    sortDir: current.sortDir ?? "desc",
+    onSort: update,
+  };
   const { isNavigating } = useRouter();
   const infinite = useInfiniteQuery(
     (index) =>
@@ -384,12 +476,39 @@ function OrdersTable({ query }: { query: OrdersQuery }) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-4">Order</TableHead>
+              <TableHead className="pl-4">
+                <ColumnHeader
+                  {...sorting}
+                  filtered={Boolean(current.period)}
+                  sorts={DATE_SORTS}
+                  title="Order"
+                >
+                  <PeriodFilter state={state} />
+                </ColumnHeader>
+              </TableHead>
               <TableHead>Customer</TableHead>
               <TableHead className="hidden md:table-cell">Items</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="hidden sm:table-cell">Shipping</TableHead>
-              <TableHead className="pr-4 text-right">Total</TableHead>
+              <TableHead>
+                <ColumnHeader filtered={Boolean(current.status)} title="Status">
+                  <StatusFilter facets={facets} state={state} />
+                </ColumnHeader>
+              </TableHead>
+              <TableHead className="hidden sm:table-cell">
+                <ColumnHeader
+                  filtered={Boolean(current.shipping)}
+                  title="Shipping"
+                >
+                  <ShippingFilter facets={facets} state={state} />
+                </ColumnHeader>
+              </TableHead>
+              <TableHead className="pr-4 text-right">
+                <ColumnHeader
+                  align="end"
+                  {...sorting}
+                  sorts={TOTAL_SORTS}
+                  title="Total"
+                />
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
