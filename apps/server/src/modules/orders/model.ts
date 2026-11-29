@@ -96,6 +96,38 @@ export const facets = t.Object(
 );
 export type facets = UnwrapSchema<typeof facets>;
 
+export const SHOP_TIME_ZONE = "Europe/Paris";
+
+export const revenueQuery = t.Object(
+  { period: t.Union([t.Literal("7d"), t.Literal("30d"), t.Literal("90d")]) },
+  { additionalProperties: false },
+);
+export type revenueQuery = UnwrapSchema<typeof revenueQuery>;
+
+export const REVENUE_DAYS: Record<revenueQuery["period"], number> = {
+  "7d": 7,
+  "30d": 30,
+  "90d": 90,
+};
+
+export const revenue = t.Object(
+  {
+    days: t.Array(
+      t.Object(
+        {
+          date: t.Date(),
+          revenue: t.Integer(),
+          orders: t.Integer(),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    previousRevenue: t.Integer(),
+  },
+  { additionalProperties: false },
+);
+export type revenue = UnwrapSchema<typeof revenue>;
+
 export const updateStatusBody = t.Object(
   { status: OrderStatus },
   { additionalProperties: false },

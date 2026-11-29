@@ -6,8 +6,10 @@ import {
   asc,
   EmptyFilter,
   eq,
+  gte,
   ilike,
   inArray,
+  lt,
   or,
   sql,
 } from "drizzle-orm";
@@ -57,6 +59,13 @@ const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const now = sql`CURRENT_TIMESTAMP`;
+
+const zone = OrderModel.SHOP_TIME_ZONE;
+const shopToday = sql`(now() at time zone ${zone})::date`;
+const shopDay = (daysAgo: number) => sql`(${shopToday} - ${daysAgo}::int)`;
+const sinceShopDay = (daysAgo: number) =>
+  sql`${shopDay(daysAgo)}::timestamp at time zone ${zone}`;
+const paidStatus = inArray(orderTable.status, ["PAID", "FULFILLED"]);
 
 async function find(
   where: { id: string; stripeSessionId?: string; userId?: string },
@@ -239,9 +248,12 @@ export const orderService = {
       sql<number>`(count(*) filter (where ${where}))::int`;
     const summed = (where: SQL | undefined) =>
       sql<number>`coalesce(sum(${totalAmount}) filter (where ${where}), 0)::int`;
-    const paid = inArray(orderTable.status, ["PAID", "FULFILLED"]);
-    const recent = sql`${createdAt} > now() - interval '30 days'`;
-    const previous = sql`${createdAt} > now() - interval '60 days' and ${createdAt} <= now() - interval '30 days'`;
+    const days = OrderModel.REVENUE_DAYS["30d"];
+    const recent = gte(createdAt, sinceShopDay(days - 1));
+    const previous = and(
+      gte(createdAt, sinceShopDay(2 * days - 1)),
+      lt(createdAt, sinceShopDay(days - 1)),
+    );
     const [row] = await db
       .select({
         PENDING: counted(is("PENDING")),
@@ -249,9 +261,9 @@ export const orderService = {
         FULFILLED: counted(is("FULFILLED")),
         CANCELLED: counted(is("CANCELLED")),
         REFUNDED: counted(is("REFUNDED")),
-        revenue: summed(and(paid, recent)),
-        previousRevenue: summed(and(paid, previous)),
-        paidOrders: counted(and(paid, recent)),
+        revenue: summed(and(paidStatus, recent)),
+        previousRevenue: summed(and(paidStatus, previous)),
+        paidOrders: counted(and(paidStatus, recent)),
         toFulfil: counted(is("PAID")),
         oldestToFulfil:
           sql<Date | null>`min(${createdAt}) filter (where ${is("PAID")})`.mapWith(
@@ -267,6 +279,36 @@ export const orderService = {
     return {
       status: { PENDING, PAID, FULFILLED, CANCELLED, REFUNDED },
       ...stats,
+    };
+  },
+
+  async revenue({ period }: OrderModel.revenueQuery) {
+    const { createdAt, id, totalAmount } = orderTable;
+    const days = OrderModel.REVENUE_DAYS[period];
+    const rows = await db
+      .select({
+        date: sql`day::date::text`.mapWith((day) => new Date(String(day))),
+        revenue: sql<number>`coalesce(sum(${totalAmount}), 0)::int`,
+        orders: sql<number>`count(${id})::int`,
+      })
+      .from(
+        sql`generate_series(${shopDay(2 * days - 1)}::timestamp, ${shopToday}::timestamp, interval '1 day') as day`,
+      )
+      .leftJoin(
+        orderTable,
+        and(
+          paidStatus,
+          gte(createdAt, sinceShopDay(2 * days - 1)),
+          sql`(${createdAt} at time zone ${zone})::date = day::date`,
+        ),
+      )
+      .groupBy(sql`day`)
+      .orderBy(sql`day`);
+    return {
+      days: rows.slice(days),
+      previousRevenue: rows
+        .slice(0, days)
+        .reduce((sum, { revenue }) => sum + revenue, 0),
     };
   },
 
