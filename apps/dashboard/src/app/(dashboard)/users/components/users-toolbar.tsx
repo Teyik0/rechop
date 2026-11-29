@@ -13,11 +13,11 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
-import { useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { ListFilterIcon } from "lucide-react";
 
+import type { QueryState } from "../../../../components/filters";
 import {
   ActiveFilters,
   FilterGroup,
@@ -25,7 +25,6 @@ import {
   SearchInput,
   Shortcut,
   SortMenu,
-  useQueryState,
 } from "../../../../components/filters";
 import { formatCount } from "../../../../lib/format";
 
@@ -55,17 +54,84 @@ const SORTS = {
   name: "Name",
 } satisfies Record<NonNullable<UsersQuery["sortBy"]>, string>;
 
-export function UsersToolbar({
-  facets,
-  query,
-}: {
+export interface UsersState {
   facets: UserModel.facets;
-  query: UsersQuery;
-}) {
-  const navigate = useNavigate();
-  const [current, update] = useQueryState(query, (search) =>
-    navigate({ to: "/users", search, replace: true }),
+  state: QueryState<UsersQuery>;
+}
+
+export function RoleFilter({ facets, state: [current, update] }: UsersState) {
+  return (
+    <FilterGroup>
+      <DropdownMenuRadioGroup
+        onValueChange={(value) => {
+          const filter = FILTERS.find(([key]) => key === value)?.[0];
+          update({ filter: filter === "all" ? undefined : filter });
+        }}
+        value={current.filter ?? "all"}
+      >
+        {FILTERS.map(([key, text]) => (
+          <DropdownMenuRadioItem className={MENU_ITEM} key={key} value={key}>
+            {text}
+            <MenuCount value={facets.filter[key]} />
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </FilterGroup>
   );
+}
+
+export function OrdersFilter({ facets, state: [current, update] }: UsersState) {
+  return (
+    <FilterGroup>
+      <DropdownMenuRadioGroup
+        onValueChange={(value) =>
+          update({
+            orders: value === "with" || value === "without" ? value : undefined,
+          })
+        }
+        value={current.orders ?? "any"}
+      >
+        <DropdownMenuRadioItem className={MENU_ITEM} value="any">
+          Any
+        </DropdownMenuRadioItem>
+        {(["with", "without"] as const).map((orders) => (
+          <DropdownMenuRadioItem
+            className={MENU_ITEM}
+            key={orders}
+            value={orders}
+          >
+            {ORDERS[orders]}
+            <MenuCount value={facets.orders[orders]} />
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </FilterGroup>
+  );
+}
+
+export function JoinedFilter({ facets, state: [current, update] }: UsersState) {
+  return (
+    <FilterGroup>
+      <DropdownMenuRadioGroup
+        onValueChange={(value) =>
+          update({ joined: value === "30d" ? value : undefined })
+        }
+        value={current.joined ?? "any"}
+      >
+        <DropdownMenuRadioItem className={MENU_ITEM} value="any">
+          Any Time
+        </DropdownMenuRadioItem>
+        <DropdownMenuRadioItem className={MENU_ITEM} value="30d">
+          Last 30 Days
+          <MenuCount value={facets.joined} />
+        </DropdownMenuRadioItem>
+      </DropdownMenuRadioGroup>
+    </FilterGroup>
+  );
+}
+
+export function UsersToolbar({ facets, state }: UsersState) {
+  const [current, update] = state;
 
   return (
     <div className="flex flex-col gap-3">
@@ -111,33 +177,7 @@ export function UsersToolbar({
             ) : null}
           </DropdownMenuTrigger>
           <DropdownMenuContent className={MENU_CONTENT}>
-            <FilterGroup>
-              <DropdownMenuRadioGroup
-                onValueChange={(value) =>
-                  update({
-                    orders:
-                      value === "with" || value === "without"
-                        ? value
-                        : undefined,
-                  })
-                }
-                value={current.orders ?? "any"}
-              >
-                <DropdownMenuRadioItem className={MENU_ITEM} value="any">
-                  Any
-                </DropdownMenuRadioItem>
-                {(["with", "without"] as const).map((orders) => (
-                  <DropdownMenuRadioItem
-                    className={MENU_ITEM}
-                    key={orders}
-                    value={orders}
-                  >
-                    {ORDERS[orders]}
-                    <MenuCount value={facets.orders[orders]} />
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </FilterGroup>
+            <OrdersFilter facets={facets} state={state} />
           </DropdownMenuContent>
         </DropdownMenu>
         <SortMenu

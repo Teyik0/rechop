@@ -13,7 +13,14 @@ import {
   MENU_LABEL,
 } from "@spice-world/ui/components/dropdown-menu";
 import { Input } from "@spice-world/ui/components/input";
-import { ArrowUpDownIcon, SearchIcon, XIcon } from "lucide-react";
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  ChevronDownIcon,
+  SearchIcon,
+  XIcon,
+} from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import {
   useEffect,
@@ -24,6 +31,11 @@ import {
 } from "react";
 
 import { formatCount } from "../lib/format";
+
+export type QueryState<Query extends object> = readonly [
+  Query,
+  (patch: Partial<Query>) => void,
+];
 
 export function useQueryState<Query extends object>(
   query: Query,
@@ -150,8 +162,8 @@ export function SortMenu<Key extends string>({
 }: {
   sorts: Record<Key, string>;
   sortBy: Key;
-  sortDir: "asc" | "desc";
-  onChange: (patch: { sortBy?: Key; sortDir?: "asc" | "desc" }) => void;
+  sortDir: SortDir;
+  onChange: (patch: { sortBy?: Key; sortDir?: SortDir }) => void;
 }) {
   const keys = Object.keys(sorts) as Key[];
   return (
@@ -196,6 +208,92 @@ export function SortMenu<Key extends string>({
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+type SortDir = "asc" | "desc";
+export type SortOption<Key extends string> = readonly [Key, SortDir, string];
+
+export function ColumnHeader<Key extends string>({
+  align = "start",
+  children,
+  filtered = false,
+  onSort,
+  sortBy,
+  sortDir,
+  sorts = [],
+  title,
+}: {
+  align?: "start" | "end";
+  children?: ReactNode;
+  filtered?: boolean;
+  onSort?: (patch: { sortBy: Key; sortDir: SortDir }) => void;
+  sortBy?: Key;
+  sortDir?: SortDir;
+  sorts?: SortOption<Key>[];
+  title: string;
+}) {
+  const sorted = sorts.some(([by]) => by === sortBy);
+  const SortIcon = sortDir === "asc" ? ArrowUpIcon : ArrowDownIcon;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            className={`group -mx-2.5 h-7 px-2.5 ${filtered || sorted ? "" : "text-muted-foreground"}`}
+            size="sm"
+            variant="ghost"
+          />
+        }
+      >
+        {title}
+        {filtered ? (
+          <span
+            aria-label="Filtered"
+            className="bg-primary size-1.5 rounded-full"
+            role="img"
+          />
+        ) : null}
+        {sorted ? (
+          <SortIcon
+            aria-label={`Sorted ${sortDir === "asc" ? "ascending" : "descending"}`}
+          />
+        ) : (
+          <ChevronDownIcon className="opacity-0 transition-opacity group-hover:opacity-50 group-focus-visible:opacity-50 group-data-popup-open:opacity-50" />
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={align} className={MENU_CONTENT}>
+        {sorts.length > 0 ? (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className={MENU_LABEL}>Sort</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              onValueChange={(value) => {
+                const pick = sorts.find(
+                  ([by, dir]) => `${by}:${dir}` === value,
+                );
+                if (pick) {
+                  onSort?.({ sortBy: pick[0], sortDir: pick[1] });
+                }
+              }}
+              value={`${sortBy}:${sortDir}`}
+            >
+              {sorts.map(([by, dir, text]) => (
+                <DropdownMenuRadioItem
+                  className={MENU_ITEM}
+                  key={text}
+                  value={`${by}:${dir}`}
+                >
+                  {text}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+        ) : null}
+        {sorts.length > 0 && children ? <DropdownMenuSeparator /> : null}
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -1,10 +1,14 @@
+import type * as UserModel from "@spice-world/server/modules/users/model";
 import { defineRoute } from "@teyik0/furin";
+import { useNavigate } from "@teyik0/furin/link";
 
+import { useQueryState } from "../../../components/filters";
 import { Page } from "../../../components/page";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount } from "../../../lib/format";
 import { PAGE_SIZE, UsersTable } from "./components/users-table";
+import type { UsersQuery } from "./components/users-toolbar";
 import { usersQuery, UsersToolbar } from "./components/users-toolbar";
 
 export const route = defineRoute("/(dashboard)/users/")
@@ -54,7 +58,25 @@ export const route = defineRoute("/(dashboard)/users/")
           { label: "Banned", value: formatCount(facets.banned) },
         ]}
       />
-      <UsersToolbar facets={facets} query={query} />
-      <UsersTable facets={facets} query={query} />
+      <Users facets={facets} query={query} />
     </Page>
   ));
+
+function Users({
+  facets,
+  query,
+}: {
+  facets: UserModel.facets;
+  query: UsersQuery;
+}) {
+  const navigate = useNavigate();
+  const state = useQueryState(query, (search) =>
+    navigate({ to: "/users", search, replace: true }),
+  );
+  return (
+    <>
+      <UsersToolbar facets={facets} state={state} />
+      <UsersTable facets={facets} query={query} state={state} />
+    </>
+  );
+}

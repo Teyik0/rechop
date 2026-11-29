@@ -1,4 +1,3 @@
-import type * as UserModel from "@spice-world/server/modules/users/model";
 import {
   Empty,
   EmptyDescription,
@@ -16,6 +15,8 @@ import {
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
 
+import type { SortOption } from "../../../../components/filters";
+import { ColumnHeader } from "../../../../components/filters";
 import { LoadMore } from "../../../../components/load-more";
 import { api } from "../../../../lib/api";
 import {
@@ -25,19 +26,46 @@ import {
   formatPrice,
 } from "../../../../lib/format";
 import { BannedBadge, RoleBadge, UserAvatar } from "./user-ui";
-import type { UsersQuery } from "./users-toolbar";
+import type { UsersQuery, UsersState } from "./users-toolbar";
+import { JoinedFilter, OrdersFilter, RoleFilter } from "./users-toolbar";
 
 export const PAGE_SIZE = 25;
+
+type UserSort = SortOption<NonNullable<UsersQuery["sortBy"]>>;
+const NAME_SORTS: UserSort[] = [
+  ["name", "asc", "A → Z"],
+  ["name", "desc", "Z → A"],
+];
+const ORDERS_SORTS: UserSort[] = [
+  ["ordersCount", "desc", "Most First"],
+  ["ordersCount", "asc", "Fewest First"],
+];
+const SPENT_SORTS: UserSort[] = [
+  ["totalSpent", "desc", "Highest First"],
+  ["totalSpent", "asc", "Lowest First"],
+];
+const ACTIVE_SORTS: UserSort[] = [
+  ["lastActiveAt", "desc", "Most Recent"],
+  ["lastActiveAt", "asc", "Least Recent"],
+];
+const JOINED_SORTS: UserSort[] = [
+  ["createdAt", "desc", "Newest First"],
+  ["createdAt", "asc", "Oldest First"],
+];
 
 const Muted = () => <span className="text-muted-foreground">—</span>;
 
 export function UsersTable({
   facets,
   query,
-}: {
-  facets: UserModel.facets;
-  query: UsersQuery;
-}) {
+  state,
+}: UsersState & { query: UsersQuery }) {
+  const [current, update] = state;
+  const sorting = {
+    sortBy: current.sortBy ?? "createdAt",
+    sortDir: current.sortDir ?? "desc",
+    onSort: update,
+  };
   const { isNavigating } = useRouter();
   const infinite = useInfiniteQuery(
     (index) =>
@@ -70,15 +98,49 @@ export function UsersTable({
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-4">User</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead className="text-right">Paid Orders</TableHead>
-              <TableHead className="text-right">Total Spent</TableHead>
+              <TableHead className="pl-4">
+                <ColumnHeader {...sorting} sorts={NAME_SORTS} title="User" />
+              </TableHead>
+              <TableHead>
+                <ColumnHeader filtered={Boolean(current.filter)} title="Role">
+                  <RoleFilter facets={facets} state={state} />
+                </ColumnHeader>
+              </TableHead>
+              <TableHead className="text-right">
+                <ColumnHeader
+                  align="end"
+                  {...sorting}
+                  filtered={Boolean(current.orders)}
+                  sorts={ORDERS_SORTS}
+                  title="Paid Orders"
+                >
+                  <OrdersFilter facets={facets} state={state} />
+                </ColumnHeader>
+              </TableHead>
+              <TableHead className="text-right">
+                <ColumnHeader
+                  align="end"
+                  {...sorting}
+                  sorts={SPENT_SORTS}
+                  title="Total Spent"
+                />
+              </TableHead>
               <TableHead className="hidden md:table-cell">
-                Last Active
+                <ColumnHeader
+                  {...sorting}
+                  sorts={ACTIVE_SORTS}
+                  title="Last Active"
+                />
               </TableHead>
               <TableHead className="hidden pr-4 lg:table-cell">
-                Joined
+                <ColumnHeader
+                  {...sorting}
+                  filtered={Boolean(current.joined)}
+                  sorts={JOINED_SORTS}
+                  title="Joined"
+                >
+                  <JoinedFilter facets={facets} state={state} />
+                </ColumnHeader>
               </TableHead>
             </TableRow>
           </TableHeader>
