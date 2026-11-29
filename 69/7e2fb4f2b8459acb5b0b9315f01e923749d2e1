@@ -3,6 +3,7 @@ apps/server/tests/orders/routes.test.ts
   s_441a54f1c82ddf::t_e4a8bd8ad9eb5f 451,458,468-469,492-494,508-509,519-533
   s_441a54f1c82ddf::t_69f18240a1dc70 562
   s_441a54f1c82ddf::t_7dfbaec8b8be71 564
+  s_441a54f1c82ddf::t_16ef9eda8ed38d 442
 apps/server/src/modules/orders/model.ts
   s_441a54f1c82ddf::t_ee35bd5e2eaf8a 24-32,81-88,96-100,106
 apps/server/src/modules/orders/service.ts
