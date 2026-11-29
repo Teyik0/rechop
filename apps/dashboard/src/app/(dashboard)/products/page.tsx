@@ -51,6 +51,7 @@ export const route = defineRoute("/(dashboard)/products/")
           <ProductsTable
             categories={categories}
             facets={facets}
+            key={JSON.stringify(listQuery(query))}
             query={query}
           />
         </Page>
