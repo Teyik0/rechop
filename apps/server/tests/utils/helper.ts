@@ -169,6 +169,15 @@ export const mockStripe = async () => {
   const statuses = new Map<string, "open" | "complete" | "expired">();
   const beforeCreate = new Map<string, () => Promise<unknown>>();
   const beforeExpire = new Map<string, () => Promise<unknown>>();
+  const refundedCharges = new Map<string, boolean>();
+  const retrieveCharge = spyOn(
+    stripeClient.charges,
+    "retrieve",
+  ).mockImplementation(((id: string) =>
+    Promise.resolve({
+      id,
+      refunded: refundedCharges.get(id) ?? true,
+    })) as never);
   const refundOutcomes = new Map<
     string,
     () => Promise<Pick<Stripe.Refund, "status">>
@@ -229,6 +238,7 @@ export const mockStripe = async () => {
     expire,
     refund,
     refundOutcomes,
+    refundedCharges,
     statuses,
     restore: () => {
       for (const spy of [
@@ -239,6 +249,7 @@ export const mockStripe = async () => {
         search,
         createCustomer,
         retrieveCustomer,
+        retrieveCharge,
       ]) {
         spy.mockRestore();
       }

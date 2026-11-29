@@ -30,6 +30,7 @@ import type Stripe from "stripe";
 
 import { userTable } from "../../drizzle/schema";
 import { orderService } from "../modules/orders/service";
+import { isFullyRefunded } from "../modules/orders/stripe";
 import { loggerPlugin } from "./logger.plugin";
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -222,12 +223,15 @@ export const auth = betterAuth({
           }
           case "refund.created":
           case "refund.updated": {
-            const { amount, payment_intent, status } = event.data.object;
-            if (status === "succeeded" && typeof payment_intent === "string") {
-              const order = await orderService.handleOrderRefunded(
-                payment_intent,
-                amount,
-              );
+            const { charge, payment_intent, status } = event.data.object;
+            if (
+              status === "succeeded" &&
+              typeof payment_intent === "string" &&
+              typeof charge === "string" &&
+              (await isFullyRefunded(charge))
+            ) {
+              const order =
+                await orderService.handleOrderRefunded(payment_intent);
               if (order instanceof Error) {
                 throw new Error(order.detail);
               }

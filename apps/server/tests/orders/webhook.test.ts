@@ -10,15 +10,22 @@ import {
   createTestUser,
   expectDefined,
   expectNoDrift,
+  mockStripe,
 } from "../utils/helper";
 import { recordPurges } from "../utils/vercel";
 
 describe.concurrent("Stripe webhook", () => {
   let userId: string;
+  let stripe: Awaited<ReturnType<typeof mockStripe>>;
 
   beforeAll(async () => {
     expect(Bun.env.NODE_ENV).not.toBe("production");
+    stripe = await mockStripe();
     userId = await createTestUser(testDb);
+  });
+
+  afterAll(() => {
+    stripe.restore();
   });
 
   const createOrder = (status?: OrderStatus) =>
@@ -136,12 +143,12 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   const refundOf = (
-    order: { stripePaymentIntentId: string | null; totalAmount: number },
+    order: { stripePaymentIntentId: string | null },
     status = "succeeded",
   ) => ({
     object: "refund",
+    charge: `ch_${order.stripePaymentIntentId}`,
     payment_intent: order.stripePaymentIntentId,
-    amount: order.totalAmount,
     status,
   });
 
@@ -167,17 +174,17 @@ describe.concurrent("Stripe webhook", () => {
     await expectOrder(order.id, { status: "REFUNDED" });
   });
 
-  test("a partial refund keeps the order PAID", async () => {
+  test("a partial refund keeps the order PAID until the balance is refunded too", async () => {
     const order = await createTestOrder(testDb, userId, "PAID", {
       stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
     });
-    expect(
-      await send("refund.created", {
-        ...refundOf(order),
-        amount: order.totalAmount - 1,
-      }),
-    ).toBe(200);
+    const refund = refundOf(order);
+    stripe.refundedCharges.set(refund.charge, false);
+    expect(await send("refund.created", refund)).toBe(200);
     await expectOrder(order.id, { status: "PAID" });
+    stripe.refundedCharges.set(refund.charge, true);
+    expect(await send("refund.created", refund)).toBe(200);
+    await expectOrder(order.id, { status: "REFUNDED" });
   });
 
   test("a refund delivered before its payment is retried until the order is paid", async () => {

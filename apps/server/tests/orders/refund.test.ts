@@ -160,17 +160,6 @@ describe.concurrent("order refunds", () => {
     },
   );
 
-  test("ignores a partial refund", async () => {
-    const { order, paymentIntentId, variant } = await paidOrder();
-    expect(
-      await orderService.handleOrderRefunded(
-        paymentIntentId,
-        order.totalAmount - 1,
-      ),
-    ).toMatchObject({ status: "PAID" });
-    expect(await stockOf(testDb, variant.id)).toBe(7);
-  });
-
   test("refuses an order paid without a Stripe payment, and writes nothing", async () => {
     const { order, paymentIntentId } = await paidOrder();
     await testDb.db

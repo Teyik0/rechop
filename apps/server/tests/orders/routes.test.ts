@@ -445,6 +445,18 @@ describe.concurrent("orders routes", () => {
     expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
   });
 
+  test("still returns an order stored with a legacy country code", async () => {
+    const order = await createTestOrder(
+      testDb,
+      await createTestUser(testDb),
+      "PAID",
+      { shippingAddress: { ...shippingAddress, country: "fr" } },
+    );
+    const { data, status } = await admin.orders({ id: order.id }).get();
+    expect(status).toBe(200);
+    expect(data?.shippingAddress).toMatchObject({ country: "fr" });
+  });
+
   test("requires a session", async () => {
     const { status } = await treaty(ordersRouter).orders.get({
       query: { page: 1, limit: 10 },
