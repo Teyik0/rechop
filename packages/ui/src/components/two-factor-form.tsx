@@ -25,10 +25,11 @@ const backupBody = Type.Object({
   trustDevice: Type.Boolean(),
 });
 type TwoFactorValues = Static<typeof totpBody>;
+type Verify = (values: TwoFactorValues) => Promise<string | undefined>;
 
 interface TwoFactorFormProps {
-  verifyBackupCode: (values: TwoFactorValues) => Promise<string | undefined>;
-  verifyTotp: (values: TwoFactorValues) => Promise<string | undefined>;
+  verifyBackupCode: Verify;
+  verifyTotp: Verify;
 }
 
 export function TwoFactorForm({
@@ -36,9 +37,26 @@ export function TwoFactorForm({
   verifyTotp,
 }: TwoFactorFormProps) {
   const [backup, setBackup] = useState(false);
-  const [{ error }, onSubmit] = useActionResult(
-    backup ? verifyBackupCode : verifyTotp,
+  return (
+    <CodeForm
+      backup={backup}
+      key={String(backup)}
+      onToggle={() => setBackup(!backup)}
+      verify={backup ? verifyBackupCode : verifyTotp}
+    />
   );
+}
+
+function CodeForm({
+  backup,
+  onToggle,
+  verify,
+}: {
+  backup: boolean;
+  onToggle: () => void;
+  verify: Verify;
+}) {
+  const [{ error }, onSubmit] = useActionResult(verify);
   const form = useAppForm({
     defaultValues: { code: "", trustDevice: false },
     validators: { onSubmit: standardSchema(backup ? backupBody : totpBody) },
@@ -79,14 +97,7 @@ export function TwoFactorForm({
         </form.AppField>
         {error ? <FieldError>{error}</FieldError> : null}
         <SubmitButton>Verify</SubmitButton>
-        <Button
-          onClick={() => {
-            form.reset();
-            setBackup(!backup);
-          }}
-          type="button"
-          variant="ghost"
-        >
+        <Button onClick={onToggle} type="button" variant="ghost">
           {backup ? "Use Your Authenticator App" : "Use a Backup Code"}
         </Button>
       </FieldGroup>

@@ -18,7 +18,8 @@ function TwoFactor() {
   return (
     <>
       <AuthHeading title="Two-factor authentication">
-        Enter the code from your authenticator app to finish signing in.
+        Enter the code from your authenticator app, or one of your backup codes,
+        to finish signing in.
       </AuthHeading>
       <TwoFactorForm
         verifyBackupCode={async ({ code, trustDevice }) => {

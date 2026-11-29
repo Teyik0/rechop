@@ -9,10 +9,17 @@ export const route = defineRoute("/(dashboard)/security/")
   .config({ mode: "ssr" })
   .loader(async ({ headers: { cookie } }) => {
     const fetchOptions = { headers: { cookie: cookie ?? "" } };
-    const [accounts, passkeys] = await Promise.all([
+    const [session, accounts, passkeys] = await Promise.all([
+      authClient.getSession({
+        query: { disableCookieCache: true },
+        fetchOptions,
+      }),
       authClient.listAccounts({ fetchOptions }),
       authClient.passkey.listUserPasskeys({ fetchOptions }),
     ]);
+    if (session.error) {
+      throw new Error(session.error.message);
+    }
     if (accounts.error) {
       throw new Error(accounts.error.message);
     }
@@ -20,6 +27,7 @@ export const route = defineRoute("/(dashboard)/security/")
       throw new Error(passkeys.error.message);
     }
     return {
+      twoFactorEnabled: Boolean(session.data?.user.twoFactorEnabled),
       hasPassword: accounts.data.some(
         ({ providerId }) => providerId === "credential",
       ),
@@ -27,13 +35,10 @@ export const route = defineRoute("/(dashboard)/security/")
     };
   })
   .head(() => ({ meta: [{ title: "Security — Spice World" }] }))
-  .page(({ hasPassword, passkeys, user }) => (
+  .page(({ hasPassword, passkeys, twoFactorEnabled }) => (
     <Page title="Security">
       <div className="grid max-w-3xl gap-6">
-        <TwoFactorCard
-          enabled={Boolean(user.twoFactorEnabled)}
-          hasPassword={hasPassword}
-        />
+        <TwoFactorCard enabled={twoFactorEnabled} hasPassword={hasPassword} />
         <PasskeysCard passkeys={passkeys} />
       </div>
     </Page>

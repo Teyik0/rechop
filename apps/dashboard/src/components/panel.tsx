@@ -15,10 +15,10 @@ export function Panel({
     <section
       className={`bg-card overflow-hidden rounded-xl border ${className}`}
     >
-      <h2 className="flex h-12 items-center gap-2 border-b px-4 text-sm font-semibold">
-        {title}
+      <div className="flex h-12 items-center gap-2 border-b px-4">
+        <h2 className="text-sm font-semibold">{title}</h2>
         {action}
-      </h2>
+      </div>
       {children}
     </section>
   );

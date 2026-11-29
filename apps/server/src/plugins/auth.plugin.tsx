@@ -9,6 +9,7 @@ import VerifyEmail from "@spice-world/emails/src/spiceworld-welcome";
 import { db } from "@spice-world/server/lib/db";
 import { env, origins } from "@spice-world/server/lib/env";
 import { stripeClient } from "@spice-world/server/lib/stripe";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import {
   admin,
@@ -20,11 +21,13 @@ import {
   openAPI,
   twoFactor,
 } from "better-auth/plugins";
+import { and, eq } from "drizzle-orm";
 import type { MacroTypeLambda } from "elysia";
 import { Elysia, macroType } from "elysia";
 import { Resend } from "resend";
 import type Stripe from "stripe";
 
+import { userTable } from "../../drizzle/schema";
 import { orderService } from "../modules/orders/service";
 import { loggerPlugin } from "./logger.plugin";
 
@@ -34,6 +37,31 @@ const from = "Spice World <noreply@teyik0.dev>";
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
   trustedOrigins: origins,
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const emailSignIn =
+        ctx.path === "/sign-in/magic-link" ||
+        ctx.path === "/sign-in/email-otp" ||
+        (ctx.path === "/email-otp/send-verification-otp" &&
+          ctx.body?.type === "sign-in");
+      if (!emailSignIn) {
+        return;
+      }
+      const email = String(ctx.body?.email ?? "").toLowerCase();
+      if (
+        await db.$count(
+          userTable,
+          and(eq(userTable.email, email), eq(userTable.twoFactorEnabled, true)),
+        )
+      ) {
+        throw new APIError("FORBIDDEN", {
+          code: "TWO_FACTOR_REQUIRED",
+          message:
+            "This account uses two-factor authentication. Sign in with your password or a passkey.",
+        });
+      }
+    }),
+  },
   advanced: { database: { joins: true } },
   session: {
     cookieCache: {
@@ -126,6 +154,7 @@ export const auth = betterAuth({
     haveIBeenPwned(),
     lastLoginMethod({ storeInDatabase: true }),
     emailOTP({
+      disableSignUp: true,
       sendVerificationOTP: async ({ email, otp, type }) => {
         const { error } = await resend.emails.send({
           from,
@@ -139,6 +168,7 @@ export const auth = betterAuth({
       },
     }),
     magicLink({
+      disableSignUp: true,
       sendMagicLink: async ({ email, url }) => {
         const { error } = await resend.emails.send({
           from,

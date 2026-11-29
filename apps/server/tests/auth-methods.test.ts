@@ -40,13 +40,31 @@ const signedInUser = async () => {
 const userRow = async (id: string) =>
   await testDb.db.query.user.findFirst({ where: { id } });
 
+const enableTwoFactor = async ({
+  headers,
+  userId,
+}: Awaited<ReturnType<typeof signedInUser>>) => {
+  await auth.api.enableTwoFactor({ body: { password }, headers });
+  const row = await testDb.db.query.twoFactor.findFirst({
+    where: { userId },
+  });
+  expectDefined(row);
+  const { secret } = await auth.$context;
+  const { code } = await auth.api.generateTOTP({
+    body: {
+      secret: await symmetricDecrypt({ key: secret, data: row.secret }),
+    },
+  });
+  await auth.api.verifyTOTP({ body: { code }, headers });
+};
+
 describe.concurrent("auth methods", () => {
   beforeAll(async () => {
     await mockStripe();
   });
 
-  test("signs in with an emailed code, verifies the email and records the method", async () => {
-    const email = `${randomLowerString()}@example.com`;
+  test("signs in with an emailed code and records the method", async () => {
+    const { email } = await signedInUser();
     await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
     const otp = lastEmailTo(email)?.html.match(OTP)?.[0];
     expectDefined(otp);
@@ -54,13 +72,12 @@ describe.concurrent("auth methods", () => {
     const { user } = await auth.api.signInEmailOTP({ body: { email, otp } });
 
     expect(await userRow(user.id)).toMatchObject({
-      emailVerified: true,
       lastLoginMethod: "email-otp",
     });
   });
 
   test("signs in with a magic link", async () => {
-    const email = `${randomLowerString()}@example.com`;
+    const { email } = await signedInUser();
     await auth.api.signInMagicLink({
       body: { email, callbackURL: "/" },
       headers: new Headers(),
@@ -81,25 +98,50 @@ describe.concurrent("auth methods", () => {
   });
 
   test("asks for the authenticator code once two-factor is enabled", async () => {
-    const { email, headers, userId } = await signedInUser();
-    await auth.api.enableTwoFactor({ body: { password }, headers });
-    const row = await testDb.db.query.twoFactor.findFirst({
-      where: { userId },
-    });
-    expectDefined(row);
-    const { secret } = await auth.$context;
-    const { code } = await auth.api.generateTOTP({
-      body: {
-        secret: await symmetricDecrypt({ key: secret, data: row.secret }),
-      },
-    });
+    const user = await signedInUser();
+    const { email, userId } = user;
 
-    await auth.api.verifyTOTP({ body: { code }, headers });
+    await enableTwoFactor(user);
 
     expect(await userRow(userId)).toMatchObject({ twoFactorEnabled: true });
     expect(
       await auth.api.signInEmail({ body: { email, password } }),
     ).toMatchObject({ twoFactorRedirect: true });
+  });
+
+  test("refuses an email code or link to an account with two-factor", async () => {
+    const user = await signedInUser();
+    await enableTwoFactor(user);
+    const { email } = user;
+    const refused = { body: { code: "TWO_FACTOR_REQUIRED" } };
+
+    await expect(
+      auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      auth.api.signInEmailOTP({ body: { email, otp: "000000" } }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      auth.api.signInMagicLink({
+        body: { email, callbackURL: "/" },
+        headers: new Headers(),
+      }),
+    ).rejects.toMatchObject(refused);
+    expect(lastEmailTo(email)).toBeUndefined();
+  });
+
+  test("creates no account from an email code", async () => {
+    const email = `${randomLowerString()}@example.com`;
+
+    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+
+    expect(lastEmailTo(email)).toBeUndefined();
+    await expect(
+      auth.api.signInEmailOTP({ body: { email, otp: "000000" } }),
+    ).rejects.toMatchObject({ body: { code: "INVALID_OTP" } });
+    expect(
+      await testDb.db.query.user.findFirst({ where: { email } }),
+    ).toBeUndefined();
   });
 
   test("rejects a password that Have I Been Pwned reports as leaked", async () => {

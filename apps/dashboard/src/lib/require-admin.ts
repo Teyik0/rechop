@@ -1,7 +1,9 @@
 import { authClient } from "./api";
 
 export const requireAdmin = async () => {
-  const { data } = await authClient.getSession();
+  const { data } = await authClient.getSession({
+    query: { disableCookieCache: true },
+  });
   if (data?.user.role === "admin") {
     return;
   }

@@ -80,6 +80,9 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
     <Dialog
       onOpenChange={(next) => {
         setOpen(next);
+        if (!next && verified) {
+          refresh();
+        }
         if (!next) {
           setPassword("");
           setSetup(undefined);
@@ -108,10 +111,16 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
             <DialogFooter>
               <Button
                 onClick={async () => {
-                  await navigator.clipboard.writeText(
-                    setup.backupCodes.join("\n"),
-                  );
-                  toast.success("Backup codes copied.");
+                  try {
+                    await navigator.clipboard.writeText(
+                      setup.backupCodes.join("\n"),
+                    );
+                    toast.success("Backup codes copied.");
+                  } catch {
+                    toast.error(
+                      "Couldn’t copy. Select the codes to copy them.",
+                    );
+                  }
                 }}
                 variant="outline"
               >

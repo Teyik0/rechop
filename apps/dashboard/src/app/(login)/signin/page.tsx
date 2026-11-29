@@ -64,7 +64,7 @@ function OtherMethods({ lastMethod }: { lastMethod?: string }) {
         action={async () => {
           const { error: failure } = await authClient.signIn.social({
             provider: "google",
-            callbackURL: `${window.location.origin}/`,
+            callbackURL: `${window.location.origin}/signin/continue`,
             errorCallbackURL: `${window.location.origin}/signin`,
           });
           return failure

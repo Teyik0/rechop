@@ -28,7 +28,7 @@ function EmailSignIn() {
                 })
               : await authClient.signIn.magicLink({
                   email,
-                  callbackURL: `${window.location.origin}/`,
+                  callbackURL: `${window.location.origin}/signin/continue`,
                   errorCallbackURL: `${window.location.origin}/signin`,
                 });
           return error

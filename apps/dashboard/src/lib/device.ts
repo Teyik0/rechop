@@ -1,6 +1,9 @@
 const BROWSERS = [
   ["Edg/", "Edge"],
+  ["EdgiOS/", "Edge"],
+  ["FxiOS/", "Firefox"],
   ["Firefox/", "Firefox"],
+  ["CriOS/", "Chrome"],
   ["Chrome/", "Chrome"],
   ["Safari/", "Safari"],
 ] as const;
