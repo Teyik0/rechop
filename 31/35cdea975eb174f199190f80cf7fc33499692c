@@ -1,0 +1,23 @@
+apps/server/src/modules/orders/index.ts
+  s_0a0ea92823fb61::t_89fe8cf2ff1369 7,23,74-77,88-91
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_0a0ea92823fb61::t_4bcbeecff409bd 22,29,44,50,59-60,71,74,92,104,178,180-188,190,195-199,223,273
+apps/server/tests/orders/routes.test.ts
+  s_0a0ea92823fb61::t_8954710c5883b9 460-487
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3135cdea975eb174f199190f80cf7fc33499692c",
+  "prompts": {},
+  "sessions": {
+    "s_0a0ea92823fb61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff6d7a08-469e-4411-afcd-f782fb2f9449",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
