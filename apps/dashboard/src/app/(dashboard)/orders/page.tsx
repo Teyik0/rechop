@@ -1,4 +1,5 @@
 import * as OrderModel from "@spice-world/server/modules/orders/model";
+import { Button } from "@spice-world/ui/components/button";
 import {
   Empty,
   EmptyDescription,
@@ -23,7 +24,7 @@ import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
-import { SearchIcon } from "lucide-react";
+import { SearchIcon, XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -32,6 +33,7 @@ import { Page } from "../../../components/page";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import {
+  changeOf,
   formatAgo,
   formatCount,
   formatPrice,
@@ -41,6 +43,7 @@ import {
   isOverdue,
   isShippable,
   OrderStatusBadge,
+  shippingLabel,
   ShippingState,
 } from "./components/order-status";
 
@@ -91,22 +94,12 @@ export const route = defineRoute("/(dashboard)/orders/")
 function statsOf(
   facets: OrderModel.facets,
 ): ComponentProps<typeof Stats>["items"] {
-  const change = facets.previousRevenue
-    ? Math.round(
-        ((facets.revenue - facets.previousRevenue) / facets.previousRevenue) *
-          100,
-      )
-    : null;
   const oldest = facets.oldestToFulfil;
   return [
     {
       label: "Revenue · 30 Days",
       value: formatPrice(facets.revenue),
-      hint:
-        change === null
-          ? undefined
-          : `${change >= 0 ? "+" : "−"}${Math.abs(change)} %`,
-      tone: change !== null && change < 0 ? "destructive" : "success",
+      ...changeOf(facets.revenue, facets.previousRevenue),
     },
     {
       label: "Average Order · 30 Days",
@@ -187,7 +180,10 @@ function OrdersToolbar({
         className="bg-muted max-w-full overflow-x-auto p-0.5"
         onValueChange={([value]) => {
           if (value) {
-            update({ status: STATUSES.find((s) => s === value) });
+            update({
+              status: STATUSES.find((s) => s === value),
+              shippingStatus: undefined,
+            });
           }
         }}
         spacing={0.5}
@@ -206,6 +202,17 @@ function OrdersToolbar({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {query.shippingStatus ? (
+        <Button
+          onClick={() => update({ shippingStatus: undefined })}
+          size="sm"
+          variant="outline"
+        >
+          {shippingLabel(query.shippingStatus)}
+          <XIcon aria-hidden="true" data-icon="inline-end" />
+          <span className="sr-only">Clear shipping filter</span>
+        </Button>
+      ) : null}
     </div>
   );
 }

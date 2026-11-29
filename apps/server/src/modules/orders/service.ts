@@ -559,16 +559,19 @@ const listFilter = (
   {
     userId,
     status: orderStatus,
+    shippingStatus,
     q,
   }: OrderModel.facetsQuery & {
     userId?: string;
     status?: OrderModel.OrderStatus;
+    shippingStatus?: OrderModel.ShippingStatus;
   },
   order = orderTable,
 ) =>
   and(
     userId ? eq(order.userId, userId) : undefined,
     orderStatus && eq(order.status, orderStatus),
+    shippingStatus && eq(order.shippingStatus, shippingStatus),
     q
       ? or(
           eq(sql`${order.number}::text`, q),

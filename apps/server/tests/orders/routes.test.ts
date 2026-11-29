@@ -424,6 +424,26 @@ describe.concurrent("orders routes", () => {
     expect(data?.oldestToFulfil?.getTime()).toBeLessThan(daysAgo(69).getTime());
   });
 
+  test("filters the orders by shipping status", async () => {
+    const userId = await createTestUser(testDb);
+    const [toShip] = await Promise.all([
+      createTestOrder(testDb, userId, "FULFILLED"),
+      createTestOrder(testDb, userId, "FULFILLED", {
+        shippingStatus: "SHIPPED",
+      }),
+    ]);
+    const { data } = await admin.orders.get({
+      query: {
+        page: 1,
+        limit: 10,
+        q: userId,
+        status: "FULFILLED",
+        shippingStatus: "PENDING",
+      },
+    });
+    expect(data?.items.map(({ id }) => id)).toEqual([toShip.id]);
+  });
+
   test("keeps the facets and the shipping to admins", async () => {
     const order = await createTestOrder(
       testDb,

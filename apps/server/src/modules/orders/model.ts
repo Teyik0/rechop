@@ -69,6 +69,7 @@ export const getQuery = t.Object(
     page: t.Integer({ default: 1, minimum: 1, maximum: 100_000 }),
     limit: t.Integer({ default: 10, minimum: 1, maximum: 100 }),
     status: t.Optional(OrderStatus),
+    shippingStatus: t.Optional(ShippingStatus),
     userId: t.Optional(t.String({ minLength: 1 })),
     q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   },
