@@ -76,6 +76,12 @@ jobs:
           API_URL: http://localhost:3001
         run: bunx furin typegen
 
+      - name: Generate storefront route types
+        working-directory: apps/storefront
+        env:
+          API_URL: http://localhost:3001
+        run: bunx furin typegen
+
       - name: Type check
         run: bun check
 

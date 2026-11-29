@@ -1,39 +1,19 @@
 import "../../public/style.css";
 import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
-import { Link } from "@teyik0/furin/link";
 
-// Self-hosted fonts (OFL, latin subset from Google Fonts), declared here rather
-// than in style.css so the bundler does not inline them as base64 into the
-// render-blocking stylesheet. No quotes: React would escape them in <style>.
-const face = (family: string, file: string, weight: string, style = "normal") =>
-  `@font-face{font-family:${family};src:url(/public/fonts/${file}.woff2);font-weight:${weight};font-style:${style};font-display:swap}`;
-const FONTS = [
-  face("Rozha One", "rozha-one", "400"),
-  face("Instrument Sans", "instrument-sans", "400 500"),
-  face("Martian Mono", "martian-mono", "400 500"),
-  face("Anton", "anton", "400"),
-  face("Bodoni Moda", "bodoni", "500"),
-  face("Bodoni Moda", "bodoni-italic", "400 500", "italic"),
-].join("");
+const FONTS =
+  "@font-face{font-family:'Hanken Grotesk';src:url(/public/fonts/hanken-grotesk.woff2) format(woff2);font-weight:300 600;font-display:swap}:root{--clouds:url(/public/img/clouds.webp);--grain:url(/public/img/grain.webp)}";
 
 export const route = defineRootRoute()
   .config({ mode: "ssg" })
   .layout(({ children }) => (
     <html lang="fr">
       <head>
-        <meta content="#0d0906" name="theme-color" />
-        <link href="/public/favicon.svg" rel="icon" type="image/svg+xml" />
+        <meta content="#4b4c4d" name="theme-color" />
         <link
           as="font"
           crossOrigin=""
-          href="/public/fonts/rozha-one.woff2"
-          rel="preload"
-          type="font/woff2"
-        />
-        <link
-          as="font"
-          crossOrigin=""
-          href="/public/fonts/instrument-sans.woff2"
+          href="/public/fonts/hanken-grotesk.woff2"
           rel="preload"
           type="font/woff2"
         />
@@ -44,28 +24,29 @@ export const route = defineRootRoute()
         <a className="skip" href="#contenu">
           Aller au contenu
         </a>
-        <Link
-          aria-label="Spice World, accueil"
-          className="logo"
-          to="/"
-          translate="no"
-        >
-          <img alt="" height={44} src="/public/favicon.svg" width={44} />
-        </Link>
-        <nav aria-label="Boutique" className="bar-r">
-          <Link className="pill store" hash="vitrine" to="/">
-            Store
-          </Link>
-          <button
-            aria-label="Panier : bientôt disponible"
-            className="pill cart"
-            disabled
-            type="button"
-          >
-            Panier <small>bientôt</small>
-          </button>
-        </nav>
+        <header className="top">
+          <p className="bar mono">
+            Livraison offerte dès 40&nbsp;€ — Expédié sous 48&nbsp;h
+          </p>
+          <nav aria-label="Principale" className="nav">
+            <a className="logo" href="/" translate="no">
+              Spice World
+            </a>
+            <span className="links mono">
+              <a href="/collection">Collection</a>
+              <a href="/#coffret">Coffrets</a>
+              <a href="/#familles">Familles</a>
+            </span>
+          </nav>
+        </header>
         <main id="contenu">{children}</main>
+        <footer className="foot">
+          <p className="logo" translate="no">
+            Spice World
+          </p>
+          <p>Épices d’exception, conditionnées à Paris.</p>
+          <p className="mono">© 2026 Spice World</p>
+        </footer>
         <Scripts />
       </body>
     </html>

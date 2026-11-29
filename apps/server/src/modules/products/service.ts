@@ -986,8 +986,11 @@ export const productService = {
         .offset(skip ?? 0)
     ).map(({ id }) => id);
 
-    const thumbnail = db
-      .select({ urlThumb: imageTable.urlThumb })
+    const cover = db
+      .select({
+        urlThumb: imageTable.urlThumb,
+        urlMedium: imageTable.urlMedium,
+      })
       .from(imageTable)
       .where(
         and(
@@ -995,16 +998,19 @@ export const productService = {
           eq(imageTable.position, 0),
         ),
       )
-      .limit(1);
+      .limit(1)
+      .as("cover");
     const { productId: _, ...listed } = getColumns(productListingTable);
     const rows = await db
       .select({
         ...getColumns(productTable),
         ...listed,
-        img: sql<string | null>`(${thumbnail})`,
+        img: cover.urlThumb,
+        imgMedium: cover.urlMedium,
       })
       .from(productTable)
       .innerJoin(productListingTable, listedProduct)
+      .leftJoinLateral(cover, sql`true`)
       .where(inArray(productTable.id, ids));
     const byId = new Map(rows.map((row) => [row.id, row]));
     return ids.flatMap((id) => byId.get(id) ?? []);

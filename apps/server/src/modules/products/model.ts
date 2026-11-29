@@ -388,6 +388,7 @@ export const productListItem = t.Object(
   {
     ...productColumns,
     img: t.Nullable(t.String()),
+    imgMedium: t.Nullable(t.String()),
   },
   { additionalProperties: false },
 );
