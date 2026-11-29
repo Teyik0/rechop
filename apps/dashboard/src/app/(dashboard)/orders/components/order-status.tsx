@@ -25,6 +25,10 @@ export function OrderStatusBadge({
   return <Badge className={ORDER_BADGE[status]}>{label(status)}</Badge>;
 }
 
+const STUCK_AFTER = 2 * 86_400_000;
+export const isOverdue = (date: Date | string | null) =>
+  date !== null && Date.now() - new Date(date).getTime() > STUCK_AFTER;
+
 export const isShippable = (status: OrderModel.OrderStatus) =>
   status === "PAID" || status === "FULFILLED";
 
