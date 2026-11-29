@@ -223,6 +223,7 @@ export const orderService = {
           lt(orderTable.expiresAt, sql`now()`),
         ),
       )
+      .orderBy(sql`random()`)
       .limit(STALE_BATCH);
     await Promise.all(
       stale.map(async ({ id, sessionId }) => {
