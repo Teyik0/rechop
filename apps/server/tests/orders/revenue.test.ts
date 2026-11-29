@@ -29,12 +29,11 @@ const shopOffset = (date: Date) =>
     .formatToParts(date)
     .find(({ type }) => type === "timeZoneName")
     ?.value.slice(3) ?? "";
-const shopMidnight = () => {
-  const now = new Date();
+const shopMidnight = (date = new Date()) => {
   const day = new Intl.DateTimeFormat("en-CA", {
     timeZone: SHOP_TIME_ZONE,
-  }).format(now);
-  return new Date(`${day}T00:00:00${shopOffset(now)}`).getTime();
+  }).format(date);
+  return new Date(`${day}T00:00:00${shopOffset(date)}`).getTime();
 };
 const shopDate = (date: Date) =>
   new Date(
@@ -51,6 +50,7 @@ describe.concurrent("orders revenue", () => {
       createdAt = daysAgo(days),
     ) => createTestOrder(testDb, userId, status, { totalAmount, createdAt });
     const midnight = shopMidnight();
+    const windowStart = shopMidnight(daysAgo(29));
     await Promise.all([
       order("PAID", 1000, 0),
       order("FULFILLED", 2000, 1),
@@ -62,6 +62,8 @@ describe.concurrent("orders revenue", () => {
       order("PENDING", 99, 0),
       order("PAID", 300, 0, new Date(midnight + 1_800_000)),
       order("PAID", 500, 1, new Date(midnight - 1_800_000)),
+      order("PAID", 70, 29, new Date(windowStart)),
+      order("PAID", 90, 30, new Date(windowStart - 1)),
     ]);
 
     const revenueOf = async (period: "7d" | "30d" | "90d") => {
@@ -81,10 +83,14 @@ describe.concurrent("orders revenue", () => {
     expect(facets.data).toMatchObject({
       revenue: month.total,
       previousRevenue: month.previousRevenue,
-      paidOrders: 5,
+      paidOrders: 6,
     });
     expect(month.days).toHaveLength(30);
-    expect(month.days.at(0)?.date).toEqual(shopDate(daysAgo(29)));
+    expect(month.days.at(0)).toEqual({
+      date: shopDate(daysAgo(29)),
+      revenue: 70,
+      orders: 1,
+    });
     expect(month.days.slice(-2)).toEqual([
       { date: shopDate(daysAgo(1)), revenue: 2500, orders: 2 },
       { date: shopDate(new Date()), revenue: 1300, orders: 2 },
@@ -97,8 +103,8 @@ describe.concurrent("orders revenue", () => {
       ]),
     ).toEqual([
       [7, 3800, 4000],
-      [30, 7800, 8000],
-      [90, 31_800, 0],
+      [30, 7870, 8090],
+      [90, 31_960, 0],
     ]);
   });
 
