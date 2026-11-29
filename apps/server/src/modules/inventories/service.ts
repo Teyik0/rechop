@@ -2,10 +2,25 @@ import type { Purge } from "@spice-world/server/lib/cdn";
 import { purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, asc, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import { status } from "elysia";
 
-import { inventoryTable, productTable } from "../../../drizzle/schema";
+import {
+  inventoryTable,
+  orderTable,
+  productTable,
+} from "../../../drizzle/schema";
 import {
   InsufficientStock,
   StockInUse,
@@ -117,17 +132,24 @@ export const inventoryService = {
   async facets({ name, state: wanted, owner }: InventoryModel.facetsQuery) {
     const byOwner = owned(owner);
     const byState = wanted && inState(wanted);
-    const [facets] = await db
-      .select({
-        all: tally(byOwner),
-        out: tally(and(byOwner, inState("out"))),
-        low: tally(and(byOwner, inState("low"))),
-        shared: tally(and(byState, isNull(productId))),
-        product: tally(and(byState, isNotNull(productId))),
-      })
-      .from(inventoryTable)
-      .leftJoin(productTable, eq(productTable.id, productId))
-      .where(named(name));
+    const [[facets], openOrders] = await Promise.all([
+      db
+        .select({
+          all: tally(byOwner),
+          out: tally(and(byOwner, inState("out"))),
+          low: tally(and(byOwner, inState("low"))),
+          shared: tally(and(byState, isNull(productId))),
+          product: tally(and(byState, isNotNull(productId))),
+          reserved: tally(and(byOwner, gt(inventoryTable.reserved, 0))),
+          unused: tally(
+            and(byOwner, isNull(productId), isNull(inventoryTable.leastUsage)),
+          ),
+        })
+        .from(inventoryTable)
+        .leftJoin(productTable, eq(productTable.id, productId))
+        .where(named(name)),
+      db.$count(orderTable, inArray(orderTable.status, ["PENDING", "PAID"])),
+    ]);
     return {
       state: {
         all: facets?.all ?? 0,
@@ -135,6 +157,9 @@ export const inventoryService = {
         low: facets?.low ?? 0,
       },
       owner: { shared: facets?.shared ?? 0, product: facets?.product ?? 0 },
+      reserved: facets?.reserved ?? 0,
+      unused: facets?.unused ?? 0,
+      openOrders,
     };
   },
 

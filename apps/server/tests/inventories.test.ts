@@ -325,11 +325,43 @@ describe.concurrent("Inventory routes", () => {
     expect(facets).toEqual({
       state: { all: 4, out: 1, low: 2 },
       owner: { shared: 3, product: 1 },
+      reserved: 0,
+      unused: 3,
+      openOrders: expect.any(Number),
     });
     expect(narrowed).toEqual({
       state: { all: 3, out: 1, low: 1 },
       owner: { shared: 1, product: 1 },
+      reserved: 0,
+      unused: 3,
+      openOrders: expect.any(Number),
     });
+  });
+
+  test("counts the stocks open orders reserve and the shared stocks nothing draws from", async () => {
+    const prefix = randomLowerString();
+    const create = async (suffix: string) => {
+      const { data } = await api.inventories.post({
+        name: `${prefix} ${suffix}`,
+        dimension: "COUNT",
+        quantity: 5,
+      });
+      expectDefined(data);
+      return data;
+    };
+    const [, drawn] = await Promise.all([create("idle"), create("drawn")]);
+    const product = await productDrawing(drawn.id);
+    const checkout = await orderService.createCheckout({
+      userId: await createTestUser(testDb),
+      items: [{ variantId: product.variants[0]?.id ?? "", quantity: 2 }],
+      shippingAddress,
+    });
+    expect(checkout).not.toBeInstanceOf(Error);
+    const { data } = await api.inventories.facets.get({
+      query: { name: prefix },
+    });
+    expect(data).toMatchObject({ reserved: 1, unused: 1 });
+    expect(data?.openOrders).toBeGreaterThanOrEqual(1);
   });
 
   test.each([

@@ -38,6 +38,9 @@ export const facets = t.Object(
       { shared: t.Integer(), product: t.Integer() },
       { additionalProperties: false },
     ),
+    reserved: t.Integer(),
+    unused: t.Integer(),
+    openOrders: t.Integer(),
   },
   { additionalProperties: false },
 );

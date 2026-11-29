@@ -65,8 +65,8 @@ import {
   PlusIcon,
   RulerIcon,
   SearchIcon,
+  SlidersHorizontalIcon,
   SquareDashedIcon,
-  TruckIcon,
   WeightIcon,
 } from "lucide-react";
 import type { ReactElement } from "react";
@@ -80,6 +80,7 @@ import {
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { Stats } from "../../../../components/stats";
 import { api } from "../../../../lib/api";
 import { formatCount, formatStock } from "../../../../lib/format";
 import { label } from "../../products/components/products-query";
@@ -339,15 +340,15 @@ function Restock({ stock }: { stock: Stock }) {
       <PopoverTrigger
         render={
           <Button
-            aria-label={`Restock ${stock.name}`}
+            aria-label={`Adjust ${stock.name}`}
             size="sm"
             type="button"
             variant="outline"
           />
         }
       >
-        <TruckIcon data-icon="inline-start" />
-        <span className="hidden sm:inline">Restock</span>
+        <SlidersHorizontalIcon data-icon="inline-start" />
+        <span className="hidden sm:inline">Adjust</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 gap-3 p-3">
         <RestockForm onDone={() => setOpen(false)} stock={stock} />
@@ -422,7 +423,9 @@ function RestockForm({ onDone, stock }: { onDone: () => void; stock: Stock }) {
       </form.Field>
       <form.Subscribe selector={(state) => state.values.amount}>
         {(amount) => {
-          const next = stock.quantity + sign * (amount || 0);
+          const next = sign
+            ? stock.quantity + sign * (amount || 0)
+            : (amount || 0) - stock.reserved;
           return (
             <>
               {sign ? (
@@ -446,10 +449,31 @@ function RestockForm({ onDone, stock }: { onDone: () => void; stock: Stock }) {
                   </span>
                 </p>
               ) : (
-                <p className="bg-muted text-muted-foreground rounded-md px-2.5 py-2 text-xs text-pretty">
-                  Count everything on the shelf. Pending and paid orders not yet
-                  shipped are deducted.
-                </p>
+                <div
+                  aria-live="polite"
+                  className="bg-muted grid gap-1 rounded-md px-2.5 py-2 tabular-nums"
+                >
+                  <p className="text-muted-foreground flex justify-between gap-2 text-xs">
+                    Reserved by orders to ship
+                    <span>{formatStock(stock.reserved, stock.dimension)}</span>
+                  </p>
+                  <p className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">
+                      {formatStock(stock.quantity, stock.dimension)}
+                    </span>
+                    <ArrowRightIcon
+                      aria-hidden="true"
+                      className="text-muted-foreground size-3.5"
+                    />
+                    <span
+                      className={`font-semibold ${next < 0 ? "text-destructive" : ""}`}
+                    >
+                      {next < 0
+                        ? "Below what orders reserve"
+                        : `${formatStock(next, stock.dimension)} available`}
+                    </span>
+                  </p>
+                </div>
               )}
               <div className="flex justify-end gap-2">
                 <Button
@@ -496,6 +520,11 @@ function StockLevel({ stock }: { stock: Stock }) {
             </span>
           ) : null}
           {quantity}
+          {stock.reserved ? (
+            <span className="text-muted-foreground text-xs font-normal">
+              · {formatStock(stock.reserved, stock.dimension)} reserved
+            </span>
+          ) : null}
         </span>
         {note ? (
           <span
@@ -524,60 +553,39 @@ function StockLevel({ stock }: { stock: Stock }) {
   );
 }
 
-function Overview({
-  facets,
-  query,
-  update,
-}: {
-  facets: InventoryModel.facets;
-  query: StocksQuery;
-  update: (patch: Partial<StocksQuery>) => void;
-}) {
+const STATES = [
+  ["all", "All", "text-muted-foreground"],
+  ["out", "Out", "text-destructive"],
+  ["low", "Low", "text-warning"],
+] as const;
+
+function Overview({ facets }: { facets: InventoryModel.facets }) {
   const { all, out, low } = facets.state;
-  const tiles = [
-    { state: undefined, title: "All Stocks", count: all, tone: "" },
-    {
-      state: "out",
-      title: "Out of Stock",
-      count: out,
-      tone: "text-destructive",
-    },
-    { state: "low", title: "Running Low", count: low, tone: "text-warning" },
-  ] as const;
   return (
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">
-      {tiles.map((tile) => (
-        <button
-          aria-pressed={query.state === tile.state}
-          className="bg-card ring-foreground/10 aria-pressed:ring-foreground focus-visible:ring-ring hover:bg-muted/50 grid cursor-pointer content-start gap-1 rounded-xl p-3 text-left ring-1 transition-[box-shadow,background-color] outline-none focus-visible:ring-2 aria-pressed:ring-2"
-          key={tile.title}
-          onClick={() => update({ state: tile.state })}
-          type="button"
-        >
-          <span
-            className={`flex h-4 items-center gap-1.5 text-xs font-medium ${tile.tone || "text-muted-foreground"}`}
-          >
-            {tile.tone ? (
-              <span className="size-1.5 rounded-full bg-current" />
-            ) : null}
-            {tile.title}
-          </span>
-          <span className="text-2xl font-semibold tracking-tight tabular-nums">
-            {formatCount(tile.count)}
-          </span>
-          {tile.state ? null : (
-            <span
-              aria-hidden="true"
-              className="bg-muted flex h-1.5 gap-0.5 overflow-hidden rounded-full"
-            >
-              <span className="bg-destructive" style={{ flex: out }} />
-              <span className="bg-warning" style={{ flex: low }} />
-              <span className="bg-success" style={{ flex: all - out - low }} />
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
+    <Stats
+      items={[
+        {
+          label: "Stocks",
+          value: formatCount(all),
+          hint: `${formatCount(facets.owner.shared)} shared`,
+        },
+        {
+          label: "Need Restock",
+          value: formatCount(out + low),
+          hint: `${formatCount(out)} out`,
+        },
+        {
+          label: "Reserved",
+          value: formatCount(facets.reserved),
+          hint: `${formatCount(facets.openOrders)} open ${facets.openOrders === 1 ? "order" : "orders"}`,
+        },
+        {
+          label: "Unused",
+          value: formatCount(facets.unused),
+          hint: "shared, drawn by none",
+        },
+      ]}
+    />
   );
 }
 
@@ -638,6 +646,32 @@ function Toolbar({
           /
         </kbd>
       </div>
+      <ToggleGroup
+        aria-label="Level"
+        className="bg-muted p-0.5"
+        onValueChange={([value]) => {
+          if (value) {
+            update({
+              state: value === "out" || value === "low" ? value : undefined,
+            });
+          }
+        }}
+        spacing={0.5}
+        value={[query.state ?? "all"]}
+      >
+        {STATES.map(([value, text, tone]) => (
+          <ToggleGroupItem
+            className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
+            key={value}
+            value={value}
+          >
+            {text}
+            <span className={`text-xs tabular-nums ${tone}`}>
+              {formatCount(facets.state[value])}
+            </span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
       <ToggleGroup
         aria-label="Owner"
         className="bg-muted p-0.5"
@@ -710,7 +744,7 @@ export function StocksTable({
   const [current, update] = useStocksQuery(query);
   return (
     <>
-      <Overview facets={facets} query={current} update={update} />
+      <Overview facets={facets} />
       <Toolbar facets={facets} query={current} update={update} />
       {stocks.length ? (
         <div className="grid gap-3">
