@@ -4,6 +4,7 @@ import {
   isAdmin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { uuidGuard } from "../shared";
@@ -19,6 +20,7 @@ export const ordersRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
+  .use(furinInvalidate())
   .post(
     "/checkout",
     {
@@ -69,8 +71,10 @@ export const ordersRouter = new Elysia({
         200: OrderModel.orderResult,
       },
     },
-    async ({ params, body }) =>
-      await orderService.updateStatus({ ...params, ...body }),
+    async ({ params, body, invalidate }) => {
+      invalidate("/orders");
+      return await orderService.updateStatus({ ...params, ...body });
+    },
   )
   .patch(
     "/:id/shipping",
@@ -81,6 +85,8 @@ export const ordersRouter = new Elysia({
         200: OrderModel.orderResult,
       },
     },
-    async ({ params, body }) =>
-      await orderService.updateShipping({ ...params, ...body }),
+    async ({ params, body, invalidate }) => {
+      invalidate("/orders");
+      return await orderService.updateShipping({ ...params, ...body });
+    },
   );
