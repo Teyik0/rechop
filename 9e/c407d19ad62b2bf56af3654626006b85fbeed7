@@ -1,0 +1,23 @@
+apps/server/src/modules/orders/service.ts
+  s_1cb60a6ac4a9a9::t_686f6c4a55b714 115-116
+apps/server/tests/orders/checkout.test.ts
+  s_1cb60a6ac4a9a9::t_ed25d5de80a372 3,10
+apps/server/tests/orders/reconcile.test.ts
+  s_1cb60a6ac4a9a9::t_ed25d5de80a372 1-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ec407d19ad62b2bf56af3654626006b85fbeed7",
+  "prompts": {},
+  "sessions": {
+    "s_1cb60a6ac4a9a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "92e2b7c7-3c25-4bd2-aae4-3ed31f96cc32",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
