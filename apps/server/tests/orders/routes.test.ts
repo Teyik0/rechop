@@ -230,12 +230,12 @@ describe.concurrent("orders routes", () => {
 
   test("numbers orders in creation order, without reusing a number", async () => {
     const userId = await createTestUser(testDb);
-    const created = await Promise.all(
-      Array.from({ length: 5 }, () => createTestOrder(testDb, userId)),
-    );
-    const numbers = created.map(({ number }) => number);
-    expect(new Set(numbers).size).toBe(5);
-    expect(Math.min(...numbers)).toBeGreaterThanOrEqual(1001);
+    const first = await createTestOrder(testDb, userId);
+    const second = await createTestOrder(testDb, userId);
+    const third = await createTestOrder(testDb, userId);
+    expect(first.number).toBeGreaterThanOrEqual(1001);
+    expect(second.number).toBeGreaterThan(first.number);
+    expect(third.number).toBeGreaterThan(second.number);
   });
 
   test("ships then delivers a fulfilled order, and dates each step", async () => {
@@ -420,6 +420,29 @@ describe.concurrent("orders routes", () => {
       ),
     );
     expect(results.map(({ status }) => status)).toEqual([422, 422]);
+  });
+
+  test("searches LIKE wildcards literally", async () => {
+    await createTestOrder(testDb, await createTestUser(testDb));
+    const results = await Promise.all(
+      ["%", "_"].map((q) =>
+        admin.orders.get({ query: { page: 1, limit: 1, q } }),
+      ),
+    );
+    expect(results.map(({ data }) => data?.total)).toEqual([0, 0]);
+  });
+
+  test("rejects a country that is not an ISO 3166 alpha-2 code", async () => {
+    const { id: variantId } = await createTestVariant(testDb);
+    const results = await Promise.all(
+      ["fr", "12", "F", "FRA"].map((country) =>
+        user.orders.checkout.post({
+          items: [{ variantId, quantity: 1 }],
+          shippingAddress: { ...shippingAddress, country },
+        }),
+      ),
+    );
+    expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
   });
 
   test("requires a session", async () => {

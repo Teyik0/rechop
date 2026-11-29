@@ -45,6 +45,9 @@ import { isShippable, OrderStatusBadge, ShippingState } from "./order-status";
 type Order = OrderModel.orderResult;
 
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
+const COUNTRY_CODE = /^[A-Z]{2}$/u;
+const countryName = (code: string) =>
+  COUNTRY_CODE.test(code) ? regions.of(code) : code;
 
 export function OrderView({ initial }: { initial: Order }) {
   const [order, setOrder] = useState(initial);
@@ -188,7 +191,7 @@ export function OrderView({ initial }: { initial: Order }) {
                   {order.shippingAddress.city}
                   <br />
                   <span className="text-muted-foreground">
-                    {regions.of(order.shippingAddress.country)}
+                    {countryName(order.shippingAddress.country)}
                   </span>
                 </address>
               ) : (
@@ -548,8 +551,12 @@ function Copyable({ children, value }: { children: ReactNode; value: string }) {
         aria-label={`Copy ${value}`}
         className="shrink-0"
         onClick={async () => {
-          await navigator.clipboard.writeText(value);
-          toast.success("Copied to clipboard.");
+          try {
+            await navigator.clipboard.writeText(value);
+            toast.success("Copied to clipboard.");
+          } catch {
+            toast.error("Couldn’t copy to the clipboard.");
+          }
         }}
         size="icon-xs"
         variant="ghost"

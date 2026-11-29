@@ -68,10 +68,9 @@ describe.concurrent("order refunds", () => {
       status: "REFUNDED",
       closedAt: expect.any(Date),
     });
-    expect(stripe.refund).toHaveBeenCalledWith(
-      { payment_intent: paymentIntentId },
-      { idempotencyKey: `refund-${order.id}` },
-    );
+    expect(stripe.refund).toHaveBeenCalledWith({
+      payment_intent: paymentIntentId,
+    });
     expect(await stockOf(testDb, variant.id)).toBe(10);
     expect(stale).toEqual([`product:${variant.productId}`, "products"]);
   });
@@ -142,8 +141,38 @@ describe.concurrent("order refunds", () => {
     expect(await stockOf(testDb, variant.id)).toBe(10);
   });
 
+  test.each(["pending", "requires_action"] as const)(
+    "keeps the order paid while Stripe holds the refund %s",
+    async (status) => {
+      const { order, paymentIntentId, variant } = await paidOrder();
+      stripe.refundOutcomes.set(paymentIntentId, () =>
+        Promise.resolve({ status }),
+      );
+      const { error } = await refund(order.id);
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "REFUND_PENDING" },
+      });
+      expect(
+        await testDb.db.query.order.findFirst({ where: { id: order.id } }),
+      ).toMatchObject({ status: "PAID", closedAt: null });
+      expect(await stockOf(testDb, variant.id)).toBe(7);
+    },
+  );
+
+  test("ignores a partial refund", async () => {
+    const { order, paymentIntentId, variant } = await paidOrder();
+    expect(
+      await orderService.handleOrderRefunded(
+        paymentIntentId,
+        order.totalAmount - 1,
+      ),
+    ).toMatchObject({ status: "PAID" });
+    expect(await stockOf(testDb, variant.id)).toBe(7);
+  });
+
   test("refuses an order paid without a Stripe payment, and writes nothing", async () => {
-    const { order } = await paidOrder();
+    const { order, paymentIntentId } = await paidOrder();
     await testDb.db
       .update(orderTable)
       .set({ stripePaymentIntentId: null })
@@ -153,8 +182,8 @@ describe.concurrent("order refunds", () => {
       status: 409,
       value: { code: "NO_PAYMENT_TO_REFUND" },
     });
-    expect(stripe.refund).not.toHaveBeenCalledWith(expect.anything(), {
-      idempotencyKey: `refund-${order.id}`,
+    expect(stripe.refund).not.toHaveBeenCalledWith({
+      payment_intent: paymentIntentId,
     });
   });
 

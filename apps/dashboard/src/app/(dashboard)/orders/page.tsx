@@ -2,6 +2,7 @@ import * as OrderModel from "@spice-world/server/modules/orders/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
@@ -24,7 +25,7 @@ import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { SearchIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Page } from "../../../components/page";
 import { api } from "../../../lib/api";
@@ -42,6 +43,8 @@ import {
 
 const PAGE_SIZE = 20;
 const NUMBER_SIGN = /^#/u;
+const toQ = (value: string) =>
+  value.trim().replace(NUMBER_SIGN, "") || undefined;
 const STATUSES = OrderModel.OrderStatus.anyOf.map(({ const: s }) => s);
 
 const ordersQuery = t.Omit(OrderModel.getQuery, ["limit"], {
@@ -93,12 +96,14 @@ export const route = defineRoute("/(dashboard)/orders/")
 
 function useUpdateQuery(query: OrdersQuery) {
   const navigate = useNavigate();
-  return (patch: Partial<OrdersQuery>) =>
-    navigate({
-      to: "/orders",
-      search: { ...query, page: 1, ...patch },
-      replace: true,
-    });
+  const latest = useRef(query);
+  useEffect(() => {
+    latest.current = query;
+  });
+  return (patch: Partial<OrdersQuery>) => {
+    latest.current = { ...latest.current, page: 1, ...patch };
+    return navigate({ to: "/orders", search: latest.current, replace: true });
+  };
 }
 
 function OrdersToolbar({
@@ -111,6 +116,14 @@ function OrdersToolbar({
   const update = useUpdateQuery(query);
   const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(debounce.current), []);
+  const [search, setSearch] = useState(query.q ?? "");
+  const [shown, setShown] = useState(query.q);
+  if (query.q !== shown) {
+    setShown(query.q);
+    if (query.q !== toQ(search)) {
+      setSearch(query.q ?? "");
+    }
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -120,17 +133,18 @@ function OrdersToolbar({
           aria-label="Search orders"
           autoComplete="off"
           className="bg-card pl-8"
-          defaultValue={query.q}
+          maxLength={100}
           name="q"
           onChange={(e) => {
+            setSearch(e.target.value);
             clearTimeout(debounce.current);
-            const q =
-              e.target.value.trim().replace(NUMBER_SIGN, "") || undefined;
+            const q = toQ(e.target.value);
             debounce.current = setTimeout(() => update({ q }), 300);
           }}
           placeholder="Order number, email or name…"
           spellCheck={false}
           type="search"
+          value={search}
         />
       </div>
       <ToggleGroup
@@ -176,12 +190,19 @@ function OrdersTable({
       <Empty className="border">
         <EmptyHeader>
           <EmptyTitle>No orders found</EmptyTitle>
-          <EmptyDescription>
-            {query.q || query.status
-              ? "Try another search, or clear the filters."
-              : "Orders appear here once customers check out."}
-          </EmptyDescription>
+          <EmptyDescription>{emptyHint(orders.total, query)}</EmptyDescription>
         </EmptyHeader>
+        {orders.total > 0 ? (
+          <EmptyContent>
+            <Button
+              onClick={() => update({ page: 1 })}
+              size="sm"
+              variant="outline"
+            >
+              Back to the First Page
+            </Button>
+          </EmptyContent>
+        ) : null}
       </Empty>
     );
   }
@@ -282,6 +303,15 @@ function OrdersTable({
       </div>
     </div>
   );
+}
+
+function emptyHint(total: number, query: OrdersQuery) {
+  if (total > 0) {
+    return "This page is past the last order.";
+  }
+  return query.q || query.status
+    ? "Try another search, or clear the filters."
+    : "Orders appear here once customers check out.";
 }
 
 function Thumbnails({ items }: { items: OrderModel.orderResult["items"] }) {

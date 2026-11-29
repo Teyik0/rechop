@@ -30,6 +30,7 @@ import {
 import { InsufficientStock } from "../products/errors";
 import { refreshListing } from "../products/service";
 import type { uuidGuard } from "../shared";
+import { likePattern } from "../shared";
 import {
   InvalidShippingTransition,
   InvalidStatusTransition,
@@ -40,6 +41,7 @@ import {
   OrderStatusChanged,
   PriceChanged,
   RefundFailed,
+  RefundPending,
   StripeUnavailable,
   VariantNotAvailable,
 } from "./errors";
@@ -265,10 +267,13 @@ export const orderService = {
       if (!stripePaymentIntentId) {
         return new NoPaymentToRefund();
       }
-      if (!(await refundStripePayment(stripePaymentIntentId, id))) {
-        return new RefundFailed();
+      const refund = await refundStripePayment(stripePaymentIntentId);
+      if (refund === "succeeded") {
+        return await this.handleOrderRefunded(stripePaymentIntentId);
       }
-      return await this.handleOrderRefunded(stripePaymentIntentId);
+      return refund === "pending" || refund === "requires_action"
+        ? new RefundPending()
+        : new RefundFailed();
     }
     const [updated] = await db
       .update(orderTable)
@@ -281,7 +286,7 @@ export const orderService = {
     return (await find({ id })) ?? new OrderNotFound();
   },
 
-  async handleOrderRefunded(stripePaymentIntentId: string) {
+  async handleOrderRefunded(stripePaymentIntentId: string, amount?: number) {
     const restocked = await db.transaction(async (tx) => {
       const [refunded] = await tx
         .update(orderTable)
@@ -290,6 +295,9 @@ export const orderService = {
           and(
             eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
             inArray(orderTable.status, ["PAID", "FULFILLED"]),
+            amount === undefined
+              ? undefined
+              : eq(orderTable.totalAmount, amount),
           ),
         )
         .returning({
@@ -345,7 +353,7 @@ export const orderService = {
         from: "Spice World <orders@spiceworld.com>",
         to: order.user.email as string,
         subject: `Votre commande #${order.number} a été expédiée`,
-        html: `<p>Bonne nouvelle ! Votre commande a été expédiée.</p><p>Numéro de suivi : ${shipping.trackingNumber}</p>`,
+        html: `<p>Bonne nouvelle ! Votre commande a été expédiée.</p><p>Numéro de suivi : ${Bun.escapeHTML(shipping.trackingNumber)}</p>`,
       });
     }
     return order;
@@ -501,8 +509,8 @@ const listFilter = (
               .from(userTable)
               .where(
                 or(
-                  ilike(userTable.email, `%${q}%`),
-                  ilike(userTable.name, `%${q}%`),
+                  ilike(userTable.email, likePattern(q)),
+                  ilike(userTable.name, likePattern(q)),
                 ),
               ),
           ),
