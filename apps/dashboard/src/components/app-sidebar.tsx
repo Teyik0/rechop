@@ -81,12 +81,15 @@ export function AppSidebar({
             {NAV.map((item) => (
               <SidebarMenuItem key={item.to}>
                 <SidebarMenuButton
+                  disabled={!user.twoFactorEnabled}
                   isActive={
                     item.to === "/"
                       ? path === "/"
                       : path === item.to || path?.startsWith(`${item.to}/`)
                   }
-                  render={<Link to={item.to} />}
+                  render={
+                    user.twoFactorEnabled ? <Link to={item.to} /> : undefined
+                  }
                   tooltip={item.title}
                 >
                   <item.icon />
