@@ -43,6 +43,7 @@ import {
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 
+import { FilterGroup, MenuCount } from "../../../../components/filters";
 import { api } from "../../../../lib/api";
 import {
   formatAgo,
@@ -55,7 +56,7 @@ import { BulkActions } from "./bulk-actions";
 import { useQuickEditContext } from "./product-quick-edit";
 import type { ProductsQuery } from "./products-query";
 import { listQuery, STATUSES, useProductsQuery } from "./products-query";
-import { CategoryFilter, FilterGroup, MenuCount } from "./products-toolbar";
+import { CategoryFilter } from "./products-toolbar";
 
 export const PAGE_SIZE = 25;
 

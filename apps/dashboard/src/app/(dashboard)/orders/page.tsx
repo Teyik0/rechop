@@ -1,12 +1,21 @@
 import * as OrderModel from "@spice-world/server/modules/orders/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  MENU_CONTENT,
+  MENU_ITEM,
+} from "@spice-world/ui/components/dropdown-menu";
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@spice-world/ui/components/empty";
-import { Input } from "@spice-world/ui/components/input";
 import {
   Table,
   TableBody,
@@ -24,10 +33,18 @@ import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
-import { SearchIcon, XIcon } from "lucide-react";
+import { CalendarIcon, ListFilterIcon } from "lucide-react";
 import type { ComponentProps } from "react";
-import { useEffect, useRef, useState } from "react";
 
+import {
+  ActiveFilters,
+  FilterGroup,
+  MenuCount,
+  SearchInput,
+  Shortcut,
+  SortMenu,
+  useQueryState,
+} from "../../../components/filters";
 import { LoadMore } from "../../../components/load-more";
 import { Page } from "../../../components/page";
 import { Stats } from "../../../components/stats";
@@ -43,7 +60,6 @@ import {
   isOverdue,
   isShippable,
   OrderStatusBadge,
-  shippingLabel,
   ShippingState,
 } from "./components/order-status";
 
@@ -52,6 +68,26 @@ const NUMBER_SIGN = /^#/u;
 const toQ = (value: string) =>
   value.trim().replace(NUMBER_SIGN, "") || undefined;
 const STATUSES = OrderModel.OrderStatus.anyOf.map(({ const: s }) => s);
+const SHIPPING_STATUSES = OrderModel.ShippingStatus.anyOf.map(
+  ({ const: s }) => s,
+);
+const SHIPPING = {
+  PENDING: "Not Shipped",
+  SHIPPED: "Shipped",
+  DELIVERED: "Delivered",
+} satisfies Record<OrderModel.ShippingStatus, string>;
+const PERIODS = {
+  "1d": "Last 24 Hours",
+  "7d": "Last 7 Days",
+  "30d": "Last 30 Days",
+  "90d": "Last 90 Days",
+  "365d": "Last 12 Months",
+} satisfies Record<OrderModel.OrderPeriod, string>;
+const PERIOD_KEYS = OrderModel.OrderPeriod.anyOf.map(({ const: p }) => p);
+const SORTS = { createdAt: "Date", totalAmount: "Total" } satisfies Record<
+  NonNullable<OrderModel.getQuery["sortBy"]>,
+  string
+>;
 
 const ordersQuery = t.Omit(OrderModel.getQuery, ["page", "limit"], {
   additionalProperties: false,
@@ -66,7 +102,15 @@ export const route = defineRoute("/(dashboard)/orders/")
         query: { ...query, page: 1, limit: PAGE_SIZE },
         headers: { cookie },
       }),
-      api.orders.facets.get({ query: { q: query.q }, headers: { cookie } }),
+      api.orders.facets.get({
+        query: {
+          q: query.q,
+          status: query.status,
+          shipping: query.shipping,
+          period: query.period,
+        },
+        headers: { cookie },
+      }),
     ]);
     if (orders.error) {
       throw orders.error;
@@ -80,13 +124,7 @@ export const route = defineRoute("/(dashboard)/orders/")
   .page(({ facets, query }) => (
     <Page title="Orders">
       <Stats items={statsOf(facets)} />
-      <OrdersToolbar
-        counts={[
-          ["ALL", Object.values(facets.status).reduce((a, b) => a + b, 0)],
-          ...STATUSES.map((s) => [s, facets.status[s]] as const),
-        ]}
-        query={query}
-      />
+      <OrdersToolbar facets={facets} query={query} />
       <OrdersTable query={query} />
     </Page>
   ));
@@ -122,97 +160,184 @@ function statsOf(
   ];
 }
 
-function useUpdateQuery(query: OrdersQuery) {
-  const navigate = useNavigate();
-  const latest = useRef(query);
-  useEffect(() => {
-    latest.current = query;
-  });
-  return (patch: Partial<OrdersQuery>) => {
-    latest.current = { ...latest.current, ...patch };
-    return navigate({ to: "/orders", search: latest.current, replace: true });
-  };
-}
-
 function OrdersToolbar({
-  counts,
+  facets,
   query,
 }: {
-  counts: (readonly [string, number])[];
+  facets: OrderModel.facets;
   query: OrdersQuery;
 }) {
-  const update = useUpdateQuery(query);
-  const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(debounce.current), []);
-  const [search, setSearch] = useState(query.q ?? "");
-  const [shown, setShown] = useState(query.q);
-  if (query.q !== shown) {
-    setShown(query.q);
-    if (query.q !== toQ(search)) {
-      setSearch(query.q ?? "");
+  const navigate = useNavigate();
+  const [current, update] = useQueryState(query, (search) =>
+    navigate({ to: "/orders", search, replace: true }),
+  );
+  const all = Object.values(facets.status).reduce((a, b) => a + b, 0);
+  const picked = new Set(current.shipping);
+  const toShip =
+    current.status === "FULFILLED" &&
+    current.shipping?.length === 1 &&
+    current.shipping[0] === "PENDING";
+  const pick = (shipping: OrderModel.ShippingStatus, checked: boolean) => {
+    const next = new Set(picked);
+    if (checked) {
+      next.add(shipping);
+    } else {
+      next.delete(shipping);
     }
-  }
+    update({ shipping: next.size ? [...next] : undefined });
+  };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="relative w-full sm:w-72">
-        <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-        <Input
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
           aria-label="Search orders"
-          autoComplete="off"
-          className="bg-card pl-8"
           maxLength={100}
           name="q"
-          onChange={(e) => {
-            setSearch(e.target.value);
-            clearTimeout(debounce.current);
-            const q = toQ(e.target.value);
-            debounce.current = setTimeout(() => update({ q }), 300);
-          }}
+          normalize={toQ}
+          onSearch={(q) => update({ q })}
           placeholder="Order number, email or name…"
-          spellCheck={false}
-          type="search"
-          value={search}
+          value={current.q}
+        />
+        <ToggleGroup
+          aria-label="Status"
+          className="bg-muted max-w-full overflow-x-auto p-0.5"
+          onValueChange={([value]) => {
+            if (value) {
+              update({ status: STATUSES.find((s) => s === value) });
+            }
+          }}
+          spacing={0.5}
+          value={[current.status ?? "ALL"]}
+        >
+          {(["ALL", ...STATUSES] as const).map((status) => (
+            <ToggleGroupItem
+              className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
+              key={status}
+              value={status}
+            >
+              {label(status)}
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {formatCount(status === "ALL" ? all : facets.status[status])}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" />}>
+            <ListFilterIcon data-icon="inline-start" />
+            Shipping
+            {current.shipping ? (
+              <span className="tabular-nums">· {current.shipping.length}</span>
+            ) : null}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className={MENU_CONTENT}>
+            <FilterGroup>
+              {SHIPPING_STATUSES.map((shipping) => (
+                <DropdownMenuCheckboxItem
+                  checked={picked.has(shipping)}
+                  className={MENU_ITEM}
+                  key={shipping}
+                  onCheckedChange={(checked) => pick(shipping, checked)}
+                >
+                  {SHIPPING[shipping]}
+                  <MenuCount value={facets.shipping[shipping]} />
+                </DropdownMenuCheckboxItem>
+              ))}
+            </FilterGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" />}>
+            <CalendarIcon data-icon="inline-start" />
+            {current.period ? PERIODS[current.period] : "Any Time"}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className={MENU_CONTENT}>
+            <FilterGroup>
+              <DropdownMenuRadioGroup
+                onValueChange={(value) =>
+                  update({ period: PERIOD_KEYS.find((p) => p === value) })
+                }
+                value={current.period ?? "any"}
+              >
+                <DropdownMenuRadioItem className={MENU_ITEM} value="any">
+                  Any Time
+                </DropdownMenuRadioItem>
+                {PERIOD_KEYS.map((period) => (
+                  <DropdownMenuRadioItem
+                    className={MENU_ITEM}
+                    key={period}
+                    value={period}
+                  >
+                    {PERIODS[period]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </FilterGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <SortMenu
+          onChange={update}
+          sortBy={current.sortBy ?? "createdAt"}
+          sortDir={current.sortDir ?? "desc"}
+          sorts={SORTS}
         />
       </div>
-      <ToggleGroup
-        aria-label="Status"
-        className="bg-muted max-w-full overflow-x-auto p-0.5"
-        onValueChange={([value]) => {
-          if (value) {
-            update({
-              status: STATUSES.find((s) => s === value),
-              shippingStatus: undefined,
-            });
-          }
-        }}
-        spacing={0.5}
-        value={[query.status ?? "ALL"]}
+      <ActiveFilters
+        chips={[
+          ...(current.q
+            ? [
+                {
+                  key: "q",
+                  text: `Search: “${current.q}”`,
+                  onRemove: () => update({ q: undefined }),
+                },
+              ]
+            : []),
+          ...(current.shipping ?? []).map((shipping) => ({
+            key: shipping,
+            text: `Shipping: ${SHIPPING[shipping]}`,
+            onRemove: () => pick(shipping, false),
+          })),
+          ...(current.period
+            ? [
+                {
+                  key: "period",
+                  text: `Period: ${PERIODS[current.period]}`,
+                  onRemove: () => update({ period: undefined }),
+                },
+              ]
+            : []),
+        ]}
+        onClear={() =>
+          update({ q: undefined, shipping: undefined, period: undefined })
+        }
       >
-        {counts.map(([status, count]) => (
-          <ToggleGroupItem
-            className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
-            key={status}
-            value={status}
-          >
-            {label(status)}
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {formatCount(count)}
-            </span>
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      {query.shippingStatus ? (
-        <Button
-          onClick={() => update({ shippingStatus: undefined })}
-          size="sm"
-          variant="outline"
-        >
-          {shippingLabel(query.shippingStatus)}
-          <XIcon aria-hidden="true" data-icon="inline-end" />
-          <span className="sr-only">Clear shipping filter</span>
-        </Button>
-      ) : null}
+        <span className="tabular-nums">
+          {formatCount(current.status ? facets.status[current.status] : all)}
+        </span>{" "}
+        orders
+        {facets.toShip ? (
+          <>
+            {" · "}
+            <Shortcut
+              active={toShip}
+              className="text-warning"
+              onClick={() =>
+                update(
+                  toShip
+                    ? { status: undefined, shipping: undefined }
+                    : { status: "FULFILLED", shipping: ["PENDING"] },
+                )
+              }
+            >
+              {formatCount(facets.toShip)} to ship
+            </Shortcut>
+          </>
+        ) : null}
+      </ActiveFilters>
     </div>
   );
 }
@@ -241,7 +366,7 @@ function OrdersTable({ query }: { query: OrdersQuery }) {
         <EmptyHeader>
           <EmptyTitle>No orders found</EmptyTitle>
           <EmptyDescription>
-            {query.q || query.status
+            {query.q || query.status || query.shipping || query.period
               ? "Try another search, or clear the filters."
               : "Orders appear here once customers check out."}
           </EmptyDescription>

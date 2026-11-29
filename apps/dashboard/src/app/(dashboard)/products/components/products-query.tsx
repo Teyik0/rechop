@@ -4,14 +4,9 @@ import { useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import type { ReactNode } from "react";
-import {
-  createContext,
-  use,
-  useEffect,
-  useOptimistic,
-  useRef,
-  useTransition,
-} from "react";
+import { createContext, use } from "react";
+
+import { useQueryState } from "../../../../components/filters";
 
 export const productsQuery = t.Object(
   {
@@ -28,24 +23,9 @@ export const STATUSES = ProductModel.productStatus.anyOf.map((s) => s.const);
 
 function useOptimisticQuery(query: ProductsQuery) {
   const navigate = useNavigate();
-  const [, startTransition] = useTransition();
-  const [optimistic, setOptimistic] = useOptimistic(
-    query,
-    (state, patch: Partial<ProductsQuery>) => ({ ...state, ...patch }),
+  return useQueryState(query, (search) =>
+    navigate({ to: "/products", search, replace: true }),
   );
-  const latest = useRef(optimistic);
-  useEffect(() => {
-    latest.current = optimistic;
-  });
-  const update = (patch: Partial<ProductsQuery>) => {
-    const search = { ...latest.current, ...patch };
-    latest.current = search;
-    startTransition(async () => {
-      setOptimistic(patch);
-      await navigate({ to: "/products", search, replace: true });
-    });
-  };
-  return [optimistic, update] as const;
 }
 
 const ProductsQueryContext = createContext<ReturnType<

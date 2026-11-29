@@ -29,9 +29,6 @@ const STUCK_AFTER = 2 * 86_400_000;
 export const isOverdue = (date: Date | string | null) =>
   date !== null && Date.now() - new Date(date).getTime() > STUCK_AFTER;
 
-export const shippingLabel = (status: OrderModel.ShippingStatus) =>
-  SHIPPING[status][0];
-
 export const isShippable = (status: OrderModel.OrderStatus) =>
   status === "PAID" || status === "FULFILLED";
 
