@@ -1,0 +1,67 @@
+apps/dashboard/src/app/(dashboard)/users/components/user-detail.tsx
+  s_0c2022d1967471::t_39747809c1ada7 38,158,189,359,466,504,544
+  s_0c2022d1967471::t_ba7e69698b3209 291
+  s_0c2022d1967471::t_1e4626aa0e8111 1-37,39-115,117,119-157,159-188,190-290,292-358,360-465,467-480,482-503,505-543,545-559
+  s_0c2022d1967471::t_44d5709b9ffc13 116,118,481,560-567
+apps/server/src/modules/users/model.ts
+  s_0c2022d1967471::t_9caf8d5a432fbf 1-66
+apps/server/tests/users.test.ts
+  s_0c2022d1967471::t_e7fe6befa6692d 123-127,135,140
+  s_0c2022d1967471::t_e5366b1cbfbc1f 1-122,128-134,136-139,141-188
+apps/dashboard/src/app/(dashboard)/users/components/user-orders.tsx
+  s_0c2022d1967471::t_f19342b89444bb 84
+  s_0c2022d1967471::t_858c93e319fdb5 1-83,85-131
+apps/server/tests/orders/routes.test.ts
+  s_0c2022d1967471::t_3b0aa8708bbff2 118-131
+apps/server/src/modules/orders/model.ts
+  s_0c2022d1967471::t_ed636e48669b17 64
+apps/dashboard/src/components/app-sidebar.tsx
+  s_0c2022d1967471::t_6f5755794f2ea9 32,42
+apps/dashboard/src/app/(dashboard)/users/[id]/page.tsx
+  s_0c2022d1967471::t_0b42a4784b315a 18,23-25
+  s_0c2022d1967471::t_cd43775dac8325 77
+  s_0c2022d1967471::t_f24f86967ad09b 1-17,19-22,26-76,78-92
+  s_0c2022d1967471::t_2a86f56a4b41e8 93-98
+apps/dashboard/src/app/(dashboard)/users/components/users-toolbar.tsx
+  s_0c2022d1967471::t_770fa72233192f 1-101
+  s_0c2022d1967471::t_f5429e53a070de 102-107
+apps/server/src/index.ts
+  s_0c2022d1967471::t_ed636e48669b17 11,48
+apps/dashboard/src/app/(dashboard)/users/page.tsx
+  s_0c2022d1967471::t_f57e6c07565cad 1-55
+apps/server/src/modules/users/errors.ts
+  s_0c2022d1967471::t_f87b3b09f19e38 1-5
+apps/server/src/modules/users/service.ts
+  s_0c2022d1967471::t_76f5e50b1a206a 1-100
+  s_0c2022d1967471::t_bbdf8fdca9aa76 101-102
+apps/dashboard/src/lib/format.ts
+  s_0c2022d1967471::t_ba7e69698b3209 29-30
+  s_0c2022d1967471::t_6f5755794f2ea9 31
+  s_0c2022d1967471::t_fc50343d119fe8 32
+apps/dashboard/src/app/(dashboard)/users/components/user-ui.tsx
+  s_0c2022d1967471::t_6b3f5492a520c1 16,19,27,40-41,53-54,56-79,81,85-86
+  s_0c2022d1967471::t_67041dc1ea6d5d 1-15,17-18,20-26,28-39,42-52,55,80,82-84,87-90
+apps/dashboard/src/components/load-more.tsx
+  s_0c2022d1967471::t_24ab1d8fcf5fc1 1-53
+apps/server/src/modules/users/index.ts
+  s_0c2022d1967471::t_4d6d4100a877b7 1-41
+apps/dashboard/src/app/(dashboard)/users/components/users-table.tsx
+  s_0c2022d1967471::t_20548890a5319d 1-148
+  s_0c2022d1967471::t_ab94b9bfd5a23a 149-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eb9893e8d6419b73c71a6786048821e93846d393",
+  "prompts": {},
+  "sessions": {
+    "s_0c2022d1967471": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50ed2329-328f-4f37-8b5c-17bc791c045f",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
