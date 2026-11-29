@@ -1,0 +1,45 @@
+name: Migrate Production
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/server/drizzle/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: 1.4.5
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Resolve production database
+        shell: bash
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_API: https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}
+        run: |
+          url=$(curl -sSf -H "Authorization: Bearer $NEON_API_KEY" \
+            "$NEON_API/connection_uri?database_name=neondb&role_name=neondb_owner" | jq -r .uri)
+          test -n "$url" && test "$url" != null
+          echo "::add-mask::$url"
+          echo "DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Migrate production database
+        working-directory: apps/server
+        run: bun run db:migrate
