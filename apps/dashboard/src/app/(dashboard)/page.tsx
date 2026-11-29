@@ -42,7 +42,7 @@ import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
 const RECENT_ORDERS = { page: 1, limit: 5 };
 const LOW_STOCK = {
   stock: "low",
-  sortBy: "stock",
+  sortBy: "level",
   sortDir: "asc",
   take: 5,
 } satisfies ProductModel.getQuery;
@@ -429,7 +429,10 @@ function LowStock() {
                   left
                 </span>
                 <span className="text-muted-foreground">
-                  {product.variantCount > 1 ? "lowest variant · " : ""}alert at{" "}
+                  {product.stockMode === "VARIANT" && product.variantCount > 1
+                    ? "lowest variant · "
+                    : ""}
+                  alert at{" "}
                   {formatStock(stock?.lowStockAt ?? 0, product.stockDimension)}
                 </span>
               </span>

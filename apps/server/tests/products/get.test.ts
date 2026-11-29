@@ -418,7 +418,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expect(lows.data?.[0]?.variantCount).toBe(1);
     });
 
-    it("gives the inventory closest to its alert level, for admins only", async () => {
+    it("gives and sorts by the inventory lowest against its alert level, for admins only", async () => {
       const own = await createTestVariant(testDb, { stock: 5, lowStockAt: 10 });
       await insertVariant(testDb.db, {
         productId: own.productId,
@@ -449,9 +449,14 @@ describe.concurrent("GET /products - Integration Tests", () => {
       });
       const categories = products.map(({ category }) => category?.name ?? "");
 
-      const [admin, visitor] = await Promise.all([
+      const [admin, visitor, byLevel] = await Promise.all([
         api.products.get({ query: { categories } }),
         treaty(productsRouter).products.get({ query: { categories } }),
+        api.products.get({ query: { categories, sortBy: "level" } }),
+      ]);
+      expect(byLevel.data?.map(({ id }) => id)).toEqual([
+        own.productId,
+        shared.productId,
       ]);
       expect(
         Object.fromEntries(

@@ -93,6 +93,7 @@ export const getQuery = t.Object(
         t.Literal("priceMin"),
         t.Literal("priceMax"),
         t.Literal("stock"),
+        t.Literal("level"),
       ]),
     ),
     sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
