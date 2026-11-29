@@ -1,7 +1,17 @@
 import { purge, purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
 import { db } from "@spice-world/server/lib/db";
 import { env } from "@spice-world/server/lib/env";
-import { and, asc, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  EmptyFilter,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { status } from "elysia";
 import { log } from "evlog";
 import { Resend } from "resend";
@@ -9,31 +19,42 @@ import { Resend } from "resend";
 import {
   attributeValueTable,
   attributeValueToProductVariantTable,
+  imageTable,
   inventoryTable,
   orderItemTable,
   orderTable,
   productTable,
   productVariantTable,
+  userTable,
 } from "../../../drizzle/schema";
 import { InsufficientStock } from "../products/errors";
 import { refreshListing } from "../products/service";
 import type { uuidGuard } from "../shared";
 import {
+  InvalidShippingTransition,
   InvalidStatusTransition,
+  NoPaymentToRefund,
   OrderAlreadyPaid,
   OrderNotFound,
   OrderRequiresRefund,
   OrderStatusChanged,
   PriceChanged,
+  RefundFailed,
   StripeUnavailable,
   VariantNotAvailable,
 } from "./errors";
-import type * as OrderModel from "./model";
-import { closeStripeCheckout, createStripeCheckout } from "./stripe";
+import * as OrderModel from "./model";
+import {
+  closeStripeCheckout,
+  createStripeCheckout,
+  refundStripePayment,
+} from "./stripe";
 
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+const now = sql`CURRENT_TIMESTAMP`;
 
 async function find(
   where: { id: string; stripeSessionId?: string; userId?: string },
@@ -57,6 +78,12 @@ export const orderService = {
       },
       items: {
         columns: { inventoryId: false as const, stockUsage: false as const },
+        extras: {
+          productImage: (item: typeof orderItemTable) =>
+            sql<
+              string | null
+            >`(select ${imageTable.urlThumb} from ${imageTable} where ${imageTable.productId} = ${item.productId} order by ${imageTable.position} limit 1)`,
+        },
         orderBy: { id: "asc" as const },
       },
     },
@@ -149,7 +176,7 @@ export const orderService = {
     // Stripe may deliver an event more than once: only PENDING can become PAID
     await db
       .update(orderTable)
-      .set({ status: "PAID", stripePaymentIntentId })
+      .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
       .where(
         and(
           eq(orderTable.id, id),
@@ -164,7 +191,7 @@ export const orderService = {
     const restocked = await db.transaction(async (tx) => {
       const [cancelled] = await tx
         .update(orderTable)
-        .set({ status: "CANCELLED" })
+        .set({ status: "CANCELLED", closedAt: now })
         .where(
           and(
             eq(orderTable.id, id),
@@ -176,21 +203,7 @@ export const orderService = {
       if (!cancelled) {
         return [];
       }
-      await tx
-        .select({ id: inventoryTable.id })
-        .from(inventoryTable)
-        .where(
-          inArray(
-            inventoryTable.id,
-            tx
-              .select({ id: orderItemTable.inventoryId })
-              .from(orderItemTable)
-              .where(eq(orderItemTable.orderId, id)),
-          ),
-        )
-        .orderBy(asc(inventoryTable.id))
-        .for("update");
-      return await moveStock(tx, id, 1);
+      return await restock(tx, id);
     });
     if (restocked.length) {
       await purge({ stale: [tag.products, ...restocked.map(tag.product)] });
@@ -200,30 +213,28 @@ export const orderService = {
   async get({
     page,
     limit,
-    status: orderStatus,
-    userId,
+    ...filters
   }: OrderModel.getQuery & { userId?: string }) {
     const [items, total] = await Promise.all([
       db.query.order.findMany({
-        where: {
-          userId: userId ?? EmptyFilter,
-          status: orderStatus ?? EmptyFilter,
-        },
+        where: { RAW: (order) => listFilter(filters, order) ?? EmptyFilter },
         orderBy: { createdAt: "desc", id: "desc" },
         offset: (page - 1) * limit,
         limit,
         ...this.findOptions,
       }),
-      db.$count(
-        orderTable,
-        and(
-          userId ? eq(orderTable.userId, userId) : undefined,
-          orderStatus && eq(orderTable.status, orderStatus),
-        ),
-      ),
+      db.$count(orderTable, listFilter(filters)),
     ]);
 
     return { items, total, page, limit };
+  },
+
+  async facets(query: OrderModel.facetsQuery) {
+    return await db
+      .select({ status: orderTable.status, count: count() })
+      .from(orderTable)
+      .where(listFilter(query))
+      .groupBy(orderTable.status);
   },
 
   async getById(query: uuidGuard & { userId?: string }) {
@@ -233,7 +244,6 @@ export const orderService = {
   async updateStatus({
     id,
     status: orderStatus,
-    trackingNumber,
   }: OrderModel.updateStatusBody & uuidGuard) {
     const current = await find({ id });
     if (!current) {
@@ -243,41 +253,101 @@ export const orderService = {
     if (refused) {
       return refused;
     }
-    if (current.status === "PENDING") {
+    if (orderStatus === "CANCELLED") {
       if (!(await closeStripeCheckout(current.stripeSessionId))) {
         return new OrderAlreadyPaid();
       }
       await this.cancelPending(current.stripeSessionId, id);
-    } else {
-      const [updated] = await db
-        .update(orderTable)
-        .set({
-          status: orderStatus,
-          ...(trackingNumber && { trackingNumber, shippingStatus: "SHIPPED" }),
-        })
-        .where(
-          and(eq(orderTable.id, id), eq(orderTable.status, current.status)),
-        )
-        .returning({ id: orderTable.id });
-      if (!updated) {
-        return new OrderStatusChanged();
-      }
+      return (await find({ id })) ?? new OrderNotFound();
     }
+    if (orderStatus === "REFUNDED") {
+      const { stripePaymentIntentId } = current;
+      if (!stripePaymentIntentId) {
+        return new NoPaymentToRefund();
+      }
+      if (!(await refundStripePayment(stripePaymentIntentId, id))) {
+        return new RefundFailed();
+      }
+      return await this.handleOrderRefunded(stripePaymentIntentId);
+    }
+    const [updated] = await db
+      .update(orderTable)
+      .set({ status: orderStatus, fulfilledAt: now })
+      .where(and(eq(orderTable.id, id), eq(orderTable.status, current.status)))
+      .returning({ id: orderTable.id });
+    if (!updated) {
+      return new OrderStatusChanged();
+    }
+    return (await find({ id })) ?? new OrderNotFound();
+  },
+
+  async handleOrderRefunded(stripePaymentIntentId: string) {
+    const restocked = await db.transaction(async (tx) => {
+      const [refunded] = await tx
+        .update(orderTable)
+        .set({ status: "REFUNDED", closedAt: now })
+        .where(
+          and(
+            eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
+            inArray(orderTable.status, ["PAID", "FULFILLED"]),
+          ),
+        )
+        .returning({
+          id: orderTable.id,
+          shippingStatus: orderTable.shippingStatus,
+        });
+      return refunded?.shippingStatus === "PENDING"
+        ? await restock(tx, refunded.id)
+        : [];
+    });
+    if (restocked.length) {
+      await purge({ stale: [tag.products, ...restocked.map(tag.product)] });
+    }
+    return (
+      (await db.query.order.findFirst({
+        where: { stripePaymentIntentId },
+        ...this.findOptions,
+      })) ?? new OrderNotFound()
+    );
+  },
+
+  async updateShipping({
+    id,
+    ...shipping
+  }: OrderModel.updateShippingBody & uuidGuard) {
+    const shipped = shipping.shippingStatus === "SHIPPED";
+    const from = shipped ? "PENDING" : "SHIPPED";
+    const [updated] = await db
+      .update(orderTable)
+      .set({
+        ...shipping,
+        ...(shipped ? { shippedAt: now } : { deliveredAt: now }),
+      })
+      .where(
+        and(
+          eq(orderTable.id, id),
+          eq(orderTable.status, "FULFILLED"),
+          eq(orderTable.shippingStatus, from),
+        ),
+      )
+      .returning({ id: orderTable.id });
     const order = await find({ id });
     if (!order) {
       return new OrderNotFound();
     }
-
-    // Send email as post-commit side effect (after DB update succeeds)
-    if (trackingNumber && resend) {
+    if (!updated) {
+      return new InvalidShippingTransition(
+        `Only a FULFILLED order with ${from} shipping can become ${shipping.shippingStatus}`,
+      );
+    }
+    if (shipped && resend) {
       await resend.emails.send({
         from: "Spice World <orders@spiceworld.com>",
         to: order.user.email as string,
-        subject: `Votre commande #${id.slice(0, 8)} a été expédiée`,
-        html: `<p>Bonne nouvelle ! Votre commande a été expédiée.</p><p>Numéro de suivi : ${trackingNumber}</p>`,
+        subject: `Votre commande #${order.number} a été expédiée`,
+        html: `<p>Bonne nouvelle ! Votre commande a été expédiée.</p><p>Numéro de suivi : ${shipping.trackingNumber}</p>`,
       });
     }
-
     return order;
   },
 };
@@ -395,25 +465,67 @@ async function expireUnused(sessionId: string) {
   }
 }
 
-const NEXT_STATUSES: Record<OrderModel.OrderStatus, OrderModel.OrderStatus[]> =
-  {
-    PENDING: ["CANCELLED"],
-    PAID: ["PAID", "FULFILLED", "REFUNDED"],
-    FULFILLED: ["FULFILLED", "REFUNDED"],
-    CANCELLED: [],
-    REFUNDED: [],
-  };
-
 function transitionError(
   from: OrderModel.OrderStatus,
   to: OrderModel.OrderStatus,
 ) {
-  if (NEXT_STATUSES[from].includes(to)) {
+  if (OrderModel.NEXT_STATUSES[from].includes(to)) {
     return;
   }
   return to === "CANCELLED" && (from === "PAID" || from === "FULFILLED")
     ? new OrderRequiresRefund()
     : new InvalidStatusTransition(`A ${from} order cannot become ${to}`);
+}
+
+const listFilter = (
+  {
+    userId,
+    status: orderStatus,
+    q,
+  }: OrderModel.facetsQuery & {
+    userId?: string;
+    status?: OrderModel.OrderStatus;
+  },
+  order = orderTable,
+) =>
+  and(
+    userId ? eq(order.userId, userId) : undefined,
+    orderStatus && eq(order.status, orderStatus),
+    q
+      ? or(
+          eq(sql`${order.number}::text`, q),
+          inArray(
+            order.userId,
+            db
+              .select({ id: userTable.id })
+              .from(userTable)
+              .where(
+                or(
+                  ilike(userTable.email, `%${q}%`),
+                  ilike(userTable.name, `%${q}%`),
+                ),
+              ),
+          ),
+        )
+      : undefined,
+  );
+
+async function restock(tx: Tx, orderId: string) {
+  await tx
+    .select({ id: inventoryTable.id })
+    .from(inventoryTable)
+    .where(
+      inArray(
+        inventoryTable.id,
+        tx
+          .select({ id: orderItemTable.inventoryId })
+          .from(orderItemTable)
+          .where(eq(orderItemTable.orderId, orderId)),
+      ),
+    )
+    .orderBy(asc(inventoryTable.id))
+    .for("update");
+  return await moveStock(tx, orderId, 1);
 }
 
 async function moveStock(tx: Tx, orderId: string, direction: 1 | -1) {

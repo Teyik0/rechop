@@ -21,6 +21,14 @@ export const ShippingStatus = t.Union(
 );
 export type ShippingStatus = UnwrapSchema<typeof ShippingStatus>;
 
+export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  PENDING: ["CANCELLED"],
+  PAID: ["FULFILLED", "REFUNDED"],
+  FULFILLED: ["REFUNDED"],
+  CANCELLED: [],
+  REFUNDED: [],
+};
+
 const shippingAddress = t.Object(
   {
     name: t.String(),
@@ -62,23 +70,49 @@ export const getQuery = t.Object(
     limit: t.Integer({ default: 10, minimum: 1, maximum: 100 }),
     status: t.Optional(OrderStatus),
     userId: t.Optional(t.String({ minLength: 1 })),
+    q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   },
   { additionalProperties: false },
 );
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
+export const facetsQuery = t.Pick(getQuery, ["q"], {
+  additionalProperties: false,
+});
+export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
+
+export const facets = t.Array(
+  t.Object(
+    { status: OrderStatus, count: t.Integer() },
+    { additionalProperties: false },
+  ),
+);
+
 export const updateStatusBody = t.Object(
-  {
-    status: OrderStatus,
-    trackingNumber: t.Optional(t.String({ minLength: 1 })),
-  },
+  { status: OrderStatus },
   { additionalProperties: false },
 );
 export type updateStatusBody = UnwrapSchema<typeof updateStatusBody>;
 
+export const updateShippingBody = t.Union([
+  t.Object(
+    {
+      shippingStatus: t.Literal("SHIPPED"),
+      trackingNumber: t.String({ minLength: 1 }),
+    },
+    { additionalProperties: false },
+  ),
+  t.Object(
+    { shippingStatus: t.Literal("DELIVERED") },
+    { additionalProperties: false },
+  ),
+]);
+export type updateShippingBody = UnwrapSchema<typeof updateShippingBody>;
+
 export const orderResult = t.Object(
   {
     id: uuid,
+    number: t.Integer(),
     status: OrderStatus,
     userId: t.String(),
     user: t.Object(
@@ -121,6 +155,11 @@ export const orderResult = t.Object(
     trackingNumber: t.Nullable(t.String()),
     createdAt: t.Date(),
     updatedAt: t.Date(),
+    paidAt: t.Nullable(t.Date()),
+    fulfilledAt: t.Nullable(t.Date()),
+    shippedAt: t.Nullable(t.Date()),
+    deliveredAt: t.Nullable(t.Date()),
+    closedAt: t.Nullable(t.Date()),
   },
   { additionalProperties: false },
 );

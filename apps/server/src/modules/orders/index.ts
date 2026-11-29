@@ -41,9 +41,18 @@ export const ordersRouter = new Elysia({
     async ({ query, user }) =>
       await orderService.get({ ...query, ...visibility(user) }),
   )
+  .get(
+    "/facets",
+    {
+      access: "admin",
+      query: OrderModel.facetsQuery,
+      response: { 200: OrderModel.facets },
+    },
+    async ({ query }) => await orderService.facets(query),
+  )
   .guard({ schema: "merge", params: uuidGuard })
   .get(
-    "/by-id/:id",
+    "/:id",
     {
       access: "login",
       response: { 200: OrderModel.orderResult },
@@ -52,7 +61,7 @@ export const ordersRouter = new Elysia({
       await orderService.getById({ ...params, ...visibility(user) }),
   )
   .patch(
-    "/by-id/:id/status",
+    "/:id/status",
     {
       access: "admin",
       body: OrderModel.updateStatusBody,
@@ -62,4 +71,16 @@ export const ordersRouter = new Elysia({
     },
     async ({ params, body }) =>
       await orderService.updateStatus({ ...params, ...body }),
+  )
+  .patch(
+    "/:id/shipping",
+    {
+      access: "admin",
+      body: OrderModel.updateShippingBody,
+      response: {
+        200: OrderModel.orderResult,
+      },
+    },
+    async ({ params, body }) =>
+      await orderService.updateShipping({ ...params, ...body }),
   );

@@ -4,6 +4,7 @@ import { treaty } from "@elysia/eden";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { orderService } from "@spice-world/server/modules/orders/service";
 
+import { imageTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createSessionCookie,
@@ -45,14 +46,14 @@ describe.concurrent("orders routes", () => {
     const { order } = data;
 
     const [byId, list] = await Promise.all([
-      user.orders["by-id"]({ id: order.id }).get(),
+      user.orders({ id: order.id }).get(),
       user.orders.get({ query: { page: 1, limit: 100 } }),
     ]);
     expect(byId.data).toEqual(order);
     expect(list.data?.items).toContainEqual(order);
 
     await orderService.handleOrderPaid(order.stripeSessionId, order.id, null);
-    const patched = await admin.orders["by-id"]({ id: order.id }).status.patch({
+    const patched = await admin.orders({ id: order.id }).status.patch({
       status: "FULFILLED",
     });
     expectDefined(patched.data);
@@ -60,7 +61,18 @@ describe.concurrent("orders routes", () => {
       ...order,
       status: "FULFILLED",
       updatedAt: patched.data.updatedAt,
+      paidAt: expect.any(Date),
+      fulfilledAt: expect.any(Date),
     });
+
+    const shipped = await admin.orders({ id: order.id }).shipping.patch({
+      shippingStatus: "SHIPPED",
+      trackingNumber: "6A12345678901",
+    });
+    expectDefined(shipped.data);
+    expect((await admin.orders({ id: order.id }).get()).data).toEqual(
+      shipped.data,
+    );
   });
 
   test.each([
@@ -69,6 +81,10 @@ describe.concurrent("orders routes", () => {
     ["CANCELLED", "PENDING"],
     ["CANCELLED", "PAID"],
     ["FULFILLED", "PAID"],
+    ["PAID", "PAID"],
+    ["FULFILLED", "FULFILLED"],
+    ["PENDING", "REFUNDED"],
+    ["CANCELLED", "REFUNDED"],
   ] as const)(
     "refuses an admin turning a %s order %s, and writes nothing",
     async (from, to) => {
@@ -77,11 +93,13 @@ describe.concurrent("orders routes", () => {
         await createTestUser(testDb),
         from,
       );
-      const { status, error } = await admin.orders["by-id"]({
-        id: order.id,
-      }).status.patch({
-        status: to,
-      });
+      const { status, error } = await admin
+        .orders({
+          id: order.id,
+        })
+        .status.patch({
+          status: to,
+        });
       expect(status).toBe(409);
       expect(error?.value).toMatchObject({ code: "INVALID_STATUS_TRANSITION" });
       expect(
@@ -92,24 +110,28 @@ describe.concurrent("orders routes", () => {
 
   test("hides the orders of other users, except from admins", async () => {
     const order = await createTestOrder(testDb, await createTestUser(testDb));
-    const hidden = await user.orders["by-id"]({ id: order.id }).get();
+    const hidden = await user.orders({ id: order.id }).get();
     expect(hidden.error).toMatchObject({
       status: 404,
       value: { code: "ORDER_NOT_FOUND" },
     });
-    const visible = await admin.orders["by-id"]({ id: order.id }).get();
+    const visible = await admin.orders({ id: order.id }).get();
     expect(visible.data).toMatchObject({ id: order.id });
   });
 
   test("filters and pages the list", async () => {
     const userId = await createTestUser(testDb);
-    const refunded = await createTestOrder(testDb, userId, "REFUNDED");
+    await Promise.all([
+      createTestOrder(testDb, userId, "REFUNDED"),
+      createTestOrder(testDb, userId, "REFUNDED"),
+      createTestOrder(testDb, userId, "PAID"),
+    ]);
     const { data } = await admin.orders.get({
-      query: { page: 1, limit: 1, status: "REFUNDED" },
+      query: { page: 1, limit: 1, status: "REFUNDED", q: userId },
     });
     expect(data).toMatchObject({
-      items: [{ id: refunded.id }],
-      total: 1,
+      items: [{ status: "REFUNDED" }],
+      total: 2,
       page: 1,
       limit: 1,
     });
@@ -130,11 +152,12 @@ describe.concurrent("orders routes", () => {
   });
 
   test("returns ORDER_NOT_FOUND for a missing order", async () => {
-    const missing = admin.orders["by-id"]({ id: Bun.randomUUIDv7() });
+    const missing = admin.orders({ id: Bun.randomUUIDv7() });
     const results = await Promise.all([
       missing.get(),
       missing.status.patch({ status: "PAID" }),
       missing.status.patch({ status: "CANCELLED" }),
+      missing.shipping.patch({ shippingStatus: "DELIVERED" }),
     ]);
     for (const { error } of results) {
       expect(error).toMatchObject({
@@ -173,6 +196,230 @@ describe.concurrent("orders routes", () => {
     expect(results.map(({ status }) => status)).toEqual([
       422, 422, 422, 422, 422,
     ]);
+  });
+
+  test("shows each item with the current first image of its product", async () => {
+    const order = await createTestOrder(testDb, await createTestUser(testDb));
+    const productId = (
+      await testDb.db.query.orderItem.findFirst({
+        where: { orderId: order.id },
+      })
+    )?.productId;
+    expectDefined(productId);
+    const image = (position: number) => {
+      const key = `${crypto.randomUUID()}-${position}`;
+      return {
+        id: Bun.randomUUIDv7(),
+        productId,
+        position,
+        keyThumb: key,
+        keyMedium: key,
+        keyLarge: key,
+        urlThumb: `https://cdn.example.com/${key}-thumb.webp`,
+        urlMedium: `https://cdn.example.com/${key}-medium.webp`,
+        urlLarge: `https://cdn.example.com/${key}-large.webp`,
+      };
+    };
+    const before = await admin.orders({ id: order.id }).get();
+    expect(before.data?.items).toMatchObject([{ productImage: null }]);
+    const [second, first] = [image(1), image(0)];
+    await testDb.db.insert(imageTable).values([second, first]);
+    const after = await admin.orders({ id: order.id }).get();
+    expect(after.data?.items).toMatchObject([{ productImage: first.urlThumb }]);
+  });
+
+  test("numbers orders in creation order, without reusing a number", async () => {
+    const userId = await createTestUser(testDb);
+    const created = await Promise.all(
+      Array.from({ length: 5 }, () => createTestOrder(testDb, userId)),
+    );
+    const numbers = created.map(({ number }) => number);
+    expect(new Set(numbers).size).toBe(5);
+    expect(Math.min(...numbers)).toBeGreaterThanOrEqual(1001);
+  });
+
+  test("ships then delivers a fulfilled order, and dates each step", async () => {
+    const order = await createTestOrder(
+      testDb,
+      await createTestUser(testDb),
+      "FULFILLED",
+    );
+    const shipped = await admin.orders({ id: order.id }).shipping.patch({
+      shippingStatus: "SHIPPED",
+      trackingNumber: "6A12345678901",
+    });
+    expect(shipped.data).toMatchObject({
+      shippingStatus: "SHIPPED",
+      trackingNumber: "6A12345678901",
+      shippedAt: expect.any(Date),
+      deliveredAt: null,
+    });
+    const delivered = await admin.orders({ id: order.id }).shipping.patch({
+      shippingStatus: "DELIVERED",
+    });
+    expect(delivered.data).toMatchObject({
+      shippingStatus: "DELIVERED",
+      trackingNumber: "6A12345678901",
+      shippedAt: shipped.data?.shippedAt,
+      deliveredAt: expect.any(Date),
+    });
+  });
+
+  test.each([
+    ["PAID", "PENDING", "SHIPPED"],
+    ["REFUNDED", "PENDING", "SHIPPED"],
+    ["FULFILLED", "SHIPPED", "SHIPPED"],
+    ["FULFILLED", "PENDING", "DELIVERED"],
+    ["FULFILLED", "DELIVERED", "DELIVERED"],
+  ] as const)(
+    "refuses shipping a %s order from %s to %s, and writes nothing",
+    async (status, shippingStatus, to) => {
+      const order = await createTestOrder(
+        testDb,
+        await createTestUser(testDb),
+        status,
+        { shippingStatus },
+      );
+      const { error } = await admin
+        .orders({ id: order.id })
+        .shipping.patch(
+          to === "SHIPPED"
+            ? { shippingStatus: to, trackingNumber: "NEW" }
+            : { shippingStatus: to },
+        );
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "INVALID_SHIPPING_TRANSITION" },
+      });
+      expect(
+        await testDb.db.query.order.findFirst({ where: { id: order.id } }),
+      ).toMatchObject({
+        status,
+        shippingStatus,
+        trackingNumber: null,
+        shippedAt: null,
+        deliveredAt: null,
+      });
+    },
+  );
+
+  test("ships an order once under concurrent requests", async () => {
+    const order = await createTestOrder(
+      testDb,
+      await createTestUser(testDb),
+      "FULFILLED",
+    );
+    const results = await Promise.all(
+      ["A", "B", "C"].map((trackingNumber) =>
+        admin.orders({ id: order.id }).shipping.patch({
+          shippingStatus: "SHIPPED",
+          trackingNumber,
+        }),
+      ),
+    );
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409, 409]);
+    const winner = results.find(({ data }) => data)?.data;
+    expect(
+      await testDb.db.query.order.findFirst({ where: { id: order.id } }),
+    ).toMatchObject({ trackingNumber: winner?.trackingNumber });
+  });
+
+  test("rejects shipping bodies that do not match a step", async () => {
+    const order = await createTestOrder(
+      testDb,
+      await createTestUser(testDb),
+      "FULFILLED",
+    );
+    const results = await Promise.all(
+      [
+        { shippingStatus: "SHIPPED" },
+        { shippingStatus: "SHIPPED", trackingNumber: "" },
+        { shippingStatus: "DELIVERED", trackingNumber: "X" },
+        { shippingStatus: "PENDING" },
+      ].map((body) =>
+        admin.orders({ id: order.id }).shipping.patch(body as never),
+      ),
+    );
+    expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
+    const withTracking = await admin.orders({ id: order.id }).status.patch({
+      status: "REFUNDED",
+      trackingNumber: "X",
+    } as never);
+    expect(withTracking.status).toBe(422);
+  });
+
+  test("searches orders by number, customer email or name", async () => {
+    const userId = await createTestUser(testDb);
+    const [paid, refunded] = await Promise.all([
+      createTestOrder(testDb, userId, "PAID"),
+      createTestOrder(testDb, userId, "REFUNDED"),
+    ]);
+    const [byNumber, byEmail, byEmailAndStatus, byName] = await Promise.all([
+      admin.orders.get({ query: { page: 1, limit: 10, q: `${paid.number}` } }),
+      admin.orders.get({
+        query: { page: 1, limit: 10, q: userId.slice(0, 13).toUpperCase() },
+      }),
+      admin.orders.get({
+        query: { page: 1, limit: 10, q: userId, status: "REFUNDED" },
+      }),
+      admin.orders.get({ query: { page: 1, limit: 1, q: "test user" } }),
+    ]);
+    expect(byNumber.data).toMatchObject({ items: [{ id: paid.id }], total: 1 });
+    expect(byEmail.data?.items.map(({ id }) => id).sort()).toEqual(
+      [paid.id, refunded.id].sort(),
+    );
+    expect(byEmailAndStatus.data).toMatchObject({
+      items: [{ id: refunded.id }],
+      total: 1,
+    });
+    expect(byName.data?.total).toBeGreaterThanOrEqual(2);
+  });
+
+  test("searches only the orders of the customer", async () => {
+    const order = await createTestOrder(testDb, await createTestUser(testDb));
+    const { data } = await user.orders.get({
+      query: { page: 1, limit: 10, q: `${order.number}` },
+    });
+    expect(data).toMatchObject({ items: [], total: 0 });
+  });
+
+  test("counts the orders of each status matching the search", async () => {
+    const userId = await createTestUser(testDb);
+    await Promise.all([
+      createTestOrder(testDb, userId, "PAID"),
+      createTestOrder(testDb, userId, "PAID"),
+      createTestOrder(testDb, userId, "CANCELLED"),
+    ]);
+    const { data } = await admin.orders.facets.get({ query: { q: userId } });
+    expect(data?.toSorted((a, b) => a.status.localeCompare(b.status))).toEqual([
+      { status: "CANCELLED", count: 1 },
+      { status: "PAID", count: 2 },
+    ]);
+  });
+
+  test("keeps the facets and the shipping to admins", async () => {
+    const order = await createTestOrder(
+      testDb,
+      await createTestUser(testDb),
+      "FULFILLED",
+    );
+    const [facets, shipping] = await Promise.all([
+      user.orders.facets.get({ query: {} }),
+      user.orders({ id: order.id }).shipping.patch({
+        shippingStatus: "SHIPPED",
+        trackingNumber: "X",
+      }),
+    ]);
+    expect([facets.status, shipping.status]).toEqual([403, 403]);
+  });
+
+  test("rejects an empty or oversized search", async () => {
+    const results = await Promise.all(
+      ["", "x".repeat(101)].map((q) =>
+        admin.orders.get({ query: { page: 1, limit: 10, q } }),
+      ),
+    );
+    expect(results.map(({ status }) => status)).toEqual([422, 422]);
   });
 
   test("requires a session", async () => {

@@ -49,3 +49,19 @@ export class InvalidStatusTransition extends HTTPError.id(
   "INVALID_STATUS_TRANSITION",
   "Conflict",
 ) {}
+
+export class InvalidShippingTransition extends HTTPError.id(
+  "INVALID_SHIPPING_TRANSITION",
+  "Conflict",
+) {}
+
+export class NoPaymentToRefund extends HTTPError.id(
+  "NO_PAYMENT_TO_REFUND",
+  "Conflict",
+) {
+  override readonly detail = "The order has no Stripe payment to refund";
+}
+
+export class RefundFailed extends HTTPError.id("REFUND_FAILED", "Bad Gateway") {
+  override readonly detail = "Stripe refund could not be created";
+}

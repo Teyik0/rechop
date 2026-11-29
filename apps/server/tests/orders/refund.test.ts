@@ -1,0 +1,180 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { ordersRouter } from "@spice-world/server/modules/orders";
+import { orderService } from "@spice-world/server/modules/orders/service";
+import { eq } from "drizzle-orm";
+import Stripe from "stripe";
+
+import { orderTable } from "../../drizzle/schema";
+import { testDb } from "../setup";
+import {
+  createSessionCookie,
+  createTestUser,
+  createTestVariant,
+  expectDefined,
+  expectNoDrift,
+  mockStripe,
+  shippingAddress,
+  stockOf,
+} from "../utils/helper";
+import { recordPurges } from "../utils/vercel";
+
+const admin = treaty(ordersRouter, {
+  headers: { cookie: await createSessionCookie(testDb) },
+});
+
+describe.concurrent("order refunds", () => {
+  let stripe: Awaited<ReturnType<typeof mockStripe>>;
+  let userId: string;
+
+  beforeAll(async () => {
+    stripe = await mockStripe();
+    userId = await createTestUser(testDb);
+  });
+
+  afterAll(() => {
+    stripe.restore();
+  });
+
+  const paidOrder = async (quantity = 3) => {
+    const variant = await createTestVariant(testDb, { stock: 10 });
+    const result = await orderService.createCheckout({
+      userId,
+      items: [{ variantId: variant.id, quantity }],
+      shippingAddress,
+    });
+    if (result instanceof Error) {
+      throw result;
+    }
+    const { order } = result.response;
+    const paymentIntentId = `pi_${order.id}`;
+    await orderService.handleOrderPaid(
+      order.stripeSessionId,
+      order.id,
+      paymentIntentId,
+    );
+    return { order, paymentIntentId, variant };
+  };
+
+  const refund = (id: string) =>
+    admin.orders({ id }).status.patch({ status: "REFUNDED" });
+
+  test("refunds the payment on Stripe, dates it and puts the stock back", async () => {
+    const { order, paymentIntentId, variant } = await paidOrder();
+    expect(await stockOf(testDb, variant.id)).toBe(7);
+    const { result, stale } = await recordPurges(() => refund(order.id));
+    expect(result.data).toMatchObject({
+      status: "REFUNDED",
+      closedAt: expect.any(Date),
+    });
+    expect(stripe.refund).toHaveBeenCalledWith(
+      { payment_intent: paymentIntentId },
+      { idempotencyKey: `refund-${order.id}` },
+    );
+    expect(await stockOf(testDb, variant.id)).toBe(10);
+    expect(stale).toEqual([`product:${variant.productId}`, "products"]);
+  });
+
+  test("keeps the stock of a shipped order out of sale", async () => {
+    const { order, variant } = await paidOrder();
+    await testDb.db
+      .update(orderTable)
+      .set({ status: "FULFILLED", shippingStatus: "SHIPPED" })
+      .where(eq(orderTable.id, order.id));
+    expect((await refund(order.id)).data).toMatchObject({
+      status: "REFUNDED",
+    });
+    expect(await stockOf(testDb, variant.id)).toBe(7);
+  });
+
+  test("puts the stock back once when admins and the webhook refund together", async () => {
+    const { order, paymentIntentId, variant } = await paidOrder();
+    const results = await Promise.all([
+      refund(order.id),
+      refund(order.id),
+      orderService.handleOrderRefunded(paymentIntentId),
+      orderService.handleOrderRefunded(paymentIntentId),
+    ]);
+    for (const result of results) {
+      expect("data" in result ? result.data : result).toMatchObject({
+        id: order.id,
+        status: "REFUNDED",
+      });
+    }
+    expect(await stockOf(testDb, variant.id)).toBe(10);
+  });
+
+  test.each([
+    ["a failed refund", () => Promise.resolve({ status: "failed" as const })],
+    [
+      "a Stripe error",
+      () =>
+        Promise.reject(new Stripe.errors.StripeAPIError({ message: "down" })),
+    ],
+  ])("writes nothing after %s", async (_, outcome) => {
+    const { order, paymentIntentId, variant } = await paidOrder();
+    stripe.refundOutcomes.set(paymentIntentId, outcome);
+    const { error } = await refund(order.id);
+    expect(error).toMatchObject({
+      status: 502,
+      value: { code: "REFUND_FAILED" },
+    });
+    expect(
+      await testDb.db.query.order.findFirst({ where: { id: order.id } }),
+    ).toMatchObject({ status: "PAID", closedAt: null });
+    expect(await stockOf(testDb, variant.id)).toBe(7);
+  });
+
+  test("marks the order refunded when Stripe already refunded the charge", async () => {
+    const { order, paymentIntentId, variant } = await paidOrder();
+    stripe.refundOutcomes.set(paymentIntentId, () =>
+      Promise.reject(
+        new Stripe.errors.StripeInvalidRequestError({
+          code: "charge_already_refunded",
+          message: "Charge has already been refunded.",
+        }),
+      ),
+    );
+    expect((await refund(order.id)).data).toMatchObject({
+      status: "REFUNDED",
+    });
+    expect(await stockOf(testDb, variant.id)).toBe(10);
+  });
+
+  test("refuses an order paid without a Stripe payment, and writes nothing", async () => {
+    const { order } = await paidOrder();
+    await testDb.db
+      .update(orderTable)
+      .set({ stripePaymentIntentId: null })
+      .where(eq(orderTable.id, order.id));
+    const { error } = await refund(order.id);
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "NO_PAYMENT_TO_REFUND" },
+    });
+    expect(stripe.refund).not.toHaveBeenCalledWith(expect.anything(), {
+      idempotencyKey: `refund-${order.id}`,
+    });
+  });
+
+  test("returns ORDER_NOT_FOUND for an unknown payment", async () => {
+    expect(
+      await orderService.handleOrderRefunded(`pi_${crypto.randomUUID()}`),
+    ).toMatchObject({ status: 404, code: "ORDER_NOT_FOUND" });
+  });
+
+  test("dates the payment and the fulfillment", async () => {
+    const { order } = await paidOrder(1);
+    const fulfilled = await admin.orders({ id: order.id }).status.patch({
+      status: "FULFILLED",
+    });
+    expectDefined(fulfilled.data);
+    const { paidAt, fulfilledAt } = fulfilled.data;
+    expectDefined(paidAt);
+    expectDefined(fulfilledAt);
+    expect(paidAt.getTime()).toBeLessThanOrEqual(fulfilledAt.getTime());
+  });
+});
+
+afterAll(() => expectNoDrift(testDb));
