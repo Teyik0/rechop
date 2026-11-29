@@ -1,4 +1,5 @@
-import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
+import type { Purge } from "@spice-world/server/lib/cdn";
+import { purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
 import type { SQL } from "drizzle-orm";
 import { and, asc, eq, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
@@ -14,8 +15,7 @@ import {
 } from "../products/errors";
 import {
   available,
-  crossedConsumers,
-  refreshListing,
+  refreshMoved,
   stockReserved,
   updateStock,
 } from "../products/service";
@@ -89,13 +89,19 @@ async function countStock(tx: Tx, id: string, count: number, before: number) {
     .update(inventoryTable)
     .set({ onHand: count, updatedAt: sql`CURRENT_TIMESTAMP` })
     .where(eq(inventoryTable.id, id))
-    .returning({ after: available.mapWith(Number) });
-  return { id, before, after: counted?.after ?? before };
+    .returning({
+      after: available.mapWith(Number),
+      lowStockAt: inventoryTable.lowStockAt,
+      productId,
+    });
+  return {
+    id,
+    before,
+    after: counted?.after ?? before,
+    lowStockAt: counted?.lowStockAt ?? 0,
+    productId: counted?.productId ?? null,
+  };
 }
-
-const stale = (consumers: string[]) => ({
-  stale: [tag.products, ...consumers.map(tag.product)],
-});
 
 export const inventoryService = {
   async get({
@@ -156,7 +162,7 @@ export const inventoryService = {
   },
 
   async patch({ id, ...body }: InventoryModel.patchBody & uuidGuard) {
-    let consumers: string[] = [];
+    let moved: Purge = {};
     const outcome = await catchConstraints(
       [StockNameTaken, InsufficientStock, StockLimitExceeded],
       db.transaction(async (tx) => {
@@ -176,17 +182,11 @@ export const inventoryService = {
           "count" in body
             ? await countStock(tx, id, body.count, locked.available)
             : await updateStock(tx, { id, ...body });
-        consumers = [
-          ...new Set([
-            ...(locked.productId ? [locked.productId] : []),
-            ...(await crossedConsumers(tx, [move])),
-          ]),
-        ];
-        await refreshListing(tx, consumers);
+        moved = await refreshMoved(tx, [move]);
         return (await find(id, tx)) as InventoryModel.inventoryResult;
       }),
     );
-    return purgeOnSuccess(outcome, stale(consumers));
+    return purgeOnSuccess(outcome, moved);
   },
   async delete({ id }: uuidGuard) {
     return await catchConstraints(

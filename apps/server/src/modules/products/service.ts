@@ -100,10 +100,10 @@ export async function refreshListing(
   productIds?: string[],
 ) {
   if (productIds?.length === 0) {
-    return;
+    return [];
   }
   const among = (column: SQLWrapper) =>
-    productIds ? inArray(column, productIds) : undefined;
+    productIds && sql`${column} = any(${`{${productIds.join(",")}}`}::uuid[])`;
   await tx
     .select({ id: productTable.id })
     .from(productTable)
@@ -177,7 +177,7 @@ export async function refreshListing(
     .innerJoin(inventoryTable, eq(inventoryTable.id, drawn.inventoryId))
     .groupBy(drawn.productId)
     .as("stocks");
-  await tx
+  const listed = await tx
     .insert(productListingTable)
     .select(
       tx
@@ -207,7 +207,14 @@ export async function refreshListing(
         LISTED.map((key) => productListingTable[key]),
         sql`, `,
       )}) is distinct from (${sql.join(LISTED.map(excluded), sql`, `)})`,
+    })
+    .returning({
+      productId: productListingTable.productId,
+      shown: sql<boolean>`old."stockState" is distinct from new."stockState"
+        or old."priceMin" is distinct from new."priceMin"
+        or old."priceMax" is distinct from new."priceMax"`,
     });
+  return listed.flatMap(({ productId, shown }) => (shown ? [productId] : []));
 }
 
 export async function refreshUsage(
@@ -238,6 +245,8 @@ export interface StockMove {
   after: number;
   before: number;
   id: string;
+  lowStockAt: number;
+  productId: string | null;
 }
 
 export const crossedConsumers = async (
@@ -263,6 +272,26 @@ export const crossedConsumers = async (
     .where(or(...crossing));
   return consumers.map((consumer) => consumer.productId);
 };
+
+export async function refreshMoved(
+  tx: Pick<Tx, "select" | "selectDistinct" | "insert">,
+  moves: StockMove[],
+) {
+  const crossed = await crossedConsumers(tx, moves);
+  const owners = moves.flatMap(({ productId }) => productId ?? []);
+  const shown = await refreshListing(tx, [...new Set([...owners, ...crossed])]);
+  const lowered = moves.flatMap(({ productId, before, after, lowStockAt }) =>
+    productId && before <= lowStockAt !== after <= lowStockAt
+      ? [productId]
+      : [],
+  );
+  return {
+    stale: [
+      ...(shown.length ? [tag.products] : []),
+      ...new Set([...crossed, ...lowered, ...shown].map(tag.product)),
+    ],
+  };
+}
 
 const listedProduct = eq(productListingTable.productId, productTable.id);
 
@@ -587,9 +616,19 @@ export async function updateStock(
       updatedAt: sql`CURRENT_TIMESTAMP`,
     })
     .where(eq(inventoryTable.id, id))
-    .returning({ after: available.mapWith(Number) });
+    .returning({
+      after: available.mapWith(Number),
+      lowStockAt: inventoryTable.lowStockAt,
+      productId: inventoryTable.productId,
+    });
   const after = moved?.after ?? 0;
-  return { id, before: after - adjust, after };
+  return {
+    id,
+    before: after - adjust,
+    after,
+    lowStockAt: moved?.lowStockAt ?? 0,
+    productId: moved?.productId ?? null,
+  };
 }
 
 const linkedIds = (variants: { stock?: ProductModel.stockLink[] | null }[]) =>

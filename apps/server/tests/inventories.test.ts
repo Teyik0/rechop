@@ -228,7 +228,7 @@ describe.concurrent("Inventory routes", () => {
     const lowered = await recordPurges(() =>
       api.inventories({ id: stock.id }).patch({ lowStockAt: 1 }),
     );
-    expect(lowered.stale).toEqual(["products"]);
+    expect(lowered.stale).toEqual([]);
     expect(await read(first.id)).toMatchObject({
       version: first.version,
       stockState: "in",

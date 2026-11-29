@@ -104,13 +104,12 @@ describe.concurrent("Stripe webhook", () => {
     await expectOrder(paid.id, { status: "PAID" });
   });
 
-  test("an expired checkout refreshes the CDN copies showing its stock", async () => {
-    const order = await createOrder();
+  test("an expired checkout of the last unit refreshes its page and the listings", async () => {
+    const order = await createTestOrder(testDb, userId, "PENDING", 1);
     const { result, stale } = await recordPurges(() =>
       send("checkout.session.expired", sessionOf(order)),
     );
     expect(result).toBe(200);
-    // the ordered product page and the listings
     expect(stale).toEqual([expect.stringContaining("product:"), "products"]);
   });
 

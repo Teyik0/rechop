@@ -1,4 +1,5 @@
-import { purge, purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
+import type { Purge } from "@spice-world/server/lib/cdn";
+import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import { db } from "@spice-world/server/lib/db";
 import { env } from "@spice-world/server/lib/env";
 import { and, asc, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
@@ -18,11 +19,7 @@ import {
   variantInventoryTable,
 } from "../../../drizzle/schema";
 import { InsufficientStock } from "../products/errors";
-import {
-  available,
-  crossedConsumers,
-  refreshListing,
-} from "../products/service";
+import { available, refreshMoved } from "../products/service";
 import type { uuidGuard } from "../shared";
 import {
   InvalidStatusTransition,
@@ -88,7 +85,7 @@ export const orderService = {
       return new StripeUnavailable();
     }
 
-    let restocked: string[] = [];
+    let restocked: Purge = {};
     const result = await db.transaction(async (tx) => {
       const locked = await tx
         .select({ id: inventoryTable.id })
@@ -164,9 +161,7 @@ export const orderService = {
       await expireUnused(checkout.id);
     }
     // stock shows in the listings (total, prices in stock) and on the product pages
-    return purgeOnSuccess(result, {
-      stale: [tag.products, ...restocked.map(tag.product)],
-    });
+    return purgeOnSuccess(result, restocked);
   },
 
   /** Stock is already reserved by createCheckout. */
@@ -203,14 +198,12 @@ export const orderService = {
         )
         .returning({ id: orderTable.id });
       if (!cancelled) {
-        return [];
+        return {};
       }
       await lockOrderStock(tx, id);
       return await moveStock(tx, id, "release");
     });
-    if (restocked.length) {
-      await purge({ stale: [tag.products, ...restocked.map(tag.product)] });
-    }
+    await purge(restocked);
   },
 
   async get({
@@ -284,7 +277,7 @@ export const orderService = {
           return new OrderStatusChanged();
         }
         if (!change) {
-          return [];
+          return {};
         }
         await lockOrderStock(tx, id);
         return await moveStock(tx, id, change);
@@ -292,9 +285,7 @@ export const orderService = {
       if (moved instanceof Error) {
         return moved;
       }
-      if (moved.length) {
-        await purge({ stale: [tag.products, ...moved.map(tag.product)] });
-      }
+      await purge(moved);
     }
     const order = await find({ id });
     if (!order) {
@@ -540,26 +531,19 @@ async function moveStock(
     .returning({
       id: inventoryTable.id,
       productId: inventoryTable.productId,
+      lowStockAt: inventoryTable.lowStockAt,
       after: available.mapWith(Number),
       quantity: sql`${ordered.quantity}`.mapWith(Number),
     });
   const shift = onHand - reserved;
   if (!shift) {
-    return [];
+    return {};
   }
-  const changed = [
-    ...new Set([
-      ...moved.flatMap(({ productId }) => productId ?? []),
-      ...(await crossedConsumers(
-        tx,
-        moved.map(({ id, after, quantity }) => ({
-          id,
-          after,
-          before: after - shift * quantity,
-        })),
-      )),
-    ]),
-  ];
-  await refreshListing(tx, changed);
-  return changed;
+  return await refreshMoved(
+    tx,
+    moved.map(({ quantity, ...move }) => ({
+      ...move,
+      before: move.after - shift * quantity,
+    })),
+  );
 }

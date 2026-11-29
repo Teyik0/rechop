@@ -746,8 +746,9 @@ export const createTestOrder = async (
   testDb: TestDatabase,
   userId: string,
   status: OrderModel.OrderStatus = "PENDING",
+  stock = 10,
 ) => {
-  const variant = await createTestVariant(testDb);
+  const variant = await createTestVariant(testDb, { stock });
   return await testDb.db.transaction(async (tx) => {
     const [order] = await tx
       .insert(orderTable)

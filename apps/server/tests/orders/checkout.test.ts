@@ -145,8 +145,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
     expect(await stockOf(variant.id)).toBe(10);
   });
 
-  test("admin cancel refreshes the CDN copies showing the stock", async () => {
-    const variant = await createVariant(1000);
+  test("admin cancel of the last unit refreshes the CDN copies showing the stock", async () => {
+    const variant = await createVariant(1000, 1);
     const { order } = await checkout([{ variantId: variant.id, quantity: 1 }]);
     const { stale } = await recordPurges(() =>
       orderService.updateStatus({ id: order.id, status: "CANCELLED" }),

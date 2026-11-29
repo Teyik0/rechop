@@ -97,7 +97,7 @@ const sendAll = (action: Action, tags: string[]) => {
   return Promise.all(batches);
 };
 
-interface Purge {
+export interface Purge {
   gone?: string[];
   stale?: string[];
 }

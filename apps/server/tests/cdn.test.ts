@@ -18,7 +18,6 @@ import { testDb } from "./setup";
 import {
   createSessionCookie,
   createTestCategory,
-  createTestOrder,
   createTestProducts,
   createTestUser,
   createTestVariant,
@@ -490,15 +489,23 @@ describe.concurrent("CDN cache", () => {
   });
 
   describe("purges after a stock move", () => {
-    test("a checkout refreshes the listings and the ordered pages", async () => {
+    const buy = (variantId: string) =>
+      orderService.createCheckout({
+        userId,
+        items: [{ variantId, quantity: 1 }],
+        shippingAddress,
+      });
+
+    test("a checkout that leaves every public state as it was purges nothing", async () => {
       const variant = await createTestVariant(testDb);
-      const { result, stale } = await recordPurges(() =>
-        orderService.createCheckout({
-          userId,
-          items: [{ variantId: variant.id, quantity: 1 }],
-          shippingAddress,
-        }),
-      );
+      const { result, stale } = await recordPurges(() => buy(variant.id));
+      expect(result.status).toBe(201);
+      expect(stale).toEqual([]);
+    });
+
+    test("a checkout selling the last unit refreshes the listings and its page", async () => {
+      const variant = await createTestVariant(testDb, { stock: 1 });
+      const { result, stale } = await recordPurges(() => buy(variant.id));
       expect(result.status).toBe(201);
       expect(stale).toEqual([`product:${variant.productId}`, "products"]);
     });
@@ -516,8 +523,13 @@ describe.concurrent("CDN cache", () => {
       expect(stale).toEqual([]);
     });
 
-    test("a cancelled checkout refreshes them once", async () => {
-      const order = await createTestOrder(testDb, userId);
+    test("a cancelled checkout of the last unit refreshes them once", async () => {
+      const variant = await createTestVariant(testDb, { stock: 1 });
+      const bought = await buy(variant.id);
+      if (bought instanceof Error) {
+        throw bought;
+      }
+      const { order } = bought.response;
       const [first, again] = [
         await recordPurges(() =>
           orderService.cancelPending(order.stripeSessionId, order.id),
@@ -526,8 +538,7 @@ describe.concurrent("CDN cache", () => {
           orderService.cancelPending(order.stripeSessionId, order.id),
         ),
       ];
-      expect(first.stale).toHaveLength(2);
-      expect(first.stale).toContain("products");
+      expect(first.stale).toEqual([`product:${variant.productId}`, "products"]);
       expect(again.stale).toEqual([]);
     });
   });
