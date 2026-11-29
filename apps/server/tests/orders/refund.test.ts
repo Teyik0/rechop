@@ -89,18 +89,25 @@ describe.concurrent("order refunds", () => {
 
   test("puts the stock back once when admins and the webhook refund together", async () => {
     const { order, paymentIntentId, variant } = await paidOrder();
-    const results = await Promise.all([
+    const [first, second, ...webhooks] = await Promise.all([
       refund(order.id),
       refund(order.id),
       orderService.handleOrderRefunded(paymentIntentId),
       orderService.handleOrderRefunded(paymentIntentId),
     ]);
-    for (const result of results) {
-      expect("data" in result ? result.data : result).toMatchObject({
-        id: order.id,
-        status: "REFUNDED",
-      });
+    for (const { data, error } of [first, second]) {
+      expect(data ?? error).toMatchObject(
+        data
+          ? { id: order.id, status: "REFUNDED" }
+          : { status: 409, value: { code: "INVALID_STATUS_TRANSITION" } },
+      );
     }
+    for (const result of webhooks) {
+      expect(result).toMatchObject({ id: order.id, status: "REFUNDED" });
+    }
+    expect(
+      await testDb.db.query.order.findFirst({ where: { id: order.id } }),
+    ).toMatchObject({ status: "REFUNDED" });
     expect(await stockOf(testDb, variant.id)).toBe(10);
   });
 
