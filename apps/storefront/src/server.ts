@@ -1,7 +1,15 @@
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
-const app = new Elysia().use(await furin({ style: "nextjs" }));
+import { env } from "./lib/env";
+
+const app = new Elysia()
+  .get("/api/products", ({ request }) =>
+    fetch(`${env.API_URL}/products${new URL(request.url).search}`, {
+      decompress: false,
+    }),
+  )
+  .use(await furin({ style: "nextjs" }));
 
 export const port = Number(Bun.env.PORT ?? 4172);
 

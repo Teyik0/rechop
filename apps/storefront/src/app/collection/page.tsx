@@ -1,5 +1,6 @@
 import { getQuery } from "@spice-world/server/modules/products/model";
 import { defineRoute } from "@teyik0/furin";
+import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
@@ -14,7 +15,6 @@ const RECENT = 30 * 24 * 3600 * 1000;
 const catalogQuery = t.Object(
   {
     ...t.Pick(getQuery, ["name", "categories", "sortBy", "sortDir"]).properties,
-    page: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
   },
   { additionalProperties: false },
 );
@@ -31,6 +31,66 @@ const sortOf = ({ sortBy, sortDir }: CatalogQuery) =>
   SORTS.find(
     ([, value]) => value.sortBy === sortBy && value.sortDir === sortDir,
   ) ?? SORTS[0];
+
+const listQuery = (query: CatalogQuery, index: number) => ({
+  ...sortOf(query)[1],
+  categories: query.categories,
+  name: query.name,
+  status: "PUBLISHED" as const,
+  skip: index * PAGE,
+  take: PAGE + 1,
+});
+
+function Results({
+  families,
+  query,
+  since,
+}: {
+  families: Map<string, string>;
+  query: CatalogQuery;
+  since: number;
+}) {
+  const { error, fetchNext, hasNext, isFetching, pages } = useInfiniteQuery(
+    (index) => api.products.get.live({ query: listQuery(query, index) }),
+    { next: (last) => last.length > PAGE },
+  );
+  const products = pages.flatMap((page) => page.slice(0, PAGE));
+  const plural = products.length > 1 ? "s" : "";
+  return (
+    <>
+      <ul className="cards">
+        {products.map((product) => (
+          <ProductCard
+            family={
+              product.categoryId ? families.get(product.categoryId) : undefined
+            }
+            fresh={new Date(product.createdAt).getTime() > since}
+            key={product.id}
+            product={product}
+          />
+        ))}
+      </ul>
+      <div className="more mono">
+        {error ? (
+          <p role="alert">Impossible de charger la suite, réessayez.</p>
+        ) : null}
+        {hasNext ? (
+          <button
+            className="btn ghost"
+            disabled={isFetching}
+            onClick={fetchNext}
+            type="button"
+          >
+            {isFetching ? "Chargement…" : "Voir plus d’épices"}
+          </button>
+        ) : null}
+        <p className="dim">
+          {products.length} épice{plural} affichée{plural}
+        </p>
+      </div>
+    </>
+  );
+}
 
 function Search({ query }: { query: CatalogQuery }) {
   const navigate = useNavigate();
@@ -60,7 +120,6 @@ function Search({ query }: { query: CatalogQuery }) {
           search: {
             ...query,
             name: String(name).trim() || undefined,
-            page: undefined,
           },
         });
       }}
@@ -98,42 +157,21 @@ function Search({ query }: { query: CatalogQuery }) {
 export const route = defineRoute("/collection/")
   .config({ mode: "ssr", query: catalogQuery })
   .loader(async ({ query }) => {
-    const { categories: picked, name, page = 1 } = query;
-    const [, sort] = sortOf(query);
-    const [categories, pages] = await Promise.all([
+    const [categories, first] = await Promise.all([
       api.categories.get({ query: { take: 100 } }),
-      Promise.all(
-        Array.from({ length: page }, (_, index) =>
-          api.products.get({
-            query: {
-              ...sort,
-              categories: picked,
-              name,
-              status: "PUBLISHED",
-              skip: index * PAGE,
-              take: index === page - 1 ? PAGE + 1 : PAGE,
-            },
-          }),
-        ),
-      ),
+      api.products.get.live({ query: listQuery(query, 0) }),
     ]);
     if (categories.error) {
       throw categories.error;
     }
-    const loaded = pages.flatMap((result) => {
-      if (result.error) {
-        throw result.error;
-      }
-      return result.data;
-    });
-    const products = loaded.slice(0, page * PAGE);
-    const more = loaded.length > products.length;
+    if (first.error) {
+      throw first.error;
+    }
     const since = Date.now() - RECENT;
-    if (products.length) {
+    if (first.data.length) {
       return {
         categories: categories.data,
-        more,
-        products,
+        products: first.data,
         since,
         suggestions: [],
       };
@@ -144,7 +182,12 @@ export const route = defineRoute("/collection/")
     if (error) {
       throw error;
     }
-    return { categories: categories.data, more, products, since, suggestions };
+    return {
+      categories: categories.data,
+      products: first.data,
+      since,
+      suggestions,
+    };
   })
   .head(() => ({
     meta: [
@@ -156,14 +199,12 @@ export const route = defineRoute("/collection/")
       },
     ],
   }))
-  .page(({ categories, more, products, query, since, suggestions }) => {
-    const page = query.page ?? 1;
+  .page(({ categories, products, query, since, suggestions }) => {
     const family = query.categories?.[0];
     const sort = sortOf(query);
     const families = new Map(
       categories.map((category) => [category.id, category.name]),
     );
-    const plural = products.length > 1 ? "s" : "";
     return (
       <>
         <section className="lead fog">
@@ -178,7 +219,7 @@ export const route = defineRoute("/collection/")
               aria-current={family ? undefined : "page"}
               className="chip"
               resetScroll={false}
-              search={{ ...query, categories: undefined, page: undefined }}
+              search={{ ...query, categories: undefined }}
               to="/collection"
             >
               Tout
@@ -189,11 +230,7 @@ export const route = defineRoute("/collection/")
                 className="chip"
                 key={category.id}
                 resetScroll={false}
-                search={{
-                  ...query,
-                  categories: [category.name],
-                  page: undefined,
-                }}
+                search={{ ...query, categories: [category.name] }}
                 to="/collection"
               >
                 {category.name}
@@ -211,7 +248,7 @@ export const route = defineRoute("/collection/")
                     aria-current={label === sort[0] ? "true" : undefined}
                     className="opt"
                     resetScroll={false}
-                    search={{ ...query, ...value, page: undefined }}
+                    search={{ ...query, ...value }}
                     to="/collection"
                   >
                     {label}
@@ -228,39 +265,7 @@ export const route = defineRoute("/collection/")
               ? `Résultats pour « ${query.name} »`
               : (family ?? "Toutes les épices")}
           </p>
-          {products.length ? (
-            <>
-              <ul className="cards">
-                {products.map((product) => (
-                  <ProductCard
-                    family={
-                      product.categoryId
-                        ? families.get(product.categoryId)
-                        : undefined
-                    }
-                    fresh={new Date(product.createdAt).getTime() > since}
-                    key={product.id}
-                    product={product}
-                  />
-                ))}
-              </ul>
-              <div className="more mono">
-                {more && page < 20 ? (
-                  <Link
-                    className="btn ghost"
-                    resetScroll={false}
-                    search={{ ...query, page: page + 1 }}
-                    to="/collection"
-                  >
-                    Voir plus d’épices
-                  </Link>
-                ) : null}
-                <p className="dim">
-                  {products.length} épice{plural} affichée{plural}
-                </p>
-              </div>
-            </>
-          ) : (
+          {products.length === 0 ? (
             <div className="empty">
               <h2>
                 {query.name
@@ -285,6 +290,8 @@ export const route = defineRoute("/collection/")
                 </ul>
               ) : null}
             </div>
+          ) : (
+            <Results families={families} query={query} since={since} />
           )}
         </section>
       </>
