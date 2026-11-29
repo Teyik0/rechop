@@ -13,6 +13,7 @@ apps/dashboard/src/app/(dashboard)/products/components/products-table.tsx
   s_441a54f1c82ddf::t_8722e98ba52046 46
 apps/dashboard/src/app/(dashboard)/orders/page.tsx
   s_441a54f1c82ddf::t_d337323334b626 2-12,36,39-47,71-90,105-113,127,164,167,170-185,187-188,191-193,197-198,200-285,288-316,318-340,369
+  s_441a54f1c82ddf::t_0ce670b9663131 286-287
 apps/dashboard/src/app/(dashboard)/users/components/users-table.tsx
   s_441a54f1c82ddf::t_ca1c1ec3035057 57,148
 apps/dashboard/src/app/(dashboard)/users/page.tsx
@@ -21,6 +22,8 @@ apps/dashboard/src/app/(dashboard)/products/components/products-query.tsx
   s_441a54f1c82ddf::t_597dcff80fd40c 7-9,26-27
 packages/ui/src/components/sidebar.tsx
   s_441a54f1c82ddf::t_4050f74f196009 311
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_441a54f1c82ddf::t_9619b949b1b778 272
 ---
 {
   "schema_version": "authorship/3.0.0",
