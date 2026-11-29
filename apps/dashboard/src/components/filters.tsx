@@ -55,48 +55,62 @@ export function SearchInput({
   value,
   onSearch,
   normalize = trimmed,
+  className = "sm:w-72",
   ...props
-}: Omit<ComponentProps<typeof Input>, "value" | "onChange"> & {
+}: Omit<ComponentProps<typeof Input>, "value" | "onChange" | "onBlur"> & {
   value: string | undefined;
   onSearch: (value: string | undefined) => void;
   normalize?: (text: string) => string | undefined;
 }) {
   const [text, setText] = useState(value ?? "");
-  const [shown, setShown] = useState(value);
-  if (value !== shown) {
-    setShown(value);
-    if (value !== normalize(text)) {
-      setText(value ?? "");
-    }
+  const [sent, setSent] = useState(value);
+  if (value !== sent) {
+    setSent(value);
+    setText(value ?? "");
   }
   const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
   const input = useRef<HTMLInputElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a search changed elsewhere cancels the pending one
-  useEffect(() => () => clearTimeout(debounce.current), [value]);
+  const commit = (next: string | undefined) => {
+    clearTimeout(debounce.current);
+    setSent(next);
+    onSearch(next);
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (e.key === "/" && !target.closest("input, textarea, select")) {
+      if (
+        e.key === "/" &&
+        !(e.metaKey || e.ctrlKey || e.altKey) &&
+        !target.closest("input, textarea, select, [contenteditable]")
+      ) {
         e.preventDefault();
         input.current?.focus();
       }
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      clearTimeout(debounce.current);
+    };
   }, []);
 
   return (
-    <div className="relative w-full sm:w-72">
+    <div className={`relative w-full ${className}`}>
       <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
       <Input
         aria-keyshortcuts="/"
         autoComplete="off"
         className="bg-card pr-8 pl-8"
+        onBlur={() => {
+          if (normalize(text) !== sent) {
+            commit(normalize(text));
+          }
+        }}
         onChange={(e) => {
           setText(e.target.value);
           clearTimeout(debounce.current);
           const next = normalize(e.target.value);
-          debounce.current = setTimeout(() => onSearch(next), 300);
+          debounce.current = setTimeout(() => commit(next), 300);
         }}
         ref={input}
         spellCheck={false}

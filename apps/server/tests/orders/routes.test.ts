@@ -516,7 +516,7 @@ describe.concurrent("orders routes", () => {
         }),
       ),
     );
-    const [{ data }, anyStatus] = await Promise.all([
+    const [{ data }, anyStatus, lastDay] = await Promise.all([
       admin.orders.facets.get({
         query: {
           q: userId,
@@ -526,7 +526,9 @@ describe.concurrent("orders routes", () => {
         },
       }),
       admin.orders.facets.get({ query: { q: userId, period: "30d" } }),
+      admin.orders.facets.get({ query: { q: userId, period: "1d" } }),
     ]);
+    expect(lastDay.data).toMatchObject({ toShip: 1, toShipInPeriod: 0 });
     expect(anyStatus.data?.shipping).toEqual({
       PENDING: 2,
       SHIPPED: 1,
@@ -540,6 +542,7 @@ describe.concurrent("orders routes", () => {
       paidOrders: 3,
       toFulfil: 1,
       toShip: 1,
+      toShipInPeriod: 1,
       inTransit: 1,
     });
   });

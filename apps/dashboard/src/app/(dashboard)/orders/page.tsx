@@ -319,7 +319,7 @@ function OrdersToolbar({
           {formatCount(current.status ? facets.status[current.status] : all)}
         </span>{" "}
         orders
-        {facets.toShip ? (
+        {facets.toShipInPeriod ? (
           <>
             {" · "}
             <Shortcut
@@ -333,7 +333,7 @@ function OrdersToolbar({
                 )
               }
             >
-              {formatCount(facets.toShip)} to ship
+              {formatCount(facets.toShipInPeriod)} to ship
             </Shortcut>
           </>
         ) : null}

@@ -111,6 +111,7 @@ export function ProductsToolbar({
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           aria-label="Search products"
+          className="sm:w-64"
           name="search"
           onSearch={(name) => update({ name })}
           placeholder="Search products…"

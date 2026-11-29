@@ -114,6 +114,7 @@ describe.concurrent("users routes", () => {
       joinedLast30Days: 5,
       filter: { all: 5, user: 4, admin: 1, banned: 2 },
       orders: { with: 1, without: 4 },
+      joined: 5,
     });
     expect(admins.data?.map(({ id }) => id)).toEqual([admin.id]);
     expect(bans.data).toHaveLength(2);
@@ -164,11 +165,13 @@ describe.concurrent("users routes", () => {
       joinedLast30Days: 2,
       filter: { all: 2, user: 2, admin: 0, banned: 0 },
       orders: { with: 2, without: 1 },
+      joined: 1,
     });
     expect(recent.data).toMatchObject({
       all: 4,
       filter: { all: 2, user: 1, admin: 1, banned: 0 },
       orders: { with: 1, without: 1 },
+      joined: 2,
     });
   });
 

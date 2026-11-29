@@ -289,6 +289,7 @@ export const orderService = {
             createdAt,
           ),
         toShip: counted(is("FULFILLED"), ships("PENDING")),
+        toShipInPeriod: counted(is("FULFILLED"), ships("PENDING"), period),
         inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
       })
       .from(orderTable)

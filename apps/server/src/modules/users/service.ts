@@ -107,6 +107,7 @@ export const userService = {
           with: counted(hasOrders, filter, joined),
           without: counted(not(hasOrders), filter, joined),
         },
+        joined: counted(joinedRecently, filter, orders),
       })
       .from(userTable)
       .where(listConditions({ search }).search);

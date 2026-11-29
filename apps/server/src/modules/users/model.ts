@@ -56,6 +56,7 @@ export const facets = t.Object(
       { with: t.Integer(), without: t.Integer() },
       { additionalProperties: false },
     ),
+    joined: t.Integer(),
   },
   { additionalProperties: false },
 );
