@@ -21,6 +21,15 @@ export const ShippingStatus = t.Union(
 );
 export type ShippingStatus = UnwrapSchema<typeof ShippingStatus>;
 
+export const OrderPeriod = t.Union([
+  t.Literal("1d"),
+  t.Literal("7d"),
+  t.Literal("30d"),
+  t.Literal("90d"),
+  t.Literal("365d"),
+]);
+export type OrderPeriod = UnwrapSchema<typeof OrderPeriod>;
+
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ["CANCELLED"],
   PAID: ["FULFILLED", "REFUNDED"],
@@ -69,7 +78,14 @@ export const getQuery = t.Object(
     page: t.Integer({ default: 1, minimum: 1, maximum: 100_000 }),
     limit: t.Integer({ default: 10, minimum: 1, maximum: 100 }),
     status: t.Optional(OrderStatus),
-    shippingStatus: t.Optional(ShippingStatus),
+    shipping: t.Optional(
+      t.Array(ShippingStatus, { minItems: 1, uniqueItems: true }),
+    ),
+    period: t.Optional(OrderPeriod),
+    sortBy: t.Optional(
+      t.Union([t.Literal("createdAt"), t.Literal("totalAmount")]),
+    ),
+    sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
     userId: t.Optional(t.String({ minLength: 1 })),
     q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   },
@@ -77,14 +93,17 @@ export const getQuery = t.Object(
 );
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
-export const facetsQuery = t.Pick(getQuery, ["q"], {
-  additionalProperties: false,
-});
+export const facetsQuery = t.Pick(
+  getQuery,
+  ["q", "status", "shipping", "period"],
+  { additionalProperties: false },
+);
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
 
 export const facets = t.Object(
   {
     status: t.Record(OrderStatus, t.Integer()),
+    shipping: t.Record(ShippingStatus, t.Integer()),
     revenue: t.Integer(),
     previousRevenue: t.Integer(),
     paidOrders: t.Integer(),
