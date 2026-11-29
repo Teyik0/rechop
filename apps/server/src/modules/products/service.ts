@@ -22,6 +22,7 @@ import {
   notExists,
   sql,
 } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
@@ -743,7 +744,9 @@ export const productService = {
 
   async facets(query: ProductModel.facetsQuery) {
     const state = productTable.stockState;
-    const [byStatus, [byStock], byCategory] = await Promise.all([
+    const counted = (where: SQL) =>
+      sql<number>`(count(*) filter (where ${where}))::int`;
+    const [byStatus, [byStock], byCategory, [stats]] = await Promise.all([
       db
         .select({
           status: productTable.status,
@@ -768,6 +771,16 @@ export const productService = {
         .innerJoin(categoryTable, eq(productTable.categoryId, categoryTable.id))
         .where(listingFilters({ ...query, categories: undefined }))
         .groupBy(categoryTable.name),
+      db
+        .select({
+          all: sql<number>`count(*)::int`,
+          published: counted(eq(productTable.status, "PUBLISHED")),
+          draft: counted(eq(productTable.status, "DRAFT")),
+          low: counted(eq(state, "low")),
+          out: counted(eq(state, "out")),
+        })
+        .from(productTable)
+        .where(listingFilters({ name: query.name })),
     ]);
     const counts: ProductModel.facets["status"] = {
       ALL: 0,
@@ -783,6 +796,7 @@ export const productService = {
       status: counts,
       stock: byStock ?? { low: 0, out: 0 },
       category: Object.fromEntries(byCategory.map((c) => [c.name, c.count])),
+      stats: stats as NonNullable<typeof stats>,
     };
   },
 

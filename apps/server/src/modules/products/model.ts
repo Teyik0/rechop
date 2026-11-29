@@ -139,6 +139,16 @@ export const facets = t.Object(
       { additionalProperties: false },
     ),
     category: t.Record(t.String(), t.Integer()),
+    stats: t.Object(
+      {
+        all: t.Integer(),
+        published: t.Integer(),
+        draft: t.Integer(),
+        low: t.Integer(),
+        out: t.Integer(),
+      },
+      { additionalProperties: false },
+    ),
   },
   { additionalProperties: false },
 );

@@ -14,8 +14,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@spice-world/ui/components/empty";
-import { Skeleton } from "@spice-world/ui/components/skeleton";
-import { Spinner } from "@spice-world/ui/components/spinner";
 import {
   Table,
   TableBody,
@@ -25,9 +23,9 @@ import {
   TableRow,
 } from "@spice-world/ui/components/table";
 import { useInfiniteQuery } from "@teyik0/furin/client";
-import { Link } from "@teyik0/furin/link";
+import { Link, useRouter } from "@teyik0/furin/link";
 import { PencilIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import type { SortOption } from "../../../../components/filters";
 import {
@@ -35,10 +33,10 @@ import {
   FilterGroup,
   MenuCount,
 } from "../../../../components/filters";
+import { LoadMore } from "../../../../components/load-more";
 import { api } from "../../../../lib/api";
 import {
   formatAgo,
-  formatCount,
   formatPrice,
   formatStock,
   label,
@@ -136,7 +134,8 @@ export function ProductsTable({
     sortDir: current.sortDir ?? "asc",
     onSort: update,
   };
-  const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
+  const { isNavigating } = useRouter();
+  const infinite = useInfiniteQuery(
     (index) =>
       api.products.get.live({
         query: {
@@ -147,28 +146,12 @@ export function ProductsTable({
       }),
     { next: (last) => last.length === PAGE_SIZE },
   );
-  const products = pages.flat().map(adminView);
+  const products = infinite.pages.flat().map(adminView);
   const [selected, setSelected] = useState(new Set<string>());
   const quickEdit = useQuickEditContext();
-  const sentinel = useRef<HTMLDivElement>(null);
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
 
-  useEffect(() => {
-    const node = sentinel.current;
-    if (!(node && hasNext) || isFetching || error) {
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) {
-        observer.disconnect();
-        fetchNext();
-      }
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [error, fetchNext, hasNext, isFetching]);
-
-  if (products.length === 0) {
+  if (products.length === 0 && !infinite.error) {
     return (
       <Empty className="border">
         <EmptyHeader>
@@ -183,7 +166,10 @@ export function ProductsTable({
 
   const allSelected = selected.size === products.length;
   return (
-    <div className="flex flex-col gap-3">
+    <div
+      aria-busy={isNavigating}
+      className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"
+    >
       {selected.size ? (
         <BulkActions
           categories={categories}
@@ -393,22 +379,7 @@ export function ProductsTable({
           </TableBody>
         </Table>
       </div>
-      <div
-        className="text-muted-foreground flex h-8 items-center justify-center gap-2 text-xs tabular-nums"
-        ref={sentinel}
-      >
-        {isFetching ? <Spinner /> : null}
-        Showing {formatCount(products.length)} of {formatCount(total)}
-        {error ? (
-          <Button onClick={fetchNext} size="xs" variant="outline">
-            Couldn’t load more. Retry
-          </Button>
-        ) : null}
-      </div>
+      <LoadMore {...infinite} loaded={products.length} total={total} />
     </div>
   );
-}
-
-export function ProductsTableSkeleton() {
-  return <Skeleton className="h-96 rounded-lg" />;
 }

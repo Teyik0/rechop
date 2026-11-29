@@ -4,8 +4,13 @@ import { treaty } from "@elysia/eden";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
+import { inArray, sql } from "drizzle-orm";
 
-import { collectionProductTable, collectionTable } from "../../drizzle/schema";
+import {
+  collectionProductTable,
+  collectionTable,
+  productTable,
+} from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { createDummyProducts } from "../utils/dummy-products";
 import {
@@ -556,6 +561,25 @@ describe.concurrent("GET /products - Integration Tests", () => {
         stock: { low: 0, out: 1 },
       });
       expect(ours(drafts.data?.category)).toEqual({ [draftOut]: 1 });
+    });
+
+    it("keeps the stats to the name search", async () => {
+      const { ids, categories } = await stocked();
+      const word = crypto.randomUUID().replaceAll(/[^a-f]/gu, "");
+      await testDb.db
+        .update(productTable)
+        .set({ name: sql`${word} || ' ' || ${productTable.name}` })
+        .where(inArray(productTable.id, ids));
+      const { data } = await api.products.facets.get({
+        query: { name: word, categories, status: "DRAFT", stock: "low" },
+      });
+      expect(data?.stats).toEqual({
+        all: 4,
+        published: 3,
+        draft: 1,
+        low: 1,
+        out: 2,
+      });
     });
 
     it("rejects an unknown stock level", async () => {
