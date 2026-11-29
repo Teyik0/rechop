@@ -621,18 +621,11 @@ export const productService = {
   async get(query: ProductModel.getQuery) {
     const { skip, take, collection, sortBy, sortDir } = query;
     const stats = variantStats();
-    const thumbnail = db
-      .select({ urlThumb: imageTable.urlThumb })
-      .from(imageTable)
-      .where(
-        and(
-          eq(imageTable.productId, productTable.id),
-          eq(imageTable.position, 0),
-        ),
-      )
-      .limit(1);
     const cover = db
-      .select({ urlMedium: imageTable.urlMedium })
+      .select({
+        urlThumb: imageTable.urlThumb,
+        urlMedium: imageTable.urlMedium,
+      })
       .from(imageTable)
       .where(
         and(
@@ -640,18 +633,20 @@ export const productService = {
           eq(imageTable.position, 0),
         ),
       )
-      .limit(1);
+      .limit(1)
+      .as("cover");
 
     const listing = db
       .select({
         ...getColumns(productTable),
-        img: sql<string | null>`(${thumbnail})`,
-        imgMedium: sql<string | null>`(${cover})`,
+        img: cover.urlThumb,
+        imgMedium: cover.urlMedium,
         stockDimension: stats.stockDimension,
         variantCount: stats.variantCount,
       })
       .from(productTable)
       .crossJoinLateral(stats)
+      .leftJoinLateral(cover, sql`true`)
       .where(listingFilters(query))
       .$dynamic();
 

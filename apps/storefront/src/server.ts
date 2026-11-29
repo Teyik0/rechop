@@ -6,8 +6,8 @@ const app = new Elysia().use(await furin({ style: "nextjs" }));
 export const port = Number(Bun.env.PORT ?? 4172);
 
 if (import.meta.main) {
-  app.listen(port, () => {
-    console.info(`Spice World : http://localhost:${port}`);
+  app.listen(port, (server) => {
+    console.info(`Spice World : http://localhost:${server.port}`);
   });
 }
 export default app;

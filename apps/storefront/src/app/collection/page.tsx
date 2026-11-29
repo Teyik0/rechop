@@ -14,7 +14,7 @@ const RECENT = 30 * 24 * 3600 * 1000;
 const catalogQuery = t.Object(
   {
     ...t.Pick(getQuery, ["name", "categories", "sortBy", "sortDir"]).properties,
-    page: t.Optional(t.Number({ minimum: 1, maximum: 20 })),
+    page: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
   },
   { additionalProperties: false },
 );
@@ -26,6 +26,11 @@ const SORTS = [
   ["Prix décroissant", { sortBy: "priceMin", sortDir: "desc" }],
   ["Nom, de A à Z", { sortBy: "name", sortDir: "asc" }],
 ] as const;
+
+const sortOf = ({ sortBy, sortDir }: CatalogQuery) =>
+  SORTS.find(
+    ([, value]) => value.sortBy === sortBy && value.sortDir === sortDir,
+  ) ?? SORTS[0];
 
 function Search({ query }: { query: CatalogQuery }) {
   const navigate = useNavigate();
@@ -92,16 +97,19 @@ function Search({ query }: { query: CatalogQuery }) {
 
 export const route = defineRoute("/collection/")
   .config({ mode: "ssr", query: catalogQuery })
-  .loader(async ({ query: { page = 1, ...filters } }) => {
+  .loader(async ({ query }) => {
+    const { categories: picked, name, page = 1 } = query;
+    const [, sort] = sortOf(query);
     const [categories, pages] = await Promise.all([
       api.categories.get({ query: { take: 100 } }),
       Promise.all(
         Array.from({ length: page }, (_, index) =>
           api.products.get({
             query: {
-              sortBy: "createdAt",
-              sortDir: "desc",
-              ...filters,
+              ...sort,
+              categories: picked,
+              name,
+              status: "PUBLISHED",
               skip: index * PAGE,
               take: index === page - 1 ? PAGE + 1 : PAGE,
             },
@@ -131,7 +139,7 @@ export const route = defineRoute("/collection/")
       };
     }
     const { data: suggestions, error } = await api.products.get({
-      query: { collection: "featured", take: 3 },
+      query: { collection: "featured", status: "PUBLISHED", take: 3 },
     });
     if (error) {
       throw error;
@@ -151,11 +159,7 @@ export const route = defineRoute("/collection/")
   .page(({ categories, more, products, query, since, suggestions }) => {
     const page = query.page ?? 1;
     const family = query.categories?.[0];
-    const sort =
-      SORTS.find(
-        ([, value]) =>
-          value.sortBy === query.sortBy && value.sortDir === query.sortDir,
-      ) ?? SORTS[0];
+    const sort = sortOf(query);
     const families = new Map(
       categories.map((category) => [category.id, category.name]),
     );

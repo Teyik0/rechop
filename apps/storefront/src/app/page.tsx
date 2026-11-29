@@ -1,4 +1,5 @@
 import { defineRoute } from "@teyik0/furin";
+import { Link } from "@teyik0/furin/link";
 
 import { ProductCard } from "../components/product-card";
 import { Tins } from "../components/tins";
@@ -34,7 +35,9 @@ export const route = defineRoute("/")
   .config({ mode: "isr", revalidate: 600, tags: ["products", "categories"] })
   .loader(async () => {
     const [products, categories] = await Promise.all([
-      api.products.get({ query: { collection: "featured", take: 4 } }),
+      api.products.get({
+        query: { collection: "featured", status: "PUBLISHED", take: 4 },
+      }),
       api.categories.get({ query: { take: 3 } }),
     ]);
     if (products.error) {
@@ -108,15 +111,21 @@ export const route = defineRoute("/")
           <h2 id="familles-title">Par famille</h2>
           <ul className="cats">
             {categories.map((category) => (
-              <li className="cat fog" key={category.id}>
-                <img
-                  alt=""
-                  height={500}
-                  loading="lazy"
-                  src={category.image.urlMedium}
-                  width={500}
-                />
-                <h3>{category.name}</h3>
+              <li key={category.id}>
+                <Link
+                  className="cat fog"
+                  search={{ categories: [category.name] }}
+                  to="/collection"
+                >
+                  <img
+                    alt=""
+                    height={500}
+                    loading="lazy"
+                    src={category.image.urlMedium}
+                    width={500}
+                  />
+                  <h3>{category.name}</h3>
+                </Link>
               </li>
             ))}
           </ul>
