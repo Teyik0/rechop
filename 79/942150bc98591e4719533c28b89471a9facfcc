@@ -1,0 +1,24 @@
+apps/dashboard/src/components/filters.tsx
+  s_441a54f1c82ddf::t_2b07a30ef47de6 91-94
+  s_441a54f1c82ddf::t_2c35db2baa6c4d 90
+apps/dashboard/src/app/(dashboard)/products/page.tsx
+  s_441a54f1c82ddf::t_2b07a30ef47de6 54
+apps/dashboard/src/app/(dashboard)/users/components/users-toolbar.tsx
+  s_441a54f1c82ddf::t_2b07a30ef47de6 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "79942150bc98591e4719533c28b89471a9facfcc",
+  "prompts": {},
+  "sessions": {
+    "s_441a54f1c82ddf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "816d5576-eab4-4054-9015-ec7b5d8d9e71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
