@@ -449,11 +449,15 @@ describe.concurrent("GET /products - Integration Tests", () => {
       });
       const categories = products.map(({ category }) => category?.name ?? "");
 
-      const [admin, visitor, byLevel] = await Promise.all([
+      const [admin, visitor, byLevel, visitorByLevel] = await Promise.all([
         api.products.get({ query: { categories } }),
         treaty(productsRouter).products.get({ query: { categories } }),
         api.products.get({ query: { categories, sortBy: "level" } }),
+        treaty(productsRouter).products.get({
+          query: { categories, sortBy: "level" },
+        }),
       ]);
+      expect(visitorByLevel.error).toMatchObject({ status: 403 });
       expect(byLevel.data?.map(({ id }) => id)).toEqual([
         own.productId,
         shared.productId,

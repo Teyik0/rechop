@@ -9,6 +9,13 @@ export class ProductNotFound extends HTTPError.id(
   override readonly detail = "Product not found";
 }
 
+export class LevelSortForbidden extends HTTPError.id(
+  "LEVEL_SORT_FORBIDDEN",
+  "Forbidden",
+) {
+  override readonly detail = "Only admins can sort products by stock level";
+}
+
 export class ProductVersionConflict extends HTTPError.id(
   "VERSION_CONFLICT",
   "Conflict",
