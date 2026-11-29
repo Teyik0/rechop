@@ -1,0 +1,42 @@
+apps/server/tests/utils/helper.ts
+  s_1cb60a6ac4a9a9::t_994c53df3885b1 728,733
+apps/server/drizzle/20261129162413_listing_price_check/migration.sql
+  s_1cb60a6ac4a9a9::t_994c53df3885b1 1
+apps/server/src/modules/inventories/model.ts
+  s_1cb60a6ac4a9a9::t_994c53df3885b1 16
+apps/dashboard/src/app/(dashboard)/products/components/stock.tsx
+  s_1cb60a6ac4a9a9::t_92186ce05b0a0f 245-249,323,352
+apps/server/drizzle/schema.ts
+  s_1cb60a6ac4a9a9::t_994c53df3885b1 467
+apps/server/tests/products/stock.test.ts
+  s_1cb60a6ac4a9a9::t_f917c431c00ec3 20,382,384-390,394-399
+apps/server/load/seed.data.ts
+  s_1cb60a6ac4a9a9::t_f917c431c00ec3 321-322
+  s_1cb60a6ac4a9a9::t_994c53df3885b1 391-392
+apps/server/src/modules/products/model.ts
+  s_1cb60a6ac4a9a9::t_994c53df3885b1 151
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_1cb60a6ac4a9a9::t_92186ce05b0a0f 75,564-577
+apps/server/drizzle/20261129162413_listing_price_check/snapshot.json
+  s_1cb60a6ac4a9a9::t_994c53df3885b1 1-42
+apps/server/src/modules/orders/service.ts
+  s_1cb60a6ac4a9a9::t_994c53df3885b1 200-218
+apps/server/src/plugins/logger.plugin.ts
+  s_1cb60a6ac4a9a9::t_994c53df3885b1 39-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "08a930507e70425dad969ad810dd72c0dae73341",
+  "prompts": {},
+  "sessions": {
+    "s_1cb60a6ac4a9a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "92e2b7c7-3c25-4bd2-aae4-3ed31f96cc32",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
