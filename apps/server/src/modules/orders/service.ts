@@ -112,7 +112,8 @@ export const orderService = {
         await readStock(db, variantIds),
       );
     let quote = await quoteCart();
-    if (quote instanceof InsufficientStock && (await this.reconcileExpired())) {
+    if (quote instanceof InsufficientStock) {
+      await this.reconcileExpired();
       quote = await quoteCart();
     }
     if (quote instanceof Error) {
@@ -249,7 +250,6 @@ export const orderService = {
         }
       }),
     );
-    return stale.length;
   },
 
   /** Stock is already reserved by createCheckout. */
