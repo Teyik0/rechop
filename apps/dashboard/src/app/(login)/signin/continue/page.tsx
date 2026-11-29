@@ -17,12 +17,16 @@ function Continue() {
 
   useEffect(() => {
     const check = async () => {
-      const failure = await requireAdmin();
-      if (failure) {
-        setDenied(failure);
-        return;
+      try {
+        const failure = await requireAdmin();
+        if (failure) {
+          setDenied(failure);
+          return;
+        }
+        await navigate({ to: "/", replace: true });
+      } catch {
+        setDenied("We couldn’t check your account. Sign in again.");
       }
-      await navigate({ to: "/", replace: true });
     };
     check();
   }, [navigate]);
