@@ -115,6 +115,20 @@ describe.concurrent("orders routes", () => {
     });
   });
 
+  test("filters the list by user for admins, and keeps customers to their own orders", async () => {
+    const userId = await createTestUser(testDb);
+    const order = await createTestOrder(testDb, userId);
+    const query = { page: 1, limit: 10, userId };
+    const [byAdmin, byCustomer] = await Promise.all([
+      admin.orders.get({ query }),
+      user.orders.get({ query }),
+    ]);
+    expect(byAdmin.data).toMatchObject({ items: [{ id: order.id }], total: 1 });
+    expect(byCustomer.data?.items).not.toContainEqual(
+      expect.objectContaining({ id: order.id }),
+    );
+  });
+
   test("returns ORDER_NOT_FOUND for a missing order", async () => {
     const missing = admin.orders["by-id"]({ id: Bun.randomUUIDv7() });
     const results = await Promise.all([

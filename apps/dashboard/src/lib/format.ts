@@ -26,6 +26,10 @@ export const formatAgo = (date: Date | string) => {
   return relative.format(Math.round(seconds / size), unit);
 };
 
+const mediumDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+export const formatDate = (value: Date | string) =>
+  mediumDate.format(new Date(value));
+
 const count = new Intl.NumberFormat("en-US");
 export const formatCount = (n: number) => count.format(n);
 

@@ -29,6 +29,7 @@ import {
   LogOutIcon,
   MoonIcon,
   SunIcon,
+  UsersIcon,
 } from "lucide-react";
 
 import { authClient } from "../lib/api";
@@ -38,6 +39,7 @@ import { useTheme } from "./theme";
 const NAV = [
   { title: "Dashboard", to: "/", icon: ChartSplineIcon },
   { title: "Products", to: "/products", icon: BoxesIcon },
+  { title: "Users", to: "/users", icon: UsersIcon },
 ] as const;
 
 export function AppSidebar({
