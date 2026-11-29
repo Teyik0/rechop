@@ -1,0 +1,35 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ce16b259-3d01-411e-8b1e-f99b675c5bfa",
+  "prevIds": [
+    "57cc2b1a-b01d-4348-bae8-1fe2dc99dce4"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Product",
+        "composite"
+      ],
+      "writes": [
+        "s|col|public.Product.composite",
+        "n|col|public.Product.composite",
+        "e|col|public.Product.composite"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Product\",\"composite\"]"
+    }
+  ]
+}

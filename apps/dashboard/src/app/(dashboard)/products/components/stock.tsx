@@ -18,16 +18,38 @@ import { useState } from "react";
 import { unitsOf } from "../../../../lib/format";
 
 type Product = ProductModel.productResult;
+type Attribute = Product["category"]["attributes"][number];
 type Update = NonNullable<ProductModel.variantOperations["update"]>[number];
-type Mode = ProductModel.stockMode;
 
 export const DIMENSIONS = ProductModel.stockDimension.anyOf.map((d) => d.const);
 
-export const stockDraft = t.Object({
-  mode: ProductModel.stockMode,
+export const LAYOUTS = ["VARIANT", "SHARED", "ATTRIBUTE", "CUSTOM"] as const;
+export type Layout = (typeof LAYOUTS)[number];
+
+const stockRow = t.Object({
+  key: t.String(),
+  id: t.Optional(t.String()),
+  owned: t.Boolean(),
+  released: t.Optional(t.Boolean()),
+  valueId: t.Optional(t.String()),
+  productName: t.Optional(t.Nullable(t.String())),
+  name: ProductModel.stockName,
   dimension: ProductModel.stockDimension,
   quantity: ProductModel.stockAmount,
   lowStockAt: ProductModel.stockAmount,
+});
+export type Stock = UnwrapSchema<typeof stockRow>;
+
+export const stockDraft = t.Object({
+  layout: t.Union([
+    t.Literal("VARIANT"),
+    t.Literal("SHARED"),
+    t.Literal("ATTRIBUTE"),
+    t.Literal("CUSTOM"),
+  ]),
+  attributeId: t.Optional(t.String()),
+  dimension: ProductModel.stockDimension,
+  stocks: t.Array(stockRow),
   variants: t.Array(
     t.Object({
       id: t.Optional(t.String()),
@@ -35,228 +57,483 @@ export const stockDraft = t.Object({
       deleted: t.Boolean(),
       attributeValueIds: t.Array(t.String()),
       price: ProductModel.variantCreate.properties.price,
-      stockUsage: ProductModel.stockUsage,
-      quantity: ProductModel.stockAmount,
-      lowStockAt: ProductModel.stockAmount,
+      links: t.Array(
+        t.Object({ stock: t.String(), usage: ProductModel.stockUsage }),
+      ),
     }),
   ),
 });
 export type StockDraft = UnwrapSchema<typeof stockDraft>;
 type Row = StockDraft["variants"][number];
 
+const pickedValue = (attribute: Attribute, valueIds: string[]) =>
+  attribute.values.find(({ id }) => valueIds.includes(id));
+
+const stockPerValue = (product: Product, attribute: Attribute) => {
+  const stocks = new Map<string, string>();
+  const consistent = product.variants.every(({ attributeValues, stock }) => {
+    const value = pickedValue(
+      attribute,
+      attributeValues.map(({ id }) => id),
+    );
+    const inventoryId = stock?.[0]?.inventoryId;
+    if (!(value && inventoryId)) {
+      return false;
+    }
+    const known = stocks.get(value.id) ?? inventoryId;
+    stocks.set(value.id, known);
+    return known === inventoryId;
+  });
+  return consistent && new Set(stocks.values()).size === stocks.size
+    ? stocks
+    : undefined;
+};
+
+const layoutOf = (
+  product: Product,
+): Pick<StockDraft, "attributeId" | "layout"> & {
+  values?: Map<string, string>;
+} => {
+  const owned = product.inventories.filter(
+    ({ productId }) => productId === product.id,
+  );
+  const links = product.variants.map(({ stock }) => stock ?? []);
+  const simple =
+    owned.length === product.inventories.length &&
+    links.every((stock) => stock.length === 1);
+  if (!simple) {
+    return { layout: "CUSTOM" };
+  }
+  const used = new Set(links.flat().map(({ inventoryId }) => inventoryId));
+  if (
+    used.size === links.length &&
+    links.flat().every(({ usage }) => usage === 1) &&
+    owned.every(({ dimension }) => dimension === "COUNT")
+  ) {
+    return { layout: "VARIANT" };
+  }
+  if (used.size === 1) {
+    return { layout: "SHARED" };
+  }
+  if (new Set(owned.map(({ dimension }) => dimension)).size > 1) {
+    return { layout: "CUSTOM" };
+  }
+  for (const attribute of product.category.attributes) {
+    const values = stockPerValue(product, attribute);
+    if (values) {
+      return { layout: "ATTRIBUTE", attributeId: attribute.id, values };
+    }
+  }
+  return { layout: "CUSTOM" };
+};
+
 export const stockDraftOf = (product?: Product): StockDraft => {
-  const pool = product?.variants[0]?.inventory;
-  const shared = product?.stockMode === "SHARED" && pool;
+  if (!product) {
+    return { layout: "VARIANT", dimension: "COUNT", stocks: [], variants: [] };
+  }
+  const { values, ...shape } = layoutOf(product);
+  const valueIds = new Map(
+    [...(values ?? [])].map(([valueId, inventoryId]) => [inventoryId, valueId]),
+  );
   return {
-    mode: product?.stockMode ?? "VARIANT",
-    dimension: shared ? pool.dimension : "COUNT",
-    quantity: shared ? pool.quantity : 0,
-    lowStockAt: shared ? pool.lowStockAt : 0,
-    variants: (product?.variants ?? []).map(
-      ({ id, price, stockUsage, inventory, attributeValues }) => ({
-        id,
-        deleted: false,
-        attributeValueIds: attributeValues.map((value) => value.id),
-        price,
-        stockUsage,
-        quantity: inventory.quantity,
-        lowStockAt: inventory.lowStockAt,
-      }),
-    ),
+    ...shape,
+    dimension:
+      product.inventories.find(({ productId }) => productId === product.id)
+        ?.dimension ?? "COUNT",
+    stocks: product.inventories.map(({ id, productId, ...stock }) => ({
+      ...stock,
+      id,
+      key: id,
+      owned: productId === product.id,
+      valueId: valueIds.get(id),
+    })),
+    variants: product.variants.map(({ id, price, stock, attributeValues }) => ({
+      id,
+      deleted: false,
+      attributeValueIds: attributeValues.map((value) => value.id),
+      price,
+      links: (stock ?? []).map(({ inventoryId, usage }) => ({
+        stock: inventoryId,
+        usage,
+      })),
+    })),
   };
 };
 
-export const needs = (row: Row, mode: Mode): Row =>
-  mode === "SHARED"
-    ? { ...row, stockUsage: Number.NaN, quantity: 0, lowStockAt: 0 }
-    : { ...row, stockUsage: 1, quantity: Number.NaN, lowStockAt: 0 };
+export const newRow = (): Row => ({
+  key: crypto.randomUUID(),
+  deleted: false,
+  attributeValueIds: [],
+  price: Number.NaN,
+  links: [],
+});
 
-export const newRow = (mode: Mode): Row =>
-  needs(
-    {
-      deleted: false,
-      attributeValueIds: [],
-      price: Number.NaN,
-      stockUsage: 1,
-      quantity: 0,
-      lowStockAt: 0,
-    },
-    mode,
-  );
+export const newStock = (stock: Partial<Stock> = {}): Stock => ({
+  key: crypto.randomUUID(),
+  owned: true,
+  name: "",
+  dimension: "COUNT",
+  quantity: Number.NaN,
+  lowStockAt: 0,
+  ...stock,
+});
 
-export const switchMode = (
-  product: Product | undefined,
+export const rowLabel = (row: Row, attributes: Attribute[]) =>
+  attributes
+    .flatMap((attribute) => pickedValue(attribute, row.attributeValueIds) ?? [])
+    .map(({ value }) => value)
+    .join(" · ");
+
+function stockFor(
   draft: StockDraft,
-  mode: Mode,
+  attributes: Attribute[],
+): (row: Row) => Stock | undefined {
+  const byKey = new Map(draft.stocks.map((stock) => [stock.key, stock]));
+  const users = Map.groupBy(
+    draft.variants.flatMap(({ links }) => links),
+    ({ stock }) => stock,
+  );
+  if (draft.layout === "SHARED") {
+    const pool =
+      draft.stocks.find(({ owned }) => owned) ??
+      newStock({ key: "shared", name: "stock", dimension: draft.dimension });
+    return () => pool;
+  }
+  if (draft.layout === "ATTRIBUTE") {
+    const attribute = attributes.find(({ id }) => id === draft.attributeId);
+    return (row) => {
+      const value = attribute && pickedValue(attribute, row.attributeValueIds);
+      return (
+        value &&
+        (draft.stocks.find(
+          ({ owned, valueId }) => owned && valueId === value.id,
+        ) ??
+          newStock({
+            key: `value:${value.id}`,
+            name: value.value,
+            dimension: draft.dimension,
+            valueId: value.id,
+          }))
+      );
+    };
+  }
+  return (row) => {
+    const [link] = row.links;
+    const current = link && byKey.get(link.stock);
+    const key = `own:${row.id ?? row.key}`;
+    const own =
+      current?.owned &&
+      current.dimension === "COUNT" &&
+      users.get(current.key)?.length === 1
+        ? current
+        : (byKey.get(key) ?? newStock({ key }));
+    return own.id
+      ? own
+      : { ...own, name: rowLabel(row, attributes) || "default" };
+  };
+}
+
+export const settle = (
+  draft: StockDraft,
+  attributes: Attribute[],
 ): StockDraft => {
-  const saved = stockDraftOf(product);
-  const savedRows = new Map(saved.variants.map((row) => [row.id, row]));
-  const back = mode === product?.stockMode;
+  if (draft.layout === "CUSTOM") {
+    return draft;
+  }
+  const byKey = new Map(draft.stocks.map((stock) => [stock.key, stock]));
+  const pick = stockFor(draft, attributes);
+  const stocks = new Map<string, Stock>();
+  const variants = draft.variants.map((row) => {
+    if (row.deleted) {
+      for (const { stock: key } of row.links) {
+        const kept = byKey.get(key);
+        if (kept) {
+          stocks.set(key, kept);
+        }
+      }
+      return row;
+    }
+    const stock = pick(row);
+    if (!stock) {
+      return { ...row, links: [] };
+    }
+    stocks.set(stock.key, stock);
+    const link =
+      row.links.find((other) => other.stock === stock.key) ?? row.links[0];
+    return {
+      ...row,
+      links: [
+        {
+          stock: stock.key,
+          usage: draft.layout === "VARIANT" ? 1 : (link?.usage ?? Number.NaN),
+        },
+      ],
+    };
+  });
+  const order = new Map(draft.stocks.map(({ key }, index) => [key, index]));
+  const rank = ({ key }: Stock) => order.get(key) ?? draft.stocks.length;
   return {
     ...draft,
-    ...(back
-      ? {
-          dimension: saved.dimension,
-          quantity: saved.quantity,
-          lowStockAt: saved.lowStockAt,
-        }
-      : { quantity: mode === "SHARED" ? Number.NaN : 0, lowStockAt: 0 }),
-    mode,
-    variants: draft.variants.map((row) => {
-      if (row.deleted) {
-        return row;
-      }
-      const was = row.id ? savedRows.get(row.id) : undefined;
-      return back && was
-        ? {
-            ...row,
-            stockUsage: was.stockUsage,
-            quantity: was.quantity,
-            lowStockAt: was.lowStockAt,
-          }
-        : needs(row, mode);
-    }),
+    stocks: [...stocks.values()].toSorted((a, b) => rank(a) - rank(b)),
+    variants,
   };
 };
 
-export const replacesStock = (
+const restored = (
   product: Product | undefined,
   draft: StockDraft,
-) =>
-  product !== undefined &&
-  (draft.mode !== product.stockMode ||
-    (draft.mode === "SHARED" &&
-      draft.dimension !== stockDraftOf(product).dimension));
+  matches: (saved: StockDraft) => boolean,
+): StockDraft | undefined => {
+  const saved = stockDraftOf(product);
+  if (!(product && matches(saved))) {
+    return;
+  }
+  const links = new Map(saved.variants.map((row) => [row.id, row.links]));
+  return {
+    ...draft,
+    dimension: saved.dimension,
+    stocks: saved.stocks,
+    variants: draft.variants.map((row) => ({
+      ...row,
+      links: links.get(row.id) ?? [],
+    })),
+  };
+};
+
+export const switchLayout = (
+  product: Product | undefined,
+  draft: StockDraft,
+  attributes: Attribute[],
+  layout: Layout,
+  attributeId?: string,
+): StockDraft => {
+  const { attributeId: _, ...base } = (layout === "CUSTOM"
+    ? draft
+    : undefined) ??
+    restored(
+      product,
+      draft,
+      (saved) => saved.layout === layout && saved.attributeId === attributeId,
+    ) ?? {
+      ...draft,
+      stocks: [],
+      variants: draft.variants.map((row) =>
+        row.deleted ? row : { ...row, links: row.links.slice(0, 1) },
+      ),
+    };
+  return settle(
+    { ...base, layout, ...(attributeId && { attributeId }) },
+    attributes,
+  );
+};
 
 export const switchDimension = (
   product: Product | undefined,
   draft: StockDraft,
+  attributes: Attribute[],
   dimension: ProductModel.stockDimension,
 ): StockDraft => {
-  const saved = stockDraftOf(product);
-  if (product?.stockMode !== "SHARED" || dimension !== saved.dimension) {
-    return {
+  const back = restored(
+    product,
+    draft,
+    (saved) =>
+      saved.layout === draft.layout &&
+      saved.attributeId === draft.attributeId &&
+      saved.dimension === dimension,
+  );
+  return settle(
+    back ?? {
       ...draft,
       dimension,
-      quantity: Number.NaN,
-      lowStockAt: 0,
+      stocks: [],
       variants: draft.variants.map((row) =>
-        row.deleted ? row : { ...row, stockUsage: Number.NaN },
+        row.deleted ? row : { ...row, links: [] },
       ),
-    };
-  }
-  const savedRows = new Map(saved.variants.map((row) => [row.id, row]));
-  return {
-    ...draft,
-    dimension,
-    quantity: saved.quantity,
-    lowStockAt: saved.lowStockAt,
-    variants: draft.variants.map((row) => {
-      const was = row.id ? savedRows.get(row.id) : undefined;
-      return row.deleted || !was ? row : { ...row, stockUsage: was.stockUsage };
-    }),
-  };
+    },
+    attributes,
+  );
+};
+
+const activeOf = (draft: StockDraft) =>
+  draft.variants.filter((row) => !row.deleted);
+
+const usedBy = (rows: Row[]) =>
+  new Set(rows.flatMap(({ links }) => links.map(({ stock }) => stock)));
+
+const releasedOf = (draft: StockDraft) =>
+  new Set(draft.stocks.flatMap(({ key, released }) => (released ? [key] : [])));
+
+export const releasedStock = (saved: Stock): Stock => ({
+  ...saved,
+  owned: false,
+  productName: null,
+  released: true,
+});
+
+export const replacedStocks = (
+  product: Product | undefined,
+  draft: StockDraft,
+) => {
+  const saved = stockDraftOf(product);
+  const used = usedBy(activeOf(draft));
+  const kept = new Set(activeOf(draft).map(({ id }) => id));
+  const released = releasedOf(draft);
+  return saved.stocks.filter(
+    ({ key, owned }) =>
+      owned &&
+      !used.has(key) &&
+      !released.has(key) &&
+      saved.variants.some(
+        ({ id, links }) =>
+          kept.has(id) && links.some(({ stock }) => stock === key),
+      ),
+  );
 };
 
 const edit = (
-  was: { lowStockAt: number; quantity: number },
-  now: { lowStockAt: number; quantity: number },
-) => {
-  const adjust = now.quantity - was.quantity;
-  const lowStockAt =
-    now.lowStockAt === was.lowStockAt ? undefined : now.lowStockAt;
-  return adjust || lowStockAt !== undefined
-    ? {
-        ...(adjust && { adjust }),
-        ...(lowStockAt !== undefined && { lowStockAt }),
-      }
+  was: { lowStockAt: number; name: string; quantity: number },
+  now: { lowStockAt: number; name: string; quantity: number },
+) => ({
+  ...(now.name !== was.name && { name: now.name }),
+  ...(now.quantity !== was.quantity && { adjust: now.quantity - was.quantity }),
+  ...(now.lowStockAt !== was.lowStockAt && { lowStockAt: now.lowStockAt }),
+});
+
+const sameLinks = (a: Row["links"], b: Row["links"]) =>
+  a.length === b.length &&
+  a.every((link) =>
+    b.some((other) => other.stock === link.stock && other.usage === link.usage),
+  );
+
+const distinctNames = (stocks: Stock[], taken: string[]) => {
+  const names = new Set(taken);
+  return stocks.map((stock) => {
+    let { name } = stock;
+    for (let n = 2; names.has(name); n += 1) {
+      name = `${stock.name} ${n}`;
+    }
+    names.add(name);
+    return { ...stock, name };
+  });
+};
+
+function stockPayload(draft: StockDraft) {
+  const used = usedBy(activeOf(draft));
+  const stocks = draft.stocks.filter(({ key }) => used.has(key));
+  const ids = new Map(
+    stocks.flatMap(({ id, key }) => (id ? [[key, id] as const] : [])),
+  );
+  return {
+    stocks,
+    create: distinctNames(
+      stocks.filter(({ id }) => !id),
+      stocks.flatMap(({ id, name }) => (id ? [name] : [])),
+    ).map(({ key, name, dimension, quantity, lowStockAt }) => ({
+      ref: key,
+      name,
+      dimension,
+      quantity,
+      lowStockAt,
+    })),
+    linksOf: ({ links }: Row) =>
+      links.length
+        ? links.map(({ stock, usage }) => {
+            const inventoryId = ids.get(stock);
+            return inventoryId ? { inventoryId, usage } : { ref: stock, usage };
+          })
+        : null,
+  };
+}
+
+const compact = <T extends Record<string, unknown[]>>(operations: T) => {
+  const entries = Object.entries(operations).filter(([, list]) => list.length);
+  return entries.length
+    ? (Object.fromEntries(entries) as Partial<T>)
     : undefined;
 };
 
-function stockUpdate(row: Row, was: Row, shared: boolean, changed: boolean) {
-  if (shared) {
-    return changed || row.stockUsage !== was.stockUsage
-      ? { stockUsage: row.stockUsage }
-      : {};
-  }
-  const inventory = changed
-    ? { quantity: row.quantity, lowStockAt: row.lowStockAt }
-    : edit(was, row);
-  return inventory ? { inventory } : {};
-}
-
-export function variantOperations(product: Product, draft: StockDraft) {
-  const saved = new Map(
-    stockDraftOf(product).variants.map((row) => [row.id, row]),
-  );
-  const changed = replacesStock(product, draft);
-  const shared = draft.mode === "SHARED";
-  const { dimension, quantity, lowStockAt } = draft;
-  const inventory =
-    shared &&
-    (changed
-      ? { dimension, quantity, lowStockAt }
-      : edit(stockDraftOf(product), draft));
-  const kept = draft.variants.filter((row) => row.id && !row.deleted);
-  const update = kept.flatMap(({ id, ...row }): Update[] => {
-    const was = saved.get(id) ?? { id, ...row };
+export function stockOperations(product: Product, draft: StockDraft) {
+  const saved = stockDraftOf(product);
+  const savedRows = new Map(saved.variants.map((row) => [row.id, row]));
+  const savedStocks = new Map(saved.stocks.map((stock) => [stock.key, stock]));
+  const { create, linksOf, stocks } = stockPayload(draft);
+  const used = new Set(stocks.map(({ key }) => key));
+  const released = releasedOf(draft);
+  const update = activeOf(draft).flatMap((row): Update[] => {
+    const was = row.id ? savedRows.get(row.id) : undefined;
+    if (!(row.id && was)) {
+      return [];
+    }
     const fields = {
-      ...(row.price === was.price ? {} : { price: row.price }),
-      ...(row.attributeValueIds.toSorted().join() ===
-      was.attributeValueIds.toSorted().join()
-        ? {}
-        : { attributeValueIds: row.attributeValueIds }),
-      ...stockUpdate({ id, ...row }, was, shared, changed),
+      ...(row.price !== was.price && { price: row.price }),
+      ...(row.attributeValueIds.toSorted().join() !==
+        was.attributeValueIds.toSorted().join() && {
+        attributeValueIds: row.attributeValueIds,
+      }),
+      ...(!sameLinks(row.links, was.links) && { stock: linksOf(row) }),
     };
-    return id && Object.keys(fields).length ? [{ id, ...fields }] : [];
+    return Object.keys(fields).length ? [{ id: row.id, ...fields }] : [];
   });
-  const create = draft.variants
-    .filter((row) => !row.id)
-    .map(({ attributeValueIds, price, stockUsage, ...row }) => ({
-      attributeValueIds,
-      price,
-      ...(shared
-        ? { stockUsage }
-        : {
-            inventory: { quantity: row.quantity, lowStockAt: row.lowStockAt },
-          }),
-    }));
-  const remove = draft.variants.flatMap(({ id, deleted }) =>
-    id && deleted ? [id] : [],
-  );
   return {
-    ...(draft.mode !== product.stockMode && { stockMode: draft.mode }),
-    ...(inventory && { inventory }),
-    update,
-    ...(create.length && { create }),
-    ...(remove.length && { delete: remove }),
+    inventories: compact({
+      create,
+      update: stocks.flatMap((stock) => {
+        const was = savedStocks.get(stock.key);
+        const fields = was && stock.owned ? edit(was, stock) : {};
+        return stock.id && Object.keys(fields).length
+          ? [{ id: stock.id, ...fields }]
+          : [];
+      }),
+      delete: saved.stocks.flatMap(({ id, key, owned }) =>
+        id && owned && !used.has(key) && !released.has(key) ? [id] : [],
+      ),
+      release: draft.stocks.flatMap(({ id, released: moved }) =>
+        id && moved ? [id] : [],
+      ),
+    }),
+    variants: compact({
+      update,
+      create: activeOf(draft)
+        .filter((row) => !row.id)
+        .map((row) => ({
+          attributeValueIds: row.attributeValueIds,
+          price: row.price,
+          stock: linksOf(row),
+        })),
+      delete: draft.variants.flatMap(({ id, deleted }) =>
+        id && deleted ? [id] : [],
+      ),
+    }),
   };
 }
 
 export const postBodyOf = (
-  fields: Omit<ProductModel.postBody, "stockMode" | "variants" | "inventory">,
-  { dimension, lowStockAt, mode, quantity, variants }: StockDraft,
-): ProductModel.postBody =>
-  mode === "SHARED"
-    ? {
-        ...fields,
-        stockMode: mode,
-        inventory: { dimension, quantity, lowStockAt },
-        variants: variants.map(({ attributeValueIds, price, stockUsage }) => ({
-          attributeValueIds,
-          price,
-          stockUsage,
-        })),
-      }
-    : {
-        ...fields,
-        stockMode: mode,
-        variants: variants.map((row) => ({
-          attributeValueIds: row.attributeValueIds,
-          price: row.price,
-          inventory: { quantity: row.quantity, lowStockAt: row.lowStockAt },
-        })),
-      };
+  fields: Omit<ProductModel.postBody, "inventories" | "variants">,
+  draft: StockDraft,
+): ProductModel.postBody => {
+  const { create, linksOf } = stockPayload(draft);
+  return {
+    ...fields,
+    inventories: create,
+    variants: activeOf(draft).map((row) => ({
+      attributeValueIds: row.attributeValueIds,
+      price: row.price,
+      stock: linksOf(row),
+    })),
+  };
+};
+
+export const availableOf = (row: Row, stocks: Stock[]) =>
+  row.links.length
+    ? Math.min(
+        ...row.links.map(({ stock, usage }) =>
+          Math.floor(
+            (stocks.find(({ key }) => key === stock)?.quantity ?? Number.NaN) /
+              usage,
+          ),
+        ),
+      )
+    : null;
 
 const unitFor = (value: number, dimension: ProductModel.stockDimension) => {
   const units = unitsOf(dimension);

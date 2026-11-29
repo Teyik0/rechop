@@ -189,11 +189,12 @@ export const submitOnce = (form: AnyFormApi) => async () => {
 
 export function SubmitButton({
   children,
+  disabled,
   ...props
 }: ComponentProps<typeof Button>) {
   const { pending } = useFormStatus();
   return (
-    <Button disabled={pending} type="submit" {...props}>
+    <Button disabled={pending || disabled} type="submit" {...props}>
       {pending ? <Spinner data-icon="inline-start" /> : null}
       {children}
     </Button>

@@ -7,7 +7,10 @@ import { relations } from "../../drizzle/relations";
 import { env } from "./env";
 
 export const db = drizzle({
-  connection: env.DATABASE_URL,
+  client: new SQL({
+    url: env.DATABASE_URL,
+    connection: { statement_timeout: "8s" },
+  }),
   relations,
 });
 

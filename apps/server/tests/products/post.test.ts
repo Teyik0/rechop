@@ -3,9 +3,9 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { collectionRouter } from "@spice-world/server/modules/collections";
 import { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
 
 import { testDb } from "../setup";
+import type { OwnStockVariant } from "../utils/helper";
 import {
   createSessionCookie,
   createTestCategory,
@@ -13,6 +13,7 @@ import {
   expectNoDrift,
   file,
   mockUtapi,
+  ownStock,
   randomLowerString,
 } from "../utils/helper";
 
@@ -39,15 +40,14 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "PUBLISHED",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 1099,
             sku: `sku${testId}one`,
             inventory: { quantity: 100 },
             attributeValueIds: [category.attributes[0].values[0].id],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -73,15 +73,14 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Product with accented characters",
         status: "PUBLISHED",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 1099,
             sku: `sku${testId}one`,
             inventory: { quantity: 100 },
             attributeValueIds: [],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -105,15 +104,14 @@ describe.concurrent("POST /products - Integration Tests", () => {
           description: "First product for duplicate test",
           categoryId: category.id,
           status: "PUBLISHED",
-          stockMode: "VARIANT",
-          variants: [
+          ...ownStock([
             {
               price: 1099,
               sku: `first${testId}`,
               inventory: { quantity: 100 },
               attributeValueIds: [],
             },
-          ],
+          ]),
           images: [{ position: 0, file: file(filePath1) }],
         });
 
@@ -126,15 +124,14 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Duplicate product name",
         categoryId: category.id,
         status: "PUBLISHED",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 1099,
             sku: `second${testId}`,
             inventory: { quantity: 100 },
             attributeValueIds: [],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -150,10 +147,9 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "A product whose slug would shadow the create page",
         categoryId: category.id,
         status: "DRAFT",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           { price: 100, inventory: { quantity: 1 }, attributeValueIds: [] },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -176,10 +172,9 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "A product created inside a collection",
         categoryId: category.id,
         status: "DRAFT",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           { price: 100, inventory: { quantity: 1 }, attributeValueIds: [] },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
         collectionIds: [collection.data.id],
       });
@@ -206,10 +201,9 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "A product pointing at a missing collection",
         categoryId: category.id,
         status: "DRAFT",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           { price: 100, inventory: { quantity: 1 }, attributeValueIds: [] },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
         collectionIds: ["00000000-0000-4000-8000-000000000000"],
       });
@@ -232,15 +226,14 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Product with non-existent category",
         categoryId: nonExistentCategoryId,
         status: "PUBLISHED",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 899,
             sku: `invalid${testId}`,
             inventory: { quantity: 20 },
             attributeValueIds: [],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -260,8 +253,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Product with multiple variants",
         categoryId: category.id,
         status: "PUBLISHED",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 599,
             sku: "MULTI-VAR-001",
@@ -289,7 +281,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
               secondAttribute?.values[1]?.id as string,
             ],
           },
-        ],
+        ]),
         images: [
           { position: 0, file: file(filePath1) },
           { position: 1, file: file(filePath2) },
@@ -321,8 +313,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "PUBLISHED",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 1999,
             inventory: { quantity: 0 },
@@ -332,7 +323,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
               category.attributes[1].values[1].id,
             ],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -362,8 +353,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Complex validation test",
         status: "PUBLISHED",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           // Valid variant
           {
             price: 999,
@@ -385,7 +375,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             sku: `extra-${testId}`,
             attributeValueIds: [category.attributes[0].values[1].id],
           },
-        ],
+        ]),
         images: [
           { position: 0, file: file(filePath1) },
           { position: 1, file: file(filePath2) },
@@ -426,10 +416,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const testId = randomLowerString(8);
 
       // Create exactly maximum allowed variants (27)
-      const variants: Extract<
-        ProductModel.postBody,
-        { stockMode: "VARIANT" }
-      >["variants"] = [];
+      const variants: OwnStockVariant[] = [];
       for (const attr0 of category.attributes[0].values) {
         for (const attr1 of category.attributes[1].values) {
           for (const attr2 of category.attributes[2].values) {
@@ -448,8 +435,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Maximum configuration test",
         status: "PUBLISHED",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants,
+        ...ownStock(variants),
         images: Array.from({ length: 5 }, (_, i) => ({
           file: file(filePath1),
           position: i,
@@ -485,15 +471,14 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 999,
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [crypto.randomUUID()], // does not exist in db
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -534,8 +519,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 999,
             inventory: { quantity: 0 },
@@ -543,7 +527,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             // Use attribute value from OTHER category
             attributeValueIds: [otherCategory.attributes[0].values[0].id],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath) }],
       });
 
@@ -579,8 +563,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 999,
             inventory: { quantity: 0 },
@@ -590,7 +573,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
               category.attributes[0].values[1].id,
             ],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -623,12 +606,13 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Every variant only uses the first attribute",
         status: "PUBLISHED",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: weight.values.map(({ id }, index) => ({
-          price: 500 + index,
-          inventory: { quantity: 5 },
-          attributeValueIds: [id],
-        })),
+        ...ownStock(
+          weight.values.map(({ id }, index) => ({
+            price: 500 + index,
+            inventory: { quantity: 5 },
+            attributeValueIds: [id],
+          })),
+        ),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -654,8 +638,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "One variant has an origin, the other does not",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 500,
             inventory: { quantity: 5 },
@@ -666,7 +649,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             inventory: { quantity: 5 },
             attributeValueIds: [weight.values[0].id, origin.values[0].id],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -717,8 +700,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants,
+        ...ownStock(variants),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -753,8 +735,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 999,
             inventory: { quantity: 0 },
@@ -767,7 +748,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             sku: `sku${testId}two`,
             attributeValueIds: [category.attributes[0].values[0].id],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -808,8 +789,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 999,
             inventory: { quantity: 0 },
@@ -822,7 +802,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             sku: `sku${testId}two`,
             attributeValueIds: [attr2ValueId, attr1ValueId],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath) }],
       });
 
@@ -855,8 +835,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 999,
             inventory: { quantity: 0 },
@@ -869,7 +848,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             sku: `sku${testId}two`,
             attributeValueIds: [], // Both empty = duplicate combination
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -906,10 +885,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const attr2Values = category.attributes[1].values.slice(0, 2);
       const maxCapacity = attr1Values.length * attr2Values.length; // 2 × 2 = 4
 
-      const variants: Extract<
-        ProductModel.postBody,
-        { stockMode: "VARIANT" }
-      >["variants"] = [];
+      const variants: OwnStockVariant[] = [];
       for (const attr1Val of attr1Values) {
         for (const attr2Val of attr2Values) {
           variants.push({
@@ -928,8 +904,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "PUBLISHED",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants,
+        ...ownStock(variants),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -973,8 +948,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants,
+        ...ownStock(variants),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -1007,8 +981,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 999,
             inventory: { quantity: 0 },
@@ -1021,7 +994,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             sku: `sku${testId}two`,
             attributeValueIds: [],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -1053,8 +1026,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "PUBLISHED", // Force validation
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 999,
             inventory: { quantity: 0 },
@@ -1067,7 +1039,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             sku: `sku${testId}two`,
             attributeValueIds: [],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -1100,15 +1072,14 @@ describe.concurrent("POST /products - Integration Tests", () => {
         description: "Test product description",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 999,
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [valueId, valueId], // Same ID twice
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 

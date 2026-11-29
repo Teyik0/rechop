@@ -13,6 +13,7 @@ import {
   expectNoDrift,
   file,
   mockUtapi,
+  ownStock,
   randomLowerString,
 } from "../utils/helper";
 
@@ -77,10 +78,9 @@ describe("Image positions", () => {
         description: "Invalid positions",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           { price: 1000, inventory: { quantity: 1 }, attributeValueIds: [] },
-        ],
+        ]),
         images: positions.map((position) => ({
           position,
           file: file(filePath1),
@@ -107,10 +107,9 @@ describe("Image positions", () => {
       description: "Missing required image field",
       status: "DRAFT",
       categoryId: category.id,
-      stockMode: "VARIANT",
-      variants: [
+      ...ownStock([
         { price: 1000, inventory: { quantity: 1 }, attributeValueIds: [] },
-      ],
+      ]),
       images: [image],
     });
     expect(status).toBe(422);

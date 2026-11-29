@@ -12,7 +12,9 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  inventoryOf,
   mockUtapi,
+  ownStock,
   randomLowerString,
 } from "../utils/helper";
 
@@ -55,15 +57,14 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         description: "First product for name conflict test",
         categoryId: category.id,
         status: "DRAFT",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 1099,
             sku: "first product variant",
             inventory: { quantity: 10 },
             attributeValueIds: [],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -75,15 +76,14 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         description: "Second product for name conflict test",
         categoryId: category.id,
         status: "DRAFT",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 1199,
             sku: "second product variant",
             inventory: { quantity: 11 },
             attributeValueIds: [],
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
 
@@ -129,7 +129,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
               create: [
                 {
                   price: 1500,
-                  inventory: { quantity: 15 },
+                  stock: null,
                   attributeValueIds: [
                     category.attributes[0]?.values[0]?.id as string,
                   ],
@@ -191,7 +191,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
             create: [
               {
                 price: 1500,
-                inventory: { quantity: 15 },
+                stock: null,
                 attributeValueIds: [weight.values[1].id, origin.values[0].id],
               },
             ],
@@ -307,15 +307,14 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
           description: "Testing attribute validation",
           categoryId: spicesCategory.id,
           status: "DRAFT",
-          stockMode: "VARIANT",
-          variants: [
+          ...ownStock([
             {
               price: 1000,
               sku: "ATTR-ERR-TEST",
               inventory: { quantity: 10 },
               attributeValueIds: [spicesAttributes[0]?.values[0]?.id as string],
             },
-          ],
+          ]),
           images: [{ position: 0, file: file(filePath1) }],
         });
 
@@ -329,7 +328,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
               {
                 price: 1500,
                 sku: "INVALID-VARIANT",
-                inventory: { quantity: 20 },
+                stock: null,
                 attributeValueIds: [
                   herbsAttributes[0]?.values[0]?.id as string,
                 ],
@@ -376,15 +375,14 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
           description: "Testing attribute validation on update",
           categoryId: spicesCategory.id,
           status: "DRAFT",
-          stockMode: "VARIANT",
-          variants: [
+          ...ownStock([
             {
               price: 1000,
               sku: "ATTR-UPD-TEST",
               inventory: { quantity: 10 },
               attributeValueIds: [spicesAttributes[0]?.values[0]?.id as string],
             },
-          ],
+          ]),
           images: [{ position: 0, file: file(filePath1) }],
         });
 
@@ -444,12 +442,13 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         description: "Two variants that would both lose their values",
         categoryId: spicesCategory.id,
         status: "DRAFT",
-        stockMode: "VARIANT",
-        variants: values.map(({ id }) => ({
-          price: 1000,
-          inventory: { quantity: 5 },
-          attributeValueIds: [id],
-        })),
+        ...ownStock(
+          values.map(({ id }) => ({
+            price: 1000,
+            inventory: { quantity: 5 },
+            attributeValueIds: [id],
+          })),
+        ),
         images: [{ position: 0, file: file(filePath1) }],
       });
       expectDefined(createdProduct);
@@ -499,13 +498,12 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         description: "Two variants moved to another category",
         categoryId: spicesCategory.id,
         status: "DRAFT",
-        stockMode: "VARIANT",
-        variants: (spicesCategory.attributes[0]?.values ?? []).map(
-          ({ id }) => ({
+        ...ownStock(
+          (spicesCategory.attributes[0]?.values ?? []).map(({ id }) => ({
             price: 1000,
             inventory: { quantity: 5 },
             attributeValueIds: [id],
-          }),
+          })),
         ),
         images: [{ position: 0, file: file(filePath1) }],
       });
@@ -560,15 +558,14 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
           description: "Testing atomic category change",
           categoryId: spicesCategory.id,
           status: "DRAFT",
-          stockMode: "VARIANT",
-          variants: [
+          ...ownStock([
             {
               price: 1000,
               sku: "CAT-ATOMIC-1",
               inventory: { quantity: 10 },
               attributeValueIds: [spicesAttributes[0]?.values[0]?.id as string],
             },
-          ],
+          ]),
           images: [{ position: 0, file: file(filePath1) }],
         });
 
@@ -583,13 +580,16 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         .patch(
           {
             categoryId: herbsCategory.id,
+            inventories: {
+              delete: createdProduct.inventories.map(({ id }) => id),
+            },
             variants: {
               delete: [existingVariantId],
               create: [
                 {
                   price: 1500,
                   sku: "CAT-ATOMIC-NEW",
-                  inventory: { quantity: 20 },
+                  stock: null,
                   attributeValueIds: [
                     herbsAttributes[0]?.values[0]?.id as string,
                   ],
@@ -687,15 +687,12 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
           name: "updated spice",
           description: "an updated description",
           status: "DRAFT",
-          variants: {
+          inventories: {
             update: [
-              {
-                id: variantToUpdate.id,
-                price: 1299,
-                inventory: { adjust: 474 },
-              },
+              { id: inventoryOf(product, variantToUpdate).id, adjust: 474 },
             ],
           },
+          variants: { update: [{ id: variantToUpdate.id, price: 1299 }] },
         },
         { headers: { "x-version": product.version } },
       );
@@ -714,10 +711,8 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       expectDefined(updatedVariant);
       expect(updatedVariant.price).toBe(1299);
       expect(updatedVariant.price).not.toBe(product.variants[0]?.price);
-      expect(updatedVariant).toMatchObject({
-        available: 524,
-        inventory: { quantity: 524 },
-      });
+      expect(updatedVariant.available).toBe(524);
+      expect(inventoryOf(data, updatedVariant).quantity).toBe(524);
     });
 
     it("should update product with new images", async () => {
@@ -860,7 +855,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
               {
                 price: 1500,
                 sku: "NEW-VARIANT-1",
-                inventory: { quantity: 20 },
+                stock: null,
                 attributeValueIds: [
                   category.attributes[2]?.values[0]?.id as string,
                   category.attributes[3]?.values[0]?.id as string,
@@ -869,7 +864,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
               {
                 price: 20,
                 sku: "NEW-VARIANT-2",
-                inventory: { quantity: 25 },
+                stock: null,
                 attributeValueIds: [
                   category.attributes[2]?.values[0]?.id as string,
                   category.attributes[3]?.values[1]?.id as string,
@@ -918,7 +913,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
               create: [
                 {
                   price: 1500,
-                  inventory: { quantity: 15 },
+                  stock: null,
                   attributeValueIds: [
                     category.attributes[0]?.values[0]?.id as string,
                   ],
@@ -936,6 +931,12 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const { data, status } = await api.products({ id: product.id }).patch(
         {
           variants: { delete: [variantToDelete] },
+          inventories: {
+            delete: patchedData.variants
+              .filter(({ id }) => id === variantToDelete)
+              .flatMap(({ stock }) => stock ?? [])
+              .map(({ inventoryId }) => inventoryId),
+          },
         },
         { headers: { "x-version": patchedData.version } },
       );

@@ -23,12 +23,13 @@ const publicItem = ({
 
 const publicProduct = ({
   totalStock: _,
+  inventories: _inventories,
   variants,
   ...product
 }: ProductModel.productResult): ProductModel.publicProductResult => ({
   ...product,
   variants: variants.map(
-    ({ available: _available, inventory: _inventory, ...variant }) => variant,
+    ({ available: _available, stock: _stock, ...variant }) => variant,
   ),
 });
 
@@ -87,7 +88,11 @@ export const productsRouter = new Elysia({
       },
       imageCleanup: true,
     },
-    async ({ body }) => await productService.post(body),
+    async ({ body, invalidate }) => {
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
+      return await productService.post(body);
+    },
   )
   .patch(
     "/bulk",
@@ -176,6 +181,8 @@ export const productsRouter = new Elysia({
     },
     async ({ params, body, headers, invalidate }) => {
       invalidate("/products");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
       return await productService.patch({
         ...params,
         ...body,
@@ -191,6 +198,8 @@ export const productsRouter = new Elysia({
     },
     async ({ params, invalidate }) => {
       invalidate("/products");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
       return await productService.delete(params);
     },
   );

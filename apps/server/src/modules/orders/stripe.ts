@@ -3,6 +3,8 @@ import { log } from "evlog";
 import { env } from "../../lib/env";
 import { stripeClient } from "../../lib/stripe";
 
+const CHECKOUT_HOLD_SECONDS = 35 * 60;
+
 export interface CheckoutItem {
   currency: string;
   description?: string | null;
@@ -37,6 +39,7 @@ export async function createStripeCheckout({
         quantity: item.quantity,
       })),
       mode: "payment",
+      expires_at: Math.floor(Date.now() / 1000) + CHECKOUT_HOLD_SECONDS,
       success_url: env.STRIPE_SUCCESS_URL,
       cancel_url: env.STRIPE_CANCEL_URL,
       metadata,

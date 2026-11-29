@@ -14,8 +14,14 @@ Generates fake e-commerce data using Faker.js.
 - 10 categories with 2-3 attributes each
 - 5 variants per product with random attribute values
 - 2 images per product (positions 0 = cover, 1)
-- Random stock levels and prices: one COUNT inventory per variant, except products whose
-  variants carry a `weight` value, which share one MASS inventory (SHARED, `stockUsage` from the weight)
+- Random stock levels and prices, in every stock layout:
+  - one COUNT stock per variant by default
+  - one shared MASS stock for products whose variants carry a `weight` value (`VariantInventory.usage` from the weight)
+  - one stock per `origin` value for half the products of categories with an origin
+  - kits (~5%): each variant also draws one unit from a shared, ownerless packaging stock (`sachet`, `jar`, `gift box`)
+  - bundles (~2%): each variant draws from the stocks of two other products
+  - untracked (~3%): variants without stock
+- Users, accounts and sessions are kept: only the catalog and orders are reset
 
 **Performance:**
 

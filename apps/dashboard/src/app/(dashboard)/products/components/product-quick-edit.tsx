@@ -52,12 +52,7 @@ import { api } from "../../../../lib/api";
 import { formatCount } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
 import { label, STATUSES, useProductsQuery } from "./products-query";
-import {
-  stockDraft,
-  stockDraftOf,
-  StockInput,
-  variantOperations,
-} from "./stock";
+import { stockDraft, stockDraftOf, StockInput, stockOperations } from "./stock";
 
 const quickEditBody = t.Object({
   ...t.Required(
@@ -277,7 +272,7 @@ function QuickEditForm({
     },
     onSubmit: async ({ value }) => {
       setFailure([]);
-      const { update, ...stock } = variantOperations(product, value.stock);
+      const { inventories, variants } = stockOperations(product, value.stock);
       const { error } = await api.products({ id: product.id }).patch(
         {
           ...(value.name === product.name ? {} : { name: value.name }),
@@ -285,8 +280,8 @@ function QuickEditForm({
             ? {}
             : { description: value.description }),
           ...(value.status === product.status ? {} : { status: value.status }),
-          ...stock,
-          ...(update.length ? { variants: { update } } : {}),
+          ...(inventories && { inventories }),
+          ...(variants && { variants }),
         },
         { headers: { "x-version": product.version } },
       );
@@ -314,8 +309,12 @@ function QuickEditForm({
     [dirty],
   );
   const [thumbnail] = product.images;
-  const shared = product.stockMode === "SHARED";
-  const dimension = product.variants[0]?.inventory.dimension ?? "COUNT";
+  const draft = stockDraftOf(product);
+  const perVariant = draft.layout === "VARIANT";
+  const stockIndexOf = (variant: number) =>
+    draft.stocks.findIndex(
+      ({ key }) => key === draft.variants[variant]?.links[0]?.stock,
+    );
 
   return (
     <form
@@ -389,31 +388,46 @@ function QuickEditForm({
           </form.Field>
         </FieldGroup>
 
-        {shared ? (
-          <form.Field name="stock.quantity">
-            {(field) => (
-              <Field>
-                <FieldLabel htmlFor={field.name}>Shared Stock</FieldLabel>
-                <StockInput
-                  aria-invalid={!field.state.meta.isValid}
-                  dimension={dimension}
-                  id={field.name}
-                  label="Shared stock"
-                  name={field.name}
-                  onChange={field.handleChange}
-                  value={field.state.value}
-                />
-              </Field>
+        {perVariant || !draft.stocks.some(({ owned }) => owned) ? null : (
+          <FieldSet className="gap-2">
+            <FieldLegend variant="label">Stocks</FieldLegend>
+            {draft.stocks.map((stock, i) =>
+              stock.owned ? (
+                <form.Field
+                  key={stock.key}
+                  name={`stock.stocks[${i}].quantity`}
+                >
+                  {(field) => (
+                    <div className="grid grid-cols-[1fr_10rem] items-center gap-2">
+                      <label
+                        className="truncate text-sm first-letter:uppercase"
+                        htmlFor={field.name}
+                      >
+                        {stock.name}
+                      </label>
+                      <StockInput
+                        aria-invalid={!field.state.meta.isValid}
+                        dimension={stock.dimension}
+                        id={field.name}
+                        label={`${stock.name} in stock`}
+                        name={field.name}
+                        onChange={field.handleChange}
+                        value={field.state.value}
+                      />
+                    </div>
+                  )}
+                </form.Field>
+              ) : null,
             )}
-          </form.Field>
-        ) : null}
+          </FieldSet>
+        )}
 
         <FieldSet className="gap-2">
           <FieldLegend variant="label">Variants</FieldLegend>
           <div className="text-muted-foreground grid grid-cols-[1fr_6.5rem_6.5rem] gap-2 text-xs">
             <span>Variant</span>
             <span>Price (€)</span>
-            <span>{shared ? "Available" : "Stock"}</span>
+            <span>{perVariant ? "Stock" : "Available"}</span>
           </div>
           {product.variants.map((variant, i) => (
             <div
@@ -446,12 +460,8 @@ function QuickEditForm({
                   />
                 )}
               </form.Field>
-              {shared ? (
-                <span className="text-muted-foreground text-right text-sm tabular-nums">
-                  {formatCount(variant.available)}
-                </span>
-              ) : (
-                <form.Field name={`stock.variants[${i}].quantity`}>
+              {perVariant ? (
+                <form.Field name={`stock.stocks[${stockIndexOf(i)}].quantity`}>
                   {(field) => (
                     <StockInput
                       aria-invalid={!field.state.meta.isValid}
@@ -464,6 +474,12 @@ function QuickEditForm({
                     />
                   )}
                 </form.Field>
+              ) : (
+                <span className="text-muted-foreground text-right text-sm tabular-nums">
+                  {variant.available === null
+                    ? "Not tracked"
+                    : formatCount(variant.available)}
+                </span>
               )}
             </div>
           ))}

@@ -1,0 +1,832 @@
+import * as InventoryModel from "@spice-world/server/modules/inventories/model";
+import * as ProductModel from "@spice-world/server/modules/products/model";
+import { Badge } from "@spice-world/ui/components/badge";
+import { Button } from "@spice-world/ui/components/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@spice-world/ui/components/dialog";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@spice-world/ui/components/empty";
+import {
+  Field,
+  FieldGroup,
+  FieldLabel,
+} from "@spice-world/ui/components/field";
+import {
+  focusFirstError,
+  SelectField,
+  SubmitButton,
+  submitOnce,
+  useAppForm,
+} from "@spice-world/ui/components/form";
+import { Input } from "@spice-world/ui/components/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@spice-world/ui/components/popover";
+import { Spinner } from "@spice-world/ui/components/spinner";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@spice-world/ui/components/table";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@spice-world/ui/components/toggle-group";
+import { standardSchema } from "@spice-world/ui/lib/schema";
+import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
+import { Link, useNavigate } from "@teyik0/furin/link";
+import type { UnwrapSchema } from "elysia";
+import { t } from "elysia";
+import type { LucideIcon } from "lucide-react";
+import {
+  ArrowRightIcon,
+  DropletIcon,
+  HashIcon,
+  PencilIcon,
+  PlusIcon,
+  RulerIcon,
+  SearchIcon,
+  SquareDashedIcon,
+  TruckIcon,
+  WeightIcon,
+} from "lucide-react";
+import type { ReactElement } from "react";
+import {
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { toast } from "sonner";
+
+import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { api } from "../../../../lib/api";
+import { formatCount, formatStock } from "../../../../lib/format";
+import { label } from "../../products/components/products-query";
+import { DIMENSIONS, StockInput } from "../../products/components/stock";
+
+type Stock = InventoryModel.inventoryResult;
+
+export const stocksQuery = t.Omit(InventoryModel.getQuery, ["skip", "take"], {
+  additionalProperties: false,
+});
+type StocksQuery = UnwrapSchema<typeof stocksQuery>;
+
+const PAGE_SIZE = 50;
+
+export const pageQuery = (query: StocksQuery, index = 0) => ({
+  ...query,
+  skip: index * PAGE_SIZE,
+  take: PAGE_SIZE,
+});
+
+const stockBody = t.Required(InventoryModel.postBody);
+const moved = t.Object({
+  amount: t.Integer({ minimum: 1, maximum: ProductModel.MAX_STOCK }),
+});
+const counted = t.Object({ amount: ProductModel.stockAmount });
+
+const STATE = {
+  out: {
+    label: "Out",
+    text: "text-destructive",
+    bar: "[&::-moz-meter-bar]:bg-destructive [&::-webkit-meter-optimum-value]:bg-destructive",
+    edge: "before:bg-destructive",
+  },
+  low: {
+    label: "Low",
+    text: "text-warning",
+    bar: "[&::-moz-meter-bar]:bg-warning [&::-webkit-meter-optimum-value]:bg-warning",
+    edge: "before:bg-warning",
+  },
+  in: {
+    label: "",
+    text: "",
+    bar: "[&::-moz-meter-bar]:bg-success [&::-webkit-meter-optimum-value]:bg-success",
+    edge: "before:bg-transparent",
+  },
+} as const;
+
+const DIMENSION_ICONS = {
+  COUNT: HashIcon,
+  MASS: WeightIcon,
+  VOLUME: DropletIcon,
+  LENGTH: RulerIcon,
+  AREA: SquareDashedIcon,
+} satisfies Record<ProductModel.stockDimension, LucideIcon>;
+
+const MOVES = {
+  receive: {
+    label: "Receive",
+    field: "Quantity Received",
+    done: "Delivery received.",
+    sign: 1,
+  },
+  count: {
+    label: "Count",
+    field: "Quantity on the Shelf",
+    done: "Count saved.",
+    sign: 0,
+  },
+  writeOff: {
+    label: "Write Off",
+    field: "Quantity Lost",
+    done: "Write-off saved.",
+    sign: -1,
+  },
+} as const;
+type Move = keyof typeof MOVES;
+
+function useStocksQuery(query: StocksQuery) {
+  const navigate = useNavigate();
+  const [, startTransition] = useTransition();
+  const [optimistic, setOptimistic] = useOptimistic(
+    query,
+    (state, patch: Partial<StocksQuery>) => ({ ...state, ...patch }),
+  );
+  const latest = useRef(optimistic);
+  useEffect(() => {
+    latest.current = optimistic;
+  });
+  const update = (patch: Partial<StocksQuery>) => {
+    const search = { ...latest.current, ...patch };
+    latest.current = search;
+    startTransition(async () => {
+      setOptimistic(patch);
+      await navigate({ to: "/stocks", search, replace: true });
+    });
+  };
+  return [optimistic, update] as const;
+}
+
+function StockDialog({
+  stock,
+  trigger,
+}: {
+  stock?: Stock;
+  trigger: ReactElement;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog onOpenChange={setOpen} open={open}>
+      <DialogTrigger render={trigger} />
+      <DialogContent className="sm:max-w-md">
+        <StockForm onDone={() => setOpen(false)} stock={stock} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
+  const form = useAppForm({
+    defaultValues: {
+      name: stock?.name ?? "",
+      dimension: stock?.dimension ?? "COUNT",
+      quantity: stock?.quantity ?? Number.NaN,
+      lowStockAt: stock?.lowStockAt ?? 0,
+    },
+    validators: { onSubmit: standardSchema(stockBody) },
+    onSubmitInvalid: focusFirstError,
+    onSubmit: async ({ value }) => {
+      if (!stock) {
+        const { error } = await api.inventories.post(value);
+        if (error) {
+          toast.error(error.value.detail ?? error.value.title);
+          return;
+        }
+        toast.success("Stock created.");
+        onDone();
+        return;
+      }
+      const changed = {
+        ...(value.name !== stock.name && { name: value.name }),
+        ...(value.lowStockAt !== stock.lowStockAt && {
+          lowStockAt: value.lowStockAt,
+        }),
+      };
+      if (!Object.keys(changed).length) {
+        onDone();
+        return;
+      }
+      const { error } = await api.inventories({ id: stock.id }).patch(changed);
+      if (error) {
+        toast.error(error.value.detail ?? error.value.title);
+        return;
+      }
+      toast.success("Stock saved.");
+      onDone();
+    },
+  });
+
+  return (
+    <form action={submitOnce(form)} className="grid gap-6" noValidate>
+      <DialogHeader>
+        <DialogTitle className="first-letter:uppercase">
+          {stock ? stock.name : "New Shared Stock"}
+        </DialogTitle>
+        <DialogDescription>
+          A stock no product owns, like sachets or jars: link it to the variants
+          that use it from their product, under Custom stock.
+        </DialogDescription>
+      </DialogHeader>
+      <FieldGroup>
+        <form.AppField name="name">
+          {(field) => (
+            <field.TextField
+              autoComplete="off"
+              label="Name"
+              placeholder="Sachet 50 g…"
+            />
+          )}
+        </form.AppField>
+        {stock ? null : (
+          <form.AppField name="dimension">
+            {() => (
+              <SelectField
+                description="What the stock counts. It cannot change afterwards."
+                items={DIMENSIONS.map((dimension) => ({
+                  label: label(dimension),
+                  value: dimension,
+                }))}
+                label="Counted By"
+              />
+            )}
+          </form.AppField>
+        )}
+        <form.Subscribe selector={(state) => state.values.dimension}>
+          {(dimension) => (
+            <div className="grid grid-cols-2 gap-4">
+              {(stock
+                ? (["lowStockAt"] as const)
+                : (["quantity", "lowStockAt"] as const)
+              ).map((key) => (
+                <form.Field key={`${dimension}:${key}`} name={key}>
+                  {(field) => (
+                    <Field>
+                      <FieldLabel htmlFor={field.name}>
+                        {key === "quantity" ? "In Stock" : "Low Stock At"}
+                      </FieldLabel>
+                      <StockInput
+                        aria-invalid={!field.state.meta.isValid}
+                        dimension={dimension}
+                        id={field.name}
+                        label={key === "quantity" ? "In stock" : "Low stock at"}
+                        name={field.name}
+                        onChange={field.handleChange}
+                        value={field.state.value}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+              ))}
+            </div>
+          )}
+        </form.Subscribe>
+      </FieldGroup>
+      <DialogFooter>
+        {stock ? (
+          <ConfirmDelete
+            className="sm:mr-auto"
+            description="It is refused while a variant draws from it or a pending order reserves it. This cannot be undone."
+            kind="Stock"
+            name={stock.name}
+            onConfirm={async () => {
+              const { error } = await api
+                .inventories({ id: stock.id })
+                .delete();
+              if (error) {
+                toast.error(error.value.detail ?? error.value.title);
+                return;
+              }
+              toast.success("Stock deleted.");
+              onDone();
+            }}
+          />
+        ) : null}
+        <DialogClose render={<Button type="button" variant="outline" />}>
+          Cancel
+        </DialogClose>
+        <SubmitButton>{stock ? "Save Stock" : "Create Stock"}</SubmitButton>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function Restock({ stock }: { stock: Stock }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover onOpenChange={setOpen} open={open}>
+      <PopoverTrigger
+        render={
+          <Button
+            aria-label={`Restock ${stock.name}`}
+            size="sm"
+            type="button"
+            variant="outline"
+          />
+        }
+      >
+        <TruckIcon data-icon="inline-start" />
+        <span className="hidden sm:inline">Restock</span>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 gap-3 p-3">
+        <RestockForm onDone={() => setOpen(false)} stock={stock} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function RestockForm({ onDone, stock }: { onDone: () => void; stock: Stock }) {
+  const [move, setMove] = useState<Move>("receive");
+  const { sign } = MOVES[move];
+  const form = useAppForm({
+    defaultValues: { amount: Number.NaN },
+    validators: { onSubmit: standardSchema(sign ? moved : counted) },
+    onSubmitInvalid: focusFirstError,
+    onSubmit: async ({ value: { amount } }) => {
+      const { error } = await api
+        .inventories({ id: stock.id })
+        .patch(sign ? { adjust: sign * amount } : { count: amount });
+      if (error) {
+        toast.error(error.value.detail ?? error.value.title);
+        return;
+      }
+      toast.success(MOVES[move].done);
+      onDone();
+    },
+  });
+
+  return (
+    <form action={submitOnce(form)} className="grid gap-3" noValidate>
+      <PopoverHeader>
+        <PopoverTitle className="first-letter:uppercase">
+          {stock.name}
+        </PopoverTitle>
+      </PopoverHeader>
+      <ToggleGroup
+        aria-label="Movement"
+        className="bg-muted grid w-full grid-cols-3 p-0.5"
+        onValueChange={([next]) => {
+          if (next) {
+            setMove(next as Move);
+          }
+        }}
+        spacing={0.5}
+        value={[move]}
+      >
+        {Object.entries(MOVES).map(([key, { label: text }]) => (
+          <ToggleGroupItem
+            className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
+            key={key}
+            value={key}
+          >
+            {text}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <form.Field name="amount">
+        {(field) => (
+          <Field>
+            <FieldLabel htmlFor={field.name}>{MOVES[move].field}</FieldLabel>
+            <StockInput
+              aria-invalid={!field.state.meta.isValid}
+              dimension={stock.dimension}
+              id={field.name}
+              label={MOVES[move].field}
+              name={field.name}
+              onChange={field.handleChange}
+              value={field.state.value}
+            />
+          </Field>
+        )}
+      </form.Field>
+      <form.Subscribe selector={(state) => state.values.amount}>
+        {(amount) => {
+          const next = stock.quantity + sign * (amount || 0);
+          return (
+            <>
+              {sign ? (
+                <p
+                  aria-live="polite"
+                  className="bg-muted flex items-center justify-between gap-2 rounded-md px-2.5 py-2 tabular-nums"
+                >
+                  <span className="text-muted-foreground">
+                    {formatStock(stock.quantity, stock.dimension)}
+                  </span>
+                  <ArrowRightIcon
+                    aria-hidden="true"
+                    className="text-muted-foreground size-3.5"
+                  />
+                  <span
+                    className={`font-semibold ${next < 0 ? "text-destructive" : ""}`}
+                  >
+                    {next < 0
+                      ? "Not enough stock"
+                      : formatStock(next, stock.dimension)}
+                  </span>
+                </p>
+              ) : (
+                <p className="bg-muted text-muted-foreground rounded-md px-2.5 py-2 text-xs text-pretty">
+                  Count everything on the shelf. Pending and paid orders not yet
+                  shipped are deducted.
+                </p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button
+                  onClick={onDone}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  Cancel
+                </Button>
+                <SubmitButton disabled={next < 0} size="sm">
+                  {MOVES[move].label}
+                </SubmitButton>
+              </div>
+            </>
+          );
+        }}
+      </form.Subscribe>
+    </form>
+  );
+}
+
+function StockLevel({ stock }: { stock: Stock }) {
+  const state = STATE[stock.state];
+  const max = stock.lowStockAt * 4 || stock.quantity || 1;
+  const quantity = formatStock(stock.quantity, stock.dimension);
+  const blocked =
+    stock.mostUsage !== null &&
+    stock.quantity > 0 &&
+    stock.quantity < stock.mostUsage;
+  const note = blocked
+    ? `a variant needs ${formatStock(stock.mostUsage ?? 0, stock.dimension)}`
+    : stock.lowStockAt &&
+      `alert at ${formatStock(stock.lowStockAt, stock.dimension)}`;
+  return (
+    <div className="grid min-w-40 gap-1.5">
+      <div className="flex items-baseline justify-between gap-2 tabular-nums">
+        <span
+          className={`inline-flex items-center gap-1.5 font-semibold ${state.text}`}
+        >
+          {state.label ? (
+            <span className="rounded bg-current/12 px-1.5 text-[11px] leading-5 uppercase">
+              {state.label}
+            </span>
+          ) : null}
+          {quantity}
+        </span>
+        {note ? (
+          <span
+            className={`text-xs ${blocked ? "text-warning" : "text-muted-foreground"}`}
+          >
+            {note}
+          </span>
+        ) : null}
+      </div>
+      <div className="relative">
+        <meter
+          aria-label={`${stock.name} level`}
+          aria-valuetext={quantity}
+          className={`bg-muted [&::-webkit-meter-bar]:bg-muted block h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-none [&::-webkit-meter-bar]:h-1.5 [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-none ${state.bar}`}
+          max={max}
+          min={0}
+          value={Math.min(stock.quantity, max)}
+        >
+          {quantity}
+        </meter>
+        {stock.lowStockAt ? (
+          <span className="bg-foreground/35 absolute -inset-y-1 left-1/4 w-0.5 rounded" />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Overview({
+  facets,
+  query,
+  update,
+}: {
+  facets: InventoryModel.facets;
+  query: StocksQuery;
+  update: (patch: Partial<StocksQuery>) => void;
+}) {
+  const { all, out, low } = facets.state;
+  const tiles = [
+    { state: undefined, title: "All Stocks", count: all, tone: "" },
+    {
+      state: "out",
+      title: "Out of Stock",
+      count: out,
+      tone: "text-destructive",
+    },
+    { state: "low", title: "Running Low", count: low, tone: "text-warning" },
+  ] as const;
+  return (
+    <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      {tiles.map((tile) => (
+        <button
+          aria-pressed={query.state === tile.state}
+          className="bg-card ring-foreground/10 aria-pressed:ring-foreground focus-visible:ring-ring hover:bg-muted/50 grid cursor-pointer content-start gap-1 rounded-xl p-3 text-left ring-1 transition-[box-shadow,background-color] outline-none focus-visible:ring-2 aria-pressed:ring-2"
+          key={tile.title}
+          onClick={() => update({ state: tile.state })}
+          type="button"
+        >
+          <span
+            className={`flex h-4 items-center gap-1.5 text-xs font-medium ${tile.tone || "text-muted-foreground"}`}
+          >
+            {tile.tone ? (
+              <span className="size-1.5 rounded-full bg-current" />
+            ) : null}
+            {tile.title}
+          </span>
+          <span className="text-2xl font-semibold tracking-tight tabular-nums">
+            {formatCount(tile.count)}
+          </span>
+          {tile.state ? null : (
+            <span
+              aria-hidden="true"
+              className="bg-muted flex h-1.5 gap-0.5 overflow-hidden rounded-full"
+            >
+              <span className="bg-destructive" style={{ flex: out }} />
+              <span className="bg-warning" style={{ flex: low }} />
+              <span className="bg-success" style={{ flex: all - out - low }} />
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Toolbar({
+  facets,
+  query,
+  update,
+}: {
+  facets: InventoryModel.facets;
+  query: StocksQuery;
+  update: (patch: Partial<StocksQuery>) => void;
+}) {
+  const [name, setName] = useState(query.name ?? "");
+  const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const search = useRef<HTMLInputElement>(null);
+  const owners = [
+    ["all", "All", facets.owner.shared + facets.owner.product],
+    ["shared", "Shared", facets.owner.shared],
+    ["product", "Products", facets.owner.product],
+  ] as const;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (e.key === "/" && !target.closest("input, textarea, select")) {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      clearTimeout(debounce.current);
+    };
+  }, []);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="relative w-full sm:w-64">
+        <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
+        <Input
+          aria-keyshortcuts="/"
+          aria-label="Search stocks"
+          className="bg-card pr-8 pl-8"
+          name="search"
+          onChange={(e) => {
+            setName(e.target.value);
+            clearTimeout(debounce.current);
+            const next = e.target.value.trim() || undefined;
+            debounce.current = setTimeout(() => update({ name: next }), 300);
+          }}
+          placeholder="Search stocks…"
+          ref={search}
+          type="search"
+          value={name}
+        />
+        <kbd className="text-muted-foreground bg-card pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border px-1.5 font-mono text-[11px]">
+          /
+        </kbd>
+      </div>
+      <ToggleGroup
+        aria-label="Owner"
+        className="bg-muted p-0.5"
+        onValueChange={([value]) => {
+          if (value) {
+            update({
+              owner:
+                value === "shared" || value === "product" ? value : undefined,
+            });
+          }
+        }}
+        spacing={0.5}
+        value={[query.owner ?? "all"]}
+      >
+        {owners.map(([value, text, count]) => (
+          <ToggleGroupItem
+            className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
+            key={value}
+            value={value}
+          >
+            {text}
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {formatCount(count)}
+            </span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <StockDialog
+        trigger={
+          <Button className="sm:ml-auto" size="sm" type="button">
+            <PlusIcon data-icon="inline-start" />
+            New Shared Stock
+          </Button>
+        }
+      />
+    </div>
+  );
+}
+
+export function StocksTable({
+  facets: loadedFacets,
+  query,
+}: {
+  facets: InventoryModel.facets;
+  query: StocksQuery;
+}) {
+  const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
+    (index) => api.inventories.get.live({ query: pageQuery(query, index) }),
+    { next: (last) => last.length === PAGE_SIZE },
+  );
+  const stocks = pages.flat();
+  const { data: facets = loadedFacets } = useQuery(
+    api.inventories.facets.get.live({ query }),
+  );
+  const sentinel = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const node = sentinel.current;
+    if (!(node && hasNext) || isFetching || error) {
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        observer.disconnect();
+        fetchNext();
+      }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [error, fetchNext, hasNext, isFetching]);
+  const [current, update] = useStocksQuery(query);
+  return (
+    <>
+      <Overview facets={facets} query={current} update={update} />
+      <Toolbar facets={facets} query={current} update={update} />
+      {stocks.length ? (
+        <div className="grid gap-3">
+          <div className="bg-card ring-foreground/10 overflow-hidden rounded-xl ring-1">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-4">Stock</TableHead>
+                  <TableHead className="hidden md:table-cell">
+                    Belongs To
+                  </TableHead>
+                  <TableHead className="hidden sm:table-cell">Level</TableHead>
+                  <TableHead className="pr-4 text-right">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {stocks.map((stock) => {
+                  const Icon = DIMENSION_ICONS[stock.dimension];
+                  return (
+                    <TableRow key={stock.id}>
+                      <TableCell
+                        className={`relative pl-4 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r ${STATE[stock.state].edge}`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="bg-muted text-muted-foreground hidden size-8 shrink-0 place-items-center rounded-lg sm:grid">
+                            <Icon aria-hidden="true" className="size-4" />
+                          </span>
+                          <div className="grid min-w-0">
+                            <span className="truncate font-medium first-letter:uppercase">
+                              {stock.name}
+                            </span>
+                            <span className="text-muted-foreground text-xs">
+                              {label(stock.dimension)}
+                            </span>
+                            {stock.productName ? (
+                              <span className="text-muted-foreground block truncate text-xs first-letter:uppercase md:hidden">
+                                {stock.productName}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <div className="mt-2 sm:hidden">
+                          <StockLevel stock={stock} />
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden max-w-56 md:table-cell">
+                        {stock.productId ? (
+                          <Link
+                            className="block truncate first-letter:uppercase hover:underline"
+                            search={{ edit: stock.productId }}
+                            to="/products"
+                          >
+                            {stock.productName}
+                          </Link>
+                        ) : (
+                          <Badge variant="secondary">Shared</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden w-2/5 sm:table-cell">
+                        <StockLevel stock={stock} />
+                      </TableCell>
+                      <TableCell className="pr-4">
+                        <div className="flex justify-end gap-1">
+                          <Restock stock={stock} />
+                          {stock.productId ? null : (
+                            <StockDialog
+                              stock={stock}
+                              trigger={
+                                <Button
+                                  aria-label={`Edit ${stock.name}`}
+                                  size="icon-sm"
+                                  title="Edit"
+                                  type="button"
+                                  variant="ghost"
+                                >
+                                  <PencilIcon />
+                                </Button>
+                              }
+                            />
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+          <p
+            className="text-muted-foreground flex h-8 items-center justify-center gap-2 text-xs tabular-nums"
+            ref={sentinel}
+          >
+            {isFetching ? <Spinner /> : null}
+            Showing {formatCount(stocks.length)} of{" "}
+            {formatCount(facets.state[query.state ?? "all"])}, most urgent first
+            {error ? (
+              <Button onClick={fetchNext} size="xs" variant="outline">
+                Couldn’t load more. Retry
+              </Button>
+            ) : null}
+          </p>
+        </div>
+      ) : (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>No stocks found</EmptyTitle>
+            <EmptyDescription>
+              {query.name || query.state || query.owner
+                ? "Try another search, or clear the filters."
+                : "Stocks appear here once a product has variants, or when you create a shared one."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      )}
+    </>
+  );
+}

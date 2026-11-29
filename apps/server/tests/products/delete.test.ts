@@ -11,6 +11,7 @@ import {
   expectNoDrift,
   file,
   mockUtapi,
+  ownStock,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -34,15 +35,14 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
         description: "This product will be deleted",
         categoryId: category.id,
         status: "DRAFT",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 1000,
             sku: "DELETE-TEST-1",
             inventory: { quantity: 10 },
             attributeValueIds: [categoryAttributes[0]?.values[0]?.id as string],
           },
-        ],
+        ]),
         images: [
           { file: file(filePath1), position: 0 },
           { file: file(filePath2), position: 1 },

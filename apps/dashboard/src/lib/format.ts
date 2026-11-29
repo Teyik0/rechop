@@ -43,3 +43,14 @@ export const formatStock = (quantity: number, dimension: Dimension) => {
     ? count.format(quantity)
     : `${amount.format(quantity / ratio)} ${unit}`;
 };
+
+export const formatTotalStock = (
+  total: number | null,
+  dimension: Dimension | null | undefined,
+  stocks: number,
+) => {
+  if (total !== null && dimension) {
+    return formatStock(total, dimension);
+  }
+  return stocks ? `${count.format(stocks)} stocks` : "Not tracked";
+};

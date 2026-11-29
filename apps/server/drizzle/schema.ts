@@ -1,3 +1,4 @@
+import type { SQL } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import type { PgTableExtraConfigValue } from "drizzle-orm/pg-core";
 import {
@@ -11,9 +12,12 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 
 import type { checkoutBody } from "../src/modules/orders/model";
@@ -47,7 +51,6 @@ export const shippingStatus = pgEnum("ShippingStatus", [
   "SHIPPED",
   "DELIVERED",
 ]);
-export const stockMode = pgEnum("StockMode", ["VARIANT", "SHARED"]);
 /** What a stock counts, each in a fixed integer base unit: piece, mg, ml, mm, mm². */
 export const stockDimension = pgEnum("StockDimension", [
   "COUNT",
@@ -58,6 +61,7 @@ export const stockDimension = pgEnum("StockDimension", [
 ]);
 /** In this order, so that sorting by it lists sold out products first. */
 export const stockState = pgEnum("StockState", ["out", "low", "in"]);
+export const currency = pgEnum("Currency", ["EUR"]);
 export const orderStatus = pgEnum("OrderStatus", [
   "PENDING",
   "PAID",
@@ -69,8 +73,8 @@ export const orderStatus = pgEnum("OrderStatus", [
 export const attributeValueToProductVariantTable = pgTable(
   "_AttributeValueToProductVariant",
   {
-    a: text("A").notNull(),
-    b: text("B").notNull(),
+    a: uuid("A").notNull(),
+    b: uuid("B").notNull(),
   },
   (table) => [
     primaryKey({
@@ -130,9 +134,9 @@ export const accountTable = pgTable(
 export const attributeTable = pgTable(
   "Attribute",
   {
-    id: text().primaryKey(),
+    id: uuid().primaryKey(),
     name: text().notNull(),
-    categoryId: text().notNull(),
+    categoryId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -155,9 +159,9 @@ export const attributeTable = pgTable(
 export const attributeValueTable = pgTable(
   "AttributeValue",
   {
-    id: text().primaryKey(),
+    id: uuid().primaryKey(),
     value: text().notNull(),
-    attributeId: text().notNull(),
+    attributeId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -180,9 +184,9 @@ export const attributeValueTable = pgTable(
 export const categoryTable = pgTable(
   "Category",
   {
-    id: text().primaryKey(),
+    id: uuid().primaryKey(),
     name: text().notNull(),
-    imageId: text().notNull(),
+    imageId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -208,9 +212,9 @@ export const categoryTable = pgTable(
 export const commentTable = pgTable(
   "Comment",
   {
-    id: text().primaryKey(),
+    id: uuid().primaryKey(),
     text: text().notNull(),
-    productId: text().notNull(),
+    productId: uuid().notNull(),
     userId: text().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -236,10 +240,10 @@ export const commentTable = pgTable(
 export const imageTable = pgTable(
   "Image",
   {
-    id: text().primaryKey(),
+    id: uuid().primaryKey(),
     altText: text(),
     position: integer().notNull(),
-    productId: text(),
+    productId: uuid(),
     keyThumb: text().notNull(),
     keyMedium: text().notNull(),
     keyLarge: text().notNull(),
@@ -290,7 +294,7 @@ export const imageDeletionTable = pgTable(
 export const orderTable = pgTable(
   "Order",
   {
-    id: text().primaryKey(),
+    id: uuid().primaryKey(),
     status: orderStatus().default("PENDING").notNull(),
     userId: text().notNull(),
     createdAt: createdAt(),
@@ -334,17 +338,14 @@ export const orderTable = pgTable(
 export const orderItemTable = pgTable(
   "OrderItem",
   {
-    id: text().primaryKey(),
-    orderId: text().notNull(),
-    productId: text().notNull(),
+    id: uuid().primaryKey(),
+    orderId: uuid().notNull(),
+    productId: uuid().notNull(),
     productName: text().notNull(),
     productImage: text(),
-    variantId: text(),
+    variantId: uuid(),
     variantName: text(),
     variantSku: text(),
-    inventoryId: text(),
-    /** Snapshot of the variant's stockUsage: a cancel restores what was reserved. */
-    stockUsage: bigint({ mode: "number" }).notNull(),
     unitPrice: integer().notNull(),
     quantity: integer().notNull(),
     totalPrice: integer().notNull(),
@@ -366,17 +367,6 @@ export const orderItemTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("set null"),
-    foreignKey({
-      columns: [table.inventoryId],
-      foreignColumns: [inventoryTable.id],
-      name: "OrderItem_inventoryId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("set null"),
-    index("OrderItem_inventoryId_idx").using(
-      "btree",
-      table.inventoryId.asc().nullsLast(),
-    ),
     index("OrderItem_orderId_idx").using(
       "btree",
       table.orderId.asc().nullsLast(),
@@ -395,23 +385,13 @@ export const orderItemTable = pgTable(
 export const productTable = pgTable(
   "Product",
   {
-    id: text().primaryKey(),
+    id: uuid().primaryKey(),
     name: text().notNull(),
     slug: text().notNull(),
     description: text().notNull(),
     version: integer().notNull().default(1),
     status: productStatus().default("DRAFT").notNull(),
-    stockMode: stockMode().default("VARIANT").notNull(),
-    /**
-     * Derived from the variants and inventories (refreshListing), kept here so that
-     * listings filter, sort and count without joining every variant.
-     * The price range covers the variants that can be sold: null when none can.
-     */
-    stockState: stockState().default("out").notNull(),
-    totalStock: bigint({ mode: "number" }).default(0).notNull(),
-    priceMin: integer(),
-    priceMax: integer(),
-    categoryId: text().notNull(),
+    categoryId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -439,38 +419,76 @@ export const productTable = pgTable(
       "btree",
       table.slug.asc().nullsLast(),
     ),
-    index("Product_status_idx").using("btree", table.status.asc().nullsLast()),
-    // the listing's price sorts: cheapest first, most expensive first, empty ranges last
-    index("Product_priceMin_id_idx").using(
-      "btree",
-      table.priceMin.asc().nullsLast(),
-      table.id.asc().nullsLast(),
+    index("Product_createdAt_id_idx").on(table.createdAt, table.id),
+    index("Product_updatedAt_id_idx").on(table.updatedAt, table.id),
+  ],
+);
+
+export const productListingTable = pgTable(
+  "ProductListing",
+  {
+    productId: uuid().primaryKey(),
+    stockState: stockState().notNull(),
+    stockDimension: stockDimension(),
+    totalStock: bigint({ mode: "number" }),
+    stockCount: integer().notNull(),
+    variantCount: integer().notNull(),
+    priceMin: integer(),
+    priceMax: integer(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.productId],
+      foreignColumns: [productTable.id],
+      name: "ProductListing_productId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    index("ProductListing_priceMin_productId_idx").on(
+      table.priceMin,
+      table.productId,
     ),
-    index("Product_priceMax_id_idx").using(
-      "btree",
-      table.priceMax.desc().nullsLast(),
-      table.id.asc().nullsLast(),
+    index("ProductListing_priceMax_productId_idx").on(
+      table.priceMax,
+      table.productId,
     ),
-    index("Product_stockState_totalStock_idx").using(
-      "btree",
-      table.stockState.asc().nullsLast(),
-      table.totalStock.asc().nullsLast(),
+    index("ProductListing_stock_productId_idx").on(
+      table.stockState,
+      table.stockDimension,
+      table.totalStock,
+      table.productId,
+    ),
+    check(
+      "ProductListing_price_check",
+      sql`(${table.priceMin} is null) = (${table.variantCount} = 0) and ${table.priceMin} <= ${table.priceMax}`,
+    ),
+    check(
+      "ProductListing_totalStock_check",
+      sql`(${table.totalStock} is null) = (${table.stockDimension} is null) and ${table.totalStock} >= 0`,
     ),
   ],
 );
 
-/**
- * A stock that variants draw from: one per variant (VARIANT) or one per product (SHARED).
- * `quantity` and `lowStockAt` are in the base unit of `dimension`.
- */
 export const inventoryTable = pgTable(
   "Inventory",
   {
-    id: text().primaryKey(),
-    productId: text().notNull(),
+    id: uuid().primaryKey(),
+    productId: uuid(),
+    name: text().notNull(),
     dimension: stockDimension().default("COUNT").notNull(),
-    quantity: bigint({ mode: "number" }).default(0).notNull(),
+    onHand: bigint({ mode: "number" }).default(0).notNull(),
+    reserved: bigint({ mode: "number" }).default(0).notNull(),
     lowStockAt: bigint({ mode: "number" }).default(0).notNull(),
+    leastUsage: bigint("c_leastUsage", { mode: "number" }),
+    mostUsage: bigint("c_mostUsage", { mode: "number" }),
+    urgency: smallint()
+      .generatedAlwaysAs(
+        (): SQL => sql`case
+    when "onHand" - "reserved" < coalesce("c_leastUsage", 1) then 0
+    when "onHand" - "reserved" <= "lowStockAt" or "onHand" - "reserved" < coalesce("c_mostUsage", 0) then 1
+    else 2 end`,
+      )
+      .notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -482,24 +500,27 @@ export const inventoryTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    index("Inventory_productId_idx").using(
-      "btree",
-      table.productId.asc().nullsLast(),
+    unique("Inventory_productId_name_key")
+      .on(table.productId, table.name)
+      .nullsNotDistinct(),
+    index("Inventory_urgency_name_id_idx").on(
+      table.urgency,
+      table.name,
+      table.id,
     ),
-    uniqueIndex("Inventory_id_productId_key").using(
-      "btree",
-      table.id.asc().nullsLast(),
-      table.productId.asc().nullsLast(),
-    ),
-    // 0 to MAX_STOCK (products/model.ts): an adjust cannot leave these bounds
-    check("Inventory_quantity_check", sql`${table.quantity} >= 0`),
+    check("Inventory_onHand_check", sql`${table.onHand} >= 0`),
+    check("Inventory_onHand_max_check", sql`${table.onHand} <= 1000000000000`),
     check(
-      "Inventory_quantity_max_check",
-      sql`${table.quantity} <= 1000000000000`,
+      "Inventory_reserved_check",
+      sql`${table.reserved} between 0 and ${table.onHand}`,
     ),
     check(
       "Inventory_lowStockAt_check",
       sql`${table.lowStockAt} between 0 and 1000000000000`,
+    ),
+    check(
+      "Inventory_usage_check",
+      sql`(${table.leastUsage} is null) = (${table.mostUsage} is null) and ${table.leastUsage} <= ${table.mostUsage}`,
     ),
   ],
 );
@@ -507,13 +528,11 @@ export const inventoryTable = pgTable(
 export const productVariantTable = pgTable(
   "ProductVariant",
   {
-    id: text().primaryKey(),
-    productId: text().notNull(),
-    inventoryId: text().notNull(),
-    stockUsage: bigint({ mode: "number" }).default(1).notNull(),
+    id: uuid().primaryKey(),
+    productId: uuid().notNull(),
     sku: text(),
     price: integer().notNull(),
-    currency: text().default("EUR").notNull(),
+    currency: currency().default("EUR").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -525,28 +544,106 @@ export const productVariantTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    foreignKey({
-      columns: [table.inventoryId, table.productId],
-      foreignColumns: [inventoryTable.id, inventoryTable.productId],
-      name: "ProductVariant_inventoryId_fkey",
-    })
-      .onUpdate("cascade")
-      .onDelete("no action"), // checked at the end of the statement: a product delete cascades to both
-    index("ProductVariant_productId_idx").using(
-      "btree",
-      table.productId.asc().nullsLast(),
-    ),
-    index("ProductVariant_inventoryId_idx").using(
-      "btree",
-      table.inventoryId.asc().nullsLast(),
-    ),
-    check(
-      "ProductVariant_stockUsage_check",
-      sql`${table.stockUsage} between 1 and 1000000000000`,
+    index("ProductVariant_productId_idx").on(
+      table.productId,
+      table.id,
+      table.price,
     ),
     uniqueIndex("ProductVariant_sku_key").using(
       "btree",
       table.sku.asc().nullsLast(),
+    ),
+    uniqueIndex("ProductVariant_id_productId_key").using(
+      "btree",
+      table.id.asc().nullsLast(),
+      table.productId.asc().nullsLast(),
+    ),
+    check("ProductVariant_price_check", sql`${table.price} >= 0`),
+  ],
+);
+
+export const variantInventoryTable = pgTable(
+  "VariantInventory",
+  {
+    variantId: uuid().notNull(),
+    inventoryId: uuid().notNull(),
+    productId: uuid().notNull(),
+    usage: bigint({ mode: "number" }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.variantId, table.inventoryId],
+      name: "VariantInventory_pkey",
+    }),
+    foreignKey({
+      columns: [table.variantId, table.productId],
+      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      name: "VariantInventory_variantId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.productId],
+      foreignColumns: [productTable.id],
+      name: "VariantInventory_productId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.inventoryId],
+      foreignColumns: [inventoryTable.id],
+      name: "VariantInventory_inventoryId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("no action"),
+    index("VariantInventory_inventoryId_usage_idx").on(
+      table.inventoryId,
+      table.usage,
+      table.productId,
+    ),
+    index("VariantInventory_productId_idx").on(
+      table.productId,
+      table.variantId,
+      table.inventoryId,
+      table.usage,
+    ),
+    check(
+      "VariantInventory_usage_check",
+      sql`${table.usage} between 1 and 1000000000000`,
+    ),
+  ],
+);
+
+export const orderItemInventoryTable = pgTable(
+  "OrderItemInventory",
+  {
+    id: uuid().primaryKey(),
+    orderItemId: uuid().notNull(),
+    inventoryId: uuid(),
+    usage: bigint({ mode: "number" }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.orderItemId],
+      foreignColumns: [orderItemTable.id],
+      name: "OrderItemInventory_orderItemId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.inventoryId],
+      foreignColumns: [inventoryTable.id],
+      name: "OrderItemInventory_inventoryId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
+    index("OrderItemInventory_orderItemId_idx").using(
+      "btree",
+      table.orderItemId.asc().nullsLast(),
+    ),
+    index("OrderItemInventory_inventoryId_idx").using(
+      "btree",
+      table.inventoryId.asc().nullsLast(),
     ),
   ],
 );
@@ -648,7 +745,7 @@ export const verificationTokenTable = pgTable(
 export const collectionTable = pgTable(
   "Collection",
   {
-    id: text().primaryKey(),
+    id: uuid().primaryKey(),
     handle: text().notNull(),
     name: text().notNull(),
     version: integer().notNull().default(1),
@@ -661,10 +758,10 @@ export const collectionTable = pgTable(
 export const collectionProductTable = pgTable(
   "CollectionProduct",
   {
-    collectionId: text()
+    collectionId: uuid()
       .notNull()
       .references(() => collectionTable.id, { onDelete: "cascade" }),
-    productId: text()
+    productId: uuid()
       .notNull()
       .references(() => productTable.id, { onDelete: "cascade" }),
     position: integer().notNull(),

@@ -98,6 +98,7 @@ export default $config({
         type: "github",
         repo: "Teyik0/spice-world",
       },
+      gitProviderOptions: { createDeployments: true },
       vercelAuthentication: { deploymentType: "none" }, // the web proxy calls it server side; Better Auth guards the API
     });
     // Keeps the spice-world-web name: its domain is the auth and OAuth origin.
@@ -109,6 +110,7 @@ export default $config({
         type: "github",
         repo: "Teyik0/spice-world",
       },
+      gitProviderOptions: { createDeployments: true },
     });
     new vercel.ProjectEnvironmentVariables("spice-world-web-env", {
       projectId: spiceWorldDashboard.id,

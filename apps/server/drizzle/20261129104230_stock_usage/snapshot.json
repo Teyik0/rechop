@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "1bd633c4-929b-4a6c-a1f7-d1b4b4edcd21",
+  "prevIds": [
+    "cc3c1df4-0ac5-422e-afbc-6210b318e52d"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Inventory",
+        "leastUsage"
+      ],
+      "writes": [
+        "s|col|public.Inventory.leastUsage",
+        "n|col|public.Inventory.leastUsage",
+        "e|col|public.Inventory.leastUsage"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Inventory",
+        "mostUsage"
+      ],
+      "writes": [
+        "s|col|public.Inventory.mostUsage",
+        "n|col|public.Inventory.mostUsage",
+        "e|col|public.Inventory.mostUsage"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Inventory",
+        "name": "leastUsage",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Inventory",
+        "name": "mostUsage",
+        "type": "bigint",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

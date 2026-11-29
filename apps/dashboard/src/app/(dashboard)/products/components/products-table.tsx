@@ -48,7 +48,7 @@ import {
   formatAgo,
   formatCount,
   formatPrice,
-  formatStock,
+  formatTotalStock,
 } from "../../../../lib/format";
 import { BulkActions } from "./bulk-actions";
 import { useQuickEditContext } from "./product-quick-edit";
@@ -91,6 +91,7 @@ const STOCK_ALERT = {
 
 function Stock({
   totalStock,
+  stockCount,
   stockDimension,
   stockState,
 }: ProductModel.productListItem) {
@@ -104,7 +105,7 @@ function Stock({
           {alert[1]}
         </span>
       ) : null}
-      {formatStock(totalStock, stockDimension)}
+      {formatTotalStock(totalStock, stockDimension, stockCount)}
     </span>
   );
 }

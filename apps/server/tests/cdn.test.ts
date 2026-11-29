@@ -27,6 +27,7 @@ import {
   file,
   mockStripe,
   mockUtapi,
+  ownStock,
   randomLowerString,
   shippingAddress,
 } from "./utils/helper";
@@ -276,14 +277,13 @@ describe.concurrent("CDN cache", () => {
           description: "description",
           status: "DRAFT",
           categoryId: category.id,
-          stockMode: "VARIANT",
-          variants: [
+          ...ownStock([
             {
               price: 1000,
               inventory: { quantity: 1 },
               attributeValueIds: [attribute.values[0]?.id ?? ""],
             },
-          ],
+          ]),
           images: [{ position: 0, file: image }],
         }),
       );

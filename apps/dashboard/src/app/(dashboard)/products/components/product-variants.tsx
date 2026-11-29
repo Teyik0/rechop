@@ -4,6 +4,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -22,65 +23,82 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
-import { ChevronDownIcon, PlusIcon, Trash2Icon, Undo2Icon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  EllipsisIcon,
+  Link2Icon,
+  PackageOpenIcon,
+  PlusIcon,
+  Trash2Icon,
+  Undo2Icon,
+  XIcon,
+} from "lucide-react";
 import type { ComponentProps } from "react";
 import { useState } from "react";
+import { toast } from "sonner";
 import type { TSchema } from "typebox";
 import { Value } from "typebox/value";
 
+import { api } from "../../../../lib/api";
 import { formatCount, formatStock } from "../../../../lib/format";
 import { variantName } from "./product-quick-edit";
 import { label } from "./products-query";
-import type { StockDraft } from "./stock";
+import type { Layout, Stock, StockDraft } from "./stock";
 import {
+  availableOf,
   DIMENSIONS,
-  needs,
   newRow,
-  replacesStock,
+  newStock,
+  releasedStock,
+  replacedStocks,
+  settle,
   stockDraftOf,
   StockInput,
   switchDimension,
-  switchMode,
+  switchLayout,
 } from "./stock";
 
 type Product = ProductModel.productResult;
 type Row = StockDraft["variants"][number];
+type Attribute = Product["category"]["attributes"][number];
 
-export const MODES = {
-  VARIANT: {
-    title: "Per Variant",
-    text: "Each variant counts its own units, like the sizes of a shirt.",
-  },
-  SHARED: {
-    title: "Shared",
-    text: "Every variant takes an amount from one stock, like sachets of a spice sold by weight.",
-  },
-} as const;
+const LIST = new Intl.ListFormat("en");
 
-export const savedStock = (product: Product) => {
-  const [first] = product.variants;
-  if (product.stockMode === "SHARED" && first) {
-    const { quantity, dimension } = first.inventory;
-    return `one shared stock of ${formatStock(quantity, dimension)}`;
-  }
-  const units = product.variants.reduce(
-    (sum, { inventory }) => sum + inventory.quantity,
-    0,
+const LAYOUT_TEXT = {
+  VARIANT: "Each variant counts its own units, like the sizes of a shirt.",
+  SHARED:
+    "Every variant takes an amount from one stock, like sachets of a spice sold by weight.",
+  ATTRIBUTE:
+    "Variants with the same value take an amount from the same stock, like the sachets of one origin.",
+  CUSTOM:
+    "Each variant draws from the stocks you link: several for a kit, another product’s for a bundle, none to sell without counting.",
+} as const satisfies Record<Layout, string>;
+
+export const layoutText = ({ layout }: StockDraft) => LAYOUT_TEXT[layout];
+
+const perAttribute = (name = "attribute") =>
+  `Per ${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+
+const layoutTitle = ({ attributeId, layout }: StockDraft, shape: Attribute[]) =>
+  ({
+    VARIANT: "Per Variant",
+    SHARED: "Shared",
+    ATTRIBUTE: perAttribute(shape.find(({ id }) => id === attributeId)?.name),
+    CUSTOM: "Custom",
+  })[layout];
+
+export const replacedText = (product: Product | undefined, draft: StockDraft) =>
+  LIST.format(
+    replacedStocks(product, draft).map(
+      ({ name, quantity, dimension }) =>
+        `${name} (${formatStock(quantity, dimension)})`,
+    ),
   );
-  return `${product.variants.length} stocks per variant (${formatCount(units)} units)`;
-};
 
-export const draftStock = (draft: StockDraft) => {
-  const rows = draft.variants.filter((row) => !row.deleted);
-  if (draft.mode === "SHARED") {
-    return `one shared stock of ${formatStock(draft.quantity, draft.dimension)}, that its ${rows.length} variants draw from`;
+const countOf = (available: number | null) => {
+  if (available === null) {
+    return "Not tracked";
   }
-  const units = rows.reduce((sum, row) => sum + row.quantity, 0);
-  return `${rows.length} stocks per variant (${formatCount(units)} units)`;
-};
-
-const availableOf = (quantity: number, stockUsage: number) => {
-  const available = Math.floor(quantity / stockUsage);
   return Number.isFinite(available) ? formatCount(available) : "—";
 };
 
@@ -92,23 +110,24 @@ const fits = (schema: TSchema, amounts: number[]) =>
 
 const incomplete = (draft: StockDraft) => {
   const rows = draft.variants.filter((row) => !row.deleted);
-  const stock =
-    draft.mode === "SHARED"
-      ? fits(AMOUNT, [draft.quantity, draft.lowStockAt]) &&
-        fits(
-          USAGE,
-          rows.map((row) => row.stockUsage),
-        )
-      : fits(
-          AMOUNT,
-          rows.flatMap((row) => [row.quantity, row.lowStockAt]),
-        );
+  const links = rows.flatMap((row) => row.links);
+  const used = draft.stocks.filter(({ key }) =>
+    links.some(({ stock }) => stock === key),
+  );
   return !(
-    stock &&
     fits(
       PRICE,
       rows.map((row) => row.price),
-    )
+    ) &&
+    fits(
+      USAGE,
+      links.map(({ usage }) => usage),
+    ) &&
+    fits(
+      AMOUNT,
+      used.flatMap((stock) => [stock.quantity, stock.lowStockAt]),
+    ) &&
+    used.every(({ name }) => name.trim())
   );
 };
 
@@ -229,98 +248,265 @@ function AttributePicker({
   );
 }
 
-function StockCells({
-  dimension,
+type Invalid = (n: number, schema?: TSchema) => boolean;
+
+function StockMenu({
+  children,
+  label: text,
+  onChange,
+  options,
+  value,
+  ...props
+}: Omit<ComponentProps<typeof Button>, "onChange" | "value"> & {
+  label: string;
+  onChange: (value: string) => void;
+  options: (readonly [value: string, text: string])[];
+  value: string;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            className="w-full min-w-0 justify-between font-normal"
+            type="button"
+            variant="outline"
+            {...props}
+          />
+        }
+      >
+        <span className="truncate">{children}</span>
+        <ChevronDownIcon className="text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-80">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className={MENU_LABEL}>{text}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup onValueChange={onChange} value={value}>
+            {options.map(([option, name]) => (
+              <DropdownMenuRadioItem
+                className={MENU_ITEM}
+                key={option}
+                value={option}
+              >
+                {name}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function OwnStockCells({
   invalid,
   name,
   onChange,
   path,
-  quantity,
-  row,
-  shared,
-  unitKey,
+  stock,
 }: {
-  dimension: ProductModel.stockDimension;
-  invalid: (n: number, schema?: TSchema) => boolean;
+  invalid: Invalid;
   name: string;
-  onChange: (patch: Partial<Row>) => void;
+  onChange: (patch: Partial<Stock>) => void;
   path: string;
-  quantity: number;
-  row: Row;
-  shared: boolean;
-  unitKey: string;
+  stock?: Stock;
 }) {
-  if (row.deleted) {
-    return (
-      <>
-        <span className="text-muted-foreground text-sm">—</span>
-        <span className="text-muted-foreground text-sm">—</span>
-      </>
-    );
-  }
-  if (shared) {
-    return (
-      <>
-        <StockInput
-          aria-invalid={invalid(row.stockUsage, USAGE)}
-          dimension={dimension}
-          id={`${path}.stockUsage`}
-          key={unitKey}
-          label={`${name} per sale`}
-          onChange={(stockUsage) => onChange({ stockUsage })}
-          value={row.stockUsage}
-        />
-        <span className="text-muted-foreground text-right text-sm tabular-nums">
-          {availableOf(quantity, row.stockUsage)}
-        </span>
-      </>
-    );
-  }
   return (["quantity", "lowStockAt"] as const).map((key) => (
     <StockInput
-      aria-invalid={invalid(row[key])}
+      aria-invalid={invalid(stock?.[key] ?? Number.NaN)}
       dimension="COUNT"
       id={`${path}.${key}`}
-      key={`${unitKey}:${key}`}
+      key={key}
       label={`${name} ${key === "quantity" ? "in stock" : "low stock at"}`}
       onChange={(n) => onChange({ [key]: n })}
-      value={row[key]}
+      value={stock?.[key] ?? Number.NaN}
     />
   ));
+}
+
+function LinkCells({
+  custom,
+  invalid,
+  name,
+  onChange,
+  path,
+  row,
+  stocks,
+}: {
+  custom: boolean;
+  invalid: Invalid;
+  name: string;
+  onChange: (links: Row["links"]) => void;
+  path: string;
+  row: Row;
+  stocks: Stock[];
+}) {
+  const free = stocks.filter(
+    ({ key }) => !row.links.some(({ stock }) => stock === key),
+  );
+  const setLink = (index: number, patch: Partial<Row["links"][number]>) =>
+    onChange(
+      row.links.map((link, i) => (i === index ? { ...link, ...patch } : link)),
+    );
+  return (
+    <div className="col-span-2 grid gap-2">
+      {row.links.map((link, i) => {
+        const stock = stocks.find(({ key }) => key === link.stock);
+        return (
+          <div
+            className="grid grid-cols-[9rem_9rem] items-center gap-x-4"
+            key={link.stock}
+          >
+            <StockInput
+              aria-invalid={invalid(link.usage, USAGE)}
+              dimension={stock?.dimension ?? "COUNT"}
+              id={`${path}.links[${i}].usage`}
+              key={stock?.dimension}
+              label={`${name} per sale${custom ? ` of ${stock?.name || "stock"}` : ""}`}
+              onChange={(usage) => setLink(i, { usage })}
+              value={link.usage}
+            />
+            {custom ? (
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
+                <StockMenu
+                  aria-label={`${name} stock ${i + 1}`}
+                  label="Draws From"
+                  onChange={(key) => setLink(i, { stock: key })}
+                  options={[...(stock ? [stock] : []), ...free].map(
+                    ({ key, name: text }) => [key, text || "Unnamed stock"],
+                  )}
+                  size="sm"
+                  value={link.stock}
+                >
+                  {stock?.name || "Unnamed stock"}
+                </StockMenu>
+                <Button
+                  aria-label={`Unlink ${stock?.name || "stock"} from ${name}`}
+                  onClick={() =>
+                    onChange(row.links.filter((_, other) => other !== i))
+                  }
+                  size="icon-sm"
+                  title="Unlink"
+                  type="button"
+                  variant="ghost"
+                >
+                  <XIcon />
+                </Button>
+              </div>
+            ) : (
+              <span className="text-muted-foreground text-right text-sm tabular-nums">
+                {countOf(availableOf(row, stocks))}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      {custom ? (
+        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+          <span>
+            {row.links.length
+              ? `${countOf(availableOf(row, stocks))} available`
+              : "Not tracked: always available"}
+          </span>
+          {free[0] ? (
+            <Button
+              onClick={() =>
+                onChange([
+                  ...row.links,
+                  { stock: free[0]?.key ?? "", usage: Number.NaN },
+                ])
+              }
+              size="xs"
+              type="button"
+              variant="ghost"
+            >
+              <PlusIcon data-icon="inline-start" />
+              Draw From a Stock
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function VariantStock({
+  invalid,
+  layout,
+  name,
+  onChange,
+  onStock,
+  path,
+  row,
+  stocks,
+}: {
+  invalid: Invalid;
+  layout: Layout;
+  name: string;
+  onChange: (patch: Partial<Row>) => void;
+  onStock: (key: string, patch: Partial<Stock>) => void;
+  path: string;
+  row: Row;
+  stocks: Stock[];
+}) {
+  if (row.deleted) {
+    return <span className="text-muted-foreground col-span-2 text-sm">—</span>;
+  }
+  if (layout === "VARIANT") {
+    const own = stocks.find(({ key }) => key === row.links[0]?.stock);
+    return (
+      <OwnStockCells
+        invalid={invalid}
+        name={name}
+        onChange={(patch) => onStock(own?.key ?? "", patch)}
+        path={path}
+        stock={own}
+      />
+    );
+  }
+  return (
+    <LinkCells
+      custom={layout === "CUSTOM"}
+      invalid={invalid}
+      name={name}
+      onChange={(links) => onChange({ links })}
+      path={path}
+      row={row}
+      stocks={stocks}
+    />
+  );
 }
 
 function VariantRow({
   attributes,
   cols,
-  dimension,
   index,
   invalid,
+  layout,
   onChange,
+  onStock,
   onToggle,
   pick,
-  quantity,
   row,
   saved,
-  shared,
   showErrors,
+  stocks,
   taken,
-  unitKey,
 }: {
-  attributes: Product["category"]["attributes"];
+  attributes: Attribute[];
   cols: string;
-  dimension: ProductModel.stockDimension;
   index: number;
-  invalid: (n: number, schema?: TSchema) => boolean;
+  invalid: Invalid;
+  layout: Layout;
   onChange: (patch: Partial<Row>) => void;
+  onStock: (key: string, patch: Partial<Stock>) => void;
   onToggle: () => void;
   pick: boolean;
-  quantity: number;
   row: Row;
   saved?: Product["variants"][number];
-  shared: boolean;
   showErrors: boolean;
+  stocks: Stock[];
   taken: string[][];
-  unitKey: string;
 }) {
   const name = saved ? variantName(saved) : `New variant ${index + 1}`;
   const path = `stock.variants[${index}]`;
@@ -362,16 +548,15 @@ function VariantRow({
         onChange={(price) => onChange({ price })}
         value={row.price}
       />
-      <StockCells
-        dimension={dimension}
+      <VariantStock
         invalid={invalid}
+        layout={layout}
         name={name}
         onChange={onChange}
+        onStock={onStock}
         path={path}
-        quantity={quantity}
         row={row}
-        shared={shared}
-        unitKey={unitKey}
+        stocks={stocks}
       />
       <Button
         aria-label={deleted ? `Keep ${name}` : `Delete ${name}`}
@@ -403,10 +588,6 @@ const attributesInUse = (category: Product["category"], product?: Product) => {
     repick: changed || (!used.size && category.attributes.length > 0),
   };
 };
-
-type Attribute = Product["category"]["attributes"][number];
-
-const LIST = new Intl.ListFormat("en");
 
 const names = (attributes: Attribute[]) =>
   LIST.format(attributes.map(({ name }) => name));
@@ -597,130 +778,610 @@ function MissingValues({
   );
 }
 
-export function StockModeToggle({
+export function StockLayoutMenu({
+  category,
   onChange,
   product,
   value,
 }: {
+  category?: Product["category"];
   onChange: (value: StockDraft) => void;
   product?: Product;
   value: StockDraft;
 }) {
+  const attributes = category?.attributes ?? [];
+  const shape = attributes.filter((attribute) =>
+    value.variants.some((row) => !row.deleted && hasValueOf(row)(attribute)),
+  );
+  const options = [
+    ["VARIANT", "Per Variant"],
+    ["SHARED", "Shared"],
+    ...shape.map(({ id, name }) => [`ATTRIBUTE:${id}`, perAttribute(name)]),
+    ["CUSTOM", "Custom"],
+  ] as [string, string][];
   return (
-    <ToggleGroup
+    <StockMenu
       aria-label="Stock tracking"
-      className="bg-muted rounded-lg p-0.5"
-      onValueChange={([next]) => {
-        if (next === "VARIANT" || next === "SHARED") {
-          onChange(switchMode(product, value, next));
+      className="w-auto min-w-36 justify-between font-normal"
+      label="Stock Tracking"
+      onChange={(next) => {
+        const [layout, attributeId] = next.split(":");
+        if (
+          layout === "VARIANT" ||
+          layout === "SHARED" ||
+          layout === "ATTRIBUTE" ||
+          layout === "CUSTOM"
+        ) {
+          onChange(
+            switchLayout(product, value, attributes, layout, attributeId),
+          );
         }
       }}
+      options={options}
       size="sm"
-      spacing={0}
-      value={[value.mode]}
+      value={
+        value.layout === "ATTRIBUTE"
+          ? `ATTRIBUTE:${value.attributeId}`
+          : value.layout
+      }
     >
-      {(["VARIANT", "SHARED"] as const).map((mode) => (
-        <ToggleGroupItem
-          className="data-pressed:bg-background text-muted-foreground data-pressed:text-foreground rounded-md! px-3 data-pressed:shadow-sm"
-          key={mode}
-          value={mode}
-        >
-          {MODES[mode].title}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+      {layoutTitle(value, attributes)}
+    </StockMenu>
   );
 }
 
-function SharedStock({
+function DimensionMenu({
+  id,
+  onChange,
+  value,
+}: {
+  id: string;
+  onChange: (dimension: ProductModel.stockDimension) => void;
+  value: ProductModel.stockDimension;
+}) {
+  return (
+    <StockMenu
+      id={id}
+      label="Counted By"
+      onChange={(next) => {
+        const dimension = DIMENSIONS.find((d) => d === next);
+        if (dimension && dimension !== value) {
+          onChange(dimension);
+        }
+      }}
+      options={DIMENSIONS.map((dimension) => [dimension, label(dimension)])}
+      value={value}
+    >
+      {label(value)}
+    </StockMenu>
+  );
+}
+
+function ExistingStocks({
+  onPick,
+  ownerId,
+  taken,
+}: {
+  onPick: (stock: Stock) => void;
+  ownerId?: string;
+  taken: Set<string>;
+}) {
+  const [stocks, setStocks] = useState<ProductModel.inventoryResult[] | null>(
+    null,
+  );
+  const load = async (open: boolean) => {
+    if (!open) {
+      return;
+    }
+    const { data, error } = await api.inventories.get({
+      query: { take: 100 },
+    });
+    if (error) {
+      toast.error(error.value.detail ?? error.value.title);
+      return;
+    }
+    setStocks(data);
+  };
+  const free = (stocks ?? []).filter(
+    ({ id, productId }) => !taken.has(id) && productId !== ownerId,
+  );
+  const empty = stocks !== null && free.length === 0;
+  return (
+    <DropdownMenu onOpenChange={load}>
+      <DropdownMenuTrigger
+        render={<Button size="sm" type="button" variant="outline" />}
+      >
+        <Link2Icon data-icon="inline-start" />
+        Link Existing Stock
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-80 min-w-64">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className={MENU_LABEL}>
+            {empty
+              ? "No other stock yet: create shared ones under Stocks."
+              : "Shared stocks and stocks of other products"}
+          </DropdownMenuLabel>
+          {stocks === null ? (
+            <DropdownMenuLabel className={MENU_LABEL}>
+              Loading…
+            </DropdownMenuLabel>
+          ) : null}
+          {free.map(({ id, productId, ...stock }) => (
+            <DropdownMenuItem
+              className={MENU_ITEM}
+              key={id}
+              onClick={() => onPick({ ...stock, id, key: id, owned: false })}
+            >
+              <span className="grid min-w-0">
+                <span className="truncate">{stock.name}</span>
+                <span className="text-muted-foreground truncate text-xs">
+                  {stock.productName ?? "Shared"} ·{" "}
+                  {formatStock(stock.quantity, stock.dimension)}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const STOCK_COLS =
+  "grid grid-cols-[minmax(8rem,1fr)_8rem_9rem_9rem_2rem] items-center gap-x-4 gap-y-2";
+
+function StockName({
+  editable,
+  invalid,
+  name,
+  onChange,
+  path,
+  stock,
+}: {
+  editable: boolean;
+  invalid: boolean;
+  name: string;
+  onChange: (name: string) => void;
+  path: string;
+  stock: Stock;
+}) {
+  if (editable) {
+    return (
+      <Input
+        aria-invalid={invalid}
+        aria-label={`${name} name`}
+        autoComplete="off"
+        id={`${path}.name`}
+        maxLength={100}
+        name={`${path}.name`}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Lot, sachet…"
+        value={stock.name}
+      />
+    );
+  }
+  const owner = stock.productName
+    ? `Stock of ${stock.productName}`
+    : "Shared stock";
+  return (
+    <span className="grid min-w-0 text-sm">
+      <span className="truncate first-letter:uppercase">{stock.name}</span>
+      {stock.owned ? null : (
+        <span className="text-muted-foreground truncate text-xs">{owner}</span>
+      )}
+    </span>
+  );
+}
+
+function StockAmounts({
+  invalid,
+  name,
+  onChange,
+  path,
+  stock,
+}: {
+  invalid: Invalid;
+  name: string;
+  onChange: (patch: Partial<Stock>) => void;
+  path: string;
+  stock: Stock;
+}) {
+  if (!stock.owned) {
+    return (
+      <span className="text-muted-foreground col-span-2 text-sm tabular-nums">
+        {formatStock(stock.quantity, stock.dimension)} in stock, managed{" "}
+        {stock.productName ? "on its product" : "under Stocks"}
+      </span>
+    );
+  }
+  return (["quantity", "lowStockAt"] as const).map((key) => (
+    <StockInput
+      aria-invalid={invalid(stock[key])}
+      dimension={stock.dimension}
+      id={`${path}.${key}`}
+      key={`${stock.dimension}:${key}`}
+      label={`${name} ${key === "quantity" ? "in stock" : "low stock at"}`}
+      onChange={(n) => onChange({ [key]: n })}
+      value={stock[key]}
+    />
+  ));
+}
+
+function StockAction({
+  name,
+  onChange,
+  onRemove,
+  saved,
+  stock,
+}: {
+  name: string;
+  onChange: (patch: Partial<Stock>) => void;
+  onRemove: () => void;
+  saved?: Stock;
+  stock: Stock;
+}) {
+  if (saved && stock.released) {
+    return (
+      <Button
+        aria-label={`Keep ${name} on this product`}
+        onClick={() => onChange({ ...saved, released: false })}
+        size="icon-sm"
+        title="Keep on this product"
+        type="button"
+        variant="ghost"
+      >
+        <Undo2Icon />
+      </Button>
+    );
+  }
+  if (saved?.owned && stock.owned) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              aria-label={`${name} actions`}
+              size="icon-sm"
+              title="Actions"
+              type="button"
+              variant="ghost"
+            />
+          }
+        >
+          <EllipsisIcon />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem
+            className={MENU_ITEM}
+            onClick={() => onChange(releasedStock(saved))}
+          >
+            <PackageOpenIcon />
+            Move to Shared Stocks
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className={MENU_ITEM}
+            onClick={onRemove}
+            variant="destructive"
+          >
+            <Trash2Icon />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+  const removal = stock.owned ? "Delete" : "Unlink";
+  return (
+    <Button
+      aria-label={`${removal} ${name}`}
+      onClick={onRemove}
+      size="icon-sm"
+      title={removal}
+      type="button"
+      variant="ghost"
+    >
+      {stock.owned ? <Trash2Icon /> : <XIcon />}
+    </Button>
+  );
+}
+
+function StockNote({ stock, unused }: { stock: Stock; unused: boolean }) {
+  if (stock.released) {
+    return (
+      <p aria-live="polite" className="text-warning text-xs">
+        Moves to Shared Stocks on save: its quantity is then managed under
+        Stocks.
+      </p>
+    );
+  }
+  return unused ? (
+    <p aria-live="polite" className="text-warning text-xs">
+      No variant draws from it: it is {stock.owned ? "deleted" : "unlinked"} on
+      save.
+    </p>
+  ) : null;
+}
+
+function StockRow({
+  custom,
+  index,
+  invalid,
+  onChange,
+  onDimension,
+  onRemove,
+  saved,
+  stock,
+  unused,
+}: {
+  custom: boolean;
+  index: number;
+  invalid: Invalid;
+  onChange: (patch: Partial<Stock>) => void;
+  onDimension: (dimension: ProductModel.stockDimension) => void;
+  onRemove: () => void;
+  saved?: Stock;
+  stock: Stock;
+  unused: boolean;
+}) {
+  const path = `stock.stocks[${index}]`;
+  const name = stock.name || `Stock ${index + 1}`;
+  const editable = custom && stock.owned;
+  return (
+    <div className="grid gap-1">
+      <div className={STOCK_COLS}>
+        <StockName
+          editable={editable}
+          invalid={invalid(stock.name.trim().length, USAGE)}
+          name={name}
+          onChange={(text) => onChange({ name: text })}
+          path={path}
+          stock={stock}
+        />
+        {editable ? (
+          <DimensionMenu
+            id={`${path}.dimension`}
+            onChange={onDimension}
+            value={stock.dimension}
+          />
+        ) : (
+          <span className="text-muted-foreground text-sm">
+            {custom ? label(stock.dimension) : ""}
+          </span>
+        )}
+        <StockAmounts
+          invalid={invalid}
+          name={name}
+          onChange={onChange}
+          path={path}
+          stock={stock}
+        />
+        {custom ? (
+          <StockAction
+            name={name}
+            onChange={onChange}
+            onRemove={onRemove}
+            saved={saved}
+            stock={stock}
+          />
+        ) : null}
+      </div>
+      {custom ? <StockNote stock={stock} unused={unused} /> : null}
+    </div>
+  );
+}
+
+function StockRows({
+  custom,
+  invalid,
+  onChange,
+  onDimension,
+  onRemove,
+  saved,
+  unused,
+  value,
+}: {
+  custom: boolean;
+  invalid: Invalid;
+  onChange: (key: string, patch: Partial<Stock>) => void;
+  onDimension: (stock: Stock, dimension: ProductModel.stockDimension) => void;
+  onRemove: (key: string) => void;
+  saved: Map<string, Stock>;
+  unused: Set<string>;
+  value: StockDraft;
+}) {
+  return (
+    <div className="-mx-1 overflow-x-auto px-1">
+      <div
+        aria-label="Stocks"
+        className="grid min-w-[40rem] gap-2"
+        role="group"
+      >
+        <div className={`${STOCK_COLS} text-muted-foreground text-xs`}>
+          <span>Stock</span>
+          <span>{custom ? "Counted By" : ""}</span>
+          <span>In Stock</span>
+          <span>Low Stock At</span>
+          <span className="sr-only">Actions</span>
+        </div>
+        {value.stocks.map((stock, i) => (
+          <StockRow
+            custom={custom}
+            index={i}
+            invalid={invalid}
+            key={stock.key}
+            onChange={(patch) => onChange(stock.key, patch)}
+            onDimension={(dimension) => onDimension(stock, dimension)}
+            onRemove={() => onRemove(stock.key)}
+            saved={saved.get(stock.key)}
+            stock={stock}
+            unused={unused.has(stock.key)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Stocks({
+  attributes,
   invalid,
   onChange,
   product,
   value,
 }: {
-  product?: Product;
-  invalid: (n: number) => boolean;
+  attributes: Attribute[];
+  invalid: Invalid;
   onChange: (value: StockDraft) => void;
+  product?: Product;
   value: StockDraft;
 }) {
-  const unitKey = `${value.mode}:${value.dimension}`;
-  return (
-    <div className="grid gap-4 sm:grid-cols-3">
-      <Field>
-        <FieldLabel htmlFor="stock.dimension">Counted By</FieldLabel>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                className="w-full justify-between font-normal"
-                id="stock.dimension"
-                type="button"
-                variant="outline"
-              />
+  const custom = value.layout === "CUSTOM";
+  const setStock = (key: string, patch: Partial<Stock>) =>
+    onChange({
+      ...value,
+      stocks: value.stocks.map((stock) =>
+        stock.key === key ? { ...stock, ...patch } : stock,
+      ),
+    });
+  const replace = (stock: Stock, dimension: ProductModel.stockDimension) => {
+    const next = newStock({ name: stock.name, dimension });
+    onChange({
+      ...value,
+      stocks: value.stocks.map((other) =>
+        other.key === stock.key ? next : other,
+      ),
+      variants: value.variants.map((row) => ({
+        ...row,
+        links: row.links.map((link) =>
+          link.stock === stock.key
+            ? { stock: next.key, usage: Number.NaN }
+            : link,
+        ),
+      })),
+    });
+  };
+  const remove = (key: string) =>
+    onChange({
+      ...value,
+      stocks: value.stocks.filter((stock) => stock.key !== key),
+      variants: value.variants.map((row) => ({
+        ...row,
+        links: row.links.filter(({ stock }) => stock !== key),
+      })),
+    });
+  const used = new Set(
+    value.variants.flatMap(({ deleted, links }) =>
+      deleted ? [] : links.map(({ stock }) => stock),
+    ),
+  );
+  const [pool] = value.stocks;
+  if (value.layout === "SHARED") {
+    return (
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field>
+          <FieldLabel htmlFor="stock.dimension">Counted By</FieldLabel>
+          <DimensionMenu
+            id="stock.dimension"
+            onChange={(dimension) =>
+              onChange(switchDimension(product, value, attributes, dimension))
             }
+            value={value.dimension}
+          />
+        </Field>
+        {(["quantity", "lowStockAt"] as const).map((key) => (
+          <Field key={`${value.dimension}:${key}`}>
+            <FieldLabel htmlFor={`stock.stocks[0].${key}`}>
+              {key === "quantity" ? "In Stock" : "Low Stock At"}
+            </FieldLabel>
+            <StockInput
+              aria-invalid={invalid(pool?.[key] ?? Number.NaN)}
+              dimension={value.dimension}
+              id={`stock.stocks[0].${key}`}
+              label={key === "quantity" ? "In stock" : "Low stock at"}
+              onChange={(n) => setStock(pool?.key ?? "", { [key]: n })}
+              value={pool?.[key] ?? Number.NaN}
+            />
+          </Field>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-4">
+      {custom ? null : (
+        <Field className="sm:max-w-48">
+          <FieldLabel htmlFor="stock.dimension">Counted By</FieldLabel>
+          <DimensionMenu
+            id="stock.dimension"
+            onChange={(dimension) =>
+              onChange(switchDimension(product, value, attributes, dimension))
+            }
+            value={value.dimension}
+          />
+        </Field>
+      )}
+      {value.stocks.length ? (
+        <StockRows
+          custom={custom}
+          invalid={invalid}
+          onChange={setStock}
+          onDimension={replace}
+          onRemove={remove}
+          saved={
+            new Map(
+              stockDraftOf(product).stocks.map((stock) => [stock.key, stock]),
+            )
+          }
+          unused={
+            new Set(
+              value.stocks.flatMap(({ key }) => (used.has(key) ? [] : [key])),
+            )
+          }
+          value={value}
+        />
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          {custom
+            ? "No stock yet: add one, or link one that exists."
+            : "Pick the value of each variant below: each value gets its stock."}
+        </p>
+      )}
+      {custom ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={() =>
+              onChange({ ...value, stocks: [...value.stocks, newStock()] })
+            }
+            size="sm"
+            type="button"
+            variant="outline"
           >
-            {label(value.dimension)}
-            <ChevronDownIcon className="text-muted-foreground" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className={MENU_LABEL}>
-                Counted By
-              </DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                onValueChange={(next: string) => {
-                  const dimension = DIMENSIONS.find((d) => d === next);
-                  if (dimension && dimension !== value.dimension) {
-                    onChange(switchDimension(product, value, dimension));
-                  }
-                }}
-                value={value.dimension}
-              >
-                {DIMENSIONS.map((dimension) => (
-                  <DropdownMenuRadioItem
-                    className={MENU_ITEM}
-                    key={dimension}
-                    value={dimension}
-                  >
-                    {label(dimension)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="stock.quantity">In Stock</FieldLabel>
-        <StockInput
-          aria-invalid={invalid(value.quantity)}
-          dimension={value.dimension}
-          id="stock.quantity"
-          key={unitKey}
-          label="In stock"
-          onChange={(quantity) => onChange({ ...value, quantity })}
-          value={value.quantity}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="stock.lowStockAt">Low Stock At</FieldLabel>
-        <StockInput
-          aria-invalid={invalid(value.lowStockAt)}
-          dimension={value.dimension}
-          id="stock.lowStockAt"
-          key={unitKey}
-          label="Low stock at"
-          onChange={(lowStockAt) => onChange({ ...value, lowStockAt })}
-          value={value.lowStockAt}
-        />
-      </Field>
+            <PlusIcon data-icon="inline-start" />
+            Add Stock
+          </Button>
+          <ExistingStocks
+            onPick={(stock) =>
+              onChange({ ...value, stocks: [...value.stocks, stock] })
+            }
+            ownerId={product?.id}
+            taken={new Set(value.stocks.flatMap(({ id }) => id ?? []))}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
 
+const HEADS = {
+  VARIANT: ["In Stock", "Low Stock At"],
+  SHARED: ["Per Sale", "Available"],
+  ATTRIBUTE: ["Per Sale", "Available"],
+  CUSTOM: ["Per Sale", "Draws From"],
+} as const satisfies Record<Layout, readonly [string, string]>;
+
 export function ProductVariants({
   category,
-  onChange,
+  onChange: onDraft,
   product,
   showErrors,
   value,
@@ -731,15 +1392,14 @@ export function ProductVariants({
   showErrors: boolean;
   value: StockDraft;
 }) {
-  const shared = value.mode === "SHARED";
-  const replaced = replacesStock(product, value);
+  const { attributes } = category;
+  const onChange = (next: StockDraft) => onDraft(settle(next, attributes));
+  const replaced = replacedText(product, value);
   const byId = new Map(
     product?.variants.map((variant) => [variant.id, variant]),
   );
-  const { attributes } = category;
   const categoryChanged =
     product !== undefined && category.id !== product.categoryId;
-  const unitKey = `${value.mode}:${value.dimension}`;
   const invalid = (n: number, schema: TSchema = AMOUNT) =>
     showErrors && !Value.Check(schema, n);
   const setRow = (index: number, patch: Partial<Row>) =>
@@ -749,32 +1409,16 @@ export function ProductVariants({
         i === index ? { ...row, ...patch } : row,
       ),
     });
-  const savedRows = new Map(
-    stockDraftOf(product).variants.map((row) => [row.id, row]),
-  );
-
   const toggleRow = (index: number) => {
     const row = value.variants[index];
-    const was = row?.id ? savedRows.get(row.id) : undefined;
-    if (!(row && was)) {
-      onChange({
-        ...value,
-        variants: value.variants.filter((_, i) => i !== index),
-      });
+    if (row?.id) {
+      setRow(index, { deleted: !row.deleted });
       return;
     }
-
-    const { attributeValueIds } = row;
-    setRow(
-      index,
-      row.deleted
-        ? {
-            ...(replaced ? needs(was, value.mode) : was),
-            attributeValueIds,
-            deleted: false,
-          }
-        : { ...was, attributeValueIds, deleted: true },
-    );
+    onChange({
+      ...value,
+      variants: value.variants.filter((_, i) => i !== index),
+    });
   };
   const active = value.variants.filter((row) => !row.deleted);
   const { duplicates, relabels, repick, shape, unpicked, varyBy } =
@@ -783,28 +1427,30 @@ export function ProductVariants({
   const full =
     active.length >= shape.reduce((n, { values }) => n * values.length, 1);
   const cols =
-    "grid grid-cols-[minmax(10rem,1fr)_7rem_9rem_9rem_2rem] items-center gap-x-4 gap-y-2";
+    "grid grid-cols-[minmax(10rem,1fr)_7rem_9rem_9rem_2rem] items-start gap-x-4 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
+  const [third, fourth] = HEADS[value.layout];
 
   return (
     <FieldGroup>
-      {product && replaced ? (
+      {replaced ? (
         <p
           aria-live="polite"
           className="bg-warning/10 text-warning rounded-lg px-3 py-2 text-sm text-pretty"
         >
-          Saving replaces {savedStock(product)} with the amounts below. It is
-          refused while pending orders reserve the current stock.
+          Saving deletes {replaced}; the variants draw from the stocks below
+          instead. It is refused while pending orders reserve a deleted stock.
         </p>
       ) : null}
 
-      {shared ? (
-        <SharedStock
+      {value.layout === "VARIANT" ? null : (
+        <Stocks
+          attributes={attributes}
           invalid={invalid}
           onChange={onChange}
           product={product}
           value={value}
         />
-      ) : null}
+      )}
 
       <VariantAttributes
         attributes={attributes}
@@ -822,9 +1468,13 @@ export function ProductVariants({
           <div className={`${cols} text-muted-foreground text-xs`}>
             <span>Variant</span>
             <span>Price (€)</span>
-            <span>{shared ? "Per Sale" : "In Stock"}</span>
-            <span className={shared ? "text-right" : undefined}>
-              {shared ? "Available" : "Low Stock At"}
+            <span>{third}</span>
+            <span
+              className={
+                fourth === "Available" ? "justify-end text-right" : undefined
+              }
+            >
+              {fourth}
             </span>
             <span className="sr-only">Actions</span>
           </div>
@@ -832,22 +1482,28 @@ export function ProductVariants({
             <VariantRow
               attributes={shape}
               cols={cols}
-              dimension={value.dimension}
               index={i}
               invalid={invalid}
               key={row.id ?? row.key}
+              layout={value.layout}
               onChange={(patch) => setRow(i, patch)}
+              onStock={(key, patch) =>
+                onChange({
+                  ...value,
+                  stocks: value.stocks.map((stock) =>
+                    stock.key === key ? { ...stock, ...patch } : stock,
+                  ),
+                })
+              }
               onToggle={() => toggleRow(i)}
               pick={!row.id || (repick && !row.deleted)}
-              quantity={value.quantity}
               row={row}
               saved={row.id ? byId.get(row.id) : undefined}
-              shared={shared}
               showErrors={showErrors}
+              stocks={value.stocks}
               taken={active
                 .filter((other) => other !== row)
                 .map(({ attributeValueIds }) => attributeValueIds)}
-              unitKey={unitKey}
             />
           ))}
         </div>
@@ -861,9 +1517,9 @@ export function ProductVariants({
       />
       {showErrors && incomplete(value) ? (
         <p className="text-destructive text-sm" role="alert">
-          Fill in the highlighted fields to save: every variant needs a price
-          and its stock{shared ? " per sale (at least 1)" : ""}, in whole base
-          units (pieces, mg, ml, mm, mm²), none negative.
+          Fill in the highlighted fields to save: every variant needs a price,
+          every stock a name and an amount, and every amount per sale is at
+          least 1, in whole base units (pieces, mg, ml, mm, mm²), none negative.
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
@@ -874,13 +1530,7 @@ export function ProductVariants({
         ) : (
           <Button
             onClick={() =>
-              onChange({
-                ...value,
-                variants: [
-                  ...value.variants,
-                  { ...newRow(value.mode), key: crypto.randomUUID() },
-                ],
-              })
+              onChange({ ...value, variants: [...value.variants, newRow()] })
             }
             size="sm"
             type="button"

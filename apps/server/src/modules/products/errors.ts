@@ -67,8 +67,13 @@ export class InsufficientStock extends HTTPError.id(
   "INSUFFICIENT_STOCK",
   "Conflict",
 ) {
-  static readonly constraints = ["23514:Inventory_quantity_check"];
-  constructor(detail = "The adjustment would take the stock below 0") {
+  static readonly constraints = [
+    "23514:Inventory_onHand_check",
+    "23514:Inventory_reserved_check",
+  ];
+  constructor(
+    detail = "The adjustment would take the stock below what orders reserve",
+  ) {
     super(detail);
   }
 }
@@ -77,7 +82,7 @@ export class StockLimitExceeded extends HTTPError.id(
   "STOCK_LIMIT_EXCEEDED",
   "Conflict",
 ) {
-  static readonly constraints = ["23514:Inventory_quantity_max_check"];
+  static readonly constraints = ["23514:Inventory_onHand_max_check"];
   override readonly detail =
     "The adjustment would take the stock above 10^12 base units";
 }
@@ -92,7 +97,36 @@ export class ProductHasComments extends HTTPError.id(
 
 export class StockReserved extends HTTPError.id("STOCK_RESERVED", "Conflict") {
   override readonly detail =
-    "Pending orders reserve this stock: the stock mode can change once they are paid or cancelled";
+    "Orders not yet shipped reserve this stock: it can be deleted once they are fulfilled or cancelled";
+}
+
+export class StockOwnedByProduct extends HTTPError.id(
+  "STOCK_OWNED_BY_PRODUCT",
+  "Conflict",
+) {
+  override readonly detail =
+    "This stock belongs to a product: change it from that product";
+}
+
+export class StockNotFound extends HTTPError.id(
+  "STOCK_NOT_FOUND",
+  "Bad Request",
+) {
+  override readonly detail = "One or more linked stocks do not exist";
+}
+
+export class StockInUse extends HTTPError.id("STOCK_IN_USE", "Conflict") {
+  static readonly constraints = ["23503:VariantInventory_inventoryId_fkey"];
+  override readonly detail =
+    "Variants draw from this stock: unlink them before deleting it";
+}
+
+export class StockNameTaken extends HTTPError.id(
+  "STOCK_NAME_ALREADY_EXISTS",
+  "Conflict",
+) {
+  static readonly constraints = ["23505:Inventory_productId_name_key"];
+  override readonly detail = "A stock with this name already exists";
 }
 
 export class VariantReserved extends HTTPError.id(

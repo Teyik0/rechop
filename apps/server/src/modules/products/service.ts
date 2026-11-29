@@ -18,10 +18,13 @@ import {
   EmptyFilter,
   eq,
   getColumns,
+  gt,
   inArray,
-  notExists,
+  lte,
+  or,
   sql,
 } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
@@ -34,8 +37,10 @@ import {
   inventoryTable,
   orderItemTable,
   orderTable,
+  productListingTable,
   productTable,
   productVariantTable,
+  variantInventoryTable,
 } from "../../../drizzle/schema";
 import { categoryService } from "../categories/service";
 import type { ExpectedVersion, uuidGuard } from "../shared";
@@ -49,7 +54,10 @@ import {
   ProductNotFound,
   ProductReserved,
   ProductVersionConflict,
+  StockInUse,
   StockLimitExceeded,
+  StockNameTaken,
+  StockNotFound,
   StockReserved,
   VariantAttributeValueNotFound,
   VariantReserved,
@@ -59,54 +67,8 @@ import type * as ProductModel from "./model";
 import { validateChange } from "./validators/change";
 import { hasProductChanges } from "./validators/has-changes";
 import { validateImages } from "./validators/images";
-import { validateStock } from "./validators/stock";
+import { validateStock, validateStockIds } from "./validators/stock";
 import { validateVariantIds } from "./validators/variants";
-
-/*
-Examples ->
-
-Product: "Organic Paprika Powder"
-├─ id: "prod_002"
-├─ slug: "organic-paprika-powder"
-├─ description: "Sweet Hungarian paprika. Adds vibrant color and mild flavor."
-├─ categoryId: "cat_spices_001" → Category: "Spices"
-├─ status: "PUBLISHED"
-├─ stockMode: "SHARED" → one inventory: { dimension: "MASS", quantity: 5000000 } (5 kg in mg)
-├─ images: [
-│   { url: "paprika.jpg", position: 0 }
-│  ]
-└─ variants: [
-    Variant 1:
-    ├─ id: "variant_002a"
-    ├─ price: €3.99
-    ├─ sku: "PAP-50G-001"
-    ├─ stockUsage: 50000 (50 g)
-    ├─ currency: "EUR"
-    └─ attributeValues: [
-        { id: "val_50g", value: "50g" } → Attribute: "Weight"
-       ]
-
-    Variant 2:
-    ├─ id: "variant_002b"
-    ├─ price: €6.99
-    ├─ sku: "PAP-100G-001"
-    ├─ stockUsage: 100000 (100 g)
-    ├─ currency: "EUR"
-    └─ attributeValues: [
-        { id: "val_100g", value: "100g" } → Attribute: "Weight"
-       ]
-
-    Variant 3:
-    ├─ id: "variant_002c"
-    ├─ price: €14.99
-    ├─ sku: "PAP-250G-001"
-    ├─ stockUsage: 250000 (250 g)
-    ├─ currency: "EUR"
-    └─ attributeValues: [
-        { id: "val_250g", value: "250g" } → Attribute: "Weight"
-       ]
-   ]
-*/
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -119,78 +81,190 @@ const productPurge = (ids: string[], pagesMayMove: boolean) => {
 };
 type ProductKey = { id: string } | { slug: string };
 
-const withInventory = eq(inventoryTable.id, productVariantTable.inventoryId);
+export const available = sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
 
-/**
- * Recomputes what listings read from products: stockState, totalStock, priceMin and priceMax.
- * Call it in the transaction that changed their variants or inventories, after locking the
- * inventories it changed: these columns are never repaired afterwards.
- * - out: no variant can be sold
- * - low: a variant is sold out, or an inventory is at or under its lowStockAt
- * - the total counts each inventory once
- * - the price range covers the variants that can be sold, null when none can
- * A product without variant keeps its defaults: out, 0, null.
- *
- * Two checkouts of different variants lock different inventories, yet both refresh the
- * product. The product rows are locked first, in a statement of their own: the next
- * statement then reads the variants and inventories as the other transaction committed them.
- * Lock order, everywhere: inventories, then products, each by id.
- */
+const LISTED = [
+  "stockState",
+  "stockDimension",
+  "totalStock",
+  "stockCount",
+  "variantCount",
+  "priceMin",
+  "priceMax",
+] as const;
+const excluded = (key: (typeof LISTED)[number]) =>
+  sql.raw(`excluded."${productListingTable[key].name}"`);
+
 export async function refreshListing(
-  tx: Pick<Tx, "select" | "update">,
+  tx: Pick<Tx, "select" | "selectDistinct" | "insert">,
   productIds?: string[],
 ) {
+  if (productIds?.length === 0) {
+    return;
+  }
+  const among = (column: SQLWrapper) =>
+    productIds ? inArray(column, productIds) : undefined;
   await tx
     .select({ id: productTable.id })
     .from(productTable)
-    .where(productIds && inArray(productTable.id, productIds))
+    .where(among(productTable.id))
     .orderBy(asc(productTable.id))
     .for("no key update");
-  const { quantity, lowStockAt } = inventoryTable;
-  const { price, stockUsage, productId } = productVariantTable;
-  const sellable = sql`${quantity} >= ${stockUsage}`;
-  const listings = tx
+  const { usage } = variantInventoryTable;
+  const { lowStockAt, dimension } = inventoryTable;
+  const variants = tx
     .select({
-      productId,
-      state: sql`case when not bool_or(${sellable}) then 'out'
-        when bool_or(${quantity} < ${stockUsage} or ${quantity} <= ${lowStockAt}) then 'low'
-        else 'in' end`.as("state"),
-      priceMin: sql`min(${price}) filter (where ${sellable})`.as("priceMin"),
-      priceMax: sql`max(${price}) filter (where ${sellable})`.as("priceMax"),
+      productId: productVariantTable.productId,
+      price: productVariantTable.price,
+      sellable:
+        sql<boolean>`coalesce(bool_and(${available} >= ${usage}), true)`.as(
+          "sellable",
+        ),
+      low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId}), false)`.as(
+        "low",
+      ),
     })
     .from(productVariantTable)
-    .innerJoin(inventoryTable, withInventory)
-    .where(productIds && inArray(productId, productIds))
-    .groupBy(productId)
-    .as("listings");
-  await tx
-    .update(productTable)
-    .set({
-      stockState: sql`${listings.state}::"StockState"`,
-      totalStock: sql`(select coalesce(sum(${quantity}), 0) from ${inventoryTable} where ${inventoryTable.productId} = ${productTable.id})`,
-      priceMin: sql`${listings.priceMin}`,
-      priceMax: sql`${listings.priceMax}`,
-      updatedAt: sql`${productTable.updatedAt}`,
+    .leftJoin(
+      variantInventoryTable,
+      eq(variantInventoryTable.variantId, productVariantTable.id),
+    )
+    .leftJoin(
+      inventoryTable,
+      eq(inventoryTable.id, variantInventoryTable.inventoryId),
+    )
+    .where(among(productVariantTable.productId))
+    .groupBy(productVariantTable.id)
+    .as("variants");
+  const sales = tx
+    .select({
+      productId: variants.productId,
+      stockState:
+        sql<ProductModel.stockState>`(case when not bool_or(${variants.sellable}) then 'out'
+        when bool_or(not ${variants.sellable} or ${variants.low}) then 'low'
+        else 'in' end)::"StockState"`.as("salesStockState"),
+      priceMin: sql<number>`min(${variants.price})`.as("salesPriceMin"),
+      priceMax: sql<number>`max(${variants.price})`.as("salesPriceMax"),
+      variantCount: sql<number>`count(*)::int`.as("salesVariantCount"),
     })
-    .from(listings)
-    .where(eq(listings.productId, productTable.id));
+    .from(variants)
+    .groupBy(variants.productId)
+    .as("sales");
+  const drawn = tx
+    .selectDistinct({
+      productId: variantInventoryTable.productId,
+      inventoryId: variantInventoryTable.inventoryId,
+    })
+    .from(variantInventoryTable)
+    .where(among(variantInventoryTable.productId))
+    .as("drawn");
+  const own = sql`filter (where ${inventoryTable.productId} = ${drawn.productId})`;
+  const single = sql`count(distinct ${dimension}) ${own} = 1`;
+  const stocks = tx
+    .select({
+      productId: drawn.productId,
+      stockCount: sql<number>`count(*)::int`.as("stocksCount"),
+      stockDimension:
+        sql<ProductModel.stockDimension | null>`case when ${single} then min(${dimension}) ${own} end`.as(
+          "stocksDimension",
+        ),
+      totalStock:
+        sql`case when ${single} then (sum(${available}) ${own})::bigint end`.as(
+          "stocksTotal",
+        ),
+    })
+    .from(drawn)
+    .innerJoin(inventoryTable, eq(inventoryTable.id, drawn.inventoryId))
+    .groupBy(drawn.productId)
+    .as("stocks");
+  await tx
+    .insert(productListingTable)
+    .select(
+      tx
+        .select({
+          productId: productTable.id,
+          stockState: sql`coalesce(${sales.stockState}, 'out')`.as(
+            "stockState",
+          ),
+          stockDimension: sql`${stocks.stockDimension}`.as("stockDimension"),
+          totalStock: sql`${stocks.totalStock}`.as("totalStock"),
+          stockCount: sql`coalesce(${stocks.stockCount}, 0)`.as("stockCount"),
+          variantCount: sql`coalesce(${sales.variantCount}, 0)`.as(
+            "variantCount",
+          ),
+          priceMin: sql`${sales.priceMin}`.as("priceMin"),
+          priceMax: sql`${sales.priceMax}`.as("priceMax"),
+        })
+        .from(productTable)
+        .leftJoin(sales, eq(sales.productId, productTable.id))
+        .leftJoin(stocks, eq(stocks.productId, productTable.id))
+        .where(among(productTable.id)),
+    )
+    .onConflictDoUpdate({
+      target: productListingTable.productId,
+      set: Object.fromEntries(LISTED.map((key) => [key, excluded(key)])),
+      setWhere: sql`(${sql.join(
+        LISTED.map((key) => productListingTable[key]),
+        sql`, `,
+      )}) is distinct from (${sql.join(LISTED.map(excluded), sql`, `)})`,
+    });
 }
 
-const variantStats = () => {
-  const { productId } = productVariantTable;
-  return db
-    .select({
-      stockDimension:
-        sql<ProductModel.stockDimension>`coalesce(min(${inventoryTable.dimension}), 'COUNT')`.as(
-          "stockDimension",
-        ),
-      variantCount: sql<number>`count(*)::int`.as("variantCount"),
-    })
-    .from(productVariantTable)
-    .innerJoin(inventoryTable, withInventory)
-    .where(eq(productId, productTable.id))
-    .as("stats");
+export async function refreshUsage(
+  tx: Pick<Tx, "update">,
+  inventoryIds?: string[],
+) {
+  if (inventoryIds?.length === 0) {
+    return;
+  }
+  const { inventoryId, usage } = variantInventoryTable;
+  const drawn = (aggregate: "min" | "max") =>
+    sql`(select ${sql.raw(aggregate)}(${usage}) from ${variantInventoryTable} where ${inventoryId} = ${inventoryTable.id})`;
+  await tx
+    .update(inventoryTable)
+    .set({ leastUsage: drawn("min"), mostUsage: drawn("max") })
+    .where(inventoryIds && inArray(inventoryTable.id, inventoryIds));
+}
+
+const drawnBy = async (tx: Pick<Tx, "select">, productId: string) =>
+  (
+    await tx
+      .select({ id: variantInventoryTable.inventoryId })
+      .from(variantInventoryTable)
+      .where(eq(variantInventoryTable.productId, productId))
+  ).map(({ id }) => id);
+
+export interface StockMove {
+  after: number;
+  before: number;
+  id: string;
+}
+
+export const crossedConsumers = async (
+  tx: Pick<Tx, "selectDistinct">,
+  moves: StockMove[],
+) => {
+  const { inventoryId, usage, productId } = variantInventoryTable;
+  const crossing = moves
+    .filter(({ before, after }) => before !== after)
+    .map(({ id, before, after }) =>
+      and(
+        eq(inventoryId, id),
+        gt(usage, Math.min(before, after)),
+        lte(usage, Math.max(before, after)),
+      ),
+    );
+  if (!crossing.length) {
+    return [];
+  }
+  const consumers = await tx
+    .selectDistinct({ productId })
+    .from(variantInventoryTable)
+    .where(or(...crossing));
+  return consumers.map((consumer) => consumer.productId);
 };
+
+const listedProduct = eq(productListingTable.productId, productTable.id);
 
 const listingFilters = ({
   name,
@@ -212,7 +286,7 @@ const listingFilters = ({
             .where(inArray(categoryTable.name, categories)),
         )
       : undefined,
-    stock && eq(productTable.stockState, stock),
+    stock && eq(productListingTable.stockState, stock),
   );
 
 async function find(
@@ -247,16 +321,25 @@ async function find(
           sku: true,
           price: true,
           currency: true,
-          stockUsage: true,
         },
         orderBy: { id: "asc" },
         with: {
-          inventory: {
-            columns: {
-              id: true,
-              dimension: true,
-              quantity: true,
-              lowStockAt: true,
+          stock: {
+            columns: { inventoryId: true, usage: true },
+            orderBy: { inventoryId: "asc" },
+            with: {
+              inventory: {
+                columns: {
+                  id: true,
+                  productId: true,
+                  name: true,
+                  dimension: true,
+                  onHand: true,
+                  reserved: true,
+                  lowStockAt: true,
+                },
+                with: { product: { columns: { name: true } } },
+              },
             },
           },
           attributeValues: {
@@ -269,49 +352,85 @@ async function find(
         columns: { collectionId: true },
         orderBy: { collectionId: "asc" },
       },
+      listing: { columns: { productId: false } },
     },
   });
   if (!product) {
     return;
   }
-  const { collections, ...columns } = product;
+  const { collections, listing, ...columns } = product;
+  const inventories = new Map(
+    product.variants.flatMap(({ stock }) =>
+      stock.map(
+        ({ inventory: { product: owner, onHand, reserved, ...inventory } }) =>
+          [
+            inventory.id,
+            {
+              ...inventory,
+              quantity: onHand - reserved,
+              reserved,
+              productName: owner?.name ?? null,
+            },
+          ] as const,
+      ),
+    ),
+  );
   return {
     ...columns,
+    ...listing,
     collectionIds: collections.map((c) => c.collectionId),
-    variants: product.variants.map((variant) => {
-      const { quantity, lowStockAt } = variant.inventory;
-      const available = Math.floor(quantity / variant.stockUsage);
+    inventories: [...inventories.values()].toSorted((a, b) =>
+      a.id.localeCompare(b.id),
+    ),
+    variants: product.variants.map(({ stock, ...variant }) => {
+      const drawn = stock.map(({ usage, inventory }) => ({
+        usage,
+        productId: inventory.productId,
+        quantity: inventory.onHand - inventory.reserved,
+        lowStockAt: inventory.lowStockAt,
+      }));
+      const units = drawn.length
+        ? Math.min(
+            ...drawn.map(({ usage, quantity }) => Math.floor(quantity / usage)),
+          )
+        : null;
       return {
         ...variant,
-        available,
-        stockState: stockState(available, quantity, lowStockAt),
+        stock: stock.length
+          ? stock.map(({ inventoryId, usage }) => ({ inventoryId, usage }))
+          : null,
+        available: units,
+        stockState: variantState(
+          units,
+          drawn.some(
+            ({ productId, quantity, lowStockAt }) =>
+              productId === product.id && quantity <= lowStockAt,
+          ),
+        ),
       };
     }),
   };
 }
 
-const stockState = (
-  available: number,
-  quantity: number,
-  lowStockAt: number,
+const variantState = (
+  units: number | null,
+  low: boolean,
 ): ProductModel.stockState => {
-  if (!available) {
+  if (units === 0) {
     return "out";
   }
-  return quantity <= lowStockAt ? "low" : "in";
+  return low ? "low" : "in";
 };
 
 function validateOperations(
   current: ProductModel.productResult,
   {
     iOps,
+    stockOps,
     vOps,
-    ...stock
   }: {
-    inventory?: ProductModel.sharedInventory;
     iOps?: ProductModel.imageOperations;
-    mode: ProductModel.stockMode;
-    modeChanged: boolean;
+    stockOps?: ProductModel.inventoryOperations;
     vOps?: ProductModel.variantOperations;
   },
 ) {
@@ -319,11 +438,7 @@ function validateOperations(
     (iOps &&
       validateImages({ imagesOps: iOps, currentImages: current.images })) ??
     (vOps && validateVariantIds(current.variants, vOps)) ??
-    validateStock({
-      ...stock,
-      vOps,
-      currentIds: current.variants.map((variant) => variant.id),
-    })
+    (stockOps && validateStockIds(current, stockOps))
   );
 }
 
@@ -366,89 +481,226 @@ async function unlinkAttributeValues(tx: Tx, variantIds: string[]) {
     .where(inArray(attributeValueToProductVariantTable.b, variantIds));
 }
 
+type StockRefs = Map<string, string>;
+
+async function linkStock(
+  tx: Tx,
+  productId: string,
+  variants: { id: string; stock?: ProductModel.stockLink[] | null }[],
+  refs: StockRefs,
+) {
+  const links = variants.flatMap(({ id, stock }) =>
+    (stock ?? []).map((link) => ({
+      variantId: id,
+      productId,
+      inventoryId:
+        "ref" in link ? (refs.get(link.ref) as string) : link.inventoryId,
+      usage: link.usage,
+    })),
+  );
+  if (links.length) {
+    await tx.insert(variantInventoryTable).values(links);
+  }
+}
+
 async function insertVariants(
   tx: Tx,
   productId: string,
   variants: NonNullable<ProductModel.variantOperations["create"]>,
-  sharedInventoryId?: string,
+  refs: StockRefs,
 ) {
   const rows = variants.map((variant) => ({
     ...variant,
     id: Bun.randomUUIDv7(),
     productId,
-    inventoryId: sharedInventoryId ?? Bun.randomUUIDv7(),
   }));
   if (!rows.length) {
     return;
   }
-  const inventories = rows.flatMap(({ inventory, inventoryId }) =>
-    inventory ? [{ ...inventory, id: inventoryId, productId }] : [],
-  );
-  if (inventories.length) {
-    await tx.insert(inventoryTable).values(inventories);
-  }
   await tx
     .insert(productVariantTable)
-    .values(rows.map(({ attributeValueIds, inventory, ...row }) => row));
+    .values(rows.map(({ attributeValueIds, stock, ...row }) => row));
   await linkAttributeValues(tx, rows);
+  await linkStock(tx, productId, rows, refs);
 }
 
-async function adjustInventory(
+async function insertInventories(
   tx: Tx,
-  inventoryId: string,
-  { adjust, lowStockAt }: { adjust?: number; lowStockAt?: number },
+  productId: string,
+  inventories: NonNullable<ProductModel.inventoryOperations["create"]>,
+): Promise<StockRefs> {
+  const rows = inventories.map(({ ref, quantity, ...inventory }) => ({
+    ...inventory,
+    onHand: quantity,
+    ref,
+    id: Bun.randomUUIDv7(),
+    productId,
+  }));
+  if (rows.length) {
+    await tx.insert(inventoryTable).values(rows.map(({ ref, ...row }) => row));
+  }
+  return new Map(rows.map(({ ref, id }) => [ref, id]));
+}
+
+async function writeInventories(
+  tx: Tx,
+  productId: string,
+  {
+    create = [],
+    update = [],
+    delete: deleted = [],
+    release = [],
+  }: ProductModel.inventoryOperations,
 ) {
-  await tx
+  if (deleted.length) {
+    await tx.delete(inventoryTable).where(inArray(inventoryTable.id, deleted));
+  }
+  const moves: StockMove[] = [];
+  for (const stock of update) {
+    // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
+    moves.push(await updateStock(tx, stock));
+  }
+  if (release.length) {
+    await tx
+      .update(inventoryTable)
+      .set({ productId: null, updatedAt: sql`CURRENT_TIMESTAMP` })
+      .where(inArray(inventoryTable.id, release));
+  }
+  return { moves, refs: await insertInventories(tx, productId, create) };
+}
+
+export async function updateStock(
+  tx: Pick<Tx, "update">,
+  {
+    id,
+    name,
+    adjust = 0,
+    lowStockAt,
+  }: NonNullable<ProductModel.inventoryOperations["update"]>[number],
+): Promise<StockMove> {
+  const [moved] = await tx
     .update(inventoryTable)
     .set({
-      ...(adjust && { quantity: sql`${inventoryTable.quantity} + ${adjust}` }),
+      onHand: sql`${inventoryTable.onHand} + ${adjust}`,
+      name,
       lowStockAt,
       updatedAt: sql`CURRENT_TIMESTAMP`,
     })
-    .where(eq(inventoryTable.id, inventoryId));
+    .where(eq(inventoryTable.id, id))
+    .returning({ after: available.mapWith(Number) });
+  const after = moved?.after ?? 0;
+  return { id, before: after - adjust, after };
 }
 
-async function lockStock(
-  tx: Tx,
-  { variants }: { variants: { inventory: { id: string } }[] },
-) {
-  const inventoryIds = variants.map(({ inventory }) => inventory.id);
-  await tx
+const linkedIds = (variants: { stock?: ProductModel.stockLink[] | null }[]) =>
+  variants.flatMap(({ stock }) =>
+    (stock ?? []).flatMap((link) =>
+      "inventoryId" in link ? [link.inventoryId] : [],
+    ),
+  );
+
+const heldStock = (
+  current: ProductModel.productResult,
+  vOps: ProductModel.variantOperations = {},
+  stockOps: ProductModel.inventoryOperations = {},
+) => {
+  const restocked = new Set([
+    ...(vOps.delete ?? []),
+    ...(vOps.update ?? [])
+      .filter(({ stock }) => stock !== undefined)
+      .map((variant) => variant.id),
+  ]);
+  return [
+    ...current.variants
+      .filter((variant) => restocked.has(variant.id))
+      .flatMap(({ stock }) => (stock ?? []).map((link) => link.inventoryId)),
+    ...(stockOps.update ?? []).map((stock) => stock.id),
+    ...(stockOps.delete ?? []),
+    ...(stockOps.release ?? []),
+  ];
+};
+
+async function lockStock(tx: Tx, inventoryIds: string[]) {
+  const locked = await tx
     .select({ id: inventoryTable.id })
     .from(inventoryTable)
     .where(inArray(inventoryTable.id, inventoryIds))
     .orderBy(asc(inventoryTable.id))
     .for("update");
-  const reserved = await tx
-    .selectDistinct({ variantId: orderItemTable.variantId })
-    .from(orderItemTable)
-    .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
-    .where(
-      and(
-        inArray(orderItemTable.inventoryId, inventoryIds),
-        eq(orderTable.status, "PENDING"),
-      ),
-    );
-  return new Set(reserved.map(({ variantId }) => variantId));
+  return new Set(locked.map(({ id }) => id));
 }
 
-const replacesStock = (
-  currentMode: ProductModel.stockMode,
-  mode: ProductModel.stockMode,
-  inventory?: ProductModel.sharedInventory,
-) =>
-  mode !== currentMode ||
-  (mode === "SHARED" && inventory !== undefined && "quantity" in inventory);
+async function lockProductStock(tx: Tx, productIds: string[]) {
+  return await tx
+    .select({ id: inventoryTable.id, productId: inventoryTable.productId })
+    .from(inventoryTable)
+    .where(
+      or(
+        inArray(inventoryTable.productId, productIds),
+        inArray(
+          inventoryTable.id,
+          tx
+            .select({ id: variantInventoryTable.inventoryId })
+            .from(variantInventoryTable)
+            .where(inArray(variantInventoryTable.productId, productIds)),
+        ),
+      ),
+    )
+    .orderBy(asc(inventoryTable.id))
+    .for("update");
+}
+
+async function pendingVariants(tx: Tx, variantIds: string[]) {
+  const pending = variantIds.length
+    ? await tx
+        .selectDistinct({ variantId: orderItemTable.variantId })
+        .from(orderItemTable)
+        .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
+        .where(
+          and(
+            inArray(orderItemTable.variantId, variantIds),
+            eq(orderTable.status, "PENDING"),
+          ),
+        )
+    : [];
+  return new Set(pending.map(({ variantId }) => variantId));
+}
+
+export async function stockReserved(
+  tx: Pick<Tx, "select">,
+  inventoryIds: string[],
+) {
+  const [reserved] = inventoryIds.length
+    ? await tx
+        .select({ id: inventoryTable.id })
+        .from(inventoryTable)
+        .where(
+          and(
+            inArray(inventoryTable.id, inventoryIds),
+            gt(inventoryTable.reserved, 0),
+          ),
+        )
+        .limit(1)
+    : [];
+  return reserved && new StockReserved();
+}
+
+async function lockVariants(tx: Tx, variantIds: string[]) {
+  if (variantIds.length) {
+    await tx
+      .select({ id: productVariantTable.id })
+      .from(productVariantTable)
+      .where(inArray(productVariantTable.id, variantIds))
+      .orderBy(asc(productVariantTable.id))
+      .for("update");
+  }
+}
 
 function reservedConflict(
   reserved: Set<string | null>,
-  modeChanged: boolean,
   deleted: string[] = [],
   relabeled: string[] = [],
 ) {
-  if (modeChanged && reserved.size) {
-    return new StockReserved();
-  }
   const variantId = deleted.find((id) => reserved.has(id));
   if (variantId) {
     return new VariantReserved(
@@ -469,64 +721,96 @@ function relabeledConflict(reserved: Set<string | null>, relabeled: string[]) {
 
 async function updateVariants(
   tx: Tx,
-  {
-    current,
-    mode,
-    modeChanged,
-    inventory,
-    updates,
-  }: {
-    current: ProductModel.productResult;
-    inventory?: ProductModel.sharedInventory;
-    mode: ProductModel.stockMode;
-    modeChanged: boolean;
-    updates: NonNullable<ProductModel.variantOperations["update"]>;
-  },
+  updates: NonNullable<ProductModel.variantOperations["update"]>,
 ) {
-  const currentShared = current.variants[0]?.inventory.id;
-  const sharedInventoryId =
-    mode === "SHARED" && modeChanged ? Bun.randomUUIDv7() : undefined;
-  if (inventory && "quantity" in inventory && sharedInventoryId) {
-    await tx
-      .insert(inventoryTable)
-      .values({ ...inventory, id: sharedInventoryId, productId: current.id });
-  } else if (inventory && currentShared) {
-    await adjustInventory(tx, currentShared, inventory);
-  }
-  const inventoryOf = new Map(
-    current.variants.map((variant) => [variant.id, variant.inventory.id]),
-  );
-  for (const {
-    id,
-    price,
-    sku,
-    currency,
-    stockUsage,
-    inventory: own,
-  } of updates) {
-    const ownInventoryId =
-      own && "quantity" in own ? Bun.randomUUIDv7() : undefined;
-    if (own && ownInventoryId) {
-      // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
-      await tx
-        .insert(inventoryTable)
-        .values({ ...own, id: ownInventoryId, productId: current.id });
-    } else if (own) {
-      await adjustInventory(tx, inventoryOf.get(id) as string, own);
-    }
+  for (const { id, price, sku, currency } of updates) {
+    // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await tx
       .update(productVariantTable)
-      .set({
-        price,
-        sku,
-        currency,
-        stockUsage: ownInventoryId ? 1 : stockUsage,
-        inventoryId: ownInventoryId ?? sharedInventoryId,
-        updatedAt: sql`CURRENT_TIMESTAMP`,
-      })
+      .set({ price, sku, currency, updatedAt: sql`CURRENT_TIMESTAMP` })
       .where(eq(productVariantTable.id, id));
   }
-  return mode === "SHARED" ? (sharedInventoryId ?? currentShared) : undefined;
+  const restocked = updates.filter(({ stock }) => stock !== undefined);
+  if (restocked.length) {
+    await tx.delete(variantInventoryTable).where(
+      inArray(
+        variantInventoryTable.variantId,
+        restocked.map(({ id }) => id),
+      ),
+    );
+  }
+  return restocked;
+}
+
+async function stockConflict(
+  tx: Tx,
+  {
+    held = [],
+    linked,
+    deletedVariants = [],
+    relabeled = [],
+    deletedStocks = [],
+  }: {
+    deletedStocks?: string[];
+    deletedVariants?: string[];
+    held?: string[];
+    linked: string[];
+    relabeled?: string[];
+  },
+) {
+  const locked = await lockStock(tx, [...held, ...linked]);
+  if (linked.some((inventoryId) => !locked.has(inventoryId))) {
+    return new StockNotFound();
+  }
+  await lockVariants(tx, [...deletedVariants, ...relabeled]);
+  const reserved = reservedConflict(
+    await pendingVariants(tx, [...deletedVariants, ...relabeled]),
+    deletedVariants,
+    relabeled,
+  );
+  if (reserved) {
+    return reserved;
+  }
+  return await stockReserved(tx, deletedStocks);
+}
+
+async function writeStock(
+  tx: Tx,
+  productId: string,
+  {
+    vOps = {},
+    stockOps = {},
+    unlinked,
+    relinked,
+    touched,
+  }: {
+    relinked: { id: string; attributeValueIds?: string[] }[];
+    stockOps?: ProductModel.inventoryOperations;
+    touched: string[];
+    unlinked: { id: string }[];
+    vOps?: ProductModel.variantOperations;
+  },
+) {
+  if (vOps.delete?.length) {
+    await tx
+      .delete(productVariantTable)
+      .where(inArray(productVariantTable.id, vOps.delete));
+  }
+  const restocked = await updateVariants(tx, vOps.update ?? []);
+  const { moves, refs } = await writeInventories(tx, productId, stockOps);
+  if (unlinked.length) {
+    await unlinkAttributeValues(
+      tx,
+      unlinked.map((variant) => variant.id),
+    );
+  }
+  await linkAttributeValues(tx, relinked);
+  await linkStock(tx, productId, restocked, refs);
+  await insertVariants(tx, productId, vOps.create ?? [], refs);
+  await refreshUsage(tx, [...touched, ...refs.values()]);
+  const crossed = await crossedConsumers(tx, moves);
+  await refreshListing(tx, [...new Set([productId, ...crossed])]);
+  return crossed;
 }
 
 async function updateImages(
@@ -601,51 +885,24 @@ async function setCollections(
   );
 }
 
-async function deleteUnusedInventories(tx: Tx, productId: string) {
-  await tx
-    .delete(inventoryTable)
-    .where(
-      and(
-        eq(inventoryTable.productId, productId),
-        notExists(
-          tx
-            .select({ id: productVariantTable.id })
-            .from(productVariantTable)
-            .where(eq(productVariantTable.inventoryId, inventoryTable.id)),
-        ),
-      ),
-    );
-}
-
 export const productService = {
   async get(query: ProductModel.getQuery) {
-    const { skip, take, collection, sortBy, sortDir } = query;
-    const stats = variantStats();
-    const thumbnail = db
-      .select({ urlThumb: imageTable.urlThumb })
-      .from(imageTable)
-      .where(
-        and(
-          eq(imageTable.productId, productTable.id),
-          eq(imageTable.position, 0),
-        ),
-      )
-      .limit(1);
-
-    const listing = db
-      .select({
-        ...getColumns(productTable),
-        img: sql<string | null>`(${thumbnail})`,
-        stockDimension: stats.stockDimension,
-        variantCount: stats.variantCount,
-      })
+    const { skip, take, collection, sortBy, sortDir, stock } = query;
+    const page = db
+      .select({ id: productTable.id })
       .from(productTable)
-      .crossJoinLateral(stats)
       .where(listingFilters(query))
       .$dynamic();
-
+    if (
+      stock ||
+      sortBy === "priceMin" ||
+      sortBy === "priceMax" ||
+      sortBy === "stock"
+    ) {
+      page.innerJoin(productListingTable, listedProduct);
+    }
     if (collection) {
-      listing
+      page
         .innerJoin(
           collectionProductTable,
           eq(collectionProductTable.productId, productTable.id),
@@ -658,30 +915,51 @@ export const productService = {
           ),
         );
     }
-
-    const sortColumns = {
-      name: productTable.name,
-      createdAt: productTable.createdAt,
-      updatedAt: productTable.updatedAt,
-      priceMin: productTable.priceMin,
-      priceMax: productTable.priceMax,
-      stock: productTable.stockState,
-      position: collectionProductTable.position,
+    const { stockState, stockDimension, totalStock, priceMin, priceMax } =
+      productListingTable;
+    const sortKeys = {
+      name: [productTable.name],
+      createdAt: [productTable.createdAt, productTable.id],
+      updatedAt: [productTable.updatedAt, productTable.id],
+      priceMin: [priceMin, productTable.id],
+      priceMax: [priceMax, productTable.id],
+      stock: [stockState, stockDimension, totalStock, productTable.id],
+      position: [collectionProductTable.position],
     };
-    // A collection is listed in its curated order unless a sort is requested.
-    const sort = sortBy ?? (collection ? "position" : "name");
     const direction = sortDir === "desc" ? desc : asc;
-    const order = direction(sortColumns[sort]);
-    return await listing
-      .orderBy(
-        sort === "priceMin" || sort === "priceMax"
-          ? sql`${order} nulls last`
-          : order,
-        ...(sort === "stock" ? [direction(productTable.totalStock)] : []),
-        productTable.id,
+    const ids = (
+      await page
+        .orderBy(
+          ...sortKeys[sortBy ?? (collection ? "position" : "name")].map(
+            direction,
+          ),
+        )
+        .limit(take ?? 25)
+        .offset(skip ?? 0)
+    ).map(({ id }) => id);
+
+    const thumbnail = db
+      .select({ urlThumb: imageTable.urlThumb })
+      .from(imageTable)
+      .where(
+        and(
+          eq(imageTable.productId, productTable.id),
+          eq(imageTable.position, 0),
+        ),
       )
-      .limit(take ?? 25)
-      .offset(skip ?? 0);
+      .limit(1);
+    const { productId: _, ...listed } = getColumns(productListingTable);
+    const rows = await db
+      .select({
+        ...getColumns(productTable),
+        ...listed,
+        img: sql<string | null>`(${thumbnail})`,
+      })
+      .from(productTable)
+      .innerJoin(productListingTable, listedProduct)
+      .where(inArray(productTable.id, ids));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
   },
 
   /** Newest first; only the author's display name leaves the server. */
@@ -728,14 +1006,28 @@ export const productService = {
   },
 
   async facets(query: ProductModel.facetsQuery) {
-    const state = productTable.stockState;
-    const [byStatus, [byStock], byCategory] = await Promise.all([
-      db
-        .select({
-          status: productTable.status,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(productTable)
+    const state = productListingTable.stockState;
+    const byStatus = db
+      .select({
+        status: productTable.status,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(productTable)
+      .$dynamic();
+    const byCategory = db
+      .select({
+        name: categoryTable.name,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(productTable)
+      .innerJoin(categoryTable, eq(productTable.categoryId, categoryTable.id))
+      .$dynamic();
+    if (query.stock) {
+      byStatus.innerJoin(productListingTable, listedProduct);
+      byCategory.innerJoin(productListingTable, listedProduct);
+    }
+    const [statuses, [byStock], categories] = await Promise.all([
+      byStatus
         .where(listingFilters({ ...query, status: undefined }))
         .groupBy(productTable.status),
       db
@@ -744,14 +1036,9 @@ export const productService = {
           out: sql<number>`(count(*) filter (where ${state} = 'out'))::int`,
         })
         .from(productTable)
+        .innerJoin(productListingTable, listedProduct)
         .where(listingFilters({ ...query, stock: undefined })),
-      db
-        .select({
-          name: categoryTable.name,
-          count: sql<number>`count(*)::int`,
-        })
-        .from(productTable)
-        .innerJoin(categoryTable, eq(productTable.categoryId, categoryTable.id))
+      byCategory
         .where(listingFilters({ ...query, categories: undefined }))
         .groupBy(categoryTable.name),
     ]);
@@ -761,14 +1048,14 @@ export const productService = {
       DRAFT: 0,
       ARCHIVED: 0,
     };
-    for (const row of byStatus) {
+    for (const row of statuses) {
       counts[row.status] = row.count;
       counts.ALL += row.count;
     }
     return {
       status: counts,
       stock: byStock ?? { low: 0, out: 0 },
-      category: Object.fromEntries(byCategory.map((c) => [c.name, c.count])),
+      category: Object.fromEntries(categories.map((c) => [c.name, c.count])),
     };
   },
 
@@ -780,7 +1067,7 @@ export const productService = {
     variants,
     images,
     collectionIds,
-    ...body
+    inventories = [],
   }: ProductModel.postBody) {
     const category = await categoryService.getById({ id: categoryId });
     if (category instanceof Error) {
@@ -818,8 +1105,15 @@ export const productService = {
         ProductCategoryNotFound,
         ProductCollectionNotFound,
         VariantAttributeValueNotFound,
+        StockNameTaken,
       ],
       db.transaction(async (tx) => {
+        const conflict = await stockConflict(tx, {
+          linked: linkedIds(variants),
+        });
+        if (conflict) {
+          return conflict;
+        }
         await claimUploads(tx, uploads);
         await tx.insert(productTable).values({
           id,
@@ -828,21 +1122,11 @@ export const productService = {
           description,
           categoryId,
           status: requestedStatus,
-          stockMode: body.stockMode,
         });
-        const [shared] =
-          body.stockMode === "SHARED"
-            ? await tx
-                .insert(inventoryTable)
-                .values({
-                  ...body.inventory,
-                  id: Bun.randomUUIDv7(),
-                  productId: id,
-                })
-                .returning({ id: inventoryTable.id })
-            : [];
+        const refs = await insertInventories(tx, id, inventories);
         await insertImages(tx, id, images, uploads);
-        await insertVariants(tx, id, variants, shared?.id);
+        await insertVariants(tx, id, variants, refs);
+        await refreshUsage(tx, await drawnBy(tx, id));
         await refreshListing(tx, [id]);
         if (collectionIds) {
           await setCollections(tx, id, collectionIds);
@@ -865,8 +1149,7 @@ export const productService = {
     status: requestedStatus,
     description,
     categoryId,
-    stockMode,
-    inventory,
+    inventories: stockOps,
     images: iOps,
     variants: vOps,
     collectionIds,
@@ -879,14 +1162,10 @@ export const productService = {
     if (current.version !== expectedVersion) {
       return new ProductVersionConflict();
     }
-    const mode = stockMode ?? current.stockMode;
-    const modeChanged = replacesStock(current.stockMode, mode, inventory);
     const invalidOperations = validateOperations(current, {
       iOps,
+      stockOps,
       vOps,
-      mode,
-      modeChanged,
-      inventory,
     });
     if (invalidOperations) {
       return invalidOperations;
@@ -898,8 +1177,7 @@ export const productService = {
           description,
           requestedStatus,
           categoryId,
-          stockMode,
-          inventory,
+          stockOps,
           iOps,
           vOps,
           collectionIds,
@@ -925,8 +1203,9 @@ export const productService = {
       requestedStatus,
       vOps,
     });
-    if (invalidChange) {
-      return invalidChange;
+    const invalid = invalidChange ?? validateStock(current, stockOps, vOps);
+    if (invalid) {
+      return invalid;
     }
 
     const createdImages = iOps?.create ?? [];
@@ -948,13 +1227,19 @@ export const productService = {
       ]),
     );
 
-    const createdVariants = vOps?.create ?? [];
     const relinkedVariants = (vOps?.update ?? []).filter(
       ({ attributeValueIds }) => attributeValueIds,
     );
     const relabeled = (
       categoryChanged ? current.variants : relinkedVariants
     ).map((variant) => variant.id);
+
+    const held = heldStock(current, vOps, stockOps);
+    const linked = linkedIds([
+      ...(vOps?.create ?? []),
+      ...(vOps?.update ?? []),
+    ]);
+    let consumers: string[] = [];
 
     const outcome = await catchConstraints(
       [
@@ -965,16 +1250,19 @@ export const productService = {
         VariantAttributeValueNotFound,
         InsufficientStock,
         StockLimitExceeded,
+        StockNameTaken,
+        StockInUse,
       ],
       db.transaction(async (tx) => {
-        const reserved = reservedConflict(
-          await lockStock(tx, current),
-          modeChanged,
-          vOps?.delete,
+        const conflict = await stockConflict(tx, {
+          held,
+          linked,
+          deletedVariants: vOps?.delete,
           relabeled,
-        );
-        if (reserved) {
-          return reserved;
+          deletedStocks: stockOps?.delete,
+        });
+        if (conflict) {
+          return conflict;
         }
         const [updated] = await tx
           .update(productTable)
@@ -983,7 +1271,6 @@ export const productService = {
             description,
             categoryId,
             status: requestedStatus,
-            stockMode,
             version: expectedVersion + 1,
           })
           .where(
@@ -1024,29 +1311,13 @@ export const productService = {
         await updateImages(tx, updatedImages, replacements);
         await insertImages(tx, updated.id, createdImages, uploads);
 
-        if (vOps?.delete?.length) {
-          await tx
-            .delete(productVariantTable)
-            .where(inArray(productVariantTable.id, vOps.delete));
-        }
-        const sharedInventoryId = await updateVariants(tx, {
-          current,
-          mode,
-          modeChanged,
-          inventory,
-          updates: vOps?.update ?? [],
+        consumers = await writeStock(tx, id, {
+          vOps,
+          stockOps,
+          unlinked: categoryChanged ? current.variants : relinkedVariants,
+          relinked: relinkedVariants,
+          touched: [...held, ...linked],
         });
-        const unlinked = categoryChanged ? current.variants : relinkedVariants;
-        if (unlinked.length) {
-          await unlinkAttributeValues(
-            tx,
-            unlinked.map((variant) => variant.id),
-          );
-        }
-        await linkAttributeValues(tx, relinkedVariants);
-        await insertVariants(tx, id, createdVariants, sharedInventoryId);
-        await deleteUnusedInventories(tx, id);
-        await refreshListing(tx, [id]);
         if (collectionIds) {
           await setCollections(tx, id, collectionIds);
         }
@@ -1054,10 +1325,17 @@ export const productService = {
         return (await find({ id }, tx)) as ProductModel.productResult;
       }),
     );
-    return purgeOnSuccess(
-      outcome,
-      productPurge([id], name !== undefined || requestedStatus !== undefined),
+    const purged = productPurge(
+      [id],
+      name !== undefined || requestedStatus !== undefined,
     );
+    return purgeOnSuccess(outcome, {
+      ...purged,
+      stale: [
+        ...purged.stale,
+        ...consumers.filter((consumer) => consumer !== id).map(tag.product),
+      ],
+    });
   },
 
   async bulkPatch({
@@ -1075,12 +1353,6 @@ export const productService = {
     const outcome = await catchConstraints(
       [ProductCategoryNotFound],
       db.transaction(async (tx) => {
-        await tx
-          .select({ id: inventoryTable.id })
-          .from(inventoryTable)
-          .where(inArray(inventoryTable.productId, ids))
-          .orderBy(asc(inventoryTable.id))
-          .for("update");
         const locked = await tx
           .select({ id: productTable.id })
           .from(productTable)
@@ -1126,20 +1398,9 @@ export const productService = {
         const movedVariants = products
           .filter(movesCategory)
           .flatMap(({ variants }) => variants.map(({ id }) => id));
-        const pending = movedVariants.length
-          ? await tx
-              .selectDistinct({ variantId: orderItemTable.variantId })
-              .from(orderItemTable)
-              .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
-              .where(
-                and(
-                  inArray(orderItemTable.variantId, movedVariants),
-                  eq(orderTable.status, "PENDING"),
-                ),
-              )
-          : [];
+        await lockVariants(tx, movedVariants);
         const reserved = relabeledConflict(
-          new Set(pending.map(({ variantId }) => variantId)),
+          await pendingVariants(tx, movedVariants),
           movedVariants,
         );
         if (reserved) {
@@ -1168,14 +1429,9 @@ export const productService = {
 
   async delete({ id }: uuidGuard) {
     const outcome = await catchConstraints(
-      [ProductHasComments],
+      [ProductHasComments, StockInUse],
       db.transaction(async (tx) => {
-        await tx
-          .select({ id: inventoryTable.id })
-          .from(inventoryTable)
-          .where(eq(inventoryTable.productId, id))
-          .orderBy(asc(inventoryTable.id))
-          .for("update");
+        const stocks = await lockProductStock(tx, [id]);
         // Locked first: no image can be added before the cascade removes them.
         const [locked] = await tx
           .select({ id: productTable.id })
@@ -1199,11 +1455,22 @@ export const productService = {
         if (reserved) {
           return new ProductReserved();
         }
+        const stockPending = await stockReserved(
+          tx,
+          stocks.flatMap((stock) => (stock.productId === id ? [stock.id] : [])),
+        );
+        if (stockPending) {
+          return stockPending;
+        }
         const images = await tx
           .delete(imageTable)
           .where(eq(imageTable.productId, id))
           .returning();
         await tx.delete(productTable).where(eq(productTable.id, id));
+        await refreshUsage(
+          tx,
+          stocks.flatMap((stock) => (stock.productId === id ? [] : [stock.id])),
+        );
         await enqueueImageCheck(
           tx,
           images.flatMap((image) => [

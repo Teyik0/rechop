@@ -9,8 +9,7 @@ export function hasProductChanges({
     description?: string;
     requestedStatus?: string;
     categoryId?: string;
-    stockMode?: ProductModel.stockMode;
-    inventory?: ProductModel.sharedInventory;
+    stockOps?: ProductModel.inventoryOperations;
     iOps?: ProductModel.imageOperations;
     vOps?: ProductModel.variantOperations;
     collectionIds?: string[];
@@ -25,15 +24,9 @@ export function hasProductChanges({
       newData.requestedStatus !== currentProduct.status) ||
     (newData.categoryId !== undefined &&
       newData.categoryId !== currentProduct.categoryId) ||
-    (newData.stockMode !== undefined &&
-      newData.stockMode !== currentProduct.stockMode) ||
     (newData.collectionIds !== undefined &&
       !arraysEqual(newData.collectionIds, currentProduct.collectionIds)) ||
-    (currentProduct.variants[0] !== undefined &&
-      hasInventoryChange(
-        newData.inventory,
-        currentProduct.variants[0].inventory,
-      ));
+    hasStockChanges(newData.stockOps, currentProduct.inventories);
 
   return (
     hasProductFieldsChange ||
@@ -98,8 +91,7 @@ function hasVariantChanges({
     id: string;
     price: number;
     sku: string | null;
-    stockUsage: number;
-    inventory: { lowStockAt: number };
+    stock: { inventoryId: string; usage: number }[] | null;
     currency: string;
     attributeValues: Array<{ id: string }>;
   }>;
@@ -122,8 +114,8 @@ function hasVariantChanges({
       return (
         (op.price !== undefined && op.price !== current.price) ||
         (op.sku !== undefined && op.sku !== current.sku) ||
-        (op.stockUsage !== undefined && op.stockUsage !== current.stockUsage) ||
-        hasInventoryChange(op.inventory, current.inventory) ||
+        (op.stock !== undefined &&
+          !arraysEqual(linkKeys(op.stock), linkKeys(current.stock))) ||
         (op.currency !== undefined && op.currency !== current.currency) ||
         (op.attributeValueIds !== undefined &&
           !arraysEqual(
@@ -137,18 +129,34 @@ function hasVariantChanges({
   return false;
 }
 
-function hasInventoryChange(
-  op:
-    { adjust?: number; lowStockAt?: number } | { quantity: number } | undefined,
-  current: { lowStockAt: number },
+const linkKeys = (stock: ProductModel.stockLink[] | null) =>
+  (stock ?? []).map((link) =>
+    "ref" in link ? "new" : `${link.inventoryId}:${link.usage}`,
+  );
+
+function hasStockChanges(
+  stockOps: ProductModel.inventoryOperations | undefined,
+  current: { id: string; name: string; lowStockAt: number }[],
 ): boolean {
-  if (!op) {
-    return false;
-  }
+  const {
+    create = [],
+    update = [],
+    delete: deleted = [],
+    release = [],
+  } = stockOps ?? {};
   return (
-    "quantity" in op ||
-    Boolean(op.adjust) ||
-    (op.lowStockAt !== undefined && op.lowStockAt !== current.lowStockAt)
+    create.length > 0 ||
+    deleted.length > 0 ||
+    release.length > 0 ||
+    update.some((op) => {
+      const stock = current.find(({ id }) => id === op.id);
+      return (
+        stock !== undefined &&
+        ((op.name !== undefined && op.name !== stock.name) ||
+          Boolean(op.adjust) ||
+          (op.lowStockAt !== undefined && op.lowStockAt !== stock.lowStockAt))
+      );
+    })
   );
 }
 

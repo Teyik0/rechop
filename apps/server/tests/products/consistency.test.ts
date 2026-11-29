@@ -25,6 +25,7 @@ import {
   expireCdnCopies,
   file,
   mockUtapi,
+  ownStock,
   randomLowerString,
   runBlocked,
   waitFor,
@@ -59,7 +60,7 @@ const setup = async (variantCount = 1) => {
         update: [{ id: variant.id, attributeValueIds: values.slice(0, 1) }],
         create: values.slice(1, variantCount).map((valueId) => ({
           price: 2000,
-          inventory: { quantity: 0 },
+          stock: null,
           attributeValueIds: [valueId],
         })),
       },
@@ -87,10 +88,9 @@ describe.concurrent("products", () => {
       description: "shape",
       status: "DRAFT",
       categoryId: category.id,
-      stockMode: "VARIANT",
-      variants: [
+      ...ownStock([
         { price: 1, inventory: { quantity: 0 }, attributeValueIds: [] },
-      ],
+      ]),
       images: [{ position: 0, file: file(filePath) }],
     });
     expectDefined(posted);
@@ -112,10 +112,9 @@ describe.concurrent("products", () => {
       description: "duplicate",
       status: "DRAFT",
       categoryId: category.id,
-      stockMode: "VARIANT",
-      variants: [
+      ...ownStock([
         { price: 1, inventory: { quantity: 0 }, attributeValueIds: [] },
-      ],
+      ]),
       images: [{ position: 0, file: file(filePath) }],
     });
     expect(error).toMatchObject({
@@ -155,14 +154,15 @@ describe.concurrent("products", () => {
   it("rolls back everything on a SKU conflict and leaves the uploads to the cleanup", async () => {
     const { product, category, values } = await setup();
     const sku = crypto.randomUUID();
-    const variant = { price: 1, inventory: { quantity: 0 }, sku };
+    const variant = { price: 1, sku };
     const { data: owner } = await api.products.post({
       name: `sku owner ${randomLowerString()}`,
       description: "owner",
       status: "DRAFT",
       categoryId: category.id,
-      stockMode: "VARIANT",
-      variants: [{ ...variant, attributeValueIds: [] }],
+      ...ownStock([
+        { ...variant, inventory: { quantity: 0 }, attributeValueIds: [] },
+      ]),
       images: [{ position: 0, file: file(filePath) }],
     });
     expectDefined(owner);
@@ -172,7 +172,9 @@ describe.concurrent("products", () => {
       {
         name,
         variants: {
-          create: [{ ...variant, attributeValueIds: values.slice(1, 2) }],
+          create: [
+            { ...variant, stock: null, attributeValueIds: values.slice(1, 2) },
+          ],
         },
         images: { create: [{ position: 2, file: file(filePath) }] },
       },
@@ -328,7 +330,7 @@ describe.concurrent("products", () => {
           create: [
             {
               price: 5,
-              inventory: { quantity: 0 },
+              stock: null,
               attributeValueIds: values.slice(0, 1),
             },
           ],
@@ -381,13 +383,14 @@ describe.concurrent("products", () => {
     expectDefined(withSku);
     const { data } = await api.products({ id: product.id }).patch(
       {
+        inventories: { delete: withSku.inventories.map(({ id }) => id) },
         variants: {
           delete: [variant.id],
           create: [
             {
               price: 1,
               sku,
-              inventory: { quantity: 0 },
+              stock: null,
               attributeValueIds: values.slice(1, 2),
             },
           ],
@@ -399,9 +402,8 @@ describe.concurrent("products", () => {
       {
         sku,
         currency: "EUR",
-        stockUsage: 1,
-        available: 0,
-        inventory: { dimension: "COUNT", quantity: 0, lowStockAt: 0 },
+        stock: null,
+        available: null,
       },
     ]);
   });
@@ -491,14 +493,13 @@ describe.concurrent("products", () => {
         description: "free",
         status: "PUBLISHED",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 0,
             inventory: { quantity: 0 },
             attributeValueIds: values.slice(0, 1),
           },
-        ],
+        ]),
         images: [{ position: 0, file: file(filePath) }],
       }),
       api

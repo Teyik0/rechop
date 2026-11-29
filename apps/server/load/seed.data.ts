@@ -1,3 +1,4 @@
+import type { SQLWrapper } from "drizzle-orm";
 import { eq, notExists, sql } from "drizzle-orm";
 import { reset, seed } from "drizzle-seed";
 
@@ -11,9 +12,10 @@ import {
   inventoryTable,
   productTable,
   productVariantTable,
+  variantInventoryTable,
 } from "../drizzle/schema";
 import { db } from "../src/lib/db";
-import { refreshListing } from "../src/modules/products/service";
+import { refreshListing, refreshUsage } from "../src/modules/products/service";
 
 const NUM_PRODUCTS = 100_000; // variants (×5) and images (×2) are set via `with` in seedProductBatch
 const BATCH_SIZE = 5000; // products per seed() call, one log line each
@@ -39,6 +41,23 @@ const CATEGORY_NAMES = [
   "automotive",
   "office supplies",
 ];
+const PACKAGING = ["sachet", "jar", "gift box"];
+const STOCK_LAYOUTS = {
+  perOrigin: sql`between 0 and 49`,
+  kit: sql`between 50 and 54`,
+  untracked: sql`between 55 and 57`,
+  bundle: sql`between 58 and 59`,
+};
+const analyze = (tx: Pick<typeof db, "execute">) =>
+  step(
+    "statistics",
+    tx.execute(
+      sql`analyze ${productTable}, ${productVariantTable}, ${variantInventoryTable}, ${inventoryTable}, ${attributeValueToProductVariantTable}`,
+    ),
+  );
+const bucketOf = (productId: SQLWrapper) =>
+  sql`abs(hashtext(${productId}::text)::bigint) % 100`;
+
 const ADJECTIVES = ["rustic", "smoked", "organic", "sleek", "vintage", "wild"];
 const NOUNS = ["paprika", "pepper", "saffron", "lamp", "chair", "bottle"];
 
@@ -118,7 +137,7 @@ function seedProductBatch(
 ) {
   return seed(
     db,
-    { productTable, inventoryTable, productVariantTable, imageTable },
+    { productTable, productVariantTable, imageTable },
     { seed: offset },
   ).refine((f) => ({
     productTable: {
@@ -140,32 +159,14 @@ function seedProductBatch(
         description: f.loremIpsum({ sentencesCount: 2 }),
         categoryId: f.valuesFromArray({ values: categoryIds }),
         version: false,
-        stockMode: false,
-        // derived: refreshListing in fixInvariants
-        stockState: false,
-        totalStock: false,
-        priceMin: false,
-        priceMax: false,
       },
-      // one inventory per variant (VARIANT); fixInvariants merges them for SHARED products
-      with: { inventoryTable: 5, imageTable: 2 },
-    },
-    inventoryTable: {
-      columns: {
-        id: f.uuid(),
-        dimension: false,
-        quantity: f.int({ minValue: 0, maxValue: 500 }),
-        // thresholds are the admin's: none by default, low means a sold-out variant
-        lowStockAt: f.default({ defaultValue: 0 }),
-      },
-      with: { productVariantTable: 1 },
+      with: { productVariantTable: 5, imageTable: 2 },
     },
     productVariantTable: {
       columns: {
         id: f.uuid(),
         sku: false,
         currency: false,
-        stockUsage: false,
         price: f.int({ minValue: 500, maxValue: 10_000 }),
       },
     },
@@ -200,6 +201,7 @@ function fixInvariants(
   combos: Awaited<ReturnType<typeof seedCategories>>["combos"],
 ) {
   return db.transaction(async (tx) => {
+    await tx.execute(sql`set local statement_timeout = 0`);
     await step(
       "slugs",
       tx.update(productTable).set({
@@ -217,13 +219,22 @@ function fixInvariants(
         where ${imageTable.id} = ordered.id`),
     );
     await step(
-      "variant products",
-      tx
-        .update(productVariantTable)
-        .set({ productId: inventoryTable.productId })
-        .from(inventoryTable)
-        .where(eq(inventoryTable.id, productVariantTable.inventoryId)),
+      "variant stocks",
+      tx.execute(sql`
+        with stocks as (
+          select ${productVariantTable.id} as variant_id, ${productVariantTable.productId} as product_id,
+            gen_random_uuid() as inventory_id,
+            'stock ' || row_number() over (partition by ${productVariantTable.productId} order by ${productVariantTable.id}) as name,
+            abs(hashtext(${productVariantTable.id}::text)::bigint) % 501 as quantity
+          from ${productVariantTable}
+        ), inventories as (
+          insert into ${inventoryTable} (id, "productId", name, "onHand")
+          select inventory_id, product_id, name, quantity from stocks
+        )
+        insert into ${variantInventoryTable} ("variantId", "inventoryId", "productId", usage)
+        select variant_id, inventory_id, product_id, 1 from stocks`),
     );
+    await analyze(tx);
     await step(
       "variant attribute values",
       // (variant rank + per-product offset) % category combo count (≥ 20 > 5 variants): no duplicates.
@@ -241,7 +252,7 @@ function fixInvariants(
         from (
           select ${productVariantTable.id} as id, t.category_id,
             (row_number() over (partition by ${productVariantTable.productId} order by ${productVariantTable.id}) - 1
-              + abs(hashtext(${productVariantTable.productId})::bigint)) % t.total as idx
+              + abs(hashtext(${productVariantTable.productId}::text)::bigint)) % t.total as idx
           from ${productVariantTable}
           join ${productTable} on ${productTable.id} = ${productVariantTable.productId}
           join (select distinct category_id, total from c) t on t.category_id = ${productTable.categoryId}
@@ -254,26 +265,101 @@ function fixInvariants(
       // Variants with a weight value draw from one MASS inventory: "250g" takes 250000 mg.
       tx.execute(sql`
         with weighed as (
-          select ${productVariantTable.id} as id, ${productVariantTable.productId} as product_id,
+          select ${variantInventoryTable.variantId} as id,
             case when ${attributeValueTable.value} like '%kg'
               then left(${attributeValueTable.value}, -2)::bigint * 1000000
               else left(${attributeValueTable.value}, -1)::bigint * 1000 end as usage,
-            min(${productVariantTable.inventoryId}) over (partition by ${productVariantTable.productId}) as shared
-          from ${productVariantTable}
-          join ${attributeValueToProductVariantTable} on ${attributeValueToProductVariantTable.b} = ${productVariantTable.id}
+            min(${variantInventoryTable.inventoryId}) over (partition by ${variantInventoryTable.productId}) as shared
+          from ${variantInventoryTable}
+          join ${attributeValueToProductVariantTable} on ${attributeValueToProductVariantTable.b} = ${variantInventoryTable.variantId}
           join ${attributeValueTable} on ${attributeValueTable.id} = ${attributeValueToProductVariantTable.a}
           join ${attributeTable} on ${attributeTable.id} = ${attributeValueTable.attributeId}
           where ${attributeTable.name} = 'weight'
-        ), products as (
-          update ${productTable} set "stockMode" = 'SHARED'
-          where ${productTable.id} in (select product_id from weighed)
         ), stocks as (
-          update ${inventoryTable} set dimension = 'MASS', quantity = quantity * 10000, "lowStockAt" = 500000
+          update ${inventoryTable} set dimension = 'MASS', "onHand" = "onHand" * 10000, "lowStockAt" = 500000
           where ${inventoryTable.id} in (select shared from weighed)
         )
-        update ${productVariantTable} set "inventoryId" = weighed.shared, "stockUsage" = weighed.usage
-        from weighed where ${productVariantTable.id} = weighed.id
+        update ${variantInventoryTable} set "inventoryId" = weighed.shared, usage = weighed.usage
+        from weighed where ${variantInventoryTable.variantId} = weighed.id
       `),
+    );
+    await step(
+      "stocks per origin",
+      tx.execute(sql`
+        with grouped as (
+          select ${variantInventoryTable.variantId} as id, ${attributeValueTable.value} as value,
+            min(${variantInventoryTable.inventoryId}) over (partition by ${variantInventoryTable.productId}, ${attributeValueTable.id}) as stock
+          from ${variantInventoryTable}
+          join ${attributeValueToProductVariantTable} on ${attributeValueToProductVariantTable.b} = ${variantInventoryTable.variantId}
+          join ${attributeValueTable} on ${attributeValueTable.id} = ${attributeValueToProductVariantTable.a}
+          join ${attributeTable} on ${attributeTable.id} = ${attributeValueTable.attributeId}
+          where ${attributeTable.name} = 'origin'
+            and ${bucketOf(variantInventoryTable.productId)} ${STOCK_LAYOUTS.perOrigin}
+        ), named as (
+          update ${inventoryTable} set name = stocks.value
+          from (select distinct stock, value from grouped) as stocks
+          where ${inventoryTable.id} = stocks.stock
+        )
+        update ${variantInventoryTable} set "inventoryId" = grouped.stock
+        from grouped where ${variantInventoryTable.variantId} = grouped.id
+      `),
+    );
+    await step(
+      "untracked variants",
+      tx.execute(sql`
+        delete from ${variantInventoryTable}
+        where ${bucketOf(variantInventoryTable.productId)} ${STOCK_LAYOUTS.untracked}`),
+    );
+    await step(
+      "bundles",
+      tx.execute(sql`
+        with bundled as (
+          delete from ${variantInventoryTable}
+          where ${bucketOf(variantInventoryTable.productId)} ${STOCK_LAYOUTS.bundle}
+          returning "variantId", "productId"
+        ), partners as (
+          select ${inventoryTable.id} as id, ${inventoryTable.dimension} as dimension,
+            row_number() over (order by ${inventoryTable.id}) - 1 as rank
+          from ${inventoryTable}
+          where ${bucketOf(inventoryTable.productId)} not ${STOCK_LAYOUTS.bundle}
+            and exists (
+              select 1 from ${variantInventoryTable}
+              where ${variantInventoryTable.inventoryId} = ${inventoryTable.id}
+                and ${variantInventoryTable.productId} = ${inventoryTable.productId}
+            )
+        ), picks as (
+          select bundled."variantId", bundled."productId",
+            unnest(array[(bundled.rank * 7919) % total.count, (bundled.rank * 104729) % total.count]) as rank
+          from (
+            select *, row_number() over (order by "variantId") as rank from bundled
+          ) as bundled
+          cross join (select count(*) from partners) as total
+        )
+        insert into ${variantInventoryTable} ("variantId", "inventoryId", "productId", usage)
+        select picks."variantId", partners.id, picks."productId",
+          case when partners.dimension = 'MASS' then 50000 else 1 end
+        from picks join partners on partners.rank = picks.rank
+        on conflict do nothing`),
+    );
+    const packaging = PACKAGING.map((name) => ({
+      id: Bun.randomUUIDv7(),
+      name,
+      onHand: 1_000_000,
+      lowStockAt: 10_000,
+    }));
+    await step("packaging", tx.insert(inventoryTable).values(packaging));
+    await step(
+      "kits",
+      tx.execute(sql`
+        insert into ${variantInventoryTable} ("variantId", "inventoryId", "productId", usage)
+        select ${variantInventoryTable.variantId},
+          (array[${sql.join(
+            packaging.map(({ id }) => sql`${id}::uuid`),
+            sql`, `,
+          )}])[${bucketOf(variantInventoryTable.productId)} % ${PACKAGING.length} + 1],
+          ${variantInventoryTable.productId}, 1
+        from ${variantInventoryTable}
+        where ${bucketOf(variantInventoryTable.productId)} ${STOCK_LAYOUTS.kit}`),
     );
     await step(
       "unused inventories",
@@ -282,19 +368,29 @@ function fixInvariants(
         .where(
           notExists(
             tx
-              .select({ id: productVariantTable.id })
-              .from(productVariantTable)
-              .where(eq(productVariantTable.inventoryId, inventoryTable.id)),
+              .select({ id: variantInventoryTable.variantId })
+              .from(variantInventoryTable)
+              .where(eq(variantInventoryTable.inventoryId, inventoryTable.id)),
           ),
         ),
     );
+    await analyze(tx);
+    await step("stock usage", refreshUsage(tx));
     await step("listing columns", refreshListing(tx));
   });
 }
 
 async function main() {
   const start = performance.now();
-  await reset(db, schema);
+  const {
+    accountTable,
+    sessionTable,
+    userTable,
+    verificationTable,
+    verificationTokenTable,
+    ...catalog
+  } = schema;
+  await reset(db, catalog);
   const { categoryIds, combos } = await seedCategories();
   console.log(`✓ Seeded ${CATEGORY_NAMES.length} categories with attributes`);
 

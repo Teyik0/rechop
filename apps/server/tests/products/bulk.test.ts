@@ -12,6 +12,7 @@ import {
   expectNoDrift,
   file,
   mockUtapi,
+  ownStock,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -60,15 +61,14 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
       description: "Test product 1",
       categoryId: category.id,
       status: "DRAFT",
-      stockMode: "VARIANT",
-      variants: [
+      ...ownStock([
         {
           price: 1000,
           sku: "BULK-STATUS-1",
           inventory: { quantity: 10 },
           attributeValueIds: [categoryAttributes[0]?.values[0]?.id as string],
         },
-      ],
+      ]),
       images: [{ file: files[0] as File, position: 0 }],
     });
 
@@ -114,15 +114,14 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
       description: "Test product for bulk category change",
       categoryId: spicesCategory.id,
       status: "DRAFT",
-      stockMode: "VARIANT",
-      variants: [
+      ...ownStock([
         {
           price: 1500,
           sku: "BULK-CAT-1",
           inventory: { quantity: 20 },
           attributeValueIds: [spicesAttributes[0]?.values[0]?.id as string],
         },
-      ],
+      ]),
       images: [{ file: files[0] as File, position: 0 }],
     });
 
