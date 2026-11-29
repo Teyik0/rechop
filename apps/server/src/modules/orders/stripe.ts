@@ -68,6 +68,11 @@ export async function closeStripeCheckout(sessionId: string) {
   }
 }
 
+export async function isFullyRefunded(chargeId: string) {
+  const { refunded } = await stripeClient.charges.retrieve(chargeId);
+  return refunded;
+}
+
 export async function refundStripePayment(paymentIntentId: string) {
   try {
     const { status } = await stripeClient.refunds.create({

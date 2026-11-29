@@ -286,7 +286,7 @@ export const orderService = {
     return (await find({ id })) ?? new OrderNotFound();
   },
 
-  async handleOrderRefunded(stripePaymentIntentId: string, amount?: number) {
+  async handleOrderRefunded(stripePaymentIntentId: string) {
     const restocked = await db.transaction(async (tx) => {
       const [refunded] = await tx
         .update(orderTable)
@@ -295,9 +295,6 @@ export const orderService = {
           and(
             eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
             inArray(orderTable.status, ["PAID", "FULFILLED"]),
-            amount === undefined
-              ? undefined
-              : eq(orderTable.totalAmount, amount),
           ),
         )
         .returning({

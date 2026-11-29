@@ -146,7 +146,12 @@ export const orderResult = t.Object(
     metadata: t.Unknown(),
     stripeSessionId: t.String(),
     stripePaymentIntentId: t.Nullable(t.String()),
-    shippingAddress: t.Nullable(shippingAddress),
+    shippingAddress: t.Nullable(
+      t.Object(
+        { ...shippingAddress.properties, country: t.String() },
+        { additionalProperties: false },
+      ),
+    ),
     shippingAmount: t.Integer(),
     shippingStatus: ShippingStatus,
     subtotalAmount: t.Integer(),
