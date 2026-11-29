@@ -49,8 +49,20 @@ const COUNTRY_CODE = /^[A-Z]{2}$/u;
 const countryName = (code: string) =>
   COUNTRY_CODE.test(code) ? regions.of(code) : code;
 
-export function OrderView({ initial }: { initial: Order }) {
+function useLatestOrder(initial: Order) {
   const [order, setOrder] = useState(initial);
+  const [loaded, setLoaded] = useState(initial);
+  if (initial !== loaded) {
+    setLoaded(initial);
+    if (new Date(initial.updatedAt) >= new Date(order.updatedAt)) {
+      setOrder(initial);
+    }
+  }
+  return [order, setOrder] as const;
+}
+
+export function OrderView({ initial }: { initial: Order }) {
+  const [order, setOrder] = useLatestOrder(initial);
   const [pending, startTransition] = useTransition();
   const next = OrderModel.NEXT_STATUSES[order.status];
 
