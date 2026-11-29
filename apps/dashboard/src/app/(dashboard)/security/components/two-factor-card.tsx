@@ -238,56 +238,6 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
   );
 }
 
-function DisableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
-  const { refresh } = useRouter();
-  const [open, setOpen] = useState(false);
-  const [password, setPassword] = useState("");
-  const [pending, startTransition] = useTransition();
-  return (
-    <Dialog onOpenChange={setOpen} open={open}>
-      <DialogTrigger render={<Button size="sm" variant="destructive" />}>
-        Turn Off
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Turn off two-factor authentication?</DialogTitle>
-          <DialogDescription>
-            Signing in with your password will no longer ask for a code.
-          </DialogDescription>
-        </DialogHeader>
-        {hasPassword ? (
-          <PasswordField onChange={setPassword} value={password} />
-        ) : null}
-        <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>
-            Cancel
-          </DialogClose>
-          <Button
-            className="bg-destructive hover:bg-destructive/90 text-white"
-            disabled={pending || (hasPassword && !password)}
-            onClick={() =>
-              startTransition(async () => {
-                const { error } = await authClient.twoFactor.disable({
-                  password: hasPassword ? password : undefined,
-                });
-                if (error) {
-                  toast.error(error.message ?? "Couldn’t turn off two-factor.");
-                  return;
-                }
-                toast.success("Two-factor authentication is off.");
-                setOpen(false);
-                await refresh();
-              })
-            }
-          >
-            Turn Off
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function TwoFactorCard({
   enabled,
   hasPassword,
@@ -310,14 +260,10 @@ export function TwoFactorCard({
       <div className="flex items-center justify-between gap-4 p-4">
         <p className="text-muted-foreground text-sm">
           {enabled
-            ? "Signing in with your password also asks for a code from your authenticator app."
+            ? "Signing in with your password also asks for a code from your authenticator app. It stays on: admins must use two-factor."
             : "Ask for a code from an authenticator app (1Password, Google Authenticator…) when you sign in with your password."}
         </p>
-        {enabled ? (
-          <DisableTwoFactor hasPassword={hasPassword} />
-        ) : (
-          <EnableTwoFactor hasPassword={hasPassword} />
-        )}
+        {enabled ? null : <EnableTwoFactor hasPassword={hasPassword} />}
       </div>
     </Panel>
   );

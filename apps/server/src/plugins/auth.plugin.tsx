@@ -261,6 +261,13 @@ export const betterAuthPlugin = new Elysia({
           return problem("Forbidden");
         }
 
+        if (level === "admin" && session && !session.user.twoFactorEnabled) {
+          return problem("Forbidden", {
+            code: "TWO_FACTOR_SETUP_REQUIRED",
+            detail: "Admins must enable two-factor authentication.",
+          });
+        }
+
         if (isAdmin(session?.user ?? null)) {
           set.headers["cache-control"] = "private, no-store";
         }

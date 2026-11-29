@@ -1,4 +1,5 @@
 import { defineRoute } from "@teyik0/furin";
+import { ShieldAlertIcon } from "lucide-react";
 
 import { Page } from "../../../components/page";
 import { authClient } from "../../../lib/api";
@@ -38,6 +39,16 @@ export const route = defineRoute("/(dashboard)/security/")
   .page(({ hasPassword, passkeys, twoFactorEnabled }) => (
     <Page title="Security">
       <div className="grid max-w-3xl gap-6">
+        {twoFactorEnabled ? null : (
+          <p
+            className="border-warning/30 bg-warning/5 flex items-start gap-3 rounded-xl border p-3.5 text-sm"
+            role="status"
+          >
+            <ShieldAlertIcon className="text-warning mt-0.5 size-4 shrink-0" />
+            Two-factor authentication is required for admins. Set it up to
+            access the back office.
+          </p>
+        )}
         <TwoFactorCard enabled={twoFactorEnabled} hasPassword={hasPassword} />
         <PasskeysCard passkeys={passkeys} />
       </div>

@@ -11,6 +11,7 @@ import Elysia from "elysia";
 import { testDb } from "./setup";
 import {
   createTestOrder,
+  enableTwoFactor,
   expectDefined,
   mockStripe,
   verifyEmail,
@@ -20,6 +21,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
   let adminUser: Awaited<ReturnType<typeof auth.api.createUser>>;
   let normalUser: Awaited<ReturnType<typeof auth.api.createUser>>;
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
+  let adminCookie: string;
 
   beforeAll(async () => {
     expect(Bun.env.NODE_ENV).not.toBe("production");
@@ -48,6 +50,12 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
       verifyEmail(testDb, normalUser.user.id),
       verifyEmail(testDb, adminUser.user.id),
     ]);
+    const { headers } = await auth.api.signInEmail({
+      body: { email: adminUser.user.email, password: "password" },
+      returnHeaders: true,
+    });
+    adminCookie = headers.get("set-cookie")?.split(";")[0] ?? "";
+    await enableTwoFactor(testDb, adminUser.user.id);
   });
 
   afterAll(() => {
@@ -198,28 +206,18 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
 
     beforeAll(async () => {
       api = treaty(app);
-      const [normalUserResp, adminUserResp] = await Promise.all([
-        auth.api.signInEmail({
-          body: {
-            email: normalUser.user.email,
-            password: "password",
-          },
-          returnHeaders: true,
-        }),
-        auth.api.signInEmail({
-          body: {
-            email: adminUser.user.email,
-            password: "password",
-          },
-          returnHeaders: true,
-        }),
-      ]);
+      const normalUserResp = await auth.api.signInEmail({
+        body: {
+          email: normalUser.user.email,
+          password: "password",
+        },
+        returnHeaders: true,
+      });
 
       const normalUserSetCookie = normalUserResp.headers.get("set-cookie");
       normalUserCookie = normalUserSetCookie?.split(";")[0] || "";
 
-      const adminUserSetCookie = adminUserResp.headers.get("set-cookie");
-      adminUserCookie = adminUserSetCookie?.split(";")[0] || "";
+      adminUserCookie = adminCookie;
     });
 
     test("should allow optional access without authentication", async () => {
@@ -302,28 +300,18 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
     beforeAll(async () => {
       ordersApi = treaty(ordersRouter);
 
-      const [normalUserResp, adminUserResp] = await Promise.all([
-        auth.api.signInEmail({
-          body: {
-            email: normalUser.user.email,
-            password: "password",
-          },
-          returnHeaders: true,
-        }),
-        auth.api.signInEmail({
-          body: {
-            email: adminUser.user.email,
-            password: "password",
-          },
-          returnHeaders: true,
-        }),
-      ]);
+      const normalUserResp = await auth.api.signInEmail({
+        body: {
+          email: normalUser.user.email,
+          password: "password",
+        },
+        returnHeaders: true,
+      });
 
       const normalUserSetCookie = normalUserResp.headers.get("set-cookie");
       normalUserCookie = normalUserSetCookie?.split(";")[0] || "";
 
-      const adminUserSetCookie = adminUserResp.headers.get("set-cookie");
-      adminUserCookie = adminUserSetCookie?.split(";")[0] || "";
+      adminUserCookie = adminCookie;
     });
 
     describe("Orders Admin Access", () => {

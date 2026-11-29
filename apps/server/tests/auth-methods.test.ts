@@ -5,7 +5,9 @@ import { ordersRouter } from "@spice-world/server/modules/orders";
 import { userRouter } from "@spice-world/server/modules/users";
 import { auth } from "@spice-world/server/plugins/auth.plugin";
 import { symmetricDecrypt } from "better-auth/crypto";
+import { eq } from "drizzle-orm";
 
+import { userTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { COMPROMISED_PASSWORD, lastEmailTo } from "./utils/auth-services";
 import {
@@ -178,6 +180,22 @@ describe.concurrent("auth methods", () => {
 });
 
 describe.concurrent("session freshness", () => {
+  test("refuses admin routes to an admin without two-factor", async () => {
+    const admin = await signedInUser();
+    await testDb.db
+      .update(userTable)
+      .set({ role: "admin" })
+      .where(eq(userTable.id, admin.userId));
+    const api = treaty(userRouter, {
+      headers: { cookie: admin.headers.get("cookie") ?? "" },
+    });
+
+    expect((await api.users.get({ query: {} })).error).toMatchObject({
+      status: 403,
+      value: { code: "TWO_FACTOR_SETUP_REQUIRED" },
+    });
+  });
+
   test("an admin demoted to customer loses admin access at once", async () => {
     const cookie = await createSessionCookie(testDb);
     const api = treaty(userRouter, { headers: { cookie } });
