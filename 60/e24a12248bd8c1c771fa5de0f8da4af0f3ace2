@@ -1,0 +1,19 @@
+apps/dashboard/src/app/(login)/signin/continue/page.tsx
+  s_0c2022d1967471::t_7079d71ccbb8b7 20-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "60e24a12248bd8c1c771fa5de0f8da4af0f3ace2",
+  "prompts": {},
+  "sessions": {
+    "s_0c2022d1967471": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50ed2329-328f-4f37-8b5c-17bc791c045f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
