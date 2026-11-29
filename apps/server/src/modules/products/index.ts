@@ -18,6 +18,7 @@ const visibility = (user: User | null) =>
 
 const publicItem = ({
   totalStock: _,
+  lowStockAt: __,
   ...item
 }: ProductModel.productListItem): ProductModel.publicListItem => item;
 
