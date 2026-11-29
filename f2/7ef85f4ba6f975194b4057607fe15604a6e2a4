@@ -31,6 +31,7 @@ apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
   s_0a0ea92823fb61::t_71515db6b0432e 325-334,337,360-374,380,382-395,397-414,416-418,420-422
   s_0a0ea92823fb61::t_47049e91e559f5 1-38,40-42,44-96,98,103-186,189-199,207-219,223-236,322-324,335-336,338-359,375-379,381,396,419,423-471,475-512,514,516-527,535-561
   s_0a0ea92823fb61::t_f82f2b34a53edc 43,200,206
+  s_0a0ea92823fb61::t_e51a6fd6ee659e 39,97,415
 apps/dashboard/src/app/(dashboard)/orders/page.tsx
   s_0a0ea92823fb61::t_71515db6b0432e 44,127-128,211
   s_0a0ea92823fb61::t_4dfb02d388896f 83-86,291-310
@@ -50,6 +51,7 @@ apps/server/tests/orders/webhook.test.ts
   s_0a0ea92823fb61::t_4096a30461a53c 138-172
 apps/server/drizzle/20261129143740_order_lifecycle/snapshot.json
   s_0a0ea92823fb61::t_7956b66f0be749 1-4,6,8-117,136-285,290-292
+  s_0a0ea92823fb61::t_127b5d1c91e073 5,7,118-135,286-289
 apps/server/tests/orders/routes.test.ts
   s_0a0ea92823fb61::t_bc82aeaa950ad3 124-128,130,133-134
   s_0a0ea92823fb61::t_941339b62a62e5 283-289,394-397
@@ -62,10 +64,12 @@ apps/server/tests/orders/routes.test.ts
 apps/dashboard/src/lib/format.ts
   s_0a0ea92823fb61::t_f82f2b34a53edc 12-13,15
   s_0a0ea92823fb61::t_6fd70285fda578 9-11,16
+  s_0a0ea92823fb61::t_e51a6fd6ee659e 14
 apps/server/package.json
   s_0a0ea92823fb61::t_5db1e50e1e17bc 10
 apps/server/drizzle/20261129143740_order_lifecycle/migration.sql
   s_0a0ea92823fb61::t_7956b66f0be749 1-6,8
+  s_0a0ea92823fb61::t_127b5d1c91e073 7
 apps/server/tests/auth.test.ts
   s_0a0ea92823fb61::t_2b378d7e618bce 322-328,330-335,350-356,358-363
 apps/dashboard/src/app/(dashboard)/products/components/products-toolbar.tsx
