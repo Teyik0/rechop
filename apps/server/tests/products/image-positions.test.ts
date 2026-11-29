@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { adminView } from "@spice-world/server/modules/products/model";
 import { validateImages } from "@spice-world/server/modules/products/validators/images";
 
 import { testDb } from "../setup";
@@ -328,7 +329,7 @@ describe("Image positions", () => {
     ]);
     const { data } = await api.products({ id: product.id }).get();
     expectDefined(data);
-    expect(data.version).toBe(product.version + 1);
+    expect(adminView(data).version).toBe(product.version + 1);
     expect(data.images.map(({ position }) => position)).toEqual([0, 1, 2]);
   });
 

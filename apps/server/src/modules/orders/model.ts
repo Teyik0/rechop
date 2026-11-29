@@ -67,13 +67,19 @@ export const getQuery = t.Object(
 );
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
-export const updateStatusBody = t.Object(
-  {
-    status: OrderStatus,
-    trackingNumber: t.Optional(t.String({ minLength: 1 })),
-  },
-  { additionalProperties: false },
-);
+export const updateStatusBody = t.Union([
+  t.Object(
+    {
+      status: t.Literal("FULFILLED"),
+      trackingNumber: t.Optional(t.String({ minLength: 1 })),
+    },
+    { additionalProperties: false },
+  ),
+  t.Object(
+    { status: t.Union([t.Literal("CANCELLED"), t.Literal("REFUNDED")]) },
+    { additionalProperties: false },
+  ),
+]);
 export type updateStatusBody = UnwrapSchema<typeof updateStatusBody>;
 
 export const orderResult = t.Object(
@@ -119,6 +125,7 @@ export const orderResult = t.Object(
     taxAmount: t.Integer(),
     totalAmount: t.Integer(),
     trackingNumber: t.Nullable(t.String()),
+    expiresAt: t.Date(),
     createdAt: t.Date(),
     updatedAt: t.Date(),
   },

@@ -756,6 +756,7 @@ export const createTestOrder = async (
         id: Bun.randomUUIDv7(),
         userId,
         status,
+        expiresAt: new Date(Date.now() + 35 * 60 * 1000),
         stripeSessionId: `cs_test_${crypto.randomUUID()}`,
         subtotalAmount: variant.price,
         shippingAmount: 500,

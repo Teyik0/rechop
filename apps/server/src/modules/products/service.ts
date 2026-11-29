@@ -584,16 +584,16 @@ async function writeInventories(
   if (deleted.length) {
     await tx.delete(inventoryTable).where(inArray(inventoryTable.id, deleted));
   }
+  if (release.length) {
+    await tx
+      .update(inventoryTable)
+      .set({ productId: null })
+      .where(inArray(inventoryTable.id, release));
+  }
   const moves: StockMove[] = [];
   for (const stock of update) {
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     moves.push(await updateStock(tx, stock));
-  }
-  if (release.length) {
-    await tx
-      .update(inventoryTable)
-      .set({ productId: null, updatedAt: sql`CURRENT_TIMESTAMP` })
-      .where(inArray(inventoryTable.id, release));
   }
   return { moves, refs: await insertInventories(tx, productId, create) };
 }
@@ -613,7 +613,6 @@ export async function updateStock(
       onHand: sql`${inventoryTable.onHand} + ${adjust}`,
       name,
       lowStockAt,
-      updatedAt: sql`CURRENT_TIMESTAMP`,
     })
     .where(eq(inventoryTable.id, id))
     .returning({

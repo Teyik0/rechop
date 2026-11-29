@@ -1,0 +1,182 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a94336bc-9d76-48ce-8088-03e151bb23bb",
+  "prevIds": [
+    "b515d797-46aa-4f9d-8e38-ac26af1c8748",
+    "e4d34130-0e70-4be6-83fb-aa31020921ff"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "OrderItemInventory",
+        "OrderItemInventory_orderItemId_idx"
+      ],
+      "writes": [
+        "s|idx|public.OrderItemInventory_orderItemId_idx",
+        "n|idx|public.OrderItemInventory_orderItemId_idx",
+        "e|idx|public.OrderItemInventory_orderItemId_idx",
+        "n|rel|public.OrderItemInventory_orderItemId_idx"
+      ],
+      "reads": [
+        "e|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "e|col|public.OrderItemInventory.orderItemId"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "expiresAt"
+      ],
+      "writes": [
+        "s|col|public.Order.expiresAt",
+        "n|col|public.Order.expiresAt",
+        "e|col|public.Order.expiresAt"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|uq|public.OrderItemInventory.OrderItemInventory_orderItemId_inventoryId_key",
+        "n|uq|public.OrderItemInventory.OrderItemInventory_orderItemId_inventoryId_key",
+        "e|uq|public.OrderItemInventory.OrderItemInventory_orderItemId_inventoryId_key",
+        "n|con|public.OrderItemInventory.OrderItemInventory_orderItemId_inventoryId_key",
+        "n|rel|public.OrderItemInventory_orderItemId_inventoryId_key"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "n|col|public.OrderItemInventory.orderItemId",
+        "n|col|public.OrderItemInventory.inventoryId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_expiresAt_pending_idx"
+      ],
+      "writes": [
+        "s|idx|public.Order_expiresAt_pending_idx",
+        "n|idx|public.Order_expiresAt_pending_idx",
+        "e|idx|public.Order_expiresAt_pending_idx",
+        "n|rel|public.Order_expiresAt_pending_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.expiresAt"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|ck|public.OrderItemInventory.OrderItemInventory_usage_check",
+        "n|ck|public.OrderItemInventory.OrderItemInventory_usage_check",
+        "e|ck|public.OrderItemInventory.OrderItemInventory_usage_check",
+        "n|con|public.OrderItemInventory.OrderItemInventory_usage_check"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "n|col|public.OrderItemInventory.usage"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "expiresAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_expiresAt_pending_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "expiresAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"status\" = 'PENDING'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItemInventory",
+        "name": "OrderItemInventory_orderItemId_inventoryId_key",
+        "nameExplicit": true,
+        "columns": [
+          "orderItemId",
+          "inventoryId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItemInventory",
+        "name": "OrderItemInventory_usage_check",
+        "value": "\"usage\" between 1 and 1000000000000",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"OrderItemInventory_orderItemId_idx\"]"
+    }
+  ]
+}

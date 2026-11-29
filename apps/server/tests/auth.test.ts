@@ -352,7 +352,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
           id: order.id,
         }).status.patch(
           {
-            status: "PAID",
+            status: "FULFILLED",
           },
           {
             headers: {

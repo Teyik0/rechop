@@ -12,13 +12,9 @@ import {
   StockLimitExceeded,
   StockNameTaken,
   StockOwnedByProduct,
+  StockReserved,
 } from "../products/errors";
-import {
-  available,
-  refreshMoved,
-  stockReserved,
-  updateStock,
-} from "../products/service";
+import { available, refreshMoved, updateStock } from "../products/service";
 import type { uuidGuard } from "../shared";
 import { InventoryNotFound } from "./errors";
 import type * as InventoryModel from "./model";
@@ -87,7 +83,7 @@ async function lockInventory(tx: Tx, id: string) {
 async function countStock(tx: Tx, id: string, count: number, before: number) {
   const [counted] = await tx
     .update(inventoryTable)
-    .set({ onHand: count, updatedAt: sql`CURRENT_TIMESTAMP` })
+    .set({ onHand: count })
     .where(eq(inventoryTable.id, id))
     .returning({
       after: available.mapWith(Number),
@@ -199,9 +195,8 @@ export const inventoryService = {
         if (locked.productId) {
           return new StockOwnedByProduct();
         }
-        const reserved = await stockReserved(tx, [id]);
-        if (reserved) {
-          return reserved;
+        if (locked.reserved) {
+          return new StockReserved();
         }
         await tx.delete(inventoryTable).where(eq(inventoryTable.id, id));
         return status("OK");

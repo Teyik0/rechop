@@ -49,3 +49,11 @@ export class InvalidStatusTransition extends HTTPError.id(
   "INVALID_STATUS_TRANSITION",
   "Conflict",
 ) {}
+
+export class OrderAmountTooLarge extends HTTPError.id(
+  "ORDER_AMOUNT_TOO_LARGE",
+  "Unprocessable Content",
+) {
+  override readonly detail =
+    "A single payment cannot exceed 999,999.99: split the order";
+}

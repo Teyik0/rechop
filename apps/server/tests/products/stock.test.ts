@@ -143,6 +143,7 @@ const orderOf = async (
       id: orderId,
       userId,
       status,
+      expiresAt: new Date(Date.now() + 35 * 60 * 1000),
       stripeSessionId: `cs_test_${crypto.randomUUID()}`,
       subtotalAmount: variant.price,
       shippingAmount: 0,
@@ -444,16 +445,16 @@ describe.concurrent("Product stock", () => {
       expect(await read(product)).toEqual(product);
     });
 
-    it("keeps the version on an adjust of 0", async () => {
+    it("refuses an adjust of 0", async () => {
       const product = await sachets(200 * g);
-      const { data } = await patch(product, {
+      const { status } = await patch(product, {
         inventories: {
           update: [
             { id: stockIdOf(product.variants[0] as Variant), adjust: 0 },
           ],
         },
       });
-      expect(data?.version).toBe(product.version);
+      expect(status).toBe(422);
     });
 
     it("refuses an adjust above MAX_STOCK, and writes nothing", async () => {

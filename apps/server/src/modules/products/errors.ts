@@ -237,3 +237,10 @@ export class ImagesValidationFailed extends HTTPError.id(
     return { field: this.field, details: { subErrors: this.subErrors } };
   }
 }
+
+export class StockSortForbidden extends HTTPError.id(
+  "STOCK_SORT_FORBIDDEN",
+  "Forbidden",
+) {
+  override readonly detail = "Only admins can sort products by stock";
+}

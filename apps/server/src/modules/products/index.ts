@@ -10,6 +10,7 @@ import { Elysia, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
 import { uuidGuard, versionHeaders } from "../shared";
+import { StockSortForbidden } from "./errors";
 import * as ProductModel from "./model";
 import { productService } from "./service";
 
@@ -18,11 +19,17 @@ const visibility = (user: User | null) =>
 
 const publicItem = ({
   totalStock: _,
+  stockCount: _count,
+  stockDimension: _dimension,
+  version: _version,
   ...item
 }: ProductModel.productListItem): ProductModel.publicListItem => item;
 
 const publicProduct = ({
   totalStock: _,
+  stockCount: _count,
+  stockDimension: _dimension,
+  version: _version,
   inventories: _inventories,
   variants,
   ...product
@@ -56,6 +63,9 @@ export const productsRouter = new Elysia({
       },
     },
     async ({ query, user }) => {
+      if (query.sortBy === "stock" && !isAdmin(user)) {
+        return new StockSortForbidden();
+      }
       const products = await productService.get({
         ...query,
         ...(isAdmin(user) ? {} : { status: "PUBLISHED" }),

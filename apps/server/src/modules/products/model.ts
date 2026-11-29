@@ -53,11 +53,20 @@ export const stockFields = {
   quantity: stockAmount,
   lowStockAt: t.Optional(stockAmount),
 };
+export const stockAdjust = t.Union([
+  t.Integer({ minimum: -MAX_STOCK, maximum: -1 }),
+  t.Integer({ minimum: 1, maximum: MAX_STOCK }),
+]);
 export const stockEdit = {
   name: t.Optional(stockName),
-  adjust: t.Optional(t.Integer({ minimum: -MAX_STOCK, maximum: MAX_STOCK })),
+  adjust: t.Optional(stockAdjust),
   lowStockAt: t.Optional(stockAmount),
 };
+export const MAX_PRICE = 99_999_999;
+const price = t.Integer({ minimum: 0, maximum: MAX_PRICE });
+export const skip = t.Optional(
+  t.Integer({ default: 0, minimum: 0, maximum: 100_000 }),
+);
 
 const inventoryCreate = t.Object(
   { ref: stockRef, ...stockFields },
@@ -140,8 +149,8 @@ export type productStatus = UnwrapSchema<typeof productStatus>;
 export const getQuery = t.Object(
   {
     name: t.Optional(t.String()),
-    skip: t.Optional(t.Number({ default: 0, minimum: 0 })),
-    take: t.Optional(t.Number({ default: 25, minimum: 1, maximum: 100 })),
+    skip,
+    take: t.Optional(t.Integer({ default: 25, minimum: 1, maximum: 100 })),
     status: t.Optional(productStatus),
     categories: t.Optional(t.Array(t.String())),
     collection: t.Optional(t.String()),
@@ -163,8 +172,8 @@ export const getQuery = t.Object(
 export type getQuery = UnwrapSchema<typeof getQuery>;
 export const commentsQuery = t.Object(
   {
-    skip: t.Optional(t.Number({ default: 0, minimum: 0 })),
-    take: t.Optional(t.Number({ default: 15, minimum: 1, maximum: 50 })),
+    skip,
+    take: t.Optional(t.Integer({ default: 15, minimum: 1, maximum: 50 })),
   },
   { additionalProperties: false },
 );
@@ -248,7 +257,7 @@ export const imageOperations = t.Refine(
 export type imageOperations = UnwrapSchema<typeof imageOperations>;
 
 const variantCreateBase = {
-  price: t.Integer({ minimum: 0 }),
+  price,
   sku: t.Optional(t.String({ minLength: 3 })),
   currency: t.Optional(currency),
   attributeValueIds: t.Array(uuid),
@@ -262,7 +271,7 @@ export const variantCreate = t.Object(variantCreateBase, {
 const variantUpdate = t.Object(
   {
     id: uuid,
-    price: t.Optional(t.Integer({ minimum: 0 })),
+    price: t.Optional(price),
     sku: t.Optional(t.String({ minLength: 3 })),
     currency: t.Optional(currency),
     attributeValueIds: t.Optional(t.Array(uuid)),
@@ -460,13 +469,19 @@ export const productResult = t.Object(
 );
 export type productResult = UnwrapSchema<typeof productResult>;
 
-export const publicListItem = t.Omit(productListItem, ["totalStock"], {
+const STOCK_COUNTS = [
+  "totalStock",
+  "stockCount",
+  "stockDimension",
+  "version",
+] as const;
+export const publicListItem = t.Omit(productListItem, STOCK_COUNTS, {
   additionalProperties: false,
 });
 export type publicListItem = UnwrapSchema<typeof publicListItem>;
 export const publicProductResult = t.Object(
   {
-    ...t.Omit(productResult, ["totalStock", "inventories", "variants"])
+    ...t.Omit(productResult, [...STOCK_COUNTS, "inventories", "variants"])
       .properties,
     variants: t.Array(
       t.Omit(variantResult, ["available", "stock"], {

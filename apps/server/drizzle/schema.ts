@@ -309,6 +309,7 @@ export const orderTable = pgTable(
     taxAmount: integer().default(0).notNull(),
     totalAmount: integer().notNull(),
     trackingNumber: text(),
+    expiresAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
   },
   (table) => [
     foreignKey({
@@ -332,6 +333,9 @@ export const orderTable = pgTable(
       table.stripeSessionId.asc().nullsLast(),
     ),
     index("Order_userId_idx").using("btree", table.userId.asc().nullsLast()),
+    index("Order_expiresAt_pending_idx")
+      .on(table.expiresAt)
+      .where(sql`${table.status} = 'PENDING'`),
   ],
 );
 
@@ -637,9 +641,13 @@ export const orderItemInventoryTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("set null"),
-    index("OrderItemInventory_orderItemId_idx").using(
-      "btree",
-      table.orderItemId.asc().nullsLast(),
+    unique("OrderItemInventory_orderItemId_inventoryId_key").on(
+      table.orderItemId,
+      table.inventoryId,
+    ),
+    check(
+      "OrderItemInventory_usage_check",
+      sql`${table.usage} between 1 and 1000000000000`,
     ),
     index("OrderItemInventory_inventoryId_idx").using(
       "btree",

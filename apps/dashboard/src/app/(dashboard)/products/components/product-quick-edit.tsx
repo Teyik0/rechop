@@ -191,9 +191,10 @@ function Loaded({
   onDone: () => void;
 }) {
   const { data, error } = useQuery(api.products({ id }).get.live());
-  const [held, setHeld] = useState(data);
-  if (data && data.version !== held?.version && !(held && dirty.current)) {
-    setHeld(data);
+  const live = data && ProductModel.adminView(data);
+  const [held, setHeld] = useState(live);
+  if (live && live.version !== held?.version && !(held && dirty.current)) {
+    setHeld(live);
   }
   if (error) {
     return (
@@ -221,8 +222,8 @@ function Loaded({
       dirty={dirty}
       key={`${held.id}:${held.version}`}
       onDone={onDone}
-      product={ProductModel.adminView(held)}
-      stale={data !== undefined && data.version !== held.version}
+      product={held}
+      stale={live !== undefined && live.version !== held.version}
     />
   );
 }

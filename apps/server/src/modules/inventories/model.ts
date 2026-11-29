@@ -3,7 +3,8 @@ import { t } from "elysia";
 
 import {
   inventoryResult as stockResult,
-  MAX_STOCK,
+  skip,
+  stockAdjust,
   stockAmount,
   stockFields,
   stockName,
@@ -15,8 +16,8 @@ export const getQuery = t.Object(
     name: t.Optional(t.String()),
     state: t.Optional(t.Union([t.Literal("out"), t.Literal("low")])),
     owner: t.Optional(t.Union([t.Literal("shared"), t.Literal("product")])),
-    skip: t.Optional(t.Number({ default: 0, minimum: 0 })),
-    take: t.Optional(t.Number({ default: 25, minimum: 1, maximum: 100 })),
+    skip,
+    take: t.Optional(t.Integer({ default: 25, minimum: 1, maximum: 100 })),
   },
   { additionalProperties: false },
 );
@@ -59,12 +60,7 @@ export const patchBody = t.Union([
   t.Object(
     {
       name: t.Optional(stockName),
-      adjust: t.Optional(
-        t.Union([
-          t.Integer({ minimum: -MAX_STOCK, maximum: -1 }),
-          t.Integer({ minimum: 1, maximum: MAX_STOCK }),
-        ]),
-      ),
+      adjust: t.Optional(stockAdjust),
       lowStockAt: t.Optional(stockAmount),
     },
     { additionalProperties: false, minProperties: 1 },

@@ -64,11 +64,23 @@ describe.concurrent("orders routes", () => {
   });
 
   test.each([
-    ["PENDING", "PAID"],
+    { status: "PAID" },
+    { status: "PENDING" },
+    { status: "CANCELLED", trackingNumber: "1Z999" },
+    { status: "REFUNDED", trackingNumber: "1Z999" },
+  ])("refuses an admin setting %o", async (body) => {
+    const order = await createTestOrder(testDb, await createTestUser(testDb));
+    const { status } = await admin.orders["by-id"]({
+      id: order.id,
+    }).status.patch(body as never);
+    expect(status).toBe(422);
+  });
+
+  test.each([
     ["PENDING", "FULFILLED"],
-    ["CANCELLED", "PENDING"],
-    ["CANCELLED", "PAID"],
-    ["FULFILLED", "PAID"],
+    ["PENDING", "REFUNDED"],
+    ["CANCELLED", "FULFILLED"],
+    ["CANCELLED", "REFUNDED"],
   ] as const)(
     "refuses an admin turning a %s order %s, and writes nothing",
     async (from, to) => {
@@ -133,7 +145,7 @@ describe.concurrent("orders routes", () => {
     const missing = admin.orders["by-id"]({ id: Bun.randomUUIDv7() });
     const results = await Promise.all([
       missing.get(),
-      missing.status.patch({ status: "PAID" }),
+      missing.status.patch({ status: "FULFILLED" }),
       missing.status.patch({ status: "CANCELLED" }),
     ]);
     for (const { error } of results) {

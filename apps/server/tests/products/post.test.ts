@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { collectionRouter } from "@spice-world/server/modules/collections";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 
 import { testDb } from "../setup";
 import type { OwnStockVariant } from "../utils/helper";
@@ -157,6 +158,25 @@ describe.concurrent("POST /products - Integration Tests", () => {
       expect(error).toMatchObject({
         value: expect.stringContaining("cannot be named new"),
       });
+    });
+
+    it("should reject a price above what one payment can hold", async () => {
+      const category = await createTestCategory({ testDb, attributeCount: 0 });
+      const { status } = await api.products.post({
+        name: `too dear ${randomLowerString(8)}`,
+        description: "priced above a single Stripe payment",
+        categoryId: category.id,
+        status: "DRAFT",
+        ...ownStock([
+          {
+            price: MAX_PRICE + 1,
+            inventory: { quantity: 1 },
+            attributeValueIds: [],
+          },
+        ]),
+        images: [{ position: 0, file: file(filePath1) }],
+      });
+      expect(status).toBe(422);
     });
 
     it("should create a product in its collections, the same object as getById", async () => {

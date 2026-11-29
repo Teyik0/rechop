@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { orderService } from "@spice-world/server/modules/orders/service";
+import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import {
   productService,
   refreshListing,
@@ -423,6 +424,39 @@ describe.concurrent("Order checkout amounts and stock", () => {
       session.line_items?.map((line) => line.price_data?.currency),
     ).toEqual(["eur", "eur"]);
   });
+
+  test("refuses a cart above what one payment can hold", async () => {
+    const variant = await createVariant(MAX_PRICE);
+    const result = await tryCheckout([{ variantId: variant.id, quantity: 2 }]);
+    expect(result).toMatchObject({ code: "ORDER_AMOUNT_TOO_LARGE" });
+    expect(await stockOf(variant.id)).toBe(10);
+  });
+
+  test.each([
+    ["expired", "CANCELLED", 201],
+    ["complete", "PAID", 409],
+  ] as const)(
+    "settles an order past its expiry whose %s webhook was lost when the stock runs short",
+    async (session, settled, bought) => {
+      const variant = await createVariant(1000, 1);
+      const { order } = await checkout([
+        { variantId: variant.id, quantity: 1 },
+      ]);
+      await testDb.db
+        .update(orderTable)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(orderTable.id, order.id));
+      stripe.statuses.set(order.stripeSessionId, session);
+      const result = await tryCheckout([
+        { variantId: variant.id, quantity: 1 },
+      ]);
+      expect(Number(result.status)).toBe(bought);
+      expect(
+        await testDb.db.query.order.findFirst({ where: { id: order.id } }),
+      ).toMatchObject({ status: settled });
+      await expectNoDrift(testDb);
+    },
+  );
 
   test("cancelPending restores a variant repeated in an old order", async () => {
     const variant = await createVariant(1000);

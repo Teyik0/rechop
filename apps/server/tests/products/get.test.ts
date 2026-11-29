@@ -38,6 +38,23 @@ describe.concurrent("GET /products - Integration Tests", () => {
   });
 
   describe("GET /products", () => {
+    it("refuses a fractional or too deep page, and a stock sort to non-admins", async () => {
+      const user = treaty(productsRouter, { headers: { cookie: userCookie } });
+      const [fractional, deep, admin, visitor] = await Promise.all([
+        api.products.get({ query: { skip: 1.5 } }),
+        api.products.get({ query: { skip: 100_001 } }),
+        api.products.get({ query: { sortBy: "stock" } }),
+        user.products.get({ query: { sortBy: "stock" } }),
+      ]);
+      expect([fractional.status, deep.status, admin.status]).toEqual([
+        422, 422, 200,
+      ]);
+      expect(visitor.error).toMatchObject({
+        status: 403,
+        value: { code: "STOCK_SORT_FORBIDDEN" },
+      });
+    });
+
     it("should return a list of products sorted by name", async () => {
       const { data, status } = await api.products.get({
         query: { sortBy: "name", sortDir: "asc", take: 100 },

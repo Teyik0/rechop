@@ -2,7 +2,7 @@ import type { Purge } from "@spice-world/server/lib/cdn";
 import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import { db } from "@spice-world/server/lib/db";
 import { env } from "@spice-world/server/lib/env";
-import { and, asc, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, EmptyFilter, eq, inArray, lt, sql } from "drizzle-orm";
 import { status } from "elysia";
 import { log } from "evlog";
 import { Resend } from "resend";
@@ -19,11 +19,13 @@ import {
   variantInventoryTable,
 } from "../../../drizzle/schema";
 import { InsufficientStock } from "../products/errors";
+import { MAX_PRICE } from "../products/model";
 import { available, refreshMoved } from "../products/service";
 import type { uuidGuard } from "../shared";
 import {
   InvalidStatusTransition,
   OrderAlreadyPaid,
+  OrderAmountTooLarge,
   OrderNotFound,
   OrderRequiresRefund,
   OrderStatusChanged,
@@ -32,9 +34,15 @@ import {
   VariantNotAvailable,
 } from "./errors";
 import type * as OrderModel from "./model";
-import { closeStripeCheckout, createStripeCheckout } from "./stripe";
+import {
+  checkoutSession,
+  closeStripeCheckout,
+  createStripeCheckout,
+} from "./stripe";
 
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
+const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
+const STALE_BATCH = 20;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -68,100 +76,143 @@ export const orderService = {
     shippingAddress,
   }: OrderModel.checkoutBody & { userId: string }) {
     const variantIds = items.map(({ variantId }) => variantId);
-    const quote = priceCart(
-      items,
-      await readCart(db, variantIds),
-      await readStock(db, variantIds),
-    );
+    const quoteCart = async () =>
+      priceCart(
+        items,
+        await readCart(db, variantIds),
+        await readStock(db, variantIds),
+      );
+    let quote = await quoteCart();
+    if (quote instanceof InsufficientStock && (await this.reconcileExpired())) {
+      quote = await quoteCart();
+    }
     if (quote instanceof Error) {
       return quote;
     }
     const orderId = Bun.randomUUIDv7();
+    const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
     const checkout = await createStripeCheckout({
       items: stripeItems(quote),
       metadata: { orderId },
+      expiresAt,
     });
     if (!checkout) {
       return new StripeUnavailable();
     }
 
     let restocked: Purge = {};
-    const result = await db.transaction(async (tx) => {
-      const locked = await tx
-        .select({ id: inventoryTable.id })
-        .from(inventoryTable)
-        .where(
-          inArray(
-            inventoryTable.id,
-            tx
-              .select({ id: variantInventoryTable.inventoryId })
-              .from(variantInventoryTable)
-              .where(inArray(variantInventoryTable.variantId, variantIds)),
-          ),
-        )
-        .orderBy(asc(inventoryTable.id))
-        .for("update");
-      await tx
-        .select({ id: productVariantTable.id })
-        .from(productVariantTable)
-        .where(inArray(productVariantTable.id, variantIds))
-        .orderBy(asc(productVariantTable.id))
-        .for("key share");
-      const cart = priceCart(
-        items,
-        await readCart(tx, variantIds),
-        await readStock(tx, variantIds),
-        new Set(locked.map(({ id }) => id)),
-      );
-      // Nothing written yet: safe to return.
-      if (cart instanceof Error) {
-        return cart;
-      }
-      if (
-        cart.lines.some(
-          (line, i) => line.unitPrice !== quote.lines[i]?.unitPrice,
-        )
-      ) {
-        return new PriceChanged();
-      }
-      await tx.insert(orderTable).values({
-        id: orderId,
-        userId,
-        stripeSessionId: checkout.id,
-        subtotalAmount: cart.subtotalAmount,
-        shippingAmount: cart.shippingAmount,
-        totalAmount: cart.subtotalAmount + cart.shippingAmount,
-        shippingAddress,
-      });
-      const lines = cart.lines.map((line) => ({
-        ...line,
-        id: Bun.randomUUIDv7(),
-        orderId,
-      }));
-      await tx
-        .insert(orderItemTable)
-        .values(lines.map(({ stock, currency, ...line }) => line));
-      const reserved = lines.flatMap(({ id, stock }) =>
-        stock.map((link) => ({
-          ...link,
+    let placed = false;
+    try {
+      const result = await db.transaction(async (tx) => {
+        const locked = await tx
+          .select({ id: inventoryTable.id })
+          .from(inventoryTable)
+          .where(
+            inArray(
+              inventoryTable.id,
+              tx
+                .select({ id: variantInventoryTable.inventoryId })
+                .from(variantInventoryTable)
+                .where(inArray(variantInventoryTable.variantId, variantIds)),
+            ),
+          )
+          .orderBy(asc(inventoryTable.id))
+          .for("update");
+        await tx
+          .select({ id: productVariantTable.id })
+          .from(productVariantTable)
+          .where(inArray(productVariantTable.id, variantIds))
+          .orderBy(asc(productVariantTable.id))
+          .for("key share");
+        const cart = priceCart(
+          items,
+          await readCart(tx, variantIds),
+          await readStock(tx, variantIds),
+          new Set(locked.map(({ id }) => id)),
+        );
+        // Nothing written yet: safe to return.
+        if (cart instanceof Error) {
+          return cart;
+        }
+        if (
+          cart.lines.some(
+            (line, i) => line.unitPrice !== quote.lines[i]?.unitPrice,
+          )
+        ) {
+          return new PriceChanged();
+        }
+        await tx.insert(orderTable).values({
+          id: orderId,
+          userId,
+          stripeSessionId: checkout.id,
+          expiresAt,
+          subtotalAmount: cart.subtotalAmount,
+          shippingAmount: cart.shippingAmount,
+          totalAmount: cart.subtotalAmount + cart.shippingAmount,
+          shippingAddress,
+        });
+        const lines = cart.lines.map((line) => ({
+          ...line,
           id: Bun.randomUUIDv7(),
-          orderItemId: id,
-        })),
-      );
-      if (reserved.length) {
-        await tx.insert(orderItemInventoryTable).values(reserved);
-      }
-      restocked = await moveStock(tx, orderId, "reserve");
-      return status("Created", {
-        order: (await find({ id: orderId }, tx)) as OrderModel.orderResult,
-        checkoutUrl: checkout.url,
+          orderId,
+        }));
+        await tx
+          .insert(orderItemTable)
+          .values(lines.map(({ stock, currency, ...line }) => line));
+        const reserved = lines.flatMap(({ id, stock }) =>
+          stock.map((link) => ({
+            ...link,
+            id: Bun.randomUUIDv7(),
+            orderItemId: id,
+          })),
+        );
+        if (reserved.length) {
+          await tx.insert(orderItemInventoryTable).values(reserved);
+        }
+        restocked = await moveStock(tx, orderId, "reserve");
+        return status("Created", {
+          order: (await find({ id: orderId }, tx)) as OrderModel.orderResult,
+          checkoutUrl: checkout.url,
+        });
       });
-    });
-    if (result instanceof Error) {
-      await expireUnused(checkout.id);
+      placed = !(result instanceof Error);
+      return await purgeOnSuccess(result, restocked);
+    } finally {
+      if (!placed) {
+        await expireUnused(checkout.id);
+      }
     }
-    // stock shows in the listings (total, prices in stock) and on the product pages
-    return purgeOnSuccess(result, restocked);
+  },
+
+  async reconcileExpired() {
+    const stale = await db
+      .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
+      .from(orderTable)
+      .where(
+        and(
+          eq(orderTable.status, "PENDING"),
+          lt(orderTable.expiresAt, sql`now()`),
+        ),
+      )
+      .limit(STALE_BATCH);
+    await Promise.all(
+      stale.map(async ({ id, sessionId }) => {
+        const session = await checkoutSession(sessionId);
+        if (session.status === "complete") {
+          await this.handleOrderPaid(
+            sessionId,
+            id,
+            typeof session.payment_intent === "string"
+              ? session.payment_intent
+              : null,
+          );
+        }
+        if (session.status === "expired") {
+          await this.cancelPending(sessionId, id);
+        }
+      }),
+    );
+    return stale.length;
   },
 
   /** Stock is already reserved by createCheckout. */
@@ -239,11 +290,10 @@ export const orderService = {
     return (await find(query)) ?? new OrderNotFound();
   },
 
-  async updateStatus({
-    id,
-    status: orderStatus,
-    trackingNumber,
-  }: OrderModel.updateStatusBody & uuidGuard) {
+  async updateStatus({ id, ...body }: OrderModel.updateStatusBody & uuidGuard) {
+    const { status: orderStatus } = body;
+    const trackingNumber =
+      "trackingNumber" in body ? body.trackingNumber : undefined;
     const current = await find({ id });
     if (!current) {
       return new OrderNotFound();
@@ -395,6 +445,9 @@ function priceCart(
     0,
   );
   const shippingAmount = subtotalAmount > 5000 ? 0 : 500;
+  if (subtotalAmount + shippingAmount > MAX_PRICE) {
+    return new OrderAmountTooLarge();
+  }
   return { lines, subtotalAmount, shippingAmount };
 }
 
@@ -438,7 +491,7 @@ async function expireUnused(sessionId: string) {
 const NEXT_STATUSES: Record<OrderModel.OrderStatus, OrderModel.OrderStatus[]> =
   {
     PENDING: ["CANCELLED"],
-    PAID: ["PAID", "FULFILLED", "REFUNDED"],
+    PAID: ["FULFILLED", "REFUNDED"],
     FULFILLED: ["FULFILLED", "REFUNDED"],
     CANCELLED: [],
     REFUNDED: [],
