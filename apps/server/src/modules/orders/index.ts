@@ -52,6 +52,15 @@ export const ordersRouter = new Elysia({
     },
     async ({ query }) => await orderService.facets(query),
   )
+  .get(
+    "/revenue",
+    {
+      access: "admin",
+      query: OrderModel.revenueQuery,
+      response: { 200: OrderModel.revenue },
+    },
+    async ({ query }) => await orderService.revenue(query),
+  )
   .guard({ schema: "merge", params: uuidGuard })
   .get(
     "/:id",
@@ -73,6 +82,7 @@ export const ordersRouter = new Elysia({
     },
     async ({ params, body, invalidate }) => {
       invalidate("/orders");
+      invalidate("/orders/revenue");
       return await orderService.updateStatus({ ...params, ...body });
     },
   )
