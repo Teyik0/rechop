@@ -1,8 +1,6 @@
 import * as OrderModel from "@spice-world/server/modules/orders/model";
-import { Button } from "@spice-world/ui/components/button";
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
@@ -21,12 +19,14 @@ import {
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
 import { defineRoute } from "@teyik0/furin";
+import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { SearchIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { LoadMore } from "../../../components/load-more";
 import { Page } from "../../../components/page";
 import { api } from "../../../lib/api";
 import {
@@ -41,13 +41,13 @@ import {
   ShippingState,
 } from "./components/order-status";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
 const NUMBER_SIGN = /^#/u;
 const toQ = (value: string) =>
   value.trim().replace(NUMBER_SIGN, "") || undefined;
 const STATUSES = OrderModel.OrderStatus.anyOf.map(({ const: s }) => s);
 
-const ordersQuery = t.Omit(OrderModel.getQuery, ["limit"], {
+const ordersQuery = t.Omit(OrderModel.getQuery, ["page", "limit"], {
   additionalProperties: false,
 });
 type OrdersQuery = UnwrapSchema<typeof ordersQuery>;
@@ -56,8 +56,8 @@ export const route = defineRoute("/(dashboard)/orders/")
   .config({ mode: "ssr", query: ordersQuery })
   .loader(async ({ headers: { cookie }, query }) => {
     const [orders, facets] = await Promise.all([
-      api.orders.get({
-        query: { ...query, limit: PAGE_SIZE },
+      api.orders.get.live({
+        query: { ...query, page: 1, limit: PAGE_SIZE },
         headers: { cookie },
       }),
       api.orders.facets.get({ query: { q: query.q }, headers: { cookie } }),
@@ -68,10 +68,10 @@ export const route = defineRoute("/(dashboard)/orders/")
     if (facets.error) {
       throw facets.error;
     }
-    return { orders: orders.data, facets: facets.data };
+    return { facets: facets.data };
   })
   .head(() => ({ meta: [{ title: "Orders — Spice World" }] }))
-  .page(({ facets, orders, query }) => {
+  .page(({ facets, query }) => {
     const counts = new Map(facets.map(({ status, count }) => [status, count]));
     const all = facets.reduce((sum, { count }) => sum + count, 0);
     return (
@@ -89,7 +89,7 @@ export const route = defineRoute("/(dashboard)/orders/")
           ]}
           query={query}
         />
-        <OrdersTable orders={orders} query={query} />
+        <OrdersTable query={query} />
       </Page>
     );
   });
@@ -101,7 +101,7 @@ function useUpdateQuery(query: OrdersQuery) {
     latest.current = query;
   });
   return (patch: Partial<OrdersQuery>) => {
-    latest.current = { ...latest.current, page: 1, ...patch };
+    latest.current = { ...latest.current, ...patch };
     return navigate({ to: "/orders", search: latest.current, replace: true });
   };
 }
@@ -175,40 +175,33 @@ function OrdersToolbar({
   );
 }
 
-function OrdersTable({
-  orders,
-  query,
-}: {
-  orders: UnwrapSchema<typeof OrderModel.listResult>;
-  query: OrdersQuery;
-}) {
-  const update = useUpdateQuery(query);
+function OrdersTable({ query }: { query: OrdersQuery }) {
   const { isNavigating } = useRouter();
+  const infinite = useInfiniteQuery(
+    (index) =>
+      api.orders.get.live({
+        query: { ...query, page: index + 1, limit: PAGE_SIZE },
+      }),
+    { next: (last) => last.page * last.limit < last.total },
+  );
+  const orders = infinite.pages.flatMap(({ items }) => items);
+  const total = infinite.pages[0]?.total ?? 0;
 
-  if (orders.items.length === 0) {
+  if (orders.length === 0 && !infinite.error) {
     return (
       <Empty className="border">
         <EmptyHeader>
           <EmptyTitle>No orders found</EmptyTitle>
-          <EmptyDescription>{emptyHint(orders.total, query)}</EmptyDescription>
+          <EmptyDescription>
+            {query.q || query.status
+              ? "Try another search, or clear the filters."
+              : "Orders appear here once customers check out."}
+          </EmptyDescription>
         </EmptyHeader>
-        {orders.total > 0 ? (
-          <EmptyContent>
-            <Button
-              onClick={() => update({ page: 1 })}
-              size="sm"
-              variant="outline"
-            >
-              Back to the First Page
-            </Button>
-          </EmptyContent>
-        ) : null}
       </Empty>
     );
   }
 
-  const first = (orders.page - 1) * orders.limit + 1;
-  const last = first + orders.items.length - 1;
   return (
     <div
       aria-busy={isNavigating}
@@ -227,7 +220,7 @@ function OrdersTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {orders.items.map((order) => (
+            {orders.map((order) => (
               <TableRow
                 className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative"
                 key={order.id}
@@ -277,41 +270,9 @@ function OrdersTable({
           </TableBody>
         </Table>
       </div>
-      <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs tabular-nums">
-        <span>
-          {formatCount(first)}–{formatCount(last)} of{" "}
-          {formatCount(orders.total)}
-        </span>
-        <div className="flex gap-2">
-          <Button
-            disabled={orders.page === 1}
-            onClick={() => update({ page: orders.page - 1 })}
-            size="sm"
-            variant="outline"
-          >
-            Previous
-          </Button>
-          <Button
-            disabled={last >= orders.total}
-            onClick={() => update({ page: orders.page + 1 })}
-            size="sm"
-            variant="outline"
-          >
-            Next
-          </Button>
-        </div>
-      </div>
+      <LoadMore {...infinite} loaded={orders.length} total={total} />
     </div>
   );
-}
-
-function emptyHint(total: number, query: OrdersQuery) {
-  if (total > 0) {
-    return "This page is past the last order.";
-  }
-  return query.q || query.status
-    ? "Try another search, or clear the filters."
-    : "Orders appear here once customers check out.";
 }
 
 function Thumbnails({ items }: { items: OrderModel.orderResult["items"] }) {

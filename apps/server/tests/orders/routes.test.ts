@@ -457,6 +457,34 @@ describe.concurrent("orders routes", () => {
     expect(data?.shippingAddress).toMatchObject({ country: "fr" });
   });
 
+  test("reports the order lists to refetch only when an update succeeds", async () => {
+    const order = await createTestOrder(
+      testDb,
+      await createTestUser(testDb),
+      "PAID",
+    );
+    const fulfilled = await admin.orders({ id: order.id }).status.patch({
+      status: "FULFILLED",
+    });
+    const shipped = await admin.orders({ id: order.id }).shipping.patch({
+      shippingStatus: "SHIPPED",
+      trackingNumber: "6A12345678901",
+    });
+    const refused = await admin.orders({ id: order.id }).status.patch({
+      status: "PAID",
+    });
+    expect([fulfilled.status, shipped.status, refused.status]).toEqual([
+      200, 200, 409,
+    ]);
+    expect(fulfilled.response.headers.get("x-furin-queries")).toContain(
+      "/orders",
+    );
+    expect(shipped.response.headers.get("x-furin-queries")).toContain(
+      "/orders",
+    );
+    expect(refused.response.headers.get("x-furin-queries")).toBeNull();
+  });
+
   test("requires a session", async () => {
     const { status } = await treaty(ordersRouter).orders.get({
       query: { page: 1, limit: 10 },
