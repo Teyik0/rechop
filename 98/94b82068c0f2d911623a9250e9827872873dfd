@@ -1,0 +1,96 @@
+packages/emails/src/magic-link.tsx
+  s_0c2022d1967471::t_3f6be4ef1caaa6 1-61
+apps/dashboard/src/components/app-sidebar.tsx
+  s_0c2022d1967471::t_4e5996cb73b1d2 31,125-128
+packages/ui/src/components/email-sign-in-form.tsx
+  s_0c2022d1967471::t_c8e647f9f3b352 1-159
+apps/dashboard/src/lib/device.ts
+  s_0c2022d1967471::t_63b0d03a4ea633 1-22
+apps/server/tests/users.test.ts
+  s_0c2022d1967471::t_5db6d9fd892908 63-71,81-83
+packages/ui/src/components/two-factor-form.tsx
+  s_0c2022d1967471::t_e420d6bbe739c4 1-95
+apps/dashboard/package.json
+  s_0c2022d1967471::t_0066de4fd3a5e9 12,27-28
+apps/server/tests/auth-methods.test.ts
+  s_0c2022d1967471::t_9570a3c07a0440 20-21,51,68
+  s_0c2022d1967471::t_e1e788216fbe29 1-19,22-50,52-67,69-167
+  s_0c2022d1967471::t_6db4c573e25b16 168-169
+packages/ui/src/components/google-sign-in-form.tsx
+  s_0c2022d1967471::t_e86c45f25f6330 1,9,12,44
+  s_0c2022d1967471::t_11bff474550f5a 19
+apps/dashboard/src/app/(login)/signin/email/page.tsx
+  s_0c2022d1967471::t_1a3f63b409e20c 1-59
+  s_0c2022d1967471::t_268a5eedd2e7c5 60-61
+apps/dashboard/src/app/(dashboard)/security/components/two-factor-card.tsx
+  s_0c2022d1967471::t_49d06d575e3fa1 1-213,217-311
+  s_0c2022d1967471::t_a97aff1019fa99 214-216
+  s_0c2022d1967471::t_798411b08e9eb2 312-315
+apps/server/drizzle/20261129072302_auth_plugins/migration.sql
+  s_0c2022d1967471::t_2d7cc915c5fd65 1-32
+apps/server/src/plugins/auth.plugin.tsx
+  s_0c2022d1967471::t_d5fea53d48d50e 2,4-5,13-22,124-129,131-135,139-142,144-148,152-153,216-219
+  s_0c2022d1967471::t_4fd66a974cb704 130,136-138,143,149-151
+apps/server/src/modules/users/model.ts
+  s_0c2022d1967471::t_5db6d9fd892908 62-64
+apps/dashboard/src/lib/api.ts
+  s_0c2022d1967471::t_efe02c81942299 8-15,27-35
+  s_0c2022d1967471::t_5b6ed65ff0edff 1
+apps/dashboard/src/components/panel.tsx
+  s_0c2022d1967471::t_63b0d03a4ea633 1-25
+apps/server/package.json
+  s_0c2022d1967471::t_88717a47643402 18
+apps/dashboard/src/lib/require-admin.ts
+  s_0c2022d1967471::t_76a15f4514740e 1-10
+apps/server/drizzle/20261129072302_auth_plugins/snapshot.json
+  s_0c2022d1967471::t_2d7cc915c5fd65 1-713
+packages/emails/src/one-time-code.tsx
+  s_0c2022d1967471::t_f5568cfb73c024 1-68
+apps/server/tests/utils/auth-services.ts
+  s_0c2022d1967471::t_8e02d2d6e54ec4 1-30
+apps/server/src/modules/users/service.ts
+  s_0c2022d1967471::t_5db6d9fd892908 7,97-99
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_0c2022d1967471::t_11bff474550f5a 51,100-105
+  s_0c2022d1967471::t_a0967ab7e8a04d 1-3,8-9,13,19-22,24,37-50,52-62,65,70-71,74,76,78-99,106-115,137-144
+  s_0c2022d1967471::t_92073273eb7dff 77
+apps/dashboard/src/app/(dashboard)/security/page.tsx
+  s_0c2022d1967471::t_6a04111cfd9913 1-40
+apps/server/drizzle/schema.ts
+  s_0c2022d1967471::t_1dfe61427cd894 598-599,610-650
+  s_0c2022d1967471::t_ae56c471751973 651
+package.json
+  s_0c2022d1967471::t_88717a47643402 29
+apps/dashboard/src/app/(dashboard)/users/components/user-detail.tsx
+  s_0c2022d1967471::t_63b0d03a4ea633 38,40
+  s_0c2022d1967471::t_4e5996cb73b1d2 276-283,320-329
+apps/dashboard/src/app/(login)/two-factor/page.tsx
+  s_0c2022d1967471::t_2ceb3dafcd4648 1-26,35-40,49-59
+  s_0c2022d1967471::t_b3d8bdba047574 27-34,41-48
+  s_0c2022d1967471::t_1efa494a6da93b 60-61
+apps/dashboard/src/app/(dashboard)/security/components/passkeys-card.tsx
+  s_0c2022d1967471::t_d8c64b34fb0091 1-95
+  s_0c2022d1967471::t_40f03088bdb986 96-97
+apps/server/drizzle/relations.ts
+  s_0c2022d1967471::t_1dfe61427cd894 18,20,84-85,165-176
+apps/server/tests/setup.ts
+  s_0c2022d1967471::t_849d3b24b82585 2
+bun.lock
+  s_0c2022d1967471::t_110025f8d1dbfa 24,40,54,146,265-266,445-446,517-518,701-726,761-764,985-986,1509-1512,1527-1528,1683-1684,1713-1714,2023-2024
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9894b82068c0f2d911623a9250e9827872873dfd",
+  "prompts": {},
+  "sessions": {
+    "s_0c2022d1967471": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50ed2329-328f-4f37-8b5c-17bc791c045f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
