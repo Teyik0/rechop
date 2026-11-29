@@ -1,18 +1,13 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "ESNext",
-    "module": "Preserve",
-    "moduleResolution": "bundler",
     "jsx": "react-jsx",
-    "strict": true,
-    "skipLibCheck": true,
-    "noEmit": true,
+    "jsxImportSource": "react",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["bun"],
-    "allowImportingTsExtensions": true,
     "paths": {
+      "@spice-world/storefront/*": ["./src/*"],
       "@spice-world/server/*": ["../server/src/*"]
     }
   },
-  "include": ["src", "furin.config.ts"]
+  "include": ["src", "furin.config.ts", "furin-env.d.ts"]
 }

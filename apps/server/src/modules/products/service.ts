@@ -631,11 +631,22 @@ export const productService = {
         ),
       )
       .limit(1);
+    const cover = db
+      .select({ urlMedium: imageTable.urlMedium })
+      .from(imageTable)
+      .where(
+        and(
+          eq(imageTable.productId, productTable.id),
+          eq(imageTable.position, 0),
+        ),
+      )
+      .limit(1);
 
     const listing = db
       .select({
         ...getColumns(productTable),
         img: sql<string | null>`(${thumbnail})`,
+        imgMedium: sql<string | null>`(${cover})`,
         stockDimension: stats.stockDimension,
         variantCount: stats.variantCount,
       })

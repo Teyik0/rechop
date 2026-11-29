@@ -64,6 +64,21 @@ describe.concurrent("GET /products - Integration Tests", () => {
       }
     });
 
+    it("should return the thumb and medium urls of the first image", async () => {
+      const { data, status } = await api.products.get({
+        query: { take: 100 },
+      });
+
+      expect(status).toBe(200);
+      expectDefined(data);
+      for (const { id, slug } of testProducts) {
+        expect(data.find((product) => product.id === id)).toMatchObject({
+          img: `https://test-url.com/${slug}-image-1-thumb.jpg`,
+          imgMedium: `https://test-url.com/${slug}-image-1-medium.jpg`,
+        });
+      }
+    });
+
     it("should return a list of products sorted by price", async () => {
       const { data, status } = await api.products.get({
         query: { sortBy: "priceMin", sortDir: "asc", take: 100 },

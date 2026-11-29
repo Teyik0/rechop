@@ -47,7 +47,20 @@ export default $config({
         alias: webDomain,
         deploymentId: web.id,
       });
-      return { server: server.url, web: webDomain };
+      const storefront = process.env.VERCEL_STOREFRONT_PROJECT_ID
+        ? new vercel.Deployment("spice-world-storefront-pr", {
+            projectId: process.env.VERCEL_STOREFRONT_PROJECT_ID,
+            ref: process.env.PR_SHA as string,
+            production: false,
+            environment: { API_URL: $interpolate`https://${server.url}` },
+            deleteOnDestroy: true,
+          })
+        : undefined;
+      return {
+        server: server.url,
+        storefront: storefront?.url,
+        web: webDomain,
+      };
     }
     const neonProject = new neon.Project("spice-world-db", {
       name: "spice-world-db",
@@ -121,6 +134,26 @@ export default $config({
         },
       ],
     });
+    const spiceWorldStorefront = new vercel.Project("spice-world-storefront", {
+      name: "spice-world-storefront",
+      rootDirectory: "apps/storefront",
+      resourceConfig: { functionDefaultRegions: ["fra1"] },
+      gitRepository: {
+        type: "github",
+        repo: "Teyik0/spice-world",
+      },
+    });
+    new vercel.ProjectEnvironmentVariables("spice-world-storefront-env", {
+      projectId: spiceWorldStorefront.id,
+      variables: [
+        {
+          key: "API_URL",
+          value: "https://spice-world-server.vercel.app",
+          targets: ["production", "preview"],
+          sensitive: false,
+        },
+      ],
+    });
     new vercel.ProjectEnvironmentVariables("spice-world-server-env", {
       projectId: spiceWorldServer.id,
       variables: [
@@ -174,11 +207,20 @@ export default $config({
         title: "Furin Dashboard",
       },
     });
+    new sst.x.DevCommand("Storefront", {
+      dev: {
+        autostart: true,
+        command: "sst shell bun run dev",
+        directory: "apps/storefront",
+        title: "Furin Storefront",
+      },
+    });
     // Values to copy into GitHub (vars/secrets) for the preview workflow.
     return {
       NEON_PROJECT_ID: neonProject.id,
       VERCEL_SERVER_PROJECT_ID: spiceWorldServer.id,
       VERCEL_WEB_PROJECT_ID: spiceWorldDashboard.id,
+      VERCEL_STOREFRONT_PROJECT_ID: spiceWorldStorefront.id,
     };
   },
 });
