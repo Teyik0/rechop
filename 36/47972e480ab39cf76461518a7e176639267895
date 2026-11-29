@@ -1,0 +1,46 @@
+apps/server/src/modules/orders/index.ts
+  s_491823ae98b783::t_a3190d8e9b180c 86
+apps/server/src/modules/orders/service.ts
+  s_491823ae98b783::t_a3190d8e9b180c 562,567,574
+apps/dashboard/src/app/(dashboard)/components/revenue.tsx
+  s_491823ae98b783::t_be8675e19b1821 19,50
+apps/server/src/modules/products/index.ts
+  s_491823ae98b783::t_a3190d8e9b180c 21
+apps/server/tests/orders/revenue.test.ts
+  s_491823ae98b783::t_727c333415f1fe 24-38,47-53,63-64,84,89-90,99-101
+apps/server/src/modules/products/service.ts
+  s_491823ae98b783::t_a3190d8e9b180c 642-646
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_491823ae98b783::t_28f1c42e01b395 53-63,272,382-385,394,422,428-429,432-433
+apps/server/src/modules/orders/model.ts
+  s_491823ae98b783::t_a3190d8e9b180c 72
+apps/dashboard/src/app/(dashboard)/orders/components/order-status.tsx
+  s_491823ae98b783::t_be8675e19b1821 32-34
+apps/server/tests/products/get.test.ts
+  s_491823ae98b783::t_727c333415f1fe 421,460,463-464,468
+apps/server/src/modules/products/model.ts
+  s_491823ae98b783::t_a3190d8e9b180c 335-340,413
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_491823ae98b783::t_be8675e19b1821 2,27,36,46,102,183-186,205-215
+apps/server/tests/orders/routes.test.ts
+  s_491823ae98b783::t_727c333415f1fe 427-444
+  s_491823ae98b783::t_a06158886f4a06 445-446
+apps/dashboard/src/lib/format.ts
+  s_491823ae98b783::t_be8675e19b1821 66-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3647972e480ab39cf76461518a7e176639267895",
+  "prompts": {},
+  "sessions": {
+    "s_491823ae98b783": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0aa55849-84a8-4665-9835-ae8864fa6c7f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
