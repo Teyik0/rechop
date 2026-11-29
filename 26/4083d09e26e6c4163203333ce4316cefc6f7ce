@@ -1,0 +1,136 @@
+apps/dashboard/src/app/(dashboard)/account/components/password-card.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-126
+packages/ui/src/components/two-factor-form.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-106
+apps/server/tests/auth-methods.test.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-227
+apps/dashboard/src/app/(dashboard)/layout.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 14,16,24-25
+  s_1cb60a6ac4a9a9::t_37f832844a523c 26
+apps/server/tests/users.test.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-201
+apps/dashboard/src/app/(dashboard)/account/page.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-215
+apps/server/tests/orders/routes.test.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 118-131
+apps/dashboard/src/lib/device.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-25
+apps/dashboard/src/app/(dashboard)/account/components/account-rail.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-78
+apps/dashboard/src/app/(dashboard)/account/components/passkeys-card.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-97
+packages/ui/src/components/google-sign-in-form.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1,9,12,19,44
+apps/server/tests/auth.test.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 14,24,53-58,209-215,220,303-309,314
+apps/server/tests/utils/helper.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 130-136,162-164
+apps/server/src/index.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 12,50
+apps/dashboard/src/components/settings-card.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-41
+apps/dashboard/src/app/(dashboard)/users/components/user-orders.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-131
+apps/server/drizzle/schema.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 695-696,707-747
+  s_1cb60a6ac4a9a9::t_a6fcec2a7410b7 748
+packages/emails/src/one-time-code.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-68
+apps/server/tests/utils/auth-services.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-30
+apps/dashboard/src/app/(dashboard)/users/components/user-ui.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-90
+packages/emails/src/magic-link.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-61
+apps/dashboard/src/app/(dashboard)/users/components/user-detail.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-544
+packages/emails/src/change-email-verification.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 19-25,29-31,54-55,58-60,66
+apps/server/package.json
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 18
+apps/dashboard/src/app/(login)/signin/continue/page.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-52
+apps/dashboard/src/components/panel.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-25
+.github/workflows/ci.yaml
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 73-78
+apps/dashboard/src/app/(dashboard)/account/components/sessions-card.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-119
+apps/dashboard/src/app/(dashboard)/account/components/two-factor-card.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-371
+apps/server/src/modules/users/errors.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-5
+apps/dashboard/src/app/(login)/signin/email/page.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-61
+apps/dashboard/src/components/load-more.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-53
+apps/dashboard/src/lib/require-admin.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-12
+apps/server/src/modules/users/index.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-41
+apps/dashboard/src/app/(dashboard)/users/components/users-toolbar.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-117
+apps/server/drizzle/20261129072302_auth_plugins/snapshot.json
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-713
+packages/emails/src/index.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 28,31-36,54
+.github/workflows/migrate.yaml
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-45
+packages/ui/src/components/email-sign-in-form.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-159
+apps/server/src/modules/users/model.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-69
+apps/server/src/modules/orders/model.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 64
+apps/dashboard/src/lib/format.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 29-35
+package.json
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 29
+apps/server/src/plugins/auth.plugin.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 2,4-6,13,15-25,31,41-65,129,133-136,138-140,158-189,252-255,270-275
+  s_1cb60a6ac4a9a9::t_68ae6d73c2acdd 276
+apps/dashboard/src/app/(dashboard)/users/[id]/page.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-98
+apps/dashboard/src/app/(dashboard)/users/page.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-55
+apps/dashboard/package.json
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 12,27-28
+apps/server/tests/setup.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 2
+apps/server/drizzle/relations.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 21,23,95-96,189-200
+apps/server/drizzle/20261129072302_auth_plugins/migration.sql
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-32
+apps/server/src/modules/users/service.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-106
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-3,8-9,13,19-22,24,37-62,65,67,70-71,74,76-115,137-144
+apps/dashboard/src/app/(login)/two-factor/page.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-62
+apps/dashboard/src/app/(dashboard)/users/components/users-table.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-152
+apps/dashboard/src/components/app-sidebar.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 29,33,45,86,92-95,130-142
+apps/dashboard/src/lib/api.ts
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1,8-15,27-35
+apps/dashboard/src/app/(dashboard)/account/components/profile-cards.tsx
+  s_1cb60a6ac4a9a9::t_cc5e91ec30bf61 1-327
+bun.lock
+  s_1cb60a6ac4a9a9::t_570d1cedb3cdaf 24,40,54,146,265-266,445-446,517-518,701-726,761-764,985-986,1509-1512,1527-1528,1683-1684,1713-1714,2023-2024
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "264083d09e26e6c4163203333ce4316cefc6f7ce",
+  "prompts": {},
+  "sessions": {
+    "s_1cb60a6ac4a9a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "92e2b7c7-3c25-4bd2-aae4-3ed31f96cc32",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
