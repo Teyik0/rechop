@@ -38,6 +38,7 @@ import {
   label,
 } from "../../../lib/format";
 import {
+  isOverdue,
   isShippable,
   OrderStatusBadge,
   ShippingState,
@@ -87,8 +88,6 @@ export const route = defineRoute("/(dashboard)/orders/")
     </Page>
   ));
 
-const STUCK_AFTER = 2 * 86_400_000;
-
 function statsOf(
   facets: OrderModel.facets,
 ): ComponentProps<typeof Stats>["items"] {
@@ -120,10 +119,7 @@ function statsOf(
       label: "To Fulfil",
       value: formatCount(facets.toFulfil),
       hint: oldest ? `oldest ${formatAgo(oldest)}` : undefined,
-      tone:
-        oldest && Date.now() - new Date(oldest).getTime() > STUCK_AFTER
-          ? "warning"
-          : undefined,
+      tone: isOverdue(oldest) ? "warning" : undefined,
     },
     {
       label: "To Ship",
