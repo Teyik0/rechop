@@ -67,6 +67,12 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Generate dashboard route types
+        working-directory: apps/dashboard
+        env:
+          API_URL: http://localhost:3001
+        run: bunx furin typegen
+
       - name: Type check
         run: bun check
 
