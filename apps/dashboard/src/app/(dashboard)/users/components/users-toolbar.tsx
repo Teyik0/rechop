@@ -43,16 +43,26 @@ export function UsersToolbar({
     query,
     (state, patch: UsersQuery) => ({ ...state, ...patch }),
   );
-  const update = (patch: UsersQuery) =>
+  const latest = useRef(current);
+  useEffect(() => {
+    latest.current = current;
+  });
+  const update = (patch: UsersQuery) => {
+    const next = { ...latest.current, ...patch };
+    latest.current = next;
     startTransition(async () => {
       setCurrent(patch);
-      await navigate({
-        to: "/users",
-        search: { ...current, ...patch },
-        replace: true,
-      });
+      await navigate({ to: "/users", search: next, replace: true });
     });
+  };
   const [search, setSearch] = useState(query.search ?? "");
+  const [shown, setShown] = useState(query.search);
+  if (query.search !== shown) {
+    setShown(query.search);
+    if (query.search !== (search.trim() || undefined)) {
+      setSearch(query.search ?? "");
+    }
+  }
   const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(debounce.current), []);
 

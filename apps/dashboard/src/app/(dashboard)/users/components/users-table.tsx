@@ -48,7 +48,7 @@ export function UsersTable({
   );
   const users = infinite.pages.flat();
 
-  if (users.length === 0) {
+  if (users.length === 0 && !infinite.error) {
     return (
       <Empty className="border">
         <EmptyHeader>

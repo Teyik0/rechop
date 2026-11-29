@@ -8,8 +8,8 @@ export const getQuery = t.Object(
   {
     search: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
     filter: t.Optional(t.Union([...role.anyOf, t.Literal("banned")])),
-    skip: t.Optional(t.Number({ default: 0, minimum: 0 })),
-    take: t.Optional(t.Number({ default: 25, minimum: 1, maximum: 100 })),
+    skip: t.Optional(t.Integer({ default: 0, minimum: 0, maximum: 100_000 })),
+    take: t.Optional(t.Integer({ default: 25, minimum: 1, maximum: 100 })),
   },
   { additionalProperties: false },
 );

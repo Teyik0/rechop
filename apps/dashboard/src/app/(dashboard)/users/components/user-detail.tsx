@@ -42,8 +42,12 @@ import { BannedBadge, RoleBadge, UserAvatar } from "./user-ui";
 type Session = (typeof authClient.$Infer.Session)["session"];
 
 const copy = async (text: string) => {
-  await navigator.clipboard.writeText(text);
-  toast.success("Copied to clipboard.");
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success("Copied to clipboard.");
+  } catch {
+    toast.error("Couldn’t copy to the clipboard.");
+  }
 };
 
 function Panel({
@@ -412,7 +416,7 @@ const SYSTEMS = [
   ["Linux", "Linux"],
 ] as const;
 
-const MOBILE = /iPhone|Android/u;
+const MOBILE = /iPhone|iPad|Android/u;
 
 const device = (agent: string | null | undefined) =>
   [BROWSERS, SYSTEMS]

@@ -57,7 +57,7 @@ export function UserOrders({ userId }: { userId: string }) {
             {formatCount(total)}
           </span>
         </h2>
-        {orders.length === 0 ? (
+        {orders.length === 0 && !infinite.error ? (
           <p className="text-muted-foreground px-4 py-10 text-center text-sm">
             No orders yet.
           </p>
@@ -123,7 +123,7 @@ export function UserOrders({ userId }: { userId: string }) {
           </Table>
         )}
       </div>
-      {orders.length ? (
+      {orders.length || infinite.error ? (
         <LoadMore {...infinite} loaded={orders.length} total={total} />
       ) : null}
     </section>

@@ -146,13 +146,15 @@ describe.concurrent("users routes", () => {
       api.users.get({ query: { search: "" } }),
       api.users.get({ query: { take: 0 } }),
       api.users.get({ query: { take: 101 } }),
+      api.users.get({ query: { take: 1.5 } }),
+      api.users.get({ query: { skip: 100_001 } }),
       api.users.get({
         query: { filter: "owner" as "admin" },
       }),
       api.users.facets.get({ query: { search: "a".repeat(101) } }),
     ]);
     expect(results.map(({ status }) => status)).toEqual([
-      422, 422, 422, 422, 422,
+      422, 422, 422, 422, 422, 422, 422,
     ]);
   });
 
