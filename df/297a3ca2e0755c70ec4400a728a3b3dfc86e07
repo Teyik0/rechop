@@ -1,0 +1,46 @@
+apps/dashboard/src/app/(dashboard)/security/page.tsx
+  s_0c2022d1967471::t_d2e9f29e2c180f 12-16,20-22,30,38
+  s_0c2022d1967471::t_296fd5690ceedf 41
+apps/dashboard/src/lib/device.ts
+  s_0c2022d1967471::t_d2e9f29e2c180f 3-4,6
+apps/dashboard/src/app/(login)/signin/continue/page.tsx
+  s_0c2022d1967471::t_5e6ac20bb7c174 1-48
+apps/dashboard/src/lib/require-admin.ts
+  s_0c2022d1967471::t_d2e9f29e2c180f 4-6
+apps/dashboard/src/components/panel.tsx
+  s_0c2022d1967471::t_d2e9f29e2c180f 18-19,21
+apps/dashboard/src/app/(dashboard)/security/components/two-factor-card.tsx
+  s_0c2022d1967471::t_d2e9f29e2c180f 83-85,114-121
+  s_0c2022d1967471::t_eb889b376e4f99 122-123
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_0c2022d1967471::t_d2e9f29e2c180f 67
+packages/ui/src/components/two-factor-form.tsx
+  s_0c2022d1967471::t_5823dcedff4437 28,31-32,40-46,48-59,100
+apps/dashboard/src/app/(login)/two-factor/page.tsx
+  s_0c2022d1967471::t_d2e9f29e2c180f 21
+  s_0c2022d1967471::t_17a05ba683b949 22
+apps/dashboard/src/app/(login)/signin/email/page.tsx
+  s_0c2022d1967471::t_d2e9f29e2c180f 31
+apps/server/src/plugins/auth.plugin.tsx
+  s_0c2022d1967471::t_e2d672d909c06d 24,30,50-56
+  s_0c2022d1967471::t_dde3738ae8d3c4 12,40-49,57-64,157,171
+apps/server/tests/auth-methods.test.ts
+  s_0c2022d1967471::t_d3d58fa61f9a5a 43-60,66-67,80,101-102,104,112-145
+  s_0c2022d1967471::t_138d2e449c119d 146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df297a3ca2e0755c70ec4400a728a3b3dfc86e07",
+  "prompts": {},
+  "sessions": {
+    "s_0c2022d1967471": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50ed2329-328f-4f37-8b5c-17bc791c045f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
