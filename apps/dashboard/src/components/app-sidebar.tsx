@@ -90,7 +90,7 @@ export function AppSidebar({
                   render={
                     user.twoFactorEnabled ? <Link to={item.to} /> : undefined
                   }
-                  tooltip={item.title}
+                  tooltip={user.twoFactorEnabled ? item.title : undefined}
                 >
                   <item.icon />
                   <span>{item.title}</span>
