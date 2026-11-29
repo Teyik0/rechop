@@ -220,10 +220,17 @@ export const auth = betterAuth({
             }
             break;
           }
-          case "charge.refunded": {
-            const { payment_intent, refunded } = event.data.object;
-            if (refunded && typeof payment_intent === "string") {
-              await orderService.handleOrderRefunded(payment_intent);
+          case "refund.created":
+          case "refund.updated": {
+            const { amount, payment_intent, status } = event.data.object;
+            if (status === "succeeded" && typeof payment_intent === "string") {
+              const order = await orderService.handleOrderRefunded(
+                payment_intent,
+                amount,
+              );
+              if (order instanceof Error) {
+                throw new Error(order.detail);
+              }
             }
             break;
           }

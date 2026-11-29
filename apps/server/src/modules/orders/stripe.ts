@@ -68,24 +68,20 @@ export async function closeStripeCheckout(sessionId: string) {
   }
 }
 
-export async function refundStripePayment(
-  paymentIntentId: string,
-  orderId: string,
-) {
+export async function refundStripePayment(paymentIntentId: string) {
   try {
-    const { status } = await stripeClient.refunds.create(
-      { payment_intent: paymentIntentId },
-      { idempotencyKey: `refund-${orderId}` },
-    );
-    return status !== "failed" && status !== "canceled";
+    const { status } = await stripeClient.refunds.create({
+      payment_intent: paymentIntentId,
+    });
+    return status;
   } catch (error) {
     if (
       error instanceof Stripe.errors.StripeError &&
       error.code === "charge_already_refunded"
     ) {
-      return true;
+      return "succeeded";
     }
-    log.error({ message: "Stripe refund failed", orderId, error });
-    return false;
+    log.error({ message: "Stripe refund failed", paymentIntentId, error });
+    return null;
   }
 }

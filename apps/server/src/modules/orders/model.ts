@@ -36,7 +36,7 @@ const shippingAddress = t.Object(
     line2: t.Optional(t.String()),
     city: t.String(),
     postalCode: t.String(),
-    country: t.String({ minLength: 2, maxLength: 2 }),
+    country: t.String({ pattern: "^[A-Z]{2}$" }),
   },
   { additionalProperties: false },
 );

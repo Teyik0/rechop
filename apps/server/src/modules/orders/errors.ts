@@ -62,6 +62,11 @@ export class NoPaymentToRefund extends HTTPError.id(
   override readonly detail = "The order has no Stripe payment to refund";
 }
 
+export class RefundPending extends HTTPError.id("REFUND_PENDING", "Conflict") {
+  override readonly detail =
+    "Stripe is processing the refund: the order becomes refunded once Stripe confirms it";
+}
+
 export class RefundFailed extends HTTPError.id("REFUND_FAILED", "Bad Gateway") {
   override readonly detail = "Stripe refund could not be created";
 }
