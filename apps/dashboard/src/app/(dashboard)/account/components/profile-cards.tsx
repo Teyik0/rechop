@@ -62,17 +62,29 @@ export function NameCard({ name }: { name: string }) {
   );
 }
 
-export function EmailCard({ email }: { email: string }) {
+export function EmailCard({
+  email,
+  verified,
+}: {
+  email: string;
+  verified: boolean;
+}) {
   const [newEmail, setNewEmail] = useState("");
   const [sentTo, setSentTo] = useState<string>();
   const [pending, startTransition] = useTransition();
   return (
     <SettingsCard
       action={
-        <Badge className={ON}>
-          <BadgeCheckIcon />
-          Verified
-        </Badge>
+        verified ? (
+          <Badge className={ON}>
+            <BadgeCheckIcon />
+            Verified
+          </Badge>
+        ) : (
+          <Badge className="bg-warning/10 text-warning dark:bg-warning/20 rounded-md">
+            Unverified
+          </Badge>
+        )
       }
       description={email}
       footer={

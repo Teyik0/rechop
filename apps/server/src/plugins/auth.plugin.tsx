@@ -125,13 +125,15 @@ export const auth = betterAuth({
     },
     changeEmail: {
       enabled: true,
-      sendChangeEmailConfirmation: async ({ user, url }) => {
+      sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
         const { error } = await resend.emails.send({
           from,
           to: [user.email],
           subject:
             "Spice World - Approuvez le changement de votre adresse email",
-          react: <ChangeEmailVerification verifyLink={url} />,
+          react: (
+            <ChangeEmailVerification newEmail={newEmail} verifyLink={url} />
+          ),
         });
         if (error) {
           throw new Error(error.message);

@@ -6,7 +6,7 @@ import { defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { LockIcon, MonitorIcon, UserIcon } from "lucide-react";
-import { useState } from "react";
+import { useOptimistic, useTransition } from "react";
 
 import { Page } from "../../../components/page";
 import { authClient } from "../../../lib/api";
@@ -105,11 +105,13 @@ function Account({
   sessions: Session[];
 }) {
   const navigate = useNavigate();
-  const [current, setCurrent] = useState<Tab>(query.tab ?? "profile");
-  const select = async (next: Tab) => {
-    setCurrent(next);
-    await navigate({ to: "/account", search: { tab: next }, replace: true });
-  };
+  const [, startTransition] = useTransition();
+  const [current, setCurrent] = useOptimistic<Tab>(query.tab ?? "profile");
+  const select = (next: Tab) =>
+    startTransition(async () => {
+      setCurrent(next);
+      await navigate({ to: "/account", search: { tab: next }, replace: true });
+    });
   const hasPassword = accounts.some(
     ({ providerId }) => providerId === "credential",
   );
@@ -185,7 +187,7 @@ function Account({
           {current === "profile" ? (
             <>
               <NameCard name={me.name} />
-              <EmailCard email={me.email} />
+              <EmailCard email={me.email} verified={me.emailVerified} />
               <SignInMethodsCard
                 accounts={accounts}
                 email={me.email}

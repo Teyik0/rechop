@@ -122,7 +122,16 @@ export function AppSidebar({
                 side="right"
               >
                 <DropdownMenuGroup>
-                  <DropdownMenuItem render={<Link to="/account" />}>
+                  <DropdownMenuItem
+                    render={
+                      <Link
+                        search={
+                          user.twoFactorEnabled ? {} : { tab: "security" }
+                        }
+                        to="/account"
+                      />
+                    }
+                  >
                     <CircleUserIcon />
                     Account
                   </DropdownMenuItem>

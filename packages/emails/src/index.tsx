@@ -25,9 +25,15 @@ export const renderResetPassword = async (props: {
  * Renders the change email verification template to HTML string
  */
 export const renderChangeEmailVerification = async (props: {
+  newEmail: string;
   verifyLink: string;
 }): Promise<string> =>
-  await render(<ChangeEmailVerification verifyLink={props.verifyLink} />);
+  await render(
+    <ChangeEmailVerification
+      newEmail={props.newEmail}
+      verifyLink={props.verifyLink}
+    />,
+  );
 
 /**
  * Renders the password reset confirmation template to HTML string
@@ -45,6 +51,7 @@ export interface ResetPasswordProps {
 }
 
 export interface ChangeEmailVerificationProps {
+  newEmail: string;
   verifyLink: string;
 }
 

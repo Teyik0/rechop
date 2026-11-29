@@ -16,11 +16,19 @@ const baseUrl = process.env.VERCEL_URL
   ? `https://${process.env.VERCEL_URL}`
   : "http://localhost:4172";
 
-function ChangeEmailVerification({ verifyLink }: { verifyLink: string }) {
+function ChangeEmailVerification({
+  newEmail,
+  verifyLink,
+}: {
+  newEmail: string;
+  verifyLink: string;
+}) {
   return (
     <Html lang="fr">
       <Head />
-      <Preview>Confirmez votre nouvelle adresse email Spice World</Preview>
+      <Preview>
+        Approuvez le changement de votre adresse email Spice World
+      </Preview>
       <Tailwind
         config={{
           theme: {
@@ -43,18 +51,19 @@ function ChangeEmailVerification({ verifyLink }: { verifyLink: string }) {
               />
               <Hr className="my-5 border-t-[#e6ebf1]" />
               <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Vous avez demandé à modifier l'adresse email associée à votre
-                compte Spice World.
+                Vous avez demandé à remplacer l'adresse email de votre compte
+                Spice World par <strong>{newEmail}</strong>.
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Veuillez confirmer votre nouvelle adresse email en cliquant sur
-                le bouton ci-dessous :
+                Si c'est bien vous, approuvez ce changement en cliquant sur le
+                bouton ci-dessous. Nous enverrons ensuite un lien de
+                vérification à la nouvelle adresse.
               </Text>
               <Link
                 className="block w-full rounded bg-[#656ee8] py-2.5 text-center text-base font-bold text-white no-underline"
                 href={verifyLink}
               >
-                Confirmer ma nouvelle adresse email
+                Approuver le changement
               </Link>
               <Hr className="my-5 border-t-[#e6ebf1]" />
               <Text className="text-left text-base leading-6 text-[#525f7f]">
