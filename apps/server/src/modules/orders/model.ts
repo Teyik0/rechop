@@ -81,12 +81,20 @@ export const facetsQuery = t.Pick(getQuery, ["q"], {
 });
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
 
-export const facets = t.Array(
-  t.Object(
-    { status: OrderStatus, count: t.Integer() },
-    { additionalProperties: false },
-  ),
+export const facets = t.Object(
+  {
+    status: t.Record(OrderStatus, t.Integer()),
+    revenue: t.Integer(),
+    previousRevenue: t.Integer(),
+    paidOrders: t.Integer(),
+    toFulfil: t.Integer(),
+    oldestToFulfil: t.Nullable(t.Date()),
+    toShip: t.Integer(),
+    inTransit: t.Integer(),
+  },
+  { additionalProperties: false },
 );
+export type facets = UnwrapSchema<typeof facets>;
 
 export const updateStatusBody = t.Object(
   { status: OrderStatus },

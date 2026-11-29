@@ -4,7 +4,6 @@ import { env } from "@spice-world/server/lib/env";
 import {
   and,
   asc,
-  count,
   EmptyFilter,
   eq,
   ilike,
@@ -12,6 +11,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { status } from "elysia";
 import { log } from "evlog";
 import { Resend } from "resend";
@@ -232,11 +232,42 @@ export const orderService = {
   },
 
   async facets(query: OrderModel.facetsQuery) {
-    return await db
-      .select({ status: orderTable.status, count: count() })
+    const { shippingStatus, totalAmount, createdAt } = orderTable;
+    const is = (orderStatus: OrderModel.OrderStatus) =>
+      eq(orderTable.status, orderStatus);
+    const counted = (where: SQL | undefined) =>
+      sql<number>`(count(*) filter (where ${where}))::int`;
+    const summed = (where: SQL | undefined) =>
+      sql<number>`coalesce(sum(${totalAmount}) filter (where ${where}), 0)::int`;
+    const paid = inArray(orderTable.status, ["PAID", "FULFILLED"]);
+    const recent = sql`${createdAt} > now() - interval '30 days'`;
+    const previous = sql`${createdAt} > now() - interval '60 days' and ${createdAt} <= now() - interval '30 days'`;
+    const [row] = await db
+      .select({
+        PENDING: counted(is("PENDING")),
+        PAID: counted(is("PAID")),
+        FULFILLED: counted(is("FULFILLED")),
+        CANCELLED: counted(is("CANCELLED")),
+        REFUNDED: counted(is("REFUNDED")),
+        revenue: summed(and(paid, recent)),
+        previousRevenue: summed(and(paid, previous)),
+        paidOrders: counted(and(paid, recent)),
+        toFulfil: counted(is("PAID")),
+        oldestToFulfil:
+          sql<Date | null>`min(${createdAt}) filter (where ${is("PAID")})`.mapWith(
+            createdAt,
+          ),
+        toShip: counted(and(is("FULFILLED"), eq(shippingStatus, "PENDING"))),
+        inTransit: counted(and(is("FULFILLED"), eq(shippingStatus, "SHIPPED"))),
+      })
       .from(orderTable)
-      .where(listFilter(query))
-      .groupBy(orderTable.status);
+      .where(listFilter(query));
+    const { PENDING, PAID, FULFILLED, CANCELLED, REFUNDED, ...stats } =
+      row as NonNullable<typeof row>;
+    return {
+      status: { PENDING, PAID, FULFILLED, CANCELLED, REFUNDED },
+      ...stats,
+    };
   },
 
   async getById(query: uuidGuard & { userId?: string }) {

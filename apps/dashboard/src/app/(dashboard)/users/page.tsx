@@ -1,9 +1,9 @@
 import { defineRoute } from "@teyik0/furin";
 
 import { Page } from "../../../components/page";
+import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount } from "../../../lib/format";
-import { Stats } from "./components/user-ui";
 import { PAGE_SIZE, UsersTable } from "./components/users-table";
 import { usersQuery, UsersToolbar } from "./components/users-toolbar";
 

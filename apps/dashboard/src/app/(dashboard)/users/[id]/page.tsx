@@ -2,6 +2,7 @@ import { defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
 import { Page } from "../../../../components/page";
+import { Stats } from "../../../../components/stats";
 import { api, authClient } from "../../../../lib/api";
 import { formatAgo, formatCount, formatPrice } from "../../../../lib/format";
 import {
@@ -12,7 +13,6 @@ import {
   UserSessions,
 } from "../components/user-detail";
 import { ORDERS_PAGE_SIZE, UserOrders } from "../components/user-orders";
-import { Stats } from "../components/user-ui";
 
 export const route = defineRoute("/(dashboard)/users/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
