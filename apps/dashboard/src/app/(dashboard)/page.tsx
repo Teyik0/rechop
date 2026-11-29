@@ -50,6 +50,17 @@ const LOW_STOCK = {
 export const route = defineRoute("/(dashboard)/")
   .config({ mode: "ssr" })
   .loader(async ({ headers: { cookie } }) => {
+    const [orders, products] = await Promise.all([
+      api.orders.facets.get({ query: {}, headers: { cookie } }),
+      api.products.facets.get({ query: {}, headers: { cookie } }),
+    ]);
+    if (orders.error) {
+      throw orders.error;
+    }
+    if (products.error) {
+      throw products.error;
+    }
+
     const stats = (async () => {
       const [users, ...revenue] = await Promise.all([
         api.users.facets.get({ query: {}, headers: { cookie } }),
@@ -89,16 +100,6 @@ export const route = defineRoute("/(dashboard)/")
       }
     })();
 
-    const [orders, products] = await Promise.all([
-      api.orders.facets.get({ query: {}, headers: { cookie } }),
-      api.products.facets.get({ query: {}, headers: { cookie } }),
-    ]);
-    if (orders.error) {
-      throw orders.error;
-    }
-    if (products.error) {
-      throw products.error;
-    }
     return defer({
       orders: orders.data,
       products: products.data,
@@ -268,7 +269,7 @@ function NeedsAttention({
         >
           <Link
             className={ROW_LINK}
-            search={{ status: "FULFILLED" }}
+            search={{ status: "FULFILLED", shippingStatus: "PENDING" }}
             to="/orders"
           >
             To ship
@@ -378,8 +379,10 @@ function RecentOrders() {
   );
 }
 
-const levelOf = ({ lowStockAt, totalStock }: ProductModel.productListItem) =>
-  lowStockAt ? Math.min(100, (totalStock / lowStockAt) * 100) : 0;
+type Level = NonNullable<ProductModel.productListItem["lowestStock"]>;
+const NO_STOCK: Level = { quantity: 0, lowStockAt: 0 };
+const levelOf = ({ quantity, lowStockAt }: Level) =>
+  lowStockAt ? Math.min(100, (quantity / lowStockAt) * 100) : 0;
 
 function LowStock() {
   const { data } = useQuery(api.products.get.live({ query: LOW_STOCK }));
@@ -388,7 +391,7 @@ function LowStock() {
     <Panel action={<ViewAll to="/products" />} title="Low Stock">
       {items.length ? (
         <ul className="divide-y">
-          {items.map((product) => (
+          {items.map(({ lowestStock: stock, ...product }) => (
             <li className={`${ROW} py-2.5`} key={product.id}>
               {product.img ? (
                 <img
@@ -416,17 +419,18 @@ function LowStock() {
                 >
                   <span
                     className="bg-warning block h-full rounded-full"
-                    style={{ width: `${levelOf(product)}%` }}
+                    style={{ width: `${levelOf(stock ?? NO_STOCK)}%` }}
                   />
                 </span>
               </div>
               <span className="text-right text-xs whitespace-nowrap tabular-nums">
                 <span className="text-warning block text-sm font-medium">
-                  {formatStock(product.totalStock, product.stockDimension)} left
+                  {formatStock(stock?.quantity ?? 0, product.stockDimension)}{" "}
+                  left
                 </span>
                 <span className="text-muted-foreground">
-                  alert at{" "}
-                  {formatStock(product.lowStockAt, product.stockDimension)}
+                  {product.variantCount > 1 ? "lowest variant · " : ""}alert at{" "}
+                  {formatStock(stock?.lowStockAt ?? 0, product.stockDimension)}
                 </span>
               </span>
             </li>

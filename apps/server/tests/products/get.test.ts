@@ -418,7 +418,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expect(lows.data?.[0]?.variantCount).toBe(1);
     });
 
-    it("sums the alert level of each inventory once, for admins only", async () => {
+    it("gives the inventory closest to its alert level, for admins only", async () => {
       const own = await createTestVariant(testDb, { stock: 5, lowStockAt: 10 });
       await insertVariant(testDb.db, {
         productId: own.productId,
@@ -457,18 +457,15 @@ describe.concurrent("GET /products - Integration Tests", () => {
         Object.fromEntries(
           (admin.data ?? [])
             .map(adminView)
-            .map(({ id, lowStockAt, totalStock }) => [
-              id,
-              [lowStockAt, totalStock],
-            ]),
+            .map(({ id, lowestStock }) => [id, lowestStock]),
         ),
       ).toEqual({
-        [own.productId]: [14, 8],
-        [shared.productId]: [1000, 5000],
+        [own.productId]: { quantity: 5, lowStockAt: 10 },
+        [shared.productId]: { quantity: 5000, lowStockAt: 1000 },
       });
       expect(visitor.data).toHaveLength(2);
       for (const item of visitor.data ?? []) {
-        expect(item).not.toHaveProperty("lowStockAt");
+        expect(item).not.toHaveProperty("lowestStock");
       }
       await expectNoDrift(testDb);
     });

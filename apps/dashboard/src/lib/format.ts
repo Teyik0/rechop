@@ -63,6 +63,16 @@ export const formatDay = (value: Date | string) =>
   shortDate.format(new Date(value));
 
 const count = new Intl.NumberFormat("en-US");
+const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+export const changeOf = (current: number, previous: number) => {
+  if (!previous) {
+    return {};
+  }
+  const change = `${percent.format((Math.abs(current - previous) / previous) * 100)} %`;
+  return current < previous
+    ? { hint: `−${change}`, tone: "destructive" as const }
+    : { hint: `+${change}`, tone: "success" as const };
+};
 export const formatCount = (n: number) => count.format(n);
 
 const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });

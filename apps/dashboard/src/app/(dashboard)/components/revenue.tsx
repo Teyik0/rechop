@@ -16,6 +16,7 @@ import { Panel } from "../../../components/panel";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import {
+  changeOf,
   formatCount,
   formatDate,
   formatDay,
@@ -39,11 +40,6 @@ export function Kpis({ users }: { users: UserModel.facets }) {
   }
   const revenue = sum(data.days.map((day) => day.revenue));
   const orders = sum(data.days.map((day) => day.orders));
-  const change = data.previousRevenue
-    ? Math.round(
-        ((revenue - data.previousRevenue) / data.previousRevenue) * 100,
-      )
-    : null;
   const recent = data.days.slice(-14);
   return (
     <Stats
@@ -51,11 +47,7 @@ export function Kpis({ users }: { users: UserModel.facets }) {
         {
           label: "Revenue · 30 Days",
           value: formatPrice(revenue),
-          hint:
-            change === null
-              ? undefined
-              : `${change < 0 ? "−" : "+"}${Math.abs(change)} %`,
-          tone: change !== null && change < 0 ? "destructive" : "success",
+          ...changeOf(revenue, data.previousRevenue),
           trend: recent.map((day) => day.revenue),
         },
         {

@@ -639,10 +639,11 @@ export const productService = {
     const listing = db
       .select({
         ...getColumns(productTable),
-        lowStockAt:
-          sql`(select coalesce(sum(${inventoryTable.lowStockAt}), 0) from ${inventoryTable} where ${inventoryTable.productId} = ${productTable.id})`.mapWith(
-            Number,
-          ),
+        lowestStock: sql<ProductModel.productListItem["lowestStock"]>`(
+          select json_build_object('quantity', ${inventoryTable.quantity}, 'lowStockAt', ${inventoryTable.lowStockAt})
+          from ${inventoryTable} where ${inventoryTable.productId} = ${productTable.id}
+          order by ${inventoryTable.quantity}::float8 / greatest(${inventoryTable.lowStockAt}, 1), ${inventoryTable.id}
+          limit 1)`,
         img: cover.urlThumb,
         imgMedium: cover.urlMedium,
         stockDimension: stats.stockDimension,

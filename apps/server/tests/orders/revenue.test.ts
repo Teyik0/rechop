@@ -21,6 +21,21 @@ const user = treaty(ordersRouter, {
 });
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+const shopOffset = (date: Date) =>
+  new Intl.DateTimeFormat("en", {
+    timeZone: SHOP_TIME_ZONE,
+    timeZoneName: "longOffset",
+  })
+    .formatToParts(date)
+    .find(({ type }) => type === "timeZoneName")
+    ?.value.slice(3) ?? "";
+const shopMidnight = () => {
+  const now = new Date();
+  const day = new Intl.DateTimeFormat("en-CA", {
+    timeZone: SHOP_TIME_ZONE,
+  }).format(now);
+  return new Date(`${day}T00:00:00${shopOffset(now)}`).getTime();
+};
 const shopDate = (date: Date) =>
   new Date(
     new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TIME_ZONE }).format(date),
@@ -29,11 +44,13 @@ const shopDate = (date: Date) =>
 describe.concurrent("orders revenue", () => {
   test("sums paid orders per shop day, against the previous period, as the facets do", async () => {
     const userId = await createTestUser(testDb);
-    const order = (status: OrderStatus, totalAmount: number, days: number) =>
-      createTestOrder(testDb, userId, status, {
-        totalAmount,
-        createdAt: daysAgo(days),
-      });
+    const order = (
+      status: OrderStatus,
+      totalAmount: number,
+      days: number,
+      createdAt = daysAgo(days),
+    ) => createTestOrder(testDb, userId, status, { totalAmount, createdAt });
+    const midnight = shopMidnight();
     await Promise.all([
       order("PAID", 1000, 0),
       order("FULFILLED", 2000, 1),
@@ -43,6 +60,8 @@ describe.concurrent("orders revenue", () => {
       order("REFUNDED", 99, 0),
       order("CANCELLED", 99, 0),
       order("PENDING", 99, 0),
+      order("PAID", 300, 0, new Date(midnight + 1_800_000)),
+      order("PAID", 500, 1, new Date(midnight - 1_800_000)),
     ]);
 
     const revenueOf = async (period: "7d" | "30d" | "90d") => {
@@ -62,13 +81,13 @@ describe.concurrent("orders revenue", () => {
     expect(facets.data).toMatchObject({
       revenue: month.total,
       previousRevenue: month.previousRevenue,
-      paidOrders: 3,
+      paidOrders: 5,
     });
     expect(month.days).toHaveLength(30);
     expect(month.days.at(0)?.date).toEqual(shopDate(daysAgo(29)));
     expect(month.days.slice(-2)).toEqual([
-      { date: shopDate(daysAgo(1)), revenue: 2000, orders: 1 },
-      { date: shopDate(new Date()), revenue: 1000, orders: 1 },
+      { date: shopDate(daysAgo(1)), revenue: 2500, orders: 2 },
+      { date: shopDate(new Date()), revenue: 1300, orders: 2 },
     ]);
     expect(
       [week, month, quarter].map(({ days, total, previousRevenue }) => [
@@ -77,9 +96,9 @@ describe.concurrent("orders revenue", () => {
         previousRevenue,
       ]),
     ).toEqual([
-      [7, 3000, 4000],
-      [30, 7000, 8000],
-      [90, 31_000, 0],
+      [7, 3800, 4000],
+      [30, 7800, 8000],
+      [90, 31_800, 0],
     ]);
   });
 
