@@ -16,7 +16,12 @@ export const route = defineRoute("/(dashboard)/users/")
         headers: { cookie },
       }),
       api.users.facets.get({
-        query: { search: query.search },
+        query: {
+          search: query.search,
+          filter: query.filter,
+          orders: query.orders,
+          joined: query.joined,
+        },
         headers: { cookie },
       }),
     ]);

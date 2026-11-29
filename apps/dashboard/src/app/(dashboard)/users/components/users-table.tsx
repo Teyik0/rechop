@@ -54,7 +54,7 @@ export function UsersTable({
         <EmptyHeader>
           <EmptyTitle>No users found</EmptyTitle>
           <EmptyDescription>
-            Try another search, or clear the filter.
+            Try another search, or clear the filters.
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -145,7 +145,7 @@ export function UsersTable({
       <LoadMore
         {...infinite}
         loaded={users.length}
-        total={facets[query.filter ?? "all"]}
+        total={facets.filter[query.filter ?? "all"]}
       />
     </div>
   );

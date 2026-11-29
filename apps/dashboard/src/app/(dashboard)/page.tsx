@@ -269,7 +269,7 @@ function NeedsAttention({
         >
           <Link
             className={ROW_LINK}
-            search={{ status: "FULFILLED", shippingStatus: "PENDING" }}
+            search={{ status: "FULFILLED", shipping: ["PENDING"] }}
             to="/orders"
           >
             To ship
