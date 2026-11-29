@@ -1,0 +1,22 @@
+apps/server/src/modules/orders/index.ts
+  s_1cb60a6ac4a9a9::t_34c7b98b98f596 76-77
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_1cb60a6ac4a9a9::t_3cd2b46c367711 569
+  s_1cb60a6ac4a9a9::t_6179efd4292ab2 578
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9c6733e786958699b62660965660e82901b80d8a",
+  "prompts": {},
+  "sessions": {
+    "s_1cb60a6ac4a9a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "92e2b7c7-3c25-4bd2-aae4-3ed31f96cc32",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
