@@ -1,0 +1,22 @@
+.github/scripts/prune-server-images.ts
+  s_441a54f1c82ddf::t_4198beea66d16c 6,35
+  s_441a54f1c82ddf::t_c3149d6e2a3657 16-17,30-34,36-42,60,62,71-72,74-82
+.github/workflows/preview.yaml
+  s_441a54f1c82ddf::t_3ae365551c73e4 76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f69d5874bddf733718f620e0eb1898de6604625e",
+  "prompts": {},
+  "sessions": {
+    "s_441a54f1c82ddf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "816d5576-eab4-4054-9015-ec7b5d8d9e71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

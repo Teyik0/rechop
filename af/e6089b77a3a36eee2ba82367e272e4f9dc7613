@@ -1,0 +1,22 @@
+.github/workflows/preview.yaml
+  s_441a54f1c82ddf::t_cd5b3ae0f6e79f 75-77
+.github/scripts/prune-server-images.ts
+  s_441a54f1c82ddf::t_3ec7b66a2c02eb 1-71
+  s_441a54f1c82ddf::t_a0b696e51de3bb 72-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "afe6089b77a3a36eee2ba82367e272e4f9dc7613",
+  "prompts": {},
+  "sessions": {
+    "s_441a54f1c82ddf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "816d5576-eab4-4054-9015-ec7b5d8d9e71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

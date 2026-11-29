@@ -1,0 +1,28 @@
+apps/server/tests/orders/routes.test.ts
+  s_441a54f1c82ddf::t_7ec25519a7c255 5,448-450,452-457,459-467,470-491,495-507,510-518,534-561,563
+  s_441a54f1c82ddf::t_e4a8bd8ad9eb5f 451,458,468-469,492-494,508-509,519-533
+  s_441a54f1c82ddf::t_69f18240a1dc70 562
+  s_441a54f1c82ddf::t_7dfbaec8b8be71 564
+apps/server/src/modules/orders/model.ts
+  s_441a54f1c82ddf::t_ee35bd5e2eaf8a 24-32,81-88,96-100,106
+apps/server/src/modules/orders/service.ts
+  s_441a54f1c82ddf::t_3359a49176977e 227-228,234-237,248,250-254,257-260,271-282,291-292,295-296,572-576,580-583,587-588,590,595-610,612-620
+  s_441a54f1c82ddf::t_e4a8bd8ad9eb5f 577-579,592-594
+  s_441a54f1c82ddf::t_a58e4dbfe53359 621
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "697e2fb4f2b8459acb5b0b9315f01e923749d2e1",
+  "prompts": {},
+  "sessions": {
+    "s_441a54f1c82ddf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "816d5576-eab4-4054-9015-ec7b5d8d9e71",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
