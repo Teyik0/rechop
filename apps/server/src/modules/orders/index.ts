@@ -73,6 +73,8 @@ export const ordersRouter = new Elysia({
     },
     async ({ params, body, invalidate }) => {
       invalidate("/orders");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
       return await orderService.updateStatus({ ...params, ...body });
     },
   )

@@ -566,7 +566,7 @@ function Overview({ facets }: { facets: InventoryModel.facets }) {
         {
           label: "Stocks",
           value: formatCount(all),
-          hint: `${formatCount(facets.owner.shared)} shared`,
+          hint: `${formatCount(all - out - low)} in stock`,
         },
         {
           label: "Need Restock",
@@ -575,7 +575,7 @@ function Overview({ facets }: { facets: InventoryModel.facets }) {
           tone: out ? "destructive" : undefined,
         },
         {
-          label: "Reserved",
+          label: "Reserved Stocks",
           value: formatCount(facets.reserved),
           hint: `${formatCount(facets.openOrders)} open ${facets.openOrders === 1 ? "order" : "orders"}`,
         },
