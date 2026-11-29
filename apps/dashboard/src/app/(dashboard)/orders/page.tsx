@@ -223,7 +223,13 @@ function OrdersTable({ query }: { query: OrdersQuery }) {
       }),
     { next: (last) => last.page * last.limit < last.total },
   );
-  const orders = infinite.pages.flatMap(({ items }) => items);
+  const orders = [
+    ...new Map(
+      infinite.pages
+        .flatMap(({ items }) => items)
+        .map((order) => [order.id, order]),
+    ).values(),
+  ];
   const total = infinite.pages[0]?.total ?? 0;
 
   if (orders.length === 0 && !infinite.error) {
