@@ -88,6 +88,11 @@ export function SearchInput({
     onSearch(next);
   };
   useEffect(() => {
+    if (normalize(text) === value) {
+      clearTimeout(debounce.current);
+    }
+  }, [normalize, text, value]);
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (

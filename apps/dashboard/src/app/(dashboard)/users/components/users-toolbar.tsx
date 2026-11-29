@@ -42,7 +42,7 @@ const FILTERS = [
 
 const ORDERS = {
   with: "With Paid Orders",
-  without: "No Orders",
+  without: "No Paid Orders",
 } satisfies Record<NonNullable<UsersQuery["orders"]>, string>;
 
 const SORTS = {
