@@ -35,7 +35,9 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { Panel } from "../../../../components/panel";
 import { authClient } from "../../../../lib/api";
+import { device, MOBILE } from "../../../../lib/device";
 import { formatAgo, formatDate } from "../../../../lib/format";
 import { BannedBadge, RoleBadge, UserAvatar } from "./user-ui";
 
@@ -49,30 +51,6 @@ const copy = async (text: string) => {
     toast.error("Couldn’t copy to the clipboard.");
   }
 };
-
-function Panel({
-  action,
-  children,
-  className = "",
-  title,
-}: {
-  action?: ReactNode;
-  children: ReactNode;
-  className?: string;
-  title: string;
-}) {
-  return (
-    <section
-      className={`bg-card overflow-hidden rounded-xl border ${className}`}
-    >
-      <h2 className="flex h-12 items-center gap-2 border-b px-4 text-sm font-semibold">
-        {title}
-        {action}
-      </h2>
-      {children}
-    </section>
-  );
-}
 
 const DURATIONS = [
   ["1 day", 86_400],
@@ -295,6 +273,14 @@ const PROVIDERS: Record<string, string> = {
   google: "Google",
 };
 
+const METHODS: Record<string, string> = {
+  email: "Password",
+  google: "Google",
+  passkey: "Passkey",
+  "email-otp": "Email code",
+  "magic-link": "Magic link",
+};
+
 export function UserDetails({ profile }: { profile: UserModel.userResult }) {
   return (
     <Panel title="Details">
@@ -331,6 +317,16 @@ export function UserDetails({ profile }: { profile: UserModel.userResult }) {
             "—"
           )}
         </dd>
+        <dt>Last Sign-in</dt>
+        <dd>
+          {profile.lastLoginMethod
+            ? (METHODS[profile.lastLoginMethod] ?? profile.lastLoginMethod)
+            : "—"}
+        </dd>
+        <dt>Two-Factor</dt>
+        <dd>{profile.twoFactorEnabled ? "On" : "Off"}</dd>
+        <dt>Passkeys</dt>
+        <dd className="tabular-nums">{profile.passkeys}</dd>
         <dt>Updated</dt>
         <dd suppressHydrationWarning>{formatAgo(profile.updatedAt)}</dd>
       </dl>
@@ -400,29 +396,6 @@ export function UserRole({
     </Panel>
   );
 }
-
-const BROWSERS = [
-  ["Edg/", "Edge"],
-  ["Firefox/", "Firefox"],
-  ["Chrome/", "Chrome"],
-  ["Safari/", "Safari"],
-] as const;
-const SYSTEMS = [
-  ["iPhone", "iOS"],
-  ["iPad", "iPadOS"],
-  ["Android", "Android"],
-  ["Mac OS X", "macOS"],
-  ["Windows", "Windows"],
-  ["Linux", "Linux"],
-] as const;
-
-const MOBILE = /iPhone|iPad|Android/u;
-
-const device = (agent: string | null | undefined) =>
-  [BROWSERS, SYSTEMS]
-    .map((list) => list.find(([needle]) => agent?.includes(needle))?.[1])
-    .filter(Boolean)
-    .join(" · ") || "Unknown device";
 
 function RevokeButton({
   children,

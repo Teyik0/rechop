@@ -4,6 +4,7 @@ import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import {
   accountTable,
   orderTable,
+  passkeyTable,
   sessionTable,
   userTable,
 } from "../../../drizzle/schema";
@@ -93,6 +94,9 @@ export const userService = {
         providers: sql<
           string[]
         >`array(select ${accountTable.providerId} from ${accountTable} where ${accountTable.userId} = ${userTable.id} order by ${accountTable.providerId})`,
+        lastLoginMethod: userTable.lastLoginMethod,
+        twoFactorEnabled: userTable.twoFactorEnabled,
+        passkeys: sql<number>`(select count(*)::int from ${passkeyTable} where ${passkeyTable.userId} = ${userTable.id})`,
         updatedAt: userTable.updatedAt,
       })
       .from(userTable)

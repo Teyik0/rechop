@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useState } from "react";
 
 import { FieldError } from "./field";
@@ -5,16 +6,17 @@ import { SubmitButton } from "./form";
 
 interface GoogleSignInFormProps {
   action: () => Promise<string | undefined>;
+  badge?: ReactNode;
 }
 
-export function GoogleSignInForm({ action }: GoogleSignInFormProps) {
+export function GoogleSignInForm({ action, badge }: GoogleSignInFormProps) {
   const [error, setError] = useState<string>();
   return (
     <form
       action={async () => setError(await action())}
       className="flex flex-col gap-3"
     >
-      <SubmitButton variant="outline">
+      <SubmitButton className="relative" variant="outline">
         <svg
           aria-hidden="true"
           data-icon="inline-start"
@@ -39,6 +41,7 @@ export function GoogleSignInForm({ action }: GoogleSignInFormProps) {
           />
         </svg>
         Continue with Google
+        {badge}
       </SubmitButton>
       {error ? <FieldError>{error}</FieldError> : null}
     </form>

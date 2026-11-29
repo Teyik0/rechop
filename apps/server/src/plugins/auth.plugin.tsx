@@ -1,5 +1,8 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { passkey } from "@better-auth/passkey";
 import { stripe } from "@better-auth/stripe";
+import MagicLink from "@spice-world/emails/src/magic-link";
+import OneTimeCode from "@spice-world/emails/src/one-time-code";
 import PasswordReset from "@spice-world/emails/src/password-reset";
 import ResetPassword from "@spice-world/emails/src/reset-password";
 import VerifyEmail from "@spice-world/emails/src/spiceworld-welcome";
@@ -7,7 +10,16 @@ import { db } from "@spice-world/server/lib/db";
 import { env, origins } from "@spice-world/server/lib/env";
 import { stripeClient } from "@spice-world/server/lib/stripe";
 import { betterAuth } from "better-auth/minimal";
-import { admin, oAuthProxy, openAPI } from "better-auth/plugins";
+import {
+  admin,
+  emailOTP,
+  haveIBeenPwned,
+  lastLoginMethod,
+  magicLink,
+  oAuthProxy,
+  openAPI,
+  twoFactor,
+} from "better-auth/plugins";
 import type { MacroTypeLambda } from "elysia";
 import { Elysia, macroType } from "elysia";
 import { Resend } from "resend";
@@ -109,6 +121,36 @@ export const auth = betterAuth({
   plugins: [
     openAPI(),
     admin(),
+    twoFactor({ issuer: "Spice World", allowPasswordless: true }),
+    passkey({ rpName: "Spice World" }),
+    haveIBeenPwned(),
+    lastLoginMethod({ storeInDatabase: true }),
+    emailOTP({
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        const { error } = await resend.emails.send({
+          from,
+          to: [email],
+          subject: `Spice World - Votre code : ${otp}`,
+          react: <OneTimeCode code={otp} purpose={type} />,
+        });
+        if (error) {
+          throw new Error(error.message);
+        }
+      },
+    }),
+    magicLink({
+      sendMagicLink: async ({ email, url }) => {
+        const { error } = await resend.emails.send({
+          from,
+          to: [email],
+          subject: "Spice World - Votre lien de connexion",
+          react: <MagicLink signInLink={url} />,
+        });
+        if (error) {
+          throw new Error(error.message);
+        }
+      },
+    }),
     oAuthProxy({
       currentURL: env.BETTER_AUTH_URL,
       productionURL: env.BETTER_AUTH_PRODUCTION_URL,
@@ -171,7 +213,10 @@ export const betterAuthPlugin = new Elysia({
     access: (level: "optional" | "login" | "admin") => ({
       $type: macroType<AccessContext>(),
       async derive({ log, request: { headers }, problem, set }) {
-        const session = await auth.api.getSession({ headers });
+        const session = await auth.api.getSession({
+          headers,
+          query: { disableCookieCache: level !== "optional" },
+        });
         log.set({
           user: session
             ? { id: session.user.id, role: session.user.role }

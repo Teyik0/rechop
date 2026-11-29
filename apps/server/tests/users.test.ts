@@ -60,7 +60,15 @@ describe.concurrent("users routes", () => {
       api.users({ id: user.id }).get(),
     ]);
     expectDefined(byId.data);
-    const { stripeCustomerId, providers, updatedAt, ...item } = byId.data;
+    const {
+      stripeCustomerId,
+      providers,
+      lastLoginMethod,
+      twoFactorEnabled,
+      passkeys,
+      updatedAt,
+      ...item
+    } = byId.data;
     expect(list.data).toEqual([item]);
     expect(byId.data).toMatchObject({
       id: user.id,
@@ -70,6 +78,9 @@ describe.concurrent("users routes", () => {
       lastOrderAt: fulfilled.createdAt,
       lastActiveAt: session.updatedAt,
       providers: [],
+      lastLoginMethod: null,
+      twoFactorEnabled: false,
+      passkeys: 0,
     });
   });
 

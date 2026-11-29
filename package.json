@@ -26,6 +26,7 @@
     "react-dom": "^19.3.1",
     "@elysia/eden": "2.0.0-rc.1",
     "@better-auth/drizzle-adapter": "1.7.28",
+    "@better-auth/passkey": "1.7.28",
     "@better-auth/stripe": "1.7.28",
     "better-auth": "1.7.28",
     "evlog": "2.37.1"

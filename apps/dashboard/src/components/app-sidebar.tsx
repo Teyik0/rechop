@@ -28,6 +28,7 @@ import {
   ChevronsUpDownIcon,
   LogOutIcon,
   MoonIcon,
+  ShieldCheckIcon,
   SunIcon,
   UsersIcon,
 } from "lucide-react";
@@ -121,6 +122,10 @@ export function AppSidebar({
                 side="right"
               >
                 <DropdownMenuGroup>
+                  <DropdownMenuItem render={<Link to="/security" />}>
+                    <ShieldCheckIcon />
+                    Security
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() =>
                       setTheme(theme === "dark" ? "light" : "dark")
