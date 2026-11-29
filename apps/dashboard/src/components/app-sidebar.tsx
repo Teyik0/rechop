@@ -29,6 +29,7 @@ import {
   CircleUserIcon,
   LogOutIcon,
   MoonIcon,
+  ReceiptTextIcon,
   SunIcon,
   UsersIcon,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import { useTheme } from "./theme";
 
 const NAV = [
   { title: "Dashboard", to: "/", icon: ChartSplineIcon },
+  { title: "Orders", to: "/orders", icon: ReceiptTextIcon },
   { title: "Products", to: "/products", icon: BoxesIcon },
   { title: "Users", to: "/users", icon: UsersIcon },
 ] as const;

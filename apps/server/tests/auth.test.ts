@@ -319,26 +319,25 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
         const order = await createTestOrder(testDb, normalUser.user.id, "PAID");
 
         // Admin can update order status
-        const { data, status } = await ordersApi.orders["by-id"]({
-          id: order.id,
-        }).status.patch(
-          {
-            status: "FULFILLED",
-            trackingNumber: "TRACK123",
-          },
-          {
-            headers: {
-              cookie: adminUserCookie,
+        const { data, status } = await ordersApi
+          .orders({
+            id: order.id,
+          })
+          .status.patch(
+            {
+              status: "FULFILLED",
             },
-          },
-        );
+            {
+              headers: {
+                cookie: adminUserCookie,
+              },
+            },
+          );
 
         expect(status).toBe(200);
         expect(data).toMatchObject({
           id: order.id,
           status: "FULFILLED",
-          trackingNumber: "TRACK123",
-          shippingStatus: "SHIPPED",
           user: { id: normalUser.user.id, email: normalUser.user.email },
           items: [{ quantity: 1 }],
         });
@@ -348,18 +347,20 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
         const order = await createTestOrder(testDb, normalUser.user.id);
 
         // Normal user cannot update order status
-        const { data, status } = await ordersApi.orders["by-id"]({
-          id: order.id,
-        }).status.patch(
-          {
-            status: "PAID",
-          },
-          {
-            headers: {
-              cookie: normalUserCookie,
+        const { data, status } = await ordersApi
+          .orders({
+            id: order.id,
+          })
+          .status.patch(
+            {
+              status: "PAID",
             },
-          },
-        );
+            {
+              headers: {
+                cookie: normalUserCookie,
+              },
+            },
+          );
 
         expect(data).toBeNull();
         expect(status).toBe(403);

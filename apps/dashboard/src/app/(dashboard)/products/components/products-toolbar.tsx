@@ -31,14 +31,9 @@ import {
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 
-import { formatCount } from "../../../../lib/format";
+import { formatCount, label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
-import {
-  label,
-  STATUSES,
-  usePrefetchQuery,
-  useProductsQuery,
-} from "./products-query";
+import { STATUSES, usePrefetchQuery, useProductsQuery } from "./products-query";
 
 const SORTS = {
   name: "Name",

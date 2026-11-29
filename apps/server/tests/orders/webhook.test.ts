@@ -135,6 +135,41 @@ describe.concurrent("Stripe webhook", () => {
     await expectOrder(other.id, { status: "PENDING" });
   });
 
+  test("a full refund marks the order REFUNDED, also when delivered twice", async () => {
+    const paymentIntentId = `pi_${crypto.randomUUID()}`;
+    const order = await createTestOrder(testDb, userId, "FULFILLED", {
+      shippingStatus: "SHIPPED",
+      stripePaymentIntentId: paymentIntentId,
+    });
+    const charge = { payment_intent: paymentIntentId, refunded: true };
+    expect(await send("charge.refunded", charge)).toBe(200);
+    expect(await send("charge.refunded", charge)).toBe(200);
+    await expectOrder(order.id, { status: "REFUNDED" });
+  });
+
+  test("a partial refund keeps the order PAID", async () => {
+    const paymentIntentId = `pi_${crypto.randomUUID()}`;
+    const order = await createTestOrder(testDb, userId, "PAID", {
+      stripePaymentIntentId: paymentIntentId,
+    });
+    expect(
+      await send("charge.refunded", {
+        payment_intent: paymentIntentId,
+        refunded: false,
+      }),
+    ).toBe(200);
+    await expectOrder(order.id, { status: "PAID" });
+  });
+
+  test("a refund of a charge outside the shop is acknowledged", async () => {
+    expect(
+      await send("charge.refunded", {
+        payment_intent: `pi_${crypto.randomUUID()}`,
+        refunded: true,
+      }),
+    ).toBe(200);
+  });
+
   test("an invalid signature is rejected", async () => {
     const order = await createOrder();
     expect(

@@ -28,9 +28,8 @@ import { useState } from "react";
 import type { TSchema } from "typebox";
 import { Value } from "typebox/value";
 
-import { formatCount, formatStock } from "../../../../lib/format";
+import { formatCount, formatStock, label } from "../../../../lib/format";
 import { variantName } from "./product-quick-edit";
-import { label } from "./products-query";
 import type { StockDraft } from "./stock";
 import {
   DIMENSIONS,

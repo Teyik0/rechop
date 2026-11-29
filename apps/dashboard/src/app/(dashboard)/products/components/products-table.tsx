@@ -49,11 +49,12 @@ import {
   formatCount,
   formatPrice,
   formatStock,
+  label,
 } from "../../../../lib/format";
 import { BulkActions } from "./bulk-actions";
 import { useQuickEditContext } from "./product-quick-edit";
 import type { ProductsQuery } from "./products-query";
-import { label, listQuery, STATUSES, useProductsQuery } from "./products-query";
+import { listQuery, STATUSES, useProductsQuery } from "./products-query";
 import { CategoryFilter, FilterGroup, MenuCount } from "./products-toolbar";
 
 export const PAGE_SIZE = 25;

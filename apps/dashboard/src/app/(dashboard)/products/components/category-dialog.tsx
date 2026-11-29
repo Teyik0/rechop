@@ -49,8 +49,8 @@ import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { api } from "../../../../lib/api";
+import { label as capitalized } from "../../../../lib/format";
 import { useObjectUrl } from "./product-images";
-import { label as capitalized } from "./products-query";
 
 type Category = CategoryModel.categoryResult;
 

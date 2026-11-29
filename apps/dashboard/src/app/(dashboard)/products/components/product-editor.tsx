@@ -50,7 +50,7 @@ import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { api } from "../../../../lib/api";
-import { formatAgo, formatStock } from "../../../../lib/format";
+import { formatAgo, formatStock, label } from "../../../../lib/format";
 import { ON_DARK } from "./bulk-actions";
 import { CategoryActions, CategoryAttributes } from "./category-dialog";
 import { CollectionDialog, ProductCollections } from "./collection-dialog";
@@ -62,7 +62,7 @@ import {
   savedStock,
   StockModeToggle,
 } from "./product-variants";
-import { label, STATUSES } from "./products-query";
+import { STATUSES } from "./products-query";
 import { Price, STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
 import {

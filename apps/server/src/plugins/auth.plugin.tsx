@@ -220,6 +220,13 @@ export const auth = betterAuth({
             }
             break;
           }
+          case "charge.refunded": {
+            const { payment_intent, refunded } = event.data.object;
+            if (refunded && typeof payment_intent === "string") {
+              await orderService.handleOrderRefunded(payment_intent);
+            }
+            break;
+          }
           default:
         }
       },
