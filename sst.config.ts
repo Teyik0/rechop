@@ -47,18 +47,33 @@ export default $config({
         alias: webDomain,
         deploymentId: web.id,
       });
-      const storefront = process.env.VERCEL_STOREFRONT_PROJECT_ID
-        ? new vercel.Deployment("spice-world-storefront-pr", {
-            projectId: process.env.VERCEL_STOREFRONT_PROJECT_ID,
-            ref: process.env.PR_SHA as string,
-            production: false,
-            environment: { API_URL: $interpolate`https://${server.url}` },
-            deleteOnDestroy: true,
-          })
-        : undefined;
+      const storefrontDomain = `spice-world-storefront-${$app.stage}-teyik0-team.vercel.app`;
+      const storefrontProject = new vercel.Project(
+        "spice-world-storefront-pr",
+        {
+          name: `spice-world-storefront-${$app.stage}`,
+          rootDirectory: "apps/storefront",
+          resourceConfig: { functionDefaultRegions: ["fra1"] },
+          gitRepository: {
+            type: "github",
+            repo: "Teyik0/spice-world",
+          },
+        },
+      );
+      const storefront = new vercel.Deployment("spice-world-storefront-pr", {
+        projectId: storefrontProject.id,
+        ref: process.env.PR_SHA as string,
+        production: false,
+        environment: { API_URL: $interpolate`https://${server.url}` },
+        deleteOnDestroy: true,
+      });
+      new vercel.Alias("spice-world-storefront-pr-alias", {
+        alias: storefrontDomain,
+        deploymentId: storefront.id,
+      });
       return {
         server: server.url,
-        storefront: storefront?.url,
+        storefront: storefrontDomain,
         web: webDomain,
       };
     }
@@ -220,7 +235,6 @@ export default $config({
       NEON_PROJECT_ID: neonProject.id,
       VERCEL_SERVER_PROJECT_ID: spiceWorldServer.id,
       VERCEL_WEB_PROJECT_ID: spiceWorldDashboard.id,
-      VERCEL_STOREFRONT_PROJECT_ID: spiceWorldStorefront.id,
     };
   },
 });

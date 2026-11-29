@@ -18,7 +18,6 @@ env:
   CLOUDFLARE_DEFAULT_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_DEFAULT_ACCOUNT_ID }}
   VERCEL_SERVER_PROJECT_ID: ${{ vars.VERCEL_SERVER_PROJECT_ID }}
   VERCEL_WEB_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
-  VERCEL_STOREFRONT_PROJECT_ID: ${{ vars.VERCEL_STOREFRONT_PROJECT_ID }}
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Pulumi plugin downloads hit the GitHub API rate limit otherwise
   ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }} # left unmasked so the admin can sign in to previews
 
@@ -79,7 +78,7 @@ jobs:
         run: |
           gh pr comment ${{ github.event.number }} --edit-last --create-if-none --body "### Preview \`${PR_SHA::7}\`
           - Web: https://$(jq -r .web .sst/outputs.json)
-          - Storefront: $(jq -r 'if .storefront then "https://" + .storefront else "not deployed (VERCEL_STOREFRONT_PROJECT_ID unset)" end' .sst/outputs.json)
+          - Storefront: https://$(jq -r .storefront .sst/outputs.json)
           - Server: https://$(jq -r .server .sst/outputs.json)"
 
   remove:
