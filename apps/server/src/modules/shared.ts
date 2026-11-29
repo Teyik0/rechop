@@ -25,6 +25,10 @@ export const nameLowerPatternWithNumber = t.String({
     "Use 3 to 100 lowercase letters or digits, with single spaces between words.",
 });
 
+const LIKE_WILDCARDS = /[\\%_]/gu;
+export const likePattern = (term: string) =>
+  `%${term.replace(LIKE_WILDCARDS, "\\$&")}%`;
+
 /** Bounds for array inputs: keeps bulk inserts under the Postgres parameter limit. */
 export const MAX_ATTRIBUTES = 50;
 export const MAX_ATTRIBUTE_VALUES = 100;

@@ -40,9 +40,8 @@ import type { TSchema } from "typebox";
 import { Value } from "typebox/value";
 
 import { api } from "../../../../lib/api";
-import { formatCount, formatStock } from "../../../../lib/format";
+import { formatCount, formatStock, label } from "../../../../lib/format";
 import { variantName } from "./product-quick-edit";
-import { label } from "./products-query";
 import type { Layout, Stock, StockDraft } from "./stock";
 import {
   availableOf,

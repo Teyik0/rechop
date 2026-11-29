@@ -21,8 +21,9 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { api } from "../../../../lib/api";
+import { label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
-import { label, STATUSES } from "./products-query";
+import { STATUSES } from "./products-query";
 
 export const ON_DARK =
   "text-background hover:bg-background/15 hover:text-background dark:hover:bg-background/15 aria-expanded:bg-background/15 aria-expanded:text-background";

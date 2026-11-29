@@ -1,4 +1,5 @@
 import { log } from "evlog";
+import Stripe from "stripe";
 
 import { env } from "../../lib/env";
 import { stripeClient } from "../../lib/stripe";
@@ -70,5 +71,28 @@ export async function closeStripeCheckout(sessionId: string) {
       throw error;
     }
     return settled !== "complete";
+  }
+}
+
+export async function isFullyRefunded(chargeId: string) {
+  const { refunded } = await stripeClient.charges.retrieve(chargeId);
+  return refunded;
+}
+
+export async function refundStripePayment(paymentIntentId: string) {
+  try {
+    const { status } = await stripeClient.refunds.create({
+      payment_intent: paymentIntentId,
+    });
+    return status;
+  } catch (error) {
+    if (
+      error instanceof Stripe.errors.StripeError &&
+      error.code === "charge_already_refunded"
+    ) {
+      return "succeeded";
+    }
+    log.error({ message: "Stripe refund failed", paymentIntentId, error });
+    return null;
   }
 }

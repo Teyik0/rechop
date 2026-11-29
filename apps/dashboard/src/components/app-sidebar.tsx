@@ -29,6 +29,7 @@ import {
   CircleUserIcon,
   LogOutIcon,
   MoonIcon,
+  ReceiptTextIcon,
   SunIcon,
   UsersIcon,
   WarehouseIcon,
@@ -40,6 +41,7 @@ import { useTheme } from "./theme";
 
 const NAV = [
   { title: "Dashboard", to: "/", icon: ChartSplineIcon },
+  { title: "Orders", to: "/orders", icon: ReceiptTextIcon },
   { title: "Products", to: "/products", icon: BoxesIcon },
   { title: "Stocks", to: "/stocks", icon: WarehouseIcon },
   { title: "Users", to: "/users", icon: UsersIcon },

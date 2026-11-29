@@ -385,7 +385,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
     };
     const paid = async (quantity: number) => {
       const { order } = await checkout([{ variantId: variant.id, quantity }]);
-      await orderService.handleOrderPaid(order.stripeSessionId, order.id, null);
+      await orderService.handleOrderPaid(
+        order.stripeSessionId,
+        order.id,
+        `pi_${order.id}`,
+      );
       return order;
     };
     const [shipped, refunded] = [await paid(3), await paid(2)];
@@ -398,6 +402,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
     expect(await shelfOf()).toEqual({ onHand: 7, reserved: 2 });
     expect(await stockOf(variant.id)).toBe(5);
 
+    await orderService.updateShipping({
+      id: shipped.id,
+      shippingStatus: "SHIPPED",
+      trackingNumber: "6A123",
+    });
     await orderService.updateStatus({ id: refunded.id, status: "REFUNDED" });
     await orderService.updateStatus({ id: shipped.id, status: "REFUNDED" });
     expect(await shelfOf()).toEqual({ onHand: 7, reserved: 0 });

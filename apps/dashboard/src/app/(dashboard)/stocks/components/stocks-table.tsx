@@ -82,8 +82,7 @@ import { toast } from "sonner";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { Stats } from "../../../../components/stats";
 import { api } from "../../../../lib/api";
-import { formatCount, formatStock } from "../../../../lib/format";
-import { label } from "../../products/components/products-query";
+import { formatCount, formatStock, label } from "../../../../lib/format";
 import { DIMENSIONS, StockInput } from "../../products/components/stock";
 
 type Stock = InventoryModel.inventoryResult;
@@ -573,6 +572,7 @@ function Overview({ facets }: { facets: InventoryModel.facets }) {
           label: "Need Restock",
           value: formatCount(out + low),
           hint: `${formatCount(out)} out`,
+          tone: out ? "destructive" : undefined,
         },
         {
           label: "Reserved",

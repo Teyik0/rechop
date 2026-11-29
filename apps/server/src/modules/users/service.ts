@@ -8,6 +8,7 @@ import {
   sessionTable,
   userTable,
 } from "../../../drizzle/schema";
+import { likePattern } from "../shared";
 import { UserNotFound } from "./errors";
 import type * as UserModel from "./model";
 
@@ -39,7 +40,7 @@ const listColumns = {
 };
 
 const listFilters = ({ search, filter }: Partial<UserModel.getQuery>) => {
-  const pattern = search && `%${search.replace(/[\\%_]/gu, "\\$&")}%`;
+  const pattern = search && likePattern(search);
   return and(
     pattern
       ? or(ilike(userTable.name, pattern), ilike(userTable.email, pattern))

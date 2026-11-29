@@ -174,6 +174,19 @@ export const mockStripe = async () => {
   const statuses = new Map<string, "open" | "complete" | "expired">();
   const beforeCreate = new Map<string, () => Promise<unknown>>();
   const beforeExpire = new Map<string, () => Promise<unknown>>();
+  const refundedCharges = new Map<string, boolean>();
+  const retrieveCharge = spyOn(
+    stripeClient.charges,
+    "retrieve",
+  ).mockImplementation(((id: string) =>
+    Promise.resolve({
+      id,
+      refunded: refundedCharges.get(id) ?? true,
+    })) as never);
+  const refundOutcomes = new Map<
+    string,
+    () => Promise<Pick<Stripe.Refund, "status">>
+  >();
   const { sessions } = stripeClient.checkout;
   const create = spyOn(sessions, "create").mockImplementation((async ({
     line_items = [],
@@ -200,6 +213,16 @@ export const mockStripe = async () => {
     statuses.set(id, "expired");
     return { id, status: "expired" };
   }) as never);
+  const refund = spyOn(stripeClient.refunds, "create").mockImplementation(
+    (async ({ payment_intent }: Stripe.RefundCreateParams) => {
+      const outcome = await refundOutcomes.get(payment_intent ?? "")?.();
+      return {
+        id: `re_${crypto.randomUUID()}`,
+        status: "succeeded",
+        ...outcome,
+      };
+    }) as never,
+  );
   const search = spyOn(stripeClient.customers, "search").mockImplementation(
     (() => Promise.resolve({ data: [] })) as never,
   );
@@ -218,15 +241,20 @@ export const mockStripe = async () => {
     beforeExpire,
     create,
     expire,
+    refund,
+    refundOutcomes,
+    refundedCharges,
     statuses,
     restore: () => {
       for (const spy of [
         create,
         retrieve,
         expire,
+        refund,
         search,
         createCustomer,
         retrieveCustomer,
+        retrieveCharge,
       ]) {
         spy.mockRestore();
       }
@@ -747,6 +775,7 @@ export const createTestOrder = async (
   testDb: TestDatabase,
   userId: string,
   status: OrderModel.OrderStatus = "PENDING",
+  values: Partial<typeof orderTable.$inferInsert> = {},
   stock = 10,
 ) => {
   const variant = await createTestVariant(testDb, { stock });
@@ -763,6 +792,7 @@ export const createTestOrder = async (
         shippingAmount: 500,
         totalAmount: variant.price + 500,
         shippingAddress,
+        ...values,
       })
       .returning();
     expectDefined(order);

@@ -49,9 +49,9 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
 import { api } from "../../../../lib/api";
-import { formatCount } from "../../../../lib/format";
+import { formatCount, label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
-import { label, STATUSES, useProductsQuery } from "./products-query";
+import { STATUSES, useProductsQuery } from "./products-query";
 import { stockDraft, stockDraftOf, StockInput, stockOperations } from "./stock";
 
 const quickEditBody = t.Object({

@@ -21,6 +21,14 @@ export const ShippingStatus = t.Union(
 );
 export type ShippingStatus = UnwrapSchema<typeof ShippingStatus>;
 
+export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  PENDING: ["CANCELLED"],
+  PAID: ["FULFILLED", "REFUNDED"],
+  FULFILLED: ["REFUNDED"],
+  CANCELLED: [],
+  REFUNDED: [],
+};
+
 const shippingAddress = t.Object(
   {
     name: t.String(),
@@ -28,7 +36,7 @@ const shippingAddress = t.Object(
     line2: t.Optional(t.String()),
     city: t.String(),
     postalCode: t.String(),
-    country: t.String({ minLength: 2, maxLength: 2 }),
+    country: t.String({ pattern: "^[A-Z]{2}$" }),
   },
   { additionalProperties: false },
 );
@@ -62,29 +70,63 @@ export const getQuery = t.Object(
     limit: t.Integer({ default: 10, minimum: 1, maximum: 100 }),
     status: t.Optional(OrderStatus),
     userId: t.Optional(t.String({ minLength: 1 })),
+    q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   },
   { additionalProperties: false },
 );
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
-export const updateStatusBody = t.Union([
+export const facetsQuery = t.Pick(getQuery, ["q"], {
+  additionalProperties: false,
+});
+export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
+
+export const facets = t.Object(
+  {
+    status: t.Record(OrderStatus, t.Integer()),
+    revenue: t.Integer(),
+    previousRevenue: t.Integer(),
+    paidOrders: t.Integer(),
+    toFulfil: t.Integer(),
+    oldestToFulfil: t.Nullable(t.Date()),
+    toShip: t.Integer(),
+    inTransit: t.Integer(),
+  },
+  { additionalProperties: false },
+);
+export type facets = UnwrapSchema<typeof facets>;
+
+export const updateStatusBody = t.Object(
+  {
+    status: t.Union([
+      t.Literal("FULFILLED"),
+      t.Literal("CANCELLED"),
+      t.Literal("REFUNDED"),
+    ]),
+  },
+  { additionalProperties: false },
+);
+export type updateStatusBody = UnwrapSchema<typeof updateStatusBody>;
+
+export const updateShippingBody = t.Union([
   t.Object(
     {
-      status: t.Literal("FULFILLED"),
-      trackingNumber: t.Optional(t.String({ minLength: 1 })),
+      shippingStatus: t.Literal("SHIPPED"),
+      trackingNumber: t.String({ minLength: 1 }),
     },
     { additionalProperties: false },
   ),
   t.Object(
-    { status: t.Union([t.Literal("CANCELLED"), t.Literal("REFUNDED")]) },
+    { shippingStatus: t.Literal("DELIVERED") },
     { additionalProperties: false },
   ),
 ]);
-export type updateStatusBody = UnwrapSchema<typeof updateStatusBody>;
+export type updateShippingBody = UnwrapSchema<typeof updateShippingBody>;
 
 export const orderResult = t.Object(
   {
     id: uuid,
+    number: t.Integer(),
     status: OrderStatus,
     userId: t.String(),
     user: t.Object(
@@ -118,7 +160,12 @@ export const orderResult = t.Object(
     metadata: t.Unknown(),
     stripeSessionId: t.String(),
     stripePaymentIntentId: t.Nullable(t.String()),
-    shippingAddress: t.Nullable(shippingAddress),
+    shippingAddress: t.Nullable(
+      t.Object(
+        { ...shippingAddress.properties, country: t.String() },
+        { additionalProperties: false },
+      ),
+    ),
     shippingAmount: t.Integer(),
     shippingStatus: ShippingStatus,
     subtotalAmount: t.Integer(),
@@ -128,6 +175,11 @@ export const orderResult = t.Object(
     expiresAt: t.Date(),
     createdAt: t.Date(),
     updatedAt: t.Date(),
+    paidAt: t.Nullable(t.Date()),
+    fulfilledAt: t.Nullable(t.Date()),
+    shippedAt: t.Nullable(t.Date()),
+    deliveredAt: t.Nullable(t.Date()),
+    closedAt: t.Nullable(t.Date()),
   },
   { additionalProperties: false },
 );

@@ -6,6 +6,21 @@ const eur = new Intl.NumberFormat("fr-FR", {
 });
 export const formatPrice = (cents: number) => eur.format(cents / 100);
 
+export const label = (value: string) =>
+  value.charAt(0) + value.slice(1).toLowerCase();
+
+const SHOP_TIME_ZONE = "Europe/Paris";
+const day = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeZone: SHOP_TIME_ZONE,
+});
+const time = new Intl.DateTimeFormat("en-GB", {
+  timeStyle: "short",
+  timeZone: SHOP_TIME_ZONE,
+});
+export const formatDateTime = (date: Date | string) =>
+  `${day.format(new Date(date))}, ${time.format(new Date(date))}`;
+
 const relative = new Intl.RelativeTimeFormat("en", {
   numeric: "auto",
   style: "short",

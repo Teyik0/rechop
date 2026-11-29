@@ -26,9 +26,6 @@ export const listQuery = ({ edit: _, ...filters }: ProductsQuery) => filters;
 
 export const STATUSES = ProductModel.productStatus.anyOf.map((s) => s.const);
 
-export const label = (value: string) =>
-  value.charAt(0) + value.slice(1).toLowerCase();
-
 function useOptimisticQuery(query: ProductsQuery) {
   const navigate = useNavigate();
   const [, startTransition] = useTransition();

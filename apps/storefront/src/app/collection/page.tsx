@@ -1,10 +1,10 @@
+import type { publicListItem } from "@spice-world/server/modules/products/model";
 import { getQuery } from "@spice-world/server/modules/products/model";
 import { defineRoute } from "@teyik0/furin";
-import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ProductCard } from "../../components/product-card";
 import { api } from "../../lib/api";
@@ -43,19 +43,37 @@ const listQuery = (query: CatalogQuery, index: number) => ({
 
 function Results({
   families,
+  first,
   query,
   since,
 }: {
   families: Map<string, string>;
+  first: publicListItem[];
   query: CatalogQuery;
   since: number;
 }) {
-  const { error, fetchNext, hasNext, isFetching, pages } = useInfiniteQuery(
-    (index) => api.products.get.live({ query: listQuery(query, index) }),
-    { next: (last) => last.length > PAGE },
-  );
+  const [pages, setPages] = useState([first]);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
   const products = pages.flatMap((page) => page.slice(0, PAGE));
+  const hasNext = (pages.at(-1)?.length ?? 0) > PAGE;
   const plural = products.length > 1 ? "s" : "";
+  const loadMore = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await api.products.get({
+        query: listQuery(query, pages.length),
+      });
+      setFailed(error !== null);
+      if (data) {
+        setPages((previous) => [...previous, data]);
+      }
+    } catch {
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
+  };
   return (
     <>
       <ul className="cards">
@@ -71,17 +89,17 @@ function Results({
         ))}
       </ul>
       <div className="more mono">
-        {error ? (
+        {failed ? (
           <p role="alert">Impossible de charger la suite, réessayez.</p>
         ) : null}
-        {hasNext || error ? (
+        {hasNext ? (
           <button
             className="btn ghost"
-            disabled={isFetching}
-            onClick={fetchNext}
+            disabled={loading}
+            onClick={loadMore}
             type="button"
           >
-            {isFetching ? "Chargement…" : "Voir plus d’épices"}
+            {loading ? "Chargement…" : "Voir plus d’épices"}
           </button>
         ) : null}
         <p className="dim">
@@ -159,7 +177,7 @@ export const route = defineRoute("/collection/")
   .loader(async ({ query }) => {
     const [categories, first] = await Promise.all([
       api.categories.get({ query: { take: 100 } }),
-      api.products.get.live({ query: listQuery(query, 0) }),
+      api.products.get({ query: listQuery(query, 0) }),
     ]);
     if (categories.error) {
       throw categories.error;
@@ -291,7 +309,13 @@ export const route = defineRoute("/collection/")
               ) : null}
             </div>
           ) : (
-            <Results families={families} query={query} since={since} />
+            <Results
+              families={families}
+              first={products}
+              key={JSON.stringify(query)}
+              query={query}
+              since={since}
+            />
           )}
         </section>
       </>
