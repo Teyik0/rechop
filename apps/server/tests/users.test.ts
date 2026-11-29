@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { userRouter } from "@spice-world/server/modules/users";
+import type * as UserModel from "@spice-world/server/modules/users/model";
 
 import { sessionTable, userTable } from "../drizzle/schema";
 import { testDb } from "./setup";
@@ -111,12 +112,101 @@ describe.concurrent("users routes", () => {
       banned: 2,
       withOrders: 1,
       joinedLast30Days: 5,
+      filter: { all: 5, user: 4, admin: 1, banned: 2 },
+      orders: { with: 1, without: 4 },
     });
     expect(admins.data?.map(({ id }) => id)).toEqual([admin.id]);
     expect(bans.data).toHaveLength(2);
     expect(bans.data).toContainEqual(
       expect.objectContaining({ id: banned.id, banReason: "fraud" }),
     );
+  });
+
+  test("filters by paid orders and recent joins, counting each dimension without its own filter", async () => {
+    const tag = randomLowerString();
+    const old = new Date(Date.now() - 60 * 86_400_000);
+    const [buyer, admin, idle, oldBuyer] = await insertUsers(tag, [
+      {},
+      { role: "admin" },
+      { createdAt: old },
+      { createdAt: old },
+    ]);
+    expectDefined(buyer);
+    expectDefined(admin);
+    expectDefined(idle);
+    expectDefined(oldBuyer);
+    await Promise.all([
+      createTestOrder(testDb, buyer.id, "PAID"),
+      createTestOrder(testDb, oldBuyer.id, "FULFILLED"),
+      createTestOrder(testDb, idle.id, "CANCELLED"),
+    ]);
+
+    const ids = (users: { id: string }[] | null) =>
+      users?.map(({ id }) => id).sort();
+    const [byOrders, byJoined, withCustomers, recent] = await Promise.all([
+      api.users.get({ query: { search: tag, orders: "with" } }),
+      api.users.get({
+        query: { search: tag, orders: "without", joined: "30d" },
+      }),
+      api.users.facets.get({
+        query: { search: tag, filter: "user", orders: "with" },
+      }),
+      api.users.facets.get({ query: { search: tag, joined: "30d" } }),
+    ]);
+    expect(ids(byOrders.data)).toEqual([buyer.id, oldBuyer.id].sort());
+    expect(ids(byJoined.data)).toEqual([admin.id]);
+    expect(withCustomers.data).toEqual({
+      all: 4,
+      user: 3,
+      admin: 1,
+      banned: 0,
+      withOrders: 2,
+      joinedLast30Days: 2,
+      filter: { all: 2, user: 2, admin: 0, banned: 0 },
+      orders: { with: 2, without: 1 },
+    });
+    expect(recent.data).toMatchObject({
+      all: 4,
+      filter: { all: 2, user: 1, admin: 1, banned: 0 },
+      orders: { with: 1, without: 1 },
+    });
+  });
+
+  test("sorts by totals and dates, keeping users without orders last", async () => {
+    const tag = randomLowerString();
+    const [big, small, none] = await insertUsers(tag, [{}, {}, {}]);
+    expectDefined(big);
+    expectDefined(small);
+    expectDefined(none);
+    await Promise.all([
+      createTestOrder(testDb, big.id, "PAID", {
+        totalAmount: 9000,
+        createdAt: new Date(2026, 0, 1),
+      }),
+      createTestOrder(testDb, small.id, "PAID", {
+        totalAmount: 1000,
+        createdAt: new Date(2026, 0, 2),
+      }),
+    ]);
+    const sorted = async (query: Partial<UserModel.getQuery>) =>
+      (await api.users.get({ query: { search: tag, ...query } })).data?.map(
+        ({ id }) => id,
+      );
+    expect(
+      await Promise.all([
+        sorted({ sortBy: "totalSpent", sortDir: "desc" }),
+        sorted({ sortBy: "totalSpent", sortDir: "asc" }),
+        sorted({ sortBy: "lastOrderAt", sortDir: "desc" }),
+        sorted({ sortBy: "lastOrderAt", sortDir: "asc" }),
+        sorted({ sortBy: "name", sortDir: "desc" }),
+      ]),
+    ).toEqual([
+      [big.id, small.id, none.id],
+      [none.id, small.id, big.id],
+      [small.id, big.id, none.id],
+      [big.id, small.id, none.id],
+      [none.id, small.id, big.id],
+    ]);
   });
 
   test("pages newest first", async () => {
@@ -163,10 +253,14 @@ describe.concurrent("users routes", () => {
         query: { filter: "owner" as "admin" },
       }),
       api.users.facets.get({ query: { search: "a".repeat(101) } }),
+      api.users.get({ query: { orders: "some" as "with" } }),
+      api.users.get({ query: { joined: "7d" as "30d" } }),
+      api.users.get({ query: { sortBy: "email" as "name" } }),
+      api.users.get({ query: { sortDir: "up" as "asc" } }),
     ]);
-    expect(results.map(({ status }) => status)).toEqual([
-      422, 422, 422, 422, 422, 422, 422,
-    ]);
+    expect(results.map(({ status }) => status)).toEqual(
+      new Array(11).fill(422),
+    );
   });
 
   test("returns USER_NOT_FOUND for a missing user", async () => {
