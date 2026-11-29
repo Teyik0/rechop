@@ -21,8 +21,8 @@ export const route = defineRoute("/(dashboard)")
     if (session?.user.role !== "admin") {
       throw redirect("/signin");
     }
-    if (!session.user.twoFactorEnabled && path !== "/security") {
-      throw redirect("/security");
+    if (!session.user.twoFactorEnabled && path !== "/account") {
+      throw redirect("/account?tab=security");
     }
     const sidebarOpen = String(cookie.sidebar_state?.value) !== "false";
     return { user: session.user, sidebarOpen };

@@ -13,12 +13,12 @@ import {
 import { Input } from "@spice-world/ui/components/input";
 import { Label } from "@spice-world/ui/components/label";
 import { useRouter } from "@teyik0/furin/link";
-import { CopyIcon } from "lucide-react";
+import { CopyIcon, ShieldCheckIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { encode } from "uqr";
 
-import { Panel } from "../../../../components/panel";
+import { SettingsCard } from "../../../../components/settings-card";
 import { authClient } from "../../../../lib/api";
 
 function QrCode({ value }: { value: string }) {
@@ -63,6 +63,111 @@ function PasswordField({
   );
 }
 
+function BackupCodes({ codes }: { codes: string[] }) {
+  return (
+    <ul className="bg-muted grid grid-cols-2 gap-2 rounded-lg p-4 font-mono text-sm">
+      {codes.map((code) => (
+        <li key={code}>{code}</li>
+      ))}
+    </ul>
+  );
+}
+
+function CopyCodes({ codes }: { codes: string[] }) {
+  return (
+    <Button
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(codes.join("\n"));
+          toast.success("Backup codes copied.");
+        } catch {
+          toast.error("Couldn’t copy. Select the codes to copy them.");
+        }
+      }}
+      variant="outline"
+    >
+      <CopyIcon data-icon="inline-start" />
+      Copy Codes
+    </Button>
+  );
+}
+
+function NewBackupCodes({ hasPassword }: { hasPassword: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [codes, setCodes] = useState<string[]>([]);
+  const shown = codes.length > 0;
+  const [pending, startTransition] = useTransition();
+  return (
+    <Dialog
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) {
+          setPassword("");
+          setCodes([]);
+        }
+      }}
+      open={open}
+    >
+      <DialogTrigger render={<Button size="sm" variant="outline" />}>
+        New Backup Codes
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {shown
+              ? "Save your new backup codes"
+              : "Replace your backup codes?"}
+          </DialogTitle>
+          <DialogDescription>
+            {shown
+              ? "Your old codes no longer work. Keep these somewhere safe: they won’t be shown again."
+              : "Your current backup codes will stop working."}
+          </DialogDescription>
+        </DialogHeader>
+        {shown ? <BackupCodes codes={codes} /> : null}
+        {!shown && hasPassword ? (
+          <PasswordField onChange={setPassword} value={password} />
+        ) : null}
+        <DialogFooter>
+          {shown ? (
+            <>
+              <CopyCodes codes={codes} />
+              <DialogClose render={<Button />}>Done</DialogClose>
+            </>
+          ) : (
+            <>
+              <DialogClose render={<Button variant="outline" />}>
+                Cancel
+              </DialogClose>
+              <Button
+                disabled={pending || (hasPassword && !password)}
+                onClick={() =>
+                  startTransition(async () => {
+                    const { data, error } =
+                      await authClient.twoFactor.generateBackupCodes({
+                        password: hasPassword ? password : undefined,
+                      });
+                    if (error) {
+                      toast.error(
+                        error.message ?? "Couldn’t create new backup codes.",
+                      );
+                      return;
+                    }
+                    setCodes(data.backupCodes);
+                  })
+                }
+              >
+                Replace Codes
+              </Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
   const { refresh } = useRouter();
   const [open, setOpen] = useState(false);
@@ -103,30 +208,9 @@ function EnableTwoFactor({ hasPassword }: { hasPassword: boolean }) {
                 app. Keep them somewhere safe: they won’t be shown again.
               </DialogDescription>
             </DialogHeader>
-            <ul className="bg-muted grid grid-cols-2 gap-2 rounded-lg p-4 font-mono text-sm">
-              {setup.backupCodes.map((backupCode) => (
-                <li key={backupCode}>{backupCode}</li>
-              ))}
-            </ul>
+            <BackupCodes codes={setup.backupCodes} />
             <DialogFooter>
-              <Button
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(
-                      setup.backupCodes.join("\n"),
-                    );
-                    toast.success("Backup codes copied.");
-                  } catch {
-                    toast.error(
-                      "Couldn’t copy. Select the codes to copy them.",
-                    );
-                  }
-                }}
-                variant="outline"
-              >
-                <CopyIcon data-icon="inline-start" />
-                Copy Codes
-              </Button>
+              <CopyCodes codes={setup.backupCodes} />
               <Button
                 onClick={async () => {
                   setOpen(false);
@@ -246,25 +330,42 @@ export function TwoFactorCard({
   hasPassword: boolean;
 }) {
   return (
-    <Panel
+    <SettingsCard
       action={
         <Badge
-          className={`ml-auto rounded-md ${enabled ? "bg-success/10 text-success dark:bg-success/20" : ""}`}
+          className={`rounded-md ${enabled ? "bg-success/10 text-success dark:bg-success/20" : ""}`}
           variant={enabled ? "default" : "secondary"}
         >
           {enabled ? "On" : "Off"}
         </Badge>
       }
+      description="Required for admins. Signing in with your password also asks for a code from your authenticator app."
+      footer={
+        enabled ? (
+          <>
+            <span>Lost your phone? Use a backup code.</span>
+            <NewBackupCodes hasPassword={hasPassword} />
+          </>
+        ) : (
+          <>
+            <span>Works with 1Password, Google Authenticator…</span>
+            <EnableTwoFactor hasPassword={hasPassword} />
+          </>
+        )
+      }
       title="Two-Factor Authentication"
     >
-      <div className="flex items-center justify-between gap-4 p-4">
-        <p className="text-muted-foreground text-sm">
-          {enabled
-            ? "Signing in with your password also asks for a code from your authenticator app. It stays on: admins must use two-factor."
-            : "Ask for a code from an authenticator app (1Password, Google Authenticator…) when you sign in with your password."}
-        </p>
-        {enabled ? null : <EnableTwoFactor hasPassword={hasPassword} />}
+      <div className="flex items-center gap-3 px-4 pb-4">
+        <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
+          <ShieldCheckIcon className="size-4" />
+        </span>
+        <div className="grid text-sm">
+          <span className="font-medium">Authenticator app</span>
+          <span className="text-muted-foreground text-xs">
+            {enabled ? "Codes required at sign-in" : "Not set up yet"}
+          </span>
+        </div>
       </div>
-    </Panel>
+    </SettingsCard>
   );
 }

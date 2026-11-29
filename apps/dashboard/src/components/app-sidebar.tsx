@@ -26,9 +26,9 @@ import {
   BoxesIcon,
   ChartSplineIcon,
   ChevronsUpDownIcon,
+  CircleUserIcon,
   LogOutIcon,
   MoonIcon,
-  ShieldCheckIcon,
   SunIcon,
   UsersIcon,
 } from "lucide-react";
@@ -122,9 +122,9 @@ export function AppSidebar({
                 side="right"
               >
                 <DropdownMenuGroup>
-                  <DropdownMenuItem render={<Link to="/security" />}>
-                    <ShieldCheckIcon />
-                    Security
+                  <DropdownMenuItem render={<Link to="/account" />}>
+                    <CircleUserIcon />
+                    Account
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() =>

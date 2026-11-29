@@ -1,6 +1,7 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { passkey } from "@better-auth/passkey";
 import { stripe } from "@better-auth/stripe";
+import ChangeEmailVerification from "@spice-world/emails/src/change-email-verification";
 import MagicLink from "@spice-world/emails/src/magic-link";
 import OneTimeCode from "@spice-world/emails/src/one-time-code";
 import PasswordReset from "@spice-world/emails/src/password-reset";
@@ -124,14 +125,17 @@ export const auth = betterAuth({
     },
     changeEmail: {
       enabled: true,
-      sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
-        await resend.emails.send({
+      sendChangeEmailConfirmation: async ({ user, url }) => {
+        const { error } = await resend.emails.send({
           from,
           to: [user.email],
           subject:
-            "Spice World - Approuvez le changement vers votre nouvelle adresse email",
-          text: `Click the link to approve the change to ${newEmail}: ${url}`,
+            "Spice World - Approuvez le changement de votre adresse email",
+          react: <ChangeEmailVerification verifyLink={url} />,
         });
+        if (error) {
+          throw new Error(error.message);
+        }
       },
     },
   },

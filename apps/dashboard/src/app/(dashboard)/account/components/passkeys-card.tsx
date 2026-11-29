@@ -5,12 +5,12 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
-import { Panel } from "../../../../components/panel";
+import { SettingsCard } from "../../../../components/settings-card";
 import { authClient } from "../../../../lib/api";
 import { device } from "../../../../lib/device";
 import { formatDate } from "../../../../lib/format";
 
-type Passkey = NonNullable<
+export type Passkey = NonNullable<
   Awaited<ReturnType<typeof authClient.passkey.listUserPasskeys>>["data"]
 >[number];
 
@@ -18,10 +18,9 @@ export function PasskeysCard({ passkeys }: { passkeys: Passkey[] }) {
   const { refresh } = useRouter();
   const [pending, startTransition] = useTransition();
   return (
-    <Panel
+    <SettingsCard
       action={
         <Button
-          className="ml-auto"
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
@@ -43,15 +42,16 @@ export function PasskeysCard({ passkeys }: { passkeys: Passkey[] }) {
           Add Passkey
         </Button>
       }
+      className="lg:col-span-2"
+      description="Face ID, Touch ID, Windows Hello or a security key. No password, no code."
       title="Passkeys"
     >
       {passkeys.length === 0 ? (
-        <p className="text-muted-foreground p-4 text-sm">
-          No passkey yet. Add one to sign in with Face ID, Touch ID, Windows
-          Hello or a security key.
+        <p className="text-muted-foreground border-t px-4 py-3 text-sm">
+          No passkey yet.
         </p>
       ) : (
-        <ul className="divide-y">
+        <ul className="divide-y border-t">
           {passkeys.map((passkey) => (
             <li className="flex items-center gap-3 px-4 py-3" key={passkey.id}>
               <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
@@ -92,6 +92,6 @@ export function PasskeysCard({ passkeys }: { passkeys: Passkey[] }) {
           ))}
         </ul>
       )}
-    </Panel>
+    </SettingsCard>
   );
 }

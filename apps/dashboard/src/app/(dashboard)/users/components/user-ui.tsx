@@ -32,7 +32,7 @@ export function UserAvatar({
         src={user.image ?? undefined}
       />
       <AvatarFallback
-        className="rounded-lg text-xs font-semibold"
+        className="rounded-lg text-[0.85em] font-semibold"
         style={{
           background: `oklch(0.9 0.06 ${hue(user.id)})`,
           color: `oklch(0.42 0.1 ${hue(user.id)})`,
