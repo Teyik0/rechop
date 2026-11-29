@@ -61,7 +61,7 @@ import {
 
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
-const STALE_BATCH = 20;
+export const STALE_BATCH = 20;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 

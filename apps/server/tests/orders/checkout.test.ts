@@ -1,13 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { orderService } from "@spice-world/server/modules/orders/service";
+import {
+  orderService,
+  STALE_BATCH,
+} from "@spice-world/server/modules/orders/service";
 import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import {
   productService,
   refreshListing,
   refreshUsage,
 } from "@spice-world/server/modules/products/service";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import {
@@ -466,6 +469,45 @@ describe.concurrent("Order checkout amounts and stock", () => {
       await expectNoDrift(testDb);
     },
   );
+
+  test("settles an expired order behind a full batch of sessions still open", async () => {
+    const variant = await createVariant(1000, STALE_BATCH + 1);
+    const [expired, ...open] = await Promise.all(
+      Array.from(
+        { length: STALE_BATCH + 1 },
+        async () =>
+          (await checkout([{ variantId: variant.id, quantity: 1 }])).order,
+      ),
+    );
+    expectDefined(expired);
+    await testDb.db
+      .update(orderTable)
+      .set({ expiresAt: new Date(Date.now() - 2000) })
+      .where(
+        inArray(
+          orderTable.id,
+          open.map(({ id }) => id),
+        ),
+      );
+    await testDb.db
+      .update(orderTable)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(orderTable.id, expired.id));
+    stripe.statuses.set(expired.stripeSessionId, "expired");
+    const settle = async (passes: number): Promise<string | undefined> => {
+      const order = await testDb.db.query.order.findFirst({
+        where: { id: expired.id },
+      });
+      if (order?.status !== "PENDING" || passes === 0) {
+        return order?.status;
+      }
+      await orderService.reconcileExpired();
+      return await settle(passes - 1);
+    };
+    expect(await settle(10)).toBe("CANCELLED");
+    expect(await stockOf(variant.id)).toBe(1);
+    await expectNoDrift(testDb);
+  });
 
   test("cancelPending restores a variant repeated in an old order", async () => {
     const variant = await createVariant(1000);
