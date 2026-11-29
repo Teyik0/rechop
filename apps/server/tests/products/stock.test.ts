@@ -17,6 +17,7 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  productTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
@@ -378,11 +379,24 @@ describe.concurrent("Product stock", () => {
     });
 
     it("rejects a link to a stock that does not exist, and writes nothing", async () => {
+      const { id: categoryId, values } = await category();
       const { status, error } = await post({
-        variants: [{ stock: [{ inventoryId: Bun.randomUUIDv7(), usage: 1 }] }],
+        categoryId,
+        variants: [
+          {
+            attributeValueIds: [values[0] ?? ""],
+            stock: [{ inventoryId: Bun.randomUUIDv7(), usage: 1 }],
+          },
+        ],
       });
       expect(status).toBe(400);
       expect(error?.value).toMatchObject({ code: "STOCK_NOT_FOUND" });
+      expect(
+        await testDb.db.$count(
+          productTable,
+          eq(productTable.categoryId, categoryId),
+        ),
+      ).toBe(0);
     });
 
     it("rejects two stocks with the same name", async () => {

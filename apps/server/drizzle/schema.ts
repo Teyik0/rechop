@@ -464,7 +464,7 @@ export const productListingTable = pgTable(
     ),
     check(
       "ProductListing_price_check",
-      sql`(${table.priceMin} is null) = (${table.variantCount} = 0) and ${table.priceMin} <= ${table.priceMax}`,
+      sql`(${table.priceMin} is null) = (${table.variantCount} = 0) and (${table.priceMax} is null) = (${table.variantCount} = 0) and (${table.variantCount} = 0 or ${table.priceMin} <= ${table.priceMax})`,
     ),
     check(
       "ProductListing_totalStock_check",

@@ -1,0 +1,1 @@
+ALTER TABLE "ProductListing" DROP CONSTRAINT "ProductListing_price_check", ADD CONSTRAINT "ProductListing_price_check" CHECK (("priceMin" is null) = ("variantCount" = 0) and ("priceMax" is null) = ("variantCount" = 0) and ("variantCount" = 0 or "priceMin" <= "priceMax"));

@@ -318,8 +318,8 @@ function fixInvariants(
           where ${bucketOf(variantInventoryTable.productId)} ${STOCK_LAYOUTS.bundle}
           returning "variantId", "productId"
         ), partners as (
-          select ${inventoryTable.id} as id, ${inventoryTable.dimension} as dimension,
-            row_number() over (order by ${inventoryTable.id}) - 1 as rank
+          select distinct on (${inventoryTable.productId}) ${inventoryTable.id} as id, ${inventoryTable.dimension} as dimension,
+            dense_rank() over (order by ${inventoryTable.productId}) - 1 as rank
           from ${inventoryTable}
           where ${bucketOf(inventoryTable.productId)} not ${STOCK_LAYOUTS.bundle}
             and exists (
@@ -388,6 +388,8 @@ async function main() {
     userTable,
     verificationTable,
     verificationTokenTable,
+    twoFactorTable,
+    passkeyTable,
     ...catalog
   } = schema;
   await reset(db, catalog);

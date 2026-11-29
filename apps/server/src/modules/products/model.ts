@@ -148,7 +148,7 @@ export type productStatus = UnwrapSchema<typeof productStatus>;
 
 export const getQuery = t.Object(
   {
-    name: t.Optional(t.String()),
+    name: t.Optional(t.String({ maxLength: 100 })),
     skip,
     take: t.Optional(t.Integer({ default: 25, minimum: 1, maximum: 100 })),
     status: t.Optional(productStatus),

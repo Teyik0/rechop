@@ -725,11 +725,12 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
 
 /** The quantity left in the inventory a variant draws from. */
 export const stockOf = async (testDb: TestDatabase, variantId: string) => {
-  const link = await testDb.db.query.variantInventory.findFirst({
+  const [link, ...more] = await testDb.db.query.variantInventory.findMany({
     where: { variantId },
     with: { inventory: { columns: { onHand: true, reserved: true } } },
   });
   expectDefined(link);
+  expect(more).toEqual([]);
   return link.inventory.onHand - link.inventory.reserved;
 };
 

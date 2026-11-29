@@ -13,7 +13,7 @@ import {
 
 export const getQuery = t.Object(
   {
-    name: t.Optional(t.String()),
+    name: t.Optional(t.String({ maxLength: 100 })),
     state: t.Optional(t.Union([t.Literal("out"), t.Literal("low")])),
     owner: t.Optional(t.Union([t.Literal("shared"), t.Literal("product")])),
     skip,

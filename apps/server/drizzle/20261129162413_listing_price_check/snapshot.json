@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5d89d2a8-0d2d-4fc7-8b17-4988e1446ccc",
+  "prevIds": [
+    "a94336bc-9d76-48ce-8088-03e151bb23bb"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "ProductListing"
+      ],
+      "writes": [
+        "s|ck|public.ProductListing.ProductListing_price_check"
+      ],
+      "reads": [
+        "n|tbl|public.ProductListing",
+        "n|sch|public",
+        "n|col|public.ProductListing.priceMin",
+        "n|col|public.ProductListing.variantCount",
+        "n|col|public.ProductListing.priceMax",
+        "e|col|public.ProductListing.priceMin",
+        "e|col|public.ProductListing.variantCount",
+        "e|col|public.ProductListing.priceMax"
+      ],
+      "sqlHash": "02336aa200659615"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"ProductListing\",\"ProductListing_price_check\"]",
+      "set": {
+        "value": "(\"priceMin\" is null) = (\"variantCount\" = 0) and (\"priceMax\" is null) = (\"variantCount\" = 0) and (\"variantCount\" = 0 or \"priceMin\" <= \"priceMax\")"
+      }
+    }
+  ]
+}

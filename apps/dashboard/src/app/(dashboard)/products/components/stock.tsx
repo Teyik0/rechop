@@ -242,7 +242,11 @@ export const settle = (
   }
   const byKey = new Map(draft.stocks.map((stock) => [stock.key, stock]));
   const pick = stockFor(draft, attributes);
-  const stocks = new Map<string, Stock>();
+  const stocks = new Map(
+    draft.stocks.flatMap((stock) =>
+      stock.released ? [[stock.key, stock] as const] : [],
+    ),
+  );
   const variants = draft.variants.map((row) => {
     if (row.deleted) {
       for (const { stock: key } of row.links) {
@@ -316,7 +320,7 @@ export const switchLayout = (
       (saved) => saved.layout === layout && saved.attributeId === attributeId,
     ) ?? {
       ...draft,
-      stocks: [],
+      stocks: draft.stocks.filter(({ released }) => released),
       variants: draft.variants.map((row) =>
         row.deleted ? row : { ...row, links: row.links.slice(0, 1) },
       ),
@@ -345,7 +349,7 @@ export const switchDimension = (
     back ?? {
       ...draft,
       dimension,
-      stocks: [],
+      stocks: draft.stocks.filter(({ released }) => released),
       variants: draft.variants.map((row) =>
         row.deleted ? row : { ...row, links: [] },
       ),

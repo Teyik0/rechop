@@ -197,18 +197,25 @@ export const orderService = {
       .limit(STALE_BATCH);
     await Promise.all(
       stale.map(async ({ id, sessionId }) => {
-        const session = await checkoutSession(sessionId);
-        if (session.status === "complete") {
-          await this.handleOrderPaid(
-            sessionId,
-            id,
-            typeof session.payment_intent === "string"
-              ? session.payment_intent
-              : null,
-          );
-        }
-        if (session.status === "expired") {
-          await this.cancelPending(sessionId, id);
+        try {
+          const session = await checkoutSession(sessionId);
+          if (
+            session.status === "complete" &&
+            session.payment_status !== "unpaid"
+          ) {
+            await this.handleOrderPaid(
+              sessionId,
+              id,
+              typeof session.payment_intent === "string"
+                ? session.payment_intent
+                : null,
+            );
+          }
+          if (session.status === "expired") {
+            await this.cancelPending(sessionId, id);
+          }
+        } catch (error) {
+          log.warn({ message: "Expired order not settled", id, error });
         }
       }),
     );

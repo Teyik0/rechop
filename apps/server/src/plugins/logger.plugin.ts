@@ -36,7 +36,8 @@ export const loggerPlugin = new Elysia({ name: "logger" })
   })
   .onAfterResponse("global", ({ body, defer, request, responseValue, set }) => {
     const { status } = responseValue instanceof Response ? responseValue : set;
-    const code = request.signal.aborted ? 499 : Number(status ?? 200);
+    const sent = Number(status ?? 200);
+    const code = request.signal.aborted && sent < 500 ? 499 : sent;
     const log = storage.getStore();
 
     if (code >= 400 || env.NODE_ENV === "development") {

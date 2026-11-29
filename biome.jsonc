@@ -27,9 +27,6 @@
       "suspicious": {
         "noImportCycles": "off",
       },
-      "correctness": {
-        "noUndeclaredDependencies": "off",
-      },
       "style": {
         "useConsistentTypeDefinitions": {
           "level": "error",

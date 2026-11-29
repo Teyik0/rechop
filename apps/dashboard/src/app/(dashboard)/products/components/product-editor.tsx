@@ -72,6 +72,7 @@ import {
   stockDraft,
   stockDraftOf,
   stockOperations,
+  switchLayout,
 } from "./stock";
 
 const STATUS_HINTS = {
@@ -560,17 +561,20 @@ export function ProductEditor({
                   row.attributeValueIds,
                 ]),
               );
-              form.setFieldValue("stock", (stock) =>
-                settle(
-                  withPicks(stock, (row) =>
-                    categoryId === saved?.categoryId
-                      ? (savedIds.get(row.id) ?? [])
-                      : [],
-                  ),
-                  categories.find(({ id }) => id === categoryId)?.attributes ??
-                    [],
-                ),
-              );
+              const attributes =
+                categories.find(({ id }) => id === categoryId)?.attributes ??
+                [];
+              form.setFieldValue("stock", (stock) => {
+                const picked = withPicks(stock, (row) =>
+                  categoryId === saved?.categoryId
+                    ? (savedIds.get(row.id) ?? [])
+                    : [],
+                );
+                return picked.layout === "ATTRIBUTE" &&
+                  !attributes.some(({ id }) => id === picked.attributeId)
+                  ? switchLayout(saved, picked, attributes, "VARIANT")
+                  : settle(picked, attributes);
+              });
             },
           }}
           name="categoryId"
