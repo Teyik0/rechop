@@ -74,7 +74,7 @@ function Results({
         {error ? (
           <p role="alert">Impossible de charger la suite, réessayez.</p>
         ) : null}
-        {hasNext ? (
+        {hasNext || error ? (
           <button
             className="btn ghost"
             disabled={isFetching}
