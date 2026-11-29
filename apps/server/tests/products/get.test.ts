@@ -10,6 +10,7 @@ import { testDb } from "../setup";
 import { createDummyProducts } from "../utils/dummy-products";
 import {
   createSessionCookie,
+  createSharedVariants,
   createTestProducts,
   createTestVariant,
   expectDefined,
@@ -415,6 +416,61 @@ describe.concurrent("GET /products - Integration Tests", () => {
       );
       expect(lows.data?.map(({ id }) => id)).toEqual([low]);
       expect(lows.data?.[0]?.variantCount).toBe(1);
+    });
+
+    it("sums the alert level of each inventory once, for admins only", async () => {
+      const own = await createTestVariant(testDb, { stock: 5, lowStockAt: 10 });
+      await insertVariant(testDb.db, {
+        productId: own.productId,
+        price: 500,
+        stock: 3,
+        lowStockAt: 4,
+        sku: crypto.randomUUID(),
+      });
+      const [shared] = await createSharedVariants(testDb, {
+        quantity: 5000,
+        usages: [100, 250],
+      });
+      expectDefined(shared);
+      const sharedProduct = await testDb.db.query.product.findFirst({
+        where: { id: shared.productId },
+      });
+      expectDefined(sharedProduct);
+      const { status } = await api
+        .products({ id: shared.productId })
+        .patch(
+          { inventory: { lowStockAt: 1000 } },
+          { headers: { "x-version": sharedProduct.version } },
+        );
+      expect(status).toBe(200);
+      const products = await testDb.db.query.product.findMany({
+        where: { id: { in: [own.productId, shared.productId] } },
+        with: { category: true },
+      });
+      const categories = products.map(({ category }) => category?.name ?? "");
+
+      const [admin, visitor] = await Promise.all([
+        api.products.get({ query: { categories } }),
+        treaty(productsRouter).products.get({ query: { categories } }),
+      ]);
+      expect(
+        Object.fromEntries(
+          (admin.data ?? [])
+            .map(adminView)
+            .map(({ id, lowStockAt, totalStock }) => [
+              id,
+              [lowStockAt, totalStock],
+            ]),
+        ),
+      ).toEqual({
+        [own.productId]: [14, 8],
+        [shared.productId]: [1000, 5000],
+      });
+      expect(visitor.data).toHaveLength(2);
+      for (const item of visitor.data ?? []) {
+        expect(item).not.toHaveProperty("lowStockAt");
+      }
+      await expectNoDrift(testDb);
     });
 
     it("sorts products by stock state, then by total stock", async () => {

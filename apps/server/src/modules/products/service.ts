@@ -639,6 +639,10 @@ export const productService = {
     const listing = db
       .select({
         ...getColumns(productTable),
+        lowStockAt:
+          sql`(select coalesce(sum(${inventoryTable.lowStockAt}), 0) from ${inventoryTable} where ${inventoryTable.productId} = ${productTable.id})`.mapWith(
+            Number,
+          ),
         img: cover.urlThumb,
         imgMedium: cover.urlMedium,
         stockDimension: stats.stockDimension,

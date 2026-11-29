@@ -332,6 +332,7 @@ const productColumns = {
 export const productListItem = t.Object(
   {
     ...productColumns,
+    lowStockAt: t.Integer({ minimum: 0 }),
     img: t.Nullable(t.String()),
     imgMedium: t.Nullable(t.String()),
     stockDimension,
@@ -402,9 +403,11 @@ export const productResult = t.Object(
 );
 export type productResult = UnwrapSchema<typeof productResult>;
 
-export const publicListItem = t.Omit(productListItem, ["totalStock"], {
-  additionalProperties: false,
-});
+export const publicListItem = t.Omit(
+  productListItem,
+  ["totalStock", "lowStockAt"],
+  { additionalProperties: false },
+);
 export type publicListItem = UnwrapSchema<typeof publicListItem>;
 export const publicProductResult = t.Object(
   {
