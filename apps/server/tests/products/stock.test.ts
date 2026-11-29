@@ -137,46 +137,45 @@ const orderOf = async (
 ) => {
   const orderId = Bun.randomUUIDv7();
   const orderItemId = Bun.randomUUIDv7();
-  await testDb.db.insert(orderTable).values({
-    id: orderId,
-    userId: await createTestUser(testDb),
-    status,
-    stripeSessionId: `cs_test_${crypto.randomUUID()}`,
-    subtotalAmount: variant.price,
-    shippingAmount: 0,
-    totalAmount: variant.price,
-    shippingAddress,
-  });
-  await testDb.db.insert(orderItemTable).values({
-    id: orderItemId,
-    orderId,
-    productId: product.id,
-    productName: product.name,
-    variantId: variant.id,
-    unitPrice: variant.price,
-    quantity: 1,
-    totalPrice: variant.price,
-  });
-  if (variant.stock) {
-    await testDb.db.insert(orderItemInventoryTable).values(
-      variant.stock.map((link) => ({
-        ...link,
+  const userId = await createTestUser(testDb);
+  await testDb.db.transaction(async (tx) => {
+    await tx.insert(orderTable).values({
+      id: orderId,
+      userId,
+      status,
+      stripeSessionId: `cs_test_${crypto.randomUUID()}`,
+      subtotalAmount: variant.price,
+      shippingAmount: 0,
+      totalAmount: variant.price,
+      shippingAddress,
+    });
+    await tx.insert(orderItemTable).values({
+      id: orderItemId,
+      orderId,
+      productId: product.id,
+      productName: product.name,
+      variantId: variant.id,
+      unitPrice: variant.price,
+      quantity: 1,
+      totalPrice: variant.price,
+    });
+    for (const { inventoryId, usage } of variant.stock ?? []) {
+      // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
+      await tx.insert(orderItemInventoryTable).values({
         id: Bun.randomUUIDv7(),
         orderItemId,
-      })),
-    );
-  }
-  if (variant.stock && status !== "CANCELLED") {
-    await Promise.all(
-      variant.stock.map(({ inventoryId, usage }) =>
-        testDb.db
+        inventoryId,
+        usage,
+      });
+      if (status !== "CANCELLED") {
+        await tx
           .update(inventoryTable)
           .set({ reserved: sql`${inventoryTable.reserved} + ${usage}` })
-          .where(eq(inventoryTable.id, inventoryId)),
-      ),
-    );
-    await refreshListing(testDb.db, [product.id]);
-  }
+          .where(eq(inventoryTable.id, inventoryId));
+      }
+    }
+    await refreshListing(tx, [product.id]);
+  });
   return orderId;
 };
 

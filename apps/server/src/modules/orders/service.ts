@@ -104,6 +104,12 @@ export const orderService = {
         )
         .orderBy(asc(inventoryTable.id))
         .for("update");
+      await tx
+        .select({ id: productVariantTable.id })
+        .from(productVariantTable)
+        .where(inArray(productVariantTable.id, variantIds))
+        .orderBy(asc(productVariantTable.id))
+        .for("key share");
       const cart = priceCart(
         items,
         await readCart(tx, variantIds),

@@ -88,7 +88,7 @@ bun check -p apps/dashboard
 - MUST keep derived (denormalized) data exact by design, never by repair, and make it visible as such:
   - derived data lives in a derived table written only by its single refresh function, never by any other query (e.g. `ProductListing`, written only by `refreshListing`; routes read it through a join and return its fields under their plain names)
   - a derived column that must sit on its source table (an index or a generated column reads it) carries the `c_` prefix in its database name (e.g. `Inventory.c_leastUsage`, written only by `refreshUsage`)
-  - refresh in the same transaction as every write to the source, after taking the locks in the shared order (inventories, then products, each by id). No periodic sync job
+  - refresh in the same transaction as every write to the source, after taking the locks in the shared order (inventories, then variants, then products, each by id, every lock taken up front). No periodic sync job
   - tests assert there is no drift (`expectNoDrift` in tests/utils/helper.ts), including under concurrent writes
 - MUST create test that run concurrently and in parallel, each test should be isolated
 - MUST use tests/utils/helper.ts pattern when needed

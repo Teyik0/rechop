@@ -24,7 +24,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
@@ -685,15 +685,22 @@ export async function stockReserved(
   return reserved && new StockReserved();
 }
 
-async function lockVariants(tx: Tx, variantIds: string[]) {
-  if (variantIds.length) {
-    await tx
-      .select({ id: productVariantTable.id })
-      .from(productVariantTable)
-      .where(inArray(productVariantTable.id, variantIds))
-      .orderBy(asc(productVariantTable.id))
-      .for("update");
-  }
+async function lockVariants(tx: Tx, where: SQL | undefined) {
+  await tx
+    .select({ id: productVariantTable.id })
+    .from(productVariantTable)
+    .where(where)
+    .orderBy(asc(productVariantTable.id))
+    .for("update");
+}
+
+async function lockProducts(tx: Pick<Tx, "select">, productIds: string[]) {
+  await tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(inArray(productTable.id, productIds))
+    .orderBy(asc(productTable.id))
+    .for("no key update");
 }
 
 function reservedConflict(
@@ -762,7 +769,10 @@ async function stockConflict(
   if (linked.some((inventoryId) => !locked.has(inventoryId))) {
     return new StockNotFound();
   }
-  await lockVariants(tx, [...deletedVariants, ...relabeled]);
+  await lockVariants(
+    tx,
+    inArray(productVariantTable.id, [...deletedVariants, ...relabeled]),
+  );
   const reserved = reservedConflict(
     await pendingVariants(tx, [...deletedVariants, ...relabeled]),
     deletedVariants,
@@ -1264,6 +1274,19 @@ export const productService = {
         if (conflict) {
           return conflict;
         }
+        const drawing = await tx
+          .selectDistinct({ productId: variantInventoryTable.productId })
+          .from(variantInventoryTable)
+          .where(
+            inArray(
+              variantInventoryTable.inventoryId,
+              (stockOps?.update ?? []).map((stock) => stock.id),
+            ),
+          );
+        await lockProducts(tx, [
+          id,
+          ...drawing.map((consumer) => consumer.productId),
+        ]);
         const [updated] = await tx
           .update(productTable)
           .set({
@@ -1353,6 +1376,9 @@ export const productService = {
     const outcome = await catchConstraints(
       [ProductCategoryNotFound],
       db.transaction(async (tx) => {
+        if (categoryId) {
+          await lockVariants(tx, inArray(productVariantTable.productId, ids));
+        }
         const locked = await tx
           .select({ id: productTable.id })
           .from(productTable)
@@ -1398,7 +1424,6 @@ export const productService = {
         const movedVariants = products
           .filter(movesCategory)
           .flatMap(({ variants }) => variants.map(({ id }) => id));
-        await lockVariants(tx, movedVariants);
         const reserved = relabeledConflict(
           await pendingVariants(tx, movedVariants),
           movedVariants,
@@ -1432,6 +1457,7 @@ export const productService = {
       [ProductHasComments, StockInUse],
       db.transaction(async (tx) => {
         const stocks = await lockProductStock(tx, [id]);
+        await lockVariants(tx, eq(productVariantTable.productId, id));
         // Locked first: no image can be added before the cascade removes them.
         const [locked] = await tx
           .select({ id: productTable.id })
