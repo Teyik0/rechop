@@ -33,7 +33,8 @@ const shopMidnight = (date = new Date()) => {
   const day = new Intl.DateTimeFormat("en-CA", {
     timeZone: SHOP_TIME_ZONE,
   }).format(date);
-  return new Date(`${day}T00:00:00${shopOffset(date)}`).getTime();
+  const probe = new Date(`${day}T00:00:00Z`);
+  return new Date(`${day}T00:00:00${shopOffset(probe)}`).getTime();
 };
 const shopDate = (date: Date) =>
   new Date(
