@@ -1,0 +1,34 @@
+apps/dashboard/src/app/(dashboard)/layout.tsx
+  s_0c2022d1967471::t_c3f8f3129c0954 14,16,24-25
+  s_0c2022d1967471::t_21bd177efecadc 26
+apps/dashboard/src/app/(dashboard)/security/page.tsx
+  s_0c2022d1967471::t_c3f8f3129c0954 2,42-51
+apps/dashboard/src/app/(dashboard)/security/components/two-factor-card.tsx
+  s_0c2022d1967471::t_25a6341362b92f 266
+  s_0c2022d1967471::t_3676f194f4d2cd 263
+apps/server/tests/utils/helper.ts
+  s_0c2022d1967471::t_5cb5fc47c2f981 125-131,157-159
+apps/server/tests/auth.test.ts
+  s_0c2022d1967471::t_5cb5fc47c2f981 24,53-58,209-215,220,303-309,314
+  s_0c2022d1967471::t_141a0d581e2822 14
+apps/server/tests/auth-methods.test.ts
+  s_0c2022d1967471::t_dab3624f7a4b24 8,10,183-198
+apps/server/src/plugins/auth.plugin.tsx
+  s_0c2022d1967471::t_dab3624f7a4b24 264-270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3fa72577a2982a52132791205349ab7d695443af",
+  "prompts": {},
+  "sessions": {
+    "s_0c2022d1967471": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50ed2329-328f-4f37-8b5c-17bc791c045f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
