@@ -26,9 +26,11 @@ import {
   BoxesIcon,
   ChartSplineIcon,
   ChevronsUpDownIcon,
+  CircleUserIcon,
   LogOutIcon,
   MoonIcon,
   SunIcon,
+  UsersIcon,
   WarehouseIcon,
 } from "lucide-react";
 
@@ -40,6 +42,7 @@ const NAV = [
   { title: "Dashboard", to: "/", icon: ChartSplineIcon },
   { title: "Products", to: "/products", icon: BoxesIcon },
   { title: "Stocks", to: "/stocks", icon: WarehouseIcon },
+  { title: "Users", to: "/users", icon: UsersIcon },
 ] as const;
 
 export function AppSidebar({
@@ -80,13 +83,16 @@ export function AppSidebar({
             {NAV.map((item) => (
               <SidebarMenuItem key={item.to}>
                 <SidebarMenuButton
+                  disabled={!user.twoFactorEnabled}
                   isActive={
                     item.to === "/"
                       ? path === "/"
                       : path === item.to || path?.startsWith(`${item.to}/`)
                   }
-                  render={<Link to={item.to} />}
-                  tooltip={item.title}
+                  render={
+                    user.twoFactorEnabled ? <Link to={item.to} /> : undefined
+                  }
+                  tooltip={user.twoFactorEnabled ? item.title : undefined}
                 >
                   <item.icon />
                   <span>{item.title}</span>
@@ -121,6 +127,19 @@ export function AppSidebar({
                 side="right"
               >
                 <DropdownMenuGroup>
+                  <DropdownMenuItem
+                    render={
+                      <Link
+                        search={
+                          user.twoFactorEnabled ? {} : { tab: "security" }
+                        }
+                        to="/account"
+                      />
+                    }
+                  >
+                    <CircleUserIcon />
+                    Account
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() =>
                       setTheme(theme === "dark" ? "light" : "dark")

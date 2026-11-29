@@ -1,0 +1,227 @@
+import { describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { ordersRouter } from "@spice-world/server/modules/orders";
+import { userRouter } from "@spice-world/server/modules/users";
+import { auth } from "@spice-world/server/plugins/auth.plugin";
+import { symmetricDecrypt } from "better-auth/crypto";
+import { eq } from "drizzle-orm";
+
+import { userTable } from "../drizzle/schema";
+import { testDb } from "./setup";
+import { COMPROMISED_PASSWORD, lastEmailTo } from "./utils/auth-services";
+import {
+  createSessionCookie,
+  expectDefined,
+  mockStripe,
+  randomLowerString,
+  verifyEmail,
+} from "./utils/helper";
+
+const password = "a-long-unique-test-passphrase";
+const OTP = /\b\d{6}\b/u;
+const MAGIC_LINK = /href="(?<link>[^"]*magic-link\/verify[^"]*)"/u;
+
+const signedInUser = async () => {
+  const email = `${randomLowerString()}@example.com`;
+  const { user } = await auth.api.createUser({
+    body: { email, password, name: "Test User" },
+  });
+  await verifyEmail(testDb, user.id);
+  const { headers } = await auth.api.signInEmail({
+    body: { email, password },
+    returnHeaders: true,
+  });
+  const cookie = headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ");
+  return { email, headers: new Headers({ cookie }), userId: user.id };
+};
+
+const userRow = async (id: string) =>
+  await testDb.db.query.user.findFirst({ where: { id } });
+
+const enableTwoFactor = async ({
+  headers,
+  userId,
+}: Awaited<ReturnType<typeof signedInUser>>) => {
+  await auth.api.enableTwoFactor({ body: { password }, headers });
+  const row = await testDb.db.query.twoFactor.findFirst({
+    where: { userId },
+  });
+  expectDefined(row);
+  const { secret } = await auth.$context;
+  const { code } = await auth.api.generateTOTP({
+    body: {
+      secret: await symmetricDecrypt({ key: secret, data: row.secret }),
+    },
+  });
+  await auth.api.verifyTOTP({ body: { code }, headers });
+};
+
+await mockStripe();
+
+describe.concurrent("auth methods", () => {
+  test("signs in with an emailed code and records the method", async () => {
+    const { email } = await signedInUser();
+    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+    const otp = lastEmailTo(email)?.html.match(OTP)?.[0];
+    expectDefined(otp);
+
+    const { user } = await auth.api.signInEmailOTP({ body: { email, otp } });
+
+    expect(await userRow(user.id)).toMatchObject({
+      lastLoginMethod: "email-otp",
+    });
+  });
+
+  test("signs in with a magic link", async () => {
+    const { email } = await signedInUser();
+    await auth.api.signInMagicLink({
+      body: { email, callbackURL: "/" },
+      headers: new Headers(),
+    });
+    const link = lastEmailTo(email)?.html.match(MAGIC_LINK)?.groups?.link;
+    expectDefined(link);
+
+    const response = await auth.handler(
+      new Request(link.replaceAll("&amp;", "&")),
+    );
+
+    expect(response.status).toBe(302);
+    expect(
+      response.headers
+        .getSetCookie()
+        .some((cookie) => cookie.includes("session_token=")),
+    ).toBe(true);
+  });
+
+  test("asks for the authenticator code once two-factor is enabled", async () => {
+    const user = await signedInUser();
+    const { email, userId } = user;
+
+    await enableTwoFactor(user);
+
+    expect(await userRow(userId)).toMatchObject({ twoFactorEnabled: true });
+    expect(
+      await auth.api.signInEmail({ body: { email, password } }),
+    ).toMatchObject({ twoFactorRedirect: true });
+  });
+
+  test("refuses an email code or link to an account with two-factor", async () => {
+    const user = await signedInUser();
+    await enableTwoFactor(user);
+    const { email } = user;
+    const refused = { body: { code: "TWO_FACTOR_REQUIRED" } };
+
+    await expect(
+      auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      auth.api.signInEmailOTP({ body: { email, otp: "000000" } }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      auth.api.signInMagicLink({
+        body: { email, callbackURL: "/" },
+        headers: new Headers(),
+      }),
+    ).rejects.toMatchObject(refused);
+    expect(lastEmailTo(email)).toBeUndefined();
+  });
+
+  test("creates no account from an email code", async () => {
+    const email = `${randomLowerString()}@example.com`;
+
+    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
+
+    expect(lastEmailTo(email)).toBeUndefined();
+    await expect(
+      auth.api.signInEmailOTP({ body: { email, otp: "000000" } }),
+    ).rejects.toMatchObject({ body: { code: "INVALID_OTP" } });
+    expect(
+      await testDb.db.query.user.findFirst({ where: { email } }),
+    ).toBeUndefined();
+  });
+
+  test("rejects a password that Have I Been Pwned reports as leaked", async () => {
+    await expect(
+      auth.api.createUser({
+        body: {
+          email: `${randomLowerString()}@example.com`,
+          password: COMPROMISED_PASSWORD,
+          name: "Leaked",
+        },
+      }),
+    ).rejects.toMatchObject({ body: { code: "PASSWORD_COMPROMISED" } });
+  });
+
+  test("starts a passkey registration for a signed-in user", async () => {
+    const { email, headers } = await signedInUser();
+
+    const [options, passkeys] = await Promise.all([
+      auth.api.generatePasskeyRegistrationOptions({ headers }),
+      auth.api.listPasskeys({ headers }),
+    ]);
+
+    expect(options).toMatchObject({
+      rp: { name: "Spice World" },
+      user: { name: email },
+    });
+    expect(passkeys).toEqual([]);
+  });
+
+  test("records the password method on sign-in", async () => {
+    const { userId } = await signedInUser();
+    expect(await userRow(userId)).toMatchObject({ lastLoginMethod: "email" });
+  });
+});
+
+describe.concurrent("session freshness", () => {
+  test("refuses admin routes to an admin without two-factor", async () => {
+    const admin = await signedInUser();
+    await testDb.db
+      .update(userTable)
+      .set({ role: "admin" })
+      .where(eq(userTable.id, admin.userId));
+    const api = treaty(userRouter, {
+      headers: { cookie: admin.headers.get("cookie") ?? "" },
+    });
+
+    expect((await api.users.get({ query: {} })).error).toMatchObject({
+      status: 403,
+      value: { code: "TWO_FACTOR_SETUP_REQUIRED" },
+    });
+  });
+
+  test("an admin demoted to customer loses admin access at once", async () => {
+    const cookie = await createSessionCookie(testDb);
+    const api = treaty(userRouter, { headers: { cookie } });
+    expect((await api.users.get({ query: {} })).status).toBe(200);
+    const session = await auth.api.getSession({ headers: { cookie } });
+    expectDefined(session);
+
+    await auth.api.setRole({
+      body: { userId: session.user.id, role: "user" },
+      headers: { cookie: await createSessionCookie(testDb) },
+    });
+
+    expect((await api.users.get({ query: {} })).status).toBe(403);
+  });
+
+  test("a banned customer loses access at once", async () => {
+    const cookie = await createSessionCookie(testDb, "user");
+    const api = treaty(ordersRouter, { headers: { cookie } });
+    const query = { page: 1, limit: 1 };
+    expect((await api.orders.get({ query })).status).toBe(200);
+    const session = await auth.api.getSession({ headers: { cookie } });
+    expectDefined(session);
+
+    await auth.api.banUser({
+      body: { userId: session.user.id },
+      headers: { cookie: await createSessionCookie(testDb) },
+    });
+
+    expect((await api.orders.get({ query })).status).toBe(401);
+  });
+});

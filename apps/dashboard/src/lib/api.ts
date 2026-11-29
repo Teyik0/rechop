@@ -1,10 +1,18 @@
+import { passkeyClient } from "@better-auth/passkey/client";
 import { treaty } from "@elysia/eden";
 import type { App } from "@spice-world/server/index";
 import type { auth } from "@spice-world/server/plugins/auth.plugin";
 import { createIsomorphicFn } from "@teyik0/furin";
 import { furinSync } from "@teyik0/furin/client";
 import { createAuthClient } from "better-auth/client";
-import { adminClient, inferAdditionalFields } from "better-auth/client/plugins";
+import {
+  adminClient,
+  emailOTPClient,
+  inferAdditionalFields,
+  lastLoginMethodClient,
+  magicLinkClient,
+  twoFactorClient,
+} from "better-auth/client/plugins";
 
 import { env } from "./env";
 
@@ -16,7 +24,15 @@ export const api = createIsomorphicFn()
     treaty<App>(`${window.location.origin}/api`, { headers }).use(furinSync),
   )();
 
-const plugins = [adminClient(), inferAdditionalFields<typeof auth>()];
+const plugins = [
+  adminClient(),
+  twoFactorClient(),
+  passkeyClient(),
+  emailOTPClient(),
+  magicLinkClient(),
+  lastLoginMethodClient(),
+  inferAdditionalFields<typeof auth>(),
+];
 
 export const authClient = createIsomorphicFn()
   .server(() => createAuthClient({ baseURL: env.API_URL, plugins }))

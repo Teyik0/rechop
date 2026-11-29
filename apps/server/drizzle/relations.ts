@@ -18,7 +18,9 @@ const tables = {
   inventory: schema.inventoryTable,
   variantInventory: schema.variantInventoryTable,
   orderItemInventory: schema.orderItemInventoryTable,
+  passkey: schema.passkeyTable,
   session: schema.sessionTable,
+  twoFactor: schema.twoFactorTable,
   user: schema.userTable,
   verification: schema.verificationTable,
   verificationToken: schema.verificationTokenTable,
@@ -90,6 +92,8 @@ export const relations = defineRelations(tables, (r) => ({
     comments: r.many.comment(),
     orders: r.many.order(),
     sessions: r.many.session(),
+    twoFactors: r.many.twoFactor(),
+    passkeys: r.many.passkey(),
   },
   attribute: {
     category: r.one.category({
@@ -179,6 +183,18 @@ export const relations = defineRelations(tables, (r) => ({
   session: {
     user: r.one.user({
       from: r.session.userId,
+      to: r.user.id,
+    }),
+  },
+  twoFactor: {
+    user: r.one.user({
+      from: r.twoFactor.userId,
+      to: r.user.id,
+    }),
+  },
+  passkey: {
+    user: r.one.user({
+      from: r.passkey.userId,
       to: r.user.id,
     }),
   },

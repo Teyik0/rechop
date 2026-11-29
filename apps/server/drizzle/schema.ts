@@ -692,6 +692,8 @@ export const userTable = pgTable(
     banReason: text(),
     banExpires: timestamp({ precision: 3, withTimezone: true }),
     stripeCustomerId: text(),
+    twoFactorEnabled: boolean().default(false).notNull(),
+    lastLoginMethod: text(),
   },
   (table) => [
     uniqueIndex("user_email_key").using("btree", table.email.asc().nullsLast()),
@@ -699,6 +701,48 @@ export const userTable = pgTable(
       "btree",
       table.stripeCustomerId.asc().nullsLast(),
     ),
+  ],
+);
+
+export const twoFactorTable = pgTable(
+  "twoFactor",
+  {
+    id: text().primaryKey(),
+    secret: text().notNull(),
+    backupCodes: text().notNull(),
+    userId: text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    verified: boolean().default(true).notNull(),
+    failedVerificationCount: integer().default(0).notNull(),
+    lockedUntil: timestamp({ precision: 3, withTimezone: true }),
+  },
+  (table) => [
+    index("twoFactor_secret_idx").on(table.secret),
+    index("twoFactor_userId_idx").on(table.userId),
+  ],
+);
+
+export const passkeyTable = pgTable(
+  "passkey",
+  {
+    id: text().primaryKey(),
+    name: text(),
+    publicKey: text().notNull(),
+    userId: text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    credentialID: text().notNull(),
+    counter: integer().notNull(),
+    deviceType: text().notNull(),
+    backedUp: boolean().notNull(),
+    transports: text(),
+    createdAt: timestamp({ precision: 3, withTimezone: true }),
+    aaguid: text(),
+  },
+  (table) => [
+    index("passkey_userId_idx").on(table.userId),
+    uniqueIndex("passkey_credentialID_key").on(table.credentialID),
   ],
 );
 

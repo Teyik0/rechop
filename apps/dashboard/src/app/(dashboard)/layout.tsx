@@ -11,14 +11,18 @@ import { authClient } from "../../lib/api";
 
 export const route = defineRoute("/(dashboard)")
   .config({ mode: "ssr" })
-  .loader(async ({ cookie, headers, redirect }) => {
+  .loader(async ({ cookie, headers, path, redirect }) => {
     const { data: session } = await authClient.getSession({
+      query: { disableCookieCache: true },
       fetchOptions: {
         headers: { cookie: headers.cookie ?? "" },
       },
     });
     if (session?.user.role !== "admin") {
       throw redirect("/signin");
+    }
+    if (!session.user.twoFactorEnabled && path !== "/account") {
+      throw redirect("/account?tab=security");
     }
     const sidebarOpen = String(cookie.sidebar_state?.value) !== "false";
     return { user: session.user, sidebarOpen };

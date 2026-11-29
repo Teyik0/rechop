@@ -127,6 +127,13 @@ export const verifyEmail = async ({ db }: TestDatabase, userId: string) => {
     .where(eq(userTable.id, userId));
 };
 
+export const enableTwoFactor = async ({ db }: TestDatabase, userId: string) => {
+  await db
+    .update(userTable)
+    .set({ twoFactorEnabled: true })
+    .where(eq(userTable.id, userId));
+};
+
 /** Inserted directly: auth.api.createUser would create a Stripe customer. */
 export const createTestUser = async ({ db }: TestDatabase) => {
   const id = crypto.randomUUID();
@@ -152,6 +159,9 @@ export const createSessionCookie = async (
     body: { email, password: "password" },
     returnHeaders: true,
   });
+  if (role === "admin") {
+    await enableTwoFactor(testDb, user.id);
+  }
   return headers
     .getSetCookie()
     .map((cookie) => cookie.split(";")[0])
