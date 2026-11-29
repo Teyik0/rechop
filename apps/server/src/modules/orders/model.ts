@@ -110,6 +110,7 @@ export const facets = t.Object(
     toFulfil: t.Integer(),
     oldestToFulfil: t.Nullable(t.Date()),
     toShip: t.Integer(),
+    toShipInPeriod: t.Integer(),
     inTransit: t.Integer(),
   },
   { additionalProperties: false },

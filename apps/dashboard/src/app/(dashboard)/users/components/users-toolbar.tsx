@@ -185,7 +185,7 @@ export function UsersToolbar({
           {formatCount(facets.filter[current.filter ?? "all"])}
         </span>{" "}
         users
-        {facets.joinedLast30Days ? (
+        {facets.joined ? (
           <>
             {" · "}
             <Shortcut
@@ -194,7 +194,7 @@ export function UsersToolbar({
                 update({ joined: current.joined ? undefined : "30d" })
               }
             >
-              {formatCount(facets.joinedLast30Days)} joined in 30 days
+              {formatCount(facets.joined)} joined in 30 days
             </Shortcut>
           </>
         ) : null}
