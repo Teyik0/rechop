@@ -1,0 +1,22 @@
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_0a0ea92823fb61::t_326bacc3ac6863 54-60
+  s_0a0ea92823fb61::t_5bf742784a4ba9 52,61-65
+apps/server/tests/orders/refund.test.ts
+  s_0a0ea92823fb61::t_326bacc3ac6863 92,98-103,105-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7cf4178bbd3e963584f0b2c2a71c165beb7d87eb",
+  "prompts": {},
+  "sessions": {
+    "s_0a0ea92823fb61": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ff6d7a08-469e-4411-afcd-f782fb2f9449",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
