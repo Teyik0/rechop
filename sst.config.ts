@@ -53,6 +53,7 @@ export default $config({
         {
           name: `spice-world-storefront-${$app.stage}`,
           rootDirectory: "apps/storefront",
+          ignoreCommand: '[ "$VERCEL_GIT_COMMIT_REF" = "main" ]',
           resourceConfig: { functionDefaultRegions: ["fra1"] },
           gitRepository: {
             type: "github",
