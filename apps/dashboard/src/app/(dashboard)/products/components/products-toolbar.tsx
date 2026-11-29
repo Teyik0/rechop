@@ -42,6 +42,7 @@ const SORTS = {
   priceMin: "Lowest Price",
   priceMax: "Highest Price",
   stock: "Stock",
+  level: "Stock Level",
 } satisfies Record<NonNullable<ProductsQuery["sortBy"]>, string>;
 
 const STOCK_LABELS = { low: "Low", out: "Out of Stock" } as const;

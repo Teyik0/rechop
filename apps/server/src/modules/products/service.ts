@@ -176,6 +176,8 @@ export async function refreshListing(
     .where(eq(listings.productId, productTable.id));
 }
 
+const stockLevel = sql`${inventoryTable.quantity}::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;
+
 const variantStats = () => {
   const { productId } = productVariantTable;
   return db
@@ -642,7 +644,7 @@ export const productService = {
         lowestStock: sql<ProductModel.productListItem["lowestStock"]>`(
           select json_build_object('quantity', ${inventoryTable.quantity}, 'lowStockAt', ${inventoryTable.lowStockAt})
           from ${inventoryTable} where ${inventoryTable.productId} = ${productTable.id}
-          order by ${inventoryTable.quantity}::float8 / greatest(${inventoryTable.lowStockAt}, 1), ${inventoryTable.id}
+          order by ${stockLevel}, ${inventoryTable.id}
           limit 1)`,
         img: cover.urlThumb,
         imgMedium: cover.urlMedium,
@@ -677,6 +679,7 @@ export const productService = {
       priceMin: productTable.priceMin,
       priceMax: productTable.priceMax,
       stock: productTable.stockState,
+      level: sql`(select min(${stockLevel}) from ${inventoryTable} where ${inventoryTable.productId} = ${productTable.id})`,
       position: collectionProductTable.position,
     };
     // A collection is listed in its curated order unless a sort is requested.
@@ -685,7 +688,7 @@ export const productService = {
     const order = direction(sortColumns[sort]);
     return await listing
       .orderBy(
-        sort === "priceMin" || sort === "priceMax"
+        sort === "priceMin" || sort === "priceMax" || sort === "level"
           ? sql`${order} nulls last`
           : order,
         ...(sort === "stock" ? [direction(productTable.totalStock)] : []),

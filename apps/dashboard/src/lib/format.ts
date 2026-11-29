@@ -68,6 +68,9 @@ export const changeOf = (current: number, previous: number) => {
   if (!previous) {
     return {};
   }
+  if (current === previous) {
+    return { hint: "0 %" };
+  }
   const change = `${percent.format((Math.abs(current - previous) / previous) * 100)} %`;
   return current < previous
     ? { hint: `−${change}`, tone: "destructive" as const }
