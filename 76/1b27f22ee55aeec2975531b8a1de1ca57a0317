@@ -1,0 +1,80 @@
+apps/storefront/src/lib/format.ts
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 1,5-6
+apps/storefront/tsconfig.json
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 2,5,8,12
+apps/server/src/modules/products/model.ts
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 391
+apps/storefront/vercel.json
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 1-8
+apps/storefront/src/lib/api.ts
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 2-3,5-11
+apps/server/src/modules/products/service.ts
+  s_1cb60a6ac4a9a9::t_cd62f41b9a735c 989-993,1001-1002,1008-1009,1013
+apps/storefront/src/app/layout.tsx
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 4-5,12,16,27-41,43-49
+apps/storefront/.env.example
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 1
+.github/workflows/ci.yaml
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 79-83
+  s_4925948990e765::t_b674061854f400 78
+apps/storefront/src/app/collection/page.tsx
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 1-299
+apps/storefront/public/style.css
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 2-22,26,29,31-32,34,37,39,41-42,44,49,54-59,61,64-69,72-75,77-80,82-84,86,88-90,92-100,102-104,107,110,113-115,119,122-125,127-131,133-138,140-145,147-153,155-158,161,163,165-167,169-172,174-184,186-188,190-193,195-197,199-210,212-216,218,220-221,224-226,228-229,232,234,236-237,240-244,246-250,252-257,259-262,264-268,270-283,286-287,289-291,293-294,296-299,301-310,312,314-318,320-322,325-327,330-336,338-341,343-345,347-356,358-361,363-365,367-368,370-371,374-375,377-379,381-385,387-394,396-398,400-402,404,408-409,411-414,416-420,422-427,429-435,437-439,441-452,454-456,458-459,461,464-466,468-476,478-481,483-485,487-492,494-505,507-511,513-523,525-527,529-533,535-538,540-541,547,549-551,553-556,558-566,568-572,574-576,578-580,582-584,586-588,590-592,594-599,601-605,607-610,612-613,615-617,620-622,625-626,628-644,646-648,650-652,654-661,664,666,668-670,672-674,676-679,681-683,685-690,692-693,696-701,703-708,710-715
+apps/storefront/src/lib/env.ts
+  s_4925948990e765::t_75b0b4453078e7 1-8
+apps/storefront/src/app/page.tsx
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 2,4-5,7-32,35,37-44,46-49,53,57,61,63-142
+apps/storefront/src/three/tin.ts
+  s_1cb60a6ac4a9a9::t_994cde09942c31 131-133,145-148
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 107,110,113,302,351
+  s_4925948990e765::t_2276b72013941f 246-259,301,303-309,331,333-341,343-350
+  s_4925948990e765::t_b0cb1cabc16d80 57,99,123,128,156
+  s_4925948990e765::t_1bb6f9be70d20e 1-56,58-98,100-106,108-109,111-112,114-122,124-127,129-130,134-144,149-155,157-245,260-300,310-330,332,342,352
+sst.config.ts
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 50-79,155-174,228-235
+.github/workflows/preview.yaml
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 86
+apps/storefront/src/components/product-card.tsx
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 1-49
+apps/storefront/package.json
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 8,22
+apps/storefront/src/components/tins.tsx
+  s_4925948990e765::t_1cdfb7b1b77fd1 2-4,10,14-15,17,30-31,44-45,50-52,67
+  s_4925948990e765::t_2276b72013941f 5-9,12,16,18,47-49,56-58,60-61,63-66
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 1,11,13,19-29,32-43,46,53-55,59,62
+apps/storefront/src/server.ts
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 1-2,4,7-10,14-15,17-18
+apps/storefront/biome.jsonc
+  s_4925948990e765::t_b7d1ded91f5093 1-9
+apps/server/tests/products/get.test.ts
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 84-98
+apps/storefront/furin.config.ts
+  s_1cb60a6ac4a9a9::t_fdc54475c198b5 1,3-7
+bun.lock
+  s_4925948990e765::t_13c90293cb572b 94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "761b27f22ee55aeec2975531b8a1de1ca57a0317",
+  "prompts": {},
+  "sessions": {
+    "s_1cb60a6ac4a9a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "92e2b7c7-3c25-4bd2-aae4-3ed31f96cc32",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_4925948990e765": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9bc9bc44-ed22-4dab-88d3-36bdca0e2c41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
