@@ -1,0 +1,53 @@
+apps/dashboard/src/app/(dashboard)/account/components/password-card.tsx
+  s_0c2022d1967471::t_2d3814991136fd 1-124
+  s_0c2022d1967471::t_28855c367f8a74 125-126
+apps/dashboard/src/app/(dashboard)/account/page.tsx
+  s_0c2022d1967471::t_2f5eea99d130e2 1-13,16,18-22,24-70,72,81-98,107-213
+  s_0c2022d1967471::t_ecee4f881ce50b 17,100
+  s_0c2022d1967471::t_8887c3a5f71989 14,23,71,73-80,99,101-106
+apps/dashboard/src/components/app-sidebar.tsx
+  s_0c2022d1967471::t_44dc7d4d5c95d5 29,125-127
+apps/server/src/plugins/auth.plugin.tsx
+  s_0c2022d1967471::t_44dc7d4d5c95d5 4,128-129,133-134,136-138
+apps/dashboard/src/app/(dashboard)/account/components/profile-cards.tsx
+  s_0c2022d1967471::t_b4b07f7c15c013 1-13,15-186,188-313
+  s_0c2022d1967471::t_8887c3a5f71989 14,187
+  s_0c2022d1967471::t_32a2a56729f8de 314-315
+apps/dashboard/src/app/(dashboard)/account/components/passkeys-card.tsx
+  s_0c2022d1967471::t_bb4c8cefd160d0 1-12,14-44,46-97
+  s_0c2022d1967471::t_44dc7d4d5c95d5 45
+  s_0c2022d1967471::t_8887c3a5f71989 13
+apps/dashboard/src/components/settings-card.tsx
+  s_0c2022d1967471::t_f4bd2531152c81 1-41
+apps/dashboard/src/app/(dashboard)/account/components/account-rail.tsx
+  s_0c2022d1967471::t_f36c43b9666762 21
+  s_0c2022d1967471::t_8887c3a5f71989 3,13,20,22-23
+  s_0c2022d1967471::t_94ac6fb760da89 1-2,4-12,14-19,24-78
+apps/dashboard/src/app/(dashboard)/account/components/sessions-card.tsx
+  s_0c2022d1967471::t_8887c3a5f71989 13
+  s_0c2022d1967471::t_c9fddbf9dd4fcd 1-12,14-119
+apps/dashboard/src/app/(dashboard)/layout.tsx
+  s_0c2022d1967471::t_44dc7d4d5c95d5 24-25
+apps/dashboard/src/app/(dashboard)/users/components/user-ui.tsx
+  s_0c2022d1967471::t_f36c43b9666762 35
+apps/dashboard/src/app/(dashboard)/account/components/two-factor-card.tsx
+  s_0c2022d1967471::t_d1d0bc04bf7d73 98-99,107,118,121,126-127,131
+  s_0c2022d1967471::t_50ebc12a211300 344
+  s_0c2022d1967471::t_bb4c8cefd160d0 1-97,100-106,108-117,119-120,122-125,128-130,132-343,345-369
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d23820e6beb48a8e965d21be484c00903ca868b7",
+  "prompts": {},
+  "sessions": {
+    "s_0c2022d1967471": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50ed2329-328f-4f37-8b5c-17bc791c045f",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
