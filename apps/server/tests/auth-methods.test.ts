@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { ordersRouter } from "@spice-world/server/modules/orders";
@@ -60,11 +60,9 @@ const enableTwoFactor = async ({
   await auth.api.verifyTOTP({ body: { code }, headers });
 };
 
-describe.concurrent("auth methods", () => {
-  beforeAll(async () => {
-    await mockStripe();
-  });
+await mockStripe();
 
+describe.concurrent("auth methods", () => {
   test("signs in with an emailed code and records the method", async () => {
     const { email } = await signedInUser();
     await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } });
