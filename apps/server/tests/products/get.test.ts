@@ -4,12 +4,18 @@ import { treaty } from "@elysia/eden";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
+import { inArray, sql } from "drizzle-orm";
 
-import { collectionProductTable, collectionTable } from "../../drizzle/schema";
+import {
+  collectionProductTable,
+  collectionTable,
+  productTable,
+} from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { createDummyProducts } from "../utils/dummy-products";
 import {
   createSessionCookie,
+  createSharedVariants,
   createTestProducts,
   createTestVariant,
   expectDefined,
@@ -434,6 +440,77 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expect(lows.data?.[0]?.variantCount).toBe(1);
     });
 
+    it("gives and sorts by the inventory lowest against its alert level, for admins only", async () => {
+      const own = await createTestVariant(testDb, { stock: 5, lowStockAt: 10 });
+      await insertVariant(testDb.db, {
+        productId: own.productId,
+        price: 500,
+        stock: 3,
+        lowStockAt: 4,
+        sku: crypto.randomUUID(),
+      });
+      const [shared] = await createSharedVariants(testDb, {
+        quantity: 5000,
+        usages: [100, 250],
+      });
+      expectDefined(shared);
+      const sharedProduct = await testDb.db.query.product.findFirst({
+        where: { id: shared.productId },
+      });
+      expectDefined(sharedProduct);
+      const { status } = await api.products({ id: shared.productId }).patch(
+        {
+          inventories: {
+            update: [{ id: shared.inventoryId, lowStockAt: 1000 }],
+          },
+        },
+        { headers: { "x-version": sharedProduct.version } },
+      );
+      expect(status).toBe(200);
+      const products = await testDb.db.query.product.findMany({
+        where: { id: { in: [own.productId, shared.productId] } },
+        with: { category: true },
+      });
+      const categories = products.map(({ category }) => category?.name ?? "");
+
+      const [admin, visitor, byLevel, visitorByLevel] = await Promise.all([
+        api.products.get({ query: { categories } }),
+        treaty(productsRouter).products.get({ query: { categories } }),
+        api.products.get({ query: { categories, sortBy: "level" } }),
+        treaty(productsRouter).products.get({
+          query: { categories, sortBy: "level" },
+        }),
+      ]);
+      expect(visitorByLevel.error).toMatchObject({ status: 403 });
+      expect(byLevel.data?.map(({ id }) => id)).toEqual([
+        own.productId,
+        shared.productId,
+      ]);
+      expect(
+        Object.fromEntries(
+          (admin.data ?? [])
+            .map(adminView)
+            .map(({ id, lowestStock }) => [id, lowestStock]),
+        ),
+      ).toEqual({
+        [own.productId]: {
+          available: 5,
+          lowStockAt: 10,
+          dimension: "COUNT",
+        },
+        [shared.productId]: {
+          available: 5000,
+          lowStockAt: 1000,
+          dimension: "MASS",
+        },
+      });
+      expect(visitor.data).toHaveLength(2);
+      for (const item of visitor.data ?? []) {
+        expect(item).not.toHaveProperty("lowestStock");
+      }
+      await expectNoDrift(testDb);
+    });
+
     it("sorts products by stock state, then by total stock", async () => {
       const { categories } = await stocked();
       const [ascending, descending] = await Promise.all(
@@ -511,6 +588,25 @@ describe.concurrent("GET /products - Integration Tests", () => {
         stock: { low: 0, out: 1 },
       });
       expect(ours(drafts.data?.category)).toEqual({ [draftOut]: 1 });
+    });
+
+    it("keeps the stats to the name search", async () => {
+      const { ids, categories } = await stocked();
+      const word = crypto.randomUUID().replaceAll(/[^a-f]/gu, "");
+      await testDb.db
+        .update(productTable)
+        .set({ name: sql`${word} || ' ' || ${productTable.name}` })
+        .where(inArray(productTable.id, ids));
+      const { data } = await api.products.facets.get({
+        query: { name: word, categories, status: "DRAFT", stock: "low" },
+      });
+      expect(data?.stats).toEqual({
+        all: 4,
+        published: 3,
+        draft: 1,
+        low: 1,
+        out: 2,
+      });
     });
 
     it("rejects an unknown stock level", async () => {

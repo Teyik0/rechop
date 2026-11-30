@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { ordersRouter } from "@spice-world/server/modules/orders";
+import type * as OrderModel from "@spice-world/server/modules/orders/model";
 import type {
   OrderStatus,
   ShippingStatus,
@@ -430,6 +431,146 @@ describe.concurrent("orders routes", () => {
       inTransit: 1,
     });
     expect(data?.oldestToFulfil?.getTime()).toBeLessThan(daysAgo(69).getTime());
+  });
+
+  test("filters the orders by shipping status", async () => {
+    const userId = await createTestUser(testDb);
+    const [toShip] = await Promise.all([
+      createTestOrder(testDb, userId, "FULFILLED"),
+      createTestOrder(testDb, userId, "FULFILLED", {
+        shippingStatus: "SHIPPED",
+      }),
+    ]);
+    const { data } = await admin.orders.get({
+      query: {
+        page: 1,
+        limit: 10,
+        q: userId,
+        status: "FULFILLED",
+        shipping: ["PENDING"],
+      },
+    });
+    expect(data?.items.map(({ id }) => id)).toEqual([toShip.id]);
+  });
+
+  test("filters by shipping and period, and sorts by date or total", async () => {
+    const userId = await createTestUser(testDb);
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+    const orders = await Promise.all(
+      (
+        [
+          ["FULFILLED", "SHIPPED", 3000, 1],
+          ["FULFILLED", "PENDING", 1000, 2],
+          ["FULFILLED", "DELIVERED", 2000, 40],
+          ["PAID", "PENDING", 5000, 3],
+          ["CANCELLED", "PENDING", 9000, 4],
+        ] as const
+      ).map(([status, shippingStatus, totalAmount, days]) =>
+        createTestOrder(testDb, userId, status, {
+          shippingStatus,
+          totalAmount,
+          createdAt: daysAgo(days),
+        }),
+      ),
+    );
+    const [shipped, toShip, delivered, paid, cancelled] = orders;
+    expectDefined(cancelled);
+    expectDefined(shipped);
+    expectDefined(toShip);
+    expectDefined(delivered);
+    expectDefined(paid);
+    const ids = async (query: Partial<OrderModel.getQuery>) =>
+      (
+        await admin.orders.get({
+          query: { page: 1, limit: 10, q: userId, ...query },
+        })
+      ).data?.items.map(({ id }) => id);
+
+    expect(
+      await Promise.all([
+        ids({ shipping: ["SHIPPED", "DELIVERED"] }),
+        ids({ shipping: ["PENDING"], period: "7d" }),
+        ids({ period: "30d", sortBy: "totalAmount" }),
+        ids({ period: "30d", sortBy: "totalAmount", sortDir: "asc" }),
+        ids({ sortDir: "asc" }),
+      ]),
+    ).toEqual([
+      [shipped.id, delivered.id],
+      [toShip.id, paid.id],
+      [cancelled.id, paid.id, shipped.id, toShip.id],
+      [toShip.id, shipped.id, paid.id, cancelled.id],
+      [delivered.id, cancelled.id, paid.id, toShip.id, shipped.id],
+    ]);
+  });
+
+  test("counts each facet without its own filter, and keeps the stats to the search", async () => {
+    const userId = await createTestUser(testDb);
+    const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+    await Promise.all(
+      (
+        [
+          ["FULFILLED", "SHIPPED", 3000, 1],
+          ["FULFILLED", "PENDING", 1000, 2],
+          ["FULFILLED", "DELIVERED", 2000, 40],
+          ["PAID", "PENDING", 5000, 3],
+          ["CANCELLED", "PENDING", 9000, 4],
+          ["PENDING", "PENDING", 9000, 4],
+        ] as const
+      ).map(([status, shippingStatus, totalAmount, days]) =>
+        createTestOrder(testDb, userId, status, {
+          shippingStatus,
+          totalAmount,
+          createdAt: daysAgo(days),
+        }),
+      ),
+    );
+    const [{ data }, anyStatus, lastDay] = await Promise.all([
+      admin.orders.facets.get({
+        query: {
+          q: userId,
+          status: "FULFILLED",
+          shipping: ["PENDING"],
+          period: "30d",
+        },
+      }),
+      admin.orders.facets.get({ query: { q: userId, period: "30d" } }),
+      admin.orders.facets.get({ query: { q: userId, period: "1d" } }),
+    ]);
+    expect(lastDay.data).toMatchObject({ toShip: 1, toShipInPeriod: 0 });
+    expect(anyStatus.data?.shipping).toEqual({
+      PENDING: 2,
+      SHIPPED: 1,
+      DELIVERED: 0,
+    });
+    expect(data).toMatchObject({
+      status: { PENDING: 0, PAID: 1, FULFILLED: 1, CANCELLED: 0, REFUNDED: 0 },
+      shipping: { PENDING: 1, SHIPPED: 1, DELIVERED: 0 },
+      revenue: 9000,
+      previousRevenue: 2000,
+      paidOrders: 3,
+      toFulfil: 1,
+      toShip: 1,
+      toShipInPeriod: 1,
+      inTransit: 1,
+    });
+  });
+
+  test("rejects invalid filters and sorts", async () => {
+    const results = await Promise.all([
+      admin.orders.get({
+        query: { page: 1, limit: 10, shipping: ["SHIPPED", "SHIPPED"] },
+      }),
+      admin.orders.get({
+        query: { page: 1, limit: 10, period: "2d" as "1d" },
+      }),
+      admin.orders.get({
+        query: { page: 1, limit: 10, sortBy: "number" as "createdAt" },
+      }),
+      admin.orders.facets.get({
+        query: { shipping: ["LOST" as "PENDING"] },
+      }),
+    ]);
+    expect(results.map(({ status }) => status)).toEqual(new Array(4).fill(422));
   });
 
   test("keeps the facets and the shipping to admins", async () => {

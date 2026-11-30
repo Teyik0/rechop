@@ -1,3 +1,4 @@
+import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
 import { STOCK_UNITS } from "@spice-world/server/modules/products/model";
 
 const eur = new Intl.NumberFormat("fr-FR", {
@@ -5,11 +6,17 @@ const eur = new Intl.NumberFormat("fr-FR", {
   style: "currency",
 });
 export const formatPrice = (cents: number) => eur.format(cents / 100);
+const eurShort = new Intl.NumberFormat("fr-FR", {
+  currency: "EUR",
+  maximumFractionDigits: 1,
+  notation: "compact",
+  style: "currency",
+});
+export const formatPriceShort = (cents: number) => eurShort.format(cents / 100);
 
 export const label = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase();
 
-const SHOP_TIME_ZONE = "Europe/Paris";
 const day = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeZone: SHOP_TIME_ZONE,
@@ -47,8 +54,28 @@ const mediumDate = new Intl.DateTimeFormat("en-US", {
 });
 export const formatDate = (value: Date | string) =>
   mediumDate.format(new Date(value));
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+export const formatDay = (value: Date | string) =>
+  shortDate.format(new Date(value));
 
 const count = new Intl.NumberFormat("en-US");
+const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+export const changeOf = (current: number, previous: number) => {
+  if (!previous) {
+    return {};
+  }
+  if (current === previous) {
+    return { hint: "0 %" };
+  }
+  const change = `${percent.format((Math.abs(current - previous) / previous) * 100)} %`;
+  return current < previous
+    ? { hint: `−${change}`, tone: "destructive" as const }
+    : { hint: `+${change}`, tone: "success" as const };
+};
 export const formatCount = (n: number) => count.format(n);
 
 const amount = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });

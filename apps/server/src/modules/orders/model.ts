@@ -21,6 +21,15 @@ export const ShippingStatus = t.Union(
 );
 export type ShippingStatus = UnwrapSchema<typeof ShippingStatus>;
 
+export const OrderPeriod = t.Union([
+  t.Literal("1d"),
+  t.Literal("7d"),
+  t.Literal("30d"),
+  t.Literal("90d"),
+  t.Literal("365d"),
+]);
+export type OrderPeriod = UnwrapSchema<typeof OrderPeriod>;
+
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ["CANCELLED"],
   PAID: ["FULFILLED", "REFUNDED"],
@@ -69,6 +78,14 @@ export const getQuery = t.Object(
     page: t.Integer({ default: 1, minimum: 1, maximum: 100_000 }),
     limit: t.Integer({ default: 10, minimum: 1, maximum: 100 }),
     status: t.Optional(OrderStatus),
+    shipping: t.Optional(
+      t.Array(ShippingStatus, { minItems: 1, uniqueItems: true }),
+    ),
+    period: t.Optional(OrderPeriod),
+    sortBy: t.Optional(
+      t.Union([t.Literal("createdAt"), t.Literal("totalAmount")]),
+    ),
+    sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
     userId: t.Optional(t.String({ minLength: 1 })),
     q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   },
@@ -76,25 +93,61 @@ export const getQuery = t.Object(
 );
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
-export const facetsQuery = t.Pick(getQuery, ["q"], {
-  additionalProperties: false,
-});
+export const facetsQuery = t.Pick(
+  getQuery,
+  ["q", "status", "shipping", "period"],
+  { additionalProperties: false },
+);
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
 
 export const facets = t.Object(
   {
     status: t.Record(OrderStatus, t.Integer()),
+    shipping: t.Record(ShippingStatus, t.Integer()),
     revenue: t.Integer(),
     previousRevenue: t.Integer(),
     paidOrders: t.Integer(),
     toFulfil: t.Integer(),
     oldestToFulfil: t.Nullable(t.Date()),
     toShip: t.Integer(),
+    toShipInPeriod: t.Integer(),
     inTransit: t.Integer(),
   },
   { additionalProperties: false },
 );
 export type facets = UnwrapSchema<typeof facets>;
+
+export const SHOP_TIME_ZONE = "Europe/Paris";
+
+export const revenueQuery = t.Object(
+  { period: t.Union([t.Literal("7d"), t.Literal("30d"), t.Literal("90d")]) },
+  { additionalProperties: false },
+);
+export type revenueQuery = UnwrapSchema<typeof revenueQuery>;
+
+export const REVENUE_DAYS: Record<revenueQuery["period"], number> = {
+  "7d": 7,
+  "30d": 30,
+  "90d": 90,
+};
+
+export const revenue = t.Object(
+  {
+    days: t.Array(
+      t.Object(
+        {
+          date: t.Date(),
+          revenue: t.Integer(),
+          orders: t.Integer(),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    previousRevenue: t.Integer(),
+  },
+  { additionalProperties: false },
+);
+export type revenue = UnwrapSchema<typeof revenue>;
 
 export const updateStatusBody = t.Object(
   {

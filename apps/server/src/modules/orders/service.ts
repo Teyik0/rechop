@@ -8,6 +8,7 @@ import {
   asc,
   EmptyFilter,
   eq,
+  gte,
   ilike,
   inArray,
   lt,
@@ -66,6 +67,13 @@ export const STALE_BATCH = 20;
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const now = sql`CURRENT_TIMESTAMP`;
+
+const zone = OrderModel.SHOP_TIME_ZONE;
+const shopToday = sql`(now() at time zone ${zone})::date`;
+const shopDay = (daysAgo: number) => sql`(${shopToday} - ${daysAgo}::int)`;
+const sinceShopDay = (daysAgo: number) =>
+  sql`${shopDay(daysAgo)}::timestamp at time zone ${zone}`;
+const paidStatus = inArray(orderTable.status, ["PAID", "FULFILLED"]);
 
 async function find(
   where: { id: string; stripeSessionId?: string; userId?: string },
@@ -297,12 +305,17 @@ export const orderService = {
   async get({
     page,
     limit,
+    sortBy = "createdAt",
+    sortDir = "desc",
     ...filters
   }: OrderModel.getQuery & { userId?: string }) {
     const [items, total] = await Promise.all([
       db.query.order.findMany({
         where: { RAW: (order) => listFilter(filters, order) ?? EmptyFilter },
-        orderBy: { createdAt: "desc", id: "desc" },
+        orderBy:
+          sortBy === "totalAmount"
+            ? { totalAmount: sortDir, id: sortDir }
+            : { createdAt: sortDir, id: sortDir },
         offset: (page - 1) * limit,
         limit,
         ...this.findOptions,
@@ -313,42 +326,85 @@ export const orderService = {
     return { items, total, page, limit };
   },
 
-  async facets(query: OrderModel.facetsQuery) {
+  async facets({ q, ...filters }: OrderModel.facetsQuery) {
     const { shippingStatus, totalAmount, createdAt } = orderTable;
+    const {
+      status: byStatus,
+      shipping: byShipping,
+      period,
+    } = listConditions(filters);
     const is = (orderStatus: OrderModel.OrderStatus) =>
       eq(orderTable.status, orderStatus);
-    const counted = (where: SQL | undefined) =>
-      sql<number>`(count(*) filter (where ${where}))::int`;
+    const ships = (shipping: OrderModel.ShippingStatus) =>
+      and(shippable(), eq(shippingStatus, shipping));
+    const counted = (...where: (SQL | undefined)[]) =>
+      sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
       sql<number>`coalesce(sum(${totalAmount}) filter (where ${where}), 0)::int`;
-    const paid = inArray(orderTable.status, ["PAID", "FULFILLED"]);
-    const recent = sql`${createdAt} > now() - interval '30 days'`;
-    const previous = sql`${createdAt} > now() - interval '60 days' and ${createdAt} <= now() - interval '30 days'`;
+    const days = OrderModel.REVENUE_DAYS["30d"];
+    const recent = gte(createdAt, sinceShopDay(days - 1));
+    const previous = and(
+      gte(createdAt, sinceShopDay(2 * days - 1)),
+      lt(createdAt, sinceShopDay(days - 1)),
+    );
     const [row] = await db
       .select({
-        PENDING: counted(is("PENDING")),
-        PAID: counted(is("PAID")),
-        FULFILLED: counted(is("FULFILLED")),
-        CANCELLED: counted(is("CANCELLED")),
-        REFUNDED: counted(is("REFUNDED")),
-        revenue: summed(and(paid, recent)),
-        previousRevenue: summed(and(paid, previous)),
-        paidOrders: counted(and(paid, recent)),
+        status: {
+          PENDING: counted(is("PENDING"), byShipping, period),
+          PAID: counted(is("PAID"), byShipping, period),
+          FULFILLED: counted(is("FULFILLED"), byShipping, period),
+          CANCELLED: counted(is("CANCELLED"), byShipping, period),
+          REFUNDED: counted(is("REFUNDED"), byShipping, period),
+        },
+        shipping: {
+          PENDING: counted(ships("PENDING"), byStatus, period),
+          SHIPPED: counted(ships("SHIPPED"), byStatus, period),
+          DELIVERED: counted(ships("DELIVERED"), byStatus, period),
+        },
+        revenue: summed(and(paidStatus, recent)),
+        previousRevenue: summed(and(paidStatus, previous)),
+        paidOrders: counted(and(paidStatus, recent)),
         toFulfil: counted(is("PAID")),
         oldestToFulfil:
           sql<Date | null>`min(${createdAt}) filter (where ${is("PAID")})`.mapWith(
             createdAt,
           ),
-        toShip: counted(and(is("FULFILLED"), eq(shippingStatus, "PENDING"))),
-        inTransit: counted(and(is("FULFILLED"), eq(shippingStatus, "SHIPPED"))),
+        toShip: counted(is("FULFILLED"), ships("PENDING")),
+        toShipInPeriod: counted(is("FULFILLED"), ships("PENDING"), period),
+        inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
       })
       .from(orderTable)
-      .where(listFilter(query));
-    const { PENDING, PAID, FULFILLED, CANCELLED, REFUNDED, ...stats } =
-      row as NonNullable<typeof row>;
+      .where(listFilter({ q }));
+    return row as NonNullable<typeof row>;
+  },
+
+  async revenue({ period }: OrderModel.revenueQuery) {
+    const { createdAt, id, totalAmount } = orderTable;
+    const days = OrderModel.REVENUE_DAYS[period];
+    const rows = await db
+      .select({
+        date: sql`day::date::text`.mapWith((day) => new Date(String(day))),
+        revenue: sql<number>`coalesce(sum(${totalAmount}), 0)::int`,
+        orders: sql<number>`count(${id})::int`,
+      })
+      .from(
+        sql`generate_series(${shopDay(2 * days - 1)}::timestamp, ${shopToday}::timestamp, interval '1 day') as day`,
+      )
+      .leftJoin(
+        orderTable,
+        and(
+          paidStatus,
+          gte(createdAt, sinceShopDay(2 * days - 1)),
+          sql`(${createdAt} at time zone ${zone})::date = day::date`,
+        ),
+      )
+      .groupBy(sql`day`)
+      .orderBy(sql`day`);
     return {
-      status: { PENDING, PAID, FULFILLED, CANCELLED, REFUNDED },
-      ...stats,
+      days: rows.slice(days),
+      previousRevenue: rows
+        .slice(0, days)
+        .reduce((sum, { revenue }) => sum + revenue, 0),
     };
   },
 
@@ -626,38 +682,56 @@ function transitionError(
     : new InvalidStatusTransition(`A ${from} order cannot become ${to}`);
 }
 
-const listFilter = (
+const PERIODS = {
+  "1d": "1 day",
+  "7d": "7 days",
+  "30d": "30 days",
+  "90d": "90 days",
+  "365d": "365 days",
+} satisfies Record<OrderModel.OrderPeriod, string>;
+
+const shippable = (order = orderTable) =>
+  inArray(order.status, ["PAID", "FULFILLED"]);
+
+const listConditions = (
   {
     userId,
     status: orderStatus,
+    shipping,
+    period,
     q,
-  }: OrderModel.facetsQuery & {
-    userId?: string;
-    status?: OrderModel.OrderStatus;
-  },
+  }: OrderModel.facetsQuery & { userId?: string },
   order = orderTable,
-) =>
-  and(
-    userId ? eq(order.userId, userId) : undefined,
-    orderStatus && eq(order.status, orderStatus),
-    q
-      ? or(
-          eq(sql`${order.number}::text`, q),
-          inArray(
-            order.userId,
-            db
-              .select({ id: userTable.id })
-              .from(userTable)
-              .where(
-                or(
-                  ilike(userTable.email, likePattern(q)),
-                  ilike(userTable.name, likePattern(q)),
-                ),
+) => ({
+  userId: userId ? eq(order.userId, userId) : undefined,
+  status: orderStatus && eq(order.status, orderStatus),
+  shipping:
+    shipping && and(shippable(order), inArray(order.shippingStatus, shipping)),
+  period:
+    period && sql`${order.createdAt} > now() - ${PERIODS[period]}::interval`,
+  q: q
+    ? or(
+        eq(sql`${order.number}::text`, q),
+        inArray(
+          order.userId,
+          db
+            .select({ id: userTable.id })
+            .from(userTable)
+            .where(
+              or(
+                ilike(userTable.email, likePattern(q)),
+                ilike(userTable.name, likePattern(q)),
               ),
-          ),
-        )
-      : undefined,
-  );
+            ),
+        ),
+      )
+    : undefined,
+});
+
+const listFilter = (
+  query: Parameters<typeof listConditions>[0],
+  order = orderTable,
+) => and(...Object.values(listConditions(query, order)));
 
 const STOCK_CHANGES = {
   reserve: { onHand: 0, reserved: 1 },

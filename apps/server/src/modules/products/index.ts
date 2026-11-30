@@ -22,6 +22,7 @@ const publicItem = ({
   stockCount: _count,
   stockDimension: _dimension,
   version: _version,
+  lowestStock: _lowest,
   ...item
 }: ProductModel.productListItem): ProductModel.publicListItem => item;
 
@@ -63,7 +64,10 @@ export const productsRouter = new Elysia({
       },
     },
     async ({ query, user }) => {
-      if (query.sortBy === "stock" && !isAdmin(user)) {
+      if (
+        (query.sortBy === "stock" || query.sortBy === "level") &&
+        !isAdmin(user)
+      ) {
         return new StockSortForbidden();
       }
       const products = await productService.get({

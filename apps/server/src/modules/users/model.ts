@@ -8,6 +8,19 @@ export const getQuery = t.Object(
   {
     search: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
     filter: t.Optional(t.Union([...role.anyOf, t.Literal("banned")])),
+    orders: t.Optional(t.Union([t.Literal("with"), t.Literal("without")])),
+    joined: t.Optional(t.Literal("30d")),
+    sortBy: t.Optional(
+      t.Union([
+        t.Literal("createdAt"),
+        t.Literal("lastActiveAt"),
+        t.Literal("lastOrderAt"),
+        t.Literal("totalSpent"),
+        t.Literal("ordersCount"),
+        t.Literal("name"),
+      ]),
+    ),
+    sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
     skip: t.Optional(t.Integer({ default: 0, minimum: 0, maximum: 100_000 })),
     take: t.Optional(t.Integer({ default: 25, minimum: 1, maximum: 100 })),
   },
@@ -15,9 +28,11 @@ export const getQuery = t.Object(
 );
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
-export const facetsQuery = t.Pick(getQuery, ["search"], {
-  additionalProperties: false,
-});
+export const facetsQuery = t.Pick(
+  getQuery,
+  ["search", "filter", "orders", "joined"],
+  { additionalProperties: false },
+);
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
 
 export const facets = t.Object(
@@ -28,6 +43,20 @@ export const facets = t.Object(
     banned: t.Integer(),
     withOrders: t.Integer(),
     joinedLast30Days: t.Integer(),
+    filter: t.Object(
+      {
+        all: t.Integer(),
+        user: t.Integer(),
+        admin: t.Integer(),
+        banned: t.Integer(),
+      },
+      { additionalProperties: false },
+    ),
+    orders: t.Object(
+      { with: t.Integer(), without: t.Integer() },
+      { additionalProperties: false },
+    ),
+    joined: t.Integer(),
   },
   { additionalProperties: false },
 );

@@ -163,6 +163,7 @@ export const getQuery = t.Object(
         t.Literal("priceMin"),
         t.Literal("priceMax"),
         t.Literal("stock"),
+        t.Literal("level"),
       ]),
     ),
     sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
@@ -208,6 +209,16 @@ export const facets = t.Object(
       { additionalProperties: false },
     ),
     category: t.Record(t.String(), t.Integer()),
+    stats: t.Object(
+      {
+        all: t.Integer(),
+        published: t.Integer(),
+        draft: t.Integer(),
+        low: t.Integer(),
+        out: t.Integer(),
+      },
+      { additionalProperties: false },
+    ),
   },
   { additionalProperties: false },
 );
@@ -387,6 +398,16 @@ const productColumns = {
 export const productListItem = t.Object(
   {
     ...productColumns,
+    lowestStock: t.Nullable(
+      t.Object(
+        {
+          available: stockAmount,
+          lowStockAt: stockAmount,
+          dimension: stockDimension,
+        },
+        { additionalProperties: false },
+      ),
+    ),
     img: t.Nullable(t.String()),
     imgMedium: t.Nullable(t.String()),
   },
@@ -476,9 +497,11 @@ const STOCK_COUNTS = [
   "stockDimension",
   "version",
 ] as const;
-export const publicListItem = t.Omit(productListItem, STOCK_COUNTS, {
-  additionalProperties: false,
-});
+export const publicListItem = t.Omit(
+  productListItem,
+  [...STOCK_COUNTS, "lowestStock"],
+  { additionalProperties: false },
+);
 export type publicListItem = UnwrapSchema<typeof publicListItem>;
 export const publicProductResult = t.Object(
   {

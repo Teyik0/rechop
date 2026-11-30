@@ -1,5 +1,6 @@
 import { db } from "@spice-world/server/lib/db";
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, eq, ilike, inArray, not, or, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 
 import {
   accountTable,
@@ -39,52 +40,78 @@ const listColumns = {
   createdAt: userTable.createdAt,
 };
 
-const listFilters = ({ search, filter }: Partial<UserModel.getQuery>) => {
+const hasOrders = sql`exists (select 1 ${paidOrders})`;
+
+const joinedRecently = sql`${userTable.createdAt} > now() - interval '30 days'`;
+
+const listConditions = ({
+  search,
+  filter,
+  orders,
+  joined,
+}: Partial<UserModel.getQuery>) => {
   const pattern = search && likePattern(search);
-  return and(
-    pattern
+  return {
+    search: pattern
       ? or(ilike(userTable.name, pattern), ilike(userTable.email, pattern))
       : undefined,
-    filter === "banned" ? banned : undefined,
-    filter === "user" || filter === "admin"
-      ? eq(userTable.role, filter)
-      : undefined,
-  );
+    filter:
+      filter && (filter === "banned" ? banned : eq(userTable.role, filter)),
+    orders: orders && (orders === "with" ? hasOrders : not(hasOrders)),
+    joined: joined && joinedRecently,
+  };
 };
 
+const counted = (...where: (SQL | undefined)[]) =>
+  sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
+
 export const userService = {
-  async get({ skip, take, ...filters }: UserModel.getQuery) {
+  async get({
+    skip,
+    take,
+    sortBy = "createdAt",
+    sortDir = "desc",
+    ...filters
+  }: UserModel.getQuery) {
+    const direction = sortDir === "asc" ? sql`asc` : sql`desc`;
     return await db
       .select(listColumns)
       .from(userTable)
-      .where(listFilters(filters))
-      .orderBy(desc(userTable.createdAt), desc(userTable.id))
+      .where(and(...Object.values(listConditions(filters))))
+      .orderBy(
+        sql`${listColumns[sortBy]} ${direction} nulls last`,
+        sql`${userTable.id} ${direction}`,
+      )
       .offset(skip ?? 0)
       .limit(take ?? 25);
   },
 
-  async facets(query: UserModel.facetsQuery) {
+  async facets({ search, ...filters }: UserModel.facetsQuery) {
+    const { filter, orders, joined } = listConditions(filters);
+    const role = (value: UserModel.role) => eq(userTable.role, value);
     const [counts] = await db
       .select({
-        all: sql<number>`count(*)::int`,
-        user: sql<number>`(count(*) filter (where ${eq(userTable.role, "user")}))::int`,
-        admin: sql<number>`(count(*) filter (where ${eq(userTable.role, "admin")}))::int`,
-        banned: sql<number>`(count(*) filter (where ${banned}))::int`,
-        withOrders: sql<number>`(count(*) filter (where exists (select 1 ${paidOrders})))::int`,
-        joinedLast30Days: sql<number>`(count(*) filter (where ${userTable.createdAt} > now() - interval '30 days'))::int`,
+        all: counted(),
+        user: counted(role("user")),
+        admin: counted(role("admin")),
+        banned: counted(banned),
+        withOrders: counted(hasOrders),
+        joinedLast30Days: counted(joinedRecently),
+        filter: {
+          all: counted(orders, joined),
+          user: counted(role("user"), orders, joined),
+          admin: counted(role("admin"), orders, joined),
+          banned: counted(banned, orders, joined),
+        },
+        orders: {
+          with: counted(hasOrders, filter, joined),
+          without: counted(not(hasOrders), filter, joined),
+        },
+        joined: counted(joinedRecently, filter, orders),
       })
       .from(userTable)
-      .where(listFilters(query));
-    return (
-      counts ?? {
-        all: 0,
-        user: 0,
-        admin: 0,
-        banned: 0,
-        withOrders: 0,
-        joinedLast30Days: 0,
-      }
-    );
+      .where(listConditions({ search }).search);
+    return counts as NonNullable<typeof counts>;
   },
 
   async getById({ id }: { id: string }) {

@@ -82,6 +82,7 @@ const productPurge = (ids: string[], pagesMayMove: boolean) => {
 type ProductKey = { id: string } | { slug: string };
 
 export const available = sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
+const stockLevel = sql`(${available})::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;
 
 const LISTED = [
   "stockState",
@@ -972,16 +973,22 @@ export const productService = {
       priceMin: [priceMin, productTable.id],
       priceMax: [priceMax, productTable.id],
       stock: [stockState, stockDimension, totalStock, productTable.id],
+      level: [
+        sql`(select min(${stockLevel}) from ${inventoryTable} where ${inventoryTable.productId} = ${productTable.id})`,
+        productTable.id,
+      ],
       position: [collectionProductTable.position],
     };
+    const sort = sortBy ?? (collection ? "position" : "name");
     const direction = sortDir === "desc" ? desc : asc;
+    const order = sortKeys[sort].map((key, index) =>
+      sort === "level" && index === 0
+        ? sql`${direction(key)} nulls last`
+        : direction(key),
+    );
     const ids = (
       await page
-        .orderBy(
-          ...sortKeys[sortBy ?? (collection ? "position" : "name")].map(
-            direction,
-          ),
-        )
+        .orderBy(...order)
         .limit(take ?? 25)
         .offset(skip ?? 0)
     ).map(({ id }) => id);
@@ -1005,6 +1012,11 @@ export const productService = {
       .select({
         ...getColumns(productTable),
         ...listed,
+        lowestStock: sql<ProductModel.productListItem["lowestStock"]>`(
+          select json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})
+          from ${inventoryTable} where ${inventoryTable.productId} = ${productTable.id}
+          order by ${stockLevel}, ${inventoryTable.id}
+          limit 1)`,
         img: cover.urlThumb,
         imgMedium: cover.urlMedium,
       })
@@ -1061,6 +1073,8 @@ export const productService = {
 
   async facets(query: ProductModel.facetsQuery) {
     const state = productListingTable.stockState;
+    const counted = (where: SQL) =>
+      sql<number>`(count(*) filter (where ${where}))::int`;
     const byStatus = db
       .select({
         status: productTable.status,
@@ -1080,7 +1094,7 @@ export const productService = {
       byStatus.innerJoin(productListingTable, listedProduct);
       byCategory.innerJoin(productListingTable, listedProduct);
     }
-    const [statuses, [byStock], categories] = await Promise.all([
+    const [statuses, [byStock], categories, [stats]] = await Promise.all([
       byStatus
         .where(listingFilters({ ...query, status: undefined }))
         .groupBy(productTable.status),
@@ -1095,6 +1109,17 @@ export const productService = {
       byCategory
         .where(listingFilters({ ...query, categories: undefined }))
         .groupBy(categoryTable.name),
+      db
+        .select({
+          all: sql<number>`count(*)::int`,
+          published: counted(eq(productTable.status, "PUBLISHED")),
+          draft: counted(eq(productTable.status, "DRAFT")),
+          low: counted(eq(state, "low")),
+          out: counted(eq(state, "out")),
+        })
+        .from(productTable)
+        .innerJoin(productListingTable, listedProduct)
+        .where(listingFilters({ name: query.name })),
     ]);
     const counts: ProductModel.facets["status"] = {
       ALL: 0,
@@ -1110,6 +1135,7 @@ export const productService = {
       status: counts,
       stock: byStock ?? { low: 0, out: 0 },
       category: Object.fromEntries(categories.map((c) => [c.name, c.count])),
+      stats: stats as NonNullable<typeof stats>,
     };
   },
 

@@ -75,6 +75,10 @@ jobs:
         working-directory: apps/server
         run: DATABASE_URL=$PR_DATABASE_URL bun run db:migrate
 
+      - name: Prune unused server images
+        continue-on-error: true
+        run: bun .github/scripts/prune-server-images.ts
+
       - run: bunx sst deploy --stage $STAGE --print-logs
 
       - name: Comment preview URLs
