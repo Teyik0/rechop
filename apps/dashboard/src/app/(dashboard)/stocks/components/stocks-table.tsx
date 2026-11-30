@@ -42,7 +42,6 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@spice-world/ui/components/popover";
-import { Spinner } from "@spice-world/ui/components/spinner";
 import {
   Table,
   TableBody,
@@ -56,7 +55,7 @@ import {
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
 import { standardSchema } from "@spice-world/ui/lib/schema";
-import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
+import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
@@ -73,7 +72,7 @@ import {
   WeightIcon,
 } from "lucide-react";
 import type { ReactElement } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
@@ -85,7 +84,9 @@ import {
   SearchInput,
   useQueryState,
 } from "../../../../components/filters";
+import { LoadMore } from "../../../../components/load-more";
 import { Stats } from "../../../../components/stats";
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatCount, formatStock, label } from "../../../../lib/format";
 import { DIMENSIONS, StockInput } from "../../products/components/stock";
@@ -194,7 +195,7 @@ function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
       if (!stock) {
         const { error } = await api.inventories.post(value);
         if (error) {
-          toast.error(error.value.detail ?? error.value.title);
+          toastProblem(error.value);
           return;
         }
         toast.success("Stock created.");
@@ -213,7 +214,7 @@ function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
       }
       const { error } = await api.inventories({ id: stock.id }).patch(changed);
       if (error) {
-        toast.error(error.value.detail ?? error.value.title);
+        toastProblem(error.value);
         return;
       }
       toast.success("Stock saved.");
@@ -299,7 +300,7 @@ function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
                 .inventories({ id: stock.id })
                 .delete();
               if (error) {
-                toast.error(error.value.detail ?? error.value.title);
+                toastProblem(error.value);
                 return;
               }
               toast.success("Stock deleted.");
@@ -352,7 +353,7 @@ function RestockForm({ onDone, stock }: { onDone: () => void; stock: Stock }) {
         .inventories({ id: stock.id })
         .patch(sign ? { adjust: sign * amount } : { count: amount });
       if (error) {
-        toast.error(error.value.detail ?? error.value.title);
+        toastProblem(error.value);
         return;
       }
       toast.success(MOVES[move].done);
@@ -708,7 +709,7 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
 }
 
 export function StocksTable({
-  facets: loadedFacets,
+  facets,
   query,
 }: {
   facets: InventoryModel.facets;
@@ -719,24 +720,7 @@ export function StocksTable({
     { next: (last) => last.length === PAGE_SIZE },
   );
   const stocks = pages.flat();
-  const { data: facets = loadedFacets } = useQuery(
-    api.inventories.facets.get.live({ query }),
-  );
-  const sentinel = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    const node = sentinel.current;
-    if (!(node && hasNext) || isFetching || error) {
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) {
-        observer.disconnect();
-        fetchNext();
-      }
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [error, fetchNext, hasNext, isFetching]);
+
   const navigate = useNavigate();
   const state = useQueryState(query, (search) =>
     navigate({ to: "/stocks", search, replace: true }),
@@ -845,19 +829,14 @@ export function StocksTable({
               </TableBody>
             </Table>
           </div>
-          <p
-            className="text-muted-foreground flex h-8 items-center justify-center gap-2 text-xs tabular-nums"
-            ref={sentinel}
-          >
-            {isFetching ? <Spinner /> : null}
-            Showing {formatCount(stocks.length)} of{" "}
-            {formatCount(facets.state[query.state ?? "all"])}, most urgent first
-            {error ? (
-              <Button onClick={fetchNext} size="xs" variant="outline">
-                Couldn’t load more. Retry
-              </Button>
-            ) : null}
-          </p>
+          <LoadMore
+            error={error}
+            fetchNext={fetchNext}
+            hasNext={hasNext}
+            isFetching={isFetching}
+            loaded={stocks.length}
+            total={facets.state[query.state ?? "all"]}
+          />
         </div>
       ) : (
         <Empty className="border">

@@ -4,12 +4,7 @@ import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import { Skeleton } from "@spice-world/ui/components/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-} from "@spice-world/ui/components/table";
+import { Table, TableBody, TableCell } from "@spice-world/ui/components/table";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useQuery } from "@teyik0/furin/client";
 import { Link } from "@teyik0/furin/link";
@@ -29,17 +24,14 @@ import { Suspense } from "react";
 
 import { Page } from "../../components/page";
 import { Panel } from "../../components/panel";
+import { ROW_LINK } from "../../components/row-link";
 import { api } from "../../lib/api";
-import {
-  formatAgo,
-  formatCount,
-  formatPrice,
-  formatStock,
-} from "../../lib/format";
+import { formatAgo, formatCount, formatStock } from "../../lib/format";
 import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
+import { OrderRow } from "./orders/components/order-row";
 import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
 
-const RECENT_ORDERS = { page: 1, limit: 5 };
+const RECENT_ORDERS = { take: 5 };
 const LOW_STOCK = {
   stock: "low",
   sortBy: "level",
@@ -51,8 +43,8 @@ export const route = defineRoute("/(dashboard)/")
   .config({ mode: "ssr" })
   .loader(async ({ headers: { cookie } }) => {
     const [orders, products] = await Promise.all([
-      api.orders.facets.get({ query: {}, headers: { cookie } }),
-      api.products.facets.get({ query: {}, headers: { cookie } }),
+      api.orders.facets.get.live({ query: {}, headers: { cookie } }),
+      api.products.facets.get.live({ query: {}, headers: { cookie } }),
     ]);
     if (orders.error) {
       throw orders.error;
@@ -194,8 +186,6 @@ function Greeting({ name, toFulfil }: { name: string; toFulfil: number }) {
 
 const ROW =
   "hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative flex items-center gap-3 px-4";
-const ROW_LINK =
-  "after:absolute after:inset-0 hover:underline focus-visible:underline focus-visible:outline-none";
 const ICON_TONE = {
   neutral: "bg-muted text-muted-foreground",
   warning: "bg-warning/10 text-warning dark:bg-warning/20",
@@ -330,45 +320,15 @@ function RecentOrders() {
   const { data } = useQuery(api.orders.get.live({ query: RECENT_ORDERS }));
   return (
     <Panel action={<ViewAll to="/orders" />} title="Recent Orders">
-      {data?.items.length ? (
+      {data?.length ? (
         <Table>
           <TableBody>
-            {data.items.map((order) => (
-              <TableRow
-                className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative"
-                key={order.id}
-              >
-                <TableCell className="py-3 pl-4">
-                  <Link
-                    className={`font-mono font-semibold tabular-nums ${ROW_LINK}`}
-                    params={{ id: order.id }}
-                    to="/orders/:id"
-                  >
-                    #{order.number}
-                  </Link>
-                  <time
-                    className="text-muted-foreground block text-xs"
-                    dateTime={new Date(order.createdAt).toISOString()}
-                    suppressHydrationWarning
-                  >
-                    {formatAgo(order.createdAt)}
-                  </time>
-                </TableCell>
-                <TableCell className="max-w-0 min-w-40">
-                  <span className="block truncate">{order.user.name}</span>
-                  <span className="text-muted-foreground block truncate text-xs">
-                    {order.user.email}
-                  </span>
-                </TableCell>
+            {data.map((order) => (
+              <OrderRow key={order.id} order={order}>
                 <TableCell className="hidden sm:table-cell">
                   <OrderStatusBadge status={order.status} />
                 </TableCell>
-                <TableCell
-                  className={`pr-4 text-right font-medium tabular-nums ${order.status === "REFUNDED" || order.status === "CANCELLED" ? "text-muted-foreground line-through" : ""}`}
-                >
-                  {formatPrice(order.totalAmount)}
-                </TableCell>
-              </TableRow>
+              </OrderRow>
             ))}
           </TableBody>
         </Table>

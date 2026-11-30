@@ -33,6 +33,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 
 type Collection = CollectionModel.collectionResult;
@@ -94,7 +95,7 @@ function CollectionForm({
       if (!collection) {
         const { data, error } = await api.collections.post(value);
         if (error) {
-          toast.error(error.value.detail ?? error.value.title);
+          toastProblem(error.value);
           return;
         }
         toast.success("Collection created.");
@@ -113,7 +114,7 @@ function CollectionForm({
         .collections({ id: collection.id })
         .patch(changed, { headers: { "x-version": collection.version } });
       if (error) {
-        toast.error(error.value.detail ?? error.value.title);
+        toastProblem(error.value);
         return;
       }
       toast.success("Collection saved.");
@@ -165,7 +166,7 @@ function CollectionForm({
                 .collections({ id: collection.id })
                 .delete();
               if (error) {
-                toast.error(error.value.detail ?? error.value.title);
+                toastProblem(error.value);
                 return;
               }
               toast.success("Collection deleted.");

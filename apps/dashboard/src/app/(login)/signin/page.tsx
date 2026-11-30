@@ -9,8 +9,7 @@ import { FingerprintIcon, MailIcon } from "lucide-react";
 import { Suspense, useState, useTransition } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
-import { authClient } from "../../../lib/api";
-import { requireAdmin } from "../../../lib/require-admin";
+import { authClient, requireAdmin } from "../../../lib/api";
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 

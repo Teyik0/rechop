@@ -3,8 +3,7 @@ import { defineRoute } from "@teyik0/furin";
 import { Link, useNavigate } from "@teyik0/furin/link";
 
 import { AuthHeading } from "../../../components/auth-heading";
-import { authClient } from "../../../lib/api";
-import { requireAdmin } from "../../../lib/require-admin";
+import { authClient, requireAdmin } from "../../../lib/api";
 
 export const route = defineRoute("/(login)/two-factor/")
   .config({ mode: "ssg" })

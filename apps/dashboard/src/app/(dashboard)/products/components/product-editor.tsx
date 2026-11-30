@@ -49,6 +49,7 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
 import { ON_DARK } from "./bulk-actions";
@@ -424,7 +425,7 @@ export function ProductEditor({
       if (changed?.collectionIds) {
         const list = await api.collections.get();
         if (list.error) {
-          toast.error(list.error.value.detail ?? list.error.value.title);
+          toastProblem(list.error.value);
         } else {
           setCollections(list.data);
         }
@@ -897,8 +898,7 @@ function DeleteProductCard({
           onConfirm={async () => {
             const { error } = await api.products({ id: product.id }).delete();
             if (error) {
-              const { value } = error;
-              toast.error(value.detail ?? value.title);
+              toastProblem(error.value);
               return;
             }
             toast.success("Product deleted.");

@@ -99,6 +99,11 @@ bun check -p apps/dashboard
 - MUST ABSOLUTELY load and apply `elysia` skill for any backend change
 - MUST reject any bad input, no magic behavior (no thumbnail auto assign, no input normalization on server side...)
 - MUST express every rule that reads only the request body in the schema (`model.ts`: constraints, `t.Union`, `t.Refine`, shared helpers like `onceEach` in `modules/shared.ts`). Validators and services only check rules that need the database (current row, category, other products). A rule that needs the database on one route stays in its validator for every route: never implement the same rule twice
+- MUST write every query (services, tests, seed) with drizzle's typed API first, raw SQL only where drizzle has no API:
+  - statement structure through the builder: `select`, `insert().select()`, `update().from()`, `delete().returning()`, `$with`/`with` (data-modifying CTEs included), joins, `.for()`, `onConflictDo*`. Never `db.execute(sql...)` for a query the builder can express
+  - conditions and aggregates through helpers: `eq`, `gt`, `and`, `inArray`, `exists`, `count`, `min`, `max`, `asc`/`desc`...
+  - `sql` only for what drizzle lacks (window functions, `filter`, `coalesce`, `case`, casts, Postgres functions, DDL, `analyze`), as a typed fragment (`sql<T>`) inside the builder. A correlated scalar subquery is a builder embedded as `sql\`${subquery}\`` (drizzle adds the parentheses)
+  - columns only through `${table.column}`, or `rowColumn("old" | "new" | "excluded", column)` from `lib/db.ts`, never a hardcoded quoted name
 
 ## Task involving frontend end change (apps/dashboard or apps/storefront)
 

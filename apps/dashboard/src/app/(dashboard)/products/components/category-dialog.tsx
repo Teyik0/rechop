@@ -48,6 +48,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { label as capitalized } from "../../../../lib/format";
 import { useObjectUrl } from "./product-images";
@@ -80,9 +81,6 @@ const emptyAttribute = (): Draft => ({
 });
 const ROW =
   "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_2rem] items-start gap-2";
-
-const toastProblem = (problem: { detail?: string; title: string }) =>
-  toast.error(problem.detail ?? problem.title);
 
 function attributeOperations(
   saved: Category["attributes"],

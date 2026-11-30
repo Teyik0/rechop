@@ -30,7 +30,7 @@ import {
 } from "@spice-world/ui/components/toggle-group";
 import { defineRoute } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
-import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
+import { useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { CalendarIcon, ListFilterIcon } from "lucide-react";
@@ -58,7 +58,9 @@ import {
   formatPrice,
   label,
 } from "../../../lib/format";
+import { OrderRow } from "./components/order-row";
 import {
+  countAll,
   isOverdue,
   isShippable,
   OrderStatusBadge,
@@ -101,7 +103,7 @@ const TOTAL_SORTS: OrderSort[] = [
   ["totalAmount", "asc", "Lowest First"],
 ];
 
-const ordersQuery = t.Omit(OrderModel.getQuery, ["page", "limit"], {
+const ordersQuery = t.Omit(OrderModel.getQuery, ["skip", "take"], {
   additionalProperties: false,
 });
 type OrdersQuery = UnwrapSchema<typeof ordersQuery>;
@@ -111,10 +113,10 @@ export const route = defineRoute("/(dashboard)/orders/")
   .loader(async ({ headers: { cookie }, query }) => {
     const [orders, facets] = await Promise.all([
       api.orders.get.live({
-        query: { ...query, page: 1, limit: PAGE_SIZE },
+        query: { ...query, take: PAGE_SIZE },
         headers: { cookie },
       }),
-      api.orders.facets.get({
+      api.orders.facets.get.live({
         query: {
           q: query.q,
           status: query.status,
@@ -170,9 +172,6 @@ function statsOf(
     },
   ];
 }
-
-const countAll = (facets: OrderModel.facets) =>
-  Object.values(facets.status).reduce((a, b) => a + b, 0);
 
 const toggleShipping = (
   shipping: OrdersQuery["shipping"],
@@ -439,18 +438,16 @@ function OrdersTable({
   const infinite = useInfiniteQuery(
     (index) =>
       api.orders.get.live({
-        query: { ...query, page: index + 1, limit: PAGE_SIZE },
+        query: { ...query, skip: index * PAGE_SIZE, take: PAGE_SIZE },
       }),
-    { next: (last) => last.page * last.limit < last.total },
+    { next: (last) => last.length === PAGE_SIZE },
   );
   const orders = [
     ...new Map(
-      infinite.pages
-        .flatMap(({ items }) => items)
-        .map((order) => [order.id, order]),
+      infinite.pages.flat().map((order) => [order.id, order]),
     ).values(),
   ];
-  const total = infinite.pages[0]?.total ?? 0;
+  const total = query.status ? facets.status[query.status] : countAll(facets);
 
   if (orders.length === 0 && !infinite.error) {
     return (
@@ -513,32 +510,7 @@ function OrdersTable({
           </TableHeader>
           <TableBody>
             {orders.map((order) => (
-              <TableRow
-                className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative"
-                key={order.id}
-              >
-                <TableCell className="py-3 pl-4">
-                  <Link
-                    className="font-mono font-semibold tabular-nums after:absolute after:inset-0 hover:underline focus-visible:underline focus-visible:outline-none"
-                    params={{ id: order.id }}
-                    to="/orders/:id"
-                  >
-                    #{order.number}
-                  </Link>
-                  <time
-                    className="text-muted-foreground block text-xs"
-                    dateTime={new Date(order.createdAt).toISOString()}
-                    suppressHydrationWarning
-                  >
-                    {formatAgo(order.createdAt)}
-                  </time>
-                </TableCell>
-                <TableCell className="max-w-0 min-w-40">
-                  <span className="block truncate">{order.user.name}</span>
-                  <span className="text-muted-foreground block truncate text-xs">
-                    {order.user.email}
-                  </span>
-                </TableCell>
+              <OrderRow key={order.id} order={order}>
                 <TableCell className="hidden md:table-cell">
                   <Thumbnails items={order.items} />
                 </TableCell>
@@ -552,12 +524,7 @@ function OrdersTable({
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell
-                  className={`pr-4 text-right font-medium tabular-nums ${order.status === "REFUNDED" || order.status === "CANCELLED" ? "text-muted-foreground line-through" : ""}`}
-                >
-                  {formatPrice(order.totalAmount)}
-                </TableCell>
-              </TableRow>
+              </OrderRow>
             ))}
           </TableBody>
         </Table>

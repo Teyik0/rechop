@@ -37,16 +37,25 @@ const SHIPPING = {
   readonly [string, string]
 >;
 
-export function UserOrders({ userId }: { userId: string }) {
+export function UserOrders({
+  total,
+  userId,
+}: {
+  total: number;
+  userId: string;
+}) {
   const infinite = useInfiniteQuery(
     (index) =>
       api.orders.get.live({
-        query: { userId, page: index + 1, limit: ORDERS_PAGE_SIZE },
+        query: {
+          userId,
+          skip: index * ORDERS_PAGE_SIZE,
+          take: ORDERS_PAGE_SIZE,
+        },
       }),
-    { next: (last) => last.page * last.limit < last.total },
+    { next: (last) => last.length === ORDERS_PAGE_SIZE },
   );
-  const orders = infinite.pages.flatMap(({ items }) => items);
-  const total = infinite.pages[0]?.total ?? 0;
+  const orders = infinite.pages.flat();
 
   return (
     <section className="flex flex-col gap-3">

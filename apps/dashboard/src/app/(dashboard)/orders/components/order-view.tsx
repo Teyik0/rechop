@@ -33,6 +33,7 @@ import type { ReactNode } from "react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
   formatCount,
@@ -75,7 +76,7 @@ export function OrderView({ initial }: { initial: Order }) {
         .orders({ id: order.id })
         .status.patch({ status });
       if (error) {
-        toast.error(error.value.detail ?? error.value.title);
+        toastProblem(error.value);
         return;
       }
       setOrder(data);
@@ -88,7 +89,7 @@ export function OrderView({ initial }: { initial: Order }) {
         .orders({ id: order.id })
         .shipping.patch(body);
       if (error) {
-        toast.error(error.value.detail ?? error.value.title);
+        toastProblem(error.value);
         return;
       }
       setOrder(data);

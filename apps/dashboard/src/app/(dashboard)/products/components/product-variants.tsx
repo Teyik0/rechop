@@ -42,10 +42,10 @@ import {
 } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useRef, useState } from "react";
-import { toast } from "sonner";
 import type { TSchema } from "typebox";
 import { Value } from "typebox/value";
 
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatCount, formatStock, label } from "../../../../lib/format";
 import { variantName } from "./product-quick-edit";
@@ -916,7 +916,7 @@ function ExistingStocks({
       query: { skip, take: PICK_PAGE, ...(query && { name: query }) },
     });
     if (error) {
-      toast.error(error.value.detail ?? error.value.title);
+      toastProblem(error.value);
       return;
     }
     const page = {
