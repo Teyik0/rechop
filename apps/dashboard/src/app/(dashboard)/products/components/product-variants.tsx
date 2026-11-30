@@ -1,6 +1,14 @@
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@spice-world/ui/components/combobox";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -26,7 +34,6 @@ import {
 import {
   ChevronDownIcon,
   EllipsisIcon,
-  Link2Icon,
   PackageOpenIcon,
   PlusIcon,
   Trash2Icon,
@@ -34,7 +41,7 @@ import {
   XIcon,
 } from "lucide-react";
 import type { ComponentProps } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import type { TSchema } from "typebox";
 import { Value } from "typebox/value";
@@ -370,7 +377,15 @@ function LinkCells({
                 <StockMenu
                   aria-label={`${name} stock ${i + 1}`}
                   label="Draws From"
-                  onChange={(key) => setLink(i, { stock: key })}
+                  onChange={(key) =>
+                    setLink(i, {
+                      stock: key,
+                      ...(stocks.find((other) => other.key === key)
+                        ?.dimension === stock?.dimension
+                        ? {}
+                        : { usage: Number.NaN }),
+                    })
+                  }
                   options={[...(stock ? [stock] : []), ...free].map(
                     ({ key, name: text }) => [key, text || "Unnamed stock"],
                   )}
@@ -865,52 +880,65 @@ function ExistingStocks({
   ownerId?: string;
   taken: Set<string>;
 }) {
-  const [stocks, setStocks] = useState<ProductModel.inventoryResult[] | null>(
-    null,
-  );
-  const load = async (open: boolean) => {
-    if (!open) {
+  const [stocks, setStocks] = useState<ProductModel.inventoryResult[]>([]);
+  const [name, setName] = useState("");
+  const latest = useRef("");
+  const search = async (query: string) => {
+    latest.current = query;
+    const { data, error } = await api.inventories.get({
+      query: { take: 100, ...(query && { name: query }) },
+    });
+    if (latest.current !== query) {
       return;
     }
-    const { data, error } = await api.inventories.get({
-      query: { take: 100 },
-    });
     if (error) {
       toast.error(error.value.detail ?? error.value.title);
       return;
     }
-    setStocks(data);
+    setStocks(
+      data.filter(
+        ({ id, productId }) => !taken.has(id) && productId !== ownerId,
+      ),
+    );
   };
-  const free = (stocks ?? []).filter(
-    ({ id, productId }) => !taken.has(id) && productId !== ownerId,
-  );
-  const empty = stocks !== null && free.length === 0;
   return (
-    <DropdownMenu onOpenChange={load}>
-      <DropdownMenuTrigger
-        render={<Button size="sm" type="button" variant="outline" />}
-      >
-        <Link2Icon data-icon="inline-start" />
-        Link Existing Stock
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="max-h-80 min-w-64">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel className={MENU_LABEL}>
-            {empty
-              ? "No other stock yet: create shared ones under Stocks."
-              : "Shared stocks and stocks of other products"}
-          </DropdownMenuLabel>
-          {stocks === null ? (
-            <DropdownMenuLabel className={MENU_LABEL}>
-              Loading…
-            </DropdownMenuLabel>
-          ) : null}
-          {free.map(({ id, productId, ...stock }) => (
-            <DropdownMenuItem
-              className={MENU_ITEM}
-              key={id}
-              onClick={() => onPick({ ...stock, id, key: id, owned: false })}
-            >
+    <Combobox
+      filter={null}
+      inputValue={name}
+      items={stocks}
+      itemToStringLabel={(stock: ProductModel.inventoryResult) => stock.name}
+      onInputValueChange={(next) => {
+        setName(next);
+        search(next);
+      }}
+      onOpenChange={(open) => {
+        if (open) {
+          search(name);
+        }
+      }}
+      onValueChange={(picked: ProductModel.inventoryResult | null) => {
+        if (picked) {
+          const { id, productId: _, ...stock } = picked;
+          onPick({ ...stock, id, key: id, owned: false });
+          setName("");
+        }
+      }}
+      value={null}
+    >
+      <ComboboxInput
+        aria-label="Link an existing stock"
+        className="w-64"
+        placeholder="Link existing stock…"
+      />
+      <ComboboxContent>
+        <ComboboxEmpty>
+          {name
+            ? "No other stock matches this name."
+            : "No other stock yet: create shared ones under Stocks."}
+        </ComboboxEmpty>
+        <ComboboxList>
+          {(stock: ProductModel.inventoryResult) => (
+            <ComboboxItem key={stock.id} value={stock}>
               <span className="grid min-w-0">
                 <span className="truncate">{stock.name}</span>
                 <span className="text-muted-foreground truncate text-xs">
@@ -918,11 +946,11 @@ function ExistingStocks({
                   {formatStock(stock.quantity, stock.dimension)}
                 </span>
               </span>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }
 
@@ -1273,7 +1301,11 @@ function Stocks({
       deleted ? [] : links.map(({ stock }) => stock),
     ),
   );
-  const [pool] = value.stocks;
+  const poolIndex = Math.max(
+    0,
+    value.stocks.findIndex(({ key }) => used.has(key)),
+  );
+  const pool = value.stocks[poolIndex];
   if (value.layout === "SHARED") {
     return (
       <div className="grid gap-4 sm:grid-cols-3">
@@ -1289,13 +1321,13 @@ function Stocks({
         </Field>
         {(["quantity", "lowStockAt"] as const).map((key) => (
           <Field key={`${value.dimension}:${key}`}>
-            <FieldLabel htmlFor={`stock.stocks[0].${key}`}>
+            <FieldLabel htmlFor={`stock.stocks[${poolIndex}].${key}`}>
               {key === "quantity" ? "In Stock" : "Low Stock At"}
             </FieldLabel>
             <StockInput
               aria-invalid={invalid(pool?.[key] ?? Number.NaN)}
               dimension={value.dimension}
-              id={`stock.stocks[0].${key}`}
+              id={`stock.stocks[${poolIndex}].${key}`}
               label={key === "quantity" ? "In stock" : "Low stock at"}
               onChange={(n) => setStock(pool?.key ?? "", { [key]: n })}
               value={pool?.[key] ?? Number.NaN}

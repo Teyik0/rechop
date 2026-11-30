@@ -21,6 +21,7 @@ import {
   gt,
   inArray,
   lte,
+  notInArray,
   or,
   sql,
 } from "drizzle-orm";
@@ -71,6 +72,7 @@ import { validateStock, validateStockIds } from "./validators/stock";
 import { validateVariantIds } from "./validators/variants";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const RELINKED = Symbol("relinked");
 
 /** A new name moves a page to a new slug and a new status can hide it: drop those pages. */
 const productPurge = (ids: string[], pagesMayMove: boolean) => {
@@ -795,6 +797,7 @@ async function stockConflict(
     linked,
     deletedVariants = [],
     relabeled = [],
+    updated = [],
     deletedStocks = [],
   }: {
     deletedStocks?: string[];
@@ -802,6 +805,7 @@ async function stockConflict(
     held?: string[];
     linked: string[];
     relabeled?: string[];
+    updated?: string[];
   },
 ) {
   const locked = await lockStock(tx, [...held, ...linked]);
@@ -810,7 +814,11 @@ async function stockConflict(
   }
   await lockVariants(
     tx,
-    inArray(productVariantTable.id, [...deletedVariants, ...relabeled]),
+    inArray(productVariantTable.id, [
+      ...deletedVariants,
+      ...relabeled,
+      ...updated,
+    ]),
   );
   const reserved = reservedConflict(
     await pendingVariants(tx, [...deletedVariants, ...relabeled]),
@@ -1023,7 +1031,12 @@ export const productService = {
       .from(productTable)
       .innerJoin(productListingTable, listedProduct)
       .leftJoinLateral(cover, sql`true`)
-      .where(inArray(productTable.id, ids));
+      .where(
+        and(
+          inArray(productTable.id, ids),
+          query.status && eq(productTable.status, query.status),
+        ),
+      );
     const byId = new Map(rows.map((row) => [row.id, row]));
     return ids.flatMap((id) => byId.get(id) ?? []);
   },
@@ -1339,6 +1352,7 @@ export const productService = {
           linked,
           deletedVariants: vOps?.delete,
           relabeled,
+          updated: vOps?.update?.map((variant) => variant.id),
           deletedStocks: stockOps?.delete,
         });
         if (conflict) {
@@ -1523,62 +1537,88 @@ export const productService = {
   },
 
   async delete({ id }: uuidGuard) {
-    const outcome = await catchConstraints(
-      [ProductHasComments, StockInUse],
-      db.transaction(async (tx) => {
-        const stocks = await lockProductStock(tx, [id]);
-        await lockVariants(tx, eq(productVariantTable.productId, id));
-        // Locked first: no image can be added before the cascade removes them.
-        const [locked] = await tx
-          .select({ id: productTable.id })
-          .from(productTable)
-          .where(eq(productTable.id, id))
-          .for("update");
-        if (!locked) {
-          return new ProductNotFound();
-        }
-        const [reserved] = await tx
-          .select({ id: orderItemTable.id })
-          .from(orderItemTable)
-          .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
-          .where(
-            and(
-              eq(orderItemTable.productId, id),
-              eq(orderTable.status, "PENDING"),
+    const attempt = () =>
+      catchConstraints(
+        [ProductHasComments, StockInUse],
+        db.transaction(async (tx) => {
+          const stocks = await lockProductStock(tx, [id]);
+          await lockVariants(tx, eq(productVariantTable.productId, id));
+          // Locked first: no image can be added before the cascade removes them.
+          const [locked] = await tx
+            .select({ id: productTable.id })
+            .from(productTable)
+            .where(eq(productTable.id, id))
+            .for("update");
+          if (!locked) {
+            return new ProductNotFound();
+          }
+          const [relinked] = await tx
+            .select({ id: variantInventoryTable.inventoryId })
+            .from(variantInventoryTable)
+            .where(
+              and(
+                eq(variantInventoryTable.productId, id),
+                notInArray(
+                  variantInventoryTable.inventoryId,
+                  stocks.map((stock) => stock.id),
+                ),
+              ),
+            )
+            .limit(1);
+          if (relinked) {
+            return RELINKED;
+          }
+          const [reserved] = await tx
+            .select({ id: orderItemTable.id })
+            .from(orderItemTable)
+            .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
+            .where(
+              and(
+                eq(orderItemTable.productId, id),
+                eq(orderTable.status, "PENDING"),
+              ),
+            )
+            .limit(1);
+          if (reserved) {
+            return new ProductReserved();
+          }
+          const stockPending = await stockReserved(
+            tx,
+            stocks.flatMap((stock) =>
+              stock.productId === id ? [stock.id] : [],
             ),
-          )
-          .limit(1);
-        if (reserved) {
-          return new ProductReserved();
-        }
-        const stockPending = await stockReserved(
-          tx,
-          stocks.flatMap((stock) => (stock.productId === id ? [stock.id] : [])),
-        );
-        if (stockPending) {
-          return stockPending;
-        }
-        const images = await tx
-          .delete(imageTable)
-          .where(eq(imageTable.productId, id))
-          .returning();
-        await tx.delete(productTable).where(eq(productTable.id, id));
-        await refreshUsage(
-          tx,
-          stocks.flatMap((stock) => (stock.productId === id ? [] : [stock.id])),
-        );
-        await enqueueImageCheck(
-          tx,
-          images.flatMap((image) => [
-            image.keyThumb,
-            image.keyMedium,
-            image.keyLarge,
-          ]),
-          MAX_CDN_AGE_MINUTES, // a cached copy may still show the image
-        );
-        return status("OK");
-      }),
-    );
+          );
+          if (stockPending) {
+            return stockPending;
+          }
+          const images = await tx
+            .delete(imageTable)
+            .where(eq(imageTable.productId, id))
+            .returning();
+          await tx.delete(productTable).where(eq(productTable.id, id));
+          await refreshUsage(
+            tx,
+            stocks.flatMap((stock) =>
+              stock.productId === id ? [] : [stock.id],
+            ),
+          );
+          await enqueueImageCheck(
+            tx,
+            images.flatMap((image) => [
+              image.keyThumb,
+              image.keyMedium,
+              image.keyLarge,
+            ]),
+            MAX_CDN_AGE_MINUTES, // a cached copy may still show the image
+          );
+          return status("OK");
+        }),
+      );
+    let outcome = await attempt();
+    while (outcome === RELINKED) {
+      // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
+      outcome = await attempt();
+    }
     return purgeOnSuccess(outcome, {
       stale: [tag.products],
       gone: [tag.product(id)],

@@ -269,7 +269,7 @@ function fixInvariants(
             case when ${attributeValueTable.value} like '%kg'
               then left(${attributeValueTable.value}, -2)::bigint * 1000000
               else left(${attributeValueTable.value}, -1)::bigint * 1000 end as usage,
-            min(${variantInventoryTable.inventoryId}) over (partition by ${variantInventoryTable.productId}) as shared
+            first_value(${variantInventoryTable.inventoryId}) over (partition by ${variantInventoryTable.productId} order by ${variantInventoryTable.inventoryId}) as shared
           from ${variantInventoryTable}
           join ${attributeValueToProductVariantTable} on ${attributeValueToProductVariantTable.b} = ${variantInventoryTable.variantId}
           join ${attributeValueTable} on ${attributeValueTable.id} = ${attributeValueToProductVariantTable.a}
@@ -288,7 +288,7 @@ function fixInvariants(
       tx.execute(sql`
         with grouped as (
           select ${variantInventoryTable.variantId} as id, ${attributeValueTable.value} as value,
-            min(${variantInventoryTable.inventoryId}) over (partition by ${variantInventoryTable.productId}, ${attributeValueTable.id}) as stock
+            first_value(${variantInventoryTable.inventoryId}) over (partition by ${variantInventoryTable.productId}, ${attributeValueTable.id} order by ${variantInventoryTable.inventoryId}) as stock
           from ${variantInventoryTable}
           join ${attributeValueToProductVariantTable} on ${attributeValueToProductVariantTable.b} = ${variantInventoryTable.variantId}
           join ${attributeValueTable} on ${attributeValueTable.id} = ${attributeValueToProductVariantTable.a}

@@ -8,7 +8,10 @@ import {
   adminView,
   MAX_STOCK,
 } from "@spice-world/server/modules/products/model";
-import { refreshListing } from "@spice-world/server/modules/products/service";
+import {
+  refreshListing,
+  refreshUsage,
+} from "@spice-world/server/modules/products/service";
 import { eq, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 
@@ -18,9 +21,12 @@ import {
   orderItemTable,
   orderTable,
   productTable,
+  productVariantTable,
+  variantInventoryTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
+  createLinkedVariant,
   createSessionCookie,
   createTestCategory,
   createTestStock,
@@ -32,7 +38,9 @@ import {
   mockUtapi,
   ownStock,
   randomLowerString,
+  runBlocked,
   shippingAddress,
+  usageDrift,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -1181,6 +1189,71 @@ describe.concurrent("Product stock", () => {
         variants: [{ available: 4 }, { available: 2 }, { available: 0 }],
       });
       expect(response.headers.get("cache-control")).toBe("private, no-store");
+    });
+  });
+
+  describe("concurrent writes", () => {
+    it("refreshes the stock a variant moves to while its product is being deleted", async () => {
+      const [from, to] = [
+        await createTestStock(testDb),
+        await createTestStock(testDb),
+      ];
+      const variant = await createLinkedVariant(testDb, [
+        { inventoryId: from.id, usage: 2 },
+      ]);
+      const { error } = await runBlocked(
+        testDb,
+        (tx) =>
+          tx
+            .select()
+            .from(inventoryTable)
+            .where(eq(inventoryTable.id, from.id))
+            .for("update"),
+        () => api.products({ id: variant.productId }).delete(),
+        async (tx) => {
+          await tx
+            .update(variantInventoryTable)
+            .set({ inventoryId: to.id })
+            .where(eq(variantInventoryTable.variantId, variant.id));
+          await refreshUsage(tx, [from.id, to.id]);
+        },
+      );
+      expect(error).toBeNull();
+      expect(await usageDrift(testDb)).not.toContain(to.id);
+    });
+
+    it("edits a price once a variant locked before its product is released", async () => {
+      const stock = await createTestStock(testDb);
+      const variant = await createLinkedVariant(testDb, [
+        { inventoryId: stock.id, usage: 1 },
+      ]);
+      const product = await testDb.db.query.product.findFirst({
+        where: { id: variant.productId },
+      });
+      expectDefined(product);
+      const { error } = await runBlocked(
+        testDb,
+        (tx) =>
+          tx
+            .select()
+            .from(productVariantTable)
+            .where(eq(productVariantTable.id, variant.id))
+            .for("update"),
+        () =>
+          api
+            .products({ id: product.id })
+            .patch(
+              { variants: { update: [{ id: variant.id, price: 1234 }] } },
+              { headers: { "x-version": product.version } },
+            ),
+        (tx) =>
+          tx
+            .select()
+            .from(productTable)
+            .where(eq(productTable.id, product.id))
+            .for("update"),
+      );
+      expect(error).toBeNull();
     });
   });
 });

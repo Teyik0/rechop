@@ -264,12 +264,18 @@ export const settle = (
     stocks.set(stock.key, stock);
     const link =
       row.links.find((other) => other.stock === stock.key) ?? row.links[0];
+    const sameUnit =
+      (link && byKey.get(link.stock)?.dimension) === stock.dimension ||
+      !(link && byKey.has(link.stock));
     return {
       ...row,
       links: [
         {
           stock: stock.key,
-          usage: draft.layout === "VARIANT" ? 1 : (link?.usage ?? Number.NaN),
+          usage:
+            draft.layout === "VARIANT"
+              ? 1
+              : (sameUnit && link?.usage) || Number.NaN,
         },
       ],
     };
@@ -322,7 +328,19 @@ export const switchLayout = (
       ...draft,
       stocks: draft.stocks.filter(({ released }) => released),
       variants: draft.variants.map((row) =>
-        row.deleted ? row : { ...row, links: row.links.slice(0, 1) },
+        row.deleted
+          ? row
+          : {
+              ...row,
+              links: row.links
+                .slice(0, 1)
+                .map((link) =>
+                  draft.stocks.find(({ key }) => key === link.stock)
+                    ?.dimension === draft.dimension
+                    ? link
+                    : { ...link, usage: Number.NaN },
+                ),
+            },
       ),
     };
   return settle(
