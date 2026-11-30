@@ -7,7 +7,7 @@ import {
   and,
   asc,
   count,
-  EmptyFilter,
+  desc,
   eq,
   gt,
   gte,
@@ -314,19 +314,25 @@ export const orderService = {
     sortDir = "desc",
     ...filters
   }: OrderModel.getQuery) {
-    return await db.query.order.findMany({
-      where: { RAW: (order) => listFilter(filters, order) ?? EmptyFilter },
-      orderBy:
-        sortBy === "totalAmount"
-          ? { totalAmount: sortDir, id: sortDir }
-          : { createdAt: sortDir, id: sortDir },
-      offset: skip ?? 0,
-      limit: take ?? 25,
+    const direction = sortDir === "asc" ? asc : desc;
+    const ids = (
+      await db
+        .select({ id: orderTable.id })
+        .from(orderTable)
+        .where(listFilter(filters))
+        .orderBy(direction(orderTable[sortBy]), direction(orderTable.id))
+        .offset(skip ?? 0)
+        .limit(take ?? 25)
+    ).map(({ id }) => id);
+    const orders = await db.query.order.findMany({
+      where: { id: { in: ids } },
       ...this.findOptions,
     });
+    const byId = new Map(orders.map((order) => [order.id, order]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
   },
 
-  async facets({ q, userId, ...filters }: OrderModel.facetsQuery) {
+  async facets({ q, userId, inventoryId, ...filters }: OrderModel.facetsQuery) {
     const { shippingStatus, totalAmount, createdAt } = orderTable;
     const {
       status: byStatus,
@@ -374,7 +380,7 @@ export const orderService = {
         inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
       })
       .from(orderTable)
-      .where(listFilter({ q, userId }));
+      .where(listFilter({ q, userId, inventoryId }));
     return row as NonNullable<typeof row>;
   },
 
@@ -709,12 +715,26 @@ const listConditions = (
     status: orderStatus,
     shipping,
     period,
+    inventoryId,
     q,
   }: OrderModel.facetsQuery & { userId?: string },
   order = orderTable,
 ) => ({
+  inventoryId: inventoryId
+    ? inArray(
+        order.id,
+        db
+          .select({ id: orderItemTable.orderId })
+          .from(orderItemInventoryTable)
+          .innerJoin(
+            orderItemTable,
+            eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
+          )
+          .where(eq(orderItemInventoryTable.inventoryId, inventoryId)),
+      )
+    : undefined,
   userId: userId ? eq(order.userId, userId) : undefined,
-  status: orderStatus && eq(order.status, orderStatus),
+  status: orderStatus && inArray(order.status, orderStatus),
   shipping:
     shipping && and(shippable(order), inArray(order.shippingStatus, shipping)),
   period:

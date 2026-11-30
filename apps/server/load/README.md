@@ -20,8 +20,8 @@ Resets the catalog and orders (identities included), then seeds a fine-food spic
   - kits (~5%): each variant also draws one unit from a shared, ownerless packaging stock (`sachet kraft`, `bocal en verre`, `coffret cadeau`)
   - bundles (~2%): each variant draws from the stocks of two other products
   - untracked (~3%): variants without stock
-- 1 customer per 4 products (25,000) and a dev admin (`admin@seed.spiceworld.test` / `spice-world-admin`, two-factor setup on first sign-in), all under `@seed.spiceworld.test` and recreated on each run; other users are kept
-- 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by a customer and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. Paid orders reserve their stock on top of `onHand`. No PENDING order: its fake Stripe session could never be cancelled or reconciled
+- 1 customer per product (100,000) and a dev admin (`admin@seed.spiceworld.test` / `spice-world-admin`, two-factor setup on first sign-in), all under `@seed.spiceworld.test` and recreated on each run; other users are kept
+- 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by one of the buyers (one customer in three, so two thirds of the accounts never order) and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. Paid orders reserve their stock on top of `onHand`. No PENDING order: its fake Stripe session could never be cancelled or reconciled
 
 **Usage:**
 
@@ -29,6 +29,10 @@ Resets the catalog and orders (identities included), then seeds a fine-food spic
 bun run load/seed.data.ts        # 100,000 products
 bun run load/seed.data.ts 2000   # any count up to 103,680 (distinct names), checked before the reset
 ```
+
+Before the commit it checks the derived data with the drifts the tests use (`listingDrift`, `usageDrift`, `reservedDrift` from `tests/utils/drift.ts`): any drift throws and rolls the whole seed back.
+
+After the commit it runs `VACUUM (ANALYZE)`: without it, the first reads after a bulk load rewrite every page and the dashboard hits the 8s statement timeout.
 
 Reproducible: random choices use a fixed seed and ids are deterministic (sequential UUIDs, `md5` for rows created in SQL), so two runs with the same count produce the same data.
 

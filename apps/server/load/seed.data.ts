@@ -1,4 +1,5 @@
 import { hashPassword } from "better-auth/crypto";
+import { SQL } from "bun";
 import type { SQLWrapper } from "drizzle-orm";
 import {
   and,
@@ -14,8 +15,10 @@ import {
   notExists,
   sql,
 } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/bun-sql";
 import { PgTable } from "drizzle-orm/pg-core";
 
+import { relations } from "../drizzle/relations";
 import * as schema from "../drizzle/schema";
 import {
   accountTable,
@@ -38,19 +41,22 @@ import {
   verificationTable,
   verificationTokenTable,
 } from "../drizzle/schema";
-import { db } from "../src/lib/db";
+import { env } from "../src/lib/env";
 import { priceCart, readCart, readStock } from "../src/modules/orders/service";
 import {
   refreshListing,
   refreshPerUnit,
   slugOf,
 } from "../src/modules/products/service";
+import { listingDrift, reservedDrift, usageDrift } from "../tests/utils/drift";
 
+const db = drizzle({ client: new SQL(env.DATABASE_URL), relations });
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const NUM_PRODUCTS = Number(Bun.argv[2] ?? 100_000);
-const NUM_CUSTOMERS = Math.ceil(NUM_PRODUCTS / 4);
+const NUM_CUSTOMERS = NUM_PRODUCTS;
 const NUM_ORDERS = Math.ceil(NUM_PRODUCTS * 0.6);
+const BUYER_EVERY = 3;
 const ORDER_DAYS = 90;
 const HISTORY_DAYS = 400;
 const BEST_SELLERS = 5000;
@@ -474,6 +480,7 @@ async function seedOrders(
     .orderBy(productVariantTable.id)
     .limit(BEST_SELLERS);
   const variantIds = sellable.map(({ id }) => id);
+  const buyers = customers.filter((_, i) => i % BUYER_EVERY === 0);
   const cartRows = new Map(
     (await readCart(tx, variantIds)).map((row) => [row.id, row]),
   );
@@ -503,9 +510,11 @@ async function seedOrders(
       throw cart;
     }
     const { ageDays, ...order } = lifecycle();
-    const oldEnough = Math.floor((ageDays / HISTORY_DAYS) * NUM_CUSTOMERS);
-    const customer = customers[
-      oldEnough + Math.floor(random() * (NUM_CUSTOMERS - oldEnough))
+    const oldEnough = Math.ceil(
+      Math.floor((ageDays / HISTORY_DAYS) * NUM_CUSTOMERS) / BUYER_EVERY,
+    );
+    const customer = buyers[
+      oldEnough + Math.floor(random() * (buyers.length - oldEnough))
     ] as (typeof customers)[number];
     const id = nextId();
     const lines = cart.lines.map((line) => ({
@@ -535,7 +544,9 @@ async function seedOrders(
         })),
       ),
     };
-  });
+  }).toSorted(
+    (a, b) => a.order.createdAt.getTime() - b.order.createdAt.getTime(),
+  );
   await insertAll(orders, async (chunk) => {
     await tx.insert(orderTable).values(chunk.map(({ order }) => order));
     await tx.insert(orderItemTable).values(chunk.flatMap(({ items }) => items));
@@ -1005,13 +1016,11 @@ async function main() {
     );
   }
   const start = performance.now();
+  const tables = Object.values(schema).filter((table) => is(table, PgTable));
   await db.transaction(async (tx) => {
-    await tx.execute(sql`set local statement_timeout = 0`);
     await tx.execute(
       sql`truncate ${sql.join(
-        Object.values(schema).filter(
-          (table) => is(table, PgTable) && !AUTH_TABLES.has(table),
-        ),
+        tables.filter((table) => !AUTH_TABLES.has(table)),
         sql`, `,
       )} restart identity cascade`,
     );
@@ -1022,7 +1031,19 @@ async function main() {
     await seedProducts(tx, categories);
     console.log("Variants, stocks and orders...");
     await seedCatalog(tx, combos, customers);
+    const drift = {
+      listing: await step("listing drift", listingDrift({ db: tx })),
+      usage: await step("usage drift", usageDrift({ db: tx })),
+      reserved: await step("reserved drift", reservedDrift({ db: tx })),
+    };
+    if (Object.values(drift).some((ids) => ids.length)) {
+      throw new Error(`Seed drift: ${JSON.stringify(drift)}`);
+    }
   });
+  await step(
+    "vacuum",
+    db.execute(sql`vacuum (analyze) ${sql.join(tables, sql`, `)}`),
+  );
   console.log(
     `✓ Seeded in ${((performance.now() - start) / 1000).toFixed(1)}s. Admin: ${ADMIN.email} / ${ADMIN.password}`,
   );

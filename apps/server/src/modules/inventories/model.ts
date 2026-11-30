@@ -73,6 +73,7 @@ export const getQuery = t.Object(
     name: t.Optional(t.String({ maxLength: 100 })),
     state: t.Optional(t.Union([t.Literal("out"), t.Literal("low")])),
     owner: t.Optional(t.Union([t.Literal("shared"), t.Literal("product")])),
+    sale: t.Optional(t.Union([t.Literal("selling"), t.Literal("idle")])),
     skip,
     take: take(25),
   },
@@ -80,9 +81,13 @@ export const getQuery = t.Object(
 );
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
-export const facetsQuery = t.Pick(getQuery, ["name", "state", "owner"], {
-  additionalProperties: false,
-});
+export const facetsQuery = t.Pick(
+  getQuery,
+  ["name", "state", "owner", "sale"],
+  {
+    additionalProperties: false,
+  },
+);
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
 
 export const facets = t.Object(
@@ -93,6 +98,14 @@ export const facets = t.Object(
     ),
     owner: t.Object(
       { shared: t.Integer(), product: t.Integer() },
+      { additionalProperties: false },
+    ),
+    sale: t.Object(
+      { selling: t.Integer(), idle: t.Integer() },
+      { additionalProperties: false },
+    ),
+    restock: t.Object(
+      { out: t.Integer(), low: t.Integer() },
       { additionalProperties: false },
     ),
     reserved: t.Integer(),
@@ -108,10 +121,34 @@ export const inventoryResult = t.Object(
     ...stockResult.properties,
     maxPerUnit: t.Nullable(stockAmount),
     state: stockState,
+    selling: t.Boolean(),
+    usedBy: t.Object(
+      { products: t.Integer(), variants: t.Integer() },
+      { additionalProperties: false },
+    ),
   },
   { additionalProperties: false },
 );
 export type inventoryResult = UnwrapSchema<typeof inventoryResult>;
+
+export const productsQuery = t.Object(
+  { skip, take: take(50) },
+  { additionalProperties: false },
+);
+export type productsQuery = UnwrapSchema<typeof productsQuery>;
+
+export const stockProduct = t.Object(
+  {
+    productId: uuid,
+    productName: t.String(),
+    productSlug: t.String(),
+    variants: t.Integer(),
+    minPerUnit: stockAmount,
+    maxPerUnit: stockAmount,
+  },
+  { additionalProperties: false },
+);
+export type stockProduct = UnwrapSchema<typeof stockProduct>;
 
 export const postBody = t.Object(stockFields, { additionalProperties: false });
 export type postBody = UnwrapSchema<typeof postBody>;

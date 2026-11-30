@@ -77,7 +77,9 @@ export const getQuery = t.Object(
   {
     skip,
     take: take(25),
-    status: t.Optional(OrderStatus),
+    status: t.Optional(
+      t.Array(OrderStatus, { minItems: 1, uniqueItems: true }),
+    ),
     shipping: t.Optional(
       t.Array(ShippingStatus, { minItems: 1, uniqueItems: true }),
     ),
@@ -87,6 +89,7 @@ export const getQuery = t.Object(
     ),
     sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
     userId: t.Optional(t.String({ minLength: 1 })),
+    inventoryId: t.Optional(uuid),
     q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   },
   { additionalProperties: false },
@@ -95,7 +98,7 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const facetsQuery = t.Pick(
   getQuery,
-  ["q", "status", "shipping", "period", "userId"],
+  ["q", "status", "shipping", "period", "userId", "inventoryId"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;

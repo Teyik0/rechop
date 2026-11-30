@@ -8,6 +8,7 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
+  ComboboxTrigger,
 } from "@spice-world/ui/components/combobox";
 import {
   DropdownMenu,
@@ -331,12 +332,88 @@ function OwnStockCells({
   ));
 }
 
+const stockName = (stock?: Stock) => stock?.name || "Unnamed stock";
+
+const shortName = (stock: Stock | undefined, productName: string) =>
+  stock?.owned && stock.name.startsWith(`${productName} · `)
+    ? stock.name.slice(productName.length + 3)
+    : stockName(stock);
+
+function DrawsFrom({
+  label: text,
+  onChange,
+  productName,
+  stocks,
+  value,
+}: {
+  label: string;
+  onChange: (stock: Stock) => void;
+  productName: string;
+  stocks: Stock[];
+  value?: Stock;
+}) {
+  return (
+    <Combobox
+      isItemEqualToValue={(item: Stock, picked: Stock) =>
+        item.key === picked.key
+      }
+      items={stocks}
+      itemToStringLabel={stockName}
+      onValueChange={(picked: Stock | null) => {
+        if (picked) {
+          onChange(picked);
+        }
+      }}
+      value={value ?? null}
+    >
+      <ComboboxTrigger
+        aria-label={text}
+        render={
+          <Button
+            className="w-full min-w-0 justify-between font-normal"
+            size="sm"
+            title={stockName(value)}
+            type="button"
+            variant="outline"
+          />
+        }
+      >
+        <span className="truncate first-letter:uppercase">
+          {shortName(value, productName)}
+        </span>
+      </ComboboxTrigger>
+      <ComboboxContent align="end" className="w-96">
+        <ComboboxInput placeholder="Search stocks…" showTrigger={false} />
+        <ComboboxEmpty>No stock matches this name.</ComboboxEmpty>
+        <ComboboxList>
+          {(stock: Stock) => (
+            <ComboboxItem key={stock.key} value={stock}>
+              <span className="grid min-w-0">
+                <span className="text-pretty first-letter:uppercase">
+                  {shortName(stock, productName)}
+                </span>
+                <span className="text-muted-foreground truncate text-xs">
+                  {formatStock(stock.quantity, stock.dimension)} ·{" "}
+                  {stock.owned
+                    ? "this product"
+                    : (stock.productName ?? "shared")}
+                </span>
+              </span>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
 function LinkCells({
   custom,
   invalid,
   name,
   onChange,
   path,
+  productName,
   row,
   stocks,
 }: {
@@ -345,6 +422,7 @@ function LinkCells({
   name: string;
   onChange: (links: Row["links"]) => void;
   path: string;
+  productName: string;
   row: Row;
   stocks: Stock[];
 }) {
@@ -361,7 +439,7 @@ function LinkCells({
         const stock = stocks.find(({ key }) => key === link.stock);
         return (
           <div
-            className="grid grid-cols-[9rem_9rem] items-center gap-x-4"
+            className="grid grid-cols-[9rem_13rem] items-center gap-x-4"
             key={link.stock}
           >
             <StockInput
@@ -375,26 +453,20 @@ function LinkCells({
             />
             {custom ? (
               <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
-                <StockMenu
-                  aria-label={`${name} stock ${i + 1}`}
-                  label="Draws From"
-                  onChange={(key) =>
+                <DrawsFrom
+                  label={`${name} stock ${i + 1}`}
+                  onChange={(picked) =>
                     setLink(i, {
-                      stock: key,
-                      ...(stocks.find((other) => other.key === key)
-                        ?.dimension === stock?.dimension
+                      stock: picked.key,
+                      ...(picked.dimension === stock?.dimension
                         ? {}
                         : { quantityPerUnit: Number.NaN }),
                     })
                   }
-                  options={[...(stock ? [stock] : []), ...free].map(
-                    ({ key, name: text }) => [key, text || "Unnamed stock"],
-                  )}
-                  size="sm"
-                  value={link.stock}
-                >
-                  {stock?.name || "Unnamed stock"}
-                </StockMenu>
+                  productName={productName}
+                  stocks={[...(stock ? [stock] : []), ...free]}
+                  value={stock}
+                />
                 <Button
                   aria-label={`Unlink ${stock?.name || "stock"} from ${name}`}
                   onClick={() =>
@@ -452,6 +524,7 @@ function VariantStock({
   onChange,
   onStock,
   path,
+  productName,
   row,
   stocks,
 }: {
@@ -461,6 +534,7 @@ function VariantStock({
   onChange: (patch: Partial<Row>) => void;
   onStock: (key: string, patch: Partial<Stock>) => void;
   path: string;
+  productName: string;
   row: Row;
   stocks: Stock[];
 }) {
@@ -486,6 +560,7 @@ function VariantStock({
       name={name}
       onChange={(links) => onChange({ links })}
       path={path}
+      productName={productName}
       row={row}
       stocks={stocks}
     />
@@ -502,6 +577,7 @@ function VariantRow({
   onStock,
   onToggle,
   pick,
+  productName,
   row,
   saved,
   showErrors,
@@ -517,6 +593,7 @@ function VariantRow({
   onStock: (key: string, patch: Partial<Stock>) => void;
   onToggle: () => void;
   pick: boolean;
+  productName: string;
   row: Row;
   saved?: Product["variants"][number];
   showErrors: boolean;
@@ -570,6 +647,7 @@ function VariantRow({
         onChange={onChange}
         onStock={onStock}
         path={path}
+        productName={productName}
         row={row}
         stocks={stocks}
       />
@@ -1566,7 +1644,7 @@ export function ProductVariants({
   const full =
     active.length >= shape.reduce((n, { values }) => n * values.length, 1);
   const cols =
-    "grid grid-cols-[minmax(10rem,1fr)_7rem_9rem_9rem_2rem] items-start gap-x-4 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
+    "grid grid-cols-[minmax(10rem,1fr)_7rem_9rem_13rem_2rem] items-start gap-x-4 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
   const [third, fourth] = HEADS[value.layout];
 
   return (
@@ -1637,6 +1715,7 @@ export function ProductVariants({
               }
               onToggle={() => toggleRow(i)}
               pick={!row.id || (repick && !row.deleted)}
+              productName={productName}
               row={row}
               saved={row.id ? byId.get(row.id) : undefined}
               showErrors={showErrors}

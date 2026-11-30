@@ -21,6 +21,7 @@ import {
   variantInventoryTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import { listingDrift, reservedDrift } from "../utils/drift";
 import {
   createLinkedVariant,
   createSharedVariants,
@@ -32,9 +33,7 @@ import {
   expectDefined,
   expectNoDrift,
   insertVariant,
-  listingDrift,
   mockStripe,
-  reservedDrift,
   runBlocked,
   shippingAddress,
   stockOf as helperStockOf,
@@ -1177,11 +1176,13 @@ describe.concurrent("Order checkout amounts and stock", () => {
         testDb,
         lockInventory(variant.inventoryId),
         () => tryCheckout([{ variantId: variant.id, quantity: 1 }]),
-        (tx) =>
-          tx
+        async (tx) => {
+          await tx
             .update(productTable)
             .set({ status: "DRAFT" })
-            .where(eq(productTable.id, variant.productId)),
+            .where(eq(productTable.id, variant.productId));
+          await refreshPerUnit(tx, [variant.inventoryId]);
+        },
       );
       expect(result).toMatchObject({
         status: 409,
@@ -1250,9 +1251,14 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
     const writes: [string, (productId: string) => Promise<unknown>][] = [
       [
-        "a bulk unpublish",
-        (productId: string) =>
-          productService.bulkPatch({ ids: [productId], status: "DRAFT" }),
+        "a bulk category move",
+        async (productId: string) => {
+          const other = await createTestCategory({ testDb });
+          return await productService.bulkPatch({
+            ids: [productId],
+            categoryId: other.id,
+          });
+        },
       ],
       [
         "a product edit",
@@ -1269,6 +1275,26 @@ describe.concurrent("Order checkout amounts and stock", () => {
         },
       ],
     ];
+    test("makes a bulk unpublish wait for a checkout holding the stock, then stops selling it", async () => {
+      const variant = await createVariant(1000);
+      const result = await runBlocked(
+        testDb,
+        lockInventory(variant.inventoryId),
+        () =>
+          productService.bulkPatch({
+            ids: [variant.productId],
+            status: "DRAFT",
+          }),
+        () => Promise.resolve(),
+      );
+      expect(result).not.toBeInstanceOf(Error);
+      const [stock] = await testDb.db
+        .select({ selling: inventoryTable.selling })
+        .from(inventoryTable)
+        .where(eq(inventoryTable.id, variant.inventoryId));
+      expect(stock).toEqual({ selling: false });
+    });
+
     test.each(writes)(
       "lets %s that leaves the stock alone run while a checkout holds it",
       async (_, write) => {

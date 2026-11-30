@@ -13,6 +13,7 @@ import { imageTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createSessionCookie,
+  createSharedVariants,
   createTestOrder,
   createTestUser,
   createTestVariant,
@@ -139,16 +140,64 @@ describe.concurrent("orders routes", () => {
       createTestOrder(testDb, userId, "REFUNDED"),
       createTestOrder(testDb, userId, "PAID"),
     ]);
-    const query = { status: "REFUNDED", q: userId } as const;
-    const [first, second, facets] = await Promise.all([
+    const query = { status: ["REFUNDED" as const], q: userId };
+    const [first, second, both, facets] = await Promise.all([
       admin.orders.get({ query: { ...query, take: 1 } }),
       admin.orders.get({ query: { ...query, skip: 1, take: 1 } }),
+      admin.orders.get({
+        query: { q: userId, status: ["REFUNDED", "PAID"], take: 10 },
+      }),
       admin.orders.facets.get({ query: { q: userId } }),
+    ]);
+    expect(both.data?.map(({ status }) => status).sort()).toEqual([
+      "PAID",
+      "REFUNDED",
+      "REFUNDED",
     ]);
     expect(first.data).toMatchObject([{ status: "REFUNDED" }]);
     expect(second.data).toMatchObject([{ status: "REFUNDED" }]);
     expect(first.data?.[0]?.id).not.toBe(second.data?.[0]?.id);
     expect(facets.data?.status).toMatchObject({ REFUNDED: 2, PAID: 1 });
+  });
+
+  test("lists and counts the orders drawing from a stock, whichever variant they bought", async () => {
+    const [small, large] = await createSharedVariants(testDb, {
+      quantity: 1000,
+      usages: [100, 200],
+    });
+    expectDefined(small);
+    expectDefined(large);
+    const checkout = async (variantId: string) => {
+      const { data } = await user.orders.checkout.post({
+        items: [{ variantId, quantity: 1 }],
+        shippingAddress,
+      });
+      expectDefined(data);
+      return data.order;
+    };
+    const [first, second] = await Promise.all([
+      checkout(small.id),
+      checkout(large.id),
+      createTestOrder(testDb, await createTestUser(testDb)),
+    ]);
+    await orderService.handleOrderPaid(second.stripeSessionId, second.id, null);
+    const query = { inventoryId: small.inventoryId };
+    const [all, paid, facets] = await Promise.all([
+      admin.orders.get({ query: { ...query, take: 10 } }),
+      admin.orders.get({ query: { ...query, status: ["PAID"] } }),
+      admin.orders.facets.get({ query }),
+    ]);
+    expect(all.data?.map(({ id }) => id).sort()).toEqual(
+      [first.id, second.id].sort(),
+    );
+    expect(paid.data).toMatchObject([{ id: second.id }]);
+    expect(facets.data?.status).toEqual({
+      PENDING: 1,
+      PAID: 1,
+      FULFILLED: 0,
+      CANCELLED: 0,
+      REFUNDED: 0,
+    });
   });
 
   test("filters the list by user for admins, and keeps customers to their own orders", async () => {
@@ -382,7 +431,7 @@ describe.concurrent("orders routes", () => {
         query: { take: 10, q: userId.slice(0, 13).toUpperCase() },
       }),
       admin.orders.get({
-        query: { take: 10, q: userId, status: "REFUNDED" },
+        query: { take: 10, q: userId, status: ["REFUNDED"] },
       }),
       admin.orders.get({ query: { take: 2, q: "test user" } }),
     ]);
@@ -451,7 +500,7 @@ describe.concurrent("orders routes", () => {
       query: {
         take: 10,
         q: userId,
-        status: "FULFILLED",
+        status: ["FULFILLED"],
         shipping: ["PENDING"],
       },
     });
@@ -533,7 +582,7 @@ describe.concurrent("orders routes", () => {
       admin.orders.facets.get({
         query: {
           q: userId,
-          status: "FULFILLED",
+          status: ["FULFILLED"],
           shipping: ["PENDING"],
           period: "30d",
         },
@@ -574,8 +623,10 @@ describe.concurrent("orders routes", () => {
       admin.orders.facets.get({
         query: { shipping: ["LOST" as "PENDING"] },
       }),
+      admin.orders.get({ query: { take: 10, inventoryId: "stock" } }),
+      admin.orders.get({ query: { take: 10, status: ["PAID", "PAID"] } }),
     ]);
-    expect(results.map(({ status }) => status)).toEqual(new Array(4).fill(422));
+    expect(results.map(({ status }) => status)).toEqual(new Array(6).fill(422));
   });
 
   test("keeps the facets and the shipping to admins", async () => {

@@ -5,6 +5,7 @@ import {
   bigint,
   boolean,
   check,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -431,6 +432,7 @@ export const productTable = pgTable(
       "gin",
       sql`to_tsvector('french'::regconfig, name)`,
     ),
+    index("Product_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
     uniqueIndex("Product_name_key").using(
       "btree",
       table.name.asc().nullsLast(),
@@ -455,6 +457,7 @@ export const productListingTable = pgTable(
     variantCount: integer().notNull(),
     priceMin: integer(),
     priceMax: integer(),
+    stockRatio: doublePrecision(),
   },
   (table) => [
     foreignKey({
@@ -470,6 +473,10 @@ export const productListingTable = pgTable(
     ),
     index("ProductListing_priceMax_productId_idx").on(
       table.priceMax,
+      table.productId,
+    ),
+    index("ProductListing_stockRatio_productId_idx").on(
+      table.stockRatio,
       table.productId,
     ),
     index("ProductListing_stock_productId_idx").on(
@@ -501,6 +508,7 @@ export const inventoryTable = pgTable(
     lowStockAt: bigint({ mode: "number" }).default(0).notNull(),
     minPerUnit: bigint("c_minPerUnit", { mode: "number" }),
     maxPerUnit: bigint("c_maxPerUnit", { mode: "number" }),
+    selling: boolean("c_selling").default(false).notNull(),
     urgency: smallint()
       .generatedAlwaysAs(
         (): SQL => sql`case
@@ -524,6 +532,12 @@ export const inventoryTable = pgTable(
       .on(table.productId, table.name)
       .nullsNotDistinct(),
     index("Inventory_urgency_name_id_idx").on(
+      table.urgency,
+      table.name,
+      table.id,
+    ),
+    index("Inventory_selling_urgency_name_id_idx").on(
+      table.selling,
       table.urgency,
       table.name,
       table.id,

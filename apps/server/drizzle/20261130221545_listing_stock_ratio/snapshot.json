@@ -1,0 +1,69 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "06b6640c-0746-49a4-b3bc-400e1ca5f1c3",
+  "prevIds": [
+    "731c0e77-0de1-4232-83ae-42b65e641f81"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ProductListing",
+        "stockLevel"
+      ],
+      "writes": [
+        "s|col|public.ProductListing.stockLevel",
+        "n|col|public.ProductListing.stockLevel",
+        "s|col|public.ProductListing.stockRatio",
+        "n|col|public.ProductListing.stockRatio"
+      ],
+      "reads": [
+        "n|tbl|public.ProductListing",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ProductListing",
+        "ProductListing_stockLevel_productId_idx"
+      ],
+      "writes": [
+        "s|idx|public.ProductListing_stockLevel_productId_idx",
+        "n|idx|public.ProductListing_stockLevel_productId_idx",
+        "n|rel|public.ProductListing_stockLevel_productId_idx",
+        "s|idx|public.ProductListing_stockRatio_productId_idx",
+        "n|idx|public.ProductListing_stockRatio_productId_idx",
+        "n|rel|public.ProductListing_stockRatio_productId_idx"
+      ],
+      "reads": [
+        "e|tbl|public.ProductListing",
+        "n|sch|public",
+        "e|col|public.ProductListing.stockRatio",
+        "e|col|public.ProductListing.productId"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"ProductListing\",\"stockLevel\"]",
+      "set": {
+        "name": "stockRatio"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"ProductListing_stockLevel_productId_idx\"]",
+      "set": {
+        "name": "ProductListing_stockRatio_productId_idx"
+      }
+    }
+  ]
+}

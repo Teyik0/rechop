@@ -9,8 +9,7 @@ import {
   refreshListing,
   refreshPerUnit,
 } from "@spice-world/server/modules/products/service";
-import type { SQL, SQLWrapper } from "drizzle-orm";
-import { count, eq, inArray, isNull, max, min, ne, or, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
@@ -26,13 +25,13 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
-  productListingTable,
   productTable,
   productVariantTable,
   userTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
 import type { createTestDatabase, TestDatabase } from "./db-manager";
+import { listingDrift, reservedDrift, usageDrift } from "./drift";
 
 export function expectDefined<T>(value: T): asserts value is NonNullable<T> {
   expect(value).not.toBeUndefined();
@@ -674,141 +673,6 @@ export const createLinkedVariant = async (
     await refreshListing(tx, [product.id]);
     return variant;
   });
-};
-
-const differs = (left: SQLWrapper, right: SQLWrapper) =>
-  sql`${left} is distinct from ${right}`;
-
-export const listingDrift = async ({ db }: Pick<TestDatabase, "db">) => {
-  const available = sql`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
-  const own = (aggregate: SQL) =>
-    sql`${aggregate} filter (where ${eq(inventoryTable.productId, productTable.id)})`;
-  const variants = db
-    .select({
-      price: productVariantTable.price,
-      sellable:
-        sql<boolean>`coalesce(bool_and(${available} >= ${variantInventoryTable.quantityPerUnit}), true)`.as(
-          "sellable",
-        ),
-      low: sql<boolean>`coalesce(${own(sql`bool_or(${available} <= ${inventoryTable.lowStockAt})`)}, false)`.as(
-        "low",
-      ),
-    })
-    .from(productVariantTable)
-    .leftJoin(
-      variantInventoryTable,
-      eq(variantInventoryTable.variantId, productVariantTable.id),
-    )
-    .leftJoin(
-      inventoryTable,
-      eq(inventoryTable.id, variantInventoryTable.inventoryId),
-    )
-    .where(eq(productVariantTable.productId, productTable.id))
-    .groupBy(productVariantTable.id)
-    .as("v");
-  const sales = db
-    .select({
-      state:
-        sql<string>`case when not coalesce(bool_or(${variants.sellable}), false) then 'out'
-        when bool_or(not ${variants.sellable} or ${variants.low}) then 'low'
-        else 'in' end`.as("state"),
-      priceMin: min(variants.price).as("priceMin"),
-      priceMax: max(variants.price).as("priceMax"),
-      variants: count(variants.price).as("variants"),
-    })
-    .from(variants)
-    .as("s");
-  const drawn = db
-    .selectDistinct({ inventoryId: variantInventoryTable.inventoryId })
-    .from(variantInventoryTable)
-    .where(eq(variantInventoryTable.productId, productTable.id))
-    .as("drawn");
-  const single = sql`${own(sql`count(distinct ${inventoryTable.dimension})`)} = 1`;
-  const stocks = db
-    .select({
-      stocks: count().as("stocks"),
-      dimension:
-        sql<string>`case when ${single} then ${own(sql`min(${inventoryTable.dimension}::text)`)} end`.as(
-          "dimension",
-        ),
-      total:
-        sql`case when ${single} then ${own(sql`sum(${available})`)} end`.as(
-          "total",
-        ),
-    })
-    .from(drawn)
-    .innerJoin(inventoryTable, eq(inventoryTable.id, drawn.inventoryId))
-    .as("k");
-  const listing = productListingTable;
-  const rows = await db
-    .select({ id: productTable.id })
-    .from(productTable)
-    .leftJoin(listing, eq(listing.productId, productTable.id))
-    .crossJoinLateral(sales)
-    .crossJoinLateral(stocks)
-    .where(
-      or(
-        isNull(listing.productId),
-        ne(sql`${listing.stockState}::text`, sales.state),
-        differs(listing.priceMin, sales.priceMin),
-        differs(listing.priceMax, sales.priceMax),
-        ne(listing.variantCount, sales.variants),
-        ne(listing.stockCount, stocks.stocks),
-        differs(sql`${listing.stockDimension}::text`, stocks.dimension),
-        differs(listing.totalStock, stocks.total),
-      ),
-    );
-  return rows.map(({ id }) => id);
-};
-
-export const usageDrift = async ({ db }: Pick<TestDatabase, "db">) => {
-  const { inventoryId, quantityPerUnit } = variantInventoryTable;
-  const used = db
-    .select({
-      inventoryId,
-      least: min(quantityPerUnit).as("least"),
-      most: max(quantityPerUnit).as("most"),
-    })
-    .from(variantInventoryTable)
-    .groupBy(inventoryId)
-    .as("used");
-  const rows = await db
-    .select({ id: inventoryTable.id })
-    .from(inventoryTable)
-    .leftJoin(used, eq(used.inventoryId, inventoryTable.id))
-    .where(
-      or(
-        differs(inventoryTable.minPerUnit, used.least),
-        differs(inventoryTable.maxPerUnit, used.most),
-      ),
-    );
-  return rows.map(({ id }) => id);
-};
-
-export const reservedDrift = async ({ db }: Pick<TestDatabase, "db">) => {
-  const held = db
-    .select({
-      inventoryId: orderItemInventoryTable.inventoryId,
-      total:
-        sql<number>`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.quantityPerUnit})`.as(
-          "total",
-        ),
-    })
-    .from(orderItemInventoryTable)
-    .innerJoin(
-      orderItemTable,
-      eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
-    )
-    .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
-    .where(inArray(orderTable.status, ["PENDING", "PAID"]))
-    .groupBy(orderItemInventoryTable.inventoryId)
-    .as("held");
-  const rows = await db
-    .select({ id: inventoryTable.id })
-    .from(inventoryTable)
-    .leftJoin(held, eq(held.inventoryId, inventoryTable.id))
-    .where(ne(inventoryTable.reserved, sql`coalesce(${held.total}, 0)`));
-  return rows.map(({ id }) => id);
 };
 
 export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {

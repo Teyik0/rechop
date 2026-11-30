@@ -23,6 +23,7 @@ import {
   variantInventoryTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import { listingDrift, usageDrift } from "../utils/drift";
 import {
   createLinkedVariant,
   createSessionCookie,
@@ -32,13 +33,11 @@ import {
   expectDefined,
   expectNoDrift,
   file,
-  listingDrift,
   mockUtapi,
   ownStock,
   randomLowerString,
   runBlocked,
   shippingAddress,
-  usageDrift,
 } from "../utils/helper";
 
 await mockUtapi();

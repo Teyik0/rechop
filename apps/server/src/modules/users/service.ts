@@ -5,7 +5,6 @@ import {
   count,
   desc,
   eq,
-  exists,
   gt,
   ilike,
   inArray,
@@ -66,7 +65,13 @@ const listColumns = {
   createdAt: userTable.createdAt,
 };
 
-const hasOrders = exists(paidOrders({ id: orderTable.id }));
+const hasOrders = inArray(
+  userTable.id,
+  db
+    .select({ id: orderTable.userId })
+    .from(orderTable)
+    .where(inArray(orderTable.status, ["PAID", "FULFILLED"])),
+);
 
 const joinedRecently = gt(userTable.createdAt, sql`now() - interval '30 days'`);
 
@@ -100,16 +105,24 @@ export const userService = {
     ...filters
   }: UserModel.getQuery) {
     const direction = sortDir === "asc" ? asc : desc;
-    return await db
+    const ids = (
+      await db
+        .select({ id: userTable.id })
+        .from(userTable)
+        .where(and(...Object.values(listConditions(filters))))
+        .orderBy(
+          sql`${direction(listColumns[sortBy])} nulls last`,
+          direction(userTable.id),
+        )
+        .offset(skip ?? 0)
+        .limit(take ?? 25)
+    ).map(({ id }) => id);
+    const rows = await db
       .select(listColumns)
       .from(userTable)
-      .where(and(...Object.values(listConditions(filters))))
-      .orderBy(
-        sql`${direction(listColumns[sortBy])} nulls last`,
-        direction(userTable.id),
-      )
-      .offset(skip ?? 0)
-      .limit(take ?? 25);
+      .where(inArray(userTable.id, ids));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
   },
 
   async facets({ search, ...filters }: UserModel.facetsQuery) {

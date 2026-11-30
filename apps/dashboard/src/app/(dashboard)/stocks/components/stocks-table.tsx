@@ -1,5 +1,5 @@
 import * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import { Badge } from "@spice-world/ui/components/badge";
+import { uuid } from "@spice-world/server/modules/shared";
 import { Button } from "@spice-world/ui/components/button";
 import {
   Dialog,
@@ -92,15 +92,21 @@ import { DIMENSIONS, StockInput } from "../../products/components/stock";
 
 type Stock = InventoryModel.inventoryResult;
 
-export const stocksQuery = t.Omit(InventoryModel.getQuery, ["skip", "take"], {
-  additionalProperties: false,
-});
-type StocksQuery = UnwrapSchema<typeof stocksQuery>;
+export const stocksQuery = t.Object(
+  {
+    ...t.Omit(InventoryModel.getQuery, ["skip", "take"]).properties,
+    usedBy: t.Optional(uuid),
+  },
+  { additionalProperties: false },
+);
+export type StocksQuery = UnwrapSchema<typeof stocksQuery>;
+
+export const listQuery = ({ usedBy: _, ...filters }: StocksQuery) => filters;
 
 const PAGE_SIZE = 50;
 
 export const pageQuery = (query: StocksQuery, index = 0) => ({
-  ...query,
+  ...listQuery(query),
   skip: index * PAGE_SIZE,
   take: PAGE_SIZE,
 });
@@ -162,7 +168,7 @@ const MOVES = {
 } as const;
 type Move = keyof typeof MOVES;
 
-function StockDialog({
+export function StockDialog({
   stock,
   trigger,
 }: {
@@ -316,7 +322,7 @@ function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
   );
 }
 
-function Restock({ stock }: { stock: Stock }) {
+export function Restock({ stock }: { stock: Stock }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -504,9 +510,13 @@ function StockLevel({ stock }: { stock: Stock }) {
           ) : null}
           {quantity}
           {stock.reserved ? (
-            <span className="text-muted-foreground text-xs font-normal">
+            <Link
+              className="text-muted-foreground hover:text-foreground text-xs font-normal underline-offset-2 hover:underline"
+              search={{ inventoryId: stock.id, status: ["PENDING", "PAID"] }}
+              to="/orders"
+            >
               · {formatStock(stock.reserved, stock.dimension)} reserved
-            </span>
+            </Link>
           ) : null}
         </span>
         {note ? (
@@ -536,6 +546,52 @@ function StockLevel({ stock }: { stock: Stock }) {
   );
 }
 
+function UsedBy({ query, stock }: { query: StocksQuery; stock: Stock }) {
+  const { products, variants } = stock.usedBy;
+  const detail = `${formatCount(variants)} ${variants === 1 ? "variant" : "variants"}${stock.selling ? "" : " · not selling"}`;
+  if (stock.productId && products === 1) {
+    return (
+      <Link
+        className="hover:bg-muted -mx-2 grid rounded-md px-2 py-1"
+        search={{ edit: stock.productId }}
+        to="/products"
+      >
+        <span className="truncate first-letter:uppercase">
+          {stock.productName}
+        </span>
+        <span className="text-muted-foreground text-xs">{detail}</span>
+      </Link>
+    );
+  }
+  if (!variants) {
+    return (
+      <div className="grid">
+        <span className="text-warning">Unused</span>
+        <span className="text-muted-foreground text-xs">Shared</span>
+      </div>
+    );
+  }
+  const others = products - 1;
+  return (
+    <Link
+      aria-current={query.usedBy === stock.id ? "true" : undefined}
+      className="hover:bg-muted aria-[current]:bg-muted aria-[current]:ring-border -mx-2 grid rounded-md px-2 py-1 aria-[current]:ring-1"
+      search={{ ...query, usedBy: stock.id }}
+      to="/stocks"
+    >
+      <span className="truncate font-medium tabular-nums first-letter:uppercase">
+        {stock.productName ??
+          `${formatCount(products)} ${products === 1 ? "product" : "products"}`}
+      </span>
+      <span className="text-muted-foreground text-xs">
+        {stock.productId
+          ? `+${formatCount(others)} other ${others === 1 ? "product" : "products"} · ${detail}`
+          : `Shared · ${detail}`}
+      </span>
+    </Link>
+  );
+}
+
 const STATES = [
   ["all", "All", "text-muted-foreground"],
   ["out", "Out", "text-destructive"],
@@ -544,6 +600,7 @@ const STATES = [
 
 function Overview({ facets }: { facets: InventoryModel.facets }) {
   const { all, out, low } = facets.state;
+  const { restock } = facets;
   return (
     <Stats
       items={[
@@ -554,9 +611,9 @@ function Overview({ facets }: { facets: InventoryModel.facets }) {
         },
         {
           label: "Need Restock",
-          value: formatCount(out + low),
-          hint: `${formatCount(out)} out`,
-          tone: out ? "destructive" : undefined,
+          value: formatCount(restock.out + restock.low),
+          hint: `${formatCount(restock.out)} out · selling only`,
+          tone: restock.out ? "destructive" : undefined,
         },
         {
           label: "Reserved Stocks",
@@ -579,6 +636,16 @@ const ownersOf = (facets: InventoryModel.facets) =>
     ["shared", "Shared", facets.owner.shared],
     ["product", "Products", facets.owner.product],
   ] as const;
+
+const salesOf = (facets: InventoryModel.facets) =>
+  [
+    ["all", "All", facets.sale.selling + facets.sale.idle],
+    ["selling", "Selling", facets.sale.selling],
+    ["idle", "Not selling", facets.sale.idle],
+  ] as const;
+
+const saleOf = (value: string) =>
+  value === "selling" || value === "idle" ? value : undefined;
 
 const stateOf = (value: string) =>
   value === "out" || value === "low" ? value : undefined;
@@ -695,6 +762,30 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      <ToggleGroup
+        aria-label="Sale"
+        className="bg-muted p-0.5"
+        onValueChange={([value]) => {
+          if (value) {
+            update({ sale: saleOf(value) });
+          }
+        }}
+        spacing={0.5}
+        value={[current.sale ?? "all"]}
+      >
+        {salesOf(facets).map(([value, text, count]) => (
+          <ToggleGroupItem
+            className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
+            key={value}
+            value={value}
+          >
+            {text}
+            <span className="text-muted-foreground text-xs tabular-nums">
+              {formatCount(count)}
+            </span>
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
       <StockDialog
         trigger={
           <Button className="sm:ml-auto" size="sm" type="button">
@@ -739,7 +830,7 @@ export function StocksTable({
                   <TableHead className="hidden md:table-cell">
                     <ColumnHeader
                       filtered={Boolean(current.owner)}
-                      title="Belongs To"
+                      title="Used By"
                     >
                       <OwnerFilter facets={facets} state={state} />
                     </ColumnHeader>
@@ -788,17 +879,7 @@ export function StocksTable({
                         </div>
                       </TableCell>
                       <TableCell className="hidden max-w-56 md:table-cell">
-                        {stock.productId ? (
-                          <Link
-                            className="block truncate first-letter:uppercase hover:underline"
-                            search={{ edit: stock.productId }}
-                            to="/products"
-                          >
-                            {stock.productName}
-                          </Link>
-                        ) : (
-                          <Badge variant="secondary">Shared</Badge>
-                        )}
+                        <UsedBy query={current} stock={stock} />
                       </TableCell>
                       <TableCell className="hidden w-2/5 sm:table-cell">
                         <StockLevel stock={stock} />
@@ -842,7 +923,7 @@ export function StocksTable({
           <EmptyHeader>
             <EmptyTitle>No stocks found</EmptyTitle>
             <EmptyDescription>
-              {query.name || query.state || query.owner
+              {query.name || query.state || query.owner || query.sale
                 ? "Try another search, or clear the filters."
                 : "Stocks appear here once a product has variants, or when you create a shared one."}
             </EmptyDescription>

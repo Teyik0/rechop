@@ -1,0 +1,2 @@
+ALTER TABLE "ProductListing" RENAME COLUMN "stockLevel" TO "stockRatio";--> statement-breakpoint
+ALTER INDEX "ProductListing_stockLevel_productId_idx" RENAME TO "ProductListing_stockRatio_productId_idx";

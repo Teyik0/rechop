@@ -58,6 +58,16 @@ export const inventoryRouter = new Elysia({
     },
     async ({ params }) => await inventoryService.getById(params),
   )
+  .get(
+    "/:id/products",
+    {
+      access: "admin",
+      query: InventoryModel.productsQuery,
+      response: { 200: t.Array(InventoryModel.stockProduct) },
+    },
+    async ({ params, query }) =>
+      await inventoryService.products({ ...params, ...query }),
+  )
   .patch(
     "/:id",
     {

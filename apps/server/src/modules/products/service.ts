@@ -90,7 +90,7 @@ const productPurge = (ids: string[], pagesMayMove: boolean) => {
 type ProductKey = { id: string } | { slug: string };
 
 export const available = sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
-const stockLevel = sql`(${available})::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;
+const stockRatio = sql`(${available})::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;
 
 const LISTED = [
   "stockState",
@@ -100,6 +100,7 @@ const LISTED = [
   "variantCount",
   "priceMin",
   "priceMax",
+  "stockRatio",
 ] as const;
 const excluded = (key: (typeof LISTED)[number]) =>
   rowColumn("excluded", productListingTable[key]);
@@ -183,6 +184,7 @@ export async function refreshListing(
         sql`case when ${single} then (sum(${available}) ${own})::bigint end`.as(
           "stocksTotal",
         ),
+      stockRatio: sql`min(${stockRatio}) ${own}`.as("stocksRatio"),
     })
     .from(drawn)
     .innerJoin(inventoryTable, eq(inventoryTable.id, drawn.inventoryId))
@@ -205,6 +207,7 @@ export async function refreshListing(
           ),
           priceMin: sql`${sales.priceMin}`.as("priceMin"),
           priceMax: sql`${sales.priceMax}`.as("priceMax"),
+          stockRatio: sql`${stocks.stockRatio}`.as("stockRatio"),
         })
         .from(productTable)
         .leftJoin(sales, eq(sales.productId, productTable.id))
@@ -242,9 +245,24 @@ export async function refreshPerUnit(
       .select({ value: aggregate(quantityPerUnit) })
       .from(variantInventoryTable)
       .where(eq(inventoryId, inventoryTable.id))}`;
+  const selling = exists(
+    tx
+      .select({ id: variantInventoryTable.variantId })
+      .from(variantInventoryTable)
+      .innerJoin(
+        productTable,
+        eq(productTable.id, variantInventoryTable.productId),
+      )
+      .where(
+        and(
+          eq(inventoryId, inventoryTable.id),
+          eq(productTable.status, "PUBLISHED"),
+        ),
+      ),
+  );
   await tx
     .update(inventoryTable)
-    .set({ minPerUnit: drawn(min), maxPerUnit: drawn(max) })
+    .set({ minPerUnit: drawn(min), maxPerUnit: drawn(max), selling })
     .where(inventoryIds && inArray(inventoryTable.id, inventoryIds));
 }
 
@@ -388,7 +406,7 @@ async function find(
         columns: { collectionId: true },
         orderBy: { collectionId: "asc" },
       },
-      listing: { columns: { productId: false } },
+      listing: { columns: { productId: false, stockRatio: false } },
     },
   });
   if (!product) {
@@ -654,7 +672,10 @@ const heldStock = (
   current: ProductModel.productResult,
   vOps: ProductModel.variantOperations = {},
   stockOps: ProductModel.inventoryOperations = {},
+  requestedStatus?: ProductModel.productStatus,
 ) => {
+  const relisted =
+    requestedStatus !== undefined && requestedStatus !== current.status;
   const restocked = new Set([
     ...(vOps.delete ?? []),
     ...(vOps.update ?? [])
@@ -663,7 +684,7 @@ const heldStock = (
   ]);
   return [
     ...current.variants
-      .filter((variant) => restocked.has(variant.id))
+      .filter((variant) => relisted || restocked.has(variant.id))
       .flatMap(({ stock }) => (stock ?? []).map((link) => link.inventoryId)),
     ...(stockOps.update ?? []).map((stock) => stock.id),
     ...(stockOps.delete ?? []),
@@ -701,6 +722,49 @@ async function lockProductStock(tx: Tx, productIds: string[]) {
     )
     .orderBy(asc(inventoryTable.id))
     .for("update");
+}
+
+async function relinkedStock(
+  tx: Tx,
+  productIds: string[],
+  locked: { id: string }[],
+) {
+  const [relinked] = await tx
+    .select({ id: variantInventoryTable.inventoryId })
+    .from(variantInventoryTable)
+    .where(
+      and(
+        inArray(variantInventoryTable.productId, productIds),
+        notInArray(
+          variantInventoryTable.inventoryId,
+          locked.map((stock) => stock.id),
+        ),
+      ),
+    )
+    .limit(1);
+  return relinked !== undefined;
+}
+
+async function lockBulk(
+  tx: Tx,
+  { ids, status: requestedStatus, categoryId }: ProductModel.bulkPatchBody,
+) {
+  const stocks = requestedStatus ? await lockProductStock(tx, ids) : [];
+  if (categoryId) {
+    await lockVariants(tx, inArray(productVariantTable.productId, ids));
+  }
+  const locked = await tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(inArray(productTable.id, ids))
+    .orderBy(productTable.id)
+    .for("update");
+  if (locked.length !== ids.length) {
+    return new ProductNotFound();
+  }
+  return requestedStatus && (await relinkedStock(tx, ids, stocks))
+    ? RELINKED
+    : stocks;
 }
 
 async function pendingVariants(tx: Tx, variantIds: string[]) {
@@ -977,7 +1041,8 @@ export const productService = {
       stock ||
       sortBy === "priceMin" ||
       sortBy === "priceMax" ||
-      sortBy === "stock"
+      sortBy === "stock" ||
+      sortBy === "level"
     ) {
       page.innerJoin(productListingTable, listedProduct);
     }
@@ -995,8 +1060,14 @@ export const productService = {
           ),
         );
     }
-    const { stockState, stockDimension, totalStock, priceMin, priceMax } =
-      productListingTable;
+    const {
+      stockState,
+      stockDimension,
+      totalStock,
+      priceMin,
+      priceMax,
+      stockRatio: ratio,
+    } = productListingTable;
     const sortKeys = {
       name: [productTable.name],
       createdAt: [productTable.createdAt, productTable.id],
@@ -1004,13 +1075,7 @@ export const productService = {
       priceMin: [priceMin, productTable.id],
       priceMax: [priceMax, productTable.id],
       stock: [stockState, stockDimension, totalStock, productTable.id],
-      level: [
-        sql`${db
-          .select({ value: min(stockLevel) })
-          .from(inventoryTable)
-          .where(eq(inventoryTable.productId, productTable.id))}`,
-        productTable.id,
-      ],
+      level: [ratio, productTable.id],
       position: [collectionProductTable.position],
     };
     const sort = sortBy ?? (collection ? "position" : "name");
@@ -1041,7 +1106,11 @@ export const productService = {
       )
       .limit(1)
       .as("cover");
-    const { productId: _, ...listed } = getColumns(productListingTable);
+    const {
+      productId: _,
+      stockRatio: __,
+      ...listed
+    } = getColumns(productListingTable);
     const rows = await db
       .select({
         ...getColumns(productTable),
@@ -1052,7 +1121,7 @@ export const productService = {
           })
           .from(inventoryTable)
           .where(eq(inventoryTable.productId, productTable.id))
-          .orderBy(stockLevel, inventoryTable.id)
+          .orderBy(stockRatio, inventoryTable.id)
           .limit(1)}`,
         img: cover.urlThumb,
         imgMedium: cover.urlMedium,
@@ -1356,7 +1425,7 @@ export const productService = {
       categoryChanged ? current.variants : relinkedVariants
     ).map((variant) => variant.id);
 
-    const held = heldStock(current, vOps, stockOps);
+    const held = heldStock(current, vOps, stockOps, requestedStatus);
     const linked = linkedIds([
       ...(vOps?.create ?? []),
       ...(vOps?.update ?? []),
@@ -1486,79 +1555,85 @@ export const productService = {
       return category;
     }
 
-    const outcome = await catchConstraints(
-      [ProductCategoryNotFound],
-      db.transaction(async (tx) => {
-        if (categoryId) {
-          await lockVariants(tx, inArray(productVariantTable.productId, ids));
-        }
-        const locked = await tx
-          .select({ id: productTable.id })
-          .from(productTable)
-          .where(inArray(productTable.id, ids))
-          .orderBy(productTable.id)
-          .for("update");
-        if (locked.length !== ids.length) {
-          return new ProductNotFound();
-        }
-        const products = await tx.query.product.findMany({
-          where: { id: { in: ids } },
-          columns: { id: true, name: true, categoryId: true, status: true },
-          with: {
-            category: {
-              with: {
-                attributes: {
-                  columns: { id: true },
-                  with: { values: { columns: { id: true } } },
-                },
-              },
-            },
-            variants: {
-              columns: { id: true, price: true },
-              with: { attributeValues: { columns: { id: true } } },
-            },
-          },
-        });
-        const movesCategory = (product: { categoryId: string }) =>
-          categoryId !== undefined && categoryId !== product.categoryId;
-
-        for (const product of products) {
-          const invalid = validateChange({
-            product,
-            category: category ?? product.category,
-            categoryChanged: movesCategory(product),
-            requestedStatus,
-            label: `Product "${product.name}": `,
-          });
-          if (invalid) {
-            return invalid;
-          }
-        }
-        const movedVariants = products
-          .filter(movesCategory)
-          .flatMap(({ variants }) => variants.map(({ id }) => id));
-        const reserved = relabeledConflict(
-          await pendingVariants(tx, movedVariants),
-          movedVariants,
-        );
-        if (reserved) {
-          return reserved;
-        }
-
-        await tx
-          .update(productTable)
-          .set({
+    const attempt = () =>
+      catchConstraints(
+        [ProductCategoryNotFound],
+        db.transaction(async (tx) => {
+          const stocks = await lockBulk(tx, {
+            ids,
             status: requestedStatus,
             categoryId,
-            version: sql`${productTable.version} + 1`,
-          })
-          .where(inArray(productTable.id, ids));
-        if (movedVariants.length) {
-          await unlinkAttributeValues(tx, movedVariants);
-        }
-        return { count: products.length };
-      }),
-    );
+          });
+          if (!Array.isArray(stocks)) {
+            return stocks;
+          }
+          const products = await tx.query.product.findMany({
+            where: { id: { in: ids } },
+            columns: { id: true, name: true, categoryId: true, status: true },
+            with: {
+              category: {
+                with: {
+                  attributes: {
+                    columns: { id: true },
+                    with: { values: { columns: { id: true } } },
+                  },
+                },
+              },
+              variants: {
+                columns: { id: true, price: true },
+                with: { attributeValues: { columns: { id: true } } },
+              },
+            },
+          });
+          const movesCategory = (product: { categoryId: string }) =>
+            categoryId !== undefined && categoryId !== product.categoryId;
+
+          for (const product of products) {
+            const invalid = validateChange({
+              product,
+              category: category ?? product.category,
+              categoryChanged: movesCategory(product),
+              requestedStatus,
+              label: `Product "${product.name}": `,
+            });
+            if (invalid) {
+              return invalid;
+            }
+          }
+          const movedVariants = products
+            .filter(movesCategory)
+            .flatMap(({ variants }) => variants.map(({ id }) => id));
+          const reserved = relabeledConflict(
+            await pendingVariants(tx, movedVariants),
+            movedVariants,
+          );
+          if (reserved) {
+            return reserved;
+          }
+
+          await tx
+            .update(productTable)
+            .set({
+              status: requestedStatus,
+              categoryId,
+              version: sql`${productTable.version} + 1`,
+            })
+            .where(inArray(productTable.id, ids));
+          await refreshPerUnit(
+            tx,
+            stocks.map((stock) => stock.id),
+          );
+          if (movedVariants.length) {
+            await unlinkAttributeValues(tx, movedVariants);
+          }
+          return { count: products.length };
+        }),
+      );
+    let outcome = await attempt();
+    while (outcome === RELINKED) {
+      // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
+      outcome = await attempt();
+    }
     return purgeOnSuccess(
       outcome,
       productPurge(ids, requestedStatus !== undefined),
@@ -1581,20 +1656,7 @@ export const productService = {
           if (!locked) {
             return new ProductNotFound();
           }
-          const [relinked] = await tx
-            .select({ id: variantInventoryTable.inventoryId })
-            .from(variantInventoryTable)
-            .where(
-              and(
-                eq(variantInventoryTable.productId, id),
-                notInArray(
-                  variantInventoryTable.inventoryId,
-                  stocks.map((stock) => stock.id),
-                ),
-              ),
-            )
-            .limit(1);
-          if (relinked) {
+          if (await relinkedStock(tx, [id], stocks)) {
             return RELINKED;
           }
           const [reserved] = await tx

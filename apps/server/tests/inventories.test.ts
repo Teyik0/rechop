@@ -14,6 +14,7 @@ import {
   orderItemTable,
 } from "../drizzle/schema";
 import { testDb } from "./setup";
+import { listingDrift } from "./utils/drift";
 import {
   createLinkedVariant,
   createSessionCookie,
@@ -24,7 +25,6 @@ import {
   expectDefined,
   expectNoDrift,
   file,
-  listingDrift,
   mockStripe,
   mockUtapi,
   randomLowerString,
@@ -53,20 +53,25 @@ describe.concurrent("Inventory routes", () => {
     return data;
   };
 
-  const productDrawing = async (inventoryId: string, quantityPerUnit = 1) => {
-    const category = await createTestCategory({ testDb });
+  const productDrawing = async (inventoryId: string, ...amounts: number[]) => {
+    const perUnit = amounts.length ? amounts : [1];
+    const many = perUnit.length > 1;
+    const category = await createTestCategory({
+      testDb,
+      attributeCount: many ? 1 : 0,
+      attributeValueCount: many ? perUnit.length : undefined,
+    });
+    const values = category.attributes[0]?.values ?? [];
     const { data } = await productsApi.products.post({
       name: `kit ${randomLowerString()}`,
       description: "draws from a stock no product owns",
       status: "PUBLISHED",
       categoryId: category.id,
-      variants: [
-        {
-          price: 500,
-          attributeValueIds: [],
-          stock: [{ inventoryId, quantityPerUnit }],
-        },
-      ],
+      variants: perUnit.map((quantityPerUnit, i) => ({
+        price: 500,
+        attributeValueIds: values[i] ? [values[i].id] : [],
+        stock: [{ inventoryId, quantityPerUnit }],
+      })),
       images: [{ position: 0, file: file(image) }],
     });
     expectDefined(data);
@@ -102,9 +107,10 @@ describe.concurrent("Inventory routes", () => {
       client.inventories.get({ query: {} }),
       client.inventories.facets.get({ query: {} }),
       one.get(),
+      one.products.get({ query: {} }),
     ]);
     expect(results.map(({ status }) => status)).toEqual(
-      new Array(6).fill(expected),
+      new Array(7).fill(expected),
     );
     expect((await api.inventories({ id: stock.id }).get()).data).toEqual(stock);
   });
@@ -124,6 +130,7 @@ describe.concurrent("Inventory routes", () => {
       dimension: "MASS",
       quantity: 5000,
       lowStockAt: 100,
+      usedBy: { products: 0, variants: 0 },
     });
     const renamed = name();
     const { data: patched } = await api
@@ -150,6 +157,7 @@ describe.concurrent("Inventory routes", () => {
     expect(data).toMatchObject({
       productId: variant.productId,
       productName: expect.any(String),
+      usedBy: { products: 1, variants: 1 },
     });
   });
 
@@ -175,6 +183,7 @@ describe.concurrent("Inventory routes", () => {
       missing.get(),
       missing.patch({ adjust: 1 }),
       missing.delete(),
+      missing.products.get({ query: {} }),
     ]);
     for (const { status, error } of results) {
       expect(status).toBe(404);
@@ -241,6 +250,58 @@ describe.concurrent("Inventory routes", () => {
     const drift = await listingDrift(testDb);
     expect(drift).not.toContain(first.id);
     expect(drift).not.toContain(second.id);
+  });
+
+  test("lists the products drawing from a stock by name, with their variants and amounts per sale", async () => {
+    const stock = await sachets();
+    const [pair, single] = await Promise.all([
+      productDrawing(stock.id, 1, 3),
+      productDrawing(stock.id, 2),
+    ]);
+    const one = api.inventories({ id: stock.id });
+    const [{ data: byId }, { data: products }, { data: page }, beyond] =
+      await Promise.all([
+        one.get(),
+        one.products.get({ query: {} }),
+        one.products.get({ query: { skip: 1, take: 1 } }),
+        one.products.get({ query: { take: 101 } }),
+      ]);
+    expect(byId?.usedBy).toEqual({ products: 2, variants: 3 });
+    const expected = [
+      {
+        productId: pair.id,
+        productName: pair.name,
+        productSlug: pair.slug,
+        variants: 2,
+        minPerUnit: 1,
+        maxPerUnit: 3,
+      },
+      {
+        productId: single.id,
+        productName: single.name,
+        productSlug: single.slug,
+        variants: 1,
+        minPerUnit: 2,
+        maxPerUnit: 2,
+      },
+    ].toSorted((a, b) => (a.productName < b.productName ? -1 : 1));
+    expect(products).toEqual(expected);
+    expect(page).toEqual(expected.slice(1));
+    expect(beyond.status).toBe(422);
+  });
+
+  test("counts every product drawing from the stock of another product", async () => {
+    const variant = await createTestVariant(testDb);
+    await productDrawing(variant.inventoryId, 2);
+    const one = api.inventories({ id: variant.inventoryId });
+    const [{ data: stock }, { data: products }] = await Promise.all([
+      one.get(),
+      one.products.get({ query: {} }),
+    ]);
+    expect(stock?.usedBy).toEqual({ products: 2, variants: 2 });
+    expect(products?.map(({ productId }) => productId)).toContain(
+      variant.productId,
+    );
   });
 
   test("renames, alerts and adjusts the stock of a product and refreshes its listing, but deletes it only from its product", async () => {
@@ -334,20 +395,108 @@ describe.concurrent("Inventory routes", () => {
     expect(facets).toEqual({
       state: { all: 4, out: 1, low: 2 },
       owner: { shared: 3, product: 1 },
+      sale: { selling: 1, idle: 3 },
+      restock: { out: 0, low: 1 },
       reserved: 0,
       unused: 3,
-      openOrders: expect.any(Number),
+      openOrders: 0,
     });
     expect(narrowed).toEqual({
       state: { all: 3, out: 1, low: 1 },
       owner: { shared: 1, product: 1 },
+      sale: { selling: 0, idle: 1 },
+      restock: { out: 0, low: 0 },
       reserved: 0,
       unused: 3,
-      openOrders: expect.any(Number),
+      openOrders: 0,
     });
   });
 
-  test("counts the stocks open orders reserve and the shared stocks nothing draws from", async () => {
+  test("sells a stock while a published product draws from it, and filters and counts by sale", async () => {
+    const stock = await sachets();
+    expect(stock.selling).toBe(false);
+    const [first, second] = await Promise.all([
+      productDrawing(stock.id),
+      productDrawing(stock.id),
+    ]);
+    const selling = async () =>
+      (await api.inventories({ id: stock.id }).get()).data?.selling;
+    expect(await selling()).toBe(true);
+
+    await productsApi
+      .products({ id: first.id })
+      .patch({ status: "DRAFT" }, { headers: { "x-version": first.version } });
+    expect(await selling()).toBe(true);
+    await productsApi.products.bulk.patch({
+      ids: [second.id],
+      status: "ARCHIVED",
+    });
+    expect(await selling()).toBe(false);
+
+    const query = { name: stock.name };
+    const [idle, sold, facets] = await Promise.all([
+      api.inventories.get({ query: { ...query, sale: "idle" } }),
+      api.inventories.get({ query: { ...query, sale: "selling" } }),
+      api.inventories.facets.get({ query }),
+    ]);
+    expect(idle.data).toMatchObject([{ id: stock.id, selling: false }]);
+    expect(sold.data).toEqual([]);
+    expect(facets.data).toMatchObject({
+      sale: { selling: 0, idle: 1 },
+      restock: { out: 0, low: 0 },
+    });
+
+    await productsApi.products.bulk.patch({
+      ids: [first.id, second.id],
+      status: "PUBLISHED",
+    });
+    expect(await selling()).toBe(true);
+    await expectNoDrift(testDb);
+  });
+
+  test("keeps every stock selling flag exact while statuses and links change concurrently", async () => {
+    const [stock, other] = await Promise.all([sachets(), sachets()]);
+    const products = await Promise.all(
+      Array.from({ length: 4 }, () => productDrawing(stock.id)),
+    );
+    const [moved, ...rest] = products;
+    expectDefined(moved);
+    const [variant] = moved.variants;
+    expectDefined(variant);
+    await Promise.all([
+      productsApi.products.bulk.patch({
+        ids: products.map((product) => product.id),
+        status: "DRAFT",
+      }),
+      productsApi.products({ id: moved.id }).patch(
+        {
+          variants: {
+            update: [
+              {
+                id: variant.id,
+                stock: [{ inventoryId: other.id, quantityPerUnit: 1 }],
+              },
+            ],
+          },
+        },
+        { headers: { "x-version": moved.version } },
+      ),
+      ...rest.map((product) =>
+        productsApi
+          .products({ id: product.id })
+          .patch(
+            { status: "ARCHIVED" },
+            { headers: { "x-version": product.version } },
+          ),
+      ),
+    ]);
+    expect((await api.inventories({ id: stock.id }).get()).data?.selling).toBe(
+      false,
+    );
+    await expectNoDrift(testDb);
+  });
+
+  test("counts the stocks and the open orders the filters keep, and the shared stocks nothing draws from", async () => {
     const prefix = randomLowerString();
     const create = async (suffix: string) => {
       const { data } = await api.inventories.post({
@@ -366,11 +515,16 @@ describe.concurrent("Inventory routes", () => {
       shippingAddress,
     });
     expect(checkout).not.toBeInstanceOf(Error);
-    const { data } = await api.inventories.facets.get({
-      query: { name: prefix },
+    const [shared, owned] = await Promise.all([
+      api.inventories.facets.get({ query: { name: prefix } }),
+      api.inventories.facets.get({ query: { name: prefix, owner: "product" } }),
+    ]);
+    expect(shared.data).toMatchObject({
+      reserved: 1,
+      unused: 1,
+      openOrders: 1,
     });
-    expect(data).toMatchObject({ reserved: 1, unused: 1 });
-    expect(data?.openOrders).toBeGreaterThanOrEqual(1);
+    expect(owned.data).toMatchObject({ reserved: 0, openOrders: 0 });
   });
 
   test.each([
@@ -487,7 +641,12 @@ describe.concurrent("Inventory routes", () => {
     const used = await one.delete();
     expect(used.status).toBe(409);
     expect(used.error?.value).toMatchObject({ code: "STOCK_IN_USE" });
-    expect((await one.get()).data).toEqual({ ...stock, maxPerUnit: 1 });
+    expect((await one.get()).data).toEqual({
+      ...stock,
+      maxPerUnit: 1,
+      selling: true,
+      usedBy: { products: 1, variants: 1 },
+    });
 
     await productsApi.products({ id: product.id }).delete();
     expect((await one.delete()).status).toBe(200);
