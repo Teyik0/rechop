@@ -80,7 +80,7 @@ describe.concurrent("category images", () => {
       const constraint = `reject_deletion_${Bun.randomUUIDv7().replaceAll("-", "")}`;
       // A key-specific database constraint injects a real write failure without affecting other tests.
       await db.execute(
-        sql`alter table ${imageDeletionTable} add constraint ${sql.identifier(constraint)} check ("fileKey" <> ${before.data.image.keyThumb})`.inlineParams(),
+        sql`alter table ${imageDeletionTable} add constraint ${sql.identifier(constraint)} check (${sql.identifier(imageDeletionTable.fileKey.name)} <> ${before.data.image.keyThumb})`.inlineParams(),
       );
       try {
         const result =

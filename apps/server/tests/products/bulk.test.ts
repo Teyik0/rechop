@@ -31,7 +31,7 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
     });
     expect(updated.status).toBe(200);
     expect(updated.response.headers.get("x-furin-queries")).toContain(
-      "/products",
+      "/products/facets",
     );
 
     const missing = await api.products.bulk.patch({

@@ -1,13 +1,15 @@
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
-import { db } from "@spice-world/server/lib/db";
+import { db, rowColumn } from "@spice-world/server/lib/db";
 import { env } from "@spice-world/server/lib/env";
 import type { SQL } from "drizzle-orm";
 import {
   and,
   asc,
+  count,
   EmptyFilter,
   eq,
+  gt,
   gte,
   ilike,
   inArray,
@@ -98,9 +100,12 @@ export const orderService = {
       items: {
         extras: {
           productImage: (item: typeof orderItemTable) =>
-            sql<
-              string | null
-            >`(select ${imageTable.urlThumb} from ${imageTable} where ${imageTable.productId} = ${item.productId} order by ${imageTable.position} limit 1)`,
+            sql<string | null>`${db
+              .select({ urlThumb: imageTable.urlThumb })
+              .from(imageTable)
+              .where(eq(imageTable.productId, item.productId))
+              .orderBy(imageTable.position)
+              .limit(1)}`,
         },
         orderBy: { id: "asc" as const },
       },
@@ -303,30 +308,25 @@ export const orderService = {
   },
 
   async get({
-    page,
-    limit,
+    skip,
+    take,
     sortBy = "createdAt",
     sortDir = "desc",
     ...filters
-  }: OrderModel.getQuery & { userId?: string }) {
-    const [items, total] = await Promise.all([
-      db.query.order.findMany({
-        where: { RAW: (order) => listFilter(filters, order) ?? EmptyFilter },
-        orderBy:
-          sortBy === "totalAmount"
-            ? { totalAmount: sortDir, id: sortDir }
-            : { createdAt: sortDir, id: sortDir },
-        offset: (page - 1) * limit,
-        limit,
-        ...this.findOptions,
-      }),
-      db.$count(orderTable, listFilter(filters)),
-    ]);
-
-    return { items, total, page, limit };
+  }: OrderModel.getQuery) {
+    return await db.query.order.findMany({
+      where: { RAW: (order) => listFilter(filters, order) ?? EmptyFilter },
+      orderBy:
+        sortBy === "totalAmount"
+          ? { totalAmount: sortDir, id: sortDir }
+          : { createdAt: sortDir, id: sortDir },
+      offset: skip ?? 0,
+      limit: take ?? 25,
+      ...this.findOptions,
+    });
   },
 
-  async facets({ q, ...filters }: OrderModel.facetsQuery) {
+  async facets({ q, userId, ...filters }: OrderModel.facetsQuery) {
     const { shippingStatus, totalAmount, createdAt } = orderTable;
     const {
       status: byStatus,
@@ -374,7 +374,7 @@ export const orderService = {
         inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
       })
       .from(orderTable)
-      .where(listFilter({ q }));
+      .where(listFilter({ q, userId }));
     return row as NonNullable<typeof row>;
   },
 
@@ -385,7 +385,7 @@ export const orderService = {
       .select({
         date: sql`day::date::text`.mapWith((day) => new Date(String(day))),
         revenue: sql<number>`coalesce(sum(${totalAmount}), 0)::int`,
-        orders: sql<number>`count(${id})::int`,
+        orders: count(id),
       })
       .from(
         sql`generate_series(${shopDay(2 * days - 1)}::timestamp, ${shopToday}::timestamp, interval '1 day') as day`,
@@ -478,7 +478,7 @@ export const orderService = {
         .returning({
           id: orderTable.id,
           shippingStatus: orderTable.shippingStatus,
-          from: sql<OrderModel.OrderStatus>`old."status"`,
+          from: rowColumn("old", orderTable.status),
         });
       const change =
         refunded && refundStockChange(refunded.from, refunded.shippingStatus);
@@ -548,12 +548,18 @@ const readCart = (tx: Tx | typeof db, variantIds: string[]) =>
     .select({
       id: productVariantTable.id,
       sku: productVariantTable.sku,
-      label: sql<string | null>`(
-        select string_agg(${attributeValueTable.value}, ' · ' order by ${attributeValueTable.id})
-        from ${attributeValueToProductVariantTable}
-        join ${attributeValueTable} on ${attributeValueTable.id} = ${attributeValueToProductVariantTable.a}
-        where ${attributeValueToProductVariantTable.b} = ${productVariantTable.id}
-      )`,
+      label: sql<string | null>`${tx
+        .select({
+          label: sql`string_agg(${attributeValueTable.value}, ' · ' order by ${attributeValueTable.id})`,
+        })
+        .from(attributeValueToProductVariantTable)
+        .innerJoin(
+          attributeValueTable,
+          eq(attributeValueTable.id, attributeValueToProductVariantTable.a),
+        )
+        .where(
+          eq(attributeValueToProductVariantTable.b, productVariantTable.id),
+        )}`,
       price: productVariantTable.price,
       currency: productVariantTable.currency,
       productId: productTable.id,
@@ -708,7 +714,7 @@ const listConditions = (
   shipping:
     shipping && and(shippable(order), inArray(order.shippingStatus, shipping)),
   period:
-    period && sql`${order.createdAt} > now() - ${PERIODS[period]}::interval`,
+    period && gt(order.createdAt, sql`now() - ${PERIODS[period]}::interval`),
   q: q
     ? or(
         eq(sql`${order.number}::text`, q),

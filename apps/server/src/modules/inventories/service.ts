@@ -41,8 +41,7 @@ const URGENCY = { out: 0, low: 1 } as const;
 const state = sql<
   InventoryModel.inventoryResult["state"]
 >`case ${urgency} when 0 then 'out' when 1 then 'low' else 'in' end`;
-const inState = (value: keyof typeof URGENCY) =>
-  sql`${urgency} = ${URGENCY[value]}`;
+const inState = (value: keyof typeof URGENCY) => eq(urgency, URGENCY[value]);
 const tally = (where: SQL | undefined = sql`true`) =>
   sql<number>`(count(*) filter (where ${where ?? sql`true`}))::int`;
 

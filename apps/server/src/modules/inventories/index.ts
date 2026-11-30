@@ -69,6 +69,7 @@ export const inventoryRouter = new Elysia({
       const outcome = await inventoryService.patch({ ...params, ...body });
       if (!(outcome instanceof Error)) {
         invalidate("/products");
+        invalidate("/products/facets");
         invalidate("/inventories");
         invalidate("/inventories/facets");
       }

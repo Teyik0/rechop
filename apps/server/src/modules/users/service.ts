@@ -1,6 +1,22 @@
 import { db } from "@spice-world/server/lib/db";
-import { and, eq, ilike, inArray, not, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gt,
+  ilike,
+  inArray,
+  max,
+  not,
+  or,
+  sql,
+  sum,
+} from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import type { SelectedFields } from "drizzle-orm/pg-core";
 
 import {
   accountTable,
@@ -15,7 +31,16 @@ import type * as UserModel from "./model";
 
 const banned = sql<boolean>`(coalesce(${userTable.banned}, false) and (${userTable.banExpires} is null or ${userTable.banExpires} > now()))`;
 
-const paidOrders = sql`from ${orderTable} where ${orderTable.userId} = ${userTable.id} and ${inArray(orderTable.status, ["PAID", "FULFILLED"])}`;
+const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
+  db
+    .select(selection)
+    .from(orderTable)
+    .where(
+      and(
+        eq(orderTable.userId, userTable.id),
+        inArray(orderTable.status, ["PAID", "FULFILLED"]),
+      ),
+    );
 
 const listColumns = {
   id: userTable.id,
@@ -27,22 +52,23 @@ const listColumns = {
   banned,
   banReason: userTable.banReason,
   banExpires: userTable.banExpires,
-  ordersCount: sql<number>`(select count(*)::int ${paidOrders})`,
-  totalSpent: sql<number>`(select coalesce(sum(${orderTable.totalAmount}), 0)::int ${paidOrders})`,
-  lastOrderAt:
-    sql<Date | null>`(select max(${orderTable.createdAt}) ${paidOrders})`.mapWith(
-      orderTable.createdAt,
-    ),
-  lastActiveAt:
-    sql<Date | null>`(select max(${sessionTable.updatedAt}) from ${sessionTable} where ${sessionTable.userId} = ${userTable.id})`.mapWith(
-      sessionTable.updatedAt,
-    ),
+  ordersCount: sql`${paidOrders({ value: count() })}`.mapWith(Number),
+  totalSpent: sql<number>`coalesce(${paidOrders({ value: sum(orderTable.totalAmount) })}, 0)::int`,
+  lastOrderAt: sql<Date | null>`${paidOrders({
+    value: max(orderTable.createdAt),
+  })}`.mapWith(orderTable.createdAt),
+  lastActiveAt: sql<Date | null>`${db
+    .select({ value: max(sessionTable.updatedAt) })
+    .from(sessionTable)
+    .where(eq(sessionTable.userId, userTable.id))}`.mapWith(
+    sessionTable.updatedAt,
+  ),
   createdAt: userTable.createdAt,
 };
 
-const hasOrders = sql`exists (select 1 ${paidOrders})`;
+const hasOrders = exists(paidOrders({ id: orderTable.id }));
 
-const joinedRecently = sql`${userTable.createdAt} > now() - interval '30 days'`;
+const joinedRecently = gt(userTable.createdAt, sql`now() - interval '30 days'`);
 
 const listConditions = ({
   search,
@@ -73,14 +99,14 @@ export const userService = {
     sortDir = "desc",
     ...filters
   }: UserModel.getQuery) {
-    const direction = sortDir === "asc" ? sql`asc` : sql`desc`;
+    const direction = sortDir === "asc" ? asc : desc;
     return await db
       .select(listColumns)
       .from(userTable)
       .where(and(...Object.values(listConditions(filters))))
       .orderBy(
-        sql`${listColumns[sortBy]} ${direction} nulls last`,
-        sql`${userTable.id} ${direction}`,
+        sql`${direction(listColumns[sortBy])} nulls last`,
+        direction(userTable.id),
       )
       .offset(skip ?? 0)
       .limit(take ?? 25);
@@ -119,12 +145,17 @@ export const userService = {
       .select({
         ...listColumns,
         stripeCustomerId: userTable.stripeCustomerId,
-        providers: sql<
-          string[]
-        >`array(select ${accountTable.providerId} from ${accountTable} where ${accountTable.userId} = ${userTable.id} order by ${accountTable.providerId})`,
+        providers: sql<string[]>`array(${db
+          .select({ providerId: accountTable.providerId })
+          .from(accountTable)
+          .where(eq(accountTable.userId, userTable.id))
+          .orderBy(accountTable.providerId)})`,
         lastLoginMethod: userTable.lastLoginMethod,
         twoFactorEnabled: userTable.twoFactorEnabled,
-        passkeys: sql<number>`(select count(*)::int from ${passkeyTable} where ${passkeyTable.userId} = ${userTable.id})`,
+        passkeys: sql`${db
+          .select({ value: count() })
+          .from(passkeyTable)
+          .where(eq(passkeyTable.userId, userTable.id))}`.mapWith(Number),
         updatedAt: userTable.updatedAt,
       })
       .from(userTable)

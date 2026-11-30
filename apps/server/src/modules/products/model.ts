@@ -1,7 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
-import { imageResult, onceEach, uuid } from "../shared";
+import { imageResult, onceEach, skip, take, uuid } from "../shared";
 
 export const MAX_IMAGES_PER_PRODUCT = 10;
 
@@ -64,9 +64,6 @@ export const stockEdit = {
 };
 export const MAX_PRICE = 99_999_999;
 const price = t.Integer({ minimum: 0, maximum: MAX_PRICE });
-export const skip = t.Optional(
-  t.Integer({ default: 0, minimum: 0, maximum: 100_000 }),
-);
 
 const inventoryCreate = t.Object(
   { ref: stockRef, ...stockFields },
@@ -150,7 +147,7 @@ export const getQuery = t.Object(
   {
     name: t.Optional(t.String({ maxLength: 100 })),
     skip,
-    take: t.Optional(t.Integer({ default: 25, minimum: 1, maximum: 100 })),
+    take: take(25),
     status: t.Optional(productStatus),
     categories: t.Optional(t.Array(t.String())),
     collection: t.Optional(t.String()),
@@ -174,7 +171,7 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 export const commentsQuery = t.Object(
   {
     skip,
-    take: t.Optional(t.Integer({ default: 15, minimum: 1, maximum: 50 })),
+    take: take(15, 50),
   },
   { additionalProperties: false },
 );

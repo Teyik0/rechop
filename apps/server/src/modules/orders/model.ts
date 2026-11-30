@@ -1,7 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
-import { uuid } from "../shared";
+import { skip, take, uuid } from "../shared";
 
 export const OrderStatus = t.Union(
   [
@@ -75,8 +75,8 @@ export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 
 export const getQuery = t.Object(
   {
-    page: t.Integer({ default: 1, minimum: 1, maximum: 100_000 }),
-    limit: t.Integer({ default: 10, minimum: 1, maximum: 100 }),
+    skip,
+    take: take(25),
     status: t.Optional(OrderStatus),
     shipping: t.Optional(
       t.Array(ShippingStatus, { minItems: 1, uniqueItems: true }),
@@ -95,7 +95,7 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const facetsQuery = t.Pick(
   getQuery,
-  ["q", "status", "shipping", "period"],
+  ["q", "status", "shipping", "period", "userId"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -238,15 +238,7 @@ export const orderResult = t.Object(
 );
 export type orderResult = UnwrapSchema<typeof orderResult>;
 
-export const listResult = t.Object(
-  {
-    items: t.Array(orderResult),
-    total: t.Integer(),
-    page: t.Integer(),
-    limit: t.Integer(),
-  },
-  { additionalProperties: false },
-);
+export const listResult = t.Array(orderResult);
 
 export const checkoutResult = t.Object(
   { order: orderResult, checkoutUrl: t.Nullable(t.String()) },

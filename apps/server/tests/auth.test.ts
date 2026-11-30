@@ -374,17 +374,14 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
 
         // Admin can see all orders
         const { data, status } = await ordersApi.orders.get({
-          query: {
-            page: 1,
-            limit: 10,
-          },
+          query: { take: 10 },
           headers: {
             cookie: adminUserCookie,
           },
         });
 
         expectDefined(data);
-        expect(data.items.length).toBeGreaterThanOrEqual(2);
+        expect(data.length).toBeGreaterThanOrEqual(2);
         expect(status).toBe(200);
       });
 
@@ -394,10 +391,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
           createTestOrder(testDb, adminUser.user.id),
         ]);
         const { data, status } = await ordersApi.orders.get({
-          query: {
-            page: 1,
-            limit: 10,
-          },
+          query: { take: 10 },
           headers: {
             cookie: normalUserCookie,
           },
@@ -405,18 +399,15 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
 
         expectDefined(data);
         expect(status).toBe(200);
-        expect(data.items.length).toBeGreaterThanOrEqual(1);
-        for (const order of data.items) {
+        expect(data.length).toBeGreaterThanOrEqual(1);
+        for (const order of data) {
           expect(order.userId).toBe(normalUser.user.id);
         }
       });
 
       test("unauthenticated user cannot access orders", async () => {
         const { data, status } = await ordersApi.orders.get({
-          query: {
-            page: 1,
-            limit: 10,
-          },
+          query: { take: 10 },
         });
 
         expect(data).toBeNull();

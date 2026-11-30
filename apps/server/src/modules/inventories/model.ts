@@ -3,13 +3,13 @@ import { t } from "elysia";
 
 import {
   inventoryResult as stockResult,
-  skip,
   stockAdjust,
   stockAmount,
   stockFields,
   stockName,
   stockState,
 } from "../products/model";
+import { skip, take } from "../shared";
 
 export const getQuery = t.Object(
   {
@@ -17,7 +17,7 @@ export const getQuery = t.Object(
     state: t.Optional(t.Union([t.Literal("out"), t.Literal("low")])),
     owner: t.Optional(t.Union([t.Literal("shared"), t.Literal("product")])),
     skip,
-    take: t.Optional(t.Integer({ default: 25, minimum: 1, maximum: 100 })),
+    take: take(25),
   },
   { additionalProperties: false },
 );

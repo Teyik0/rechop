@@ -5,14 +5,16 @@ import {
   MAX_ATTRIBUTE_VALUES,
   nameLowerPattern,
   nameLowerPatternWithNumber,
+  skip,
+  take,
   uuid,
 } from "../shared";
 
 export const getQuery = t.Object(
   {
     categoryId: t.Optional(uuid),
-    skip: t.Optional(t.Integer({ default: 0, minimum: 0, maximum: 100_000 })),
-    take: t.Optional(t.Integer({ default: 100, minimum: 1, maximum: 100 })),
+    skip,
+    take: take(100),
   },
   { additionalProperties: false },
 );

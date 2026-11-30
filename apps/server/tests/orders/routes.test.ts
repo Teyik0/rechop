@@ -52,10 +52,10 @@ describe.concurrent("orders routes", () => {
 
     const [byId, list] = await Promise.all([
       user.orders({ id: order.id }).get(),
-      user.orders.get({ query: { page: 1, limit: 100 } }),
+      user.orders.get({ query: { take: 100 } }),
     ]);
     expect(byId.data).toEqual(order);
-    expect(list.data?.items).toContainEqual(order);
+    expect(list.data).toContainEqual(order);
 
     await orderService.handleOrderPaid(order.stripeSessionId, order.id, null);
     const patched = await admin.orders({ id: order.id }).status.patch({
@@ -139,27 +139,36 @@ describe.concurrent("orders routes", () => {
       createTestOrder(testDb, userId, "REFUNDED"),
       createTestOrder(testDb, userId, "PAID"),
     ]);
-    const { data } = await admin.orders.get({
-      query: { page: 1, limit: 1, status: "REFUNDED", q: userId },
-    });
-    expect(data).toMatchObject({
-      items: [{ status: "REFUNDED" }],
-      total: 2,
-      page: 1,
-      limit: 1,
-    });
+    const query = { status: "REFUNDED", q: userId } as const;
+    const [first, second, facets] = await Promise.all([
+      admin.orders.get({ query: { ...query, take: 1 } }),
+      admin.orders.get({ query: { ...query, skip: 1, take: 1 } }),
+      admin.orders.facets.get({ query: { q: userId } }),
+    ]);
+    expect(first.data).toMatchObject([{ status: "REFUNDED" }]);
+    expect(second.data).toMatchObject([{ status: "REFUNDED" }]);
+    expect(first.data?.[0]?.id).not.toBe(second.data?.[0]?.id);
+    expect(facets.data?.status).toMatchObject({ REFUNDED: 2, PAID: 1 });
   });
 
   test("filters the list by user for admins, and keeps customers to their own orders", async () => {
     const userId = await createTestUser(testDb);
     const order = await createTestOrder(testDb, userId);
-    const query = { page: 1, limit: 10, userId };
-    const [byAdmin, byCustomer] = await Promise.all([
+    const query = { take: 10, userId };
+    const [byAdmin, byCustomer, facets] = await Promise.all([
       admin.orders.get({ query }),
       user.orders.get({ query }),
+      admin.orders.facets.get({ query: { userId } }),
     ]);
-    expect(byAdmin.data).toMatchObject({ items: [{ id: order.id }], total: 1 });
-    expect(byCustomer.data?.items).not.toContainEqual(
+    expect(byAdmin.data).toMatchObject([{ id: order.id }]);
+    expect(facets.data?.status).toEqual({
+      PENDING: 1,
+      PAID: 0,
+      FULFILLED: 0,
+      CANCELLED: 0,
+      REFUNDED: 0,
+    });
+    expect(byCustomer.data).not.toContainEqual(
       expect.objectContaining({ id: order.id }),
     );
   });
@@ -368,32 +377,29 @@ describe.concurrent("orders routes", () => {
       createTestOrder(testDb, userId, "REFUNDED"),
     ]);
     const [byNumber, byEmail, byEmailAndStatus, byName] = await Promise.all([
-      admin.orders.get({ query: { page: 1, limit: 10, q: `${paid.number}` } }),
+      admin.orders.get({ query: { take: 10, q: `${paid.number}` } }),
       admin.orders.get({
-        query: { page: 1, limit: 10, q: userId.slice(0, 13).toUpperCase() },
+        query: { take: 10, q: userId.slice(0, 13).toUpperCase() },
       }),
       admin.orders.get({
-        query: { page: 1, limit: 10, q: userId, status: "REFUNDED" },
+        query: { take: 10, q: userId, status: "REFUNDED" },
       }),
-      admin.orders.get({ query: { page: 1, limit: 1, q: "test user" } }),
+      admin.orders.get({ query: { take: 2, q: "test user" } }),
     ]);
-    expect(byNumber.data).toMatchObject({ items: [{ id: paid.id }], total: 1 });
-    expect(byEmail.data?.items.map(({ id }) => id).sort()).toEqual(
+    expect(byNumber.data).toMatchObject([{ id: paid.id }]);
+    expect(byEmail.data?.map(({ id }) => id).sort()).toEqual(
       [paid.id, refunded.id].sort(),
     );
-    expect(byEmailAndStatus.data).toMatchObject({
-      items: [{ id: refunded.id }],
-      total: 1,
-    });
-    expect(byName.data?.total).toBeGreaterThanOrEqual(2);
+    expect(byEmailAndStatus.data).toMatchObject([{ id: refunded.id }]);
+    expect(byName.data).toHaveLength(2);
   });
 
   test("searches only the orders of the customer", async () => {
     const order = await createTestOrder(testDb, await createTestUser(testDb));
     const { data } = await user.orders.get({
-      query: { page: 1, limit: 10, q: `${order.number}` },
+      query: { take: 10, q: `${order.number}` },
     });
-    expect(data).toMatchObject({ items: [], total: 0 });
+    expect(data).toEqual([]);
   });
 
   test("sums the orders of the search into status counts, revenue and work to do", async () => {
@@ -443,14 +449,13 @@ describe.concurrent("orders routes", () => {
     ]);
     const { data } = await admin.orders.get({
       query: {
-        page: 1,
-        limit: 10,
+        take: 10,
         q: userId,
         status: "FULFILLED",
         shipping: ["PENDING"],
       },
     });
-    expect(data?.items.map(({ id }) => id)).toEqual([toShip.id]);
+    expect(data?.map(({ id }) => id)).toEqual([toShip.id]);
   });
 
   test("filters by shipping and period, and sorts by date or total", async () => {
@@ -482,9 +487,9 @@ describe.concurrent("orders routes", () => {
     const ids = async (query: Partial<OrderModel.getQuery>) =>
       (
         await admin.orders.get({
-          query: { page: 1, limit: 10, q: userId, ...query },
+          query: { take: 10, q: userId, ...query },
         })
-      ).data?.items.map(({ id }) => id);
+      ).data?.map(({ id }) => id);
 
     expect(
       await Promise.all([
@@ -558,13 +563,13 @@ describe.concurrent("orders routes", () => {
   test("rejects invalid filters and sorts", async () => {
     const results = await Promise.all([
       admin.orders.get({
-        query: { page: 1, limit: 10, shipping: ["SHIPPED", "SHIPPED"] },
+        query: { take: 10, shipping: ["SHIPPED", "SHIPPED"] },
       }),
       admin.orders.get({
-        query: { page: 1, limit: 10, period: "2d" as "1d" },
+        query: { take: 10, period: "2d" as "1d" },
       }),
       admin.orders.get({
-        query: { page: 1, limit: 10, sortBy: "number" as "createdAt" },
+        query: { take: 10, sortBy: "number" as "createdAt" },
       }),
       admin.orders.facets.get({
         query: { shipping: ["LOST" as "PENDING"] },
@@ -592,7 +597,7 @@ describe.concurrent("orders routes", () => {
   test("rejects an empty or oversized search", async () => {
     const results = await Promise.all(
       ["", "x".repeat(101)].map((q) =>
-        admin.orders.get({ query: { page: 1, limit: 10, q } }),
+        admin.orders.get({ query: { take: 10, q } }),
       ),
     );
     expect(results.map(({ status }) => status)).toEqual([422, 422]);
@@ -601,11 +606,9 @@ describe.concurrent("orders routes", () => {
   test("searches LIKE wildcards literally", async () => {
     await createTestOrder(testDb, await createTestUser(testDb));
     const results = await Promise.all(
-      ["%", "_"].map((q) =>
-        admin.orders.get({ query: { page: 1, limit: 1, q } }),
-      ),
+      ["%", "_"].map((q) => admin.orders.get({ query: { take: 1, q } })),
     );
-    expect(results.map(({ data }) => data?.total)).toEqual([0, 0]);
+    expect(results.map(({ data }) => data?.length)).toEqual([0, 0]);
   });
 
   test("rejects a country that is not an ISO 3166 alpha-2 code", async () => {
@@ -652,18 +655,20 @@ describe.concurrent("orders routes", () => {
     expect([fulfilled.status, shipped.status, refused.status]).toEqual([
       200, 200, 409,
     ]);
+    for (const { response } of [fulfilled, shipped]) {
+      expect(response.headers.get("x-furin-queries")).toContain(
+        "/orders/facets",
+      );
+    }
     expect(fulfilled.response.headers.get("x-furin-queries")).toContain(
-      "/orders",
-    );
-    expect(shipped.response.headers.get("x-furin-queries")).toContain(
-      "/orders",
+      "/products/facets",
     );
     expect(refused.response.headers.get("x-furin-queries")).toBeNull();
   });
 
   test("requires a session", async () => {
     const { status } = await treaty(ordersRouter).orders.get({
-      query: { page: 1, limit: 10 },
+      query: { take: 10 },
     });
     expect(status).toBe(401);
   });
