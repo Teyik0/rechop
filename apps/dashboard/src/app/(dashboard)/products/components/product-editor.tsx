@@ -1,5 +1,6 @@
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
+import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   AlertDialog,
@@ -85,7 +86,10 @@ const AVAILABILITY = {
   in: ["text-success", "In stock"],
   low: ["text-warning", "Low stock"],
   out: ["text-destructive", "Out of stock"],
-} as const satisfies Record<ProductModel.stockState, readonly [string, string]>;
+} as const satisfies Record<
+  InventoryModel.stockState,
+  readonly [string, string]
+>;
 const STOCK_LAYOUT = {
   VARIANT: "stock per variant",
   SHARED: "shared stock",

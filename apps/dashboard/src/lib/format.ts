@@ -1,5 +1,5 @@
+import { STOCK_UNITS } from "@spice-world/server/modules/inventories/model";
 import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
-import { STOCK_UNITS } from "@spice-world/server/modules/products/model";
 
 const eur = new Intl.NumberFormat("fr-FR", {
   currency: "EUR",
@@ -101,5 +101,7 @@ export const formatTotalStock = (
   if (total !== null && dimension) {
     return formatStock(total, dimension);
   }
-  return stocks ? `${count.format(stocks)} stocks` : "Not tracked";
+  return stocks
+    ? `${count.format(stocks)} stocks · mixed units`
+    : "Not tracked";
 };

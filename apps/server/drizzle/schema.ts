@@ -354,7 +354,7 @@ export const orderItemTable = pgTable(
   {
     id: uuid().primaryKey(),
     orderId: uuid().notNull(),
-    productId: uuid().notNull(),
+    productId: uuid(),
     productName: text().notNull(),
     variantId: uuid(),
     variantName: text(),
@@ -373,6 +373,13 @@ export const orderItemTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+    foreignKey({
+      columns: [table.productId],
+      foreignColumns: [productTable.id],
+      name: "OrderItem_productId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
     foreignKey({
       columns: [table.variantId],
       foreignColumns: [productVariantTable.id],
@@ -492,13 +499,13 @@ export const inventoryTable = pgTable(
     onHand: bigint({ mode: "number" }).default(0).notNull(),
     reserved: bigint({ mode: "number" }).default(0).notNull(),
     lowStockAt: bigint({ mode: "number" }).default(0).notNull(),
-    leastUsage: bigint("c_leastUsage", { mode: "number" }),
-    mostUsage: bigint("c_mostUsage", { mode: "number" }),
+    minPerUnit: bigint("c_minPerUnit", { mode: "number" }),
+    maxPerUnit: bigint("c_maxPerUnit", { mode: "number" }),
     urgency: smallint()
       .generatedAlwaysAs(
         (): SQL => sql`case
-    when "onHand" - "reserved" < coalesce("c_leastUsage", 1) then 0
-    when "onHand" - "reserved" <= "lowStockAt" or "onHand" - "reserved" < coalesce("c_mostUsage", 0) then 1
+    when "onHand" - "reserved" < coalesce("c_minPerUnit", 1) then 0
+    when "onHand" - "reserved" <= "lowStockAt" or "onHand" - "reserved" < coalesce("c_maxPerUnit", 0) then 1
     else 2 end`,
       )
       .notNull(),
@@ -532,8 +539,8 @@ export const inventoryTable = pgTable(
       sql`${table.lowStockAt} between 0 and 1000000000000`,
     ),
     check(
-      "Inventory_usage_check",
-      sql`(${table.leastUsage} is null) = (${table.mostUsage} is null) and ${table.leastUsage} <= ${table.mostUsage}`,
+      "Inventory_perUnit_check",
+      sql`(${table.minPerUnit} is null) = (${table.maxPerUnit} is null) and ${table.minPerUnit} <= ${table.maxPerUnit}`,
     ),
   ],
 );
@@ -581,7 +588,7 @@ export const variantInventoryTable = pgTable(
     variantId: uuid().notNull(),
     inventoryId: uuid().notNull(),
     productId: uuid().notNull(),
-    usage: bigint({ mode: "number" }).notNull(),
+    quantityPerUnit: bigint({ mode: "number" }).notNull(),
   },
   (table) => [
     primaryKey({
@@ -609,20 +616,20 @@ export const variantInventoryTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("no action"),
-    index("VariantInventory_inventoryId_usage_idx").on(
+    index("VariantInventory_inventoryId_quantityPerUnit_idx").on(
       table.inventoryId,
-      table.usage,
+      table.quantityPerUnit,
       table.productId,
     ),
     index("VariantInventory_productId_idx").on(
       table.productId,
       table.variantId,
       table.inventoryId,
-      table.usage,
+      table.quantityPerUnit,
     ),
     check(
-      "VariantInventory_usage_check",
-      sql`${table.usage} between 1 and 1000000000000`,
+      "VariantInventory_quantityPerUnit_check",
+      sql`${table.quantityPerUnit} between 1 and 1000000000000`,
     ),
   ],
 );
@@ -633,7 +640,7 @@ export const orderItemInventoryTable = pgTable(
     id: uuid().primaryKey(),
     orderItemId: uuid().notNull(),
     inventoryId: uuid(),
-    usage: bigint({ mode: "number" }).notNull(),
+    quantityPerUnit: bigint({ mode: "number" }).notNull(),
   },
   (table) => [
     foreignKey({
@@ -655,8 +662,8 @@ export const orderItemInventoryTable = pgTable(
       table.inventoryId,
     ),
     check(
-      "OrderItemInventory_usage_check",
-      sql`${table.usage} between 1 and 1000000000000`,
+      "OrderItemInventory_quantityPerUnit_check",
+      sql`${table.quantityPerUnit} between 1 and 1000000000000`,
     ),
     index("OrderItemInventory_inventoryId_idx").using(
       "btree",

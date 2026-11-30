@@ -1,3 +1,4 @@
+import * as InventoryModel from "@spice-world/server/modules/inventories/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
@@ -21,7 +22,9 @@ type Product = ProductModel.productResult;
 type Attribute = Product["category"]["attributes"][number];
 type Update = NonNullable<ProductModel.variantOperations["update"]>[number];
 
-export const DIMENSIONS = ProductModel.stockDimension.anyOf.map((d) => d.const);
+export const DIMENSIONS = InventoryModel.stockDimension.anyOf.map(
+  (d) => d.const,
+);
 
 export const LAYOUTS = ["VARIANT", "SHARED", "ATTRIBUTE", "CUSTOM"] as const;
 export type Layout = (typeof LAYOUTS)[number];
@@ -34,10 +37,10 @@ const stockRow = t.Object({
   named: t.Optional(t.Boolean()),
   valueId: t.Optional(t.String()),
   productName: t.Optional(t.Nullable(t.String())),
-  name: ProductModel.stockName,
-  dimension: ProductModel.stockDimension,
-  quantity: ProductModel.stockAmount,
-  lowStockAt: ProductModel.stockAmount,
+  name: InventoryModel.stockName,
+  dimension: InventoryModel.stockDimension,
+  quantity: InventoryModel.stockAmount,
+  lowStockAt: InventoryModel.stockAmount,
 });
 export type Stock = UnwrapSchema<typeof stockRow>;
 
@@ -49,7 +52,7 @@ export const stockDraft = t.Object({
     t.Literal("CUSTOM"),
   ]),
   attributeId: t.Optional(t.String()),
-  dimension: ProductModel.stockDimension,
+  dimension: InventoryModel.stockDimension,
   stocks: t.Array(stockRow),
   variants: t.Array(
     t.Object({
@@ -59,7 +62,10 @@ export const stockDraft = t.Object({
       attributeValueIds: t.Array(t.String()),
       price: ProductModel.variantCreate.properties.price,
       links: t.Array(
-        t.Object({ stock: t.String(), usage: ProductModel.stockUsage }),
+        t.Object({
+          stock: t.String(),
+          quantityPerUnit: InventoryModel.quantityPerUnit,
+        }),
       ),
     }),
   ),
@@ -108,7 +114,7 @@ const layoutOf = (
   const used = new Set(links.flat().map(({ inventoryId }) => inventoryId));
   if (
     used.size === links.length &&
-    links.flat().every(({ usage }) => usage === 1) &&
+    links.flat().every(({ quantityPerUnit }) => quantityPerUnit === 1) &&
     owned.every(({ dimension }) => dimension === "COUNT")
   ) {
     return { layout: "VARIANT" };
@@ -153,9 +159,9 @@ export const stockDraftOf = (product?: Product): StockDraft => {
       deleted: false,
       attributeValueIds: attributeValues.map((value) => value.id),
       price,
-      links: (stock ?? []).map(({ inventoryId, usage }) => ({
+      links: (stock ?? []).map(({ inventoryId, quantityPerUnit }) => ({
         stock: inventoryId,
-        usage,
+        quantityPerUnit,
       })),
     })),
   };
@@ -287,10 +293,10 @@ export const settle = (
       links: [
         {
           stock: stock.key,
-          usage:
+          quantityPerUnit:
             draft.layout === "VARIANT"
               ? 1
-              : (sameUnit && link?.usage) || Number.NaN,
+              : (sameUnit && link?.quantityPerUnit) || Number.NaN,
         },
       ],
     };
@@ -354,7 +360,7 @@ export const switchLayout = (
                   draft.stocks.find(({ key }) => key === link.stock)
                     ?.dimension === draft.dimension
                     ? link
-                    : { ...link, usage: Number.NaN },
+                    : { ...link, quantityPerUnit: Number.NaN },
                 ),
             },
       ),
@@ -371,7 +377,7 @@ export const switchDimension = (
   draft: StockDraft,
   attributes: Attribute[],
   productName: string,
-  dimension: ProductModel.stockDimension,
+  dimension: InventoryModel.stockDimension,
 ): StockDraft => {
   const back = restored(
     product,
@@ -443,7 +449,11 @@ const edit = (
 const sameLinks = (a: Row["links"], b: Row["links"]) =>
   a.length === b.length &&
   a.every((link) =>
-    b.some((other) => other.stock === link.stock && other.usage === link.usage),
+    b.some(
+      (other) =>
+        other.stock === link.stock &&
+        other.quantityPerUnit === link.quantityPerUnit,
+    ),
   );
 
 const distinctNames = (stocks: Stock[], taken: string[]) => {
@@ -478,15 +488,17 @@ function stockPayload(draft: StockDraft) {
     })),
     linksOf: ({ links }: Row) =>
       links.length
-        ? links.map(({ stock, usage }) => {
+        ? links.map(({ stock, quantityPerUnit }) => {
             const inventoryId = ids.get(stock);
-            return inventoryId ? { inventoryId, usage } : { ref: stock, usage };
+            return inventoryId
+              ? { inventoryId, quantityPerUnit }
+              : { ref: stock, quantityPerUnit };
           })
         : null,
   };
 }
 
-const compact = <T extends Record<string, unknown[]>>(operations: T) => {
+export const compact = <T extends Record<string, unknown[]>>(operations: T) => {
   const entries = Object.entries(operations).filter(([, list]) => list.length);
   return entries.length
     ? (Object.fromEntries(entries) as Partial<T>)
@@ -555,7 +567,7 @@ export const postBodyOf = (
   const { create, linksOf } = stockPayload(draft);
   return {
     ...fields,
-    inventories: create,
+    ...(create.length && { inventories: create }),
     variants: activeOf(draft).map((row) => ({
       attributeValueIds: row.attributeValueIds,
       price: row.price,
@@ -567,16 +579,16 @@ export const postBodyOf = (
 export const availableOf = (row: Row, stocks: Stock[]) =>
   row.links.length
     ? Math.min(
-        ...row.links.map(({ stock, usage }) =>
+        ...row.links.map(({ stock, quantityPerUnit }) =>
           Math.floor(
             (stocks.find(({ key }) => key === stock)?.quantity ?? Number.NaN) /
-              usage,
+              quantityPerUnit,
           ),
         ),
       )
     : null;
 
-const unitFor = (value: number, dimension: ProductModel.stockDimension) => {
+const unitFor = (value: number, dimension: InventoryModel.stockDimension) => {
   const units = unitsOf(dimension);
   const best =
     units.findLast(([, ratio]) => value >= ratio && value % ratio === 0) ??
@@ -597,7 +609,7 @@ export function StockInput({
   value,
   ...props
 }: Omit<ComponentProps<typeof Input>, "onChange" | "value"> & {
-  dimension: ProductModel.stockDimension;
+  dimension: InventoryModel.stockDimension;
   label: string;
   onChange: (value: number) => void;
   value: number;

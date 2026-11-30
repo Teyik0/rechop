@@ -8,7 +8,7 @@ import {
 } from "../../drizzle/schema";
 import {
   refreshListing,
-  refreshUsage,
+  refreshPerUnit,
 } from "../../src/modules/products/service";
 import type { TestDatabase } from "./db-manager";
 
@@ -291,10 +291,10 @@ export async function createDummyProducts({ db }: Pick<TestDatabase, "db">) {
         variantId,
         productId,
         inventoryId,
-        usage: 1,
+        quantityPerUnit: 1,
       })),
     );
-    await refreshUsage(
+    await refreshPerUnit(
       tx,
       variants.map(({ inventoryId }) => inventoryId),
     );

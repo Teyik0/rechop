@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { productsRouter } from "@spice-world/server/modules/products";
+import type * as ProductModel from "@spice-world/server/modules/products/model";
 
 import { testDb } from "../setup";
 import {
@@ -43,6 +44,36 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       expect(status).toBe(404);
       expectDefined(error);
+    });
+
+    it.each<{ property: string; body: ProductModel.patchBody }>([
+      {
+        property: "/inventories/create",
+        body: { inventories: { create: [] } },
+      },
+      {
+        property: "/inventories/update",
+        body: { inventories: { update: [] } },
+      },
+      {
+        property: "/inventories/delete",
+        body: { inventories: { delete: [] } },
+      },
+      {
+        property: "/inventories/release",
+        body: { inventories: { release: [] } },
+      },
+      { property: "/images/create", body: { images: { create: [] } } },
+      { property: "/images/update", body: { images: { update: [] } } },
+      { property: "/images/delete", body: { images: { delete: [] } } },
+      { property: "/variants/create", body: { variants: { create: [] } } },
+      { property: "/variants/update", body: { variants: { update: [] } } },
+      { property: "/variants/delete", body: { variants: { delete: [] } } },
+    ])("should reject an empty $property list", async ({ property, body }) => {
+      const { error } = await api
+        .products({ id: crypto.randomUUID() })
+        .patch(body, { headers: { "x-version": 1 } });
+      expect(error).toMatchObject({ status: 422, value: { property } });
     });
 
     it("should return an error update name conflict with an existing product", async () => {

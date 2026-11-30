@@ -53,7 +53,7 @@ describe.concurrent("Inventory routes", () => {
     return data;
   };
 
-  const productDrawing = async (inventoryId: string, usage = 1) => {
+  const productDrawing = async (inventoryId: string, quantityPerUnit = 1) => {
     const category = await createTestCategory({ testDb });
     const { data } = await productsApi.products.post({
       name: `kit ${randomLowerString()}`,
@@ -61,7 +61,11 @@ describe.concurrent("Inventory routes", () => {
       status: "PUBLISHED",
       categoryId: category.id,
       variants: [
-        { price: 500, attributeValueIds: [], stock: [{ inventoryId, usage }] },
+        {
+          price: 500,
+          attributeValueIds: [],
+          stock: [{ inventoryId, quantityPerUnit }],
+        },
       ],
       images: [{ position: 0, file: file(image) }],
     });
@@ -426,7 +430,8 @@ describe.concurrent("Inventory routes", () => {
         )
         .where(eq(orderItemTable.orderId, orderId));
       expectDefined(row?.inventoryId);
-      return { ...row, inventoryId: row.inventoryId };
+      expectDefined(row.productId);
+      return { inventoryId: row.inventoryId, productId: row.productId };
     };
     const [owed, shipped] = await Promise.all([
       stockOf(paid.id),
@@ -482,7 +487,7 @@ describe.concurrent("Inventory routes", () => {
     const used = await one.delete();
     expect(used.status).toBe(409);
     expect(used.error?.value).toMatchObject({ code: "STOCK_IN_USE" });
-    expect((await one.get()).data).toEqual({ ...stock, mostUsage: 1 });
+    expect((await one.get()).data).toEqual({ ...stock, maxPerUnit: 1 });
 
     await productsApi.products({ id: product.id }).delete();
     expect((await one.delete()).status).toBe(200);
@@ -492,7 +497,7 @@ describe.concurrent("Inventory routes", () => {
   test("refuses to delete a stock a pending order reserves", async () => {
     const stock = await sachets();
     const variant = await createLinkedVariant(testDb, [
-      { inventoryId: stock.id, usage: 1 },
+      { inventoryId: stock.id, quantityPerUnit: 1 },
     ]);
     const checkout = await orderService.createCheckout({
       userId: await createTestUser(testDb),
@@ -512,6 +517,37 @@ describe.concurrent("Inventory routes", () => {
     await orderService.cancelPending(order.stripeSessionId, order.id);
     expect((await one.get()).data?.quantity).toBe(10);
     await productsApi.products({ id: variant.productId }).delete();
+    expect((await one.delete()).status).toBe(200);
+  });
+
+  test("refuses to delete a stock until its fulfilled orders ship, as a refund would return to it", async () => {
+    const stock = await sachets();
+    const variant = await createLinkedVariant(testDb, [
+      { inventoryId: stock.id, quantityPerUnit: 1 },
+    ]);
+    const checkout = await orderService.createCheckout({
+      userId: await createTestUser(testDb),
+      items: [{ variantId: variant.id, quantity: 2 }],
+      shippingAddress,
+    });
+    if (checkout instanceof Error) {
+      throw checkout;
+    }
+    const { order } = checkout.response;
+    await orderService.handleOrderPaid(order.stripeSessionId, order.id, null);
+    await orderService.updateStatus({ id: order.id, status: "FULFILLED" });
+    await productsApi.products({ id: variant.productId }).delete();
+    const one = api.inventories({ id: stock.id });
+    expect((await one.get()).data).toMatchObject({ quantity: 8, reserved: 0 });
+    const unshipped = await one.delete();
+    expect(unshipped.status).toBe(409);
+    expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
+
+    await orderService.updateShipping({
+      id: order.id,
+      shippingStatus: "SHIPPED",
+      trackingNumber: "6A123",
+    });
     expect((await one.delete()).status).toBe(200);
   });
 });

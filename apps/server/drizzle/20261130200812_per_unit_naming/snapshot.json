@@ -1,0 +1,358 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "790a3391-4561-4d6c-b216-a25bf08e67c6",
+  "prevIds": [
+    "5d89d2a8-0d2d-4fc7-8b17-4988e1446ccc",
+    "2b47ec7b-36e7-4f23-a00b-c8930ff9ecd4"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Inventory",
+        "c_leastUsage"
+      ],
+      "writes": [
+        "s|col|public.Inventory.c_leastUsage",
+        "n|col|public.Inventory.c_leastUsage",
+        "s|col|public.Inventory.c_minPerUnit",
+        "n|col|public.Inventory.c_minPerUnit"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Inventory",
+        "c_mostUsage"
+      ],
+      "writes": [
+        "s|col|public.Inventory.c_mostUsage",
+        "n|col|public.Inventory.c_mostUsage",
+        "s|col|public.Inventory.c_maxPerUnit",
+        "n|col|public.Inventory.c_maxPerUnit"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderItemInventory",
+        "usage"
+      ],
+      "writes": [
+        "s|col|public.OrderItemInventory.usage",
+        "n|col|public.OrderItemInventory.usage",
+        "s|col|public.OrderItemInventory.quantityPerUnit",
+        "n|col|public.OrderItemInventory.quantityPerUnit"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "VariantInventory",
+        "usage"
+      ],
+      "writes": [
+        "s|col|public.VariantInventory.usage",
+        "n|col|public.VariantInventory.usage",
+        "s|col|public.VariantInventory.quantityPerUnit",
+        "n|col|public.VariantInventory.quantityPerUnit"
+      ],
+      "reads": [
+        "n|tbl|public.VariantInventory",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "Inventory"
+      ],
+      "writes": [
+        "s|ck|public.Inventory.Inventory_usage_check",
+        "n|ck|public.Inventory.Inventory_usage_check",
+        "n|con|public.Inventory.Inventory_usage_check",
+        "s|ck|public.Inventory.Inventory_perUnit_check",
+        "n|ck|public.Inventory.Inventory_perUnit_check",
+        "n|con|public.Inventory.Inventory_perUnit_check"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public",
+        "e|col|public.Inventory.c_minPerUnit",
+        "e|col|public.Inventory.c_maxPerUnit"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|ck|public.OrderItemInventory.OrderItemInventory_usage_check",
+        "n|ck|public.OrderItemInventory.OrderItemInventory_usage_check",
+        "n|con|public.OrderItemInventory.OrderItemInventory_usage_check",
+        "s|ck|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check",
+        "n|ck|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check",
+        "n|con|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "e|col|public.OrderItemInventory.quantityPerUnit"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "VariantInventory"
+      ],
+      "writes": [
+        "s|ck|public.VariantInventory.VariantInventory_usage_check",
+        "n|ck|public.VariantInventory.VariantInventory_usage_check",
+        "n|con|public.VariantInventory.VariantInventory_usage_check",
+        "s|ck|public.VariantInventory.VariantInventory_quantityPerUnit_check",
+        "n|ck|public.VariantInventory.VariantInventory_quantityPerUnit_check",
+        "n|con|public.VariantInventory.VariantInventory_quantityPerUnit_check"
+      ],
+      "reads": [
+        "n|tbl|public.VariantInventory",
+        "n|sch|public",
+        "e|col|public.VariantInventory.quantityPerUnit"
+      ]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "VariantInventory",
+        "VariantInventory_inventoryId_usage_idx"
+      ],
+      "writes": [
+        "s|idx|public.VariantInventory_inventoryId_usage_idx",
+        "n|idx|public.VariantInventory_inventoryId_usage_idx",
+        "n|rel|public.VariantInventory_inventoryId_usage_idx",
+        "s|idx|public.VariantInventory_inventoryId_quantityPerUnit_idx",
+        "n|idx|public.VariantInventory_inventoryId_quantityPerUnit_idx",
+        "n|rel|public.VariantInventory_inventoryId_quantityPerUnit_idx"
+      ],
+      "reads": [
+        "e|tbl|public.VariantInventory",
+        "n|sch|public",
+        "e|col|public.VariantInventory.inventoryId",
+        "e|col|public.VariantInventory.quantityPerUnit",
+        "e|col|public.VariantInventory.productId"
+      ]
+    },
+    {
+      "statementType": "recreate_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Inventory",
+        "urgency"
+      ],
+      "writes": [
+        "s|col|public.Inventory.urgency",
+        "n|col|public.Inventory.urgency",
+        "e|col|public.Inventory.urgency"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public"
+      ],
+      "sqlHash": "64ad1398b4cfe963"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Inventory",
+        "Inventory_urgency_name_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.Inventory_urgency_name_id_idx",
+        "n|idx|public.Inventory_urgency_name_id_idx",
+        "e|idx|public.Inventory_urgency_name_id_idx",
+        "n|rel|public.Inventory_urgency_name_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public",
+        "n|col|public.Inventory.urgency",
+        "n|col|public.Inventory.name",
+        "n|col|public.Inventory.id"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "VariantInventory"
+      ],
+      "writes": [
+        "s|ck|public.VariantInventory.VariantInventory_quantityPerUnit_check"
+      ],
+      "reads": [
+        "n|tbl|public.VariantInventory",
+        "n|sch|public",
+        "n|col|public.VariantInventory.quantityPerUnit"
+      ],
+      "sqlHash": "08b9239855a86b1b"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Inventory"
+      ],
+      "writes": [
+        "s|ck|public.Inventory.Inventory_perUnit_check"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public",
+        "n|col|public.Inventory.c_minPerUnit",
+        "n|col|public.Inventory.c_maxPerUnit"
+      ],
+      "sqlHash": "3f54e6a633f326e3"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|ck|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "n|col|public.OrderItemInventory.quantityPerUnit"
+      ],
+      "sqlHash": "eb9f310e93c0d33a"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"Inventory\",\"c_leastUsage\"]",
+      "set": {
+        "name": "c_minPerUnit"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"Inventory\",\"c_mostUsage\"]",
+      "set": {
+        "name": "c_maxPerUnit"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"OrderItemInventory\",\"usage\"]",
+      "set": {
+        "name": "quantityPerUnit"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"VariantInventory\",\"usage\"]",
+      "set": {
+        "name": "quantityPerUnit"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"Inventory\",\"Inventory_usage_check\"]",
+      "set": {
+        "name": "Inventory_perUnit_check"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"OrderItemInventory\",\"OrderItemInventory_usage_check\"]",
+      "set": {
+        "name": "OrderItemInventory_quantityPerUnit_check"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"VariantInventory\",\"VariantInventory_usage_check\"]",
+      "set": {
+        "name": "VariantInventory_quantityPerUnit_check"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"VariantInventory_inventoryId_usage_idx\"]",
+      "set": {
+        "name": "VariantInventory_inventoryId_quantityPerUnit_idx"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"Inventory\",\"urgency\"]",
+      "set": {
+        "generated": {
+          "as": "case\n    when \"onHand\" - \"reserved\" < coalesce(\"c_minPerUnit\", 1) then 0\n    when \"onHand\" - \"reserved\" <= \"lowStockAt\" or \"onHand\" - \"reserved\" < coalesce(\"c_maxPerUnit\", 0) then 1\n    else 2 end",
+          "type": "stored"
+        }
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"VariantInventory\",\"VariantInventory_quantityPerUnit_check\"]",
+      "set": {
+        "value": "\"quantityPerUnit\" between 1 and 1000000000000"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"Inventory\",\"Inventory_perUnit_check\"]",
+      "set": {
+        "value": "(\"c_minPerUnit\" is null) = (\"c_maxPerUnit\" is null) and \"c_minPerUnit\" <= \"c_maxPerUnit\""
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"OrderItemInventory\",\"OrderItemInventory_quantityPerUnit_check\"]",
+      "set": {
+        "value": "\"quantityPerUnit\" between 1 and 1000000000000"
+      }
+    }
+  ]
+}

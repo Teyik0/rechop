@@ -1,16 +1,14 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { MAX_STOCK } from "@spice-world/server/modules/inventories/model";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import {
-  adminView,
-  MAX_STOCK,
-} from "@spice-world/server/modules/products/model";
+import { adminView } from "@spice-world/server/modules/products/model";
 import {
   refreshListing,
-  refreshUsage,
+  refreshPerUnit,
 } from "@spice-world/server/modules/products/service";
 import { eq, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
@@ -105,7 +103,7 @@ const sachets = (quantity: number, lowStockAt = 0) =>
   created({
     inventories: [powder(quantity, lowStockAt)],
     variants: [50, 100, 250].map((grams) => ({
-      stock: [{ ref: "powder", usage: grams * g }],
+      stock: [{ ref: "powder", quantityPerUnit: grams * g }],
     })),
   });
 
@@ -169,18 +167,20 @@ const orderOf = async (
       quantity: 1,
       totalPrice: variant.price,
     });
-    for (const { inventoryId, usage } of variant.stock ?? []) {
+    for (const { inventoryId, quantityPerUnit } of variant.stock ?? []) {
       // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
       await tx.insert(orderItemInventoryTable).values({
         id: Bun.randomUUIDv7(),
         orderItemId,
         inventoryId,
-        usage,
+        quantityPerUnit,
       });
       if (status !== "CANCELLED") {
         await tx
           .update(inventoryTable)
-          .set({ reserved: sql`${inventoryTable.reserved} + ${usage}` })
+          .set({
+            reserved: sql`${inventoryTable.reserved} + ${quantityPerUnit}`,
+          })
           .where(eq(inventoryTable.id, inventoryId));
       }
     }
@@ -212,12 +212,12 @@ describe.concurrent("Product stock", () => {
       const [inventory] = product.inventories;
       expect(product.variants).toMatchObject(
         [
-          { usage: 50 * g, available: 4 },
-          { usage: 100 * g, available: 2 },
-          { usage: 250 * g, available: 0 },
-        ].map(({ usage, available }) => ({
+          { quantityPerUnit: 50 * g, available: 4 },
+          { quantityPerUnit: 100 * g, available: 2 },
+          { quantityPerUnit: 250 * g, available: 0 },
+        ].map(({ quantityPerUnit, available }) => ({
           available,
-          stock: [{ inventoryId: inventory?.id, usage }],
+          stock: [{ inventoryId: inventory?.id, quantityPerUnit }],
         })),
       );
       expect(await inventoriesOf(product.id)).toHaveLength(1);
@@ -233,8 +233,8 @@ describe.concurrent("Product stock", () => {
     it("creates a stock per variant", async () => {
       const product = await units();
       expect(product.variants).toMatchObject([
-        { available: 5, stock: [{ usage: 1 }] },
-        { available: 8, stock: [{ usage: 1 }] },
+        { available: 5, stock: [{ quantityPerUnit: 1 }] },
+        { available: 8, stock: [{ quantityPerUnit: 1 }] },
       ]);
       expect(product.inventories).toMatchObject([
         { dimension: "COUNT", quantity: 5 },
@@ -264,7 +264,7 @@ describe.concurrent("Product stock", () => {
         variants: origin.values.flatMap((lot) =>
           weight.values.map((size, index) => ({
             attributeValueIds: [lot.id, size.id],
-            stock: [{ ref: lot.id, usage: (index + 1) * 50 * g }],
+            stock: [{ ref: lot.id, quantityPerUnit: (index + 1) * 50 * g }],
           })),
         ),
       });
@@ -288,8 +288,8 @@ describe.concurrent("Product stock", () => {
         variants: [
           {
             stock: [
-              { ref: "powder", usage: 50 * g },
-              { ref: "sachet", usage: 1 },
+              { ref: "powder", quantityPerUnit: 50 * g },
+              { ref: "sachet", quantityPerUnit: 1 },
             ],
           },
         ],
@@ -321,41 +321,68 @@ describe.concurrent("Product stock", () => {
       });
     });
 
-    const invalidPosts: { body: Parameters<typeof post>[0]; case: string }[] = [
+    const existingStockId = Bun.randomUUIDv7();
+    const invalidPosts: {
+      body: Parameters<typeof post>[0];
+      case: string;
+      detail?: string;
+    }[] = [
       {
         case: "a link to a stock that is not declared",
-        body: { variants: [{ stock: [{ ref: "missing", usage: 1 }] }] },
+        detail:
+          'Stock ref "missing" is used by a variant but not declared in inventories',
+        body: {
+          variants: [{ stock: [{ ref: "missing", quantityPerUnit: 1 }] }],
+        },
       },
       {
         case: "a stock no variant uses",
+        detail: 'Stock ref "powder" is declared but no variant draws from it',
         body: { inventories: [powder(1)], variants: [{ stock: null }] },
       },
       {
         case: "a stock ref declared twice",
+        detail: 'Stock ref "powder" is declared twice',
         body: {
           inventories: [powder(1), { ...powder(1), name: "other" }],
-          variants: [{ stock: [{ ref: "powder", usage: 1 }] }],
+          variants: [{ stock: [{ ref: "powder", quantityPerUnit: 1 }] }],
         },
       },
       {
         case: "a stock ref declared twice, with a ref used but never declared",
+        detail: 'Stock ref "powder" is declared twice',
         body: {
           inventories: [powder(1), { ...powder(1), name: "other" }],
           variants: [
-            { stock: [{ ref: "powder", usage: 1 }] },
-            { stock: [{ ref: "missing", usage: 1 }] },
+            { stock: [{ ref: "powder", quantityPerUnit: 1 }] },
+            { stock: [{ ref: "missing", quantityPerUnit: 1 }] },
           ],
         },
       },
       {
-        case: "a variant linked twice to the same stock",
+        case: "a variant linked twice to the same new stock",
+        detail: "A variant links to the same stock twice",
         body: {
           inventories: [powder(1)],
           variants: [
             {
               stock: [
-                { ref: "powder", usage: 1 },
-                { ref: "powder", usage: 2 },
+                { ref: "powder", quantityPerUnit: 1 },
+                { ref: "powder", quantityPerUnit: 2 },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        case: "a variant linked twice to the same existing stock",
+        detail: "A variant links to the same stock twice",
+        body: {
+          variants: [
+            {
+              stock: [
+                { inventoryId: existingStockId, quantityPerUnit: 1 },
+                { inventoryId: existingStockId, quantityPerUnit: 2 },
               ],
             },
           ],
@@ -366,24 +393,28 @@ describe.concurrent("Product stock", () => {
         body: { variants: [{ stock: [] }] },
       },
       {
-        case: "a usage of 0",
+        case: "a quantity per unit of 0",
         body: {
           inventories: [powder(1)],
-          variants: [{ stock: [{ ref: "powder", usage: 0 }] }],
+          variants: [{ stock: [{ ref: "powder", quantityPerUnit: 0 }] }],
         },
       },
       {
         case: "an amount above MAX_STOCK",
         body: {
           inventories: [powder(MAX_STOCK + 1)],
-          variants: [{ stock: [{ ref: "powder", usage: 1 }] }],
+          variants: [{ stock: [{ ref: "powder", quantityPerUnit: 1 }] }],
         },
       },
     ];
-    it.each(invalidPosts)("rejects $case", async ({ body }) => {
+    it.each(invalidPosts)("rejects $case", async ({ body, detail }) => {
       const { status, error } = await post(body);
       expect(status).toBe(422);
-      expect(error?.value).toMatchObject({ type: "validation", on: "body" });
+      expect(error?.value).toMatchObject({
+        type: "validation",
+        on: "body",
+        ...(detail && { detail }),
+      });
     });
 
     it("rejects a link to a stock that does not exist, and writes nothing", async () => {
@@ -393,7 +424,7 @@ describe.concurrent("Product stock", () => {
         variants: [
           {
             attributeValueIds: [values[0] ?? ""],
-            stock: [{ inventoryId: Bun.randomUUIDv7(), usage: 1 }],
+            stock: [{ inventoryId: Bun.randomUUIDv7(), quantityPerUnit: 1 }],
           },
         ],
       });
@@ -411,8 +442,8 @@ describe.concurrent("Product stock", () => {
       const { status, error } = await post({
         inventories: [powder(1), { ...powder(1), ref: "other" }],
         variants: [
-          { stock: [{ ref: "powder", usage: 1 }] },
-          { stock: [{ ref: "other", usage: 1 }] },
+          { stock: [{ ref: "powder", quantityPerUnit: 1 }] },
+          { stock: [{ ref: "other", quantityPerUnit: 1 }] },
         ],
       });
       expect(status).toBe(409);
@@ -421,6 +452,53 @@ describe.concurrent("Product stock", () => {
   });
 
   describe("PATCH", () => {
+    it.each([
+      {
+        case: "a link to a stock ref that is not declared",
+        detail:
+          'Stock ref "missing" is used by a variant but not declared in inventories',
+        body: ({ variants: [variant] }: Product) => ({
+          variants: {
+            update: [
+              {
+                id: variant?.id ?? "",
+                stock: [{ ref: "missing", quantityPerUnit: 1 }],
+              },
+            ],
+          },
+        }),
+      },
+      {
+        case: "a created stock no variant uses",
+        detail: 'Stock ref "powder" is declared but no variant draws from it',
+        body: () => ({ inventories: { create: [powder(1)] } }),
+      },
+      {
+        case: "a variant linked twice to the same stock",
+        detail: "A variant links to the same stock twice",
+        body: ({ variants: [variant], inventories: [stock] }: Product) => ({
+          variants: {
+            update: [
+              {
+                id: variant?.id ?? "",
+                stock: [
+                  { inventoryId: stock?.id ?? "", quantityPerUnit: 1 },
+                  { inventoryId: stock?.id ?? "", quantityPerUnit: 2 },
+                ],
+              },
+            ],
+          },
+        }),
+      },
+    ])("rejects $case, and writes nothing", async ({ body, detail }) => {
+      const product = await sachets(200 * g);
+      const before = await read(product);
+      const { status, error } = await patch(product, body(product));
+      expect(status).toBe(422);
+      expect(error?.value).toMatchObject({ type: "validation", detail });
+      expect(await read(product)).toEqual(before);
+    });
+
     it("moves a stock by adjust, renames it and sets its threshold", async () => {
       const product = await sachets(200 * g);
       const [inventory] = product.inventories;
@@ -503,7 +581,7 @@ describe.concurrent("Product stock", () => {
             {
               price: 50,
               attributeValueIds: [value],
-              stock: [{ inventoryId, usage: 20 * g }],
+              stock: [{ inventoryId, quantityPerUnit: 20 * g }],
             },
           ],
         },
@@ -511,7 +589,9 @@ describe.concurrent("Product stock", () => {
       expectDefined(data);
       expect(data.inventories).toHaveLength(1);
       expect(
-        data.variants.find(({ stock }) => stock?.[0]?.usage === 20 * g),
+        data.variants.find(
+          ({ stock }) => stock?.[0]?.quantityPerUnit === 20 * g,
+        ),
       ).toMatchObject({ available: 10 });
     });
 
@@ -607,7 +687,7 @@ describe.concurrent("Product stock", () => {
         variants: {
           update: product.variants.map(({ id }, index) => ({
             id,
-            stock: [{ ref: "powder", usage: (index + 1) * 100 * g }],
+            stock: [{ ref: "powder", quantityPerUnit: (index + 1) * 100 * g }],
           })),
         },
       });
@@ -642,14 +722,14 @@ describe.concurrent("Product stock", () => {
         variants: {
           delete: [third.id],
           update: [
-            { id: first.id, stock: [{ ref: "a", usage: 1 }] },
-            { id: second.id, stock: [{ ref: "b", usage: 1 }] },
+            { id: first.id, stock: [{ ref: "a", quantityPerUnit: 1 }] },
+            { id: second.id, stock: [{ ref: "b", quantityPerUnit: 1 }] },
           ],
           create: [
             {
               price: 900,
               attributeValueIds: [valuesOf(product)[2] ?? ""],
-              stock: [{ ref: "c", usage: 1 }],
+              stock: [{ ref: "c", quantityPerUnit: 1 }],
             },
           ],
         },
@@ -693,9 +773,9 @@ describe.concurrent("Product stock", () => {
               stock: [
                 {
                   inventoryId: stockIdOf(product.variants[0] as Variant),
-                  usage: 1,
+                  quantityPerUnit: 1,
                 },
-                { inventoryId: Bun.randomUUIDv7(), usage: 1 },
+                { inventoryId: Bun.randomUUIDv7(), quantityPerUnit: 1 },
               ],
             },
           ],
@@ -708,12 +788,17 @@ describe.concurrent("Product stock", () => {
   });
 
   describe("stocks of other products", () => {
-    const bundleOf = async (component: Product, usage: number) =>
+    const bundleOf = async (component: Product, quantityPerUnit: number) =>
       await created({
         variants: [
           {
             price: 999,
-            stock: [{ inventoryId: component.inventories[0]?.id ?? "", usage }],
+            stock: [
+              {
+                inventoryId: component.inventories[0]?.id ?? "",
+                quantityPerUnit,
+              },
+            ],
           },
         ],
       });
@@ -800,7 +885,9 @@ describe.concurrent("Product stock", () => {
           delete: [stockIdOf(first)],
         },
         variants: {
-          update: [{ id: first.id, stock: [{ ref: "new", usage: 1 }] }],
+          update: [
+            { id: first.id, stock: [{ ref: "new", quantityPerUnit: 1 }] },
+          ],
         },
       });
       expect(status).toBe(409);
@@ -811,7 +898,7 @@ describe.concurrent("Product stock", () => {
     const releasable = async (name = `released ${randomLowerString(8)}`) =>
       await created({
         inventories: [{ ref: "own", name, dimension: "COUNT", quantity: 5 }],
-        variants: [{ stock: [{ ref: "own", usage: 1 }] }],
+        variants: [{ stock: [{ ref: "own", quantityPerUnit: 1 }] }],
       });
 
     it("releases a stock another product draws from as a shared stock, and draws from a new one", async () => {
@@ -829,7 +916,9 @@ describe.concurrent("Product stock", () => {
           release: [released.id],
         },
         variants: {
-          update: [{ id: variant.id, stock: [{ ref: "new", usage: 1 }] }],
+          update: [
+            { id: variant.id, stock: [{ ref: "new", quantityPerUnit: 1 }] },
+          ],
         },
       });
       expect(data).toMatchObject({
@@ -894,7 +983,9 @@ describe.concurrent("Product stock", () => {
           ],
         },
         variants: {
-          update: [{ id: variant.id, stock: [{ ref: "own", usage: 2 }] }],
+          update: [
+            { id: variant.id, stock: [{ ref: "own", quantityPerUnit: 2 }] },
+          ],
         },
       });
       expect(data).toMatchObject({
@@ -918,9 +1009,9 @@ describe.concurrent("Product stock", () => {
         const before = await read(product);
         const { status, error } = await patch(product, {
           variants: { delete: [reserved.id] },
-          inventories: {
-            delete: product.inventories.length > 1 ? [stockIdOf(reserved)] : [],
-          },
+          ...(product.inventories.length > 1 && {
+            inventories: { delete: [stockIdOf(reserved)] },
+          }),
         });
         expect(status).toBe(409);
         expect(error?.value).toMatchObject({ code: "VARIANT_RESERVED" });
@@ -1020,7 +1111,7 @@ describe.concurrent("Product stock", () => {
       variants: {
         update: product.variants.map(({ id }) => ({
           id,
-          stock: [{ ref: "oil", usage: 100 }],
+          stock: [{ ref: "oil", quantityPerUnit: 100 }],
         })),
       },
     });
@@ -1049,7 +1140,9 @@ describe.concurrent("Product stock", () => {
           ],
         },
         variants: {
-          update: [{ id: variant.id, stock: [{ ref: "tin", usage: 1 }] }],
+          update: [
+            { id: variant.id, stock: [{ ref: "tin", quantityPerUnit: 1 }] },
+          ],
         },
       });
       expect(status).toBe(200);
@@ -1058,7 +1151,7 @@ describe.concurrent("Product stock", () => {
         await testDb.db
           .select({
             inventoryId: orderItemInventoryTable.inventoryId,
-            usage: orderItemInventoryTable.usage,
+            quantityPerUnit: orderItemInventoryTable.quantityPerUnit,
           })
           .from(orderItemInventoryTable)
           .innerJoin(
@@ -1069,7 +1162,7 @@ describe.concurrent("Product stock", () => {
       ).toEqual(variant.stock ?? []);
     });
 
-    it("deletes a stock once its paid orders are fulfilled, and keeps what they sold", async () => {
+    it("deletes a stock once its paid orders are shipped, and keeps what they sold", async () => {
       const product = await sachets(200 * g);
       const [variant] = product.variants;
       expectDefined(variant);
@@ -1080,13 +1173,21 @@ describe.concurrent("Product stock", () => {
       expect(await read(product)).toEqual(before);
 
       await orderService.updateStatus({ id: orderId, status: "FULFILLED" });
+      const unshipped = await patch(product, replaced(product));
+      expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
+
+      await orderService.updateShipping({
+        id: orderId,
+        shippingStatus: "SHIPPED",
+        trackingNumber: "6A123",
+      });
       const { status } = await patch(product, replaced(product));
       expect(status).toBe(200);
       expect(
         await testDb.db
           .select({
             inventoryId: orderItemInventoryTable.inventoryId,
-            usage: orderItemInventoryTable.usage,
+            quantityPerUnit: orderItemInventoryTable.quantityPerUnit,
             unitPrice: orderItemTable.unitPrice,
           })
           .from(orderItemInventoryTable)
@@ -1096,7 +1197,11 @@ describe.concurrent("Product stock", () => {
           )
           .where(eq(orderItemTable.orderId, orderId)),
       ).toEqual([
-        { inventoryId: null, usage: 50 * g, unitPrice: variant.price },
+        {
+          inventoryId: null,
+          quantityPerUnit: 50 * g,
+          unitPrice: variant.price,
+        },
       ]);
     });
 
@@ -1199,7 +1304,7 @@ describe.concurrent("Product stock", () => {
         await createTestStock(testDb),
       ];
       const variant = await createLinkedVariant(testDb, [
-        { inventoryId: from.id, usage: 2 },
+        { inventoryId: from.id, quantityPerUnit: 2 },
       ]);
       const { error } = await runBlocked(
         testDb,
@@ -1215,7 +1320,7 @@ describe.concurrent("Product stock", () => {
             .update(variantInventoryTable)
             .set({ inventoryId: to.id })
             .where(eq(variantInventoryTable.variantId, variant.id));
-          await refreshUsage(tx, [from.id, to.id]);
+          await refreshPerUnit(tx, [from.id, to.id]);
         },
       );
       expect(error).toBeNull();
@@ -1225,7 +1330,7 @@ describe.concurrent("Product stock", () => {
     it("edits a price once a variant locked before its product is released", async () => {
       const stock = await createTestStock(testDb);
       const variant = await createLinkedVariant(testDb, [
-        { inventoryId: stock.id, usage: 1 },
+        { inventoryId: stock.id, quantityPerUnit: 1 },
       ]);
       const product = await testDb.db.query.product.findFirst({
         where: { id: variant.productId },

@@ -91,7 +91,7 @@ function hasVariantChanges({
     id: string;
     price: number;
     sku: string | null;
-    stock: { inventoryId: string; usage: number }[] | null;
+    stock: { inventoryId: string; quantityPerUnit: number }[] | null;
     currency: string;
     attributeValues: Array<{ id: string }>;
   }>;
@@ -131,7 +131,7 @@ function hasVariantChanges({
 
 const linkKeys = (stock: ProductModel.stockLink[] | null) =>
   (stock ?? []).map((link) =>
-    "ref" in link ? "new" : `${link.inventoryId}:${link.usage}`,
+    "ref" in link ? "new" : `${link.inventoryId}:${link.quantityPerUnit}`,
   );
 
 function hasStockChanges(

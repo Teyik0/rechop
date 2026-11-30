@@ -18,6 +18,7 @@ import {
   desc,
   EmptyFilter,
   eq,
+  exists,
   getColumns,
   gt,
   inArray,
@@ -39,6 +40,7 @@ import {
   commentTable,
   imageTable,
   inventoryTable,
+  orderItemInventoryTable,
   orderItemTable,
   orderTable,
   productListingTable,
@@ -47,6 +49,7 @@ import {
   variantInventoryTable,
 } from "../../../drizzle/schema";
 import { categoryService } from "../categories/service";
+import type * as InventoryModel from "../inventories/model";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { uploadFileErrStatus } from "../shared";
 import {
@@ -118,14 +121,14 @@ export async function refreshListing(
     .where(among(productTable.id))
     .orderBy(asc(productTable.id))
     .for("no key update");
-  const { usage } = variantInventoryTable;
+  const { quantityPerUnit } = variantInventoryTable;
   const { lowStockAt, dimension } = inventoryTable;
   const variants = tx
     .select({
       productId: productVariantTable.productId,
       price: productVariantTable.price,
       sellable:
-        sql<boolean>`coalesce(bool_and(${available} >= ${usage}), true)`.as(
+        sql<boolean>`coalesce(bool_and(${available} >= ${quantityPerUnit}), true)`.as(
           "sellable",
         ),
       low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId}), false)`.as(
@@ -148,7 +151,7 @@ export async function refreshListing(
     .select({
       productId: variants.productId,
       stockState:
-        sql<ProductModel.stockState>`(case when not bool_or(${variants.sellable}) then 'out'
+        sql<InventoryModel.stockState>`(case when not bool_or(${variants.sellable}) then 'out'
         when bool_or(not ${variants.sellable} or ${variants.low}) then 'low'
         else 'in' end)::"StockState"`.as("salesStockState"),
       priceMin: sql<number>`min(${variants.price})`.as("salesPriceMin"),
@@ -173,7 +176,7 @@ export async function refreshListing(
       productId: drawn.productId,
       stockCount: count().as("stocksCount"),
       stockDimension:
-        sql<ProductModel.stockDimension | null>`case when ${single} then min(${dimension}) ${own} end`.as(
+        sql<InventoryModel.stockDimension | null>`case when ${single} then min(${dimension}) ${own} end`.as(
           "stocksDimension",
         ),
       totalStock:
@@ -226,22 +229,22 @@ export async function refreshListing(
   return listed.flatMap(({ productId, shown }) => (shown ? [productId] : []));
 }
 
-export async function refreshUsage(
+export async function refreshPerUnit(
   tx: Pick<Tx, "select" | "update">,
   inventoryIds?: string[],
 ) {
   if (inventoryIds?.length === 0) {
     return;
   }
-  const { inventoryId, usage } = variantInventoryTable;
+  const { inventoryId, quantityPerUnit } = variantInventoryTable;
   const drawn = (aggregate: typeof min) =>
     sql`${tx
-      .select({ value: aggregate(usage) })
+      .select({ value: aggregate(quantityPerUnit) })
       .from(variantInventoryTable)
       .where(eq(inventoryId, inventoryTable.id))}`;
   await tx
     .update(inventoryTable)
-    .set({ leastUsage: drawn(min), mostUsage: drawn(max) })
+    .set({ minPerUnit: drawn(min), maxPerUnit: drawn(max) })
     .where(inventoryIds && inArray(inventoryTable.id, inventoryIds));
 }
 
@@ -257,14 +260,14 @@ export const crossedConsumers = async (
   tx: Pick<Tx, "selectDistinct">,
   moves: StockMove[],
 ) => {
-  const { inventoryId, usage, productId } = variantInventoryTable;
+  const { inventoryId, quantityPerUnit, productId } = variantInventoryTable;
   const crossing = moves
     .filter(({ before, after }) => before !== after)
     .map(({ id, before, after }) =>
       and(
         eq(inventoryId, id),
-        gt(usage, Math.min(before, after)),
-        lte(usage, Math.max(before, after)),
+        gt(quantityPerUnit, Math.min(before, after)),
+        lte(quantityPerUnit, Math.max(before, after)),
       ),
     );
   if (!crossing.length) {
@@ -358,7 +361,7 @@ async function find(
         orderBy: { id: "asc" },
         with: {
           stock: {
-            columns: { inventoryId: true, usage: true },
+            columns: { inventoryId: true, quantityPerUnit: true },
             orderBy: { inventoryId: "asc" },
             with: {
               inventory: {
@@ -416,21 +419,26 @@ async function find(
       a.id.localeCompare(b.id),
     ),
     variants: product.variants.map(({ stock, ...variant }) => {
-      const drawn = stock.map(({ usage, inventory }) => ({
-        usage,
+      const drawn = stock.map(({ quantityPerUnit, inventory }) => ({
+        quantityPerUnit,
         productId: inventory.productId,
         quantity: inventory.onHand - inventory.reserved,
         lowStockAt: inventory.lowStockAt,
       }));
       const units = drawn.length
         ? Math.min(
-            ...drawn.map(({ usage, quantity }) => Math.floor(quantity / usage)),
+            ...drawn.map(({ quantityPerUnit, quantity }) =>
+              Math.floor(quantity / quantityPerUnit),
+            ),
           )
         : null;
       return {
         ...variant,
         stock: stock.length
-          ? stock.map(({ inventoryId, usage }) => ({ inventoryId, usage }))
+          ? stock.map(({ inventoryId, quantityPerUnit }) => ({
+              inventoryId,
+              quantityPerUnit,
+            }))
           : null,
         available: units,
         stockState: variantState(
@@ -448,7 +456,7 @@ async function find(
 const variantState = (
   units: number | null,
   low: boolean,
-): ProductModel.stockState => {
+): InventoryModel.stockState => {
   if (units === 0) {
     return "out";
   }
@@ -475,7 +483,8 @@ function validateOperations(
   );
 }
 
-const slugOf = (name: string) => name.toLowerCase().replace(/\s+/gu, "-");
+export const slugOf = (name: string) =>
+  name.toLowerCase().replace(/\s+/gu, "-");
 
 async function insertImages(
   tx: Tx,
@@ -528,7 +537,7 @@ async function linkStock(
       productId,
       inventoryId:
         "ref" in link ? (refs.get(link.ref) as string) : link.inventoryId,
-      usage: link.usage,
+      quantityPerUnit: link.quantityPerUnit,
     })),
   );
   if (links.length) {
@@ -714,6 +723,21 @@ export async function stockReserved(
   tx: Pick<Tx, "select">,
   inventoryIds: string[],
 ) {
+  const unshipped = tx
+    .select({ id: orderItemInventoryTable.id })
+    .from(orderItemInventoryTable)
+    .innerJoin(
+      orderItemTable,
+      eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
+    )
+    .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
+    .where(
+      and(
+        eq(orderItemInventoryTable.inventoryId, inventoryTable.id),
+        eq(orderTable.status, "FULFILLED"),
+        eq(orderTable.shippingStatus, "PENDING"),
+      ),
+    );
   const [reserved] = inventoryIds.length
     ? await tx
         .select({ id: inventoryTable.id })
@@ -721,7 +745,7 @@ export async function stockReserved(
         .where(
           and(
             inArray(inventoryTable.id, inventoryIds),
-            gt(inventoryTable.reserved, 0),
+            or(gt(inventoryTable.reserved, 0), exists(unshipped)),
           ),
         )
         .limit(1)
@@ -863,7 +887,7 @@ async function writeStock(
   await linkAttributeValues(tx, relinked);
   await linkStock(tx, productId, restocked, refs);
   await insertVariants(tx, productId, vOps.create ?? [], refs);
-  await refreshUsage(tx, [...touched, ...refs.values()]);
+  await refreshPerUnit(tx, [...touched, ...refs.values()]);
   const crossed = await crossedConsumers(tx, moves);
   await refreshListing(tx, [...new Set([productId, ...crossed])]);
   return crossed;
@@ -1224,7 +1248,7 @@ export const productService = {
         const refs = await insertInventories(tx, id, inventories);
         await insertImages(tx, id, images, uploads);
         await insertVariants(tx, id, variants, refs);
-        await refreshUsage(tx, [...refs.values(), ...linkedIds(variants)]);
+        await refreshPerUnit(tx, [...refs.values(), ...linkedIds(variants)]);
         await refreshListing(tx, [id]);
         if (collectionIds) {
           await setCollections(tx, id, collectionIds);
@@ -1601,7 +1625,7 @@ export const productService = {
             .where(eq(imageTable.productId, id))
             .returning();
           await tx.delete(productTable).where(eq(productTable.id, id));
-          await refreshUsage(
+          await refreshPerUnit(
             tx,
             stocks.flatMap((stock) =>
               stock.productId === id ? [] : [stock.id],

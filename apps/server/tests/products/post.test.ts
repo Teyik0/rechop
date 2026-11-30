@@ -160,6 +160,23 @@ describe.concurrent("POST /products - Integration Tests", () => {
       });
     });
 
+    it("should reject an empty inventories list", async () => {
+      const category = await createTestCategory({ testDb, attributeCount: 0 });
+      const { error } = await api.products.post({
+        name: `no stock ${randomLowerString(8)}`,
+        description: "declares an empty list of stocks to create",
+        categoryId: category.id,
+        status: "DRAFT",
+        inventories: [],
+        variants: [{ price: 100, attributeValueIds: [], stock: null }],
+        images: [{ position: 0, file: file(filePath1) }],
+      });
+      expect(error).toMatchObject({
+        status: 422,
+        value: { property: "/inventories" },
+      });
+    });
+
     it("should reject a price above what one payment can hold", async () => {
       const category = await createTestCategory({ testDb, attributeCount: 0 });
       const { status } = await api.products.post({

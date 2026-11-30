@@ -87,9 +87,9 @@ bun check -p apps/dashboard
 - MUST strictly follow atomicity principle: one transaction = many change. E.g. creating a product with attributes and category in one API call. Revert all if any part fails
 - MUST keep derived (denormalized) data exact by design, never by repair, and make it visible as such:
   - derived data lives in a derived table written only by its single refresh function, never by any other query (e.g. `ProductListing`, written only by `refreshListing`; routes read it through a join and return its fields under their plain names)
-  - a derived column that must sit on its source table (an index or a generated column reads it) carries the `c_` prefix in its database name (e.g. `Inventory.c_leastUsage`, written only by `refreshUsage`)
+  - a derived column that must sit on its source table (an index or a generated column reads it) carries the `c_` prefix in its database name (e.g. `Inventory.c_minPerUnit`, written only by `refreshPerUnit`)
   - refresh in the same transaction as every write to the source, after taking the locks in the shared order (inventories, then variants, then products, each by id, every lock taken up front). No periodic sync job
-  - one exception: a counter moved by a delta under its row lock, exactly once per status-guarded transition (e.g. `Inventory.reserved`, moved only by `moveStock`); recomputing it would rescan every open order line of a shared stock
+  - one exception: a counter moved by a delta under its row lock, exactly once per status-guarded transition (e.g. `Inventory.reserved`, moved only by `moveStock`); recomputing it would rescan every open order line of a shared stock. A migration or the seed may set it once in bulk from the open orders (PENDING, PAID), the same sum `reservedDrift` checks
   - tests assert there is no drift (`expectNoDrift` in tests/utils/helper.ts, which also checks `reserved`), including under concurrent writes
 - MUST create test that run concurrently and in parallel, each test should be isolated
 - MUST use tests/utils/helper.ts pattern when needed

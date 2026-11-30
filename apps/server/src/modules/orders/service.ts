@@ -540,10 +540,10 @@ export const orderService = {
 
 type CartLine = Omit<typeof orderItemTable.$inferInsert, "id" | "orderId"> & {
   currency: (typeof productVariantTable.$inferSelect)["currency"];
-  stock: { inventoryId: string; usage: number }[];
+  stock: { inventoryId: string; quantityPerUnit: number }[];
 };
 
-const readCart = (tx: Tx | typeof db, variantIds: string[]) =>
+export const readCart = (tx: Tx | typeof db, variantIds: string[]) =>
   tx
     .select({
       id: productVariantTable.id,
@@ -570,12 +570,12 @@ const readCart = (tx: Tx | typeof db, variantIds: string[]) =>
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
     .where(inArray(productVariantTable.id, variantIds));
 
-const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
+export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
   tx
     .select({
       variantId: variantInventoryTable.variantId,
       inventoryId: variantInventoryTable.inventoryId,
-      usage: variantInventoryTable.usage,
+      quantityPerUnit: variantInventoryTable.quantityPerUnit,
       left: available.mapWith(Number),
     })
     .from(variantInventoryTable)
@@ -585,7 +585,7 @@ const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
     )
     .where(inArray(variantInventoryTable.variantId, variantIds));
 
-function priceCart(
+export function priceCart(
   items: OrderModel.checkoutBody["items"],
   rows: Awaited<ReturnType<typeof readCart>>,
   links: Awaited<ReturnType<typeof readStock>>,
@@ -606,8 +606,9 @@ function priceCart(
         `Variant ${variantId} is not available for purchase`,
       );
     }
-    for (const { inventoryId, usage, left } of stock) {
-      const needed = (demand.get(inventoryId) ?? 0) + quantity * usage;
+    for (const { inventoryId, quantityPerUnit, left } of stock) {
+      const needed =
+        (demand.get(inventoryId) ?? 0) + quantity * quantityPerUnit;
       if (left < needed) {
         return new InsufficientStock(
           `Insufficient stock for variant ${variantId}`,
@@ -622,7 +623,10 @@ function priceCart(
       variantName: variant.label,
       variantSku: variant.sku,
       currency: variant.currency,
-      stock: stock.map(({ inventoryId, usage }) => ({ inventoryId, usage })),
+      stock: stock.map(({ inventoryId, quantityPerUnit }) => ({
+        inventoryId,
+        quantityPerUnit,
+      })),
       unitPrice: variant.price,
       quantity,
       totalPrice: variant.price * quantity,
@@ -789,7 +793,7 @@ async function moveStock(
     .select({
       inventoryId: orderItemInventoryTable.inventoryId,
       quantity:
-        sql`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.usage})`.as(
+        sql`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.quantityPerUnit})`.as(
           "quantity",
         ),
     })

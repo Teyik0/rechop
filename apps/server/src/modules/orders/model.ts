@@ -195,7 +195,7 @@ export const orderResult = t.Object(
         {
           id: uuid,
           orderId: uuid,
-          productId: uuid,
+          productId: t.Nullable(uuid),
           productName: t.String(),
           productImage: t.Nullable(t.String()),
           variantId: t.Nullable(uuid),

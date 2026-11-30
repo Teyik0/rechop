@@ -54,15 +54,18 @@ const setup = async (variantCount = 1) => {
   const values = category.attributes[0]?.values.map(({ id }) => id) ?? [];
   const [variant] = product.variants;
   expectDefined(variant);
+  const extra = values.slice(1, variantCount);
   const { data } = await api.products({ id: product.id }).patch(
     {
       variants: {
         update: [{ id: variant.id, attributeValueIds: values.slice(0, 1) }],
-        create: values.slice(1, variantCount).map((valueId) => ({
-          price: 2000,
-          stock: null,
-          attributeValueIds: [valueId],
-        })),
+        ...(extra.length && {
+          create: extra.map((valueId) => ({
+            price: 2000,
+            stock: null,
+            attributeValueIds: [valueId],
+          })),
+        }),
       },
     },
     { headers: { "x-version": product.version } },
@@ -139,7 +142,7 @@ describe.concurrent("products", () => {
     const { error } = await api
       .products({ id: product.id })
       .patch(
-        { name: other.name, images: { delete: [] } },
+        { name: other.name },
         { headers: { "x-version": product.version } },
       );
     expect(error).toMatchObject({

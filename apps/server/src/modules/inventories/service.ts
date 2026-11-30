@@ -27,9 +27,13 @@ import {
   StockLimitExceeded,
   StockNameTaken,
   StockOwnedByProduct,
-  StockReserved,
 } from "../products/errors";
-import { available, refreshMoved, updateStock } from "../products/service";
+import {
+  available,
+  refreshMoved,
+  stockReserved,
+  updateStock,
+} from "../products/service";
 import type { uuidGuard } from "../shared";
 import { InventoryNotFound } from "./errors";
 import type * as InventoryModel from "./model";
@@ -69,7 +73,7 @@ const stocks = (tx: Tx | typeof db = db) =>
       quantity: available.mapWith(Number),
       reserved: inventoryTable.reserved,
       lowStockAt: inventoryTable.lowStockAt,
-      mostUsage: inventoryTable.mostUsage,
+      maxPerUnit: inventoryTable.maxPerUnit,
       state,
     })
     .from(inventoryTable)
@@ -141,7 +145,7 @@ export const inventoryService = {
           product: tally(and(byState, isNotNull(productId))),
           reserved: tally(and(byOwner, gt(inventoryTable.reserved, 0))),
           unused: tally(
-            and(byOwner, isNull(productId), isNull(inventoryTable.leastUsage)),
+            and(byOwner, isNull(productId), isNull(inventoryTable.minPerUnit)),
           ),
         })
         .from(inventoryTable)
@@ -216,8 +220,9 @@ export const inventoryService = {
         if (locked.productId) {
           return new StockOwnedByProduct();
         }
-        if (locked.reserved) {
-          return new StockReserved();
+        const held = await stockReserved(tx, [id]);
+        if (held) {
+          return held;
         }
         await tx.delete(inventoryTable).where(eq(inventoryTable.id, id));
         return status("OK");

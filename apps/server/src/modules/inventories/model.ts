@@ -1,15 +1,72 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
-import {
-  inventoryResult as stockResult,
-  stockAdjust,
-  stockAmount,
-  stockFields,
-  stockName,
-  stockState,
-} from "../products/model";
-import { skip, take } from "../shared";
+import { skip, take, uuid } from "../shared";
+
+export const stockDimension = t.Union([
+  t.Literal("COUNT"),
+  t.Literal("MASS"),
+  t.Literal("VOLUME"),
+  t.Literal("LENGTH"),
+  t.Literal("AREA"),
+]);
+export type stockDimension = UnwrapSchema<typeof stockDimension>;
+
+export const STOCK_UNITS = {
+  COUNT: { pcs: 1 },
+  MASS: { mg: 1, g: 1000, kg: 1_000_000 },
+  VOLUME: { ml: 1, cl: 10, l: 1000 },
+  LENGTH: { mm: 1, cm: 10, m: 1000 },
+  AREA: { "mm²": 1, "cm²": 100, "m²": 1_000_000 },
+} as const satisfies Record<stockDimension, Record<string, number>>;
+
+export const stockState = t.Union([
+  t.Literal("in"),
+  t.Literal("low"),
+  t.Literal("out"),
+]);
+export type stockState = UnwrapSchema<typeof stockState>;
+
+export const MAX_STOCK = 1_000_000_000_000;
+export const stockAmount = t.Integer({ minimum: 0, maximum: MAX_STOCK });
+export const quantityPerUnit = t.Integer({
+  minimum: 1,
+  maximum: MAX_STOCK,
+  description:
+    "Amount taken from the stock per unit sold, in the stock's base unit: piece, mg, ml, mm or mm²",
+});
+export const stockName = t.String({ minLength: 1, maxLength: 100 });
+
+export const stockFields = {
+  name: stockName,
+  dimension: stockDimension,
+  quantity: stockAmount,
+  lowStockAt: t.Optional(stockAmount),
+};
+export const stockAdjust = t.Union([
+  t.Integer({ minimum: -MAX_STOCK, maximum: -1 }),
+  t.Integer({ minimum: 1, maximum: MAX_STOCK }),
+]);
+export const stockEdit = {
+  name: t.Optional(stockName),
+  adjust: t.Optional(stockAdjust),
+  lowStockAt: t.Optional(stockAmount),
+};
+
+export const stockResult = t.Object(
+  {
+    id: uuid,
+    productId: t.Nullable(uuid),
+    productName: t.Nullable(t.String()),
+    name: stockName,
+    dimension: stockDimension,
+    quantity: stockAmount,
+    reserved: stockAmount,
+    lowStockAt: stockAmount,
+  },
+  { additionalProperties: false },
+);
+export type stockResult = UnwrapSchema<typeof stockResult>;
 
 export const getQuery = t.Object(
   {
@@ -49,7 +106,7 @@ export type facets = UnwrapSchema<typeof facets>;
 export const inventoryResult = t.Object(
   {
     ...stockResult.properties,
-    mostUsage: t.Nullable(stockAmount),
+    maxPerUnit: t.Nullable(stockAmount),
     state: stockState,
   },
   { additionalProperties: false },
@@ -60,14 +117,7 @@ export const postBody = t.Object(stockFields, { additionalProperties: false });
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Union([
-  t.Object(
-    {
-      name: t.Optional(stockName),
-      adjust: t.Optional(stockAdjust),
-      lowStockAt: t.Optional(stockAmount),
-    },
-    { additionalProperties: false, minProperties: 1 },
-  ),
+  t.Object(stockEdit, { additionalProperties: false, minProperties: 1 }),
   t.Object({ count: stockAmount }, { additionalProperties: false }),
 ]);
 export type patchBody = UnwrapSchema<typeof patchBody>;

@@ -5,7 +5,7 @@ import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import {
   productService,
   refreshListing,
-  refreshUsage,
+  refreshPerUnit,
 } from "@spice-world/server/modules/products/service";
 import { eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
@@ -481,7 +481,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         id: Bun.randomUUIDv7(),
         orderItemId: repeated,
         inventoryId: variant.inventoryId,
-        usage: 1,
+        quantityPerUnit: 1,
       });
       await tx
         .update(inventoryTable)
@@ -558,7 +558,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       });
     });
 
-    test("restores the reserved amount saved on the order, not the current usage", async () => {
+    test("restores the reserved amount saved on the order, not the current quantity per unit", async () => {
       const [small] = await sachets(1000 * g);
       expectDefined(small);
       const { order } = await checkout([{ variantId: small.id, quantity: 3 }]);
@@ -566,9 +566,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
       await testDb.db.transaction(async (tx) => {
         await tx
           .update(variantInventoryTable)
-          .set({ usage: 125 * g })
+          .set({ quantityPerUnit: 125 * g })
           .where(eq(variantInventoryTable.variantId, small.id));
-        await refreshUsage(tx, [small.inventoryId]);
+        await refreshPerUnit(tx, [small.inventoryId]);
         await refreshListing(tx, [small.productId]);
       });
       await orderService.cancelPending(order.stripeSessionId, order.id);
@@ -613,8 +613,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
         createTestStock(testDb, { onHand: sachets }),
       ]);
       const variant = await createLinkedVariant(testDb, [
-        { inventoryId: powder.id, usage: 50 * g },
-        { inventoryId: sachet.id, usage: 1 },
+        { inventoryId: powder.id, quantityPerUnit: 50 * g },
+        { inventoryId: sachet.id, quantityPerUnit: 1 },
       ]);
       return { variant, powder, sachet };
     };
@@ -678,7 +678,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     test("keeps a component exact while its bundle and itself sell concurrently", async () => {
       const component = await createVariant(1000, 9);
       const bundle = await createLinkedVariant(testDb, [
-        { inventoryId: component.inventoryId, usage: 2 },
+        { inventoryId: component.inventoryId, quantityPerUnit: 2 },
       ]);
       const purges = await recordPurges(() =>
         Promise.all(
@@ -818,8 +818,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
     test("keeps every product drawing from a shared stock exact as concurrent sales cross its thresholds", async () => {
       const jar = await createTestStock(testDb, { onHand: 6, lowStockAt: 2 });
       const [one, two, four] = await Promise.all(
-        [1, 2, 4].map((usage) =>
-          createLinkedVariant(testDb, [{ inventoryId: jar.id, usage }]),
+        [1, 2, 4].map((quantityPerUnit) =>
+          createLinkedVariant(testDb, [
+            { inventoryId: jar.id, quantityPerUnit },
+          ]),
         ),
       );
       expectDefined(one);
@@ -1089,7 +1091,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const bundles = await Promise.all(
         Array.from({ length: 3 }, () =>
           createLinkedVariant(testDb, [
-            { inventoryId: component.inventoryId, usage: 2 },
+            { inventoryId: component.inventoryId, quantityPerUnit: 2 },
           ]),
         ),
       );
@@ -1152,7 +1154,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
           await tx
             .delete(productVariantTable)
             .where(eq(productVariantTable.id, small.id));
-          await refreshUsage(tx, [small.inventoryId]);
+          await refreshPerUnit(tx, [small.inventoryId]);
           await refreshListing(tx, [small.productId]);
         },
       );
@@ -1235,7 +1237,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
           await tx
             .delete(inventoryTable)
             .where(eq(inventoryTable.id, variant.inventoryId));
-          await refreshUsage(tx, [moved]);
+          await refreshPerUnit(tx, [moved]);
           await refreshListing(tx, [variant.productId]);
         },
       );

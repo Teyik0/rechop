@@ -1,5 +1,4 @@
 import * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import * as ProductModel from "@spice-world/server/modules/products/model";
 import { Badge } from "@spice-world/ui/components/badge";
 import { Button } from "@spice-world/ui/components/button";
 import {
@@ -108,9 +107,9 @@ export const pageQuery = (query: StocksQuery, index = 0) => ({
 
 const stockBody = t.Required(InventoryModel.postBody);
 const moved = t.Object({
-  amount: t.Integer({ minimum: 1, maximum: ProductModel.MAX_STOCK }),
+  amount: t.Integer({ minimum: 1, maximum: InventoryModel.MAX_STOCK }),
 });
-const counted = t.Object({ amount: ProductModel.stockAmount });
+const counted = t.Object({ amount: InventoryModel.stockAmount });
 
 const STATE = {
   out: {
@@ -139,7 +138,7 @@ const DIMENSION_ICONS = {
   VOLUME: DropletIcon,
   LENGTH: RulerIcon,
   AREA: SquareDashedIcon,
-} satisfies Record<ProductModel.stockDimension, LucideIcon>;
+} satisfies Record<InventoryModel.stockDimension, LucideIcon>;
 
 const MOVES = {
   receive: {
@@ -485,11 +484,11 @@ function StockLevel({ stock }: { stock: Stock }) {
   const max = stock.lowStockAt * 4 || stock.quantity || 1;
   const quantity = formatStock(stock.quantity, stock.dimension);
   const blocked =
-    stock.mostUsage !== null &&
+    stock.maxPerUnit !== null &&
     stock.quantity > 0 &&
-    stock.quantity < stock.mostUsage;
+    stock.quantity < stock.maxPerUnit;
   const note = blocked
-    ? `a variant needs ${formatStock(stock.mostUsage ?? 0, stock.dimension)}`
+    ? `a variant needs ${formatStock(stock.maxPerUnit ?? 0, stock.dimension)}`
     : stock.lowStockAt &&
       `alert at ${formatStock(stock.lowStockAt, stock.dimension)}`;
   return (

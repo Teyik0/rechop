@@ -7,7 +7,7 @@ import type { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   refreshListing,
-  refreshUsage,
+  refreshPerUnit,
 } from "@spice-world/server/modules/products/service";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import { count, eq, inArray, isNull, max, min, ne, or, sql } from "drizzle-orm";
@@ -444,7 +444,7 @@ export const ownStock = <
   })),
   variants: variants.map(({ inventory, ...variant }, index) => ({
     ...(variant as Omit<T, "inventory">),
-    stock: [{ ref: `own-${index}`, usage: 1 }],
+    stock: [{ ref: `own-${index}`, quantityPerUnit: 1 }],
   })),
 });
 
@@ -488,9 +488,9 @@ export const insertVariant = async (
       variantId: inserted.id,
       productId: variant.productId,
       inventoryId,
-      usage: 1,
+      quantityPerUnit: 1,
     });
-    await refreshUsage(tx, [inventoryId]);
+    await refreshPerUnit(tx, [inventoryId]);
     await refreshListing(tx, [variant.productId]);
     return { ...inserted, inventoryId };
   });
@@ -596,10 +596,10 @@ export const createSharedVariants = async (
     const variants = await tx
       .insert(productVariantTable)
       .values(
-        usages.map((usage) => ({
+        usages.map((quantityPerUnit) => ({
           id: Bun.randomUUIDv7(),
           productId: product.id,
-          price: usage / 100,
+          price: quantityPerUnit / 100,
         })),
       )
       .returning();
@@ -608,10 +608,10 @@ export const createSharedVariants = async (
         variantId: id,
         productId: product.id,
         inventoryId,
-        usage: usages[index] as number,
+        quantityPerUnit: usages[index] as number,
       })),
     );
-    await refreshUsage(tx, [inventoryId]);
+    await refreshPerUnit(tx, [inventoryId]);
     await refreshListing(tx, [product.id]);
     return variants.map((variant) => ({ ...variant, inventoryId }));
   });
@@ -636,7 +636,7 @@ export const createTestStock = async (
 
 export const createLinkedVariant = async (
   testDb: TestDatabase,
-  links: { inventoryId: string; usage: number }[],
+  links: { inventoryId: string; quantityPerUnit: number }[],
   price = 1000,
 ) => {
   const [product] = await createTestProducts(testDb, 1);
@@ -667,7 +667,7 @@ export const createLinkedVariant = async (
         })),
       );
     }
-    await refreshUsage(
+    await refreshPerUnit(
       tx,
       links.map((link) => link.inventoryId),
     );
@@ -687,7 +687,7 @@ export const listingDrift = async ({ db }: Pick<TestDatabase, "db">) => {
     .select({
       price: productVariantTable.price,
       sellable:
-        sql<boolean>`coalesce(bool_and(${available} >= ${variantInventoryTable.usage}), true)`.as(
+        sql<boolean>`coalesce(bool_and(${available} >= ${variantInventoryTable.quantityPerUnit}), true)`.as(
           "sellable",
         ),
       low: sql<boolean>`coalesce(${own(sql`bool_or(${available} <= ${inventoryTable.lowStockAt})`)}, false)`.as(
@@ -762,12 +762,12 @@ export const listingDrift = async ({ db }: Pick<TestDatabase, "db">) => {
 };
 
 export const usageDrift = async ({ db }: Pick<TestDatabase, "db">) => {
-  const { inventoryId, usage } = variantInventoryTable;
+  const { inventoryId, quantityPerUnit } = variantInventoryTable;
   const used = db
     .select({
       inventoryId,
-      least: min(usage).as("least"),
-      most: max(usage).as("most"),
+      least: min(quantityPerUnit).as("least"),
+      most: max(quantityPerUnit).as("most"),
     })
     .from(variantInventoryTable)
     .groupBy(inventoryId)
@@ -778,8 +778,8 @@ export const usageDrift = async ({ db }: Pick<TestDatabase, "db">) => {
     .leftJoin(used, eq(used.inventoryId, inventoryTable.id))
     .where(
       or(
-        differs(inventoryTable.leastUsage, used.least),
-        differs(inventoryTable.mostUsage, used.most),
+        differs(inventoryTable.minPerUnit, used.least),
+        differs(inventoryTable.maxPerUnit, used.most),
       ),
     );
   return rows.map(({ id }) => id);
@@ -790,7 +790,7 @@ export const reservedDrift = async ({ db }: Pick<TestDatabase, "db">) => {
     .select({
       inventoryId: orderItemInventoryTable.inventoryId,
       total:
-        sql<number>`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.usage})`.as(
+        sql<number>`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.quantityPerUnit})`.as(
           "total",
         ),
     })
@@ -878,7 +878,7 @@ export const createTestOrder = async (
       id: Bun.randomUUIDv7(),
       orderItemId,
       inventoryId: variant.inventoryId,
-      usage: 1,
+      quantityPerUnit: 1,
     });
     if (status === "PENDING" || status === "PAID") {
       await tx

@@ -1,3 +1,4 @@
+import * as InventoryModel from "@spice-world/server/modules/inventories/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
@@ -109,7 +110,7 @@ const countOf = (available: number | null) => {
 };
 
 const PRICE = ProductModel.variantCreate.properties.price;
-const { stockAmount: AMOUNT, stockUsage: USAGE } = ProductModel;
+const { stockAmount: AMOUNT, quantityPerUnit: PER_UNIT } = InventoryModel;
 
 const fits = (schema: TSchema, amounts: number[]) =>
   amounts.every((n) => Value.Check(schema, n));
@@ -126,8 +127,8 @@ const incomplete = (draft: StockDraft) => {
       rows.map((row) => row.price),
     ) &&
     fits(
-      USAGE,
-      links.map(({ usage }) => usage),
+      PER_UNIT,
+      links.map(({ quantityPerUnit }) => quantityPerUnit),
     ) &&
     fits(
       AMOUNT,
@@ -364,13 +365,13 @@ function LinkCells({
             key={link.stock}
           >
             <StockInput
-              aria-invalid={invalid(link.usage, USAGE)}
+              aria-invalid={invalid(link.quantityPerUnit, PER_UNIT)}
               dimension={stock?.dimension ?? "COUNT"}
-              id={`${path}.links[${i}].usage`}
+              id={`${path}.links[${i}].quantityPerUnit`}
               key={stock?.dimension}
               label={`${name} per sale${custom ? ` of ${stock?.name || "stock"}` : ""}`}
-              onChange={(usage) => setLink(i, { usage })}
-              value={link.usage}
+              onChange={(quantityPerUnit) => setLink(i, { quantityPerUnit })}
+              value={link.quantityPerUnit}
             />
             {custom ? (
               <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
@@ -383,7 +384,7 @@ function LinkCells({
                       ...(stocks.find((other) => other.key === key)
                         ?.dimension === stock?.dimension
                         ? {}
-                        : { usage: Number.NaN }),
+                        : { quantityPerUnit: Number.NaN }),
                     })
                   }
                   options={[...(stock ? [stock] : []), ...free].map(
@@ -427,7 +428,7 @@ function LinkCells({
               onClick={() =>
                 onChange([
                   ...row.links,
-                  { stock: free[0]?.key ?? "", usage: Number.NaN },
+                  { stock: free[0]?.key ?? "", quantityPerUnit: Number.NaN },
                 ])
               }
               size="xs"
@@ -859,8 +860,8 @@ function DimensionMenu({
   value,
 }: {
   id: string;
-  onChange: (dimension: ProductModel.stockDimension) => void;
-  value: ProductModel.stockDimension;
+  onChange: (dimension: InventoryModel.stockDimension) => void;
+  value: InventoryModel.stockDimension;
 }) {
   return (
     <StockMenu
@@ -885,7 +886,7 @@ const PICK_PAGE = 50;
 interface StockPage {
   more: boolean;
   skip: number;
-  stocks: ProductModel.inventoryResult[];
+  stocks: InventoryModel.stockResult[];
 }
 
 function ExistingStocks({
@@ -906,7 +907,7 @@ function ExistingStocks({
   const request = useRef(0);
   const loading = useRef(false);
   const [searching, setSearching] = useState(false);
-  const free = ({ id, productId }: ProductModel.inventoryResult) =>
+  const free = ({ id, productId }: InventoryModel.stockResult) =>
     !taken.has(id) && productId !== ownerId;
   const fetchPage = async (
     query: string,
@@ -970,7 +971,7 @@ function ExistingStocks({
       filter={null}
       inputValue={name}
       items={list.stocks.filter(free)}
-      itemToStringLabel={(stock: ProductModel.inventoryResult) => stock.name}
+      itemToStringLabel={(stock: InventoryModel.stockResult) => stock.name}
       onInputValueChange={(next) => {
         setName(next);
         load(next);
@@ -980,7 +981,7 @@ function ExistingStocks({
           load(name);
         }
       }}
-      onValueChange={(picked: ProductModel.inventoryResult | null) => {
+      onValueChange={(picked: InventoryModel.stockResult | null) => {
         if (picked) {
           const { id, productId: _, ...stock } = picked;
           onPick({ ...stock, id, key: id, owned: false });
@@ -1008,7 +1009,7 @@ function ExistingStocks({
             }
           }}
         >
-          {(stock: ProductModel.inventoryResult) => (
+          {(stock: InventoryModel.stockResult) => (
             <ComboboxItem key={stock.id} value={stock}>
               <span className="grid min-w-0">
                 <span className="truncate">{stock.name}</span>
@@ -1215,7 +1216,7 @@ function StockRow({
   index: number;
   invalid: Invalid;
   onChange: (patch: Partial<Stock>) => void;
-  onDimension: (dimension: ProductModel.stockDimension) => void;
+  onDimension: (dimension: InventoryModel.stockDimension) => void;
   onRemove: () => void;
   saved?: Stock;
   stock: Stock;
@@ -1229,7 +1230,7 @@ function StockRow({
       <div className={STOCK_COLS}>
         <StockName
           editable={stock.owned}
-          invalid={invalid(stock.name.trim().length, USAGE)}
+          invalid={invalid(stock.name.trim().length, PER_UNIT)}
           name={name}
           onChange={(text) => onChange({ name: text, named: true })}
           path={path}
@@ -1281,7 +1282,7 @@ function StockRows({
   custom: boolean;
   invalid: Invalid;
   onChange: (key: string, patch: Partial<Stock>) => void;
-  onDimension: (stock: Stock, dimension: ProductModel.stockDimension) => void;
+  onDimension: (stock: Stock, dimension: InventoryModel.stockDimension) => void;
   onRemove: (key: string) => void;
   saved: Map<string, Stock>;
   unused: Set<string>;
@@ -1343,7 +1344,7 @@ function Stocks({
         stock.key === key ? { ...stock, ...patch } : stock,
       ),
     });
-  const replace = (stock: Stock, dimension: ProductModel.stockDimension) => {
+  const replace = (stock: Stock, dimension: InventoryModel.stockDimension) => {
     const next = newStock({ name: stock.name, dimension });
     onChange({
       ...value,
@@ -1354,7 +1355,7 @@ function Stocks({
         ...row,
         links: row.links.map((link) =>
           link.stock === stock.key
-            ? { stock: next.key, usage: Number.NaN }
+            ? { stock: next.key, quantityPerUnit: Number.NaN }
             : link,
         ),
       })),
@@ -1387,7 +1388,7 @@ function Stocks({
             Name
           </FieldLabel>
           <Input
-            aria-invalid={invalid((pool?.name.trim() ?? "").length, USAGE)}
+            aria-invalid={invalid((pool?.name.trim() ?? "").length, PER_UNIT)}
             autoComplete="off"
             id={`stock.stocks[${poolIndex}].name`}
             maxLength={100}
