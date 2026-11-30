@@ -31,6 +31,7 @@ const stockRow = t.Object({
   id: t.Optional(t.String()),
   owned: t.Boolean(),
   released: t.Optional(t.Boolean()),
+  named: t.Optional(t.Boolean()),
   valueId: t.Optional(t.String()),
   productName: t.Optional(t.Nullable(t.String())),
   name: ProductModel.stockName,
@@ -184,9 +185,20 @@ export const rowLabel = (row: Row, attributes: Attribute[]) =>
     .map(({ value }) => value)
     .join(" · ");
 
+const titled = (...parts: string[]) =>
+  parts
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(" · ")
+    .slice(0, 100) || "Stock";
+
+const named = (stock: Stock, name: string): Stock =>
+  stock.id || stock.named ? stock : { ...stock, name };
+
 function stockFor(
   draft: StockDraft,
   attributes: Attribute[],
+  productName: string,
 ): (row: Row) => Stock | undefined {
   const byKey = new Map(draft.stocks.map((stock) => [stock.key, stock]));
   const users = Map.groupBy(
@@ -194,9 +206,11 @@ function stockFor(
     ({ stock }) => stock,
   );
   if (draft.layout === "SHARED") {
-    const pool =
+    const pool = named(
       draft.stocks.find(({ owned }) => owned) ??
-      newStock({ key: "shared", name: "stock", dimension: draft.dimension });
+        newStock({ key: "shared", dimension: draft.dimension }),
+      titled(productName),
+    );
     return () => pool;
   }
   if (draft.layout === "ATTRIBUTE") {
@@ -205,15 +219,17 @@ function stockFor(
       const value = attribute && pickedValue(attribute, row.attributeValueIds);
       return (
         value &&
-        (draft.stocks.find(
-          ({ owned, valueId }) => owned && valueId === value.id,
-        ) ??
-          newStock({
-            key: `value:${value.id}`,
-            name: value.value,
-            dimension: draft.dimension,
-            valueId: value.id,
-          }))
+        named(
+          draft.stocks.find(
+            ({ owned, valueId }) => owned && valueId === value.id,
+          ) ??
+            newStock({
+              key: `value:${value.id}`,
+              dimension: draft.dimension,
+              valueId: value.id,
+            }),
+          titled(productName, value.value),
+        )
       );
     };
   }
@@ -227,21 +243,20 @@ function stockFor(
       users.get(current.key)?.length === 1
         ? current
         : (byKey.get(key) ?? newStock({ key }));
-    return own.id
-      ? own
-      : { ...own, name: rowLabel(row, attributes) || "default" };
+    return named(own, titled(productName, rowLabel(row, attributes)));
   };
 }
 
 export const settle = (
   draft: StockDraft,
   attributes: Attribute[],
+  productName: string,
 ): StockDraft => {
   if (draft.layout === "CUSTOM") {
     return draft;
   }
   const byKey = new Map(draft.stocks.map((stock) => [stock.key, stock]));
-  const pick = stockFor(draft, attributes);
+  const pick = stockFor(draft, attributes, productName);
   const stocks = new Map(
     draft.stocks.flatMap((stock) =>
       stock.released ? [[stock.key, stock] as const] : [],
@@ -314,6 +329,7 @@ export const switchLayout = (
   product: Product | undefined,
   draft: StockDraft,
   attributes: Attribute[],
+  productName: string,
   layout: Layout,
   attributeId?: string,
 ): StockDraft => {
@@ -346,6 +362,7 @@ export const switchLayout = (
   return settle(
     { ...base, layout, ...(attributeId && { attributeId }) },
     attributes,
+    productName,
   );
 };
 
@@ -353,6 +370,7 @@ export const switchDimension = (
   product: Product | undefined,
   draft: StockDraft,
   attributes: Attribute[],
+  productName: string,
   dimension: ProductModel.stockDimension,
 ): StockDraft => {
   const back = restored(
@@ -373,6 +391,7 @@ export const switchDimension = (
       ),
     },
     attributes,
+    productName,
   );
 };
 

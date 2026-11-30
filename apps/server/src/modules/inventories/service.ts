@@ -191,9 +191,6 @@ export const inventoryService = {
         if (locked instanceof Error) {
           return locked;
         }
-        if (locked.productId && ("name" in body || "lowStockAt" in body)) {
-          return new StockOwnedByProduct();
-        }
         if ("count" in body && body.count < locked.reserved) {
           return new InsufficientStock(
             "Fewer counted than the pending and paid orders still to ship",

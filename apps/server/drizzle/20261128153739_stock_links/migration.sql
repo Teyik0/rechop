@@ -29,8 +29,12 @@ ALTER TABLE "Inventory" ADD COLUMN "name" text;--> statement-breakpoint
 UPDATE "Inventory" AS inventory
 SET "name" = named."name"
 FROM (
-  SELECT "id", 'stock ' || row_number() OVER (PARTITION BY "productId" ORDER BY "id") AS "name"
-  FROM "Inventory"
+  SELECT stock."id", product."name" || CASE
+      WHEN count(*) OVER (PARTITION BY stock."productId") > 1
+      THEN ' ' || row_number() OVER (PARTITION BY stock."productId" ORDER BY stock."id")
+      ELSE '' END AS "name"
+  FROM "Inventory" AS stock
+  JOIN "Product" AS product ON product."id" = stock."productId"
 ) AS named
 WHERE named."id" = inventory."id";--> statement-breakpoint
 ALTER TABLE "Inventory" ALTER COLUMN "name" SET NOT NULL;--> statement-breakpoint

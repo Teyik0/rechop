@@ -239,25 +239,30 @@ describe.concurrent("Inventory routes", () => {
     expect(drift).not.toContain(second.id);
   });
 
-  test("adjusts the stock of a product and refreshes its listing, but leaves the rest to its product", async () => {
+  test("renames, alerts and adjusts the stock of a product and refreshes its listing, but deletes it only from its product", async () => {
     const variant = await createTestVariant(testDb, { stock: 4 });
     const one = api.inventories({ id: variant.inventoryId });
     const { data: before } = await one.get();
     expectDefined(before);
-    const refused = await Promise.all([
-      one.patch({ name: name() }),
-      one.patch({ lowStockAt: 2 }),
-      one.patch({ adjust: 1, lowStockAt: 2 }),
-      one.delete(),
-    ]);
-    for (const { status, error } of refused) {
-      expect(status).toBe(409);
-      expect(error?.value).toMatchObject({ code: "STOCK_OWNED_BY_PRODUCT" });
-    }
-    expect((await one.get()).data).toEqual(before);
+    const renamed = name();
+    const { data: edited } = await one.patch({ name: renamed, lowStockAt: 4 });
+    expectDefined(edited);
+    expect(edited).toEqual({
+      ...before,
+      name: renamed,
+      lowStockAt: 4,
+      state: "low",
+    });
+    expect(await read(variant.productId)).toMatchObject({ stockState: "low" });
+    const refused = await one.delete();
+    expect(refused.status).toBe(409);
+    expect(refused.error?.value).toMatchObject({
+      code: "STOCK_OWNED_BY_PRODUCT",
+    });
+    expect((await one.get()).data).toEqual(edited);
 
     const { data: emptied } = await one.patch({ adjust: -4 });
-    expect(emptied).toEqual({ ...before, quantity: 0, state: "out" });
+    expect(emptied).toEqual({ ...edited, quantity: 0, state: "out" });
     expect(await read(variant.productId)).toMatchObject({
       stockState: "out",
       totalStock: 0,

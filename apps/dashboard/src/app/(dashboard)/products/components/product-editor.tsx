@@ -130,7 +130,7 @@ const fieldsOf = (product?: ProductModel.productResult) => ({
   images: draftsOf(product?.images ?? []),
   stock: product
     ? stockDraftOf(product)
-    : settle({ ...stockDraftOf(), variants: [newRow()] }, []),
+    : settle({ ...stockDraftOf(), variants: [newRow()] }, [], ""),
   collectionIds: product?.collectionIds ?? [],
 });
 
@@ -472,7 +472,23 @@ export function ProductEditor({
           </CardHeader>
           <CardContent>
             <FieldGroup>
-              <form.AppField name="name">
+              <form.AppField
+                listeners={{
+                  onChange: ({ value: name }) =>
+                    form.setFieldValue("stock", (stock) =>
+                      settle(
+                        stock,
+                        (
+                          categories.find(
+                            ({ id }) => id === form.getFieldValue("categoryId"),
+                          ) ?? saved?.category
+                        )?.attributes ?? [],
+                        name,
+                      ),
+                    ),
+                }}
+                name="name"
+              >
                 {(field) => (
                   <field.TextField
                     autoComplete="off"
@@ -519,10 +535,14 @@ export function ProductEditor({
 
         <form.Subscribe
           selector={(state) =>
-            [state.values.categoryId, state.submissionAttempts] as const
+            [
+              state.values.categoryId,
+              state.values.name,
+              state.submissionAttempts,
+            ] as const
           }
         >
-          {([categoryId, attempts]) => (
+          {([categoryId, productName, attempts]) => (
             <form.Field name="stock">
               {(field) => (
                 <VariantsCard
@@ -532,6 +552,7 @@ export function ProductEditor({
                   }
                   onChange={field.handleChange}
                   product={saved}
+                  productName={productName}
                   resetKey={`${saved?.version}:${discards}`}
                   showErrors={attempts > 0}
                   value={field.state.value}
@@ -572,8 +593,14 @@ export function ProductEditor({
                 );
                 return picked.layout === "ATTRIBUTE" &&
                   !attributes.some(({ id }) => id === picked.attributeId)
-                  ? switchLayout(saved, picked, attributes, "VARIANT")
-                  : settle(picked, attributes);
+                  ? switchLayout(
+                      saved,
+                      picked,
+                      attributes,
+                      form.getFieldValue("name"),
+                      "VARIANT",
+                    )
+                  : settle(picked, attributes, form.getFieldValue("name"));
               });
             },
           }}
@@ -667,6 +694,7 @@ function VariantsCard({
   category,
   onChange,
   product,
+  productName,
   resetKey,
   showErrors,
   value,
@@ -684,6 +712,7 @@ function VariantsCard({
             category={category}
             onChange={onChange}
             product={product}
+            productName={productName}
             value={value}
           />
         </CardAction>
@@ -695,6 +724,7 @@ function VariantsCard({
             key={`${resetKey}:${category.id}`}
             onChange={onChange}
             product={product}
+            productName={productName}
             showErrors={showErrors}
             value={value}
           />

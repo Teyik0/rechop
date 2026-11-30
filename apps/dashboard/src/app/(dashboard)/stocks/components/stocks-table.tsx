@@ -13,6 +13,11 @@ import {
   DialogTrigger,
 } from "@spice-world/ui/components/dialog";
 import {
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  MENU_ITEM,
+} from "@spice-world/ui/components/dropdown-menu";
+import {
   Empty,
   EmptyDescription,
   EmptyHeader,
@@ -30,7 +35,6 @@ import {
   submitOnce,
   useAppForm,
 } from "@spice-world/ui/components/form";
-import { Input } from "@spice-world/ui/components/input";
 import {
   Popover,
   PopoverContent,
@@ -64,22 +68,23 @@ import {
   PencilIcon,
   PlusIcon,
   RulerIcon,
-  SearchIcon,
   SlidersHorizontalIcon,
   SquareDashedIcon,
   WeightIcon,
 } from "lucide-react";
 import type { ReactElement } from "react";
-import {
-  useEffect,
-  useOptimistic,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
+import type { QueryState } from "../../../../components/filters";
+import {
+  ColumnHeader,
+  FilterGroup,
+  MenuCount,
+  SearchInput,
+  useQueryState,
+} from "../../../../components/filters";
 import { Stats } from "../../../../components/stats";
 import { api } from "../../../../lib/api";
 import { formatCount, formatStock, label } from "../../../../lib/format";
@@ -157,28 +162,6 @@ const MOVES = {
 } as const;
 type Move = keyof typeof MOVES;
 
-function useStocksQuery(query: StocksQuery) {
-  const navigate = useNavigate();
-  const [, startTransition] = useTransition();
-  const [optimistic, setOptimistic] = useOptimistic(
-    query,
-    (state, patch: Partial<StocksQuery>) => ({ ...state, ...patch }),
-  );
-  const latest = useRef(optimistic);
-  useEffect(() => {
-    latest.current = optimistic;
-  });
-  const update = (patch: Partial<StocksQuery>) => {
-    const search = { ...latest.current, ...patch };
-    latest.current = search;
-    startTransition(async () => {
-      setOptimistic(patch);
-      await navigate({ to: "/stocks", search, replace: true });
-    });
-  };
-  return [optimistic, update] as const;
-}
-
 function StockDialog({
   stock,
   trigger,
@@ -245,8 +228,9 @@ function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
           {stock ? stock.name : "New Shared Stock"}
         </DialogTitle>
         <DialogDescription>
-          A stock no product owns, like sachets or jars: link it to the variants
-          that use it from their product, under Custom stock.
+          {stock?.productName
+            ? `A stock of ${stock.productName}: its variants and amounts per sale are set from the product.`
+            : "A stock no product owns, like sachets or jars: link it to the variants that use it from their product, under Custom stock."}
         </DialogDescription>
       </DialogHeader>
       <FieldGroup>
@@ -304,7 +288,7 @@ function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
         </form.Subscribe>
       </FieldGroup>
       <DialogFooter>
-        {stock ? (
+        {stock && !stock.productId ? (
           <ConfirmDelete
             className="sm:mr-auto"
             description="It is refused while a variant draws from it or a pending order reserves it. This cannot be undone."
@@ -589,75 +573,90 @@ function Overview({ facets }: { facets: InventoryModel.facets }) {
   );
 }
 
-function Toolbar({
-  facets,
-  query,
-  update,
-}: {
-  facets: InventoryModel.facets;
-  query: StocksQuery;
-  update: (patch: Partial<StocksQuery>) => void;
-}) {
-  const [name, setName] = useState(query.name ?? "");
-  const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const search = useRef<HTMLInputElement>(null);
-  const owners = [
+const ownersOf = (facets: InventoryModel.facets) =>
+  [
     ["all", "All", facets.owner.shared + facets.owner.product],
     ["shared", "Shared", facets.owner.shared],
     ["product", "Products", facets.owner.product],
   ] as const;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (e.key === "/" && !target.closest("input, textarea, select")) {
-        e.preventDefault();
-        search.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      clearTimeout(debounce.current);
-    };
-  }, []);
+const stateOf = (value: string) =>
+  value === "out" || value === "low" ? value : undefined;
 
+const ownerOf = (value: string) =>
+  value === "shared" || value === "product" ? value : undefined;
+
+interface StocksState {
+  facets: InventoryModel.facets;
+  state: QueryState<StocksQuery>;
+}
+
+function LevelFilter({ facets, state: [current, update] }: StocksState) {
+  return (
+    <FilterGroup>
+      <DropdownMenuRadioGroup
+        onValueChange={(value: string) => update({ state: stateOf(value) })}
+        value={current.state ?? "all"}
+      >
+        {STATES.map(([value, text]) => (
+          <DropdownMenuRadioItem
+            className={MENU_ITEM}
+            key={value}
+            value={value}
+          >
+            {text}
+            <MenuCount value={facets.state[value]} />
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </FilterGroup>
+  );
+}
+
+function OwnerFilter({ facets, state: [current, update] }: StocksState) {
+  return (
+    <FilterGroup>
+      <DropdownMenuRadioGroup
+        onValueChange={(value: string) => update({ owner: ownerOf(value) })}
+        value={current.owner ?? "all"}
+      >
+        {ownersOf(facets).map(([value, text, count]) => (
+          <DropdownMenuRadioItem
+            className={MENU_ITEM}
+            key={value}
+            value={value}
+          >
+            {text}
+            <MenuCount value={count} />
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </FilterGroup>
+  );
+}
+
+function Toolbar({ facets, state: [current, update] }: StocksState) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="relative w-full sm:w-64">
-        <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-        <Input
-          aria-keyshortcuts="/"
-          aria-label="Search stocks"
-          className="bg-card pr-8 pl-8"
-          name="search"
-          onChange={(e) => {
-            setName(e.target.value);
-            clearTimeout(debounce.current);
-            const next = e.target.value.trim() || undefined;
-            debounce.current = setTimeout(() => update({ name: next }), 300);
-          }}
-          placeholder="Search stocks…"
-          ref={search}
-          type="search"
-          value={name}
-        />
-        <kbd className="text-muted-foreground bg-card pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border px-1.5 font-mono text-[11px]">
-          /
-        </kbd>
-      </div>
+      <SearchInput
+        aria-label="Search stocks"
+        className="sm:w-64"
+        maxLength={100}
+        name="search"
+        onSearch={(name) => update({ name })}
+        placeholder="Search stocks…"
+        value={current.name}
+      />
       <ToggleGroup
         aria-label="Level"
         className="bg-muted p-0.5"
         onValueChange={([value]) => {
           if (value) {
-            update({
-              state: value === "out" || value === "low" ? value : undefined,
-            });
+            update({ state: stateOf(value) });
           }
         }}
         spacing={0.5}
-        value={[query.state ?? "all"]}
+        value={[current.state ?? "all"]}
       >
         {STATES.map(([value, text, tone]) => (
           <ToggleGroupItem
@@ -677,16 +676,13 @@ function Toolbar({
         className="bg-muted p-0.5"
         onValueChange={([value]) => {
           if (value) {
-            update({
-              owner:
-                value === "shared" || value === "product" ? value : undefined,
-            });
+            update({ owner: ownerOf(value) });
           }
         }}
         spacing={0.5}
-        value={[query.owner ?? "all"]}
+        value={[current.owner ?? "all"]}
       >
-        {owners.map(([value, text, count]) => (
+        {ownersOf(facets).map(([value, text, count]) => (
           <ToggleGroupItem
             className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
             key={value}
@@ -741,11 +737,15 @@ export function StocksTable({
     observer.observe(node);
     return () => observer.disconnect();
   }, [error, fetchNext, hasNext, isFetching]);
-  const [current, update] = useStocksQuery(query);
+  const navigate = useNavigate();
+  const state = useQueryState(query, (search) =>
+    navigate({ to: "/stocks", search, replace: true }),
+  );
+  const [current] = state;
   return (
     <>
       <Overview facets={facets} />
-      <Toolbar facets={facets} query={current} update={update} />
+      <Toolbar facets={facets} state={state} />
       {stocks.length ? (
         <div className="grid gap-3">
           <div className="bg-card ring-foreground/10 overflow-hidden rounded-xl ring-1">
@@ -754,9 +754,21 @@ export function StocksTable({
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-4">Stock</TableHead>
                   <TableHead className="hidden md:table-cell">
-                    Belongs To
+                    <ColumnHeader
+                      filtered={Boolean(current.owner)}
+                      title="Belongs To"
+                    >
+                      <OwnerFilter facets={facets} state={state} />
+                    </ColumnHeader>
                   </TableHead>
-                  <TableHead className="hidden sm:table-cell">Level</TableHead>
+                  <TableHead className="hidden sm:table-cell">
+                    <ColumnHeader
+                      filtered={Boolean(current.state)}
+                      title="Level"
+                    >
+                      <LevelFilter facets={facets} state={state} />
+                    </ColumnHeader>
+                  </TableHead>
                   <TableHead className="pr-4 text-right">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -811,22 +823,20 @@ export function StocksTable({
                       <TableCell className="pr-4">
                         <div className="flex justify-end gap-1">
                           <Restock stock={stock} />
-                          {stock.productId ? null : (
-                            <StockDialog
-                              stock={stock}
-                              trigger={
-                                <Button
-                                  aria-label={`Edit ${stock.name}`}
-                                  size="icon-sm"
-                                  title="Edit"
-                                  type="button"
-                                  variant="ghost"
-                                >
-                                  <PencilIcon />
-                                </Button>
-                              }
-                            />
-                          )}
+                          <StockDialog
+                            stock={stock}
+                            trigger={
+                              <Button
+                                aria-label={`Edit ${stock.name}`}
+                                size="icon-sm"
+                                title="Edit"
+                                type="button"
+                                variant="ghost"
+                              >
+                                <PencilIcon />
+                              </Button>
+                            }
+                          />
                         </div>
                       </TableCell>
                     </TableRow>

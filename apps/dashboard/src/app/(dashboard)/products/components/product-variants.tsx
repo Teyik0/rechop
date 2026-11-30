@@ -796,11 +796,13 @@ export function StockLayoutMenu({
   category,
   onChange,
   product,
+  productName,
   value,
 }: {
   category?: Product["category"];
   onChange: (value: StockDraft) => void;
   product?: Product;
+  productName: string;
   value: StockDraft;
 }) {
   const attributes = category?.attributes ?? [];
@@ -827,7 +829,14 @@ export function StockLayoutMenu({
           layout === "CUSTOM"
         ) {
           onChange(
-            switchLayout(product, value, attributes, layout, attributeId),
+            switchLayout(
+              product,
+              value,
+              attributes,
+              productName,
+              layout,
+              attributeId,
+            ),
           );
         }
       }}
@@ -871,6 +880,14 @@ function DimensionMenu({
   );
 }
 
+const PICK_PAGE = 50;
+
+interface StockPage {
+  more: boolean;
+  skip: number;
+  stocks: ProductModel.inventoryResult[];
+}
+
 function ExistingStocks({
   onPick,
   ownerId,
@@ -880,40 +897,80 @@ function ExistingStocks({
   ownerId?: string;
   taken: Set<string>;
 }) {
-  const [stocks, setStocks] = useState<ProductModel.inventoryResult[]>([]);
+  const [list, setList] = useState<StockPage>({
+    stocks: [],
+    skip: 0,
+    more: false,
+  });
   const [name, setName] = useState("");
-  const latest = useRef("");
-  const search = async (query: string) => {
-    latest.current = query;
+  const request = useRef(0);
+  const loading = useRef(false);
+  const free = async (
+    query: string,
+    skip: number,
+  ): Promise<StockPage | undefined> => {
     const { data, error } = await api.inventories.get({
-      query: { take: 100, ...(query && { name: query }) },
+      query: { skip, take: PICK_PAGE, ...(query && { name: query }) },
     });
-    if (latest.current !== query) {
-      return;
-    }
     if (error) {
       toast.error(error.value.detail ?? error.value.title);
       return;
     }
-    setStocks(
-      data.filter(
+    const page = {
+      stocks: data.filter(
         ({ id, productId }) => !taken.has(id) && productId !== ownerId,
       ),
-    );
+      skip: skip + data.length,
+      more: data.length === PICK_PAGE,
+    };
+    if (!page.more || page.stocks.length >= PICK_PAGE / 2) {
+      return page;
+    }
+    const rest = await free(query, page.skip);
+    return rest && { ...rest, stocks: [...page.stocks, ...rest.stocks] };
+  };
+  const load = async (query: string, from?: StockPage) => {
+    if (!from) {
+      request.current += 1;
+    }
+    const id = request.current;
+    loading.current = true;
+    const page = await free(query, from?.skip ?? 0);
+    if (id !== request.current) {
+      return;
+    }
+    loading.current = false;
+    if (page) {
+      setList(
+        from
+          ? {
+              ...page,
+              stocks: [
+                ...new Map(
+                  [...from.stocks, ...page.stocks].map((stock) => [
+                    stock.id,
+                    stock,
+                  ]),
+                ).values(),
+              ],
+            }
+          : page,
+      );
+    }
   };
   return (
     <Combobox
       filter={null}
       inputValue={name}
-      items={stocks}
+      items={list.stocks}
       itemToStringLabel={(stock: ProductModel.inventoryResult) => stock.name}
       onInputValueChange={(next) => {
         setName(next);
-        search(next);
+        load(next);
       }}
       onOpenChange={(open) => {
         if (open) {
-          search(name);
+          load(name);
         }
       }}
       onValueChange={(picked: ProductModel.inventoryResult | null) => {
@@ -936,7 +993,18 @@ function ExistingStocks({
             ? "No other stock matches this name."
             : "No other stock yet: create shared ones under Stocks."}
         </ComboboxEmpty>
-        <ComboboxList>
+        <ComboboxList
+          onScroll={(e) => {
+            const { clientHeight, scrollHeight, scrollTop } = e.currentTarget;
+            if (
+              list.more &&
+              !loading.current &&
+              scrollHeight - scrollTop - clientHeight < 80
+            ) {
+              load(name, list);
+            }
+          }}
+        >
           {(stock: ProductModel.inventoryResult) => (
             <ComboboxItem key={stock.id} value={stock}>
               <span className="grid min-w-0">
@@ -1157,10 +1225,10 @@ function StockRow({
     <div className="grid gap-1">
       <div className={STOCK_COLS}>
         <StockName
-          editable={editable}
+          editable={stock.owned}
           invalid={invalid(stock.name.trim().length, USAGE)}
           name={name}
-          onChange={(text) => onChange({ name: text })}
+          onChange={(text) => onChange({ name: text, named: true })}
           path={path}
           stock={stock}
         />
@@ -1254,12 +1322,14 @@ function Stocks({
   invalid,
   onChange,
   product,
+  productName,
   value,
 }: {
   attributes: Attribute[];
   invalid: Invalid;
   onChange: (value: StockDraft) => void;
   product?: Product;
+  productName: string;
   value: StockDraft;
 }) {
   const custom = value.layout === "CUSTOM";
@@ -1308,13 +1378,36 @@ function Stocks({
   const pool = value.stocks[poolIndex];
   if (value.layout === "SHARED") {
     return (
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field>
+          <FieldLabel htmlFor={`stock.stocks[${poolIndex}].name`}>
+            Name
+          </FieldLabel>
+          <Input
+            aria-invalid={invalid((pool?.name.trim() ?? "").length, USAGE)}
+            autoComplete="off"
+            id={`stock.stocks[${poolIndex}].name`}
+            maxLength={100}
+            onChange={(e) =>
+              setStock(pool?.key ?? "", { name: e.target.value, named: true })
+            }
+            value={pool?.name ?? ""}
+          />
+        </Field>
         <Field>
           <FieldLabel htmlFor="stock.dimension">Counted By</FieldLabel>
           <DimensionMenu
             id="stock.dimension"
             onChange={(dimension) =>
-              onChange(switchDimension(product, value, attributes, dimension))
+              onChange(
+                switchDimension(
+                  product,
+                  value,
+                  attributes,
+                  productName,
+                  dimension,
+                ),
+              )
             }
             value={value.dimension}
           />
@@ -1345,7 +1438,15 @@ function Stocks({
           <DimensionMenu
             id="stock.dimension"
             onChange={(dimension) =>
-              onChange(switchDimension(product, value, attributes, dimension))
+              onChange(
+                switchDimension(
+                  product,
+                  value,
+                  attributes,
+                  productName,
+                  dimension,
+                ),
+              )
             }
             value={value.dimension}
           />
@@ -1414,17 +1515,20 @@ export function ProductVariants({
   category,
   onChange: onDraft,
   product,
+  productName,
   showErrors,
   value,
 }: {
   category: Product["category"];
   onChange: (value: StockDraft) => void;
   product?: Product;
+  productName: string;
   showErrors: boolean;
   value: StockDraft;
 }) {
   const { attributes } = category;
-  const onChange = (next: StockDraft) => onDraft(settle(next, attributes));
+  const onChange = (next: StockDraft) =>
+    onDraft(settle(next, attributes, productName));
   const replaced = replacedText(product, value);
   const byId = new Map(
     product?.variants.map((variant) => [variant.id, variant]),
@@ -1479,6 +1583,7 @@ export function ProductVariants({
           invalid={invalid}
           onChange={onChange}
           product={product}
+          productName={productName}
           value={value}
         />
       )}
