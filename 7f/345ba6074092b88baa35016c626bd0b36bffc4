@@ -1,0 +1,192 @@
+apps/server/drizzle/20261130220653_name_trigram_search/snapshot.json
+  s_b9f77b0941a718::t_3c7e9e235ef3d0 1-60
+apps/server/tests/orders/routes.test.ts
+  s_4251b70cde167d::t_85fa8d41fdf8d2 143-144,147-149,152-155,187,434,503,585
+  s_4251b70cde167d::t_15f216ebd0e417 16,156,163-186,188-202,626
+  s_4251b70cde167d::t_4c03d388a41786 627,629
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_4251b70cde167d::t_c34b1479b64df8 185-186,193-197,200-203,234-246,261,310-311,330-338,340,410,444,481
+  s_4251b70cde167d::t_be6fbaebb72a7e 489-493
+  s_4251b70cde167d::t_097766171b546c 114,125,129-133,141-144,147,150,213,217,225,301-305,387-395,424-429
+  s_4251b70cde167d::t_6f4ab7bed73235 308,432-433
+  s_4251b70cde167d::t_46c717ecceb2e0 204
+apps/server/tests/utils/helper.ts
+  s_7ad2c9fc37ac0d::t_11800d2974d02c 12,34
+apps/server/src/modules/inventories/index.ts
+  s_d3fabf79d654f4::t_968d6a966bf945 61-70
+apps/server/drizzle/20261130221545_listing_stock_ratio/migration.sql
+  s_58ac08bb226380::t_12d5fed4d436df 1-2
+apps/server/tests/inventories.test.ts
+  s_d3fabf79d654f4::t_619807284daa90 289
+  s_d3fabf79d654f4::t_26c4e45492fc2c 293-306
+  s_d3fabf79d654f4::t_62f2c9850db8c6 17
+  s_d3fabf79d654f4::t_5ebb421ab07f27 274,282
+  s_d3fabf79d654f4::t_414bfff4500c2e 56-64,70-74,110,113,133,160,186,255-273,275-281,283-288,290-292,412,644-646,648-649
+  s_4251b70cde167d::t_e33de5a04d3ee5 647
+  s_4251b70cde167d::t_d24c66688fca99 398-399,407-408,413-451,453-454,457-463,465-497
+  s_4251b70cde167d::t_e8e7f8bb5bdd53 464
+  s_4251b70cde167d::t_3ef3fc5e640748 402,411,499,518-525,527
+  s_4251b70cde167d::t_e5d79a19a782af 498
+apps/dashboard/src/app/(dashboard)/stocks/page.tsx
+  s_d3fabf79d654f4::t_c7abdf35c9505c 5-11,14,21-24,38
+apps/server/drizzle/20261130215035_listing_stock_level/migration.sql
+  s_b9f77b0941a718::t_f0d75b66f9b1e2 2-11
+  s_b9f77b0941a718::t_9cdcf2beacc5e9 1
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_b9f77b0941a718::t_13f26daba952b3 371-420,434
+  s_b9f77b0941a718::t_080d376ecc8358 369
+  s_4251b70cde167d::t_c34b1479b64df8 251,262,275
+  s_b9f77b0941a718::t_6292ef35fd8ac3 320-322,325-326,328,334-351,357,360-361,363,370,421-433,435
+  s_4251b70cde167d::t_0a1c6f7bfdaa3a 436
+apps/server/src/modules/products/service.ts
+  s_4251b70cde167d::t_c98e7ab6e559d6 675,677-678,687,727-749,751-764,768-769,1428,1565-1568
+  s_4251b70cde167d::t_c91127db3b8026 248-262,265
+  s_4251b70cde167d::t_d831b655f26ed4 750,1562-1564
+  s_b9f77b0941a718::t_2c351d8869ae98 1044-1045,1063-1068,1070,1109-1110,1112-1113
+  s_58ac08bb226380::t_027304f1eb66a5 93,103,187,210,409,1111,1124
+  s_58ac08bb226380::t_a0d605aa5b54b6 1069,1078
+  s_4251b70cde167d::t_627f5a94840992 765-767
+  s_58ac08bb226380::t_7e26a731cbc1a3 1558-1561,1569-1579,1582-1585,1588-1611,1614-1636,1659
+apps/server/tests/utils/drift.ts
+  s_b9f77b0941a718::t_2c351d8869ae98 80
+  s_58ac08bb226380::t_d58513bb4e4dfc 79,103
+  s_7ad2c9fc37ac0d::t_29e18c3fd0a349 2-15,19-78,82-102,104-115,120-121,126-135,137-166
+  s_7ad2c9fc37ac0d::t_a7975330922de0 16,18
+  s_d3fabf79d654f4::t_62f2c9850db8c6 17
+  s_58ac08bb226380::t_a0d605aa5b54b6 81
+  s_7ad2c9fc37ac0d::t_8041e30ca06179 1
+  s_4251b70cde167d::t_e80ed958599581 116-119,122-123,125,136
+  s_58ac08bb226380::t_f91216291a6040 124
+apps/server/drizzle/20261130220038_stock_selling/migration.sql
+  s_4251b70cde167d::t_a2901077ae2eb0 2-10
+  s_4251b70cde167d::t_05759d30cdf6d5 1
+apps/server/load/seed.data.ts
+  s_b9f77b0941a718::t_ad5e82548e80ca 18,21,44,53,1019,1023
+  s_7ad2c9fc37ac0d::t_f5e84f634ea99f 59,483,513-517,1034-1041
+  s_d3fabf79d654f4::t_62f2c9850db8c6 2,51,547-549,1043-1046
+  s_7ad2c9fc37ac0d::t_4d4636abdc39d8 57
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-products.tsx
+  s_d3fabf79d654f4::t_5ebb421ab07f27 133-134
+  s_d3fabf79d654f4::t_c7abdf35c9505c 25,95,101-115
+  s_d3fabf79d654f4::t_0980121dbaa5b3 62-64
+  s_d3fabf79d654f4::t_56055a06bc6042 179
+  s_d3fabf79d654f4::t_e851e7a56f62a0 100
+  s_d3fabf79d654f4::t_e3d3fc22646b86 1-24,26-61,65-94,96-99,116-132,135-178,180-189
+apps/server/tests/products/stock.test.ts
+  s_d3fabf79d654f4::t_62f2c9850db8c6 26
+apps/server/drizzle/schema.ts
+  s_b9f77b0941a718::t_1f8fe7c49f5ad0 435
+  s_b9f77b0941a718::t_13f26daba952b3 8
+  s_58ac08bb226380::t_027304f1eb66a5 460,478-479
+  s_4251b70cde167d::t_6a368fd0fac6d3 511,539-540
+  s_b9f77b0941a718::t_19eb2f171a5632 480-481,541-544
+apps/server/drizzle/20261130221545_listing_stock_ratio/snapshot.json
+  s_58ac08bb226380::t_12d5fed4d436df 1-69
+apps/server/drizzle/20261130220653_name_trigram_search/migration.sql
+  s_b9f77b0941a718::t_2399d070d240e2 1-2
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_4251b70cde167d::t_f167bc8bdb2146 603
+  s_d3fabf79d654f4::t_c7abdf35c9505c 2,95-104,109,171,325,549-550,553-573,575-581,585,591,775,833,882
+  s_4251b70cde167d::t_be6fbaebb72a7e 513-514,516-517,519
+  s_d3fabf79d654f4::t_26c4e45492fc2c 552,574,582-584,586-590
+  s_4251b70cde167d::t_c34b1479b64df8 515
+  s_4251b70cde167d::t_5d689c4f3d6ce0 551,592-594,614-616,640-649,765-774,776-788,926
+apps/dashboard/src/app/(dashboard)/products/components/product-variants.tsx
+  s_d3fabf79d654f4::t_b6d218d9ff74c8 385,392
+  s_d3fabf79d654f4::t_b296056072e7b7 442,1647
+  s_d3fabf79d654f4::t_f027d65554ec11 466
+  s_d3fabf79d654f4::t_a8e10084ab7419 11,335-336,342-344,346-350,352-372,374,376-380,383-384,386-391,394,397,400-409,456-458,460-461,467-469
+  s_4251b70cde167d::t_223765bd8bf4f5 337-341,345,351,373,375,381-382,393,416,425,527,537,563,580,596,650,1718
+  s_d3fabf79d654f4::t_efc799d6ae3ec7 395-396,398-399
+apps/server/drizzle/20261130215035_listing_stock_level/snapshot.json
+  s_b9f77b0941a718::t_9cdcf2beacc5e9 1-99
+apps/server/src/modules/orders/service.ts
+  s_b9f77b0941a718::t_73b8e04b47308a 10,317-328,331-332
+  s_4251b70cde167d::t_b3c4af6fa83cc0 725-733
+  s_4251b70cde167d::t_f6022dae1b8f11 737
+  s_4251b70cde167d::t_5eb17b5360ed95 335,383,718
+  s_4251b70cde167d::t_eb408971964af7 723-724,734-735
+apps/server/tests/orders/checkout.test.ts
+  s_d3fabf79d654f4::t_62f2c9850db8c6 24
+  s_4251b70cde167d::t_7d418a5d0879ef 1179-1180,1183-1185
+  s_4251b70cde167d::t_ef802037464593 1254-1261,1278-1297
+apps/server/src/modules/inventories/model.ts
+  s_4251b70cde167d::t_5945b9936f3c67 76,84-90,103-110,124
+  s_d3fabf79d654f4::t_0bf690a9b1d32a 125-128,134-143,145-151
+  s_d3fabf79d654f4::t_5ebb421ab07f27 144
+  s_d3fabf79d654f4::t_00ef67a8f885c8 152
+apps/server/src/modules/orders/model.ts
+  s_4251b70cde167d::t_5eb17b5360ed95 92,101
+  s_4251b70cde167d::t_f6022dae1b8f11 80-82
+apps/server/src/modules/inventories/service.ts
+  s_4251b70cde167d::t_50ee353388172a 67-73
+  s_4251b70cde167d::t_6a08bf20fce652 11,26-27,177-192,213-216
+  s_d3fabf79d654f4::t_95232c82150527 8-9,17-18,30,81-86,88,104,108,237-243,245-262
+  s_d3fabf79d654f4::t_968d6a966bf945 87
+  s_4251b70cde167d::t_1c5e363f6672ff 205,207
+  s_d3fabf79d654f4::t_5ebb421ab07f27 244
+  s_4251b70cde167d::t_dee569ad00d50c 176
+  s_d3fabf79d654f4::t_62f2c9850db8c6 129,132
+  s_4251b70cde167d::t_5945b9936f3c67 78-79,103,155,158-160,166-171,174-175,196-204,225-226
+  s_4251b70cde167d::t_4dffe06f85709f 80,263-264
+apps/server/drizzle/20261130220038_stock_selling/snapshot.json
+  s_4251b70cde167d::t_05759d30cdf6d5 1-115
+apps/server/load/README.md
+  s_7ad2c9fc37ac0d::t_d5b53e92e8f1ad 24,33
+  s_b9f77b0941a718::t_ec780296a3b5dc 35-36
+  s_7ad2c9fc37ac0d::t_3bbfb6b61b4bb2 23,34
+apps/server/src/modules/products/index.ts
+  s_d3fabf79d654f4::t_c29fd0c62398f6 109-110,208-209,228-229
+  s_4251b70cde167d::t_7b97beded635e5 126-128
+apps/server/src/modules/users/service.ts
+  s_b9f77b0941a718::t_73b8e04b47308a 108-120,123-125
+  s_b9f77b0941a718::t_2c351d8869ae98 68-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7f345ba6074092b88baa35016c626bd0b36bffc4",
+  "prompts": {},
+  "sessions": {
+    "s_4251b70cde167d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb682af7-b723-49bd-a495-3a3fe0a93417",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_58ac08bb226380": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "80ff5d9d-70e5-4a92-a8f8-d9b19c2c0d0d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_7ad2c9fc37ac0d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d1af0310-fa40-4d65-afe8-4ca918ab7e1d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_b9f77b0941a718": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "30a4163b-7f3b-4034-8a9e-f9c577ed2c7c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_d3fabf79d654f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "079ca961-1533-4858-86a9-c9d497116e1b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
