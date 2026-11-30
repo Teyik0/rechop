@@ -905,7 +905,10 @@ function ExistingStocks({
   const [name, setName] = useState("");
   const request = useRef(0);
   const loading = useRef(false);
-  const free = async (
+  const [searching, setSearching] = useState(false);
+  const free = ({ id, productId }: ProductModel.inventoryResult) =>
+    !taken.has(id) && productId !== ownerId;
+  const fetchPage = async (
     query: string,
     skip: number,
   ): Promise<StockPage | undefined> => {
@@ -917,29 +920,29 @@ function ExistingStocks({
       return;
     }
     const page = {
-      stocks: data.filter(
-        ({ id, productId }) => !taken.has(id) && productId !== ownerId,
-      ),
+      stocks: data.filter(free),
       skip: skip + data.length,
       more: data.length === PICK_PAGE,
     };
     if (!page.more || page.stocks.length >= PICK_PAGE / 2) {
       return page;
     }
-    const rest = await free(query, page.skip);
+    const rest = await fetchPage(query, page.skip);
     return rest && { ...rest, stocks: [...page.stocks, ...rest.stocks] };
   };
   const load = async (query: string, from?: StockPage) => {
     if (!from) {
       request.current += 1;
+      setSearching(true);
     }
     const id = request.current;
     loading.current = true;
-    const page = await free(query, from?.skip ?? 0);
+    const page = await fetchPage(query, from?.skip ?? 0);
     if (id !== request.current) {
       return;
     }
     loading.current = false;
+    setSearching(false);
     if (page) {
       setList(
         from
@@ -958,11 +961,15 @@ function ExistingStocks({
       );
     }
   };
+  const emptyText =
+    (searching && "Searching stocks…") ||
+    (name && "No other stock matches this name.") ||
+    "No other stock yet: create shared ones under Stocks.";
   return (
     <Combobox
       filter={null}
       inputValue={name}
-      items={list.stocks}
+      items={list.stocks.filter(free)}
       itemToStringLabel={(stock: ProductModel.inventoryResult) => stock.name}
       onInputValueChange={(next) => {
         setName(next);
@@ -988,11 +995,7 @@ function ExistingStocks({
         placeholder="Link existing stock…"
       />
       <ComboboxContent>
-        <ComboboxEmpty>
-          {name
-            ? "No other stock matches this name."
-            : "No other stock yet: create shared ones under Stocks."}
-        </ComboboxEmpty>
+        <ComboboxEmpty>{emptyText}</ComboboxEmpty>
         <ComboboxList
           onScroll={(e) => {
             const { clientHeight, scrollHeight, scrollTop } = e.currentTarget;
