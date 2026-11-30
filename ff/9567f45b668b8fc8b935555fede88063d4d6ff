@@ -1,0 +1,88 @@
+apps/server/src/modules/orders/model.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 24-32,81-88,96-100,106,113,120-150
+  s_1cb60a6ac4a9a9::t_cf17a6a9d8b3b3 151
+apps/server/src/modules/users/model.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 11-23,31-35,46-59
+.github/workflows/preview.yaml
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 78-81
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 2-12,36,39-49,55,62,73-102,117-125,139,151,164,174-193,196-197,200,203-213,215,217-304,308-309,311,313-336,338-398,400-422,427-437,461,479-488,491-511
+apps/dashboard/src/components/stats.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 15,20,32,39-61
+  s_1cb60a6ac4a9a9::t_41ff86e30d06f0 62
+apps/server/tests/products/get.test.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 7,9-13,18,443-460,469-495,506-513,593-609
+  s_1cb60a6ac4a9a9::t_0f306e4a78e677 461-468
+  s_1cb60a6ac4a9a9::t_4cd6490a860ef6 496-505
+  s_1cb60a6ac4a9a9::t_934c65c5c38954 610-611
+.github/scripts/prune-server-images.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 1-89
+apps/dashboard/src/app/(dashboard)/products/components/products-query.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 7-9,26-27
+apps/server/src/modules/products/index.ts
+  s_1cb60a6ac4a9a9::t_97d1721044c35d 25,67-70
+apps/dashboard/src/app/(dashboard)/products/components/products-table.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 26-28,30-36,48,104-105,109,113,117,133-139,150,155,170-173,198,235-240,246,278-282,383
+apps/dashboard/src/app/(dashboard)/users/components/users-table.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 18-19,29-30,34-55,61-68,85,101-127,129-133,136-143,210
+apps/server/tests/orders/routes.test.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 5,436-574
+  s_1cb60a6ac4a9a9::t_63f717983bf095 575
+apps/dashboard/src/app/(dashboard)/products/page.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 1-3,6,8,15,21-23,26,33-35,42,45,49,51-56,62-91
+apps/dashboard/src/lib/format.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 1,9-15,57-63,66-78
+apps/dashboard/src/components/filters.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 1-382
+apps/server/src/modules/products/service.ts
+  s_1cb60a6ac4a9a9::t_0f6f486761a304 988,1076-1077,1097,1121
+  s_1cb60a6ac4a9a9::t_4cd6490a860ef6 1016
+  s_1cb60a6ac4a9a9::t_1153ac1a8feb1b 85,976-979,982
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 1015,1017-1019,1112-1120,1122,1138
+  s_1cb60a6ac4a9a9::t_fab19d35425907 984-987,991
+apps/server/tests/orders/revenue.test.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 1-126
+apps/dashboard/src/app/(dashboard)/products/components/products-toolbar.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 18,20-27,39,100-107,112-119,159-164,175-222,224-226
+apps/dashboard/src/app/(dashboard)/orders/components/order-status.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 28-31
+apps/dashboard/src/app/(dashboard)/users/components/users-toolbar.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 2-11,18,20-28,31,43-57,59-79,81,83,85-139,142,144-187,190-222,224-241
+apps/server/src/modules/orders/service.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 11,71-77,308-309,315-318,329,331-335,338-341,344-349,352-366,372-374,377-402,404-407,685-696,700-701,703,705-723,725-734
+apps/dashboard/src/app/(dashboard)/users/page.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 1,3,5,11,23-28,61,64-82
+apps/server/src/modules/products/model.ts
+  s_1cb60a6ac4a9a9::t_2603c8abb8aa10 502
+  s_1cb60a6ac4a9a9::t_4cd6490a860ef6 403-407
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 166,212-221,401-402,408-410,500-501,503-504
+apps/server/tests/users.test.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 5,115-117,126-214,259-262,264-266
+apps/server/src/modules/orders/index.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 55-63
+  s_1cb60a6ac4a9a9::t_c3e70634fd6dac 85
+apps/dashboard/src/app/(dashboard)/components/revenue.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 1-226
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_1cb60a6ac4a9a9::t_d99846acec5b95 1-28,31-48,52-110,112,114-134,137-452
+apps/server/src/modules/users/service.ts
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 2-3,43-52,54-55,58-62,65-67,69-76,80-84,89-91,94-110,113-114
+packages/ui/src/components/sidebar.tsx
+  s_1cb60a6ac4a9a9::t_4fe798a16960af 311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff9567f45b668b8fc8b935555fede88063d4d6ff",
+  "prompts": {},
+  "sessions": {
+    "s_1cb60a6ac4a9a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "92e2b7c7-3c25-4bd2-aae4-3ed31f96cc32",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
