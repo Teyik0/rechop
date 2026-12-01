@@ -35,6 +35,11 @@ export function Kpis({ users }: { users: UserModel.facets }) {
   const { data } = useQuery(
     api.orders.revenue.get.live({ query: { period: "30d" } }),
   );
+  if (!Number.isFinite(users.all)) {
+    throw new Error(
+      `kpis: facets payload without counts: ${JSON.stringify(users)}`,
+    );
+  }
   if (!data) {
     return null;
   }

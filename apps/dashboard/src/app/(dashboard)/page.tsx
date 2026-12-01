@@ -54,24 +54,28 @@ export const route = defineRoute("/(dashboard)/")
     }
 
     const stats = (async () => {
-      const [users, ...revenue] = await Promise.all([
-        api.users.facets.get({ query: {}, headers: { cookie } }),
-        ...PERIODS.map((period) =>
+      for (const { error } of await Promise.all(
+        PERIODS.map((period) =>
           api.orders.revenue.get.live({
             query: { period },
             headers: { cookie },
           }),
         ),
-      ]);
-      if (users.error) {
-        throw users.error;
-      }
-      for (const { error } of revenue) {
+      )) {
         if (error) {
           throw error;
         }
       }
-      return users.data;
+    })();
+    const users = (async () => {
+      const { data, error } = await api.users.facets.get({
+        query: {},
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
+      }
+      return data;
     })();
     const recentOrders = (async () => {
       const { error } = await api.orders.get.live({
@@ -96,17 +100,18 @@ export const route = defineRoute("/(dashboard)/")
       orders: orders.data,
       products: products.data,
       stats,
+      users,
       recentOrders,
       lowStock,
     });
   })
   .head(() => ({ meta: [{ title: "Dashboard — Spice World" }] }))
-  .page(({ lowStock, orders, products, recentOrders, stats, user }) => (
+  .page(({ lowStock, orders, products, recentOrders, stats, user, users }) => (
     <Page title="Dashboard">
       <Greeting name={user.name} toFulfil={orders.toFulfil} />
 
       <Suspense fallback={<Skeleton className="h-[74px] rounded-xl" />}>
-        <Await resolve={stats}>{(users) => <Kpis users={users} />}</Await>
+        <Await resolve={users}>{(facets) => <Kpis users={facets} />}</Await>
       </Suspense>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
