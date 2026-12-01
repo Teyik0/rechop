@@ -1049,8 +1049,10 @@ function ExistingStocks({
       );
     }
   };
+  const loadable = !searching && list.query === name && list.more;
   const emptyText =
     (searching && "Searching stocks…") ||
+    (loadable && "None in the stocks loaded so far.") ||
     (name && "No other stock matches this name.") ||
     "No other stock yet: create shared ones under Stocks.";
   return (
@@ -1083,20 +1085,7 @@ function ExistingStocks({
         placeholder="Link existing stock…"
       />
       <ComboboxContent>
-        <ComboboxEmpty>
-          {!searching && list.query === name && list.more ? (
-            <Button
-              onClick={() => load(name, list)}
-              size="sm"
-              type="button"
-              variant="ghost"
-            >
-              Load More Stocks
-            </Button>
-          ) : (
-            emptyText
-          )}
-        </ComboboxEmpty>
+        <ComboboxEmpty>{emptyText}</ComboboxEmpty>
         <ComboboxList
           onScroll={(e) => {
             const { clientHeight, scrollHeight, scrollTop } = e.currentTarget;
@@ -1122,6 +1111,19 @@ function ExistingStocks({
             </ComboboxItem>
           )}
         </ComboboxList>
+        {loadable ? (
+          <div className="border-t p-1">
+            <Button
+              className="w-full"
+              onClick={() => load(name, list)}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              Load More Stocks
+            </Button>
+          </div>
+        ) : null}
       </ComboboxContent>
     </Combobox>
   );
