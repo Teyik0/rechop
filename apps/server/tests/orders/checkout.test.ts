@@ -1066,8 +1066,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
           const other = await createTestCategory({ testDb });
           const expectedVersion = await versionOf(productId);
           await Promise.all([
-            productService.bulkPatch({
-              ids: [productId],
+            productService.patch({
+              id: productId,
+              expectedVersion,
               categoryId: other.id,
             }),
             productService.patch({
@@ -1250,16 +1251,6 @@ describe.concurrent("Order checkout amounts and stock", () => {
     });
 
     const writes: [string, (productId: string) => Promise<unknown>][] = [
-      [
-        "a bulk category move",
-        async (productId: string) => {
-          const other = await createTestCategory({ testDb });
-          return await productService.bulkPatch({
-            ids: [productId],
-            categoryId: other.id,
-          });
-        },
-      ],
       [
         "a product edit",
         async (productId: string) => {

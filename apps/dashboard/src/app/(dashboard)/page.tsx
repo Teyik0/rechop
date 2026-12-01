@@ -27,6 +27,7 @@ import { Panel } from "../../components/panel";
 import { ROW_LINK } from "../../components/row-link";
 import { api } from "../../lib/api";
 import { formatAgo, formatCount, formatStock } from "../../lib/format";
+import type { revenueByPeriod } from "./components/revenue";
 import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
 import { OrderRow } from "./orders/components/order-row";
 import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
@@ -53,25 +54,33 @@ export const route = defineRoute("/(dashboard)/")
       throw products.error;
     }
 
-    const stats = (async () => {
-      const [users, ...revenue] = await Promise.all([
-        api.users.facets.get({ query: {}, headers: { cookie } }),
-        ...PERIODS.map((period) =>
+    const users = (async () => {
+      const { data, error } = await api.users.facets.get({
+        query: {},
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
+      }
+      return data;
+    })();
+    const revenue = (async () => {
+      const periods = await Promise.all(
+        PERIODS.map((period) =>
           api.orders.revenue.get.live({
             query: { period },
             headers: { cookie },
           }),
         ),
-      ]);
-      if (users.error) {
-        throw users.error;
-      }
-      for (const { error } of revenue) {
+      );
+      for (const { error } of periods) {
         if (error) {
           throw error;
         }
       }
-      return users.data;
+      return Object.fromEntries(
+        PERIODS.map((period, i) => [period, periods[i]?.data]),
+      ) as revenueByPeriod;
     })();
     const recentOrders = (async () => {
       const { error } = await api.orders.get.live({
@@ -95,37 +104,57 @@ export const route = defineRoute("/(dashboard)/")
     return defer({
       orders: orders.data,
       products: products.data,
-      stats,
+      users,
+      revenue,
       recentOrders,
       lowStock,
     });
   })
   .head(() => ({ meta: [{ title: "Dashboard — Spice World" }] }))
-  .page(({ lowStock, orders, products, recentOrders, stats, user }) => (
-    <Page title="Dashboard">
-      <Greeting name={user.name} toFulfil={orders.toFulfil} />
+  .page(
+    ({ lowStock, orders, products, recentOrders, revenue, user, users }) => (
+      <Page title="Dashboard">
+        <Greeting name={user.name} toFulfil={orders.toFulfil} />
 
-      <Suspense fallback={<Skeleton className="h-[74px] rounded-xl" />}>
-        <Await resolve={stats}>{(users) => <Kpis users={users} />}</Await>
-      </Suspense>
+        <Suspense fallback={<Skeleton className="h-[74px] rounded-xl" />}>
+          <Await
+            errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+            resolve={revenue}
+          >
+            {(periods) => (
+              <Await
+                errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+                resolve={users}
+              >
+                {(facets) => <Kpis revenue={periods["30d"]} users={facets} />}
+              </Await>
+            )}
+          </Await>
+        </Suspense>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
-          <Await resolve={stats}>{() => <RevenuePanel />}</Await>
-        </Suspense>
-        <NeedsAttention orders={orders} products={products} />
-      </div>
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
+            <Await
+              errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
+              resolve={revenue}
+            >
+              {(periods) => <RevenuePanel revenue={periods} />}
+            </Await>
+          </Suspense>
+          <NeedsAttention orders={orders} products={products} />
+        </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
-          <Await resolve={recentOrders}>{() => <RecentOrders />}</Await>
-        </Suspense>
-        <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
-          <Await resolve={lowStock}>{() => <LowStock />}</Await>
-        </Suspense>
-      </div>
-    </Page>
-  ));
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
+            <Await resolve={recentOrders}>{() => <RecentOrders />}</Await>
+          </Suspense>
+          <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
+            <Await resolve={lowStock}>{() => <LowStock />}</Await>
+          </Suspense>
+        </div>
+      </Page>
+    ),
+  );
 
 const hourIn = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",

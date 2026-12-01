@@ -749,35 +749,8 @@ async function relinkedStock(
   return relinked !== undefined;
 }
 
-async function variantAdded(
-  tx: Tx,
-  productIds: string[],
-  locked: { id: string }[],
-) {
-  const [added] = await tx
-    .select({ id: productVariantTable.id })
-    .from(productVariantTable)
-    .where(
-      and(
-        inArray(productVariantTable.productId, productIds),
-        notInArray(
-          productVariantTable.id,
-          locked.map((variant) => variant.id),
-        ),
-      ),
-    )
-    .limit(1);
-  return added !== undefined;
-}
-
-async function lockBulk(
-  tx: Tx,
-  { ids, status: requestedStatus, categoryId }: ProductModel.bulkPatchBody,
-) {
-  const stocks = requestedStatus ? await lockProductStock(tx, ids) : [];
-  const variants = categoryId
-    ? await lockVariants(tx, inArray(productVariantTable.productId, ids))
-    : [];
+async function lockBulk(tx: Tx, ids: string[]) {
+  const stocks = await lockProductStock(tx, ids);
   const locked = await tx
     .select({ id: productTable.id })
     .from(productTable)
@@ -787,10 +760,7 @@ async function lockBulk(
   if (locked.length !== ids.length) {
     return new ProductNotFound();
   }
-  return (requestedStatus && (await relinkedStock(tx, ids, stocks))) ||
-    (categoryId && (await variantAdded(tx, ids, variants)))
-    ? RELINKED
-    : stocks;
+  return (await relinkedStock(tx, ids, stocks)) ? RELINKED : stocks;
 }
 
 async function pendingVariants(tx: Tx, variantIds: string[]) {
@@ -1588,98 +1558,64 @@ export const productService = {
   async bulkPatch({
     ids,
     status: requestedStatus,
-    categoryId,
   }: ProductModel.bulkPatchBody) {
-    const category = categoryId
-      ? await categoryService.getById({ id: categoryId })
-      : undefined;
-    if (category instanceof Error) {
-      return category;
-    }
-
     const attempt = () =>
-      catchConstraints(
-        [ProductCategoryNotFound],
-        db.transaction(async (tx) => {
-          const stocks = await lockBulk(tx, {
-            ids,
-            status: requestedStatus,
-            categoryId,
-          });
-          if (!Array.isArray(stocks)) {
-            return stocks;
-          }
-          const products = await tx.query.product.findMany({
-            where: { id: { in: ids } },
-            columns: { id: true, name: true, categoryId: true, status: true },
-            with: {
-              category: {
-                with: {
-                  attributes: {
-                    columns: { id: true },
-                    with: { values: { columns: { id: true } } },
-                  },
+      db.transaction(async (tx) => {
+        const stocks = await lockBulk(tx, ids);
+        if (!Array.isArray(stocks)) {
+          return stocks;
+        }
+        const products = await tx.query.product.findMany({
+          where: { id: { in: ids } },
+          columns: { id: true, name: true, categoryId: true, status: true },
+          with: {
+            category: {
+              with: {
+                attributes: {
+                  columns: { id: true },
+                  with: { values: { columns: { id: true } } },
                 },
               },
-              variants: {
-                columns: { id: true, price: true },
-                with: { attributeValues: { columns: { id: true } } },
-              },
             },
+            variants: {
+              columns: { id: true, price: true },
+              with: { attributeValues: { columns: { id: true } } },
+            },
+          },
+        });
+
+        for (const product of products) {
+          const invalid = validateChange({
+            product,
+            category: product.category,
+            categoryChanged: false,
+            requestedStatus,
+            label: `Product "${product.name}": `,
           });
-          const movesCategory = (product: { categoryId: string }) =>
-            categoryId !== undefined && categoryId !== product.categoryId;
+          if (invalid) {
+            return invalid;
+          }
+        }
 
-          for (const product of products) {
-            const invalid = validateChange({
-              product,
-              category: category ?? product.category,
-              categoryChanged: movesCategory(product),
-              requestedStatus,
-              label: `Product "${product.name}": `,
-            });
-            if (invalid) {
-              return invalid;
-            }
-          }
-          const movedVariants = products
-            .filter(movesCategory)
-            .flatMap(({ variants }) => variants.map(({ id }) => id));
-          const reserved = relabeledConflict(
-            await pendingVariants(tx, movedVariants),
-            movedVariants,
-          );
-          if (reserved) {
-            return reserved;
-          }
-
-          await tx
-            .update(productTable)
-            .set({
-              status: requestedStatus,
-              categoryId,
-              version: sql`${productTable.version} + 1`,
-            })
-            .where(inArray(productTable.id, ids));
-          await refreshPerUnit(
-            tx,
-            stocks.map((stock) => stock.id),
-          );
-          if (movedVariants.length) {
-            await unlinkAttributeValues(tx, movedVariants);
-          }
-          return { count: products.length };
-        }),
-      );
+        await tx
+          .update(productTable)
+          .set({
+            status: requestedStatus,
+            version: sql`${productTable.version} + 1`,
+          })
+          .where(inArray(productTable.id, ids));
+        await refreshPerUnit(
+          tx,
+          stocks.map((stock) => stock.id),
+        );
+        return { count: products.length };
+      });
     let outcome = await attempt();
     while (outcome === RELINKED) {
       // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
       outcome = await attempt();
     }
-    return purgeOnSuccess(
-      outcome,
-      productPurge(ids, requestedStatus !== undefined),
-    );
+    return purgeOnSuccess(outcome, productPurge(ids, true));
   },
 
   async delete({ id }: uuidGuard) {

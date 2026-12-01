@@ -592,19 +592,16 @@ describe.concurrent("products", () => {
 
   it("returns CATEGORY_NOT_FOUND for a missing category", async () => {
     const { product } = await setup();
-    const categoryId = Bun.randomUUIDv7();
-    const results = await Promise.all([
-      api
-        .products({ id: product.id })
-        .patch({ categoryId }, { headers: { "x-version": product.version } }),
-      api.products.bulk.patch({ ids: [product.id], categoryId }),
-    ]);
-    for (const { error } of results) {
-      expect(error).toMatchObject({
-        status: 404,
-        value: { code: "CATEGORY_NOT_FOUND" },
-      });
-    }
+    const { error } = await api
+      .products({ id: product.id })
+      .patch(
+        { categoryId: Bun.randomUUIDv7() },
+        { headers: { "x-version": product.version } },
+      );
+    expect(error).toMatchObject({
+      status: 404,
+      value: { code: "CATEGORY_NOT_FOUND" },
+    });
   });
 
   it("returns VERSION_CONFLICT when the product changes during the request", async () => {
@@ -706,10 +703,10 @@ describe.concurrent("products", () => {
 });
 
 describe.concurrent("products bulk", () => {
-  it("rejects missing products, repeated ids and empty changes", async () => {
+  it("rejects missing products and repeated ids", async () => {
     const [product] = await createTestProducts(testDb, 1);
     expectDefined(product);
-    const [missing, repeated, empty] = await Promise.all([
+    const [missing, repeated] = await Promise.all([
       api.products.bulk.patch({
         ids: [product.id, Bun.randomUUIDv7()],
         status: "ARCHIVED",
@@ -718,14 +715,12 @@ describe.concurrent("products bulk", () => {
         ids: [product.id, product.id],
         status: "ARCHIVED",
       }),
-      api.products.bulk.patch({ ids: [product.id] }),
     ]);
     expect(missing.error).toMatchObject({
       status: 404,
       value: { code: "PRODUCT_NOT_FOUND" },
     });
     expect(repeated.status).toBe(422);
-    expect(empty.status).toBe(422);
     const { data } = await api.products({ id: product.id }).get();
     expect(data?.status).toBe(product.status);
   });
@@ -765,59 +760,6 @@ describe.concurrent("products bulk", () => {
     expect(error).toMatchObject({
       status: 409,
       value: { code: "VERSION_CONFLICT" },
-    });
-  });
-
-  it("keeps the attribute values of products already in the category", async () => {
-    const { product, category } = await setup();
-    await api.products.bulk.patch({
-      ids: [product.id],
-      categoryId: category.id,
-    });
-    const { data } = await api.products({ id: product.id }).get();
-    expect(data?.variants).toEqual(product.variants);
-  });
-
-  it("applies the patch rules to a category change", async () => {
-    const [bare, { product: draft }, { product: several }] = await Promise.all([
-      createTestCategory({ testDb }),
-      setup(),
-      setup(2),
-    ]);
-    const ids = [draft.id, several.id];
-
-    // Cleared values would leave its two variants identical.
-    const { error } = await api.products.bulk.patch({
-      ids,
-      categoryId: bare.id,
-    });
-    expect(error).toMatchObject({
-      status: 400,
-      value: {
-        code: "VARIANTS_VALIDATION_FAILED",
-        detail: expect.stringContaining(several.name),
-        details: {
-          subErrors: [
-            { code: "VARIANT_COUNT_OUT_OF_RANGE" },
-            { code: "DUPLICATE_VARIANT_COMBINATION" },
-          ],
-        },
-      },
-    });
-    const unchanged = await Promise.all(
-      ids.map((id) => api.products({ id }).get()),
-    );
-    expect(unchanged.map((result) => result.data)).toEqual([draft, several]);
-
-    const { data } = await api.products.bulk.patch({
-      ids: [draft.id],
-      categoryId: bare.id,
-    });
-    expect(data).toEqual({ count: 1 });
-    const moved = await api.products({ id: draft.id }).get();
-    expect(moved.data).toMatchObject({
-      categoryId: bare.id,
-      variants: [{ attributeValues: [] }],
     });
   });
 });

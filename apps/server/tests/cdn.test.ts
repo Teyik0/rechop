@@ -291,10 +291,8 @@ describe.concurrent("CDN cache", () => {
       expect(gone).toEqual([]);
     });
 
-    test("a bulk status drops the pages, a bulk category refreshes them", async () => {
-      // a product needs a variant to change category
-      const [category, ...variants] = await Promise.all([
-        createTestCategory({ testDb }),
+    test("a bulk status drops the pages", async () => {
+      const variants = await Promise.all([
         createTestVariant(testDb),
         createTestVariant(testDb),
       ]);
@@ -306,12 +304,6 @@ describe.concurrent("CDN cache", () => {
       expect(status.result.status).toBe(200);
       expect(status.stale).toEqual(["products"]);
       expect(status.gone).toEqual(pages);
-      const moved = await recordPurges(() =>
-        products.bulk.patch({ ids, categoryId: category.id }),
-      );
-      expect(moved.result.status).toBe(200);
-      expect(moved.stale).toEqual([...pages, "products"]);
-      expect(moved.gone).toEqual([]);
     });
 
     test("a delete drops the page", async () => {

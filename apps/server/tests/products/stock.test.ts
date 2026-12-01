@@ -1079,22 +1079,6 @@ describe.concurrent("Product stock", () => {
       expect(await read(product)).toEqual(before);
     });
 
-    it("refuses to move a product a pending order reserves to another category in bulk", async () => {
-      const product = await created(ownStock([{ inventory: { quantity: 5 } }]));
-      const [variant] = product.variants;
-      expectDefined(variant);
-      const target = await category();
-      await orderOf(product, variant);
-      const before = await read(product);
-      const { status, error } = await api.products.bulk.patch({
-        ids: [product.id],
-        categoryId: target.id,
-      });
-      expect(status).toBe(409);
-      expect(error?.value).toMatchObject({ code: "VARIANT_RESERVED" });
-      expect(await read(product)).toEqual(before);
-    });
-
     const replaced = (product: Product) => ({
       inventories: {
         create: [

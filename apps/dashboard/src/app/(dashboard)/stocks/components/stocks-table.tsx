@@ -867,9 +867,20 @@ export function StocksTable({
                         className={`relative pl-4 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-r ${STATE[stock.state].edge}`}
                       >
                         <div className="flex items-center gap-3">
-                          <span className="bg-muted text-muted-foreground hidden size-8 shrink-0 place-items-center rounded-lg sm:grid">
-                            <Icon aria-hidden="true" className="size-4" />
-                          </span>
+                          {stock.productImg ? (
+                            <img
+                              alt=""
+                              className="hidden size-8 shrink-0 rounded-lg object-cover sm:block"
+                              height={32}
+                              loading="lazy"
+                              src={stock.productImg}
+                              width={32}
+                            />
+                          ) : (
+                            <span className="bg-muted text-muted-foreground hidden size-8 shrink-0 place-items-center rounded-lg sm:grid">
+                              <Icon aria-hidden="true" className="size-4" />
+                            </span>
+                          )}
                           <div className="grid min-w-0">
                             <span className="truncate font-medium first-letter:uppercase">
                               {stock.name}

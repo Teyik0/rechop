@@ -29,20 +29,17 @@ import { STATUSES } from "./products-query";
 export const ON_DARK =
   "text-background hover:bg-background/15 hover:text-background dark:hover:bg-background/15 aria-expanded:bg-background/15 aria-expanded:text-background";
 
-type Change =
-  | { label: string; status: NonNullable<ProductsQuery["status"]> }
-  | { label: string; categoryId: string; status: "DRAFT" };
-
 export function BulkActions({
-  categories,
   ids,
   onDone,
 }: {
-  categories: { id: string; name: string }[];
   ids: string[];
   onDone: () => void;
 }) {
-  const [change, setChange] = useState<Change | null>(null);
+  const [change, setChange] = useState<{
+    label: string;
+    status: NonNullable<ProductsQuery["status"]>;
+  } | null>(null);
   const [pending, startTransition] = useTransition();
 
   const apply = () =>
@@ -50,10 +47,9 @@ export function BulkActions({
       if (!change) {
         return;
       }
-      const { label: _, ...patch } = change;
       const { data, error } = await api.products.bulk.patch({
         ids,
-        ...patch,
+        status: change.status,
       });
       setChange(null);
       if (error) {
@@ -97,32 +93,6 @@ export function BulkActions({
                 }
               >
                 {label(status)}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<Button className={ON_DARK} size="sm" variant="ghost" />}
-        >
-          Move to Category
-          <ChevronDownIcon data-icon="inline-end" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="max-h-80">
-          <DropdownMenuGroup>
-            {categories.map(({ id, name }) => (
-              <DropdownMenuItem
-                key={id}
-                onClick={() =>
-                  setChange({
-                    label: `Category → ${name}, status → draft. Variant attribute values are cleared`,
-                    categoryId: id,
-                    status: "DRAFT",
-                  })
-                }
-              >
-                {name}
               </DropdownMenuItem>
             ))}
           </DropdownMenuGroup>
