@@ -1,0 +1,19 @@
+apps/dashboard/src/app/(dashboard)/products/components/product-quick-edit.tsx
+  s_a6132dfd103c42::t_244f009cf8f73b 335
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6282265bab1c222ddc2abf84836f9b19b5f1b716",
+  "prompts": {},
+  "sessions": {
+    "s_a6132dfd103c42": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dced0a8ddffea7FjvSH59dYOMd",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
