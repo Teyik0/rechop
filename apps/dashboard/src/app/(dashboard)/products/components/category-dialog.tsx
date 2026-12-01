@@ -488,15 +488,15 @@ function CategoryImage({
   return (
     <Field data-invalid={invalid}>
       <FieldLabel htmlFor="file">Image</FieldLabel>
-      <label className="group border-input bg-muted/30 text-muted-foreground hover:bg-accent/50 has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive relative flex h-44 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
+      <label className="group border-input bg-muted/30 text-muted-foreground hover:bg-accent/50 has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive relative mx-auto flex aspect-square max-w-44 cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
         {src ? (
           <>
             <img
               alt=""
-              className="absolute inset-0 size-full object-cover"
+              className="absolute inset-0 size-full object-contain"
               height={176}
               src={src}
-              width={528}
+              width={176}
             />
             <span className="bg-background/85 text-foreground relative rounded-md px-2 py-1 font-medium opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100">
               Replace image

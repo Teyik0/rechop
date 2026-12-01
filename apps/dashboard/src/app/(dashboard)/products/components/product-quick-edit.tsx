@@ -334,8 +334,8 @@ function QuickEditForm({
         {thumbnail ? (
           <img
             alt={thumbnail.altText ?? ""}
-            className="aspect-video w-full rounded-lg object-cover"
-            height={180}
+            className="bg-muted aspect-square w-full rounded-lg object-contain"
+            height={320}
             src={thumbnail.urlMedium}
             width={320}
           />
