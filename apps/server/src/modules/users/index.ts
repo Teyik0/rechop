@@ -52,5 +52,20 @@ export const accountRouter = new Elysia({
       access: "login",
       response: { 200: t.Array(UserModel.sessionItem) },
     },
-    async ({ user }) => await userService.sessions(user.id),
+    async ({ set, user }) => {
+      set.headers["cache-control"] = "private, no-store";
+      return await userService.sessions(user.id);
+    },
+  )
+  .delete(
+    "/sessions/:id",
+    {
+      access: "login",
+      params: t.Object({ id: t.String({ minLength: 1 }) }),
+      response: { 200: t.Object({ id: t.String() }) },
+    },
+    async ({ params, set, user }) => {
+      set.headers["cache-control"] = "private, no-store";
+      return await userService.revokeSession(user.id, params.id);
+    },
   );

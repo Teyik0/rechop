@@ -25,7 +25,7 @@ import {
   userTable,
 } from "../../../drizzle/schema";
 import { likePattern } from "../shared";
-import { UserNotFound } from "./errors";
+import { SessionNotFound, UserNotFound } from "./errors";
 import type * as UserModel from "./model";
 
 const banned = sql<boolean>`(coalesce(${userTable.banned}, false) and (${userTable.banExpires} is null or ${userTable.banExpires} > now()))`;
@@ -182,7 +182,6 @@ export const userService = {
     return await db
       .select({
         id: sessionTable.id,
-        token: sessionTable.token,
         ipAddress: sessionTable.ipAddress,
         userAgent: sessionTable.userAgent,
         updatedAt: sessionTable.updatedAt,
@@ -195,5 +194,13 @@ export const userService = {
         ),
       )
       .orderBy(desc(sessionTable.updatedAt));
+  },
+
+  async revokeSession(userId: string, id: string) {
+    const [session] = await db
+      .delete(sessionTable)
+      .where(and(eq(sessionTable.id, id), eq(sessionTable.userId, userId)))
+      .returning({ id: sessionTable.id });
+    return session ?? new SessionNotFound();
   },
 };

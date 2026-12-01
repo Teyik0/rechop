@@ -66,7 +66,7 @@ export const route = defineRoute("/(dashboard)/account/")
     }
     return {
       accounts: accounts.data,
-      currentSession: session.data.session.token,
+      currentSession: session.data.session.id,
       me: session.data.user,
       passkeys: passkeys.data,
       sessions: sessions.data,
