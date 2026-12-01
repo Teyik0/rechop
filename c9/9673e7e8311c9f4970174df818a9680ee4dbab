@@ -1,0 +1,30 @@
+apps/server/src/modules/orders/model.ts
+  s_8aea0a8e70c8cb::t_c687e730d6ef44 203
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_8aea0a8e70c8cb::t_688b436b1063ea 24
+  s_8aea0a8e70c8cb::t_ea4f4848c10d12 37,484-493
+  s_8aea0a8e70c8cb::t_ddf53991ee8a46 466
+  s_8aea0a8e70c8cb::t_ddacc2655070c1 467-469,494-496
+apps/server/src/modules/orders/service.ts
+  s_8aea0a8e70c8cb::t_c6f59fff0bdd37 102-107
+apps/server/tests/orders/routes.test.ts
+  s_8aea0a8e70c8cb::t_53fc679b5af67c 13,303-319
+  s_8aea0a8e70c8cb::t_0b72e8bc22c02c 11
+  s_8aea0a8e70c8cb::t_7c116a3ba57ed5 320-321
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c99673e7e8311c9f4970174df818a9680ee4dbab",
+  "prompts": {},
+  "sessions": {
+    "s_8aea0a8e70c8cb": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dcf14a6ccffeck5FpiGbzFcz9i",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
