@@ -1,0 +1,25 @@
+apps/server/tests/inventories.test.ts
+  s_126e4391169e58::t_dcadcc7a7eb5b0 163
+apps/server/src/modules/inventories/service.ts
+  s_126e4391169e58::t_cd2de1274ccdfa 96
+apps/server/src/modules/inventories/model.ts
+  s_126e4391169e58::t_d229555ddc2e50 122
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_126e4391169e58::t_69dee6398a60a3 560,564-565
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6085336db3f9af2024e5486e6477d69871da05ca",
+  "prompts": {},
+  "sessions": {
+    "s_126e4391169e58": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dce1942f6ffeBHNoerGzomcSX8",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
