@@ -993,6 +993,7 @@ function ExistingStocks({
   const fetchPage = async (
     query: string,
     skip: number,
+    id: number,
   ): Promise<StockPage | undefined> => {
     const { data, error } = await api.inventories.get({
       query: { skip, take: PICK_PAGE, ...(query && { name: query }) },
@@ -1007,10 +1008,14 @@ function ExistingStocks({
       skip: skip + data.length,
       more: data.length === PICK_PAGE && skip + data.length <= SKIP_MAX,
     };
-    if (!page.more || page.stocks.length >= PICK_PAGE / 2) {
+    if (
+      !page.more ||
+      page.stocks.length >= PICK_PAGE / 2 ||
+      id !== request.current
+    ) {
       return page;
     }
-    const rest = await fetchPage(query, page.skip);
+    const rest = await fetchPage(query, page.skip, id);
     return rest ? { ...rest, stocks: [...page.stocks, ...rest.stocks] } : page;
   };
   const load = async (query: string, from?: StockPage) => {
@@ -1020,7 +1025,7 @@ function ExistingStocks({
     }
     const id = request.current;
     loading.current = true;
-    const page = await fetchPage(query, from?.skip ?? 0);
+    const page = await fetchPage(query, from?.skip ?? 0, id);
     if (id !== request.current) {
       return;
     }
@@ -1078,7 +1083,20 @@ function ExistingStocks({
         placeholder="Link existing stock…"
       />
       <ComboboxContent>
-        <ComboboxEmpty>{emptyText}</ComboboxEmpty>
+        <ComboboxEmpty>
+          {!searching && list.query === name && list.more ? (
+            <Button
+              onClick={() => load(name, list)}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              Load More Stocks
+            </Button>
+          ) : (
+            emptyText
+          )}
+        </ComboboxEmpty>
         <ComboboxList
           onScroll={(e) => {
             const { clientHeight, scrollHeight, scrollTop } = e.currentTarget;

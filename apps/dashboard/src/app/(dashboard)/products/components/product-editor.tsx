@@ -77,6 +77,7 @@ import {
   stockDraftOf,
   stockOperations,
   switchLayout,
+  unsentStocks,
 } from "./stock";
 
 const STATUS_HINTS = {
@@ -115,10 +116,23 @@ const sentSchema: typeof editorSchema = {
     ...editorSchema["~standard"],
     validate: (value) => {
       const body = value as UnwrapSchema<typeof editorBody>;
-      return editorSchema["~standard"].validate({
+      const unsent = unsentStocks(body.stock);
+      const result = editorSchema["~standard"].validate({
         ...body,
         stock: sentStock(body.stock),
       });
+      if (result instanceof Promise || !result.issues) {
+        return result;
+      }
+      const issues = result.issues.filter(
+        ({ path = [] }) =>
+          !(
+            path[0] === "stock" &&
+            path[1] === "stocks" &&
+            unsent.has(Number(path[2]))
+          ),
+      );
+      return issues.length ? { issues } : { value: body };
     },
   },
 };
@@ -985,7 +999,8 @@ function ReplaceStockDialog({
           <AlertDialogDescription>
             Saving deletes {replaced}; the variants draw from the new stocks
             instead. The change is refused while pending orders reserve a
-            deleted stock; paid orders keep what they took.
+            deleted stock or fulfilled orders that drew from it await shipment;
+            paid orders keep what they took.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

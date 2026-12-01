@@ -226,8 +226,9 @@ function stockFor(
   );
   if (draft.layout === "SHARED") {
     const pool = named(
-      draft.stocks.find(({ owned }) => owned) ??
-        newStock({ key: "shared", dimension: draft.dimension }),
+      draft.stocks.find(
+        ({ owned, dimension }) => owned && dimension === draft.dimension,
+      ) ?? newStock({ key: "shared", dimension: draft.dimension }),
       titled(productName),
     );
     return () => pool;
@@ -240,7 +241,8 @@ function stockFor(
         value &&
         named(
           draft.stocks.find(
-            ({ owned, valueId }) => owned && valueId === value.id,
+            ({ owned, valueId, dimension }) =>
+              owned && valueId === value.id && dimension === draft.dimension,
           ) ??
             newStock({
               key: `value:${value.id}`,
@@ -495,11 +497,17 @@ const usedStocks = (draft: StockDraft) => {
 
 export const sentStock = (draft: StockDraft): StockDraft => ({
   ...draft,
-  stocks: usedStocks(draft),
   variants: draft.variants.map((row) =>
     row.deleted ? { ...row, links: [] } : row,
   ),
 });
+
+export const unsentStocks = (draft: StockDraft) => {
+  const used = usedBy(activeOf(draft));
+  return new Set(
+    draft.stocks.flatMap(({ key }, index) => (used.has(key) ? [] : [index])),
+  );
+};
 
 function stockPayload(draft: StockDraft) {
   const stocks = usedStocks(draft);

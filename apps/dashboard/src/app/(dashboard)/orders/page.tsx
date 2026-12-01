@@ -139,10 +139,10 @@ export const route = defineRoute("/(dashboard)/orders/")
     if (facets.error) {
       throw facets.error;
     }
-    if (stock?.error) {
+    if (stock?.error && stock.error.status !== 404) {
       throw stock.error;
     }
-    return { facets: facets.data, stockName: stock?.data.name };
+    return { facets: facets.data, stockName: stock?.data?.name };
   })
   .head(() => ({ meta: [{ title: "Orders — Spice World" }] }))
   .page(({ facets, query, stockName }) => (
@@ -389,7 +389,7 @@ function OrdersToolbar({
             ? [
                 {
                   key: "inventoryId",
-                  text: `Stock: ${stockName}`,
+                  text: `Stock: ${stockName ?? "deleted"}`,
                   onRemove: () => update({ inventoryId: undefined }),
                 },
               ]

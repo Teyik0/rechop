@@ -856,24 +856,23 @@ async function adjustedConsumers(
   tx: Tx,
   updates: NonNullable<ProductModel.inventoryOperations["update"]>,
 ) {
-  const adjusted = updates.filter(({ adjust }) => adjust);
-  const current = adjusted.length
+  const adjustments = new Map(
+    updates.flatMap(({ id, adjust }) =>
+      adjust ? [[id, adjust] as const] : [],
+    ),
+  );
+  const current = adjustments.size
     ? await tx
         .select({ id: inventoryTable.id, before: available.mapWith(Number) })
         .from(inventoryTable)
-        .where(
-          inArray(
-            inventoryTable.id,
-            adjusted.map((stock) => stock.id),
-          ),
-        )
+        .where(inArray(inventoryTable.id, [...adjustments.keys()]))
     : [];
   return await crossedConsumers(
     tx,
     current.map(({ id, before }) => ({
       id,
       before,
-      after: before + (adjusted.find((stock) => stock.id === id)?.adjust ?? 0),
+      after: before + (adjustments.get(id) ?? 0),
     })),
   );
 }
