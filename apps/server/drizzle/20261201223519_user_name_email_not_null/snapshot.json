@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "6cf131a6-1f3d-49d5-a0ef-ee5206534bd6",
+  "prevIds": [
+    "4670f642-d5ad-4c19-b062-5f0092f60c00"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user",
+        "name"
+      ],
+      "writes": [
+        "s|colprop|public.user.name.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user.name"
+      ],
+      "sqlHash": "d2c5ab163cbd290b"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "user",
+        "email"
+      ],
+      "writes": [
+        "s|colprop|public.user.email.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user.email"
+      ],
+      "sqlHash": "ae86085a113bb7b0"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"user\",\"name\"]",
+      "set": {
+        "notNull": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"user\",\"email\"]",
+      "set": {
+        "notNull": true
+      }
+    }
+  ]
+}

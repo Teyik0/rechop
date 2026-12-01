@@ -3,6 +3,7 @@ import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia, t } from "elysia";
 
+import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
 import * as AttributeModel from "./model";
 import { attributeService, attributeValueService } from "./service";
@@ -16,6 +17,7 @@ export const attributeRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)
+  .use(mcpPlugin)
   .get(
     "/",
     {
@@ -24,6 +26,11 @@ export const attributeRouter = new Elysia({
       query: AttributeModel.getQuery,
       response: {
         200: t.Array(AttributeModel.attributeResult),
+      },
+      mcp: {
+        name: "list_attributes",
+        description:
+          "List product attributes (such as origin or weight) with their values. Filter by categoryId.",
       },
     },
     async ({ query }) => await attributeService.get(query),
@@ -34,12 +41,20 @@ export const attributeRouter = new Elysia({
       access: "admin",
       body: AttributeModel.postBody,
       response: { 201: AttributeModel.attributeResult },
+      mcp: {
+        name: "create_attribute",
+        description: "Create an attribute with its values in a category.",
+      },
     },
     async ({ body }) => await attributeService.post(body),
   )
   .get(
     "/count",
-    { access: "optional", cdn: "attributes" },
+    {
+      access: "optional",
+      cdn: "attributes",
+      mcp: { name: "count_attributes", description: "Count attributes." },
+    },
     async () => await attributeService.count(),
   )
   .guard({ schema: "merge", params: uuidGuard })
@@ -50,6 +65,11 @@ export const attributeRouter = new Elysia({
       cdn: "attribute",
       response: {
         200: AttributeModel.attributeResult,
+      },
+      mcp: {
+        name: "get_attribute",
+        description:
+          "Return one attribute with its values. Use an id from list_attributes.",
       },
     },
     async ({ params }) => await attributeService.getById(params),
@@ -62,13 +82,23 @@ export const attributeRouter = new Elysia({
       response: {
         200: AttributeModel.attributeResult,
       },
+      mcp: {
+        name: "update_attribute",
+        description: "Rename an attribute.",
+      },
     },
     async ({ params, body }) =>
       await attributeService.patch({ ...params, ...body }),
   )
   .delete(
     "/:id",
-    { access: "admin" },
+    {
+      access: "admin",
+      mcp: {
+        name: "delete_attribute",
+        description: "Delete an attribute and its values. Irreversible.",
+      },
+    },
     async ({ params }) => await attributeService.delete(params),
   )
   .post(
@@ -77,6 +107,10 @@ export const attributeRouter = new Elysia({
       access: "admin",
       body: AttributeValueModel.body,
       response: { 201: AttributeValueModel.attributeValueResult },
+      mcp: {
+        name: "create_attribute_value",
+        description: "Add a value to an attribute. id is the attribute id.",
+      },
     },
     async ({ params, body }) =>
       await attributeValueService.post({ ...params, ...body }),
@@ -92,13 +126,25 @@ export const attributeRouter = new Elysia({
           response: {
             200: AttributeValueModel.attributeValueResult,
           },
+          mcp: {
+            name: "update_attribute_value",
+            description:
+              "Rename an attribute value. id is the value id from get_attribute.",
+          },
         },
         async ({ params, body }) =>
           await attributeValueService.patch({ ...params, ...body }),
       )
       .delete(
         "/:id",
-        { access: "admin" },
+        {
+          access: "admin",
+          mcp: {
+            name: "delete_attribute_value",
+            description:
+              "Delete an attribute value. id is the value id from get_attribute. Irreversible.",
+          },
+        },
         async ({ params: { id } }) =>
           await attributeValueService.delete({ id }),
       ),

@@ -1,0 +1,158 @@
+import { requireMcpAuth } from "@better-auth/mcp";
+import { createMcpHandler } from "@modelcontextprotocol/server";
+import { db } from "@spice-world/server/lib/db";
+import { env, mcpResourceUrl } from "@spice-world/server/lib/env";
+import {
+  auth,
+  betterAuthPlugin,
+  delegatedUsers,
+  isMcpAdmin,
+} from "@spice-world/server/plugins/auth.plugin";
+import type { User } from "@spice-world/server/plugins/auth.plugin";
+import { chat, toolDefinition, toServerSentEventsResponse } from "@tanstack/ai";
+import type { UIMessage } from "@tanstack/ai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
+import { and, eq, getTableColumns } from "drizzle-orm";
+import type { AnyElysia } from "elysia";
+import { Elysia, t } from "elysia";
+import { log } from "evlog";
+
+import { oauthConsentTable, userTable } from "../../../drizzle/schema";
+import { MCP_INSTRUCTIONS } from "./instructions";
+import { createMcpServer } from "./server";
+import { isScopeSatisfied, routeTools } from "./tools";
+
+export const chatAgent = (api: AnyElysia) => {
+  const tools = routeTools(api).filter(({ scope }) => scope === "mcp:read");
+
+  return ({
+    apiKey,
+    threadId,
+    user,
+  }: {
+    apiKey: string;
+    threadId: string;
+    user: User;
+  }) => ({
+    adapter: openaiCompatibleText("deepseek-v4.1-flash", {
+      apiKey,
+      baseURL: "https://opencode.ai/inference/go/openai/v1",
+      defaultHeaders: {
+        "user-agent": "spice-world/1.0",
+        "x-opencode-session": threadId,
+      },
+    }),
+    systemPrompts: [MCP_INSTRUCTIONS],
+    threadId,
+    tools: tools.map((tool) =>
+      toolDefinition({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+      }).server(async (input) => {
+        const response = await tool.call(input, user);
+        return await response.json();
+      }),
+    ),
+  });
+};
+
+export const aiRouter = (api: AnyElysia) => {
+  const tools = routeTools(api);
+  const agent = chatAgent(api);
+
+  const handler = createMcpHandler(
+    ({ requestInfo }) => {
+      const user = requestInfo && delegatedUsers.get(requestInfo);
+      if (!user) {
+        throw new Error("MCP request without a delegated user");
+      }
+      return createMcpServer(tools, user);
+    },
+    { legacy: "reject", onerror: (error) => log.error(error) },
+  );
+
+  const fetchMcp = requireMcpAuth(
+    auth,
+    async (request, claims) => {
+      const clientId = String(claims.azp);
+      const [user] = await db
+        .select(getTableColumns(userTable))
+        .from(userTable)
+        .innerJoin(
+          oauthConsentTable,
+          and(
+            eq(oauthConsentTable.userId, userTable.id),
+            eq(oauthConsentTable.clientId, clientId),
+          ),
+        )
+        .where(eq(userTable.id, String(claims.sub)))
+        .limit(1);
+
+      if (!(user && isMcpAdmin(user))) {
+        return Response.json(
+          {
+            jsonrpc: "2.0",
+            id: null,
+            error: { code: -32_001, message: "Forbidden" },
+          },
+          { status: 403 },
+        );
+      }
+
+      delegatedUsers.set(request, user);
+      return await handler.fetch(request, {
+        authInfo: {
+          token: "",
+          clientId,
+          scopes: String(claims.scope ?? "")
+            .split(" ")
+            .filter(Boolean),
+          expiresAt: Number(claims.exp),
+          resource: new URL(mcpResourceUrl),
+        },
+      });
+    },
+    {
+      resource: mcpResourceUrl,
+      requiredScopes: ["mcp:read"],
+      challengeScopes: ["mcp:read"],
+      isScopeSatisfied,
+    },
+  );
+
+  return new Elysia({ name: "ai" })
+    .use(betterAuthPlugin)
+    .post("/mcp", { parse: "none", detail: { hide: true } }, ({ request }) =>
+      fetchMcp(request),
+    )
+    .post(
+      "/chat",
+      {
+        access: "admin",
+        body: t.Object({
+          messages: t.Array(t.Any()),
+          threadId: t.Optional(t.String({ minLength: 1 })),
+        }),
+      },
+      ({ body, user, problem }) => {
+        if (!env.AI_API_KEY) {
+          return problem(503, {
+            code: "MISSING_AI_API_KEY",
+            detail: "AI_API_KEY is not configured",
+          });
+        }
+
+        return toServerSentEventsResponse(
+          chat({
+            ...agent({
+              apiKey: env.AI_API_KEY,
+              threadId: body.threadId ?? crypto.randomUUID(),
+              user,
+            }),
+            messages: body.messages as UIMessage[],
+          }),
+        );
+      },
+    );
+};

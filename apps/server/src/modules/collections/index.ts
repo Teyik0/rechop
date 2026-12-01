@@ -2,6 +2,7 @@ import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia, t } from "elysia";
 
+import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard, versionHeaders } from "../shared";
 import * as CollectionModel from "./model";
 import { collectionService } from "./service";
@@ -13,11 +14,16 @@ export const collectionRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
+  .use(mcpPlugin)
   .get(
     "/",
     {
       access: "admin",
       response: { 200: t.Array(CollectionModel.collectionResult) },
+      mcp: {
+        name: "list_collections",
+        description: "List curated collections with their ordered product ids.",
+      },
     },
     async () => await collectionService.get(),
   )
@@ -27,6 +33,11 @@ export const collectionRouter = new Elysia({
       access: "admin",
       body: CollectionModel.postBody,
       response: { 201: CollectionModel.collectionResult },
+      mcp: {
+        name: "create_collection",
+        description:
+          "Create a collection. The order of productIds is the display order.",
+      },
     },
     async ({ body }) => await collectionService.post(body),
   )
@@ -37,6 +48,11 @@ export const collectionRouter = new Elysia({
       access: "admin",
       response: {
         200: CollectionModel.collectionResult,
+      },
+      mcp: {
+        name: "get_collection",
+        description:
+          "Return one collection with its version. Use an id from list_collections.",
       },
     },
     async ({ params }) => await collectionService.getById(params),
@@ -50,6 +66,11 @@ export const collectionRouter = new Elysia({
       response: {
         200: CollectionModel.collectionResult,
       },
+      mcp: {
+        name: "update_collection",
+        description:
+          "Change a collection's handle, name or ordered productIds. Pass x-version from get_collection; a stale version is rejected.",
+      },
     },
     async ({ body, headers, params }) =>
       await collectionService.patch({
@@ -62,6 +83,11 @@ export const collectionRouter = new Elysia({
     "/:id",
     {
       access: "admin",
+      mcp: {
+        name: "delete_collection",
+        description:
+          "Delete a collection by id. Its products are kept. Irreversible.",
+      },
     },
     async ({ params }) => await collectionService.delete(params),
   );

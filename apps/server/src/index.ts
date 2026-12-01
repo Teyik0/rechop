@@ -7,6 +7,7 @@ import { attributeRouter } from "@spice-world/server/modules/attributes";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { collectionRouter } from "@spice-world/server/modules/collections";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
+import { aiRouter } from "@spice-world/server/modules/mcp";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { accountRouter, userRouter } from "@spice-world/server/modules/users";
@@ -19,6 +20,16 @@ import { loggerPlugin } from "./plugins/logger.plugin";
 import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
 
 setFileTypeDetector(fileTypeFromBlob);
+
+const api = new Elysia()
+  .use(categoryRouter)
+  .use(collectionRouter)
+  .use(attributeRouter)
+  .use(productsRouter)
+  .use(inventoryRouter)
+  .use(ordersRouter)
+  .use(userRouter)
+  .use(accountRouter);
 
 const app = new Elysia()
   .use(
@@ -41,14 +52,8 @@ const app = new Elysia()
   .mount(auth.handler)
   .use(openApiConfig)
   .use(openApiLogin)
-  .use(categoryRouter)
-  .use(collectionRouter)
-  .use(attributeRouter)
-  .use(productsRouter)
-  .use(inventoryRouter)
-  .use(ordersRouter)
-  .use(userRouter)
-  .use(accountRouter)
+  .use(aiRouter(api))
+  .use(api)
   .listen(Bun.env.PORT ?? 3001);
 
 console.log(

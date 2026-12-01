@@ -9,6 +9,7 @@ import { furinInvalidate } from "@teyik0/furin";
 import { Elysia, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard, versionHeaders } from "../shared";
 import { StockSortForbidden } from "./errors";
 import * as ProductModel from "./model";
@@ -51,6 +52,7 @@ export const productsRouter = new Elysia({
   .use(betterAuthPlugin)
   .use(cdnPlugin)
   .use(furinInvalidate())
+  .use(mcpPlugin)
   .get(
     "/",
     {
@@ -61,6 +63,11 @@ export const productsRouter = new Elysia({
         200: t.Array(
           t.Union([ProductModel.productListItem, ProductModel.publicListItem]),
         ),
+      },
+      mcp: {
+        name: "list_products",
+        description:
+          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. Example: { status: "DRAFT", take: 5 }.',
       },
     },
     async ({ query, user }) => {
@@ -79,7 +86,15 @@ export const productsRouter = new Elysia({
   )
   .get(
     "/count",
-    { access: "optional", cdn: "products", query: ProductModel.countQuery },
+    {
+      access: "optional",
+      cdn: "products",
+      query: ProductModel.countQuery,
+      mcp: {
+        name: "count_products",
+        description: "Count products matching the filters.",
+      },
+    },
     async ({ query, user }) =>
       await productService.count({ ...query, ...visibility(user) }),
   )
@@ -89,6 +104,11 @@ export const productsRouter = new Elysia({
       access: "admin",
       query: ProductModel.facetsQuery,
       response: { 200: ProductModel.facets },
+      mcp: {
+        name: "product_facets",
+        description:
+          "Summarize product counts for the filters. Use for catalog aggregates, not to list products.",
+      },
     },
     async ({ query }) => await productService.facets(query),
   )
@@ -119,6 +139,11 @@ export const productsRouter = new Elysia({
       response: {
         200: ProductModel.bulkPatchResult,
       },
+      mcp: {
+        name: "update_products_status",
+        description:
+          "Set one status (DRAFT, PUBLISHED or ARCHIVED) on several products at once. ids come from list_products.",
+      },
     },
     async ({ body, invalidate }) => {
       invalidate("/products");
@@ -133,12 +158,17 @@ export const productsRouter = new Elysia({
     "/slug/:slug",
     {
       access: "optional",
+      params: t.Object({ slug: t.String({ minLength: 1 }) }),
       cdn: "product",
       response: {
         200: t.Union([
           ProductModel.productResult,
           ProductModel.publicProductResult,
         ]),
+      },
+      mcp: {
+        name: "get_product_by_slug",
+        description: "Return one product by its URL slug.",
       },
     },
     async ({ params, user }) => {
@@ -162,6 +192,10 @@ export const productsRouter = new Elysia({
           ProductModel.publicProductResult,
         ]),
       },
+      mcp: {
+        name: "get_product",
+        description: "Return one product by id. Use after list_products.",
+      },
     },
     async ({ params, user }) => {
       const product = await productService.getById({
@@ -181,6 +215,11 @@ export const productsRouter = new Elysia({
       response: {
         200: ProductModel.commentsResult,
       },
+      mcp: {
+        name: "list_product_comments",
+        description:
+          "List customer comments on a product. Use an id from list_products.",
+      },
     },
     async ({ params, query, user }) =>
       await productService.getComments({
@@ -199,6 +238,11 @@ export const productsRouter = new Elysia({
         200: ProductModel.productResult,
       },
       imageCleanup: true,
+      mcp: {
+        name: "update_product",
+        description:
+          "Update a product's fields, variants, inventories and collections in one atomic call. Prices are in euro cents. Pass x-version from get_product; a stale version is rejected. Image upload is not available over MCP.",
+      },
     },
     async ({ params, body, headers, invalidate }) => {
       invalidate("/products");
@@ -219,6 +263,10 @@ export const productsRouter = new Elysia({
     {
       access: "admin",
       imageCleanup: true,
+      mcp: {
+        name: "delete_product",
+        description: "Delete a product by id. Irreversible.",
+      },
     },
     async ({ params, invalidate }) => {
       invalidate("/products");

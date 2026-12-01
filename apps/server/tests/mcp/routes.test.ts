@@ -1,0 +1,439 @@
+import { describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { mcpResourceUrl } from "@spice-world/server/lib/env";
+import { categoryRouter } from "@spice-world/server/modules/categories";
+import { aiRouter } from "@spice-world/server/modules/mcp";
+import { mcpPlugin } from "@spice-world/server/modules/mcp/tools";
+import { ordersRouter } from "@spice-world/server/modules/orders";
+import { productsRouter } from "@spice-world/server/modules/products";
+import { accountRouter } from "@spice-world/server/modules/users";
+import { auth } from "@spice-world/server/plugins/auth.plugin";
+import { eq } from "drizzle-orm";
+import { Elysia, t } from "elysia";
+
+import {
+  oauthClientTable,
+  oauthConsentTable,
+  oauthRefreshTokenTable,
+  userTable,
+} from "../../drizzle/schema";
+import { testDb } from "../setup";
+import {
+  createSessionCookie,
+  createTestCategory,
+  createTestOrder,
+  createTestUser,
+  createTestVariant,
+} from "../utils/helper";
+
+const echoRouter = new Elysia().use(mcpPlugin).post(
+  "/echo/:id",
+  {
+    params: t.Object({ id: t.String() }),
+    body: t.Object({ text: t.String({ minLength: 1 }) }),
+    mcp: {
+      name: "echo",
+      description: "Echo the id and text.",
+    },
+  },
+  ({ params, body }) => ({ ...params, ...body }),
+);
+
+const app = aiRouter(
+  new Elysia()
+    .use(categoryRouter)
+    .use(productsRouter)
+    .use(ordersRouter)
+    .use(echoRouter),
+);
+
+const RESOURCE_METADATA = /resource_metadata="[^"]+"/u;
+
+const envelope = {
+  "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+  "io.modelcontextprotocol/clientCapabilities": {},
+  "io.modelcontextprotocol/clientInfo": { name: "test", version: "1.0.0" },
+};
+
+const connect = async ({
+  userId,
+  role = "admin",
+  twoFactorEnabled = true,
+  scope = "mcp:read",
+}: {
+  userId?: string;
+  role?: string;
+  twoFactorEnabled?: boolean;
+  scope?: string;
+} = {}) => {
+  const id = userId ?? (await createTestUser(testDb));
+  await testDb.db
+    .update(userTable)
+    .set({ role, twoFactorEnabled })
+    .where(eq(userTable.id, id));
+  const clientId = crypto.randomUUID();
+  await testDb.db.insert(oauthClientTable).values({
+    id: clientId,
+    clientId,
+    name: "Claude",
+    redirectUris: ["http://localhost/cb"],
+  });
+  await testDb.db.insert(oauthConsentTable).values({
+    id: crypto.randomUUID(),
+    clientId,
+    userId: id,
+    scopes: scope.split(" "),
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  const { token } = await auth.api.signJWT({
+    body: {
+      payload: {
+        sub: id,
+        iss: (await auth.$context).baseURL,
+        aud: mcpResourceUrl,
+        azp: clientId,
+        scope,
+      },
+    },
+  });
+  return { clientId, token, userId: id };
+};
+
+const rpc = (
+  token: string | null,
+  method: string,
+  params: Record<string, unknown> = {},
+) =>
+  app.handle(
+    new Request(mcpResourceUrl, {
+      method: "POST",
+      headers: {
+        accept: "application/json, text/event-stream",
+        "content-type": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": method,
+        ...(typeof params.name === "string" && { "mcp-name": params.name }),
+        ...(token && { authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method,
+        params: { ...params, _meta: envelope },
+      }),
+    }),
+  );
+
+interface RpcResult<T> {
+  result: T;
+}
+
+const callTool = async (
+  token: string,
+  name: string,
+  args: Record<string, unknown>,
+) => {
+  const response = await rpc(token, "tools/call", { name, arguments: args });
+  const { result } = (await response.json()) as RpcResult<{
+    content: [{ text: string }];
+    isError: boolean;
+  }>;
+  return {
+    isError: result.isError,
+    body: JSON.parse(result.content[0].text),
+  };
+};
+
+describe.concurrent("MCP", () => {
+  test("challenges a request without a token", async () => {
+    const response = await rpc(null, "tools/list");
+
+    expect(response.status).toBe(401);
+    expect(response.headers.get("www-authenticate")).toContain(
+      "resource_metadata=",
+    );
+  });
+
+  test("lists the routes marked mcp, with their own input schema", async () => {
+    const { token } = await connect();
+
+    const response = await rpc(token, "tools/list");
+    const { result } = (await response.json()) as RpcResult<{
+      tools: { name: string }[];
+    }>;
+    const tools = new Map(result.tools.map((tool) => [tool.name, tool]));
+
+    expect([...tools.keys()].sort()).toEqual([
+      "count_categories",
+      "count_products",
+      "delete_category",
+      "delete_product",
+      "echo",
+      "get_category",
+      "get_order",
+      "get_product",
+      "get_product_by_slug",
+      "list_categories",
+      "list_orders",
+      "list_product_comments",
+      "list_products",
+      "order_facets",
+      "product_facets",
+      "revenue",
+      "update_category",
+      "update_order_shipping",
+      "update_order_status",
+      "update_product",
+      "update_products_status",
+    ]);
+    expect(tools.get("delete_product")).toMatchObject({
+      annotations: { readOnlyHint: false, destructiveHint: true },
+    });
+    expect(tools.get("get_order")).toMatchObject({
+      annotations: { readOnlyHint: true, destructiveHint: false },
+    });
+    expect(tools.get("update_product")).toMatchObject({
+      inputSchema: { required: ["x-version", "id"] },
+    });
+    expect(tools.get("update_order_shipping")).toMatchObject({
+      inputSchema: {
+        properties: { shippingStatus: { anyOf: [{}, {}] } },
+        required: ["shippingStatus", "id"],
+      },
+    });
+    expect(tools.get("update_category")).not.toMatchObject({
+      inputSchema: { properties: { file: {} } },
+    });
+    expect(tools.get("get_order")).toMatchObject({
+      inputSchema: {
+        type: "object",
+        required: ["id"],
+        additionalProperties: false,
+      },
+    });
+    expect(tools.get("list_products")).toMatchObject({
+      inputSchema: { properties: { take: { default: 25 } } },
+    });
+    expect(tools.get("echo")).toMatchObject({
+      inputSchema: {
+        properties: { id: { type: "string" }, text: { minLength: 1 } },
+        required: ["id", "text"],
+      },
+    });
+  });
+
+  test("asks a read token to step up before a write tool", async () => {
+    const { token } = await connect();
+
+    const [unauthenticated, response] = await Promise.all([
+      rpc(null, "tools/list"),
+      rpc(token, "tools/call", {
+        name: "echo",
+        arguments: { id: "1", text: "hi" },
+      }),
+    ]);
+    const challenge = response.headers.get("www-authenticate") ?? "";
+
+    expect(response.status).toBe(403);
+    expect(challenge).toContain('error="insufficient_scope"');
+    expect(challenge).toContain('scope="mcp:write mcp:read"');
+    expect(challenge).toContain(
+      unauthenticated.headers
+        .get("www-authenticate")
+        ?.match(RESOURCE_METADATA)?.[0] ?? "missing",
+    );
+  });
+
+  test("lets a write token call write and read tools with params and body", async () => {
+    const { token } = await connect({ scope: "mcp:write" });
+
+    const [echo, invalid, orders] = await Promise.all([
+      callTool(token, "echo", { id: "42", text: "hi" }),
+      callTool(token, "echo", { id: "42", text: "" }),
+      callTool(token, "list_orders", {}),
+    ]);
+
+    expect(echo).toEqual({ isError: false, body: { id: "42", text: "hi" } });
+    expect(invalid).toMatchObject({ isError: true, body: { status: 422 } });
+    expect(orders.isError).toBe(false);
+  });
+
+  test("runs the route as the delegated admin", async () => {
+    const { token } = await connect();
+
+    const [byStock, byStatus, oneStatus] = await Promise.all([
+      callTool(token, "list_products", { sortBy: "stock" }),
+      callTool(token, "list_orders", { status: ["PAID", "PENDING"] }),
+      callTool(token, "list_orders", { status: ["PAID"] }),
+    ]);
+
+    expect(byStock.isError).toBe(false);
+    expect(byStatus.isError).toBe(false);
+    expect(oneStatus.isError).toBe(false);
+    expect(Array.isArray(byStock.body)).toBe(true);
+  });
+
+  test("runs write tools with a version header, a union body and no file", async () => {
+    const [{ token, userId }, variant, category] = await Promise.all([
+      connect({ scope: "mcp:write" }),
+      createTestVariant(testDb),
+      createTestCategory({ testDb }),
+    ]);
+    const order = await createTestOrder(testDb, userId, "FULFILLED");
+    const { body: product } = await callTool(token, "get_product", {
+      id: variant.productId,
+    });
+    const bySlug = await callTool(token, "get_product_by_slug", {
+      slug: product.slug,
+    });
+
+    const [renamed, missingTracking, shipped, recategorized] =
+      await Promise.all([
+        callTool(token, "update_product", {
+          id: variant.productId,
+          "x-version": product.version,
+          name: "renamed spice",
+        }),
+        callTool(token, "update_order_shipping", {
+          id: order.id,
+          shippingStatus: "SHIPPED",
+        }),
+        callTool(token, "update_order_shipping", {
+          id: order.id,
+          shippingStatus: "SHIPPED",
+          trackingNumber: "TRACK-42",
+        }),
+        callTool(token, "update_category", {
+          id: category.id,
+          name: "renamed category",
+        }),
+      ]);
+
+    const stale = await callTool(token, "update_product", {
+      id: variant.productId,
+      "x-version": product.version,
+      name: "stale spice",
+    });
+
+    expect(renamed).toMatchObject({
+      isError: false,
+      body: { name: "renamed spice", version: product.version + 1 },
+    });
+    expect(stale).toMatchObject({ isError: true, body: { status: 409 } });
+    expect(bySlug).toMatchObject({ isError: false, body: { id: product.id } });
+    expect(missingTracking).toMatchObject({
+      isError: true,
+      body: { status: 422 },
+    });
+    expect(shipped).toMatchObject({
+      isError: false,
+      body: { shippingStatus: "SHIPPED", trackingNumber: "TRACK-42" },
+    });
+    expect(recategorized).toMatchObject({
+      isError: false,
+      body: { name: "renamed category" },
+    });
+  });
+
+  test("returns the route errors to the client", async () => {
+    const { token } = await connect();
+
+    const [invalid, missing, tooMany] = await Promise.all([
+      callTool(token, "get_order", { id: "not-a-uuid" }),
+      callTool(token, "get_product", { id: crypto.randomUUID() }),
+      callTool(token, "list_products", { take: 1000 }),
+    ]);
+
+    expect(invalid).toMatchObject({ isError: true, body: { status: 422 } });
+    expect(missing).toMatchObject({ isError: true, body: { status: 404 } });
+    expect(tooMany).toMatchObject({ isError: true, body: { status: 422 } });
+  });
+
+  test("forbids a user who is not an admin with two-factor", async () => {
+    const [customer, noTwoFactor] = await Promise.all([
+      connect({ role: "user" }),
+      connect({ twoFactorEnabled: false }),
+    ]);
+
+    const [customerResponse, noTwoFactorResponse] = await Promise.all([
+      rpc(customer.token, "tools/list"),
+      rpc(noTwoFactor.token, "tools/list"),
+    ]);
+
+    expect(customerResponse.status).toBe(403);
+    expect(noTwoFactorResponse.status).toBe(403);
+  });
+
+  test("revoking an app removes its consent, revokes its tokens and cuts MCP", async () => {
+    const cookie = await createSessionCookie(testDb);
+    const session = await auth.api.getSession({ headers: { cookie } });
+    if (!session) {
+      throw new Error("no session");
+    }
+    const { clientId, token, userId } = await connect({
+      userId: session.user.id,
+    });
+    await testDb.db.insert(oauthRefreshTokenTable).values({
+      id: crypto.randomUUID(),
+      token: crypto.randomUUID(),
+      clientId,
+      userId,
+      scopes: ["mcp:read"],
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    const account = treaty(accountRouter, { headers: { cookie } });
+
+    expect((await rpc(token, "tools/list")).status).toBe(200);
+    expect((await account.account.apps.get()).data).toEqual([
+      {
+        clientId,
+        name: "Claude",
+        scopes: ["mcp:read"],
+        createdAt: expect.any(Date),
+      },
+    ]);
+
+    const { data } = await account.account.apps({ clientId }).delete();
+    expect(data).toEqual({ clientId });
+
+    const [refreshTokens, apps, mcp, again] = await Promise.all([
+      testDb.db
+        .select({ revoked: oauthRefreshTokenTable.revoked })
+        .from(oauthRefreshTokenTable)
+        .where(eq(oauthRefreshTokenTable.clientId, clientId)),
+      account.account.apps.get(),
+      rpc(token, "tools/list"),
+      account.account.apps({ clientId }).delete(),
+    ]);
+    expect(refreshTokens).toEqual([{ revoked: expect.any(Date) }]);
+    expect(apps.data).toEqual([]);
+    expect(mcp.status).toBe(403);
+    expect(again.error).toMatchObject({
+      status: 404,
+      value: { code: "APP_NOT_FOUND" },
+    });
+  });
+
+  test("refuses dynamic client registration", async () => {
+    const response = await auth.handler(
+      new Request(`${(await auth.$context).baseURL}/oauth2/register`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ redirect_uris: ["http://localhost/cb"] }),
+      }),
+    );
+
+    expect(response.status).toBe(403);
+  });
+
+  test("refuses the consent of a user who is not an admin with two-factor", async () => {
+    const cookie = await createSessionCookie(testDb, "user");
+
+    expect(
+      auth.api.oauth2Consent({ headers: { cookie }, body: { accept: true } }),
+    ).rejects.toMatchObject({ body: { code: "MCP_ADMIN_REQUIRED" } });
+  });
+});

@@ -188,8 +188,8 @@ export const orderResult = t.Object(
     user: t.Object(
       {
         id: t.String(),
-        name: t.Nullable(t.String()),
-        email: t.Nullable(t.String()),
+        name: t.String(),
+        email: t.String(),
       },
       { additionalProperties: false },
     ),

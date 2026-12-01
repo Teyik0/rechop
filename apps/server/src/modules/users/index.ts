@@ -2,6 +2,7 @@ import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia, t } from "elysia";
 
+import { mcpPlugin } from "../mcp/tools";
 import * as UserModel from "./model";
 import { userService } from "./service";
 
@@ -12,12 +13,18 @@ export const userRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
+  .use(mcpPlugin)
   .get(
     "/",
     {
       access: "admin",
       query: UserModel.getQuery,
       response: { 200: t.Array(UserModel.userListItem) },
+      mcp: {
+        name: "list_users",
+        description:
+          "List customers and admins. Search by name or email, filter by role, ban or orders, sort by spend or activity.",
+      },
     },
     async ({ query }) => await userService.get(query),
   )
@@ -27,6 +34,10 @@ export const userRouter = new Elysia({
       access: "admin",
       query: UserModel.facetsQuery,
       response: { 200: UserModel.facets },
+      mcp: {
+        name: "user_facets",
+        description: "Count users by role, ban and orders for the filters.",
+      },
     },
     async ({ query }) => await userService.facets(query),
   )
@@ -36,6 +47,11 @@ export const userRouter = new Elysia({
       access: "admin",
       params: t.Object({ id: t.String({ minLength: 1 }) }),
       response: { 200: UserModel.userResult },
+      mcp: {
+        name: "get_user",
+        description:
+          "Return one user with their activity. Use an id from list_users.",
+      },
     },
     async ({ params }) => await userService.getById(params),
   );
@@ -69,4 +85,25 @@ export const accountRouter = new Elysia({
       set.headers["cache-control"] = "private, no-store";
       return await userService.revokeSession(user.id, params.id);
     },
+  )
+  .get(
+    "/apps",
+    {
+      access: "login",
+      response: { 200: t.Array(UserModel.appItem) },
+    },
+    async ({ set, user }) => {
+      set.headers["cache-control"] = "private, no-store";
+      return await userService.apps(user.id);
+    },
+  )
+  .delete(
+    "/apps/:clientId",
+    {
+      access: "login",
+      params: t.Object({ clientId: t.String({ minLength: 1 }) }),
+      response: { 200: t.Object({ clientId: t.String() }) },
+    },
+    async ({ params, user }) =>
+      await userService.revokeApp(user.id, params.clientId),
   );

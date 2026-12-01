@@ -7,6 +7,7 @@ import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
+import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
@@ -21,6 +22,7 @@ export const ordersRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
   .use(furinInvalidate())
+  .use(mcpPlugin)
   .post(
     "/checkout",
     {
@@ -39,6 +41,11 @@ export const ordersRouter = new Elysia({
       access: "login",
       query: OrderModel.getQuery,
       response: { 200: OrderModel.listResult },
+      mcp: {
+        name: "list_orders",
+        description:
+          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in euro cents. Example: { status: ["PAID"], period: "30d" }.',
+      },
     },
     async ({ query, user }) =>
       await orderService.get({ ...query, ...visibility(user) }),
@@ -49,6 +56,11 @@ export const ordersRouter = new Elysia({
       access: "admin",
       query: OrderModel.facetsQuery,
       response: { 200: OrderModel.facets },
+      mcp: {
+        name: "order_facets",
+        description:
+          "Count orders and summarize backlog and shipping delay over a period. Use for aggregates, not a single order. Revenue is in euro cents.",
+      },
     },
     async ({ query }) => await orderService.facets(query),
   )
@@ -58,6 +70,11 @@ export const ordersRouter = new Elysia({
       access: "admin",
       query: OrderModel.revenueQuery,
       response: { 200: OrderModel.revenue },
+      mcp: {
+        name: "revenue",
+        description:
+          "Revenue for a period, in euro cents. Use for money totals only; use order_facets for counts and delays.",
+      },
     },
     async ({ query }) => await orderService.revenue(query),
   )
@@ -67,6 +84,10 @@ export const ordersRouter = new Elysia({
     {
       access: "login",
       response: { 200: OrderModel.orderResult },
+      mcp: {
+        name: "get_order",
+        description: "Return one order by id. Use after list_orders.",
+      },
     },
     async ({ params, user }) =>
       await orderService.getById({ ...params, ...visibility(user) }),
@@ -78,6 +99,11 @@ export const ordersRouter = new Elysia({
       body: OrderModel.updateStatusBody,
       response: {
         200: OrderModel.orderResult,
+      },
+      mcp: {
+        name: "update_order_status",
+        description:
+          "Move an order: PENDING to CANCELLED (closes its Stripe checkout), PAID to FULFILLED, PAID or FULFILLED to REFUNDED (refunds the customer through Stripe). Confirm with the user before refunding.",
       },
     },
     async ({ params, body, invalidate }) => {
@@ -98,6 +124,11 @@ export const ordersRouter = new Elysia({
       body: OrderModel.updateShippingBody,
       response: {
         200: OrderModel.orderResult,
+      },
+      mcp: {
+        name: "update_order_shipping",
+        description:
+          "Mark a fulfilled order SHIPPED with its trackingNumber, then DELIVERED.",
       },
     },
     async ({ params, body, invalidate }) => {

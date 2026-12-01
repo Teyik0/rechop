@@ -266,7 +266,7 @@ describe.concurrent("products", () => {
     const userId = randomLowerString(16);
     await db
       .insert(userTable)
-      .values({ id: userId, email: `${userId}@test.dev` });
+      .values({ id: userId, name: userId, email: `${userId}@test.dev` });
     await db.insert(commentTable).values({
       id: Bun.randomUUIDv7(),
       text: "avis",
