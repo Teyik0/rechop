@@ -24,16 +24,21 @@ import type { Session } from "./components/sessions-card";
 import { SessionsCard } from "./components/sessions-card";
 import { TwoFactorCard } from "./components/two-factor-card";
 
-const tab = t.Union([
-  t.Literal("profile"),
-  t.Literal("security"),
-  t.Literal("sessions"),
-]);
-
 export const route = defineRoute("/(dashboard)/account/")
   .config({
     mode: "ssr",
-    query: t.Object({ tab: t.Optional(tab) }, { additionalProperties: false }),
+    query: t.Object(
+      {
+        tab: t.Optional(
+          t.Union([
+            t.Literal("profile"),
+            t.Literal("security"),
+            t.Literal("sessions"),
+          ]),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     loaderDeps: () => ({}),
   })
   .loader(async ({ headers: { cookie } }) => {
