@@ -119,6 +119,7 @@ export type facets = UnwrapSchema<typeof facets>;
 export const inventoryResult = t.Object(
   {
     ...stockResult.properties,
+    productSlug: t.Nullable(t.String()),
     maxPerUnit: t.Nullable(stockAmount),
     state: stockState,
     selling: t.Boolean(),

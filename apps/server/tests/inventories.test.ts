@@ -160,6 +160,7 @@ describe.concurrent("Inventory routes", () => {
     expect(data).toMatchObject({
       productId: variant.productId,
       productName: owner.name,
+      productSlug: owner.slug,
       usedBy: { products: 1, variants: 1 },
     });
   });

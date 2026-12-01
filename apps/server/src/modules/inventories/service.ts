@@ -93,6 +93,7 @@ const stocks = (tx: Tx | typeof db = db) =>
       id: inventoryTable.id,
       productId,
       productName: productTable.name,
+      productSlug: productTable.slug,
       name: inventoryTable.name,
       dimension: inventoryTable.dimension,
       quantity: available.mapWith(Number),

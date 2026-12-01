@@ -557,12 +557,12 @@ function StockLevel({ stock }: { stock: Stock }) {
 function UsedBy({ query, stock }: { query: StocksQuery; stock: Stock }) {
   const { products, variants } = stock.usedBy;
   const detail = `${formatCount(variants)} ${variants === 1 ? "variant" : "variants"}${stock.selling ? "" : " · not selling"}`;
-  if (stock.productId && products === 1) {
+  if (stock.productSlug && products === 1) {
     return (
       <Link
         className="hover:bg-muted -mx-2 grid rounded-md px-2 py-1"
-        search={{ edit: stock.productId }}
-        to="/products"
+        params={{ slug: stock.productSlug }}
+        to="/products/:slug"
       >
         <span className="truncate first-letter:uppercase">
           {stock.productName}
