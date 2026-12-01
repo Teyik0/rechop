@@ -9,10 +9,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@spice-world/ui/components/tooltip";
+import { useQuery } from "@teyik0/furin/client";
 import { useState } from "react";
 
 import { Panel } from "../../../components/panel";
 import { Stats } from "../../../components/stats";
+import { api } from "../../../lib/api";
 import {
   changeOf,
   formatCount,
@@ -30,6 +32,11 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const signed = (cents: number) =>
   `${cents < 0 ? "−" : "+"}${formatPrice(Math.abs(cents))}`;
 
+function useLiveRevenue(period: Period, fallback: OrderModel.revenue) {
+  const { data } = useQuery(api.orders.revenue.get.live({ query: { period } }));
+  return data ?? fallback;
+}
+
 export function Kpis({
   revenue,
   users,
@@ -43,16 +50,17 @@ export function Kpis({
       `kpis: facets payload without counts: ${JSON.stringify(users)}`,
     );
   }
-  const total = sum(revenue.days.map((day) => day.revenue));
-  const orders = sum(revenue.days.map((day) => day.orders));
-  const recent = revenue.days.slice(-14);
+  const month = useLiveRevenue("30d", revenue);
+  const total = sum(month.days.map((day) => day.revenue));
+  const orders = sum(month.days.map((day) => day.orders));
+  const recent = month.days.slice(-14);
   return (
     <Stats
       items={[
         {
           label: "Revenue · 30 Days",
           value: formatPrice(total),
-          ...changeOf(total, revenue.previousRevenue),
+          ...changeOf(total, month.previousRevenue),
           trend: recent.map((day) => day.revenue),
         },
         {
@@ -82,6 +90,7 @@ export function Kpis({
 
 export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
   const [period, setPeriod] = useState<Period>("30d");
+  const shown = useLiveRevenue(period, revenue[period]);
   return (
     <Panel
       action={
@@ -115,7 +124,7 @@ export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
       }
       title="Revenue"
     >
-      <RevenueChart {...revenue[period]} />
+      <RevenueChart {...shown} />
     </Panel>
   );
 }
