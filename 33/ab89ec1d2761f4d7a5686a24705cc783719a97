@@ -1,0 +1,23 @@
+apps/dashboard/src/app/(dashboard)/products/components/category-dialog.tsx
+  s_a6132dfd103c42::t_6b0527e7db4171 496,499
+  s_a6132dfd103c42::t_9513890619107b 491
+apps/dashboard/src/app/(dashboard)/products/components/product-quick-edit.tsx
+  s_a6132dfd103c42::t_33933e246f028e 337
+  s_a6132dfd103c42::t_fe6bd3aede9cc1 338
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "33ab89ec1d2761f4d7a5686a24705cc783719a97",
+  "prompts": {},
+  "sessions": {
+    "s_a6132dfd103c42": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dced0a8ddffea7FjvSH59dYOMd",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
