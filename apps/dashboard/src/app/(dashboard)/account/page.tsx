@@ -9,7 +9,7 @@ import { LockIcon, MonitorIcon, UserIcon } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
 
 import { Page } from "../../../components/page";
-import { authClient } from "../../../lib/api";
+import { api, authClient } from "../../../lib/api";
 import { AccountRail } from "./components/account-rail";
 import type { Passkey } from "./components/passkeys-card";
 import { PasskeysCard } from "./components/passkeys-card";
@@ -24,16 +24,21 @@ import type { Session } from "./components/sessions-card";
 import { SessionsCard } from "./components/sessions-card";
 import { TwoFactorCard } from "./components/two-factor-card";
 
-const tab = t.Union([
-  t.Literal("profile"),
-  t.Literal("security"),
-  t.Literal("sessions"),
-]);
-
 export const route = defineRoute("/(dashboard)/account/")
   .config({
     mode: "ssr",
-    query: t.Object({ tab: t.Optional(tab) }, { additionalProperties: false }),
+    query: t.Object(
+      {
+        tab: t.Optional(
+          t.Union([
+            t.Literal("profile"),
+            t.Literal("security"),
+            t.Literal("sessions"),
+          ]),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     loaderDeps: () => ({}),
   })
   .loader(async ({ headers: { cookie } }) => {
@@ -45,7 +50,7 @@ export const route = defineRoute("/(dashboard)/account/")
       }),
       authClient.listAccounts({ fetchOptions }),
       authClient.passkey.listUserPasskeys({ fetchOptions }),
-      authClient.listSessions({ fetchOptions }),
+      api.account.sessions.get({ headers: fetchOptions.headers }),
     ]);
     if (session.error || !session.data) {
       throw new Error(session.error?.message ?? "No session");
@@ -57,11 +62,11 @@ export const route = defineRoute("/(dashboard)/account/")
       throw new Error(passkeys.error.message);
     }
     if (sessions.error) {
-      throw new Error(sessions.error.message);
+      throw sessions.error;
     }
     return {
       accounts: accounts.data,
-      currentSession: session.data.session.token,
+      currentSession: session.data.session.id,
       me: session.data.user,
       passkeys: passkeys.data,
       sessions: sessions.data,

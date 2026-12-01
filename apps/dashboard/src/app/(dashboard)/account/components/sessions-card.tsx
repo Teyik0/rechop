@@ -1,3 +1,4 @@
+import type * as UserModel from "@spice-world/server/modules/users/model";
 import { Badge } from "@spice-world/ui/components/badge";
 import { Button } from "@spice-world/ui/components/button";
 import { useRouter } from "@teyik0/furin/link";
@@ -6,13 +7,12 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { SettingsCard } from "../../../../components/settings-card";
-import { authClient } from "../../../../lib/api";
+import { toastProblem } from "../../../../components/toaster";
+import { api, authClient } from "../../../../lib/api";
 import { device, MOBILE } from "../../../../lib/device";
 import { formatAgo } from "../../../../lib/format";
 
-export type Session = NonNullable<
-  Awaited<ReturnType<typeof authClient.listSessions>>["data"]
->[number];
+export type Session = UserModel.sessionItem;
 
 export function SessionsCard({
   current,
@@ -25,7 +25,7 @@ export function SessionsCard({
   const [pending, startTransition] = useTransition();
   const ordered = sessions.toSorted(
     (a, b) =>
-      Number(b.token === current) - Number(a.token === current) ||
+      Number(b.id === current) - Number(a.id === current) ||
       new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   );
   return (
@@ -61,7 +61,7 @@ export function SessionsCard({
           const Icon = MOBILE.test(session.userAgent ?? "")
             ? SmartphoneIcon
             : MonitorIcon;
-          const isCurrent = session.token === current;
+          const isCurrent = session.id === current;
           return (
             <li className="flex items-center gap-3 px-4 py-3" key={session.id}>
               <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
@@ -93,11 +93,11 @@ export function SessionsCard({
                   disabled={pending}
                   onClick={() =>
                     startTransition(async () => {
-                      const { error } = await authClient.revokeSession({
-                        token: session.token,
-                      });
+                      const { error } = await api.account
+                        .sessions({ id: session.id })
+                        .delete();
                       if (error) {
-                        toast.error(error.message ?? "Couldn’t sign out.");
+                        toastProblem(error.value);
                         return;
                       }
                       toast.success("Signed out.");
