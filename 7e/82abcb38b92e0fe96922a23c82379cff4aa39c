@@ -1,0 +1,38 @@
+apps/server/tests/users.test.ts
+  s_a93f868a66021d::t_a36ab26fc0c879 17-19,326,337-340
+  s_a93f868a66021d::t_e3caf0cad5b0be 303-325,327-328,330-335,341-347,352-353,362,365-366
+  s_a93f868a66021d::t_1cf49bd516eab2 329,336,348-351,354-361,363-364
+  s_a93f868a66021d::t_b96f38b2a07390 4,6
+  s_a93f868a66021d::t_8e999318b10697 367-370
+apps/server/src/index.ts
+  s_a93f868a66021d::t_1de071637b20d0 12,51
+apps/server/src/modules/users/model.ts
+  s_a93f868a66021d::t_eb48d6b7099aa1 88-99
+apps/server/src/modules/users/service.ts
+  s_a93f868a66021d::t_15bd3408c563fa 180-198
+apps/dashboard/src/app/(dashboard)/account/page.tsx
+  s_a93f868a66021d::t_0f0ed7aea4d4ff 48
+  s_a93f868a66021d::t_6992e70fea1c15 12
+  s_a93f868a66021d::t_374ff6227bf492 60
+apps/dashboard/src/app/(dashboard)/account/components/sessions-card.tsx
+  s_a93f868a66021d::t_899500abc11473 14
+  s_a93f868a66021d::t_908221864f5a50 1
+apps/server/src/modules/users/index.ts
+  s_a93f868a66021d::t_f342f11bcca168 42-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7e82abcb38b92e0fe96922a23c82379cff4aa39c",
+  "prompts": {},
+  "sessions": {
+    "s_a93f868a66021d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dcf0b37c0ffe6PEM0HY2jktuJk",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
