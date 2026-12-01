@@ -1,0 +1,35 @@
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_a6132dfd103c42::t_2a0cd41f12063e 870-883
+apps/server/tests/inventories.test.ts
+  s_a6132dfd103c42::t_80d89e7d4f3fd6 133
+  s_a6132dfd103c42::t_08c51b2f128135 166,171-186
+  s_a6132dfd103c42::t_83e9f2fd9c9643 13
+  s_a6132dfd103c42::t_61ab52fe594de9 326-329
+  s_a6132dfd103c42::t_8c234851e9dfd9 330-331,337,346
+  s_a6132dfd103c42::t_42d91db4427b75 187-188
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-products.tsx
+  s_a6132dfd103c42::t_c8272e500a407a 131-151
+apps/server/src/modules/inventories/service.ts
+  s_a6132dfd103c42::t_c5fd1ecf2f6f1d 91-99,107,120
+  s_a6132dfd103c42::t_06b8fa7127a08f 258,268
+  s_a6132dfd103c42::t_8e02038df59cc2 25
+apps/server/src/modules/inventories/model.ts
+  s_a6132dfd103c42::t_671eff14e322d5 147
+  s_a6132dfd103c42::t_f783eb2876b968 123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "83100c6e7da796287a6aad5a4085c55e60d9ef8f",
+  "prompts": {},
+  "sessions": {
+    "s_a6132dfd103c42": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dced0a8ddffea7FjvSH59dYOMd",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
