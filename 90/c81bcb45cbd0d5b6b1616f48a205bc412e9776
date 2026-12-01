@@ -1,0 +1,27 @@
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_a6132dfd103c42::t_8165717cb07c28 57-70,72-77
+  s_a6132dfd103c42::t_a9ec4d907908c2 101,107,112-119
+  s_a6132dfd103c42::t_28d23f8f6b3380 30-31
+  s_a6132dfd103c42::t_f47ebcd79fe3b5 123-130
+apps/dashboard/src/app/(dashboard)/components/revenue.tsx
+  s_a6132dfd103c42::t_8582fe24fe2bb1 83
+  s_a6132dfd103c42::t_2225340283b883 118
+  s_a6132dfd103c42::t_6f7c43f09832e9 25-26
+  s_a6132dfd103c42::t_1c21bb98900551 33-39,46-48,54-55,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90c81bcb45cbd0d5b6b1616f48a205bc412e9776",
+  "prompts": {},
+  "sessions": {
+    "s_a6132dfd103c42": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dced0a8ddffea7FjvSH59dYOMd",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
