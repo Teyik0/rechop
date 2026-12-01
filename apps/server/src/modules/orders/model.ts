@@ -200,6 +200,7 @@ export const orderResult = t.Object(
           orderId: uuid,
           productId: t.Nullable(uuid),
           productName: t.String(),
+          productSlug: t.Nullable(t.String()),
           productImage: t.Nullable(t.String()),
           variantId: t.Nullable(uuid),
           variantName: t.Nullable(t.String()),
