@@ -349,11 +349,12 @@ describe.concurrent("account routes", () => {
       insertSession(stranger.id, new Date(now + hour), new Date(now)),
     ]);
 
-    const { data, status } = await treaty(accountRouter, {
+    const { data, response, status } = await treaty(accountRouter, {
       headers: { cookie },
     }).account.sessions.get();
 
     expect(status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(data?.map(({ id }) => id)).toEqual([current.id, newer.id, older.id]);
     expect(data?.[0]).not.toHaveProperty("token");
     expect(data?.map(({ id }) => id)).not.toContain(expired.id);
@@ -388,6 +389,9 @@ describe.concurrent("account routes", () => {
     const { data } = await client.account.sessions.get();
 
     expect(revoked.status).toBe(200);
+    expect(revoked.response.headers.get("cache-control")).toBe(
+      "private, no-store",
+    );
     expect(data?.map(({ id }) => id)).not.toContain(other.id);
     expect(
       await testDb.db

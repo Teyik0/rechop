@@ -45,6 +45,7 @@ export const accountRouter = new Elysia({
   prefix: "/account",
   tags: ["Account"],
 })
+  .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
   .get(
     "/sessions",
