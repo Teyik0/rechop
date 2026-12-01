@@ -1,0 +1,35 @@
+apps/dashboard/src/app/(dashboard)/products/components/bulk-actions.tsx
+  s_e3319bda7ee7fe::t_db5f0ef5702154 39-42,52
+apps/server/src/modules/products/service.ts
+  s_e3319bda7ee7fe::t_6aed3a7972b9a8 763
+  s_e3319bda7ee7fe::t_cdcb65c77763e2 752
+  s_e3319bda7ee7fe::t_d0da052304a5cb 1563-1576,1580-1593,1595-1596,1598,1600-1612,1618
+  s_e3319bda7ee7fe::t_4e680e77b532a0 753
+apps/server/tests/products/consistency.test.ts
+  s_e3319bda7ee7fe::t_cfa5dae4e5bfca 595-604
+  s_e3319bda7ee7fe::t_3d1dc5bb9a04aa 706,709
+apps/server/tests/orders/checkout.test.ts
+  s_e3319bda7ee7fe::t_2c29434ef2dec1 1069-1071
+apps/server/tests/cdn.test.ts
+  s_e3319bda7ee7fe::t_dbf82e2dc05bc7 294-295
+apps/server/tests/products/bulk.test.ts
+  s_e3319bda7ee7fe::t_7a34e0f8111553 51
+apps/server/src/modules/products/model.ts
+  s_e3319bda7ee7fe::t_3a6bb162aa7e56 352,354
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eba581f22ba80f8b5f8f8c298274453b64df1276",
+  "prompts": {},
+  "sessions": {
+    "s_e3319bda7ee7fe": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dcdd456b3ffeskKU6wXzvWUGQC",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
