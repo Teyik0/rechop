@@ -36,7 +36,8 @@ export function Kpis({ users }: { users: UserModel.facets }) {
   const { data } = useQuery(
     api.orders.revenue.get.live({ query: { period: "30d" } }),
   );
-  if (!Number.isFinite(users.all)) {
+  const counts = [users.all, users.withOrders, users.joinedLast30Days];
+  if (!counts.every(Number.isFinite)) {
     throw new Error(
       `kpis: facets payload without counts: ${JSON.stringify(users)}`,
     );
@@ -83,7 +84,9 @@ export function Kpis({ users }: { users: UserModel.facets }) {
 
 export function RevenuePanel() {
   const [period, setPeriod] = useState<Period>("30d");
-  const { data } = useQuery(api.orders.revenue.get.live({ query: { period } }));
+  const { data, error } = useQuery(
+    api.orders.revenue.get.live({ query: { period } }),
+  );
   return (
     <Panel
       action={
@@ -117,9 +120,32 @@ export function RevenuePanel() {
       }
       title="Revenue"
     >
-      {data ? <RevenueChart {...data} /> : <Skeleton className="m-4 h-56" />}
+      <RevenueBody
+        data={data}
+        failed={error?.value.detail ?? error?.value.title}
+      />
     </Panel>
   );
+}
+
+function RevenueBody({
+  data,
+  failed,
+}: {
+  data: OrderModel.revenue | undefined;
+  failed: string | undefined;
+}) {
+  if (data) {
+    return <RevenueChart {...data} />;
+  }
+  if (failed) {
+    return (
+      <p className="text-muted-foreground px-4 py-10 text-center text-sm">
+        {failed}
+      </p>
+    );
+  }
+  return <Skeleton className="m-4 h-56" />;
 }
 
 const niceCeil = (value: number) => {
