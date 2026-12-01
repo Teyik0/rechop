@@ -120,6 +120,7 @@ export const inventoryResult = t.Object(
   {
     ...stockResult.properties,
     productSlug: t.Nullable(t.String()),
+    productImg: t.Nullable(t.String()),
     maxPerUnit: t.Nullable(stockAmount),
     state: stockState,
     selling: t.Boolean(),
@@ -143,6 +144,7 @@ export const stockProduct = t.Object(
     productId: uuid,
     productName: t.String(),
     productSlug: t.String(),
+    productImg: t.Nullable(t.String()),
     variants: t.Integer(),
     minPerUnit: quantityPerUnit,
     maxPerUnit: quantityPerUnit,

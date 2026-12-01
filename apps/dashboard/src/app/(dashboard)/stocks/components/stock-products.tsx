@@ -128,13 +128,27 @@ function Loaded({ id }: { id: string }) {
                     className="hover:bg-muted relative -mx-2 grid grid-cols-[1fr_4.5rem_6.5rem] items-center gap-2 rounded-md px-2 py-2 text-sm"
                     key={product.productId}
                   >
-                    <Link
-                      className={`truncate first-letter:uppercase ${ROW_LINK}`}
-                      params={{ slug: product.productSlug }}
-                      to="/products/:slug"
-                    >
-                      {product.productName}
-                    </Link>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="bg-muted size-7 shrink-0 overflow-hidden rounded-md">
+                        {product.productImg ? (
+                          <img
+                            alt=""
+                            className="size-full object-cover"
+                            height={28}
+                            loading="lazy"
+                            src={product.productImg}
+                            width={28}
+                          />
+                        ) : null}
+                      </span>
+                      <Link
+                        className={`truncate first-letter:uppercase ${ROW_LINK}`}
+                        params={{ slug: product.productSlug }}
+                        to="/products/:slug"
+                      >
+                        {product.productName}
+                      </Link>
+                    </div>
                     <span className="text-muted-foreground text-right tabular-nums">
                       {formatCount(product.variants)}
                     </span>

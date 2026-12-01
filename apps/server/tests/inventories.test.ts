@@ -10,6 +10,7 @@ import { refreshListing } from "@spice-world/server/modules/products/service";
 import { eq, inArray } from "drizzle-orm";
 
 import {
+  imageTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -129,6 +130,7 @@ describe.concurrent("Inventory routes", () => {
     expect(created).toMatchObject({
       productId: null,
       productName: null,
+      productImg: null,
       dimension: "MASS",
       quantity: 5000,
       lowStockAt: 100,
@@ -161,8 +163,27 @@ describe.concurrent("Inventory routes", () => {
       productId: variant.productId,
       productName: owner.name,
       productSlug: owner.slug,
+      productImg: null,
       usedBy: { products: 1, variants: 1 },
     });
+  });
+
+  test("shows the cover of the product that owns the stock", async () => {
+    const variant = await createTestVariant(testDb);
+    const url = `https://mock-uploadthing.com/${randomLowerString()}.webp`;
+    await testDb.db.insert(imageTable).values({
+      id: Bun.randomUUIDv7(),
+      position: 0,
+      productId: variant.productId,
+      keyThumb: url,
+      keyMedium: url,
+      keyLarge: url,
+      urlThumb: url,
+      urlMedium: url,
+      urlLarge: url,
+    });
+    const { data } = await api.inventories({ id: variant.inventoryId }).get();
+    expect(data?.productImg).toBe(url);
   });
 
   test.each([
@@ -302,11 +323,18 @@ describe.concurrent("Inventory routes", () => {
         one.products.get({ query: { take: 101 } }),
       ]);
     expect(byId?.usedBy).toEqual({ products: 2, variants: 3 });
+    const [pairCover, singleCover] = await Promise.all([
+      read(pair.id),
+      read(single.id),
+    ]);
+    const coverOf = (cover: typeof pairCover) =>
+      cover.images.find(({ position }) => position === 0)?.urlThumb ?? null;
     const expected = [
       {
         productId: pair.id,
         productName: pair.name,
         productSlug: pair.slug,
+        productImg: coverOf(pairCover),
         variants: 2,
         minPerUnit: 1,
         maxPerUnit: 3,
@@ -315,6 +343,7 @@ describe.concurrent("Inventory routes", () => {
         productId: single.id,
         productName: single.name,
         productSlug: single.slug,
+        productImg: coverOf(singleCover),
         variants: 1,
         minPerUnit: 2,
         maxPerUnit: 2,

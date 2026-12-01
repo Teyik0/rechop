@@ -22,6 +22,7 @@ import {
 import { status } from "elysia";
 
 import {
+  imageTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -87,6 +88,15 @@ const usedBy = db
   .where(eq(variantInventoryTable.inventoryId, inventoryTable.id))
   .as("usedBy");
 
+const cover = db
+  .select({ urlThumb: imageTable.urlThumb })
+  .from(imageTable)
+  .where(
+    and(eq(imageTable.productId, productTable.id), eq(imageTable.position, 0)),
+  )
+  .limit(1)
+  .as("cover");
+
 const stocks = (tx: Tx | typeof db = db) =>
   tx
     .select({
@@ -94,6 +104,7 @@ const stocks = (tx: Tx | typeof db = db) =>
       productId,
       productName: productTable.name,
       productSlug: productTable.slug,
+      productImg: cover.urlThumb,
       name: inventoryTable.name,
       dimension: inventoryTable.dimension,
       quantity: available.mapWith(Number),
@@ -106,6 +117,7 @@ const stocks = (tx: Tx | typeof db = db) =>
     })
     .from(inventoryTable)
     .leftJoin(productTable, eq(productTable.id, productId))
+    .leftJoinLateral(cover, sql`true`)
     .crossJoinLateral(usedBy)
     .$dynamic();
 
@@ -243,6 +255,7 @@ export const inventoryService = {
           productId: productTable.id,
           productName: productTable.name,
           productSlug: productTable.slug,
+          productImg: max(cover.urlThumb),
           variants: count(),
           minPerUnit: min(variantInventoryTable.quantityPerUnit),
           maxPerUnit: max(variantInventoryTable.quantityPerUnit),
@@ -252,6 +265,7 @@ export const inventoryService = {
           productTable,
           eq(productTable.id, variantInventoryTable.productId),
         )
+        .leftJoinLateral(cover, sql`true`)
         .where(eq(variantInventoryTable.inventoryId, id))
         .groupBy(productTable.id)
         .orderBy(asc(productTable.name), asc(productTable.id))
