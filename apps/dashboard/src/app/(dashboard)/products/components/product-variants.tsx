@@ -1084,9 +1084,10 @@ function ExistingStocks({
         className="w-64"
         placeholder="Link existing stock…"
       />
-      <ComboboxContent>
+      <ComboboxContent className="flex flex-col">
         <ComboboxEmpty>{emptyText}</ComboboxEmpty>
         <ComboboxList
+          className="min-h-0"
           onScroll={(e) => {
             const { clientHeight, scrollHeight, scrollTop } = e.currentTarget;
             if (
@@ -1112,7 +1113,7 @@ function ExistingStocks({
           )}
         </ComboboxList>
         {loadable ? (
-          <div className="border-t p-1">
+          <div className="shrink-0 border-t p-1">
             <Button
               className="w-full"
               onClick={() => !loading.current && load(name, list)}
