@@ -331,62 +331,66 @@ function QuickEditForm({
       </SheetHeader>
 
       <div className="flex flex-1 flex-col gap-6 overflow-y-auto overscroll-contain p-4 motion-safe:scroll-smooth">
-        {thumbnail ? (
-          <img
-            alt={thumbnail.altText ?? ""}
-            className="bg-muted aspect-square w-full rounded-lg object-contain"
-            height={320}
-            src={thumbnail.urlMedium}
-            width={320}
-          />
-        ) : null}
         <FieldGroup>
-          <form.AppField name="name">
-            {(field) => (
-              <field.TextField
-                autoComplete="off"
-                label="Name"
-                onChange={(e) =>
-                  field.handleChange(e.target.value.toLowerCase())
-                }
-                spellCheck={false}
+          <div className="flex items-center gap-4">
+            {thumbnail ? (
+              <img
+                alt={thumbnail.altText ?? ""}
+                className="bg-muted size-28 shrink-0 rounded-lg object-contain"
+                height={112}
+                src={thumbnail.urlMedium}
+                width={112}
               />
-            )}
-          </form.AppField>
+            ) : null}
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              <form.AppField name="name">
+                {(field) => (
+                  <field.TextField
+                    autoComplete="off"
+                    label="Name"
+                    onChange={(e) =>
+                      field.handleChange(e.target.value.toLowerCase())
+                    }
+                    spellCheck={false}
+                  />
+                )}
+              </form.AppField>
+              <form.Field name="status">
+                {(field) => (
+                  <Field>
+                    <FieldLabel>Status</FieldLabel>
+                    <ToggleGroup
+                      className="bg-muted w-full rounded-lg p-0.5"
+                      onValueChange={([next]) => {
+                        const status = STATUSES.find((s) => s === next);
+                        if (status) {
+                          field.handleChange(status);
+                        }
+                      }}
+                      size="sm"
+                      spacing={0}
+                      value={[field.state.value]}
+                    >
+                      {STATUSES.map((status) => (
+                        <ToggleGroupItem
+                          className="data-pressed:bg-background flex-1 rounded-md! data-pressed:shadow-sm"
+                          key={status}
+                          value={status}
+                        >
+                          {label(status)}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </Field>
+                )}
+              </form.Field>
+            </div>
+          </div>
           <form.AppField name="description">
             {(field) => (
               <field.TextareaField className="min-h-24" label="Description" />
             )}
           </form.AppField>
-          <form.Field name="status">
-            {(field) => (
-              <Field>
-                <FieldLabel>Status</FieldLabel>
-                <ToggleGroup
-                  className="bg-muted w-full rounded-lg p-0.5"
-                  onValueChange={([next]) => {
-                    const status = STATUSES.find((s) => s === next);
-                    if (status) {
-                      field.handleChange(status);
-                    }
-                  }}
-                  size="sm"
-                  spacing={0}
-                  value={[field.state.value]}
-                >
-                  {STATUSES.map((status) => (
-                    <ToggleGroupItem
-                      className="data-pressed:bg-background flex-1 rounded-md! data-pressed:shadow-sm"
-                      key={status}
-                      value={status}
-                    >
-                      {label(status)}
-                    </ToggleGroupItem>
-                  ))}
-                </ToggleGroup>
-              </Field>
-            )}
-          </form.Field>
         </FieldGroup>
 
         {perVariant || !draft.stocks.some(({ owned }) => owned) ? null : (
