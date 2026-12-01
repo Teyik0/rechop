@@ -236,7 +236,7 @@ export function UserHeader({
               <button
                 aria-label={`Copy ${profile.email}`}
                 className="hover:text-foreground inline-flex items-center gap-1.5"
-                onClick={() => copy(profile.email ?? "")}
+                onClick={() => copy(profile.email)}
                 type="button"
               >
                 <MailIcon className="size-3.5" />

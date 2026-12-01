@@ -138,7 +138,7 @@ export function OrderView({ initial }: { initial: Order }) {
           {next.includes("REFUNDED") ? (
             <Confirm
               action="Refund"
-              description={`Stripe refunds ${formatPrice(order.totalAmount)} to ${order.user.name ?? "the customer"}. Items not shipped yet go back on sale. This can’t be undone.`}
+              description={`Stripe refunds ${formatPrice(order.totalAmount)} to ${order.user.name || "the customer"}. Items not shipped yet go back on sale. This can’t be undone.`}
               disabled={pending}
               onConfirm={() =>
                 updateStatus("REFUNDED", `Order #${order.number} refunded.`)
