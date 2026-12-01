@@ -1,0 +1,29 @@
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_a6132dfd103c42::t_8fe43bb272977c 57-63,65-76,81-83
+  s_a6132dfd103c42::t_e2e7c9e1266ebf 107-108,114-117,119,121
+  s_a6132dfd103c42::t_1d38a3ae340ca5 122,124-131,135-157
+apps/dashboard/src/app/(dashboard)/components/revenue.tsx
+  s_a6132dfd103c42::t_23573c5068f4c4 127
+  s_a6132dfd103c42::t_85fae84dccd4f6 93
+  s_a6132dfd103c42::t_60b7ddf00e8593 63
+  s_a6132dfd103c42::t_6317e3affaeb7c 53-56
+  s_a6132dfd103c42::t_d6ba01ea1222dd 35-39
+  s_a6132dfd103c42::t_66bd449a8720c2 17
+  s_a6132dfd103c42::t_98aeb14d04d839 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "395677ef460742bdd92bf682261c00960f9f8972",
+  "prompts": {},
+  "sessions": {
+    "s_a6132dfd103c42": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dced0a8ddffea7FjvSH59dYOMd",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
