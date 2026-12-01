@@ -32,6 +32,7 @@ import {
   ReceiptTextIcon,
   SunIcon,
   UsersIcon,
+  WarehouseIcon,
 } from "lucide-react";
 
 import { authClient } from "../lib/api";
@@ -42,6 +43,7 @@ const NAV = [
   { title: "Dashboard", to: "/", icon: ChartSplineIcon },
   { title: "Orders", to: "/orders", icon: ReceiptTextIcon },
   { title: "Products", to: "/products", icon: BoxesIcon },
+  { title: "Stocks", to: "/stocks", icon: WarehouseIcon },
   { title: "Users", to: "/users", icon: UsersIcon },
 ] as const;
 

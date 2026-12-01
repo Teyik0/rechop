@@ -18,6 +18,7 @@ import { Link, useRouter } from "@teyik0/furin/link";
 import type { SortOption } from "../../../../components/filters";
 import { ColumnHeader } from "../../../../components/filters";
 import { LoadMore } from "../../../../components/load-more";
+import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
 import {
   formatAgo,
@@ -153,7 +154,7 @@ export function UsersTable({
                     <div className="grid min-w-0">
                       <span className="flex min-w-0 items-center gap-2">
                         <Link
-                          className="truncate font-medium after:absolute after:inset-0 hover:underline focus-visible:underline focus-visible:outline-none"
+                          className={`truncate font-medium ${ROW_LINK}`}
                           params={{ id: user.id }}
                           to="/users/:id"
                         >

@@ -25,6 +25,9 @@ jobs:
   deploy:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    environment:
+      name: Preview
+      url: ${{ steps.comment.outputs.web }}
     permissions:
       contents: read
       pull-requests: write # preview URLs comment
@@ -79,7 +82,9 @@ jobs:
       - run: bunx sst deploy --stage $STAGE --print-logs
 
       - name: Comment preview URLs
+        id: comment
         run: |
+          echo "web=https://$(jq -r .web .sst/outputs.json)" >> "$GITHUB_OUTPUT"
           gh pr comment ${{ github.event.number }} --edit-last --create-if-none --body "### Preview \`${PR_SHA::7}\`
           - Web: https://$(jq -r .web .sst/outputs.json)
           - Storefront: https://$(jq -r .storefront .sst/outputs.json)

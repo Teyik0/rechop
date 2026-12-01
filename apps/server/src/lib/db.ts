@@ -1,5 +1,6 @@
 import { SQL } from "bun";
-import { DrizzleQueryError } from "drizzle-orm";
+import type { AnyColumn } from "drizzle-orm";
+import { DrizzleQueryError, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import type { HTTPError } from "elysia";
 
@@ -7,9 +8,20 @@ import { relations } from "../../drizzle/relations";
 import { env } from "./env";
 
 export const db = drizzle({
-  connection: env.DATABASE_URL,
+  client: new SQL({
+    url: env.DATABASE_URL,
+    connection: { statement_timeout: "8s" },
+  }),
   relations,
 });
+
+export const rowColumn = <TColumn extends AnyColumn>(
+  row: "old" | "new" | "excluded",
+  column: TColumn,
+) =>
+  sql<
+    TColumn["_"]["data"]
+  >`${sql.raw(row)}.${sql.identifier(column.name)}`.mapWith(column);
 
 type ConstraintFailure = (new () => HTTPError) & {
   constraints: readonly string[];

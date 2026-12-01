@@ -1,7 +1,16 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
-import { imageResult, onceEach, uuid } from "../shared";
+import {
+  quantityPerUnit,
+  stockAmount,
+  stockDimension,
+  stockEdit,
+  stockFields,
+  stockResult,
+  stockState,
+} from "../inventories/model";
+import { imageResult, onceEach, skip, take, uuid } from "../shared";
 
 export const MAX_IMAGES_PER_PRODUCT = 10;
 
@@ -13,60 +22,96 @@ const productName = t.String({
     "Use 3 to 100 lowercase letters, with single spaces between words. A product cannot be named new.",
 });
 
-export const stockMode = t.Union([t.Literal("VARIANT"), t.Literal("SHARED")]);
-export type stockMode = UnwrapSchema<typeof stockMode>;
-export const stockDimension = t.Union([
-  t.Literal("COUNT"),
-  t.Literal("MASS"),
-  t.Literal("VOLUME"),
-  t.Literal("LENGTH"),
-  t.Literal("AREA"),
-]);
-export type stockDimension = UnwrapSchema<typeof stockDimension>;
+export const currency = t.Literal("EUR");
+export type currency = UnwrapSchema<typeof currency>;
 
-export const STOCK_UNITS = {
-  COUNT: { pcs: 1 },
-  MASS: { mg: 1, g: 1000, kg: 1_000_000 },
-  VOLUME: { ml: 1, cl: 10, l: 1000 },
-  LENGTH: { mm: 1, cm: 10, m: 1000 },
-  AREA: { "mm²": 1, "cm²": 100, "m²": 1_000_000 },
-} as const satisfies Record<stockDimension, Record<string, number>>;
+const stockRef = t.String({
+  minLength: 1,
+  maxLength: 64,
+  description:
+    "Key chosen by the client to link variants to a stock created in this same request. Never stored",
+});
 
-export const stockState = t.Union([
-  t.Literal("in"),
-  t.Literal("low"),
-  t.Literal("out"),
-]);
-export type stockState = UnwrapSchema<typeof stockState>;
-
-export const MAX_STOCK = 1_000_000_000_000;
-export const stockAmount = t.Integer({ minimum: 0, maximum: MAX_STOCK });
+export const MAX_PRICE = 99_999_999;
+const price = t.Integer({ minimum: 0, maximum: MAX_PRICE });
 
 const inventoryCreate = t.Object(
-  { quantity: stockAmount, lowStockAt: t.Optional(stockAmount) },
+  { ref: stockRef, ...stockFields },
   { additionalProperties: false },
 );
 
-const inventoryEdit = t.Object(
-  {
-    adjust: t.Optional(
-      t.Integer({
-        minimum: -MAX_STOCK,
-        maximum: MAX_STOCK,
-      }),
+export const inventoryOperations = t.Refine(
+  t.Object(
+    {
+      create: t.Optional(t.Array(inventoryCreate, { minItems: 1 })),
+      update: t.Optional(
+        t.Array(
+          t.Object(
+            { id: uuid, ...stockEdit },
+            { additionalProperties: false, minProperties: 2 },
+          ),
+          { minItems: 1 },
+        ),
+      ),
+      delete: t.Optional(t.Array(uuid, { minItems: 1 })),
+      release: t.Optional(t.Array(uuid, { minItems: 1 })),
+    },
+    { additionalProperties: false },
+  ),
+  ({ release = [], ...operations }) =>
+    onceEach({
+      ...operations,
+      delete: [...(operations.delete ?? []), ...release],
+    }),
+  () => "A stock can only be updated, deleted or released once per request",
+);
+export type inventoryOperations = UnwrapSchema<typeof inventoryOperations>;
+
+const stockLink = t.Union([
+  t.Object(
+    { inventoryId: uuid, quantityPerUnit },
+    { additionalProperties: false },
+  ),
+  t.Object({ ref: stockRef, quantityPerUnit }, { additionalProperties: false }),
+]);
+export type stockLink = UnwrapSchema<typeof stockLink>;
+const variantStock = t.Nullable(t.Array(stockLink, { minItems: 1 }));
+
+const stockKey = (link: stockLink) =>
+  "ref" in link ? link.ref : link.inventoryId;
+
+const stockRefsProblem = (
+  declared: { ref: string }[] = [],
+  variants: { stock?: stockLink[] | null }[] = [],
+) => {
+  const refs = declared.map(({ ref }) => ref);
+  const used = new Set(
+    variants.flatMap(({ stock }) =>
+      (stock ?? []).flatMap((link) => ("ref" in link ? [link.ref] : [])),
     ),
-    lowStockAt: t.Optional(stockAmount),
-  },
-  { additionalProperties: false, minProperties: 1 },
-);
-const sharedInventoryCreate = t.Object(
-  { dimension: stockDimension, ...inventoryCreate.properties },
-  { additionalProperties: false },
-);
-const sharedInventory = t.Union([sharedInventoryCreate, inventoryEdit]);
-export type sharedInventory = UnwrapSchema<typeof sharedInventory>;
-
-export const stockUsage = t.Integer({ minimum: 1, maximum: MAX_STOCK });
+  );
+  const repeated = refs.find((ref, index) => refs.indexOf(ref) !== index);
+  if (repeated) {
+    return `Stock ref "${repeated}" is declared twice`;
+  }
+  const unknown = [...used].find((ref) => !refs.includes(ref));
+  if (unknown) {
+    return `Stock ref "${unknown}" is used by a variant but not declared in inventories`;
+  }
+  const unused = refs.find((ref) => !used.has(ref));
+  if (unused) {
+    return `Stock ref "${unused}" is declared but no variant draws from it`;
+  }
+  if (
+    variants.some(
+      ({ stock }) =>
+        new Set(stock?.map(stockKey)).size !== (stock ?? []).length,
+    )
+  ) {
+    return "A variant links to the same stock twice";
+  }
+  return "";
+};
 
 export const productStatus = t.Union(
   [t.Literal("DRAFT"), t.Literal("PUBLISHED"), t.Literal("ARCHIVED")],
@@ -78,9 +123,9 @@ export type productStatus = UnwrapSchema<typeof productStatus>;
 
 export const getQuery = t.Object(
   {
-    name: t.Optional(t.String()),
-    skip: t.Optional(t.Number({ default: 0, minimum: 0 })),
-    take: t.Optional(t.Number({ default: 25, minimum: 1, maximum: 100 })),
+    name: t.Optional(t.String({ maxLength: 100 })),
+    skip,
+    take: take(25),
     status: t.Optional(productStatus),
     categories: t.Optional(t.Array(t.String())),
     collection: t.Optional(t.String()),
@@ -103,8 +148,8 @@ export const getQuery = t.Object(
 export type getQuery = UnwrapSchema<typeof getQuery>;
 export const commentsQuery = t.Object(
   {
-    skip: t.Optional(t.Number({ default: 0, minimum: 0 })),
-    take: t.Optional(t.Number({ default: 15, minimum: 1, maximum: 50 })),
+    skip,
+    take: take(15, 50),
   },
   { additionalProperties: false },
 );
@@ -172,7 +217,10 @@ export const imageOperations = t.Refine(
   t.Object(
     {
       create: t.Optional(
-        t.Array(imageCreate, { maxItems: MAX_IMAGES_PER_PRODUCT }),
+        t.Array(imageCreate, {
+          minItems: 1,
+          maxItems: MAX_IMAGES_PER_PRODUCT,
+        }),
       ),
       update: t.Optional(
         t.Array(
@@ -185,10 +233,10 @@ export const imageOperations = t.Refine(
             },
             { additionalProperties: false },
           ),
-          { maxItems: MAX_IMAGES_PER_PRODUCT },
+          { minItems: 1, maxItems: MAX_IMAGES_PER_PRODUCT },
         ),
       ),
-      delete: t.Optional(t.Array(uuid)),
+      delete: t.Optional(t.Array(uuid, { minItems: 1 })),
     },
     { additionalProperties: false },
   ),
@@ -198,30 +246,25 @@ export const imageOperations = t.Refine(
 export type imageOperations = UnwrapSchema<typeof imageOperations>;
 
 const variantCreateBase = {
-  price: t.Integer({ minimum: 0 }),
+  price,
   sku: t.Optional(t.String({ minLength: 3 })),
-  currency: t.Optional(t.String({ default: "EUR" })),
+  currency: t.Optional(currency),
   attributeValueIds: t.Array(uuid),
+  stock: variantStock,
 };
 
-export const variantCreate = t.Object(
-  {
-    ...variantCreateBase,
-    inventory: t.Optional(inventoryCreate),
-    stockUsage: t.Optional(stockUsage),
-  },
-  { additionalProperties: false },
-);
+export const variantCreate = t.Object(variantCreateBase, {
+  additionalProperties: false,
+});
 
 const variantUpdate = t.Object(
   {
     id: uuid,
-    price: t.Optional(t.Integer({ minimum: 0 })),
+    price: t.Optional(price),
     sku: t.Optional(t.String({ minLength: 3 })),
-    inventory: t.Optional(t.Union([inventoryCreate, inventoryEdit])),
-    stockUsage: t.Optional(stockUsage),
-    currency: t.Optional(t.String()),
+    currency: t.Optional(currency),
     attributeValueIds: t.Optional(t.Array(uuid)),
+    stock: t.Optional(variantStock),
   },
   { additionalProperties: false },
 );
@@ -229,9 +272,9 @@ const variantUpdate = t.Object(
 export const variantOperations = t.Refine(
   t.Object(
     {
-      create: t.Optional(t.Array(variantCreate)),
-      update: t.Optional(t.Array(variantUpdate)),
-      delete: t.Optional(t.Array(uuid)),
+      create: t.Optional(t.Array(variantCreate, { minItems: 1 })),
+      update: t.Optional(t.Array(variantUpdate, { minItems: 1 })),
+      delete: t.Optional(t.Array(uuid, { minItems: 1 })),
     },
     { additionalProperties: false },
   ),
@@ -260,51 +303,46 @@ const productCreate = {
   collectionIds: t.Optional(t.Array(uuid, { uniqueItems: true })),
 };
 
-export const postBody = t.Union([
+export const postBody = t.Refine(
   t.Object(
     {
       ...productCreate,
-      stockMode: t.Literal("VARIANT"),
-      variants: t.Array(
-        t.Object(
-          { ...variantCreateBase, inventory: inventoryCreate },
-          { additionalProperties: false },
-        ),
-        { minItems: 1 },
-      ),
+      inventories: t.Optional(t.Array(inventoryCreate, { minItems: 1 })),
+      variants: t.Array(variantCreate, { minItems: 1 }),
     },
     { additionalProperties: false },
   ),
-  t.Object(
-    {
-      ...productCreate,
-      stockMode: t.Literal("SHARED"),
-      inventory: sharedInventoryCreate,
-      variants: t.Array(
-        t.Object(
-          { ...variantCreateBase, stockUsage },
-          { additionalProperties: false },
-        ),
-        { minItems: 1 },
-      ),
-    },
-    { additionalProperties: false },
-  ),
-]);
+  ({ inventories, variants }) => !stockRefsProblem(inventories, variants),
+  ({ inventories, variants }) => stockRefsProblem(inventories, variants),
+);
 export type postBody = UnwrapSchema<typeof postBody>;
-export const patchBody = t.Object(
-  {
-    name: t.Optional(productName),
-    description: t.Optional(t.String({ minLength: 1 })),
-    status: t.Optional(productStatus),
-    categoryId: t.Optional(uuid),
-    stockMode: t.Optional(stockMode),
-    inventory: t.Optional(sharedInventory),
-    images: t.Optional(imageOperations),
-    variants: t.Optional(variantOperations),
-    collectionIds: t.Optional(t.Array(uuid, { uniqueItems: true })),
-  },
-  { additionalProperties: false },
+const patchRefsProblem = ({
+  inventories,
+  variants,
+}: {
+  inventories?: inventoryOperations;
+  variants?: variantOperations;
+}) =>
+  stockRefsProblem(inventories?.create, [
+    ...(variants?.create ?? []),
+    ...(variants?.update ?? []),
+  ]);
+export const patchBody = t.Refine(
+  t.Object(
+    {
+      name: t.Optional(productName),
+      description: t.Optional(t.String({ minLength: 1 })),
+      status: t.Optional(productStatus),
+      categoryId: t.Optional(uuid),
+      inventories: t.Optional(inventoryOperations),
+      images: t.Optional(imageOperations),
+      variants: t.Optional(variantOperations),
+      collectionIds: t.Optional(t.Array(uuid, { uniqueItems: true })),
+    },
+    { additionalProperties: false },
+  ),
+  (body) => !patchRefsProblem(body),
+  patchRefsProblem,
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
@@ -329,9 +367,11 @@ const productColumns = {
   slug: t.String(),
   description: t.String(),
   status: productStatus,
-  stockMode,
   stockState,
-  totalStock: t.Integer({ minimum: 0 }),
+  stockDimension: t.Nullable(stockDimension),
+  totalStock: t.Nullable(t.Integer({ minimum: 0 })),
+  stockCount: t.Integer(),
+  variantCount: t.Integer(),
   priceMin: t.Nullable(t.Integer()),
   priceMax: t.Nullable(t.Integer()),
   version: t.Integer(),
@@ -345,14 +385,16 @@ export const productListItem = t.Object(
     ...productColumns,
     lowestStock: t.Nullable(
       t.Object(
-        { quantity: stockAmount, lowStockAt: stockAmount },
+        {
+          available: stockAmount,
+          lowStockAt: stockAmount,
+          dimension: stockDimension,
+        },
         { additionalProperties: false },
       ),
     ),
     img: t.Nullable(t.String()),
     imgMedium: t.Nullable(t.String()),
-    stockDimension,
-    variantCount: t.Integer(),
   },
   { additionalProperties: false },
 );
@@ -363,18 +405,17 @@ const variantResult = t.Object(
     id: uuid,
     sku: t.Nullable(t.String()),
     price: t.Integer(),
-    currency: t.String(),
-    stockUsage,
-    available: stockAmount,
+    currency,
+    available: t.Nullable(stockAmount),
     stockState,
-    inventory: t.Object(
-      {
-        id: uuid,
-        dimension: stockDimension,
-        quantity: stockAmount,
-        lowStockAt: stockAmount,
-      },
-      { additionalProperties: false },
+    stock: t.Nullable(
+      t.Array(
+        t.Object(
+          { inventoryId: uuid, quantityPerUnit },
+          { additionalProperties: false },
+        ),
+        { minItems: 1 },
+      ),
     ),
     attributeValues: t.Array(
       t.Object(
@@ -412,6 +453,7 @@ export const productResult = t.Object(
       { additionalProperties: false },
     ),
     images: t.Array(imageResult),
+    inventories: t.Array(stockResult),
     variants: t.Array(variantResult),
     collectionIds: t.Array(uuid),
   },
@@ -419,17 +461,24 @@ export const productResult = t.Object(
 );
 export type productResult = UnwrapSchema<typeof productResult>;
 
+const STOCK_COUNTS = [
+  "totalStock",
+  "stockCount",
+  "stockDimension",
+  "version",
+] as const;
 export const publicListItem = t.Omit(
   productListItem,
-  ["totalStock", "lowestStock"],
+  [...STOCK_COUNTS, "lowestStock"],
   { additionalProperties: false },
 );
 export type publicListItem = UnwrapSchema<typeof publicListItem>;
 export const publicProductResult = t.Object(
   {
-    ...t.Omit(productResult, ["totalStock", "variants"]).properties,
+    ...t.Omit(productResult, [...STOCK_COUNTS, "inventories", "variants"])
+      .properties,
     variants: t.Array(
-      t.Omit(variantResult, ["available", "inventory"], {
+      t.Omit(variantResult, ["available", "stock"], {
         additionalProperties: false,
       }),
     ),
@@ -442,7 +491,7 @@ export function adminView<T extends object>(view: T) {
   if (!("totalStock" in view)) {
     throw new Error("This view has no stock counts: sign in as an admin.");
   }
-  return view as Extract<T, { totalStock: number }>;
+  return view as Extract<T, { totalStock: number | null }>;
 }
 
 export const commentsResult = t.Object(

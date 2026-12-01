@@ -4,7 +4,7 @@ import { UTApi, UTFile } from "uploadthing/server";
 import type { UploadedFileData } from "uploadthing/types";
 
 import { imageDeletionTable } from "../../drizzle/schema";
-import { db } from "./db";
+import { db, rowColumn } from "./db";
 
 /** Queue keys to be checked after the delay: deleted from UploadThing unless still referenced by "Image". */
 export const enqueueImageCheck = (
@@ -23,7 +23,9 @@ export const enqueueImageCheck = (
         )
         .onConflictDoUpdate({
           target: imageDeletionTable.fileKey,
-          set: { notBefore: sql`excluded."notBefore"` },
+          set: {
+            notBefore: rowColumn("excluded", imageDeletionTable.notBefore),
+          },
         })
     : undefined;
 

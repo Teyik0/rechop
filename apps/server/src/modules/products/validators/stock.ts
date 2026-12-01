@@ -1,104 +1,87 @@
 import { InvalidStock } from "../errors";
 import type * as ProductModel from "../model";
+import { hasUnknownIds } from "./operations";
 
-type Update = NonNullable<ProductModel.variantOperations["update"]>[number];
-
-const isNew = (inventory?: object) =>
-  inventory !== undefined && "quantity" in inventory;
-
-function productInventoryError(
-  shared: boolean,
-  modeChanged: boolean,
-  inventory?: ProductModel.sharedInventory,
-): string | undefined {
-  if (!shared) {
-    return inventory
-      ? "VARIANT stock: each variant has its own inventory, the product has none"
-      : undefined;
-  }
-  if (isNew(inventory) !== modeChanged) {
-    return modeChanged
-      ? "SHARED stock: give the new inventory (dimension, quantity)"
-      : "SHARED stock: the inventory moves by adjust";
-  }
+interface Current {
+  id: string;
+  inventories: { id: string; name: string; productId: string | null }[];
+  variants: { id: string; stock: { inventoryId: string }[] | null }[];
 }
 
-function createError(
-  shared: boolean,
-  { inventory, stockUsage }: { inventory?: object; stockUsage?: number },
-): string | undefined {
-  if (shared ? inventory || !stockUsage : stockUsage || !inventory) {
-    return shared
-      ? "SHARED stock: a variant gives stockUsage, not inventory"
-      : "VARIANT stock: a variant gives its inventory, not stockUsage";
-  }
-}
-
-function updateError(
-  shared: boolean,
-  modeChanged: boolean,
-  { inventory, stockUsage }: Update,
-): string | undefined {
-  if (shared) {
-    return inventory
-      ? "SHARED stock: a variant gives stockUsage, not inventory"
-      : undefined;
-  }
-  if (stockUsage || (inventory && isNew(inventory) !== modeChanged)) {
-    return `VARIANT stock: a variant gives no stockUsage, and its inventory ${modeChanged ? "is new (quantity)" : "moves by adjust"}`;
-  }
-}
-
-function missingRedefinition(
-  shared: boolean,
-  currentIds: string[],
-  { update = [], delete: deleted = [] }: ProductModel.variantOperations,
-) {
-  const byId = new Map(update.map((op) => [op.id, op]));
-  const keptIds = currentIds.filter((id) => !deleted.includes(id));
-  return keptIds.find((id) =>
-    shared ? !byId.get(id)?.stockUsage : !isNew(byId.get(id)?.inventory),
+const linkedAfter = (
+  { variants }: Current,
+  {
+    create = [],
+    update = [],
+    delete: deleted = [],
+  }: ProductModel.variantOperations,
+) => {
+  const restocked = new Map(update.map((op) => [op.id, op.stock]));
+  return new Set(
+    [
+      ...variants
+        .filter(({ id }) => !deleted.includes(id))
+        .map(({ id, stock }) =>
+          restocked.get(id) === undefined ? stock : restocked.get(id),
+        ),
+      ...create.map(({ stock }) => stock),
+    ].flatMap((stock) =>
+      (stock ?? []).flatMap((link) =>
+        "inventoryId" in link ? [link.inventoryId] : [],
+      ),
+    ),
   );
+};
+
+const ownedBy = (current: Current) =>
+  current.inventories.filter(({ productId }) => productId === current.id);
+
+export function validateStockIds(
+  current: Current,
+  {
+    update,
+    delete: deleted = [],
+    release = [],
+  }: ProductModel.inventoryOperations,
+) {
+  if (
+    hasUnknownIds(ownedBy(current), {
+      update,
+      delete: [...deleted, ...release],
+    })
+  ) {
+    return new InvalidStock(
+      "inventories",
+      "Stocks to update, delete or release must belong to this product",
+    );
+  }
 }
 
-export function validateStock({
-  mode,
-  modeChanged,
-  inventory,
-  vOps = {},
-  currentIds = [],
-}: {
-  currentIds?: string[];
-  inventory?: ProductModel.sharedInventory;
-  mode: ProductModel.stockMode;
-  modeChanged: boolean;
-  vOps?: ProductModel.variantOperations;
-}) {
-  const shared = mode === "SHARED";
-  const invalid = (field: string, message: string) =>
-    new InvalidStock(field, message);
-
-  const ownError = productInventoryError(shared, modeChanged, inventory);
-  if (ownError) {
-    return invalid("inventory", ownError);
+export function validateStock(
+  current: Current,
+  stockOps: ProductModel.inventoryOperations = {},
+  vOps: ProductModel.variantOperations = {},
+) {
+  const linked = linkedAfter(current, vOps);
+  const deleted = stockOps.delete?.find((id) => linked.has(id));
+  if (deleted) {
+    return new InvalidStock(
+      "inventories.delete",
+      `Stock ${deleted} is still linked to a variant: unlink it before deleting it`,
+    );
   }
-  for (const [index, variant] of (vOps.create ?? []).entries()) {
-    const error = createError(shared, variant);
-    if (error) {
-      return invalid(`variants.create[${index}]`, error);
-    }
-  }
-  for (const [index, variant] of (vOps.update ?? []).entries()) {
-    const error = updateError(shared, modeChanged, variant);
-    if (error) {
-      return invalid(`variants.update[${index}]`, error);
-    }
-  }
-  const missing = modeChanged && missingRedefinition(shared, currentIds, vOps);
-  if (missing) {
-    return invalid(
-      "variants.update",
-      `Changing to ${mode} stock: variant ${missing} needs ${shared ? "a stockUsage" : "a new inventory (quantity)"}`,
+  const unused = ownedBy(current).find(
+    ({ id }) =>
+      !(
+        linked.has(id) ||
+        stockOps.delete?.includes(id) ||
+        stockOps.release?.includes(id)
+      ),
+  );
+  if (unused) {
+    return new InvalidStock(
+      "inventories",
+      `Stock "${unused.name}" would no longer be used by any variant: link, delete or release it`,
     );
   }
 }

@@ -30,7 +30,7 @@ import {
 } from "@spice-world/ui/components/toggle-group";
 import { defineRoute } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
-import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
+import { useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { CalendarIcon, ListFilterIcon } from "lucide-react";
@@ -58,7 +58,9 @@ import {
   formatPrice,
   label,
 } from "../../../lib/format";
+import { OrderRow } from "./components/order-row";
 import {
+  countAll,
   isOverdue,
   isShippable,
   OrderStatusBadge,
@@ -101,7 +103,7 @@ const TOTAL_SORTS: OrderSort[] = [
   ["totalAmount", "asc", "Lowest First"],
 ];
 
-const ordersQuery = t.Omit(OrderModel.getQuery, ["page", "limit"], {
+const ordersQuery = t.Omit(OrderModel.getQuery, ["skip", "take"], {
   additionalProperties: false,
 });
 type OrdersQuery = UnwrapSchema<typeof ordersQuery>;
@@ -109,20 +111,27 @@ type OrdersQuery = UnwrapSchema<typeof ordersQuery>;
 export const route = defineRoute("/(dashboard)/orders/")
   .config({ mode: "ssr", query: ordersQuery })
   .loader(async ({ headers: { cookie }, query }) => {
-    const [orders, facets] = await Promise.all([
+    const [orders, facets, stock] = await Promise.all([
       api.orders.get.live({
-        query: { ...query, page: 1, limit: PAGE_SIZE },
+        query: { ...query, take: PAGE_SIZE },
         headers: { cookie },
       }),
-      api.orders.facets.get({
+      api.orders.facets.get.live({
         query: {
           q: query.q,
+          userId: query.userId,
           status: query.status,
           shipping: query.shipping,
           period: query.period,
+          inventoryId: query.inventoryId,
         },
         headers: { cookie },
       }),
+      query.inventoryId
+        ? api.inventories({ id: query.inventoryId }).get.live({
+            headers: { cookie },
+          })
+        : undefined,
     ]);
     if (orders.error) {
       throw orders.error;
@@ -130,13 +139,16 @@ export const route = defineRoute("/(dashboard)/orders/")
     if (facets.error) {
       throw facets.error;
     }
-    return { facets: facets.data };
+    if (stock?.error && stock.error.status !== 404) {
+      throw stock.error;
+    }
+    return { facets: facets.data, stockName: stock?.data?.name };
   })
   .head(() => ({ meta: [{ title: "Orders — Spice World" }] }))
-  .page(({ facets, query }) => (
+  .page(({ facets, query, stockName }) => (
     <Page title="Orders">
       <Stats items={statsOf(facets)} />
-      <Orders facets={facets} query={query} />
+      <Orders facets={facets} query={query} stockName={stockName} />
     </Page>
   ));
 
@@ -171,22 +183,25 @@ function statsOf(
   ];
 }
 
-const countAll = (facets: OrderModel.facets) =>
-  Object.values(facets.status).reduce((a, b) => a + b, 0);
-
-const toggleShipping = (
-  shipping: OrdersQuery["shipping"],
-  value: OrderModel.ShippingStatus,
-  checked: boolean,
-) => {
-  const next = new Set(shipping);
+function toggled<T>(list: T[] | undefined, value: T, checked: boolean) {
+  const next = new Set(list);
   if (checked) {
     next.add(value);
   } else {
     next.delete(value);
   }
   return next.size ? [...next] : undefined;
+}
+
+const statusesOf = (values: string[]) => {
+  const picked = STATUSES.filter((status) => values.includes(status));
+  return picked.length ? picked : undefined;
 };
+
+const countOf = (facets: OrderModel.facets, status: OrdersQuery["status"]) =>
+  status
+    ? status.reduce((sum, picked) => sum + facets.status[picked], 0)
+    : countAll(facets);
 
 interface OrdersState {
   facets: OrderModel.facets;
@@ -196,9 +211,11 @@ interface OrdersState {
 function Orders({
   facets,
   query,
+  stockName,
 }: {
   facets: OrderModel.facets;
   query: OrdersQuery;
+  stockName?: string;
 }) {
   const navigate = useNavigate();
   const state = useQueryState(query, (search) =>
@@ -206,7 +223,7 @@ function Orders({
   );
   return (
     <>
-      <OrdersToolbar facets={facets} state={state} />
+      <OrdersToolbar facets={facets} state={state} stockName={stockName} />
       <OrdersTable facets={facets} query={query} state={state} />
     </>
   );
@@ -215,27 +232,19 @@ function Orders({
 function StatusFilter({ facets, state: [current, update] }: OrdersState) {
   return (
     <FilterGroup>
-      <DropdownMenuRadioGroup
-        onValueChange={(value) =>
-          update({ status: STATUSES.find((s) => s === value) })
-        }
-        value={current.status ?? "ALL"}
-      >
-        {(["ALL", ...STATUSES] as const).map((status) => (
-          <DropdownMenuRadioItem
-            className={MENU_ITEM}
-            key={status}
-            value={status}
-          >
-            {label(status)}
-            <MenuCount
-              value={
-                status === "ALL" ? countAll(facets) : facets.status[status]
-              }
-            />
-          </DropdownMenuRadioItem>
-        ))}
-      </DropdownMenuRadioGroup>
+      {STATUSES.map((status) => (
+        <DropdownMenuCheckboxItem
+          checked={current.status?.includes(status) ?? false}
+          className={MENU_ITEM}
+          key={status}
+          onCheckedChange={(checked) =>
+            update({ status: toggled(current.status, status, checked) })
+          }
+        >
+          {label(status)}
+          <MenuCount value={facets.status[status]} />
+        </DropdownMenuCheckboxItem>
+      ))}
     </FilterGroup>
   );
 }
@@ -250,7 +259,7 @@ function ShippingFilter({ facets, state: [current, update] }: OrdersState) {
           key={shipping}
           onCheckedChange={(checked) =>
             update({
-              shipping: toggleShipping(current.shipping, shipping, checked),
+              shipping: toggled(current.shipping, shipping, checked),
             })
           }
         >
@@ -290,11 +299,17 @@ function PeriodFilter({
   );
 }
 
-function OrdersToolbar({ facets, state }: OrdersState) {
+function OrdersToolbar({
+  facets,
+  state,
+  stockName,
+}: OrdersState & { stockName?: string }) {
   const [current, update] = state;
   const all = countAll(facets);
+  const shown = countOf(facets, current.status);
   const toShip =
-    current.status === "FULFILLED" &&
+    current.status?.length === 1 &&
+    current.status[0] === "FULFILLED" &&
     current.shipping?.length === 1 &&
     current.shipping[0] === "PENDING";
 
@@ -313,13 +328,17 @@ function OrdersToolbar({ facets, state }: OrdersState) {
         <ToggleGroup
           aria-label="Status"
           className="bg-muted max-w-full overflow-x-auto p-0.5"
-          onValueChange={([value]) => {
-            if (value) {
-              update({ status: STATUSES.find((s) => s === value) });
-            }
-          }}
+          multiple
+          onValueChange={(values) =>
+            update({
+              status:
+                current.status && values.includes("ALL")
+                  ? undefined
+                  : statusesOf(values),
+            })
+          }
           spacing={0.5}
-          value={[current.status ?? "ALL"]}
+          value={current.status ?? ["ALL"]}
         >
           {(["ALL", ...STATUSES] as const).map((status) => (
             <ToggleGroupItem
@@ -366,6 +385,15 @@ function OrdersToolbar({ facets, state }: OrdersState) {
       </div>
       <ActiveFilters
         chips={[
+          ...(current.inventoryId
+            ? [
+                {
+                  key: "inventoryId",
+                  text: `Stock: ${stockName ?? "deleted"}`,
+                  onRemove: () => update({ inventoryId: undefined }),
+                },
+              ]
+            : []),
           ...(current.q
             ? [
                 {
@@ -380,7 +408,7 @@ function OrdersToolbar({ facets, state }: OrdersState) {
             text: `Shipping: ${SHIPPING[shipping]}`,
             onRemove: () =>
               update({
-                shipping: toggleShipping(current.shipping, shipping, false),
+                shipping: toggled(current.shipping, shipping, false),
               }),
           })),
           ...(current.period
@@ -394,13 +422,16 @@ function OrdersToolbar({ facets, state }: OrdersState) {
             : []),
         ]}
         onClear={() =>
-          update({ q: undefined, shipping: undefined, period: undefined })
+          update({
+            q: undefined,
+            shipping: undefined,
+            period: undefined,
+            inventoryId: undefined,
+          })
         }
       >
-        <span className="tabular-nums">
-          {formatCount(current.status ? facets.status[current.status] : all)}
-        </span>{" "}
-        orders
+        <span className="tabular-nums">{formatCount(shown)}</span>{" "}
+        {shown === 1 ? "order" : "orders"}
         {facets.toShipInPeriod ? (
           <>
             {" · "}
@@ -411,7 +442,7 @@ function OrdersToolbar({ facets, state }: OrdersState) {
                 update(
                   toShip
                     ? { status: undefined, shipping: undefined }
-                    : { status: "FULFILLED", shipping: ["PENDING"] },
+                    : { status: ["FULFILLED"], shipping: ["PENDING"] },
                 )
               }
             >
@@ -439,18 +470,16 @@ function OrdersTable({
   const infinite = useInfiniteQuery(
     (index) =>
       api.orders.get.live({
-        query: { ...query, page: index + 1, limit: PAGE_SIZE },
+        query: { ...query, skip: index * PAGE_SIZE, take: PAGE_SIZE },
       }),
-    { next: (last) => last.page * last.limit < last.total },
+    { next: (last) => last.length === PAGE_SIZE },
   );
   const orders = [
     ...new Map(
-      infinite.pages
-        .flatMap(({ items }) => items)
-        .map((order) => [order.id, order]),
+      infinite.pages.flat().map((order) => [order.id, order]),
     ).values(),
   ];
-  const total = infinite.pages[0]?.total ?? 0;
+  const total = countOf(facets, query.status);
 
   if (orders.length === 0 && !infinite.error) {
     return (
@@ -458,7 +487,11 @@ function OrdersTable({
         <EmptyHeader>
           <EmptyTitle>No orders found</EmptyTitle>
           <EmptyDescription>
-            {query.q || query.status || query.shipping || query.period
+            {query.q ||
+            query.status ||
+            query.shipping ||
+            query.period ||
+            query.inventoryId
               ? "Try another search, or clear the filters."
               : "Orders appear here once customers check out."}
           </EmptyDescription>
@@ -513,32 +546,7 @@ function OrdersTable({
           </TableHeader>
           <TableBody>
             {orders.map((order) => (
-              <TableRow
-                className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative"
-                key={order.id}
-              >
-                <TableCell className="py-3 pl-4">
-                  <Link
-                    className="font-mono font-semibold tabular-nums after:absolute after:inset-0 hover:underline focus-visible:underline focus-visible:outline-none"
-                    params={{ id: order.id }}
-                    to="/orders/:id"
-                  >
-                    #{order.number}
-                  </Link>
-                  <time
-                    className="text-muted-foreground block text-xs"
-                    dateTime={new Date(order.createdAt).toISOString()}
-                    suppressHydrationWarning
-                  >
-                    {formatAgo(order.createdAt)}
-                  </time>
-                </TableCell>
-                <TableCell className="max-w-0 min-w-40">
-                  <span className="block truncate">{order.user.name}</span>
-                  <span className="text-muted-foreground block truncate text-xs">
-                    {order.user.email}
-                  </span>
-                </TableCell>
+              <OrderRow key={order.id} order={order}>
                 <TableCell className="hidden md:table-cell">
                   <Thumbnails items={order.items} />
                 </TableCell>
@@ -552,12 +560,7 @@ function OrdersTable({
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell
-                  className={`pr-4 text-right font-medium tabular-nums ${order.status === "REFUNDED" || order.status === "CANCELLED" ? "text-muted-foreground line-through" : ""}`}
-                >
-                  {formatPrice(order.totalAmount)}
-                </TableCell>
-              </TableRow>
+              </OrderRow>
             ))}
           </TableBody>
         </Table>

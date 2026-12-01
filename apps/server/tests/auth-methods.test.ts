@@ -212,7 +212,7 @@ describe.concurrent("session freshness", () => {
   test("a banned customer loses access at once", async () => {
     const cookie = await createSessionCookie(testDb, "user");
     const api = treaty(ordersRouter, { headers: { cookie } });
-    const query = { page: 1, limit: 1 };
+    const query = { take: 1 };
     expect((await api.orders.get({ query })).status).toBe(200);
     const session = await auth.api.getSession({ headers: { cookie } });
     expectDefined(session);

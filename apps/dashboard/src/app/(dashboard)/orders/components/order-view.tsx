@@ -33,6 +33,7 @@ import type { ReactNode } from "react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
   formatCount,
@@ -66,13 +67,16 @@ export function OrderView({ initial }: { initial: Order }) {
   const [pending, startTransition] = useTransition();
   const next = OrderModel.NEXT_STATUSES[order.status];
 
-  const updateStatus = (status: OrderModel.OrderStatus, done: string) =>
+  const updateStatus = (
+    status: OrderModel.updateStatusBody["status"],
+    done: string,
+  ) =>
     startTransition(async () => {
       const { data, error } = await api
         .orders({ id: order.id })
         .status.patch({ status });
       if (error) {
-        toast.error(error.value.detail ?? error.value.title);
+        toastProblem(error.value);
         return;
       }
       setOrder(data);
@@ -85,7 +89,7 @@ export function OrderView({ initial }: { initial: Order }) {
         .orders({ id: order.id })
         .shipping.patch(body);
       if (error) {
-        toast.error(error.value.detail ?? error.value.title);
+        toastProblem(error.value);
         return;
       }
       setOrder(data);
@@ -471,7 +475,14 @@ function Items({ order }: { order: Order }) {
               <span className="bg-muted size-12 shrink-0 rounded-lg" />
             )}
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-medium">{item.productName}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate font-medium">{item.productName}</span>
+                {item.productId && item.variantId ? null : (
+                  <span className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
+                    {item.productId ? "Variant deleted" : "Product deleted"}
+                  </span>
+                )}
+              </span>
               {item.variantName ? (
                 <span className="text-muted-foreground truncate text-xs">
                   {item.variantName}

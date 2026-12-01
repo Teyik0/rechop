@@ -1,16 +1,20 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 
 import { testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
+  createTestOrder,
+  createTestUser,
   expectDefined,
   expectNoDrift,
   file,
   mockUtapi,
+  ownStock,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -34,15 +38,14 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
         description: "This product will be deleted",
         categoryId: category.id,
         status: "DRAFT",
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           {
             price: 1000,
             sku: "DELETE-TEST-1",
             inventory: { quantity: 10 },
             attributeValueIds: [categoryAttributes[0]?.values[0]?.id as string],
           },
-        ],
+        ]),
         images: [
           { file: file(filePath1), position: 0 },
           { file: file(filePath2), position: 1 },
@@ -78,6 +81,36 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
 
     expect(images).toEqual([]);
     expect(variants).toEqual([]);
+  });
+
+  it("keeps the lines of a shipped order once its product is deleted", async () => {
+    const order = await createTestOrder(
+      testDb,
+      await createTestUser(testDb),
+      "FULFILLED",
+      { shippingStatus: "SHIPPED" },
+    );
+    const placed = await orderService.getById({ id: order.id });
+    if (placed instanceof Error) {
+      throw placed;
+    }
+    const [line] = placed.items;
+    expectDefined(line?.productId);
+
+    const { status } = await api.products({ id: line.productId }).delete();
+    expect(status).toBe(200);
+    expect(await orderService.getById({ id: order.id })).toMatchObject({
+      items: [
+        {
+          id: line.id,
+          productId: null,
+          variantId: null,
+          productName: line.productName,
+          unitPrice: line.unitPrice,
+          quantity: line.quantity,
+        },
+      ],
+    });
   });
 
   it("should return an error if the product ID does not exist", async () => {

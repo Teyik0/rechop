@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { Toaster as Sonner } from "sonner";
+import { toast, Toaster as Sonner } from "sonner";
 
 import { useTheme } from "./theme";
 
@@ -20,3 +20,11 @@ export function Toaster() {
     />
   );
 }
+
+export const toastProblem = ({
+  detail,
+  title,
+}: {
+  detail?: string;
+  title?: string;
+}) => toast.error(detail ?? title ?? "Something went wrong. Try again.");

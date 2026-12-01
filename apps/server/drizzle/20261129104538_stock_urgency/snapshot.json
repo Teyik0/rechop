@@ -1,0 +1,72 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "57cc2b1a-b01d-4348-bae8-1fe2dc99dce4",
+  "prevIds": [
+    "1bd633c4-929b-4a6c-a1f7-d1b4b4edcd21"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Inventory",
+        "Inventory_urgency_name_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.Inventory_urgency_name_id_idx",
+        "n|idx|public.Inventory_urgency_name_id_idx",
+        "e|idx|public.Inventory_urgency_name_id_idx",
+        "n|rel|public.Inventory_urgency_name_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public",
+        "n|col|public.Inventory.name",
+        "n|col|public.Inventory.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Inventory",
+        "name": "Inventory_urgency_name_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(case\n    when \"quantity\" < coalesce(\"leastUsage\", 1) then 0\n    when \"quantity\" <= \"lowStockAt\" or \"quantity\" < coalesce(\"mostUsage\", 0) then 1\n    else 2 end)",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

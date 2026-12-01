@@ -4,8 +4,12 @@ import {
   inventoryTable,
   productTable,
   productVariantTable,
+  variantInventoryTable,
 } from "../../drizzle/schema";
-import { refreshListing } from "../../src/modules/products/service";
+import {
+  refreshListing,
+  refreshPerUnit,
+} from "../../src/modules/products/service";
 import type { TestDatabase } from "./db-manager";
 
 const categoriesData = [
@@ -272,13 +276,28 @@ export async function createDummyProducts({ db }: Pick<TestDatabase, "db">) {
       })),
     );
     await tx.insert(inventoryTable).values(
-      variants.map(({ inventoryId: id, productId }) => ({
+      variants.map(({ inventoryId: id, productId, sku }) => ({
         id,
         productId,
-        quantity: Math.floor(Math.random() * 100),
+        name: sku,
+        onHand: Math.floor(Math.random() * 100),
       })),
     );
-    await tx.insert(productVariantTable).values(variants);
+    await tx
+      .insert(productVariantTable)
+      .values(variants.map(({ inventoryId, ...variant }) => variant));
+    await tx.insert(variantInventoryTable).values(
+      variants.map(({ id: variantId, inventoryId, productId }) => ({
+        variantId,
+        productId,
+        inventoryId,
+        quantityPerUnit: 1,
+      })),
+    );
+    await refreshPerUnit(
+      tx,
+      variants.map(({ inventoryId }) => inventoryId),
+    );
     await refreshListing(
       tx,
       products.map(({ id }) => id),

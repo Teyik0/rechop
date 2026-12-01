@@ -6,6 +6,7 @@ import { env } from "@spice-world/server/lib/env";
 import { attributeRouter } from "@spice-world/server/modules/attributes";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { collectionRouter } from "@spice-world/server/modules/collections";
+import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { userRouter } from "@spice-world/server/modules/users";
@@ -44,6 +45,7 @@ const app = new Elysia()
   .use(collectionRouter)
   .use(attributeRouter)
   .use(productsRouter)
+  .use(inventoryRouter)
   .use(ordersRouter)
   .use(userRouter)
   .listen(Bun.env.PORT ?? 3001);

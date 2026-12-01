@@ -1,0 +1,81 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "0688cdbb-dd0c-4303-b839-9268dff3318f",
+  "prevIds": [
+    "790a3391-4561-4d6c-b216-a25bf08e67c6"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderItem",
+        "productId"
+      ],
+      "writes": [
+        "s|colprop|public.OrderItem.productId.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "n|col|public.OrderItem.productId"
+      ],
+      "sqlHash": "5510040d048024d2"
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItem"
+      ],
+      "writes": [
+        "s|fk|public.OrderItem.OrderItem_productId_fkey",
+        "n|fk|public.OrderItem.OrderItem_productId_fkey",
+        "e|fk|public.OrderItem.OrderItem_productId_fkey",
+        "n|con|public.OrderItem.OrderItem_productId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.OrderItem.productId",
+        "n|col|public.Product.id",
+        "e|uniqueness|public.Product.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItem",
+        "name": "OrderItem_productId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "productId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Product",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"OrderItem\",\"productId\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

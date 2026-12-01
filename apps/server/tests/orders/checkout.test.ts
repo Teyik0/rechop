@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { orderService } from "@spice-world/server/modules/orders/service";
+import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import {
   productService,
   refreshListing,
+  refreshPerUnit,
 } from "@spice-world/server/modules/products/service";
 import { eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
@@ -11,16 +13,21 @@ import type Stripe from "stripe";
 import {
   attributeValueToProductVariantTable,
   inventoryTable,
+  orderItemInventoryTable,
   orderItemTable,
   orderTable,
   productTable,
   productVariantTable,
+  variantInventoryTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import { listingDrift, reservedDrift } from "../utils/drift";
 import {
+  createLinkedVariant,
   createSharedVariants,
   createTestCategory,
   createTestProducts,
+  createTestStock,
   createTestUser,
   createTestVariant,
   expectDefined,
@@ -138,8 +145,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
     expect(await stockOf(variant.id)).toBe(10);
   });
 
-  test("admin cancel refreshes the CDN copies showing the stock", async () => {
-    const variant = await createVariant(1000);
+  test("admin cancel of the last unit refreshes the CDN copies showing the stock", async () => {
+    const variant = await createVariant(1000, 1);
     const { order } = await checkout([{ variantId: variant.id, quantity: 1 }]);
     const { stale } = await recordPurges(() =>
       orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
@@ -202,10 +209,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const { order } = await checkout([
         { variantId: variant.id, quantity: 3 },
       ]);
-      await testDb.db
-        .update(orderTable)
-        .set({ status })
-        .where(eq(orderTable.id, order.id));
+      await orderService.handleOrderPaid(order.stripeSessionId, order.id, null);
+      if (status === "FULFILLED") {
+        await orderService.updateStatus({ id: order.id, status });
+      }
       expect(
         await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
       ).toMatchObject({
@@ -363,20 +370,127 @@ describe.concurrent("Order checkout amounts and stock", () => {
     expect(await stockOf(variant.id)).toBe(8);
   });
 
+  test("ships a paid order out of the shelf, and gives back an order refunded before shipping", async () => {
+    const variant = await createVariant(1000);
+    const shelfOf = async () => {
+      const [stock] = await testDb.db
+        .select({
+          onHand: inventoryTable.onHand,
+          reserved: inventoryTable.reserved,
+        })
+        .from(inventoryTable)
+        .where(eq(inventoryTable.id, variant.inventoryId));
+      return stock;
+    };
+    const paid = async (quantity: number) => {
+      const { order } = await checkout([{ variantId: variant.id, quantity }]);
+      await orderService.handleOrderPaid(
+        order.stripeSessionId,
+        order.id,
+        `pi_${order.id}`,
+      );
+      return order;
+    };
+    const [shipped, refunded] = [await paid(3), await paid(2)];
+    expect(await shelfOf()).toEqual({ onHand: 10, reserved: 5 });
+
+    const { stale } = await recordPurges(() =>
+      orderService.updateStatus({ id: shipped.id, status: "FULFILLED" }),
+    );
+    expect(stale).toEqual([]);
+    expect(await shelfOf()).toEqual({ onHand: 7, reserved: 2 });
+    expect(await stockOf(variant.id)).toBe(5);
+
+    await orderService.updateShipping({
+      id: shipped.id,
+      shippingStatus: "SHIPPED",
+      trackingNumber: "6A123",
+    });
+    await orderService.updateStatus({ id: refunded.id, status: "REFUNDED" });
+    await orderService.updateStatus({ id: shipped.id, status: "REFUNDED" });
+    expect(await shelfOf()).toEqual({ onHand: 7, reserved: 0 });
+    expect(await stockOf(variant.id)).toBe(7);
+    expect(await listingDrift(testDb)).not.toContain(variant.productId);
+    expect(await reservedDrift(testDb)).not.toContain(variant.inventoryId);
+  });
+
+  test("holds the stock for a short Stripe session, in the currency of the variants", async () => {
+    const variant = await createVariant(1000);
+    const product = await testDb.db.query.product.findFirst({
+      where: { id: variant.productId },
+    });
+    expectDefined(product);
+    const before = Math.floor(Date.now() / 1000);
+    await checkout([{ variantId: variant.id, quantity: 1 }]);
+    const session = stripe.create.mock.calls
+      .map(([params]) => params as Stripe.Checkout.SessionCreateParams)
+      .find((params) => JSON.stringify(params).includes(product.name));
+    expectDefined(session?.expires_at);
+    expect(session.expires_at - before).toBeGreaterThanOrEqual(35 * 60);
+    expect(session.expires_at - before).toBeLessThan(36 * 60);
+    expect(
+      session.line_items?.map((line) => line.price_data?.currency),
+    ).toEqual(["eur", "eur"]);
+  });
+
+  test("refuses a cart above what one payment can hold", async () => {
+    const variant = await createVariant(MAX_PRICE);
+    const result = await tryCheckout([{ variantId: variant.id, quantity: 2 }]);
+    expect(result).toMatchObject({ code: "ORDER_AMOUNT_TOO_LARGE" });
+    expect(await stockOf(variant.id)).toBe(10);
+  });
+
+  test.each([
+    ["expired", "CANCELLED", 201],
+    ["complete", "PAID", 409],
+  ] as const)(
+    "settles an order past its expiry whose %s webhook was lost when the stock runs short",
+    async (session, settled, bought) => {
+      const variant = await createVariant(1000, 1);
+      const { order } = await checkout([
+        { variantId: variant.id, quantity: 1 },
+      ]);
+      await testDb.db
+        .update(orderTable)
+        .set({ expiresAt: new Date(Date.now() - 1000) })
+        .where(eq(orderTable.id, order.id));
+      stripe.statuses.set(order.stripeSessionId, session);
+      const result = await tryCheckout([
+        { variantId: variant.id, quantity: 1 },
+      ]);
+      expect(Number(result.status)).toBe(bought);
+      expect(
+        await testDb.db.query.order.findFirst({ where: { id: order.id } }),
+      ).toMatchObject({ status: settled });
+      await expectNoDrift(testDb);
+    },
+  );
+
   test("cancelPending restores a variant repeated in an old order", async () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 2 }]);
     const [item] = order.items;
     expectDefined(item);
-    await testDb.db.insert(orderItemTable).values({
-      ...item,
-      id: Bun.randomUUIDv7(),
-      inventoryId: variant.inventoryId,
-      stockUsage: 1,
-      quantity: 1,
+    const repeated = Bun.randomUUIDv7();
+    await testDb.db.transaction(async (tx) => {
+      await tx
+        .insert(orderItemTable)
+        .values({ ...item, id: repeated, quantity: 1 });
+      await tx.insert(orderItemInventoryTable).values({
+        id: Bun.randomUUIDv7(),
+        orderItemId: repeated,
+        inventoryId: variant.inventoryId,
+        quantityPerUnit: 1,
+      });
+      await tx
+        .update(inventoryTable)
+        .set({ reserved: sql`${inventoryTable.reserved} + 1` })
+        .where(eq(inventoryTable.id, variant.inventoryId));
+      await refreshListing(tx, [variant.productId]);
     });
+    expect(await stockOf(variant.id)).toBe(7);
     await orderService.cancelPending(order.stripeSessionId, order.id);
-    expect(await stockOf(variant.id)).toBe(11); // 10 - 2 reserved + 3 restored
+    expect(await stockOf(variant.id)).toBe(10);
   });
 
   test("never holds the stock lock during the Stripe call", async () => {
@@ -431,8 +545,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expect(await stockOf(large.id)).toBe(0);
 
       const product = () =>
-        testDb.db.query.product.findFirst({
-          where: { id: small.productId },
+        testDb.db.query.productListing.findFirst({
+          where: { productId: small.productId },
           columns: { stockState: true, totalStock: true },
         });
       expect(await product()).toEqual({ stockState: "out", totalStock: 0 });
@@ -443,15 +557,19 @@ describe.concurrent("Order checkout amounts and stock", () => {
       });
     });
 
-    test("restores the reserved amount saved on the order, not the current stockUsage", async () => {
+    test("restores the reserved amount saved on the order, not the current quantity per unit", async () => {
       const [small] = await sachets(1000 * g);
       expectDefined(small);
       const { order } = await checkout([{ variantId: small.id, quantity: 3 }]);
       expect(await stockOf(small.id)).toBe(700 * g);
-      await testDb.db
-        .update(productVariantTable)
-        .set({ stockUsage: 125 * g })
-        .where(eq(productVariantTable.id, small.id));
+      await testDb.db.transaction(async (tx) => {
+        await tx
+          .update(variantInventoryTable)
+          .set({ quantityPerUnit: 125 * g })
+          .where(eq(variantInventoryTable.variantId, small.id));
+        await refreshPerUnit(tx, [small.inventoryId]);
+        await refreshListing(tx, [small.productId]);
+      });
       await orderService.cancelPending(order.stripeSessionId, order.id);
       expect(await stockOf(small.id)).toBe(1000 * g);
     });
@@ -476,6 +594,124 @@ describe.concurrent("Order checkout amounts and stock", () => {
     });
   });
 
+  describe("variants drawing from several stocks", () => {
+    const g = 1000;
+    const quantityOf = async (inventoryId: string) => {
+      const [stock] = await testDb.db
+        .select({
+          onHand: inventoryTable.onHand,
+          reserved: inventoryTable.reserved,
+        })
+        .from(inventoryTable)
+        .where(eq(inventoryTable.id, inventoryId));
+      return stock && stock.onHand - stock.reserved;
+    };
+    const kit = async (sachets: number) => {
+      const [powder, sachet] = await Promise.all([
+        createTestStock(testDb, { dimension: "MASS", onHand: 1000 * g }),
+        createTestStock(testDb, { onHand: sachets }),
+      ]);
+      const variant = await createLinkedVariant(testDb, [
+        { inventoryId: powder.id, quantityPerUnit: 50 * g },
+        { inventoryId: sachet.id, quantityPerUnit: 1 },
+      ]);
+      return { variant, powder, sachet };
+    };
+
+    test("reserves every stock of a kit, and restores each on cancel", async () => {
+      const { variant, powder, sachet } = await kit(3);
+      const tooMany = await tryCheckout([
+        { variantId: variant.id, quantity: 4 },
+      ]);
+      expect(tooMany).toMatchObject({
+        status: 409,
+        code: "INSUFFICIENT_STOCK",
+      });
+      expect(await quantityOf(powder.id)).toBe(1000 * g);
+
+      const { order } = await checkout([
+        { variantId: variant.id, quantity: 3 },
+      ]);
+      expect([
+        await quantityOf(powder.id),
+        await quantityOf(sachet.id),
+      ]).toEqual([850 * g, 0]);
+      await orderService.cancelPending(order.stripeSessionId, order.id);
+      expect([
+        await quantityOf(powder.id),
+        await quantityOf(sachet.id),
+      ]).toEqual([1000 * g, 3]);
+    });
+
+    test("never oversells the scarcest stock of a kit to concurrent checkouts", async () => {
+      const { variant, powder, sachet } = await kit(2);
+      const results = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          tryCheckout([{ variantId: variant.id, quantity: 1 }]),
+        ),
+      );
+      expect(results.map(({ status }) => Number(status)).sort()).toEqual([
+        201, 201, 409, 409, 409,
+      ]);
+      expect([
+        await quantityOf(powder.id),
+        await quantityOf(sachet.id),
+      ]).toEqual([900 * g, 0]);
+    });
+
+    test("sells a variant without stock, without moving any", async () => {
+      const variant = await createLinkedVariant(testDb, []);
+      const { order } = await checkout([
+        { variantId: variant.id, quantity: 50 },
+      ]);
+      expect(order.items).toHaveLength(1);
+      await orderService.cancelPending(order.stripeSessionId, order.id);
+      expect(
+        await testDb.db.query.productListing.findFirst({
+          where: { productId: variant.productId },
+          columns: { stockState: true, totalStock: true },
+        }),
+      ).toEqual({ stockState: "in", totalStock: null });
+    });
+
+    test("keeps a component exact while its bundle and itself sell concurrently", async () => {
+      const component = await createVariant(1000, 9);
+      const bundle = await createLinkedVariant(testDb, [
+        { inventoryId: component.inventoryId, quantityPerUnit: 2 },
+      ]);
+      const purges = await recordPurges(() =>
+        Promise.all(
+          Array.from({ length: 6 }, (_, i) =>
+            checkout([
+              { variantId: i % 2 ? bundle.id : component.id, quantity: 1 },
+            ]),
+          ),
+        ),
+      );
+      expect(await stockOf(component.id)).toBe(0);
+      const products = await testDb.db.query.productListing.findMany({
+        where: { productId: { in: [component.productId, bundle.productId] } },
+        columns: { productId: true, stockState: true, totalStock: true },
+      });
+      expect(products).toContainEqual({
+        productId: component.productId,
+        stockState: "out",
+        totalStock: 0,
+      });
+      expect(products).toContainEqual({
+        productId: bundle.productId,
+        stockState: "out",
+        totalStock: null,
+      });
+      expect(
+        await productService.getById({ id: bundle.productId }),
+      ).toMatchObject({ stockState: "out", totalStock: null, priceMin: 1000 });
+      expect(purges.stale).toContain(`product:${bundle.productId}`);
+      expect(purges.stale).toContain(`product:${component.productId}`);
+      await expectNoDrift(testDb);
+    });
+  });
+
   test("keeps the product's stock state exact under concurrent checkouts of its variants", async () => {
     const [product] = await createTestProducts(testDb, 1);
     expectDefined(product);
@@ -496,8 +732,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
         ]),
       ),
     );
-    const stored = await testDb.db.query.product.findFirst({
-      where: { id: product.id },
+    const stored = await testDb.db.query.productListing.findFirst({
+      where: { productId: product.id },
       columns: { totalStock: true },
     });
     expect(stored?.totalStock).toBe(6 * 10 - 24);
@@ -505,8 +741,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
   describe("listing columns under concurrency", () => {
     const listing = async (productId: string) =>
-      await testDb.db.query.product.findFirst({
-        where: { id: productId },
+      await testDb.db.query.productListing.findFirst({
+        where: { productId },
         columns: {
           stockState: true,
           totalStock: true,
@@ -522,17 +758,21 @@ describe.concurrent("Order checkout amounts and stock", () => {
       });
       const values = category.attributes[0]?.values ?? [];
       const id = Bun.randomUUIDv7();
-      const [product] = await testDb.db
-        .insert(productTable)
-        .values({
-          id,
-          name: `listing product ${id}`,
-          slug: id,
-          description: "listing under concurrency",
-          status: "PUBLISHED",
-          categoryId: category.id,
-        })
-        .returning();
+      const product = await testDb.db.transaction(async (tx) => {
+        const [inserted] = await tx
+          .insert(productTable)
+          .values({
+            id,
+            name: `listing product ${id}`,
+            slug: id,
+            description: "listing under concurrency",
+            status: "PUBLISHED",
+            categoryId: category.id,
+          })
+          .returning();
+        await refreshListing(tx, [id]);
+        return inserted;
+      });
       expectDefined(product);
       const variants = await Promise.all(
         prices.map((price, i) =>
@@ -568,9 +808,44 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expect(await listing(product.id)).toEqual({
         stockState: "low",
         totalStock: 3,
-        priceMin: 400,
+        priceMin: 100,
         priceMax: 500,
       });
+      await expectNoDrift(testDb);
+    });
+
+    test("keeps every product drawing from a shared stock exact as concurrent sales cross its thresholds", async () => {
+      const jar = await createTestStock(testDb, { onHand: 6, lowStockAt: 2 });
+      const [one, two, four] = await Promise.all(
+        [1, 2, 4].map((quantityPerUnit) =>
+          createLinkedVariant(testDb, [
+            { inventoryId: jar.id, quantityPerUnit },
+          ]),
+        ),
+      );
+      expectDefined(one);
+      expectDefined(two);
+      expectDefined(four);
+      const [, , { order }] = await Promise.all([
+        checkout([{ variantId: one.id, quantity: 1 }]),
+        checkout([{ variantId: one.id, quantity: 1 }]),
+        checkout([{ variantId: two.id, quantity: 1 }]),
+      ]);
+      const states = async () =>
+        await Promise.all(
+          [one, two, four].map(({ productId }) => listing(productId)),
+        );
+      expect(await states()).toEqual([
+        { stockState: "in", totalStock: null, priceMin: 1000, priceMax: 1000 },
+        { stockState: "in", totalStock: null, priceMin: 1000, priceMax: 1000 },
+        { stockState: "out", totalStock: null, priceMin: 1000, priceMax: 1000 },
+      ]);
+      await orderService.cancelPending(order.stripeSessionId, order.id);
+      expect(await states()).toMatchObject([
+        { stockState: "in" },
+        { stockState: "in" },
+        { stockState: "in" },
+      ]);
       await expectNoDrift(testDb);
     });
 
@@ -617,13 +892,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const left = variants.map(
         ({ id }, i) => ([5, 5, 1][i] ?? 0) - (sold.get(id) ?? 0),
       );
-      const prices = variants.flatMap(({ price }, i) =>
-        (left[i] ?? 0) > 0 ? [price * 10] : [],
-      );
+      const prices = variants.map(({ price }) => price * 10);
       expect(await listing(product.id)).toMatchObject({
         totalStock: left.reduce((sum, n) => sum + n, 0),
-        priceMin: prices.length ? Math.min(...prices) : null,
-        priceMax: prices.length ? Math.max(...prices) : null,
+        priceMin: Math.min(...prices),
+        priceMax: Math.max(...prices),
       });
       await expectNoDrift(testDb);
     });
@@ -637,7 +910,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
         { variantId: cheap.id, quantity: 1 },
       ]);
       await checkout([{ variantId: cheap.id, quantity: 1 }]);
-      expect(await listing(product.id)).toMatchObject({ priceMin: 900 });
+      expect(await listing(product.id)).toMatchObject({
+        stockState: "low",
+        priceMin: 100,
+        priceMax: 900,
+      });
       await Promise.all([
         orderService.cancelPending(first.stripeSessionId, first.id),
         orderService.cancelPending(first.stripeSessionId, first.id),
@@ -648,7 +925,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         stockState: "low",
         totalStock: 1,
         priceMin: 100,
-        priceMax: 100,
+        priceMax: 900,
       });
       await expectNoDrift(testDb);
     });
@@ -677,7 +954,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       await expectNoDrift(testDb);
     });
 
-    test("drops a SHARED sachet from the range once the stock no longer covers it", async () => {
+    test("marks the product low once its SHARED stock no longer covers a sachet, keeping the price range", async () => {
       const g = 1000;
       const [small, large] = await createSharedVariants(testDb, {
         quantity: 600 * g,
@@ -695,8 +972,142 @@ describe.concurrent("Order checkout amounts and stock", () => {
         stockState: "low",
         totalStock: 200 * g,
         priceMin: 1000,
-        priceMax: 1000,
+        priceMax: 2500,
       });
+      await expectNoDrift(testDb);
+    });
+  });
+
+  describe("races between checkouts and catalog writes", () => {
+    const RACES = 6;
+    const labelled = async () => {
+      const category = await createTestCategory({
+        testDb,
+        attributeCount: 1,
+        attributeValueCount: 3,
+      });
+      const values = category.attributes[0]?.values ?? [];
+      const productId = Bun.randomUUIDv7();
+      const variantId = Bun.randomUUIDv7();
+      await testDb.db.transaction(async (tx) => {
+        await tx.insert(productTable).values({
+          id: productId,
+          name: `race ${productId}`,
+          slug: productId,
+          description: "races a checkout",
+          status: "PUBLISHED",
+          categoryId: category.id,
+        });
+        await tx
+          .insert(productVariantTable)
+          .values({ id: variantId, productId, price: 1000 });
+        await tx
+          .insert(attributeValueToProductVariantTable)
+          .values({ a: values[0]?.id ?? "", b: variantId });
+        await refreshListing(tx, [productId]);
+      });
+      return { productId, variantId, values };
+    };
+    const versionOf = async (id: string) => {
+      const product = await productService.getById({ id });
+      if (!("version" in product)) {
+        throw product;
+      }
+      return product.version;
+    };
+
+    test("never leaves a pending order on a product deleted during its checkout", async () => {
+      const races = await Promise.all(
+        Array.from({ length: RACES }, async () => {
+          const { productId, variantId } = await labelled();
+          const [bought] = await Promise.all([
+            tryCheckout([{ variantId, quantity: 1 }]),
+            productService.delete({ id: productId }),
+          ]);
+          const kept = await testDb.db.query.product.findFirst({
+            where: { id: productId },
+          });
+          return bought instanceof Error || kept !== undefined;
+        }),
+      );
+      expect(races).toEqual(Array.from({ length: RACES }, () => true));
+    });
+
+    test("never sells a variant under a label changed during its checkout", async () => {
+      const races = await Promise.all(
+        Array.from({ length: RACES }, async () => {
+          const { productId, variantId, values } = await labelled();
+          const [bought, relabeled] = await Promise.all([
+            tryCheckout([{ variantId, quantity: 1 }]),
+            productService.patch({
+              id: productId,
+              expectedVersion: await versionOf(productId),
+              variants: {
+                update: [
+                  { id: variantId, attributeValueIds: [values[1]?.id ?? ""] },
+                ],
+              },
+            }),
+          ]);
+          return (
+            bought instanceof Error ||
+            relabeled instanceof Error ||
+            bought.response.order.items[0]?.variantName === values[1]?.value
+          );
+        }),
+      );
+      expect(races).toEqual(Array.from({ length: RACES }, () => true));
+    });
+
+    test("moves a product to another category while its variant is relabelled, without deadlock", async () => {
+      await Promise.all(
+        Array.from({ length: RACES }, async () => {
+          const { productId, variantId, values } = await labelled();
+          const other = await createTestCategory({ testDb });
+          const expectedVersion = await versionOf(productId);
+          await Promise.all([
+            productService.bulkPatch({
+              ids: [productId],
+              categoryId: other.id,
+            }),
+            productService.patch({
+              id: productId,
+              expectedVersion,
+              variants: {
+                update: [
+                  { id: variantId, attributeValueIds: [values[1]?.id ?? ""] },
+                ],
+              },
+            }),
+          ]);
+        }),
+      );
+      await expectNoDrift(testDb);
+    });
+
+    test("adjusts a component stock while its bundles sell, without deadlock or drift", async () => {
+      const component = await createVariant(1000, 20);
+      const bundles = await Promise.all(
+        Array.from({ length: 3 }, () =>
+          createLinkedVariant(testDb, [
+            { inventoryId: component.inventoryId, quantityPerUnit: 2 },
+          ]),
+        ),
+      );
+      const results = await Promise.all([
+        ...bundles.map((bundle) =>
+          tryCheckout([{ variantId: bundle.id, quantity: 1 }]),
+        ),
+        productService.patch({
+          id: component.productId,
+          expectedVersion: await versionOf(component.productId),
+          inventories: {
+            update: [{ id: component.inventoryId, adjust: -13 }],
+          },
+        }),
+      ]);
+      expect(results.filter((result) => result instanceof Error)).toEqual([]);
+      expect(await stockOf(component.id)).toBe(1);
       await expectNoDrift(testDb);
     });
   });
@@ -742,6 +1153,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
           await tx
             .delete(productVariantTable)
             .where(eq(productVariantTable.id, small.id));
+          await refreshPerUnit(tx, [small.inventoryId]);
           await refreshListing(tx, [small.productId]);
         },
       );
@@ -764,11 +1176,13 @@ describe.concurrent("Order checkout amounts and stock", () => {
         testDb,
         lockInventory(variant.inventoryId),
         () => tryCheckout([{ variantId: variant.id, quantity: 1 }]),
-        (tx) =>
-          tx
+        async (tx) => {
+          await tx
             .update(productTable)
             .set({ status: "DRAFT" })
-            .where(eq(productTable.id, variant.productId)),
+            .where(eq(productTable.id, variant.productId));
+          await refreshPerUnit(tx, [variant.inventoryId]);
+        },
       );
       expect(result).toMatchObject({
         status: 409,
@@ -803,7 +1217,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expect(await stockOf(variant.id)).toBe(10);
     });
 
-    test("refuses a variant moved to another stock meanwhile (mode change)", async () => {
+    test("refuses a variant moved to another stock meanwhile", async () => {
       const variant = await createVariant(1000);
       const moved = Bun.randomUUIDv7();
       const result = await runBlocked(
@@ -811,16 +1225,20 @@ describe.concurrent("Order checkout amounts and stock", () => {
         lockInventory(variant.inventoryId),
         () => tryCheckout([{ variantId: variant.id, quantity: 1 }]),
         async (tx) => {
+          await tx.insert(inventoryTable).values({
+            id: moved,
+            productId: variant.productId,
+            name: "moved",
+            onHand: 5,
+          });
           await tx
-            .insert(inventoryTable)
-            .values({ id: moved, productId: variant.productId, quantity: 5 });
-          await tx
-            .update(productVariantTable)
+            .update(variantInventoryTable)
             .set({ inventoryId: moved })
-            .where(eq(productVariantTable.id, variant.id));
+            .where(eq(variantInventoryTable.variantId, variant.id));
           await tx
             .delete(inventoryTable)
             .where(eq(inventoryTable.id, variant.inventoryId));
+          await refreshPerUnit(tx, [moved]);
           await refreshListing(tx, [variant.productId]);
         },
       );
@@ -833,9 +1251,14 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
     const writes: [string, (productId: string) => Promise<unknown>][] = [
       [
-        "a bulk unpublish",
-        (productId: string) =>
-          productService.bulkPatch({ ids: [productId], status: "DRAFT" }),
+        "a bulk category move",
+        async (productId: string) => {
+          const other = await createTestCategory({ testDb });
+          return await productService.bulkPatch({
+            ids: [productId],
+            categoryId: other.id,
+          });
+        },
       ],
       [
         "a product edit",
@@ -852,17 +1275,36 @@ describe.concurrent("Order checkout amounts and stock", () => {
         },
       ],
     ];
+    test("makes a bulk unpublish wait for a checkout holding the stock, then stops selling it", async () => {
+      const variant = await createVariant(1000);
+      const result = await runBlocked(
+        testDb,
+        lockInventory(variant.inventoryId),
+        () =>
+          productService.bulkPatch({
+            ids: [variant.productId],
+            status: "DRAFT",
+          }),
+        () => Promise.resolve(),
+      );
+      expect(result).not.toBeInstanceOf(Error);
+      const [stock] = await testDb.db
+        .select({ selling: inventoryTable.selling })
+        .from(inventoryTable)
+        .where(eq(inventoryTable.id, variant.inventoryId));
+      expect(stock).toEqual({ selling: false });
+    });
+
     test.each(writes)(
-      "makes %s wait for the checkout holding the stock",
+      "lets %s that leaves the stock alone run while a checkout holds it",
       async (_, write) => {
         const variant = await createVariant(1000);
-        const result = await runBlocked(
-          testDb,
-          lockInventory(variant.inventoryId),
-          () => write(variant.productId),
-          () => Promise.resolve(),
-        );
+        const result = await testDb.db.transaction(async (tx) => {
+          await lockInventory(variant.inventoryId)(tx);
+          return await write(variant.productId);
+        });
         expect(result).not.toBeInstanceOf(Error);
+        expect(await listingDrift(testDb)).not.toContain(variant.productId);
       },
     );
   });

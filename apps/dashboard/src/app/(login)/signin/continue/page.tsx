@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
 import { AuthHeading } from "../../../../components/auth-heading";
-import { requireAdmin } from "../../../../lib/require-admin";
+import { requireAdmin } from "../../../../lib/api";
 
 export const route = defineRoute("/(login)/signin/continue/")
   .config({ mode: "ssg" })

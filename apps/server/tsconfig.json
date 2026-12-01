@@ -3,6 +3,7 @@
   "include": [
     "src/**/*",
     "tests/**/*",
+    "load/**/*",
     "drizzle.config.ts",
     "drizzle/**/*",
     "sst-env.d.ts"

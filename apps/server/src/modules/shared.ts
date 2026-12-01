@@ -33,7 +33,17 @@ export const likePattern = (term: string) =>
 export const MAX_ATTRIBUTES = 50;
 export const MAX_ATTRIBUTE_VALUES = 100;
 
-export const uuid = t.String({ format: "uuid" });
+export const SKIP_MAX = 100_000;
+export const skip = t.Optional(
+  t.Integer({ default: 0, minimum: 0, maximum: SKIP_MAX }),
+);
+export const take = (fallback: number, maximum = 100) =>
+  t.Optional(t.Integer({ default: fallback, minimum: 1, maximum }));
+
+export const uuid = t.String({
+  format: "uuid",
+  pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+});
 export type uuid = UnwrapSchema<typeof uuid>;
 
 export const uuidGuard = t.Object({ id: uuid });

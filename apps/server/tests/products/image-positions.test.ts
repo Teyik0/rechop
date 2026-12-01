@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { adminView } from "@spice-world/server/modules/products/model";
 import { validateImages } from "@spice-world/server/modules/products/validators/images";
 
 import { testDb } from "../setup";
@@ -13,6 +14,7 @@ import {
   expectNoDrift,
   file,
   mockUtapi,
+  ownStock,
   randomLowerString,
 } from "../utils/helper";
 
@@ -77,10 +79,9 @@ describe("Image positions", () => {
         description: "Invalid positions",
         status: "DRAFT",
         categoryId: category.id,
-        stockMode: "VARIANT",
-        variants: [
+        ...ownStock([
           { price: 1000, inventory: { quantity: 1 }, attributeValueIds: [] },
-        ],
+        ]),
         images: positions.map((position) => ({
           position,
           file: file(filePath1),
@@ -107,10 +108,9 @@ describe("Image positions", () => {
       description: "Missing required image field",
       status: "DRAFT",
       categoryId: category.id,
-      stockMode: "VARIANT",
-      variants: [
+      ...ownStock([
         { price: 1000, inventory: { quantity: 1 }, attributeValueIds: [] },
-      ],
+      ]),
       images: [image],
     });
     expect(status).toBe(422);
@@ -329,7 +329,7 @@ describe("Image positions", () => {
     ]);
     const { data } = await api.products({ id: product.id }).get();
     expectDefined(data);
-    expect(data.version).toBe(product.version + 1);
+    expect(adminView(data).version).toBe(product.version + 1);
     expect(data.images.map(({ position }) => position)).toEqual([0, 1, 2]);
   });
 

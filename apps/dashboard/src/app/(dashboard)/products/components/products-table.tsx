@@ -34,11 +34,12 @@ import {
   MenuCount,
 } from "../../../../components/filters";
 import { LoadMore } from "../../../../components/load-more";
+import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
 import {
   formatAgo,
   formatPrice,
-  formatStock,
+  formatTotalStock,
   label,
 } from "../../../../lib/format";
 import { BulkActions } from "./bulk-actions";
@@ -82,6 +83,7 @@ const STOCK_ALERT = {
 
 function Stock({
   totalStock,
+  stockCount,
   stockDimension,
   stockState,
 }: ProductModel.productListItem) {
@@ -95,7 +97,7 @@ function Stock({
           {alert[1]}
         </span>
       ) : null}
-      {formatStock(totalStock, stockDimension)}
+      {formatTotalStock(totalStock, stockDimension, stockCount)}
     </span>
   );
 }
@@ -327,7 +329,7 @@ export function ProductsTable({
                     )}
                     <div className="grid min-w-0">
                       <Link
-                        className="truncate font-medium after:absolute after:inset-0 hover:underline focus-visible:underline focus-visible:outline-none"
+                        className={`truncate font-medium ${ROW_LINK}`}
                         params={{ slug: product.slug }}
                         to="/products/:slug"
                       >

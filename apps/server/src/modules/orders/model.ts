@@ -1,7 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
-import { uuid } from "../shared";
+import { skip, take, uuid } from "../shared";
 
 export const OrderStatus = t.Union(
   [
@@ -75,9 +75,11 @@ export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 
 export const getQuery = t.Object(
   {
-    page: t.Integer({ default: 1, minimum: 1, maximum: 100_000 }),
-    limit: t.Integer({ default: 10, minimum: 1, maximum: 100 }),
-    status: t.Optional(OrderStatus),
+    skip,
+    take: take(25),
+    status: t.Optional(
+      t.Array(OrderStatus, { minItems: 1, uniqueItems: true }),
+    ),
     shipping: t.Optional(
       t.Array(ShippingStatus, { minItems: 1, uniqueItems: true }),
     ),
@@ -87,6 +89,7 @@ export const getQuery = t.Object(
     ),
     sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
     userId: t.Optional(t.String({ minLength: 1 })),
+    inventoryId: t.Optional(uuid),
     q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   },
   { additionalProperties: false },
@@ -95,7 +98,7 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const facetsQuery = t.Pick(
   getQuery,
-  ["q", "status", "shipping", "period"],
+  ["q", "status", "shipping", "period", "userId", "inventoryId"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -150,7 +153,13 @@ export const revenue = t.Object(
 export type revenue = UnwrapSchema<typeof revenue>;
 
 export const updateStatusBody = t.Object(
-  { status: OrderStatus },
+  {
+    status: t.Union([
+      t.Literal("FULFILLED"),
+      t.Literal("CANCELLED"),
+      t.Literal("REFUNDED"),
+    ]),
+  },
   { additionalProperties: false },
 );
 export type updateStatusBody = UnwrapSchema<typeof updateStatusBody>;
@@ -189,7 +198,7 @@ export const orderResult = t.Object(
         {
           id: uuid,
           orderId: uuid,
-          productId: uuid,
+          productId: t.Nullable(uuid),
           productName: t.String(),
           productImage: t.Nullable(t.String()),
           variantId: t.Nullable(uuid),
@@ -219,6 +228,7 @@ export const orderResult = t.Object(
     taxAmount: t.Integer(),
     totalAmount: t.Integer(),
     trackingNumber: t.Nullable(t.String()),
+    expiresAt: t.Date(),
     createdAt: t.Date(),
     updatedAt: t.Date(),
     paidAt: t.Nullable(t.Date()),
@@ -231,15 +241,7 @@ export const orderResult = t.Object(
 );
 export type orderResult = UnwrapSchema<typeof orderResult>;
 
-export const listResult = t.Object(
-  {
-    items: t.Array(orderResult),
-    total: t.Integer(),
-    page: t.Integer(),
-    limit: t.Integer(),
-  },
-  { additionalProperties: false },
-);
+export const listResult = t.Array(orderResult);
 
 export const checkoutResult = t.Object(
   { order: orderResult, checkoutUrl: t.Nullable(t.String()) },

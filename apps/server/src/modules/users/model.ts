@@ -1,6 +1,8 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
+import { skip, take } from "../shared";
+
 export const role = t.Union([t.Literal("user"), t.Literal("admin")]);
 export type role = UnwrapSchema<typeof role>;
 
@@ -21,8 +23,8 @@ export const getQuery = t.Object(
       ]),
     ),
     sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
-    skip: t.Optional(t.Integer({ default: 0, minimum: 0, maximum: 100_000 })),
-    take: t.Optional(t.Integer({ default: 25, minimum: 1, maximum: 100 })),
+    skip,
+    take: take(25),
   },
   { additionalProperties: false },
 );

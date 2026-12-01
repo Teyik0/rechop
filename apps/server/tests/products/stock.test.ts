@@ -1,32 +1,42 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { MAX_STOCK } from "@spice-world/server/modules/inventories/model";
+import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { adminView } from "@spice-world/server/modules/products/model";
 import {
-  adminView,
-  MAX_STOCK,
-} from "@spice-world/server/modules/products/model";
-import { refreshListing } from "@spice-world/server/modules/products/service";
-import { eq } from "drizzle-orm";
+  refreshListing,
+  refreshPerUnit,
+} from "@spice-world/server/modules/products/service";
+import { eq, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 
 import {
   inventoryTable,
+  orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  productTable,
+  productVariantTable,
+  variantInventoryTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import { listingDrift, usageDrift } from "../utils/drift";
 import {
+  createLinkedVariant,
   createSessionCookie,
   createTestCategory,
+  createTestStock,
   createTestUser,
   expectDefined,
   expectNoDrift,
   file,
-  listingDrift,
   mockUtapi,
+  ownStock,
   randomLowerString,
+  runBlocked,
   shippingAddress,
 } from "../utils/helper";
 
@@ -38,22 +48,25 @@ const api = treaty(productsRouter, {
 const g = 1000;
 const image = `${import.meta.dir}/../public/cumin.webp`;
 
-const category = async () => {
+const category = async (attributeCount = 1, attributeValueCount = 3) => {
   const created = await createTestCategory({
     testDb,
-    attributeCount: 1,
-    attributeValueCount: 3,
+    attributeCount,
+    attributeValueCount,
   });
   const values = created.attributes[0]?.values.map(({ id }) => id) ?? [];
-  return { id: created.id, values };
+  return { id: created.id, values, attributes: created.attributes };
 };
 
 type PostBody = Parameters<typeof api.products.post>[0];
+type Product = ProductModel.productResult;
+type Variant = Product["variants"][number];
 
 const post = async (body: {
-  stockMode: ProductModel.stockMode;
-  inventory?: Extract<PostBody, { stockMode: "SHARED" }>["inventory"];
-  variants: Partial<UnwrapSchema<typeof ProductModel.variantCreate>>[];
+  categoryId?: string;
+  inventories?: PostBody["inventories"];
+  variants: (Partial<UnwrapSchema<typeof ProductModel.variantCreate>> &
+    Pick<UnwrapSchema<typeof ProductModel.variantCreate>, "stock">)[];
 }) => {
   const { id: categoryId, values } = await category();
   return await api.products.post({
@@ -68,42 +81,54 @@ const post = async (body: {
       ...variant,
     })),
     images: [{ position: 0, file: file(image) }],
-  } as PostBody);
+  });
 };
 
-const sachets = async (quantity: number, lowStockAt = 0) => {
-  const { data } = await post({
-    stockMode: "SHARED",
-    inventory: { dimension: "MASS", quantity, lowStockAt },
-    variants: [
-      { stockUsage: 50 * g },
-      { stockUsage: 100 * g },
-      { stockUsage: 250 * g },
-    ],
-  });
+const created = async (body: Parameters<typeof post>[0]) => {
+  const { data } = await post(body);
   expectDefined(data);
   return data;
 };
 
-const units = async () => {
-  const { data } = await post({
-    stockMode: "VARIANT",
-    variants: [{ inventory: { quantity: 5 } }, { inventory: { quantity: 8 } }],
+const powder = (quantity: number, lowStockAt = 0) => ({
+  ref: "powder",
+  name: "powder",
+  dimension: "MASS" as const,
+  quantity,
+  lowStockAt,
+});
+
+const sachets = (quantity: number, lowStockAt = 0) =>
+  created({
+    inventories: [powder(quantity, lowStockAt)],
+    variants: [50, 100, 250].map((grams) => ({
+      stock: [{ ref: "powder", quantityPerUnit: grams * g }],
+    })),
   });
-  expectDefined(data);
-  return data;
-};
+
+const units = () =>
+  created(
+    ownStock([{ inventory: { quantity: 5 } }, { inventory: { quantity: 8 } }]),
+  );
 
 const patch = (
-  product: ProductModel.productResult,
+  product: Product,
   body: Parameters<ReturnType<typeof api.products>["patch"]>[0],
 ) =>
   api
     .products({ id: product.id })
     .patch(body, { headers: { "x-version": product.version } });
 
-const valuesOf = (product: ProductModel.productResult) =>
+const read = async (product: Product) => {
+  const { data } = await api.products({ id: product.id }).get();
+  expectDefined(data);
+  return adminView(data);
+};
+
+const valuesOf = (product: Product) =>
   product.category.attributes[0]?.values.map(({ id }) => id) ?? [];
+
+const stockIdOf = (variant: Variant) => variant.stock?.[0]?.inventoryId ?? "";
 
 const inventoriesOf = (productId: string) =>
   testDb.db
@@ -112,37 +137,58 @@ const inventoriesOf = (productId: string) =>
     .where(eq(inventoryTable.productId, productId));
 
 const orderOf = async (
-  product: ProductModel.productResult,
-  variant: ProductModel.productResult["variants"][number],
+  product: Product,
+  variant: Variant,
   status: "PENDING" | "PAID" | "CANCELLED" = "PENDING",
 ) => {
   const orderId = Bun.randomUUIDv7();
-  await testDb.db.insert(orderTable).values({
-    id: orderId,
-    userId: await createTestUser(testDb),
-    status,
-    stripeSessionId: `cs_test_${crypto.randomUUID()}`,
-    subtotalAmount: variant.price,
-    shippingAmount: 0,
-    totalAmount: variant.price,
-    shippingAddress,
-  });
-  await testDb.db.insert(orderItemTable).values({
-    id: Bun.randomUUIDv7(),
-    orderId,
-    productId: product.id,
-    productName: product.name,
-    variantId: variant.id,
-    inventoryId: variant.inventory.id,
-    stockUsage: variant.stockUsage,
-    unitPrice: variant.price,
-    quantity: 1,
-    totalPrice: variant.price,
+  const orderItemId = Bun.randomUUIDv7();
+  const userId = await createTestUser(testDb);
+  await testDb.db.transaction(async (tx) => {
+    await tx.insert(orderTable).values({
+      id: orderId,
+      userId,
+      status,
+      expiresAt: new Date(Date.now() + 35 * 60 * 1000),
+      stripeSessionId: `cs_test_${crypto.randomUUID()}`,
+      subtotalAmount: variant.price,
+      shippingAmount: 0,
+      totalAmount: variant.price,
+      shippingAddress,
+    });
+    await tx.insert(orderItemTable).values({
+      id: orderItemId,
+      orderId,
+      productId: product.id,
+      productName: product.name,
+      variantId: variant.id,
+      unitPrice: variant.price,
+      quantity: 1,
+      totalPrice: variant.price,
+    });
+    for (const { inventoryId, quantityPerUnit } of variant.stock ?? []) {
+      // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
+      await tx.insert(orderItemInventoryTable).values({
+        id: Bun.randomUUIDv7(),
+        orderItemId,
+        inventoryId,
+        quantityPerUnit,
+      });
+      if (status !== "CANCELLED") {
+        await tx
+          .update(inventoryTable)
+          .set({
+            reserved: sql`${inventoryTable.reserved} + ${quantityPerUnit}`,
+          })
+          .where(eq(inventoryTable.id, inventoryId));
+      }
+    }
+    await refreshListing(tx, [product.id]);
   });
   return orderId;
 };
 
-const listed = async (product: ProductModel.productResult) => {
+const listed = async (product: Product) => {
   const { data } = await api.products.get({
     query: { name: product.name, take: 1 },
   });
@@ -151,25 +197,26 @@ const listed = async (product: ProductModel.productResult) => {
 
 describe.concurrent("Product stock", () => {
   describe("POST", () => {
-    it("creates a SHARED stock that every variant draws from", async () => {
+    it("creates one stock that every variant draws from", async () => {
       const product = await sachets(200 * g);
-      const [inventoryId] = product.variants.map(
-        ({ inventory }) => inventory.id,
-      );
-      expect(product.stockMode).toBe("SHARED");
+      expect(product.inventories).toMatchObject([
+        {
+          productId: product.id,
+          name: "powder",
+          dimension: "MASS",
+          quantity: 200 * g,
+          lowStockAt: 0,
+        },
+      ]);
+      const [inventory] = product.inventories;
       expect(product.variants).toMatchObject(
         [
-          { stockUsage: 50 * g, available: 4 },
-          { stockUsage: 100 * g, available: 2 },
-          { stockUsage: 250 * g, available: 0 },
-        ].map((variant) => ({
-          ...variant,
-          inventory: {
-            id: inventoryId,
-            dimension: "MASS",
-            quantity: 200 * g,
-            lowStockAt: 0,
-          },
+          { quantityPerUnit: 50 * g, available: 4 },
+          { quantityPerUnit: 100 * g, available: 2 },
+          { quantityPerUnit: 250 * g, available: 0 },
+        ].map(({ quantityPerUnit, available }) => ({
+          available,
+          stock: [{ inventoryId: inventory?.id, quantityPerUnit }],
         })),
       );
       expect(await inventoriesOf(product.id)).toHaveLength(1);
@@ -178,28 +225,21 @@ describe.concurrent("Product stock", () => {
         stockDimension: "MASS",
         stockState: "low",
         priceMin: 100,
-        priceMax: 200,
+        priceMax: 300,
       });
     });
 
-    it("creates one COUNT inventory per variant in VARIANT stock", async () => {
+    it("creates a stock per variant", async () => {
       const product = await units();
-      expect(product.stockMode).toBe("VARIANT");
       expect(product.variants).toMatchObject([
-        {
-          stockUsage: 1,
-          available: 5,
-          inventory: { dimension: "COUNT", quantity: 5 },
-        },
-        {
-          stockUsage: 1,
-          available: 8,
-          inventory: { dimension: "COUNT", quantity: 8 },
-        },
+        { available: 5, stock: [{ quantityPerUnit: 1 }] },
+        { available: 8, stock: [{ quantityPerUnit: 1 }] },
       ]);
-      expect(
-        new Set(product.variants.map(({ inventory }) => inventory.id)).size,
-      ).toBe(2);
+      expect(product.inventories).toMatchObject([
+        { dimension: "COUNT", quantity: 5 },
+        { dimension: "COUNT", quantity: 8 },
+      ]);
+      expect(new Set(product.variants.map(stockIdOf)).size).toBe(2);
       expect(await listed(product)).toMatchObject({
         totalStock: 13,
         stockDimension: "COUNT",
@@ -207,465 +247,774 @@ describe.concurrent("Product stock", () => {
       });
     });
 
+    it("creates a stock per value of one attribute, drawn by weight", async () => {
+      const { id: categoryId, attributes } = await category(2, 2);
+      const [origin, weight] = attributes;
+      expectDefined(origin);
+      expectDefined(weight);
+      const product = await created({
+        categoryId,
+        inventories: origin.values.map(({ id }, index) => ({
+          ref: id,
+          name: `lot ${index}`,
+          dimension: "MASS" as const,
+          quantity: (index + 1) * 1000 * g,
+        })),
+        variants: origin.values.flatMap((lot) =>
+          weight.values.map((size, index) => ({
+            attributeValueIds: [lot.id, size.id],
+            stock: [{ ref: lot.id, quantityPerUnit: (index + 1) * 50 * g }],
+          })),
+        ),
+      });
+      expect(product.inventories).toHaveLength(2);
+      expect(
+        product.variants.map(({ available }) => available).toSorted(),
+      ).toEqual([10, 20, 20, 40].toSorted());
+      expect(await listed(product)).toMatchObject({
+        totalStock: 3000 * g,
+        stockDimension: "MASS",
+        stockState: "in",
+      });
+    });
+
+    it("sells a kit while every stock it draws from has enough", async () => {
+      const product = await created({
+        inventories: [
+          powder(2000 * g),
+          { ref: "sachet", name: "sachet", dimension: "COUNT", quantity: 3 },
+        ],
+        variants: [
+          {
+            stock: [
+              { ref: "powder", quantityPerUnit: 50 * g },
+              { ref: "sachet", quantityPerUnit: 1 },
+            ],
+          },
+        ],
+      });
+      expect(product.variants).toMatchObject([
+        { available: 3, stockState: "in" },
+      ]);
+      expect(product.variants[0]?.stock).toHaveLength(2);
+      expect(product.totalStock).toBeNull();
+      expect(await listed(product)).toMatchObject({
+        totalStock: null,
+        stockDimension: null,
+        stockState: "in",
+      });
+    });
+
+    it("sells a variant without stock, without counting it", async () => {
+      const product = await created({ variants: [{ stock: null }] });
+      expect(product.inventories).toEqual([]);
+      expect(product.variants).toMatchObject([
+        { stock: null, available: null, stockState: "in" },
+      ]);
+      expect(await listed(product)).toMatchObject({
+        totalStock: null,
+        stockDimension: null,
+        stockState: "in",
+        priceMin: 100,
+        priceMax: 100,
+      });
+    });
+
+    const existingStockId = Bun.randomUUIDv7();
     const invalidPosts: {
       body: Parameters<typeof post>[0];
       case: string;
+      detail?: string;
     }[] = [
       {
-        case: "SHARED without inventory",
-        body: { stockMode: "SHARED", variants: [{ stockUsage: 1 }] },
-      },
-      {
-        case: "SHARED variant with its own inventory",
+        case: "a link to a stock that is not declared",
+        detail:
+          'Stock ref "missing" is used by a variant but not declared in inventories',
         body: {
-          stockMode: "SHARED",
-          inventory: { dimension: "MASS", quantity: 1 },
-          variants: [{ stockUsage: 1, inventory: { quantity: 1 } }],
+          variants: [{ stock: [{ ref: "missing", quantityPerUnit: 1 }] }],
         },
       },
       {
-        case: "SHARED variant without stockUsage",
+        case: "a stock no variant uses",
+        detail: 'Stock ref "powder" is declared but no variant draws from it',
+        body: { inventories: [powder(1)], variants: [{ stock: null }] },
+      },
+      {
+        case: "a stock ref declared twice",
+        detail: 'Stock ref "powder" is declared twice',
         body: {
-          stockMode: "SHARED",
-          inventory: { dimension: "MASS", quantity: 1 },
-          variants: [{}],
+          inventories: [powder(1), { ...powder(1), name: "other" }],
+          variants: [{ stock: [{ ref: "powder", quantityPerUnit: 1 }] }],
         },
       },
       {
-        case: "VARIANT with a product inventory",
+        case: "a stock ref declared twice, with a ref used but never declared",
+        detail: 'Stock ref "powder" is declared twice',
         body: {
-          stockMode: "VARIANT",
-          inventory: { dimension: "COUNT", quantity: 1 },
-          variants: [{ inventory: { quantity: 1 } }],
+          inventories: [powder(1), { ...powder(1), name: "other" }],
+          variants: [
+            { stock: [{ ref: "powder", quantityPerUnit: 1 }] },
+            { stock: [{ ref: "missing", quantityPerUnit: 1 }] },
+          ],
         },
       },
       {
-        case: "VARIANT variant with stockUsage",
+        case: "a variant linked twice to the same new stock",
+        detail: "A variant links to the same stock twice",
         body: {
-          stockMode: "VARIANT",
-          variants: [{ inventory: { quantity: 1 }, stockUsage: 2 }],
+          inventories: [powder(1)],
+          variants: [
+            {
+              stock: [
+                { ref: "powder", quantityPerUnit: 1 },
+                { ref: "powder", quantityPerUnit: 2 },
+              ],
+            },
+          ],
         },
       },
       {
-        case: "VARIANT variant without inventory",
-        body: { stockMode: "VARIANT", variants: [{}] },
+        case: "a variant linked twice to the same existing stock",
+        detail: "A variant links to the same stock twice",
+        body: {
+          variants: [
+            {
+              stock: [
+                { inventoryId: existingStockId, quantityPerUnit: 1 },
+                { inventoryId: existingStockId, quantityPerUnit: 2 },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        case: "a variant with an empty stock",
+        body: { variants: [{ stock: [] }] },
+      },
+      {
+        case: "a quantity per unit of 0",
+        body: {
+          inventories: [powder(1)],
+          variants: [{ stock: [{ ref: "powder", quantityPerUnit: 0 }] }],
+        },
+      },
+      {
+        case: "an amount above MAX_STOCK",
+        body: {
+          inventories: [powder(MAX_STOCK + 1)],
+          variants: [{ stock: [{ ref: "powder", quantityPerUnit: 1 }] }],
+        },
       },
     ];
-    it.each(invalidPosts)("rejects $case", async ({ body }) => {
+    it.each(invalidPosts)("rejects $case", async ({ body, detail }) => {
       const { status, error } = await post(body);
       expect(status).toBe(422);
-      expect(error?.value).toMatchObject({ type: "validation", on: "body" });
+      expect(error?.value).toMatchObject({
+        type: "validation",
+        on: "body",
+        ...(detail && { detail }),
+      });
+    });
+
+    it("rejects a link to a stock that does not exist, and writes nothing", async () => {
+      const { id: categoryId, values } = await category();
+      const { status, error } = await post({
+        categoryId,
+        variants: [
+          {
+            attributeValueIds: [values[0] ?? ""],
+            stock: [{ inventoryId: Bun.randomUUIDv7(), quantityPerUnit: 1 }],
+          },
+        ],
+      });
+      expect(status).toBe(400);
+      expect(error?.value).toMatchObject({ code: "STOCK_NOT_FOUND" });
+      expect(
+        await testDb.db.$count(
+          productTable,
+          eq(productTable.categoryId, categoryId),
+        ),
+      ).toBe(0);
+    });
+
+    it("rejects two stocks with the same name", async () => {
+      const { status, error } = await post({
+        inventories: [powder(1), { ...powder(1), ref: "other" }],
+        variants: [
+          { stock: [{ ref: "powder", quantityPerUnit: 1 }] },
+          { stock: [{ ref: "other", quantityPerUnit: 1 }] },
+        ],
+      });
+      expect(status).toBe(409);
+      expect(error?.value).toMatchObject({ code: "STOCK_NAME_ALREADY_EXISTS" });
     });
   });
 
   describe("PATCH", () => {
-    it("moves a SHARED stock by adjust and sets its threshold", async () => {
+    it.each([
+      {
+        case: "a link to a stock ref that is not declared",
+        detail:
+          'Stock ref "missing" is used by a variant but not declared in inventories',
+        body: ({ variants: [variant] }: Product) => ({
+          variants: {
+            update: [
+              {
+                id: variant?.id ?? "",
+                stock: [{ ref: "missing", quantityPerUnit: 1 }],
+              },
+            ],
+          },
+        }),
+      },
+      {
+        case: "a created stock no variant uses",
+        detail: 'Stock ref "powder" is declared but no variant draws from it',
+        body: () => ({ inventories: { create: [powder(1)] } }),
+      },
+      {
+        case: "a variant linked twice to the same stock",
+        detail: "A variant links to the same stock twice",
+        body: ({ variants: [variant], inventories: [stock] }: Product) => ({
+          variants: {
+            update: [
+              {
+                id: variant?.id ?? "",
+                stock: [
+                  { inventoryId: stock?.id ?? "", quantityPerUnit: 1 },
+                  { inventoryId: stock?.id ?? "", quantityPerUnit: 2 },
+                ],
+              },
+            ],
+          },
+        }),
+      },
+    ])("rejects $case, and writes nothing", async ({ body, detail }) => {
       const product = await sachets(200 * g);
+      const before = await read(product);
+      const { status, error } = await patch(product, body(product));
+      expect(status).toBe(422);
+      expect(error?.value).toMatchObject({ type: "validation", detail });
+      expect(await read(product)).toEqual(before);
+    });
+
+    it("moves a stock by adjust, renames it and sets its threshold", async () => {
+      const product = await sachets(200 * g);
+      const [inventory] = product.inventories;
+      expectDefined(inventory);
       const { data } = await patch(product, {
-        inventory: { adjust: 300 * g, lowStockAt: 600 * g },
+        inventories: {
+          update: [
+            {
+              id: inventory.id,
+              name: "cinnamon",
+              adjust: 300 * g,
+              lowStockAt: 600 * g,
+            },
+          ],
+        },
       });
       expectDefined(data);
       expect(data.version).toBe(product.version + 1);
       expect(data.variants.map(({ available }) => available)).toEqual([
         10, 5, 2,
       ]);
-      expect(data.variants[0]?.inventory).toMatchObject({
-        quantity: 500 * g,
-        lowStockAt: 600 * g,
-      });
+      expect(data.inventories).toMatchObject([
+        { name: "cinnamon", quantity: 500 * g, lowStockAt: 600 * g },
+      ]);
       expect(await listed(data)).toMatchObject({ stockState: "low" });
     });
 
-    it("refuses an adjust that would take the stock below 0, and writes nothing", async () => {
+    it("refuses an adjust that would take a stock below 0, and writes nothing", async () => {
       const product = await units();
-      const [first, second] = product.variants;
+      const [first, second] = product.inventories;
       expectDefined(first);
       expectDefined(second);
       const { status, error } = await patch(product, {
         name: `renamed ${randomLowerString(8)}`,
-        variants: {
+        inventories: {
           update: [
-            { id: first.id, inventory: { adjust: 2 } },
-            { id: second.id, inventory: { adjust: -9 } },
+            { id: first.id, adjust: 2 },
+            { id: second.id, adjust: -9 },
           ],
         },
       });
       expect(status).toBe(409);
       expect(error?.value).toMatchObject({ code: "INSUFFICIENT_STOCK" });
-      const { data } = await api.products({ id: product.id }).get();
-      expect(data).toMatchObject({
-        name: product.name,
-        version: product.version,
-        variants: [{ available: 5 }, { available: 8 }],
-      });
+      expect(await read(product)).toEqual(product);
     });
 
-    it("keeps the version on an adjust of 0", async () => {
+    it("refuses an adjust of 0", async () => {
       const product = await sachets(200 * g);
-      const { data } = await patch(product, { inventory: { adjust: 0 } });
-      expect(data?.version).toBe(product.version);
-    });
-
-    it.each([
-      {
-        case: "a new shared inventory that leaves a variant without its new stockUsage",
-        body: { inventory: { dimension: "VOLUME", quantity: 1 } },
-        field: "variants.update",
-      },
-      {
-        case: "a variant inventory in SHARED stock",
-        body: { variantInventory: { adjust: 1 } },
-        field: "variants.update[0]",
-      },
-    ] as const)("rejects $case", async ({ body, field }) => {
-      const product = await sachets(200 * g);
-      const { status, error } = await patch(
-        product,
-        "variantInventory" in body
-          ? {
-              variants: {
-                update: [
-                  {
-                    id: product.variants[0]?.id ?? "",
-                    inventory: body.variantInventory,
-                  },
-                ],
-              },
-            }
-          : body,
-      );
-      expect(status).toBe(400);
-      expect(error?.value).toMatchObject({ code: "INVALID_STOCK", field });
-    });
-
-    const variantRejects: {
-      body: (variantId: string) => Parameters<typeof patch>[1];
-      case: string;
-      field: string;
-    }[] = [
-      {
-        case: "a stockUsage on a VARIANT variant",
-        body: (id) => ({ variants: { update: [{ id, stockUsage: 2 }] } }),
-        field: "variants.update[0]",
-      },
-      {
-        case: "a new VARIANT inventory without a mode change",
-        body: (id) => ({
-          variants: { update: [{ id, inventory: { quantity: 3 } }] },
-        }),
-        field: "variants.update[0]",
-      },
-      {
-        case: "a product inventory on a VARIANT product",
-        body: () => ({ inventory: { adjust: 1 } }),
-        field: "inventory",
-      },
-    ];
-    it.each(variantRejects)(
-      "rejects $case, and writes nothing",
-      async ({ body, field }) => {
-        const product = await units();
-        const { status, error } = await patch(
-          product,
-          body(product.variants[0]?.id ?? ""),
-        );
-        expect(status).toBe(400);
-        expect(error?.value).toMatchObject({ code: "INVALID_STOCK", field });
-        const { data } = await api.products({ id: product.id }).get();
-        expect(data).toMatchObject({
-          version: product.version,
-          totalStock: 13,
-        });
-      },
-    );
-
-    it("refuses an adjust above MAX_STOCK, and writes nothing", async () => {
-      const product = await sachets(200 * g);
-      const { status, error } = await patch(product, {
-        inventory: { adjust: MAX_STOCK },
-      });
-      expect(status).toBe(409);
-      expect(error?.value).toMatchObject({ code: "STOCK_LIMIT_EXCEEDED" });
-      const { data } = await api.products({ id: product.id }).get();
-      expect(data).toMatchObject({
-        version: product.version,
-        totalStock: 200 * g,
-      });
-    });
-
-    it("rejects amounts above MAX_STOCK", async () => {
-      const { status } = await post({
-        stockMode: "SHARED",
-        inventory: { dimension: "MASS", quantity: MAX_STOCK + 1 },
-        variants: [{ stockUsage: 1 }],
+      const { status } = await patch(product, {
+        inventories: {
+          update: [
+            { id: stockIdOf(product.variants[0] as Variant), adjust: 0 },
+          ],
+        },
       });
       expect(status).toBe(422);
     });
 
-    it("adds a variant to the SHARED stock", async () => {
+    it("refuses an adjust above MAX_STOCK, and writes nothing", async () => {
       const product = await sachets(200 * g);
-      const { id: categoryId } = product.category;
-      const [, , value] =
-        product.category.attributes[0]?.values.map(({ id }) => id) ?? [];
+      const { status, error } = await patch(product, {
+        inventories: {
+          update: [{ id: product.inventories[0]?.id ?? "", adjust: MAX_STOCK }],
+        },
+      });
+      expect(status).toBe(409);
+      expect(error?.value).toMatchObject({ code: "STOCK_LIMIT_EXCEEDED" });
+      expect(await read(product)).toEqual(product);
+    });
+
+    it("adds a variant to an existing stock", async () => {
+      const product = await sachets(200 * g);
+      const [, , value] = valuesOf(product);
       expectDefined(value);
+      const inventoryId = product.inventories[0]?.id ?? "";
       const { data } = await patch(product, {
         variants: {
           delete: [product.variants[2]?.id ?? ""],
           create: [
-            { price: 50, stockUsage: 20 * g, attributeValueIds: [value] },
-          ],
-        },
-      });
-      expectDefined(data);
-      expect(categoryId).toBe(data.categoryId);
-      expect(
-        new Set(data.variants.map(({ inventory }) => inventory.id)).size,
-      ).toBe(1);
-      expect(
-        data.variants.find(({ stockUsage }) => stockUsage === 20 * g),
-      ).toMatchObject({
-        available: 10,
-      });
-    });
-
-    it("deletes the inventory of a deleted VARIANT variant", async () => {
-      const product = await units();
-      const [kept, removed] = product.variants;
-      expectDefined(kept);
-      expectDefined(removed);
-      const { status } = await patch(product, {
-        variants: { delete: [removed.id] },
-      });
-      expect(status).toBe(200);
-      expect((await inventoriesOf(product.id)).map(({ id }) => id)).toEqual([
-        kept.inventory.id,
-      ]);
-    });
-
-    it("changes VARIANT stock to SHARED, replacing every inventory", async () => {
-      const product = await units();
-      const [first, second] = product.variants;
-      expectDefined(first);
-      expectDefined(second);
-      const missing = await patch(product, {
-        stockMode: "SHARED",
-        inventory: { dimension: "MASS", quantity: 1000 * g },
-        variants: { update: [{ id: first.id, stockUsage: 100 * g }] },
-      });
-      expect(missing.error?.value).toMatchObject({
-        code: "INVALID_STOCK",
-        field: "variants.update",
-      });
-
-      const { data } = await patch(product, {
-        stockMode: "SHARED",
-        inventory: { dimension: "MASS", quantity: 1000 * g },
-        variants: {
-          update: [
-            { id: first.id, stockUsage: 100 * g },
-            { id: second.id, stockUsage: 250 * g },
-          ],
-        },
-      });
-      expectDefined(data);
-      expect(data.stockMode).toBe("SHARED");
-      expect(data.variants.map(({ available }) => available)).toEqual([10, 4]);
-      const inventories = await inventoriesOf(product.id);
-      expect(inventories).toMatchObject([
-        { dimension: "MASS", quantity: 1000 * g },
-      ]);
-    });
-
-    it("changes SHARED stock to VARIANT, giving each variant a new inventory", async () => {
-      const product = await sachets(200 * g);
-      const { data } = await patch(product, {
-        stockMode: "VARIANT",
-        variants: {
-          update: product.variants.map(({ id }, index) => ({
-            id,
-            inventory: { quantity: index + 1 },
-          })),
-        },
-      });
-      expectDefined(data);
-      expect(data.variants).toMatchObject(
-        [1, 2, 3].map((quantity) => ({
-          stockUsage: 1,
-          available: quantity,
-          inventory: { dimension: "COUNT", quantity },
-        })),
-      );
-      expect(await inventoriesOf(product.id)).toHaveLength(3);
-    });
-
-    it("changes SHARED to VARIANT while deleting and creating variants, in one request", async () => {
-      const product = await sachets(200 * g);
-      const [kept, removed, freed] = product.variants;
-      expectDefined(kept);
-      expectDefined(removed);
-      expectDefined(freed);
-      const [value] = freed.attributeValues;
-      expectDefined(value);
-      const { data } = await patch(product, {
-        stockMode: "VARIANT",
-        variants: {
-          delete: [removed.id, freed.id],
-          update: [{ id: kept.id, inventory: { quantity: 4 } }],
-          create: [
             {
-              price: 900,
-              inventory: { quantity: 6, lowStockAt: 2 },
-              attributeValueIds: [value.id],
+              price: 50,
+              attributeValueIds: [value],
+              stock: [{ inventoryId, quantityPerUnit: 20 * g }],
             },
           ],
         },
       });
       expectDefined(data);
-      expect(data).toMatchObject({ stockMode: "VARIANT", totalStock: 10 });
-      expect(data.variants).toMatchObject([
-        {
-          id: kept.id,
-          stockUsage: 1,
-          inventory: { dimension: "COUNT", quantity: 4 },
-        },
-        {
-          price: 900,
-          stockUsage: 1,
-          inventory: { quantity: 6, lowStockAt: 2 },
-        },
-      ]);
+      expect(data.inventories).toHaveLength(1);
       expect(
-        (await inventoriesOf(product.id)).map(({ id }) => id).toSorted(),
-      ).toEqual(data.variants.map(({ inventory }) => inventory.id).toSorted());
+        data.variants.find(
+          ({ stock }) => stock?.[0]?.quantityPerUnit === 20 * g,
+        ),
+      ).toMatchObject({ available: 10 });
     });
 
-    it("replaces a SHARED stock with one of another dimension, in one request", async () => {
-      const product = await sachets(200 * g);
-      const [old] = await inventoriesOf(product.id);
-      const { data } = await patch(product, {
-        inventory: { dimension: "VOLUME", quantity: 1000, lowStockAt: 100 },
-        variants: {
-          update: product.variants.map(({ id }, index) => ({
-            id,
-            stockUsage: 100 * (index + 1),
-          })),
-        },
-      });
-      expectDefined(data);
-      expect(data).toMatchObject({ stockMode: "SHARED", totalStock: 1000 });
-      expect(data.variants.map(({ available }) => available)).toEqual([
-        10, 5, 3,
-      ]);
-      const inventories = await inventoriesOf(product.id);
-      expect(inventories).toMatchObject([
-        { dimension: "VOLUME", quantity: 1000, lowStockAt: 100 },
-      ]);
-      expect(inventories[0]?.id).not.toBe(old?.id);
-    });
-
-    it("changes VARIANT to SHARED with a new variant, in one request", async () => {
+    it("deletes a variant with its stock, never leaving a stock unused", async () => {
       const product = await units();
-      const [first, second] = product.variants;
-      expectDefined(first);
-      expectDefined(second);
-      const value = product.category.attributes[0]?.values[2];
-      expectDefined(value);
-      const { data } = await patch(product, {
-        stockMode: "SHARED",
-        inventory: { dimension: "MASS", quantity: 1000 * g },
-        variants: {
-          update: [
-            { id: first.id, stockUsage: 100 * g },
-            { id: second.id, stockUsage: 250 * g },
-          ],
-          create: [
-            { price: 300, stockUsage: 500 * g, attributeValueIds: [value.id] },
-          ],
-        },
+      const [kept, removed] = product.variants;
+      expectDefined(kept);
+      expectDefined(removed);
+      const orphaned = await patch(product, {
+        variants: { delete: [removed.id] },
       });
-      expectDefined(data);
-      expect(data.variants.map(({ available }) => available)).toEqual([
-        10, 4, 2,
-      ]);
-      expect(await inventoriesOf(product.id)).toMatchObject([
-        { dimension: "MASS", quantity: 1000 * g },
+      expect(orphaned.status).toBe(400);
+      expect(orphaned.error?.value).toMatchObject({
+        code: "INVALID_STOCK",
+        field: "inventories",
+      });
+      expect(await read(product)).toEqual(product);
+
+      const { status } = await patch(product, {
+        variants: { delete: [removed.id] },
+        inventories: { delete: [stockIdOf(removed)] },
+      });
+      expect(status).toBe(200);
+      expect((await inventoriesOf(product.id)).map(({ id }) => id)).toEqual([
+        stockIdOf(kept),
       ]);
     });
 
-    it("rejects a mode change that leaves a kept variant without its new stock, and writes nothing", async () => {
-      const product = await sachets(200 * g);
-      const [first, second] = product.variants;
-      expectDefined(first);
-      expectDefined(second);
+    it("refuses to delete a stock a variant still draws from, and writes nothing", async () => {
+      const product = await units();
       const { status, error } = await patch(product, {
-        stockMode: "VARIANT",
-        variants: {
-          delete: [second.id],
-          update: [{ id: first.id, inventory: { quantity: 1 } }],
-        },
+        inventories: { delete: [product.inventories[0]?.id ?? ""] },
       });
       expect(status).toBe(400);
       expect(error?.value).toMatchObject({
         code: "INVALID_STOCK",
-        field: "variants.update",
+        field: "inventories.delete",
       });
-      const { data } = await api.products({ id: product.id }).get();
-      expect(data).toMatchObject({
-        stockMode: "SHARED",
-        version: product.version,
-        totalStock: 200 * g,
-      });
-      expect(data?.variants).toHaveLength(3);
+      expect(await read(product)).toEqual(product);
     });
 
-    it("refuses a mode change while a pending order reserves the stock", async () => {
-      const product = await sachets(200 * g);
-      const [variant] = product.variants;
-      expectDefined(variant);
-      await orderOf(product, variant);
-      const { status, error } = await patch(product, {
-        stockMode: "VARIANT",
+    it("rejects stocks of another product", async () => {
+      const [product, other] = await Promise.all([units(), units()]);
+      const foreign = other.inventories[0]?.id ?? "";
+      for (const inventories of [
+        { update: [{ id: foreign, adjust: 1 }] },
+        { delete: [foreign] },
+        { release: [foreign] },
+      ]) {
+        // biome-ignore lint/performance/noAwaitInLoops: the second request reads what the first left
+        const { status, error } = await patch(product, { inventories });
+        expect(status).toBe(400);
+        expect(error?.value).toMatchObject({
+          code: "INVALID_STOCK",
+          field: "inventories",
+        });
+      }
+      expect(await read(other)).toEqual(other);
+    });
+
+    it.each([
+      { change: "updated and deleted", twice: { delete: true, update: true } },
+      {
+        change: "updated and released",
+        twice: { release: true, update: true },
+      },
+      {
+        change: "deleted and released",
+        twice: { delete: true, release: true },
+      },
+      { change: "released twice", twice: { releaseTwice: true } },
+    ])("rejects a stock $change in one request", async ({ twice }) => {
+      const product = await units();
+      const id = product.inventories[0]?.id ?? "";
+      const { status } = await patch(product, {
+        inventories: {
+          ...("update" in twice && { update: [{ id, adjust: 1 }] }),
+          ...("delete" in twice && { delete: [id] }),
+          ...("release" in twice && { release: [id] }),
+          ...("releaseTwice" in twice && { release: [id, id] }),
+        },
+      });
+      expect(status).toBe(422);
+    });
+
+    it("moves every variant to one new stock, in one request", async () => {
+      const product = await units();
+      const { data } = await patch(product, {
+        inventories: {
+          create: [powder(1000 * g)],
+          delete: product.inventories.map(({ id }) => id),
+        },
         variants: {
-          update: product.variants.map(({ id }) => ({
+          update: product.variants.map(({ id }, index) => ({
             id,
-            inventory: { quantity: 1 },
+            stock: [{ ref: "powder", quantityPerUnit: (index + 1) * 100 * g }],
           })),
         },
       });
-      expect(status).toBe(409);
-      expect(error?.value).toMatchObject({ code: "STOCK_RESERVED" });
+      expectDefined(data);
+      expect(data.inventories).toMatchObject([
+        { name: "powder", dimension: "MASS", quantity: 1000 * g },
+      ]);
+      expect(data.variants.map(({ available }) => available)).toEqual([10, 5]);
       expect(await inventoriesOf(product.id)).toHaveLength(1);
+      expect(await listed(data)).toMatchObject({
+        totalStock: 1000 * g,
+        stockDimension: "MASS",
+      });
+    });
+
+    it("gives each variant a stock of its own while deleting and creating variants, in one request", async () => {
+      const product = await sachets(200 * g);
+      const [first, second, third] = product.variants;
+      expectDefined(first);
+      expectDefined(second);
+      expectDefined(third);
+      const { data } = await patch(product, {
+        inventories: {
+          create: ["a", "b", "c"].map((ref, index) => ({
+            ref,
+            name: `stock ${ref}`,
+            dimension: "COUNT" as const,
+            quantity: index + 1,
+          })),
+          delete: product.inventories.map(({ id }) => id),
+        },
+        variants: {
+          delete: [third.id],
+          update: [
+            { id: first.id, stock: [{ ref: "a", quantityPerUnit: 1 }] },
+            { id: second.id, stock: [{ ref: "b", quantityPerUnit: 1 }] },
+          ],
+          create: [
+            {
+              price: 900,
+              attributeValueIds: [valuesOf(product)[2] ?? ""],
+              stock: [{ ref: "c", quantityPerUnit: 1 }],
+            },
+          ],
+        },
+      });
+      expectDefined(data);
+      expect(data.inventories).toHaveLength(3);
+      expect(
+        data.variants.map(({ available }) => available).toSorted(),
+      ).toEqual([1, 2, 3]);
+      expect(await listed(data)).toMatchObject({
+        totalStock: 6,
+        stockDimension: "COUNT",
+      });
+    });
+
+    it("stops counting the stock of a variant", async () => {
+      const product = await created(ownStock([{ inventory: { quantity: 0 } }]));
+      const [variant] = product.variants;
+      expectDefined(variant);
+      expect(product.stockState).toBe("out");
+      const { data } = await patch(product, {
+        inventories: { delete: [stockIdOf(variant)] },
+        variants: { update: [{ id: variant.id, stock: null }] },
+      });
+      expect(data).toMatchObject({
+        stockState: "in",
+        totalStock: null,
+        inventories: [],
+        variants: [{ stock: null, available: null }],
+      });
+    });
+
+    it("rejects a link to a stock that does not exist, and writes nothing", async () => {
+      const product = await units();
+      const { status, error } = await patch(product, {
+        name: `renamed ${randomLowerString(8)}`,
+        variants: {
+          update: [
+            {
+              id: product.variants[0]?.id ?? "",
+              stock: [
+                {
+                  inventoryId: stockIdOf(product.variants[0] as Variant),
+                  quantityPerUnit: 1,
+                },
+                { inventoryId: Bun.randomUUIDv7(), quantityPerUnit: 1 },
+              ],
+            },
+          ],
+        },
+      });
+      expect(status).toBe(400);
+      expect(error?.value).toMatchObject({ code: "STOCK_NOT_FOUND" });
+      expect(await read(product)).toEqual(product);
+    });
+  });
+
+  describe("stocks of other products", () => {
+    const bundleOf = async (component: Product, quantityPerUnit: number) =>
+      await created({
+        variants: [
+          {
+            price: 999,
+            stock: [
+              {
+                inventoryId: component.inventories[0]?.id ?? "",
+                quantityPerUnit,
+              },
+            ],
+          },
+        ],
+      });
+
+    it("reads a bundle from the stock of its component, as it moves", async () => {
+      const component = await sachets(200 * g);
+      const bundle = await bundleOf(component, 100 * g);
+      expect(bundle).toMatchObject({
+        stockState: "in",
+        totalStock: null,
+        priceMin: 999,
+        variants: [{ available: 2 }],
+      });
+      expect(bundle.inventories).toMatchObject([{ productId: component.id }]);
+
+      const drawn = await patch(component, {
+        inventories: {
+          update: [{ id: component.inventories[0]?.id ?? "", adjust: -50 * g }],
+        },
+      });
+      expectDefined(drawn.data);
+      expect(await read(bundle)).toMatchObject({
+        version: bundle.version,
+        stockState: "in",
+        priceMin: 999,
+        variants: [{ available: 1 }],
+      });
+      expect(await listingDrift(testDb)).not.toContain(bundle.id);
+
+      const emptied = await patch(drawn.data, {
+        inventories: {
+          update: [
+            { id: component.inventories[0]?.id ?? "", adjust: -100 * g },
+          ],
+        },
+      });
+      expect(emptied.status).toBe(200);
+      expect(await read(bundle)).toMatchObject({
+        version: bundle.version,
+        stockState: "out",
+        totalStock: null,
+        priceMin: 999,
+        priceMax: 999,
+        variants: [{ available: 0, stockState: "out" }],
+      });
+      expect(await listed(bundle)).toMatchObject({
+        stockState: "out",
+        totalStock: null,
+        stockDimension: null,
+        stockCount: 1,
+        priceMin: 999,
+      });
+      expect(await listingDrift(testDb)).not.toContain(bundle.id);
+      const { data: out } = await api.products.get({
+        query: { name: bundle.name, stock: "out" },
+      });
+      expect(out?.map(({ id }) => id)).toEqual([bundle.id]);
+    });
+
+    it("refuses to delete a product whose stock another product draws from", async () => {
+      const component = await units();
+      const bundle = await bundleOf(component, 1);
+      const refused = await api.products({ id: component.id }).delete();
+      expect(refused.status).toBe(409);
+      expect(refused.error?.value).toMatchObject({ code: "STOCK_IN_USE" });
+      expect(await read(component)).toEqual(component);
+
+      expect((await api.products({ id: bundle.id }).delete()).status).toBe(200);
+      expect((await api.products({ id: component.id }).delete()).status).toBe(
+        200,
+      );
+    });
+
+    it("refuses to delete a stock another product draws from, and writes nothing", async () => {
+      const component = await units();
+      const [first] = component.variants;
+      expectDefined(first);
+      await bundleOf(component, 1);
+      const { status, error } = await patch(component, {
+        inventories: {
+          create: [
+            { ref: "new", name: "new", dimension: "COUNT", quantity: 1 },
+          ],
+          delete: [stockIdOf(first)],
+        },
+        variants: {
+          update: [
+            { id: first.id, stock: [{ ref: "new", quantityPerUnit: 1 }] },
+          ],
+        },
+      });
+      expect(status).toBe(409);
+      expect(error?.value).toMatchObject({ code: "STOCK_IN_USE" });
+      expect(await read(component)).toEqual(component);
+    });
+
+    const releasable = async (name = `released ${randomLowerString(8)}`) =>
+      await created({
+        inventories: [{ ref: "own", name, dimension: "COUNT", quantity: 5 }],
+        variants: [{ stock: [{ ref: "own", quantityPerUnit: 1 }] }],
+      });
+
+    it("releases a stock another product draws from as a shared stock, and draws from a new one", async () => {
+      const component = await releasable();
+      const [variant] = component.variants;
+      const [released] = component.inventories;
+      expectDefined(variant);
+      expectDefined(released);
+      const bundle = await bundleOf(component, 1);
+      const { data } = await patch(component, {
+        inventories: {
+          create: [
+            { ref: "new", name: "new", dimension: "COUNT", quantity: 3 },
+          ],
+          release: [released.id],
+        },
+        variants: {
+          update: [
+            { id: variant.id, stock: [{ ref: "new", quantityPerUnit: 1 }] },
+          ],
+        },
+      });
+      expect(data).toMatchObject({
+        version: component.version + 1,
+        totalStock: 3,
+        inventories: [{ name: "new", productId: component.id }],
+      });
+      expect(await read(bundle)).toMatchObject({
+        totalStock: null,
+        inventories: [{ id: released.id, productId: null, productName: null }],
+      });
+
+      const [bundled] = bundle.variants;
+      expectDefined(bundled);
+      const unlinked = await patch(await read(bundle), {
+        variants: { update: [{ id: bundled.id, stock: null }] },
+      });
+      expect(unlinked.status).toBe(200);
+      const [shared] = await testDb.db
+        .select()
+        .from(inventoryTable)
+        .where(eq(inventoryTable.id, released.id));
+      expect(shared).toMatchObject({ productId: null, onHand: 5, reserved: 0 });
+    });
+
+    it("releases a stock its variants still draw from, and reads it as a shared stock", async () => {
+      const product = await releasable();
+      const [released] = product.inventories;
+      expectDefined(released);
+      const { data } = await patch(product, {
+        inventories: { release: [released.id] },
+      });
+      expect(data).toMatchObject({
+        totalStock: null,
+        inventories: [{ id: released.id, productId: null, productName: null }],
+        variants: [{ available: 5, stock: [{ inventoryId: released.id }] }],
+      });
+      expect(await inventoriesOf(product.id)).toEqual([]);
+    });
+
+    it("refuses to release a stock under the name of a shared stock, and writes nothing", async () => {
+      const name = `taken ${randomLowerString(8)}`;
+      await createTestStock(testDb, { name });
+      const product = await releasable(name);
+      const { status, error } = await patch(product, {
+        inventories: { release: [product.inventories[0]?.id ?? ""] },
+      });
+      expect(status).toBe(409);
+      expect(error?.value).toMatchObject({ code: "STOCK_NAME_ALREADY_EXISTS" });
+      expect(await read(product)).toEqual(product);
+    });
+
+    it("counts its own stock once a product stops drawing from other products", async () => {
+      const component = await units();
+      const bundle = await bundleOf(component, 1);
+      const [variant] = bundle.variants;
+      expectDefined(variant);
+      const { data } = await patch(bundle, {
+        inventories: {
+          create: [
+            { ref: "own", name: "own", dimension: "COUNT", quantity: 4 },
+          ],
+        },
+        variants: {
+          update: [
+            { id: variant.id, stock: [{ ref: "own", quantityPerUnit: 2 }] },
+          ],
+        },
+      });
+      expect(data).toMatchObject({
+        totalStock: 4,
+        variants: [{ available: 2 }],
+      });
     });
   });
 
   describe("reservations", () => {
     it.each([
-      { mode: "VARIANT", setup: units },
-      { mode: "SHARED", setup: () => sachets(200 * g) },
+      { mode: "own stock", setup: units, stocks: 2 },
+      { mode: "shared stock", setup: () => sachets(200 * g), stocks: 1 },
     ])(
       "refuses to delete a $mode variant a pending order reserves, and writes nothing",
       async ({ setup }) => {
         const product = await setup();
-        const [reserved, free] = product.variants;
+        const [reserved] = product.variants;
         expectDefined(reserved);
-        expectDefined(free);
         await orderOf(product, reserved);
+        const before = await read(product);
         const { status, error } = await patch(product, {
           variants: { delete: [reserved.id] },
+          ...(product.inventories.length > 1 && {
+            inventories: { delete: [stockIdOf(reserved)] },
+          }),
         });
         expect(status).toBe(409);
         expect(error?.value).toMatchObject({ code: "VARIANT_RESERVED" });
-        const { data } = await api.products({ id: product.id }).get();
-        expect(data?.version).toBe(product.version);
-        expect(data?.variants).toHaveLength(product.variants.length);
-        expect(await inventoriesOf(product.id)).toHaveLength(
-          new Set(product.variants.map(({ inventory }) => inventory.id)).size,
-        );
-
-        const deleted = await patch(product, {
-          variants: { delete: [free.id] },
-        });
-        expect(deleted.status).toBe(200);
+        expect(await read(product)).toEqual(before);
       },
     );
 
@@ -676,6 +1025,7 @@ describe.concurrent("Product stock", () => {
       expectDefined(free);
       const values = valuesOf(product);
       await orderOf(product, reserved);
+      const before = await read(product);
       const { status, error } = await patch(product, {
         variants: {
           update: [{ id: reserved.id, attributeValueIds: [values[2] ?? ""] }],
@@ -683,9 +1033,7 @@ describe.concurrent("Product stock", () => {
       });
       expect(status).toBe(409);
       expect(error?.value).toMatchObject({ code: "VARIANT_RESERVED" });
-      expect((await api.products({ id: product.id }).get()).data).toEqual(
-        product,
-      );
+      expect(await read(product)).toEqual(before);
 
       const relabeled = await patch(product, {
         variants: {
@@ -716,6 +1064,7 @@ describe.concurrent("Product stock", () => {
       expectDefined(free);
       const target = await category();
       await orderOf(product, reserved);
+      const before = await read(product);
       const { status, error } = await patch(product, {
         categoryId: target.id,
         variants: {
@@ -727,70 +1076,132 @@ describe.concurrent("Product stock", () => {
       });
       expect(status).toBe(409);
       expect(error?.value).toMatchObject({ code: "VARIANT_RESERVED" });
-      expect((await api.products({ id: product.id }).get()).data).toEqual(
-        product,
-      );
+      expect(await read(product)).toEqual(before);
     });
 
     it("refuses to move a product a pending order reserves to another category in bulk", async () => {
-      const { data: product } = await post({
-        stockMode: "VARIANT",
-        variants: [{ inventory: { quantity: 5 } }],
-      });
-      expectDefined(product);
+      const product = await created(ownStock([{ inventory: { quantity: 5 } }]));
       const [variant] = product.variants;
       expectDefined(variant);
       const target = await category();
       await orderOf(product, variant);
+      const before = await read(product);
       const { status, error } = await api.products.bulk.patch({
         ids: [product.id],
         categoryId: target.id,
       });
       expect(status).toBe(409);
       expect(error?.value).toMatchObject({ code: "VARIANT_RESERVED" });
-      expect((await api.products({ id: product.id }).get()).data).toEqual(
-        product,
-      );
+      expect(await read(product)).toEqual(before);
     });
 
-    it("refuses to replace a SHARED stock a pending order reserves, and writes nothing", async () => {
+    const replaced = (product: Product) => ({
+      inventories: {
+        create: [
+          {
+            ref: "oil",
+            name: "oil",
+            dimension: "VOLUME" as const,
+            quantity: 1000,
+          },
+        ],
+        delete: product.inventories.map(({ id }) => id),
+      },
+      variants: {
+        update: product.variants.map(({ id }) => ({
+          id,
+          stock: [{ ref: "oil", quantityPerUnit: 100 }],
+        })),
+      },
+    });
+
+    it("refuses to delete a stock a pending order reserves, and writes nothing", async () => {
       const product = await sachets(200 * g);
       const [variant] = product.variants;
       expectDefined(variant);
       await orderOf(product, variant);
-      const before = await inventoriesOf(product.id);
-      const { status, error } = await patch(product, {
-        inventory: { dimension: "VOLUME", quantity: 1000 },
-        variants: {
-          update: product.variants.map(({ id }) => ({ id, stockUsage: 100 })),
-        },
-      });
+      const before = await read(product);
+      const { status, error } = await patch(product, replaced(product));
       expect(status).toBe(409);
       expect(error?.value).toMatchObject({ code: "STOCK_RESERVED" });
-      expect(await inventoriesOf(product.id)).toEqual(before);
+      expect(await read(product)).toEqual(before);
     });
 
-    it("replaces a SHARED stock whose orders are paid, and keeps what they sold", async () => {
+    it("draws a reserved variant from another stock, and keeps what its orders reserved", async () => {
+      const product = await sachets(200 * g);
+      const [variant] = product.variants;
+      expectDefined(variant);
+      const orderId = await orderOf(product, variant);
+      const { status, data } = await patch(product, {
+        inventories: {
+          create: [
+            { ref: "tin", name: "tin", dimension: "COUNT", quantity: 7 },
+          ],
+        },
+        variants: {
+          update: [
+            { id: variant.id, stock: [{ ref: "tin", quantityPerUnit: 1 }] },
+          ],
+        },
+      });
+      expect(status).toBe(200);
+      expect(data?.variants[0]).toMatchObject({ available: 7 });
+      expect(
+        await testDb.db
+          .select({
+            inventoryId: orderItemInventoryTable.inventoryId,
+            quantityPerUnit: orderItemInventoryTable.quantityPerUnit,
+          })
+          .from(orderItemInventoryTable)
+          .innerJoin(
+            orderItemTable,
+            eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
+          )
+          .where(eq(orderItemTable.orderId, orderId)),
+      ).toEqual(variant.stock ?? []);
+    });
+
+    it("deletes a stock once its paid orders are shipped, and keeps what they sold", async () => {
       const product = await sachets(200 * g);
       const [variant] = product.variants;
       expectDefined(variant);
       const orderId = await orderOf(product, variant, "PAID");
-      const { status } = await patch(product, {
-        inventory: { dimension: "VOLUME", quantity: 1000 },
-        variants: {
-          update: product.variants.map(({ id }) => ({ id, stockUsage: 100 })),
-        },
+      const before = await read(product);
+      const refused = await patch(product, replaced(product));
+      expect(refused.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
+      expect(await read(product)).toEqual(before);
+
+      await orderService.updateStatus({ id: orderId, status: "FULFILLED" });
+      const unshipped = await patch(product, replaced(product));
+      expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
+
+      await orderService.updateShipping({
+        id: orderId,
+        shippingStatus: "SHIPPED",
+        trackingNumber: "6A123",
       });
+      const { status } = await patch(product, replaced(product));
       expect(status).toBe(200);
       expect(
         await testDb.db
           .select({
-            stockUsage: orderItemTable.stockUsage,
+            inventoryId: orderItemInventoryTable.inventoryId,
+            quantityPerUnit: orderItemInventoryTable.quantityPerUnit,
             unitPrice: orderItemTable.unitPrice,
           })
-          .from(orderItemTable)
+          .from(orderItemInventoryTable)
+          .innerJoin(
+            orderItemTable,
+            eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
+          )
           .where(eq(orderItemTable.orderId, orderId)),
-      ).toEqual([{ stockUsage: variant.stockUsage, unitPrice: variant.price }]);
+      ).toEqual([
+        {
+          inventoryId: null,
+          quantityPerUnit: 50 * g,
+          unitPrice: variant.price,
+        },
+      ]);
     });
 
     it("deletes a variant whose orders are paid or cancelled", async () => {
@@ -801,6 +1212,7 @@ describe.concurrent("Product stock", () => {
       await orderOf(product, variant, "CANCELLED");
       const { status } = await patch(product, {
         variants: { delete: [variant.id] },
+        inventories: { release: [stockIdOf(variant)] },
       });
       expect(status).toBe(200);
     });
@@ -815,10 +1227,11 @@ describe.concurrent("Product stock", () => {
       expect(refused.error?.value).toMatchObject({ code: "PRODUCT_RESERVED" });
       expect(await inventoriesOf(product.id)).toHaveLength(2);
 
-      await testDb.db
-        .update(orderTable)
-        .set({ status: "CANCELLED" })
-        .where(eq(orderTable.id, orderId));
+      const order = await testDb.db.query.order.findFirst({
+        where: { id: orderId },
+      });
+      expectDefined(order);
+      await orderService.cancelPending(order.stripeSessionId, orderId);
       const { status } = await api.products({ id: product.id }).delete();
       expect(status).toBe(200);
     });
@@ -830,8 +1243,8 @@ describe.concurrent("Product stock", () => {
     expectDefined(variant);
     await testDb.db
       .update(inventoryTable)
-      .set({ quantity: 0 })
-      .where(eq(inventoryTable.id, variant.inventory.id));
+      .set({ onHand: 0 })
+      .where(eq(inventoryTable.id, stockIdOf(variant)));
     expect(await listingDrift(testDb)).toContain(product.id);
     await refreshListing(testDb.db, [product.id]);
     expect(await listingDrift(testDb)).not.toContain(product.id);
@@ -851,14 +1264,15 @@ describe.concurrent("Product stock", () => {
         expect(view).toMatchObject({
           stockState: "low",
           priceMin: 100,
-          priceMax: 200,
+          priceMax: 300,
         });
         expect(view).not.toHaveProperty("totalStock");
+        expect(view).not.toHaveProperty("inventories");
         expect(view?.variants).toHaveLength(3);
         for (const variant of view?.variants ?? []) {
           expect(variant).toHaveProperty("stockState");
           expect(variant).not.toHaveProperty("available");
-          expect(variant).not.toHaveProperty("inventory");
+          expect(variant).not.toHaveProperty("stock");
         }
       }
       expect(listing.data?.[0]).toMatchObject({
@@ -879,6 +1293,82 @@ describe.concurrent("Product stock", () => {
         variants: [{ available: 4 }, { available: 2 }, { available: 0 }],
       });
       expect(response.headers.get("cache-control")).toBe("private, no-store");
+    });
+  });
+
+  describe("concurrent writes", () => {
+    it("refreshes the stock a variant moves to while its product is being deleted", async () => {
+      const [from, to] = [
+        await createTestStock(testDb),
+        await createTestStock(testDb),
+      ];
+      const variant = await createLinkedVariant(testDb, [
+        { inventoryId: from.id, quantityPerUnit: 2 },
+      ]);
+      const { error } = await runBlocked(
+        testDb,
+        (tx) =>
+          tx
+            .select()
+            .from(inventoryTable)
+            .where(eq(inventoryTable.id, from.id))
+            .for("update"),
+        () => api.products({ id: variant.productId }).delete(),
+        async (tx) => {
+          await tx
+            .update(variantInventoryTable)
+            .set({ inventoryId: to.id })
+            .where(eq(variantInventoryTable.variantId, variant.id));
+          await refreshPerUnit(tx, [from.id, to.id]);
+        },
+      );
+      expect(error).toBeNull();
+      expect(
+        await testDb.db.query.product.findFirst({
+          where: { id: variant.productId },
+        }),
+      ).toBeUndefined();
+      expect(await usageDrift(testDb)).not.toContain(to.id);
+    });
+
+    it("edits a price once a variant locked before its product is released", async () => {
+      const stock = await createTestStock(testDb);
+      const variant = await createLinkedVariant(testDb, [
+        { inventoryId: stock.id, quantityPerUnit: 1 },
+      ]);
+      const product = await testDb.db.query.product.findFirst({
+        where: { id: variant.productId },
+      });
+      expectDefined(product);
+      const { error } = await runBlocked(
+        testDb,
+        (tx) =>
+          tx
+            .select()
+            .from(productVariantTable)
+            .where(eq(productVariantTable.id, variant.id))
+            .for("update"),
+        () =>
+          api
+            .products({ id: product.id })
+            .patch(
+              { variants: { update: [{ id: variant.id, price: 1234 }] } },
+              { headers: { "x-version": product.version } },
+            ),
+        (tx) =>
+          tx
+            .select()
+            .from(productTable)
+            .where(eq(productTable.id, product.id))
+            .for("update"),
+      );
+      expect(error).toBeNull();
+      expect(
+        await testDb.db.query.productVariant.findFirst({
+          where: { id: variant.id },
+          columns: { price: true },
+        }),
+      ).toEqual({ price: 1234 });
     });
   });
 });

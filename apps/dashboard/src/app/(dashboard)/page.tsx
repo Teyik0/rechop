@@ -4,12 +4,7 @@ import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import { Skeleton } from "@spice-world/ui/components/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableRow,
-} from "@spice-world/ui/components/table";
+import { Table, TableBody, TableCell } from "@spice-world/ui/components/table";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useQuery } from "@teyik0/furin/client";
 import { Link } from "@teyik0/furin/link";
@@ -29,17 +24,14 @@ import { Suspense } from "react";
 
 import { Page } from "../../components/page";
 import { Panel } from "../../components/panel";
+import { ROW_LINK } from "../../components/row-link";
 import { api } from "../../lib/api";
-import {
-  formatAgo,
-  formatCount,
-  formatPrice,
-  formatStock,
-} from "../../lib/format";
+import { formatAgo, formatCount, formatStock } from "../../lib/format";
 import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
+import { OrderRow } from "./orders/components/order-row";
 import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
 
-const RECENT_ORDERS = { page: 1, limit: 5 };
+const RECENT_ORDERS = { take: 5 };
 const LOW_STOCK = {
   stock: "low",
   sortBy: "level",
@@ -51,8 +43,8 @@ export const route = defineRoute("/(dashboard)/")
   .config({ mode: "ssr" })
   .loader(async ({ headers: { cookie } }) => {
     const [orders, products] = await Promise.all([
-      api.orders.facets.get({ query: {}, headers: { cookie } }),
-      api.products.facets.get({ query: {}, headers: { cookie } }),
+      api.orders.facets.get.live({ query: {}, headers: { cookie } }),
+      api.products.facets.get.live({ query: {}, headers: { cookie } }),
     ]);
     if (orders.error) {
       throw orders.error;
@@ -194,8 +186,6 @@ function Greeting({ name, toFulfil }: { name: string; toFulfil: number }) {
 
 const ROW =
   "hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative flex items-center gap-3 px-4";
-const ROW_LINK =
-  "after:absolute after:inset-0 hover:underline focus-visible:underline focus-visible:outline-none";
 const ICON_TONE = {
   neutral: "bg-muted text-muted-foreground",
   warning: "bg-warning/10 text-warning dark:bg-warning/20",
@@ -258,7 +248,7 @@ function NeedsAttention({
           icon={ClockIcon}
           tone={isOverdue(oldest) ? "warning" : "neutral"}
         >
-          <Link className={ROW_LINK} search={{ status: "PAID" }} to="/orders">
+          <Link className={ROW_LINK} search={{ status: ["PAID"] }} to="/orders">
             To fulfil
           </Link>
         </Attention>
@@ -269,7 +259,7 @@ function NeedsAttention({
         >
           <Link
             className={ROW_LINK}
-            search={{ status: "FULFILLED", shipping: ["PENDING"] }}
+            search={{ status: ["FULFILLED"], shipping: ["PENDING"] }}
             to="/orders"
           >
             To ship
@@ -282,7 +272,7 @@ function NeedsAttention({
         >
           <Link
             className={ROW_LINK}
-            search={{ status: "PENDING" }}
+            search={{ status: ["PENDING"] }}
             to="/orders"
           >
             Awaiting payment
@@ -327,122 +317,120 @@ function ViewAll({ to }: { to: "/orders" | "/products" }) {
 }
 
 function RecentOrders() {
-  const { data } = useQuery(api.orders.get.live({ query: RECENT_ORDERS }));
+  const { data, error } = useQuery(
+    api.orders.get.live({ query: RECENT_ORDERS }),
+  );
   return (
     <Panel action={<ViewAll to="/orders" />} title="Recent Orders">
-      {data?.items.length ? (
-        <Table>
-          <TableBody>
-            {data.items.map((order) => (
-              <TableRow
-                className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative"
-                key={order.id}
-              >
-                <TableCell className="py-3 pl-4">
-                  <Link
-                    className={`font-mono font-semibold tabular-nums ${ROW_LINK}`}
-                    params={{ id: order.id }}
-                    to="/orders/:id"
-                  >
-                    #{order.number}
-                  </Link>
-                  <time
-                    className="text-muted-foreground block text-xs"
-                    dateTime={new Date(order.createdAt).toISOString()}
-                    suppressHydrationWarning
-                  >
-                    {formatAgo(order.createdAt)}
-                  </time>
-                </TableCell>
-                <TableCell className="max-w-0 min-w-40">
-                  <span className="block truncate">{order.user.name}</span>
-                  <span className="text-muted-foreground block truncate text-xs">
-                    {order.user.email}
-                  </span>
-                </TableCell>
-                <TableCell className="hidden sm:table-cell">
-                  <OrderStatusBadge status={order.status} />
-                </TableCell>
-                <TableCell
-                  className={`pr-4 text-right font-medium tabular-nums ${order.status === "REFUNDED" || order.status === "CANCELLED" ? "text-muted-foreground line-through" : ""}`}
-                >
-                  {formatPrice(order.totalAmount)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      {data ? (
+        <RecentOrderList orders={data} />
       ) : (
-        <Quiet>Orders appear here once customers check out.</Quiet>
+        <Pending failed={error?.value.detail ?? error?.value.title} />
       )}
     </Panel>
   );
 }
 
+function RecentOrderList({ orders }: { orders: OrderModel.orderResult[] }) {
+  return orders.length ? (
+    <Table>
+      <TableBody>
+        {orders.map((order) => (
+          <OrderRow key={order.id} order={order}>
+            <TableCell className="hidden sm:table-cell">
+              <OrderStatusBadge status={order.status} />
+            </TableCell>
+          </OrderRow>
+        ))}
+      </TableBody>
+    </Table>
+  ) : (
+    <Quiet>Orders appear here once customers check out.</Quiet>
+  );
+}
+
 type Level = NonNullable<ProductModel.productListItem["lowestStock"]>;
-const NO_STOCK: Level = { quantity: 0, lowStockAt: 0 };
-const levelOf = ({ quantity, lowStockAt }: Level) =>
-  lowStockAt ? Math.min(100, (quantity / lowStockAt) * 100) : 0;
+const levelOf = ({ available, lowStockAt }: Level) =>
+  lowStockAt ? Math.min(100, (available / lowStockAt) * 100) : 0;
 
 function LowStock() {
-  const { data } = useQuery(api.products.get.live({ query: LOW_STOCK }));
-  const items = (data ?? []).map(adminView);
+  const { data, error } = useQuery(api.products.get.live({ query: LOW_STOCK }));
   return (
     <Panel action={<ViewAll to="/products" />} title="Low Stock">
-      {items.length ? (
-        <ul className="divide-y">
-          {items.map(({ lowestStock: stock, ...product }) => (
-            <li className={`${ROW} py-2.5`} key={product.id}>
-              {product.img ? (
-                <img
-                  alt=""
-                  className="size-9 shrink-0 rounded-md object-cover"
-                  height={36}
-                  loading="lazy"
-                  src={product.img}
-                  width={36}
-                />
-              ) : (
-                <span className="bg-muted size-9 shrink-0 rounded-md" />
-              )}
-              <div className="grid min-w-0 flex-1 gap-1.5">
-                <Link
-                  className={`truncate text-sm font-medium ${ROW_LINK}`}
-                  params={{ slug: product.slug }}
-                  to="/products/:slug"
-                >
-                  {product.name}
-                </Link>
-                <span
-                  aria-hidden="true"
-                  className="bg-muted h-1 overflow-hidden rounded-full"
-                >
-                  <span
-                    className="bg-warning block h-full rounded-full"
-                    style={{ width: `${levelOf(stock ?? NO_STOCK)}%` }}
-                  />
-                </span>
-              </div>
-              <span className="text-right text-xs whitespace-nowrap tabular-nums">
-                <span className="text-warning block text-sm font-medium">
-                  {formatStock(stock?.quantity ?? 0, product.stockDimension)}{" "}
-                  left
-                </span>
-                <span className="text-muted-foreground">
-                  {product.stockMode === "VARIANT" && product.variantCount > 1
-                    ? "lowest variant · "
-                    : ""}
-                  alert at{" "}
-                  {formatStock(stock?.lowStockAt ?? 0, product.stockDimension)}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
+      {data ? (
+        <LowStockList items={data.map(adminView)} />
       ) : (
-        <Quiet>Every product is above its alert level.</Quiet>
+        <Pending failed={error?.value.detail ?? error?.value.title} />
       )}
     </Panel>
+  );
+}
+
+function LowStockList({ items }: { items: ProductModel.productListItem[] }) {
+  return items.length ? (
+    <ul className="divide-y">
+      {items.map(({ lowestStock: stock, ...product }) => (
+        <li className={`${ROW} py-2.5`} key={product.id}>
+          {product.img ? (
+            <img
+              alt=""
+              className="size-9 shrink-0 rounded-md object-cover"
+              height={36}
+              loading="lazy"
+              src={product.img}
+              width={36}
+            />
+          ) : (
+            <span className="bg-muted size-9 shrink-0 rounded-md" />
+          )}
+          <div className="grid min-w-0 flex-1 gap-1.5">
+            <Link
+              className={`truncate text-sm font-medium ${ROW_LINK}`}
+              params={{ slug: product.slug }}
+              to="/products/:slug"
+            >
+              {product.name}
+            </Link>
+            <span
+              aria-hidden="true"
+              className="bg-muted h-1 overflow-hidden rounded-full"
+            >
+              <span
+                className="bg-warning block h-full rounded-full"
+                style={{ width: `${stock ? levelOf(stock) : 0}%` }}
+              />
+            </span>
+          </div>
+          {stock ? (
+            <span className="text-right text-xs whitespace-nowrap tabular-nums">
+              <span className="text-warning block text-sm font-medium">
+                {formatStock(stock.available, stock.dimension)} left
+              </span>
+              <span className="text-muted-foreground">
+                {product.stockCount > 1 ? "lowest stock · " : ""}
+                alert at {formatStock(stock.lowStockAt, stock.dimension)}
+              </span>
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <Quiet>Every product is above its alert level.</Quiet>
+  );
+}
+
+function Pending({ failed }: { failed: string | undefined }) {
+  if (failed) {
+    return <Quiet>{failed}</Quiet>;
+  }
+  return (
+    <div aria-busy="true" className="grid gap-3 p-4">
+      <span className="sr-only">Loading</span>
+      {[0, 1, 2, 3, 4].map((row) => (
+        <Skeleton className="h-9" key={row} />
+      ))}
+    </div>
   );
 }
 

@@ -8,13 +8,15 @@ import {
   nameLowerPattern,
   nameLowerPatternWithNumber,
   onceEach,
+  skip,
+  take,
   uuid,
 } from "../shared";
 
 export const getQuery = t.Object(
   {
-    skip: t.Optional(t.Integer({ default: 0, minimum: 0, maximum: 100_000 })),
-    take: t.Optional(t.Integer({ default: 25, minimum: 1, maximum: 100 })),
+    skip,
+    take: take(25),
     name: t.Optional(t.String({ maxLength: 100, pattern: "^[^\\u0000]*$" })), // Postgres rejects \0
   },
   { additionalProperties: false },

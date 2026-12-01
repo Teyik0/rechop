@@ -66,3 +66,6 @@ yarn.lock
 # Furin
 **/.furin/
 **/furin-env.d.ts
+
+# Agent worktrees
+.claude/worktrees/

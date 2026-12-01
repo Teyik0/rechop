@@ -26,6 +26,9 @@ export function OrderStatusBadge({
 }
 
 const STUCK_AFTER = 2 * 86_400_000;
+export const countAll = (facets: OrderModel.facets) =>
+  Object.values(facets.status).reduce((a, b) => a + b, 0);
+
 export const isOverdue = (date: Date | string | null) =>
   date !== null && Date.now() - new Date(date).getTime() > STUCK_AFTER;
 

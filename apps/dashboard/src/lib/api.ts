@@ -37,3 +37,17 @@ const plugins = [
 export const authClient = createIsomorphicFn()
   .server(() => createAuthClient({ baseURL: env.API_URL, plugins }))
   .client(() => createAuthClient({ plugins }))();
+
+export const requireAdmin = async () => {
+  const { data, error } = await authClient.getSession({
+    query: { disableCookieCache: true },
+  });
+  if (error) {
+    return "We couldn’t check your account. Try again.";
+  }
+  if (data?.user.role === "admin") {
+    return;
+  }
+  await authClient.signOut();
+  return "This account has no access to the back office.";
+};

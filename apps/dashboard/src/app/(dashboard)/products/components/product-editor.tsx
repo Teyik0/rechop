@@ -1,5 +1,6 @@
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
+import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   AlertDialog,
@@ -41,6 +42,7 @@ import {
 } from "@spice-world/ui/components/tooltip";
 import { standardSchema } from "@spice-world/ui/lib/schema";
 import { useNavigate } from "@teyik0/furin/link";
+import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { CheckIcon, CircleAlertIcon, InfoIcon, PlusIcon } from "lucide-react";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
@@ -49,18 +51,18 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatAgo, formatStock, label } from "../../../../lib/format";
+import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
 import { ON_DARK } from "./bulk-actions";
 import { CategoryActions, CategoryAttributes } from "./category-dialog";
 import { CollectionDialog, ProductCollections } from "./collection-dialog";
 import { draftsOf, imageOperations, ProductImages } from "./product-images";
 import {
-  draftStock,
-  MODES,
+  layoutText,
   ProductVariants,
-  savedStock,
-  StockModeToggle,
+  replacedText,
+  StockLayoutMenu,
 } from "./product-variants";
 import { STATUSES } from "./products-query";
 import { Price, STATUS_BADGE } from "./products-table";
@@ -68,10 +70,14 @@ import type { StockDraft } from "./stock";
 import {
   newRow,
   postBodyOf,
-  replacesStock,
+  replacedStocks,
+  sentStock,
+  settle,
   stockDraft,
   stockDraftOf,
-  variantOperations,
+  stockOperations,
+  switchLayout,
+  unsentStocks,
 } from "./stock";
 
 const STATUS_HINTS = {
@@ -83,19 +89,53 @@ const AVAILABILITY = {
   in: ["text-success", "In stock"],
   low: ["text-warning", "Low stock"],
   out: ["text-destructive", "Out of stock"],
-} as const satisfies Record<ProductModel.stockState, readonly [string, string]>;
+} as const satisfies Record<
+  InventoryModel.stockState,
+  readonly [string, string]
+>;
+const STOCK_LAYOUT = {
+  VARIANT: "stock per variant",
+  SHARED: "shared stock",
+  ATTRIBUTE: "stock per value",
+  CUSTOM: "custom stock",
+} as const;
 const DESCRIPTION_MIN = 80;
 const editorBody = t.Object({
   ...t.Omit(ProductModel.patchBody, [
     "categoryId",
     "images",
     "variants",
-    "stockMode",
-    "inventory",
+    "inventories",
   ]).properties,
   categoryId: t.String({ format: "uuid", error: "Pick a category." }),
   stock: stockDraft,
 });
+const editorSchema = standardSchema(editorBody);
+const sentSchema: typeof editorSchema = {
+  "~standard": {
+    ...editorSchema["~standard"],
+    validate: (value) => {
+      const body = value as UnwrapSchema<typeof editorBody>;
+      const unsent = unsentStocks(body.stock);
+      const result = editorSchema["~standard"].validate({
+        ...body,
+        stock: sentStock(body.stock),
+      });
+      if (result instanceof Promise || !result.issues) {
+        return result;
+      }
+      const issues = result.issues.filter(
+        ({ path = [] }) =>
+          !(
+            path[0] === "stock" &&
+            path[1] === "stocks" &&
+            unsent.has(Number(path[2]))
+          ),
+      );
+      return issues.length ? { issues } : { value: body };
+    },
+  },
+};
 
 const categoryHint = (
   product: ProductModel.productResult | undefined,
@@ -124,10 +164,7 @@ const fieldsOf = (product?: ProductModel.productResult) => ({
   images: draftsOf(product?.images ?? []),
   stock: product
     ? stockDraftOf(product)
-    : {
-        ...stockDraftOf(),
-        variants: [{ ...newRow("VARIANT"), key: crypto.randomUUID() }],
-      },
+    : settle({ ...stockDraftOf(), variants: [newRow()] }, [], ""),
   collectionIds: product?.collectionIds ?? [],
 });
 
@@ -139,27 +176,15 @@ function patchOf(
   value: ReturnType<typeof fieldsOf>,
 ): ProductModel.patchBody {
   const initial = fieldsOf(saved);
-  const { collectionIds, stock: stockValue, ...fields } = value;
-  const {
-    update,
-    create,
-    delete: remove,
-    ...stock
-  } = variantOperations(saved, stockValue);
-  const variants = {
-    ...(update.length && { update }),
-    ...(create && { create }),
-    ...(remove && { delete: remove }),
-  };
+  const { collectionIds, stock, ...fields } = value;
   return Object.fromEntries(
     Object.entries({
       ...fields,
-      ...stock,
+      ...stockOperations(saved, stock),
       collectionIds: sameIds(collectionIds, saved.collectionIds)
         ? undefined
         : collectionIds,
       images: imageOperations(saved.images, value.images),
-      variants: Object.keys(variants).length ? variants : undefined,
     }).filter(
       ([key, field]) =>
         field !== undefined && field !== initial[key as keyof typeof initial],
@@ -233,12 +258,19 @@ function ProductHeader({
 }
 
 function ListingSummary({ product }: { product: ProductModel.productResult }) {
-  const dimension = product.variants[0]?.inventory.dimension ?? "COUNT";
+  const { layout } = stockDraftOf(product);
   const [tone, availability] = AVAILABILITY[product.stockState];
   const soldOut = product.variants.filter((v) => v.stockState === "out").length;
   const stats = [
     ["Price Range", <Price key="price" {...product} />],
-    ["Total Stock", formatStock(product.totalStock, dimension)],
+    [
+      "Total Stock",
+      formatTotalStock(
+        product.totalStock,
+        product.stockDimension,
+        product.stockCount,
+      ),
+    ],
     [
       "Availability",
       product.stockState === "low" && soldOut > 0 ? (
@@ -264,10 +296,7 @@ function ListingSummary({ product }: { product: ProductModel.productResult }) {
         </span>
       ),
     ],
-    [
-      "Variants",
-      `${product.variants.length} · ${product.stockMode === "SHARED" ? "shared stock" : "stock per variant"}`,
-    ],
+    ["Variants", `${product.variants.length} · ${STOCK_LAYOUT[layout]}`],
   ] as const;
   return (
     <dl className="bg-card ring-foreground/10 grid grid-cols-2 gap-px overflow-hidden rounded-xl ring-1 md:grid-cols-4 lg:col-span-2">
@@ -400,11 +429,11 @@ export function ProductEditor({
     defaultValues: saved ? fieldsOf(saved) : blank,
     validationLogic: validateOnSubmitThenChange,
     validators: {
-      onDynamic: standardSchema(editorBody),
+      onDynamic: sentSchema,
     },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value, formApi }) => {
-      if (replacesStock(saved, value.stock) && !confirmed.current) {
+      if (replacedStocks(saved, value.stock).length && !confirmed.current) {
         setConfirming(true);
         return;
       }
@@ -429,7 +458,7 @@ export function ProductEditor({
       if (changed?.collectionIds) {
         const list = await api.collections.get();
         if (list.error) {
-          toast.error(list.error.value.detail ?? list.error.value.title);
+          toastProblem(list.error.value);
         } else {
           setCollections(list.data);
         }
@@ -477,7 +506,23 @@ export function ProductEditor({
           </CardHeader>
           <CardContent>
             <FieldGroup>
-              <form.AppField name="name">
+              <form.AppField
+                listeners={{
+                  onChange: ({ value: name }) =>
+                    form.setFieldValue("stock", (stock) =>
+                      settle(
+                        stock,
+                        (
+                          categories.find(
+                            ({ id }) => id === form.getFieldValue("categoryId"),
+                          ) ?? saved?.category
+                        )?.attributes ?? [],
+                        name,
+                      ),
+                    ),
+                }}
+                name="name"
+              >
                 {(field) => (
                   <field.TextField
                     autoComplete="off"
@@ -524,10 +569,14 @@ export function ProductEditor({
 
         <form.Subscribe
           selector={(state) =>
-            [state.values.categoryId, state.submissionAttempts] as const
+            [
+              state.values.categoryId,
+              state.values.name,
+              state.submissionAttempts,
+            ] as const
           }
         >
-          {([categoryId, attempts]) => (
+          {([categoryId, productName, attempts]) => (
             <form.Field name="stock">
               {(field) => (
                 <VariantsCard
@@ -537,6 +586,7 @@ export function ProductEditor({
                   }
                   onChange={field.handleChange}
                   product={saved}
+                  productName={productName}
                   resetKey={`${saved?.version}:${discards}`}
                   showErrors={attempts > 0}
                   value={field.state.value}
@@ -566,13 +616,26 @@ export function ProductEditor({
                   row.attributeValueIds,
                 ]),
               );
-              form.setFieldValue("stock", (stock) =>
-                withPicks(stock, (row) =>
+              const attributes =
+                categories.find(({ id }) => id === categoryId)?.attributes ??
+                [];
+              form.setFieldValue("stock", (stock) => {
+                const picked = withPicks(stock, (row) =>
                   categoryId === saved?.categoryId
                     ? (savedIds.get(row.id) ?? [])
                     : [],
-                ),
-              );
+                );
+                return picked.layout === "ATTRIBUTE" &&
+                  !attributes.some(({ id }) => id === picked.attributeId)
+                  ? switchLayout(
+                      saved,
+                      picked,
+                      attributes,
+                      form.getFieldValue("name"),
+                      "VARIANT",
+                    )
+                  : settle(picked, attributes, form.getFieldValue("name"));
+              });
             },
           }}
           name="categoryId"
@@ -629,7 +692,6 @@ export function ProductEditor({
 
       {saved ? (
         <ReplaceStockDialog
-          draft={draftStock(form.getFieldValue("stock"))}
           onConfirm={() => {
             confirmed.current = true;
             setConfirming(false);
@@ -637,7 +699,7 @@ export function ProductEditor({
           }}
           onOpenChange={setConfirming}
           open={confirming}
-          saved={savedStock(saved)}
+          replaced={replacedText(saved, form.getFieldValue("stock"))}
         />
       ) : null}
 
@@ -666,6 +728,7 @@ function VariantsCard({
   category,
   onChange,
   product,
+  productName,
   resetKey,
   showErrors,
   value,
@@ -677,11 +740,13 @@ function VariantsCard({
     <Card>
       <CardHeader>
         <CardTitle>Variants & Stock</CardTitle>
-        <CardDescription>{MODES[value.mode].text}</CardDescription>
+        <CardDescription>{layoutText(value)}</CardDescription>
         <CardAction>
-          <StockModeToggle
+          <StockLayoutMenu
+            category={category}
             onChange={onChange}
             product={product}
+            productName={productName}
             value={value}
           />
         </CardAction>
@@ -693,6 +758,7 @@ function VariantsCard({
             key={`${resetKey}:${category.id}`}
             onChange={onChange}
             product={product}
+            productName={productName}
             showErrors={showErrors}
             value={value}
           />
@@ -865,8 +931,7 @@ function DeleteProductCard({
           onConfirm={async () => {
             const { error } = await api.products({ id: product.id }).delete();
             if (error) {
-              const { value } = error;
-              toast.error(value.detail ?? value.title);
+              toastProblem(error.value);
               return;
             }
             toast.success("Product deleted.");
@@ -916,17 +981,15 @@ function UnsavedBar({
 }
 
 function ReplaceStockDialog({
-  draft,
   onConfirm,
   onOpenChange,
   open,
-  saved,
+  replaced,
 }: {
-  draft: string;
   onConfirm: () => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
-  saved: string;
+  replaced: string;
 }) {
   return (
     <AlertDialog onOpenChange={onOpenChange} open={open}>
@@ -934,9 +997,10 @@ function ReplaceStockDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Replace the stock?</AlertDialogTitle>
           <AlertDialogDescription>
-            The current stock, {saved}, becomes {draft}. The change is refused
-            while pending orders reserve the current stock; paid orders keep
-            what they took.
+            Saving deletes {replaced}; the variants draw from the new stocks
+            instead. The change is refused while pending orders reserve a
+            deleted stock or fulfilled orders that drew from it await shipment;
+            paid orders keep what they took.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

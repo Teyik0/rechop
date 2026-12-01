@@ -10,7 +10,7 @@ import { Elysia, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
 import { uuidGuard, versionHeaders } from "../shared";
-import { LevelSortForbidden } from "./errors";
+import { StockSortForbidden } from "./errors";
 import * as ProductModel from "./model";
 import { productService } from "./service";
 
@@ -19,18 +19,25 @@ const visibility = (user: User | null) =>
 
 const publicItem = ({
   totalStock: _,
-  lowestStock: __,
+  stockCount: _count,
+  stockDimension: _dimension,
+  version: _version,
+  lowestStock: _lowest,
   ...item
 }: ProductModel.productListItem): ProductModel.publicListItem => item;
 
 const publicProduct = ({
   totalStock: _,
+  stockCount: _count,
+  stockDimension: _dimension,
+  version: _version,
+  inventories: _inventories,
   variants,
   ...product
 }: ProductModel.productResult): ProductModel.publicProductResult => ({
   ...product,
   variants: variants.map(
-    ({ available: _available, inventory: _inventory, ...variant }) => variant,
+    ({ available: _available, stock: _stock, ...variant }) => variant,
   ),
 });
 
@@ -57,8 +64,11 @@ export const productsRouter = new Elysia({
       },
     },
     async ({ query, user }) => {
-      if (query.sortBy === "level" && !isAdmin(user)) {
-        return new LevelSortForbidden();
+      if (
+        (query.sortBy === "stock" || query.sortBy === "level") &&
+        !isAdmin(user)
+      ) {
+        return new StockSortForbidden();
       }
       const products = await productService.get({
         ...query,
@@ -92,7 +102,14 @@ export const productsRouter = new Elysia({
       },
       imageCleanup: true,
     },
-    async ({ body }) => await productService.post(body),
+    async ({ body, invalidate }) => {
+      invalidate("/products/facets");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
+      invalidate("/inventories/:id");
+      invalidate("/inventories/:id/products");
+      return await productService.post(body);
+    },
   )
   .patch(
     "/bulk",
@@ -105,6 +122,10 @@ export const productsRouter = new Elysia({
     },
     async ({ body, invalidate }) => {
       invalidate("/products");
+      invalidate("/products/facets");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
+      invalidate("/inventories/:id");
       return await productService.bulkPatch(body);
     },
   )
@@ -181,6 +202,11 @@ export const productsRouter = new Elysia({
     },
     async ({ params, body, headers, invalidate }) => {
       invalidate("/products");
+      invalidate("/products/facets");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
+      invalidate("/inventories/:id");
+      invalidate("/inventories/:id/products");
       return await productService.patch({
         ...params,
         ...body,
@@ -196,6 +222,11 @@ export const productsRouter = new Elysia({
     },
     async ({ params, invalidate }) => {
       invalidate("/products");
+      invalidate("/products/facets");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
+      invalidate("/inventories/:id");
+      invalidate("/inventories/:id/products");
       return await productService.delete(params);
     },
   );

@@ -25,7 +25,7 @@ export const route = defineRoute("/(dashboard)/products/")
         headers: { cookie },
       }),
       api.categories.get({ query: { take: 100 }, headers: { cookie } }),
-      api.products.facets.get({
+      api.products.facets.get.live({
         query: { name, categories: picked, status, stock },
         headers: { cookie },
       }),

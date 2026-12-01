@@ -38,7 +38,6 @@
   "devDependencies": {
     "@elysia/eden": "catalog:",
     "@types/react": "catalog:",
-    "drizzle-kit": "^1.0.0-rc.5",
-    "drizzle-seed": "^1.0.0-rc.5"
+    "drizzle-kit": "^1.0.0-rc.5"
   }
 }

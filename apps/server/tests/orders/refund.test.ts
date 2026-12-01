@@ -72,15 +72,17 @@ describe.concurrent("order refunds", () => {
       payment_intent: paymentIntentId,
     });
     expect(await stockOf(testDb, variant.id)).toBe(10);
-    expect(stale).toEqual([`product:${variant.productId}`, "products"]);
+    expect(stale).toEqual([]);
   });
 
   test("keeps the stock of a shipped order out of sale", async () => {
     const { order, variant } = await paidOrder();
-    await testDb.db
-      .update(orderTable)
-      .set({ status: "FULFILLED", shippingStatus: "SHIPPED" })
-      .where(eq(orderTable.id, order.id));
+    await orderService.updateStatus({ id: order.id, status: "FULFILLED" });
+    await orderService.updateShipping({
+      id: order.id,
+      shippingStatus: "SHIPPED",
+      trackingNumber: "6A123",
+    });
     expect((await refund(order.id)).data).toMatchObject({
       status: "REFUNDED",
     });

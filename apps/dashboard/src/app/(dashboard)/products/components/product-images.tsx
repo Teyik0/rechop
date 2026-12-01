@@ -29,6 +29,8 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { compact } from "./operations";
+
 export interface ImageDraft {
   altText: string;
   file?: File;
@@ -50,7 +52,7 @@ export function imageOperations(
   drafts: ImageDraft[],
 ): ProductModel.imageOperations | undefined {
   const kept = new Set(drafts.map(({ id }) => id));
-  const ops = {
+  return compact({
     create: drafts.flatMap(({ altText, file, id }, position) =>
       !id && file ? [{ file, position, ...(altText && { altText }) }] : [],
     ),
@@ -62,10 +64,7 @@ export function imageOperations(
         : [];
     }),
     delete: images.filter(({ id }) => !kept.has(id)).map(({ id }) => id),
-  };
-  return ops.create.length || ops.update.length || ops.delete.length
-    ? ops
-    : undefined;
+  });
 }
 
 const imageCreate = standardSchema(ProductModel.imageCreate)["~standard"];

@@ -1,0 +1,48 @@
+import type * as OrderModel from "@spice-world/server/modules/orders/model";
+import { TableCell, TableRow } from "@spice-world/ui/components/table";
+import { Link } from "@teyik0/furin/link";
+import type { ReactNode } from "react";
+
+import { ROW_LINK } from "../../../../components/row-link";
+import { formatAgo, formatPrice } from "../../../../lib/format";
+
+export function OrderRow({
+  children,
+  order,
+}: {
+  children: ReactNode;
+  order: OrderModel.orderResult;
+}) {
+  return (
+    <TableRow className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative">
+      <TableCell className="py-3 pl-4">
+        <Link
+          className={`font-mono font-semibold tabular-nums ${ROW_LINK}`}
+          params={{ id: order.id }}
+          to="/orders/:id"
+        >
+          #{order.number}
+        </Link>
+        <time
+          className="text-muted-foreground block text-xs"
+          dateTime={new Date(order.createdAt).toISOString()}
+          suppressHydrationWarning
+        >
+          {formatAgo(order.createdAt)}
+        </time>
+      </TableCell>
+      <TableCell className="max-w-0 min-w-40">
+        <span className="block truncate">{order.user.name}</span>
+        <span className="text-muted-foreground block truncate text-xs">
+          {order.user.email}
+        </span>
+      </TableCell>
+      {children}
+      <TableCell
+        className={`pr-4 text-right font-medium tabular-nums ${order.status === "REFUNDED" || order.status === "CANCELLED" ? "text-muted-foreground line-through" : ""}`}
+      >
+        {formatPrice(order.totalAmount)}
+      </TableCell>
+    </TableRow>
+  );
+}

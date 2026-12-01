@@ -24,6 +24,9 @@
   "linter": {
     "rules": {
       "nursery": {},
+      "suspicious": {
+        "noImportCycles": "off",
+      },
       "style": {
         "useConsistentTypeDefinitions": {
           "level": "error",

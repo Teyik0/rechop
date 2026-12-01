@@ -13,13 +13,18 @@ export interface CheckoutItem {
   quantity: number;
 }
 
+export const checkoutSession = (sessionId: string) =>
+  stripeClient.checkout.sessions.retrieve(sessionId);
+
 export async function createStripeCheckout({
   items,
   metadata,
+  expiresAt,
   customerEmail,
 }: {
   items: CheckoutItem[];
   metadata: Record<string, string>;
+  expiresAt: Date;
   customerEmail?: string;
 }) {
   try {
@@ -38,6 +43,7 @@ export async function createStripeCheckout({
         quantity: item.quantity,
       })),
       mode: "payment",
+      expires_at: Math.floor(expiresAt.getTime() / 1000),
       success_url: env.STRIPE_SUCCESS_URL,
       cancel_url: env.STRIPE_CANCEL_URL,
       metadata,

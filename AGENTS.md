@@ -85,7 +85,12 @@ bun check -p apps/dashboard
 
 - MUST ensure for any services that post, patch and getById return the same object, output type should be the same
 - MUST strictly follow atomicity principle: one transaction = many change. E.g. creating a product with attributes and category in one API call. Revert all if any part fails
-- MUST keep derived (denormalized) columns exact by design, never by repair: recompute them through their single refresh function (e.g. `refreshListing` for `Product.stockState`, `totalStock`, `priceMin`, `priceMax`), in the same transaction as every write to their source, after taking the locks in the shared order (inventories, then products, each by id). No periodic sync job. Tests assert there is no drift (`expectNoDrift` in tests/utils/helper.ts), including under concurrent writes
+- MUST keep derived (denormalized) data exact by design, never by repair, and make it visible as such:
+  - derived data lives in a derived table written only by its single refresh function, never by any other query (e.g. `ProductListing`, written only by `refreshListing`; routes read it through a join and return its fields under their plain names)
+  - a derived column that must sit on its source table (an index or a generated column reads it) carries the `c_` prefix in its database name (e.g. `Inventory.c_minPerUnit`, written only by `refreshPerUnit`)
+  - refresh in the same transaction as every write to the source, after taking the locks in the shared order (inventories, then variants, then products, each by id, every lock taken up front). No periodic sync job
+  - one exception: a counter moved by a delta under its row lock, exactly once per status-guarded transition (e.g. `Inventory.reserved`, moved only by `moveStock`); recomputing it would rescan every open order line of a shared stock. A migration or the seed may set it once in bulk from the open orders (PENDING, PAID), the same sum `reservedDrift` checks
+  - tests assert there is no drift (`expectNoDrift` in tests/utils/helper.ts, which also checks `reserved`), including under concurrent writes
 - MUST create test that run concurrently and in parallel, each test should be isolated
 - MUST use tests/utils/helper.ts pattern when needed
 - MUST use expect().toMatchObject() when doing asserting api error call (to avoid type issue)
@@ -94,6 +99,11 @@ bun check -p apps/dashboard
 - MUST ABSOLUTELY load and apply `elysia` skill for any backend change
 - MUST reject any bad input, no magic behavior (no thumbnail auto assign, no input normalization on server side...)
 - MUST express every rule that reads only the request body in the schema (`model.ts`: constraints, `t.Union`, `t.Refine`, shared helpers like `onceEach` in `modules/shared.ts`). Validators and services only check rules that need the database (current row, category, other products). A rule that needs the database on one route stays in its validator for every route: never implement the same rule twice
+- MUST write every query (services, tests, seed) with drizzle's typed API first, raw SQL only where drizzle has no API:
+  - statement structure through the builder: `select`, `insert().select()`, `update().from()`, `delete().returning()`, `$with`/`with` (data-modifying CTEs included), joins, `.for()`, `onConflictDo*`. Never `db.execute(sql...)` for a query the builder can express
+  - conditions and aggregates through helpers: `eq`, `gt`, `and`, `inArray`, `exists`, `count`, `min`, `max`, `asc`/`desc`...
+  - `sql` only for what drizzle lacks (window functions, `filter`, `coalesce`, `case`, casts, Postgres functions, DDL, `analyze`), as a typed fragment (`sql<T>`) inside the builder. A correlated scalar subquery is a builder embedded as `sql\`${subquery}\`` (drizzle adds the parentheses)
+  - columns only through `${table.column}`, or `rowColumn("old" | "new" | "excluded", column)` from `lib/db.ts`, never a hardcoded quoted name
 
 ## Task involving frontend end change (apps/dashboard or apps/storefront)
 

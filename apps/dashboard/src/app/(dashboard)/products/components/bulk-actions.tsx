@@ -20,6 +20,7 @@ import { ChevronDownIcon, XIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
@@ -56,8 +57,7 @@ export function BulkActions({
       });
       setChange(null);
       if (error) {
-        const { value } = error;
-        toast.error(value.detail ?? value.title);
+        toastProblem(error.value);
         return;
       }
       toast.success(`${data.count} products updated.`);

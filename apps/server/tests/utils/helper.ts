@@ -5,7 +5,10 @@ import type { treaty } from "@elysia/eden";
 import type * as OrderModel from "@spice-world/server/modules/orders/model";
 import type { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { refreshListing } from "@spice-world/server/modules/products/service";
+import {
+  refreshListing,
+  refreshPerUnit,
+} from "@spice-world/server/modules/products/service";
 import { eq, inArray, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
@@ -19,13 +22,16 @@ import {
   imageDeletionTable,
   imageTable,
   inventoryTable,
+  orderItemInventoryTable,
   orderItemTable,
   orderTable,
   productTable,
   productVariantTable,
   userTable,
+  variantInventoryTable,
 } from "../../drizzle/schema";
 import type { createTestDatabase, TestDatabase } from "./db-manager";
+import { listingDrift, reservedDrift, usageDrift } from "./drift";
 
 export function expectDefined<T>(value: T): asserts value is NonNullable<T> {
   expect(value).not.toBeUndefined();
@@ -266,11 +272,11 @@ export function randomLowerString(length = 10): string {
   return result;
 }
 
-const randomInt = (min: number, max: number) =>
-  min + Math.floor(Math.random() * (max - min + 1));
+const randomInt = (low: number, high: number) =>
+  low + Math.floor(Math.random() * (high - low + 1));
 
-const pick = <T>(items: readonly T[], count: number): T[] =>
-  items.toSorted(() => Math.random() - 0.5).slice(0, count);
+const pick = <T>(items: readonly T[], amount: number): T[] =>
+  items.toSorted(() => Math.random() - 0.5).slice(0, amount);
 
 const ATTRIBUTE_VALUES = {
   size: ["small", "medium", "large", "extra large", "xxl"],
@@ -419,17 +425,46 @@ export const createTestCategory = async ({
 
 type Db = Pick<TestDatabase["db"], "transaction">;
 
-/**
- * Inserts a variant with its own COUNT inventory of `stock` units, and refreshes its product,
- * in one transaction (a savepoint inside one): as the API does, nothing in between is seen.
- */
+type VariantInput = ProductModel.postBody["variants"][number];
+export type OwnStockVariant = Omit<VariantInput, "stock"> & {
+  inventory: { lowStockAt?: number; quantity: number };
+};
+
+export const ownStock = <
+  T extends { inventory: { lowStockAt?: number; quantity: number } },
+>(
+  variants: T[],
+) => ({
+  inventories: variants.map(({ inventory }, index) => ({
+    ref: `own-${index}`,
+    name: `stock ${index}`,
+    dimension: "COUNT" as const,
+    ...inventory,
+  })),
+  variants: variants.map(({ inventory, ...variant }, index) => ({
+    ...(variant as Omit<T, "inventory">),
+    stock: [{ ref: `own-${index}`, quantityPerUnit: 1 }],
+  })),
+});
+
+export const inventoryOf = (
+  product: Pick<ProductModel.productResult, "inventories">,
+  variant: Pick<ProductModel.productResult["variants"][number], "stock">,
+) => {
+  const inventory = product.inventories.find(
+    ({ id }) => id === variant.stock?.[0]?.inventoryId,
+  );
+  expectDefined(inventory);
+  return inventory;
+};
+
 export const insertVariant = async (
   db: Db,
   {
     stock = 10,
     lowStockAt = 0,
     ...variant
-  }: Omit<typeof productVariantTable.$inferInsert, "id" | "inventoryId"> & {
+  }: Omit<typeof productVariantTable.$inferInsert, "id"> & {
     lowStockAt?: number;
     stock?: number;
   },
@@ -439,16 +474,24 @@ export const insertVariant = async (
     await tx.insert(inventoryTable).values({
       id: inventoryId,
       productId: variant.productId,
-      quantity: stock,
+      name: `stock ${inventoryId}`,
+      onHand: stock,
       lowStockAt,
     });
     const [inserted] = await tx
       .insert(productVariantTable)
-      .values({ ...variant, id: Bun.randomUUIDv7(), inventoryId })
+      .values({ ...variant, id: Bun.randomUUIDv7() })
       .returning();
     expectDefined(inserted);
+    await tx.insert(variantInventoryTable).values({
+      variantId: inserted.id,
+      productId: variant.productId,
+      inventoryId,
+      quantityPerUnit: 1,
+    });
+    await refreshPerUnit(tx, [inventoryId]);
     await refreshListing(tx, [variant.productId]);
-    return inserted;
+    return { ...inserted, inventoryId };
   });
 };
 
@@ -478,27 +521,34 @@ export const createProductUsingValues = async (
 /** Inserts bare products (no variants, no images) in a fresh category. */
 export const createTestProducts = async (
   testDb: TestDatabase,
-  count: number,
+  amount: number,
   status: ProductModel.productStatus = "PUBLISHED",
 ) => {
   const category = await createTestCategory({ testDb });
-  return await testDb.db
-    .insert(productTable)
-    .values(
-      Array.from({ length: count }, () => {
-        const testId = randomLowerString(8);
-        return {
-          id: Bun.randomUUIDv7(),
-          name: `test product ${testId}`,
-          slug: `test-product-${testId}`,
-          description: "Test product description",
-          status,
-          categoryId: category.id,
-          updatedAt: new Date(),
-        };
-      }),
-    )
-    .returning();
+  return await testDb.db.transaction(async (tx) => {
+    const products = await tx
+      .insert(productTable)
+      .values(
+        Array.from({ length: amount }, () => {
+          const testId = randomLowerString(8);
+          return {
+            id: Bun.randomUUIDv7(),
+            name: `test product ${testId}`,
+            slug: `test-product-${testId}`,
+            description: "Test product description",
+            status,
+            categoryId: category.id,
+            updatedAt: new Date(),
+          };
+        }),
+      )
+      .returning();
+    await refreshListing(
+      tx,
+      products.map(({ id }) => id),
+    );
+    return products;
+  });
 };
 
 /** Inserts a variant in a fresh product. */
@@ -527,7 +577,6 @@ export const createTestVariant = async (
   });
 };
 
-/** Inserts a published SHARED product: one MASS inventory of `quantity` mg, a variant per stockUsage. */
 export const createSharedVariants = async (
   testDb: TestDatabase,
   { quantity, usages }: { quantity: number; usages: number[] },
@@ -536,74 +585,111 @@ export const createSharedVariants = async (
   expectDefined(product);
   const inventoryId = Bun.randomUUIDv7();
   return await testDb.db.transaction(async (tx) => {
-    await tx
-      .update(productTable)
-      .set({ stockMode: "SHARED" })
-      .where(eq(productTable.id, product.id));
     await tx.insert(inventoryTable).values({
       id: inventoryId,
       productId: product.id,
+      name: "shared stock",
       dimension: "MASS",
-      quantity,
+      onHand: quantity,
     });
     const variants = await tx
       .insert(productVariantTable)
       .values(
-        usages.map((stockUsage) => ({
+        usages.map((quantityPerUnit) => ({
           id: Bun.randomUUIDv7(),
           productId: product.id,
-          inventoryId,
-          stockUsage,
-          price: stockUsage / 100,
+          price: quantityPerUnit / 100,
         })),
       )
       .returning();
+    await tx.insert(variantInventoryTable).values(
+      variants.map(({ id }, index) => ({
+        variantId: id,
+        productId: product.id,
+        inventoryId,
+        quantityPerUnit: usages[index] as number,
+      })),
+    );
+    await refreshPerUnit(tx, [inventoryId]);
     await refreshListing(tx, [product.id]);
-    return variants;
+    return variants.map((variant) => ({ ...variant, inventoryId }));
   });
 };
 
-/**
- * Products whose listing columns (stockState, totalStock, priceMin, priceMax) differ from
- * their variants and inventories: always empty, since every write refreshes them in its
- * transaction (refreshListing). Computed here independently, with no code of the API.
- */
-export const listingDrift = async ({ db }: Pick<TestDatabase, "db">) => {
-  const rows = await db.execute<{ id: string }>(sql`
-    select p.id from "Product" p
-    cross join lateral (
-      select
-        -- no variant: no row to aggregate, the product keeps out
-        case when not coalesce(bool_or(i.quantity >= v."stockUsage"), false) then 'out'
-          when bool_or(i.quantity < v."stockUsage" or i.quantity <= i."lowStockAt") then 'low'
-          else 'in' end as state,
-        min(v.price) filter (where i.quantity >= v."stockUsage") as "priceMin",
-        max(v.price) filter (where i.quantity >= v."stockUsage") as "priceMax"
-      from "ProductVariant" v join "Inventory" i on i.id = v."inventoryId"
-      where v."productId" = p.id
-    ) l
-    cross join lateral (
-      select coalesce(sum(i.quantity), 0) as total from "Inventory" i where i."productId" = p.id
-    ) t
-    where p."stockState"::text <> l.state
-      or p."totalStock" <> t.total
-      or p."priceMin" is distinct from l."priceMin"
-      or p."priceMax" is distinct from l."priceMax"`);
-  return rows.map(({ id }) => id);
+export const createTestStock = async (
+  { db }: TestDatabase,
+  stock: Partial<typeof inventoryTable.$inferInsert> = {},
+) => {
+  const [inserted] = await db
+    .insert(inventoryTable)
+    .values({
+      id: Bun.randomUUIDv7(),
+      name: `stock ${randomLowerString()}`,
+      onHand: 10,
+      ...stock,
+    })
+    .returning();
+  expectDefined(inserted);
+  return inserted;
 };
 
-/** No product's listing columns drifted from its variants and inventories. */
-export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) =>
+export const createLinkedVariant = async (
+  testDb: TestDatabase,
+  links: { inventoryId: string; quantityPerUnit: number }[],
+  price = 1000,
+) => {
+  const [product] = await createTestProducts(testDb, 1);
+  expectDefined(product);
+  return await testDb.db.transaction(async (tx) => {
+    await tx
+      .select({ id: inventoryTable.id })
+      .from(inventoryTable)
+      .where(
+        inArray(
+          inventoryTable.id,
+          links.map((link) => link.inventoryId),
+        ),
+      )
+      .orderBy(inventoryTable.id)
+      .for("update");
+    const [variant] = await tx
+      .insert(productVariantTable)
+      .values({ id: Bun.randomUUIDv7(), productId: product.id, price })
+      .returning();
+    expectDefined(variant);
+    if (links.length) {
+      await tx.insert(variantInventoryTable).values(
+        links.map((link) => ({
+          ...link,
+          variantId: variant.id,
+          productId: product.id,
+        })),
+      );
+    }
+    await refreshPerUnit(
+      tx,
+      links.map((link) => link.inventoryId),
+    );
+    await refreshListing(tx, [product.id]);
+    return variant;
+  });
+};
+
+export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await listingDrift(testDb)).toEqual([]);
+  expect(await usageDrift(testDb)).toEqual([]);
+  expect(await reservedDrift(testDb)).toEqual([]);
+};
 
 /** The quantity left in the inventory a variant draws from. */
 export const stockOf = async (testDb: TestDatabase, variantId: string) => {
-  const variant = await testDb.db.query.productVariant.findFirst({
-    where: { id: variantId },
-    with: { inventory: { columns: { quantity: true } } },
+  const [link, ...more] = await testDb.db.query.variantInventory.findMany({
+    where: { variantId },
+    with: { inventory: { columns: { onHand: true, reserved: true } } },
   });
-  expectDefined(variant);
-  return variant.inventory.quantity;
+  expectDefined(link);
+  expect(more).toEqual([]);
+  return link.inventory.onHand - link.inventory.reserved;
 };
 
 export const shippingAddress = {
@@ -620,37 +706,53 @@ export const createTestOrder = async (
   userId: string,
   status: OrderModel.OrderStatus = "PENDING",
   values: Partial<typeof orderTable.$inferInsert> = {},
+  stock = 10,
 ) => {
-  const variant = await createTestVariant(testDb);
-  const [order] = await testDb.db
-    .insert(orderTable)
-    .values({
+  const variant = await createTestVariant(testDb, { stock });
+  return await testDb.db.transaction(async (tx) => {
+    const [order] = await tx
+      .insert(orderTable)
+      .values({
+        id: Bun.randomUUIDv7(),
+        userId,
+        status,
+        expiresAt: new Date(Date.now() + 35 * 60 * 1000),
+        stripeSessionId: `cs_test_${crypto.randomUUID()}`,
+        subtotalAmount: variant.price,
+        shippingAmount: 500,
+        totalAmount: variant.price + 500,
+        shippingAddress,
+        ...values,
+      })
+      .returning();
+    expectDefined(order);
+    const orderItemId = Bun.randomUUIDv7();
+    await tx.insert(orderItemTable).values({
+      id: orderItemId,
+      orderId: order.id,
+      productId: variant.productId,
+      productName: "test product",
+      variantId: variant.id,
+      variantSku: variant.sku,
+      unitPrice: variant.price,
+      quantity: 1,
+      totalPrice: variant.price,
+    });
+    await tx.insert(orderItemInventoryTable).values({
       id: Bun.randomUUIDv7(),
-      userId,
-      status,
-      stripeSessionId: `cs_test_${crypto.randomUUID()}`,
-      subtotalAmount: variant.price,
-      shippingAmount: 500,
-      totalAmount: variant.price + 500,
-      shippingAddress,
-      ...values,
-    })
-    .returning();
-  expectDefined(order);
-  await testDb.db.insert(orderItemTable).values({
-    id: Bun.randomUUIDv7(),
-    orderId: order.id,
-    productId: variant.productId,
-    productName: "test product",
-    variantId: variant.id,
-    variantSku: variant.sku,
-    inventoryId: variant.inventoryId,
-    stockUsage: variant.stockUsage,
-    unitPrice: variant.price,
-    quantity: 1,
-    totalPrice: variant.price,
+      orderItemId,
+      inventoryId: variant.inventoryId,
+      quantityPerUnit: 1,
+    });
+    if (status === "PENDING" || status === "PAID") {
+      await tx
+        .update(inventoryTable)
+        .set({ reserved: 1 })
+        .where(eq(inventoryTable.id, variant.inventoryId));
+      await refreshListing(tx, [variant.productId]);
+    }
+    return order;
   });
-  return order;
 };
 
 interface SetupProductOptions {
@@ -659,10 +761,7 @@ interface SetupProductOptions {
   imagesCreate: (Omit<UnwrapSchema<typeof ProductModel.imageCreate>, "file"> & {
     file: File;
   })[];
-  variants: Extract<
-    ProductModel.postBody,
-    { stockMode: "VARIANT" }
-  >["variants"];
+  variants: OwnStockVariant[];
 }
 
 /**
@@ -707,8 +806,7 @@ export const createSetupProduct =
       description: "Test product description",
       status: "DRAFT",
       categoryId: category.id,
-      stockMode: "VARIANT",
-      variants,
+      ...ownStock(variants),
       images: imagesCreate,
     });
     expect(status).toBe(201);

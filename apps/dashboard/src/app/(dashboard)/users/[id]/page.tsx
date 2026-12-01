@@ -5,6 +5,7 @@ import { Page } from "../../../../components/page";
 import { Stats } from "../../../../components/stats";
 import { api, authClient } from "../../../../lib/api";
 import { formatAgo, formatCount, formatPrice } from "../../../../lib/format";
+import { countAll } from "../../orders/components/order-status";
 import {
   UserDanger,
   UserDetails,
@@ -12,12 +13,12 @@ import {
   UserRole,
   UserSessions,
 } from "../components/user-detail";
-import { ORDERS_PAGE_SIZE, UserOrders } from "../components/user-orders";
+import { UserOrders } from "../components/user-orders";
 
 export const route = defineRoute("/(dashboard)/users/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
   .loader(async ({ headers: { cookie }, params, request }) => {
-    const [profile, sessions, orders] = await Promise.all([
+    const [profile, sessions, orderFacets] = await Promise.all([
       api.users(params).get({ headers: { cookie } }),
       authClient.admin.listUserSessions({
         userId: params.id,
@@ -28,8 +29,8 @@ export const route = defineRoute("/(dashboard)/users/$id/")
           },
         },
       }),
-      api.orders.get.live({
-        query: { userId: params.id, page: 1, limit: ORDERS_PAGE_SIZE },
+      api.orders.facets.get.live({
+        query: { userId: params.id },
         headers: { cookie },
       }),
     ]);
@@ -42,11 +43,11 @@ export const route = defineRoute("/(dashboard)/users/$id/")
     if (sessions.error) {
       throw new Error(sessions.error.message);
     }
-    if (orders.error) {
-      throw orders.error;
+    if (orderFacets.error) {
+      throw orderFacets.error;
     }
     return {
-      ordersTotal: orders.data.total,
+      orderFacets: orderFacets.data,
       profile: profile.data,
       sessions: sessions.data.sessions,
     };
@@ -54,8 +55,9 @@ export const route = defineRoute("/(dashboard)/users/$id/")
   .head(({ profile }) => ({
     meta: [{ title: `${profile.name || profile.email} — Spice World` }],
   }))
-  .page(({ ordersTotal, profile, sessions, user }) => {
+  .page(({ orderFacets, profile, sessions, user }) => {
     const self = profile.id === user.id;
+    const ordersTotal = countAll(orderFacets);
     return (
       <Page
         parents={[{ label: "Users", to: "/users" }]}
@@ -81,7 +83,7 @@ export const route = defineRoute("/(dashboard)/users/$id/")
           ]}
         />
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-          <UserOrders userId={profile.id} />
+          <UserOrders total={ordersTotal} userId={profile.id} />
           <div className="flex flex-col gap-6">
             <UserDetails profile={profile} />
             <UserRole profile={profile} self={self} />

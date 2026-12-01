@@ -13,8 +13,11 @@ const tables = {
   order: schema.orderTable,
   orderItem: schema.orderItemTable,
   product: schema.productTable,
+  productListing: schema.productListingTable,
   productVariant: schema.productVariantTable,
   inventory: schema.inventoryTable,
+  variantInventory: schema.variantInventoryTable,
+  orderItemInventory: schema.orderItemInventoryTable,
   passkey: schema.passkeyTable,
   session: schema.sessionTable,
   twoFactor: schema.twoFactorTable,
@@ -46,8 +49,16 @@ export const relations = defineRelations(tables, (r) => ({
       from: r.productVariant.productId,
       to: r.product.id,
     }),
+    stock: r.many.variantInventory(),
+  },
+  variantInventory: {
+    variant: r.one.productVariant({
+      from: r.variantInventory.variantId,
+      to: r.productVariant.id,
+      optional: false,
+    }),
     inventory: r.one.inventory({
-      from: r.productVariant.inventoryId,
+      from: r.variantInventory.inventoryId,
       to: r.inventory.id,
       optional: false,
     }),
@@ -57,7 +68,7 @@ export const relations = defineRelations(tables, (r) => ({
       from: r.inventory.productId,
       to: r.product.id,
     }),
-    variants: r.many.productVariant(),
+    links: r.many.variantInventory(),
   },
   attributeValueToProductVariant: {
     attributeValue: r.one.attributeValue({
@@ -123,6 +134,11 @@ export const relations = defineRelations(tables, (r) => ({
     variants: r.many.productVariant(),
     inventories: r.many.inventory(),
     collections: r.many.collectionProduct(),
+    listing: r.one.productListing({
+      from: r.product.id,
+      to: r.productListing.productId,
+      optional: false,
+    }),
   },
   comment: {
     product: r.one.product({
@@ -154,6 +170,14 @@ export const relations = defineRelations(tables, (r) => ({
     productVariant: r.one.productVariant({
       from: r.orderItem.variantId,
       to: r.productVariant.id,
+    }),
+    stock: r.many.orderItemInventory(),
+  },
+  orderItemInventory: {
+    item: r.one.orderItem({
+      from: r.orderItemInventory.orderItemId,
+      to: r.orderItem.id,
+      optional: false,
     }),
   },
   session: {

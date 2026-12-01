@@ -37,6 +37,9 @@ jobs:
       - name: Run linting
         run: bun run ultracite check
 
+      - name: Run project lint rules (import cycles, undeclared deps)
+        run: bunx biome lint --error-on-warnings --only=suspicious/noImportCycles --only=correctness/noUndeclaredDependencies .
+
       - name: Check unused code
         run: bun run knip
 
