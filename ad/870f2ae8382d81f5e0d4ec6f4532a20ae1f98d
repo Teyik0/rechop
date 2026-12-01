@@ -1,0 +1,20 @@
+apps/dashboard/src/app/(dashboard)/products/components/product-variants.tsx
+  s_0a13650b07f3d2::t_bb29e9f152a7b4 1055,1088
+  s_0a13650b07f3d2::t_56dafadd402a07 1052,1114-1126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ad870f2ae8382d81f5e0d4ec6f4532a20ae1f98d",
+  "prompts": {},
+  "sessions": {
+    "s_0a13650b07f3d2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b8513e49-0a1d-40f2-802b-4b1b0b426bd5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
