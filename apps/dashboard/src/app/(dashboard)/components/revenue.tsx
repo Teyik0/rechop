@@ -33,7 +33,7 @@ const signed = (cents: number) =>
   `${cents < 0 ? "−" : "+"}${formatPrice(Math.abs(cents))}`;
 
 export function Kpis({ users }: { users: UserModel.facets }) {
-  const { data } = useQuery(
+  const { data, error } = useQuery(
     api.orders.revenue.get.live({ query: { period: "30d" } }),
   );
   const counts = [users.all, users.withOrders, users.joinedLast30Days];
@@ -42,8 +42,15 @@ export function Kpis({ users }: { users: UserModel.facets }) {
       `kpis: facets payload without counts: ${JSON.stringify(users)}`,
     );
   }
+  if (error) {
+    return (
+      <p className="text-muted-foreground rounded-xl border px-4 py-6 text-center text-sm">
+        {error.value.detail ?? error.value.title}
+      </p>
+    );
+  }
   if (!data) {
-    return null;
+    return <Skeleton className="h-[74px] rounded-xl" />;
   }
   const revenue = sum(data.days.map((day) => day.revenue));
   const orders = sum(data.days.map((day) => day.orders));
