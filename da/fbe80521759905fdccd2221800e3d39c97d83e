@@ -1,0 +1,21 @@
+apps/server/src/modules/users/index.ts
+  s_a93f868a66021d::t_d87bc5367d4472 48
+apps/server/tests/users.test.ts
+  s_a93f868a66021d::t_195ccd3982eb80 352,357,392-394
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dafbe80521759905fdccd2221800e3d39c97d83e",
+  "prompts": {},
+  "sessions": {
+    "s_a93f868a66021d": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dcf0b37c0ffe6PEM0HY2jktuJk",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
