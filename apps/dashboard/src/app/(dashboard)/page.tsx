@@ -27,7 +27,7 @@ import { Panel } from "../../components/panel";
 import { ROW_LINK } from "../../components/row-link";
 import { api } from "../../lib/api";
 import { formatAgo, formatCount, formatStock } from "../../lib/format";
-import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
+import { Kpis, RevenuePanel } from "./components/revenue";
 import { OrderRow } from "./orders/components/order-row";
 import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
 
@@ -53,20 +53,6 @@ export const route = defineRoute("/(dashboard)/")
       throw products.error;
     }
 
-    const stats = (async () => {
-      for (const { error } of await Promise.all(
-        PERIODS.map((period) =>
-          api.orders.revenue.get.live({
-            query: { period },
-            headers: { cookie },
-          }),
-        ),
-      )) {
-        if (error) {
-          throw error;
-        }
-      }
-    })();
     const users = (async () => {
       const { data, error } = await api.users.facets.get({
         query: {},
@@ -99,14 +85,13 @@ export const route = defineRoute("/(dashboard)/")
     return defer({
       orders: orders.data,
       products: products.data,
-      stats,
       users,
       recentOrders,
       lowStock,
     });
   })
   .head(() => ({ meta: [{ title: "Dashboard — Spice World" }] }))
-  .page(({ lowStock, orders, products, recentOrders, stats, user, users }) => (
+  .page(({ lowStock, orders, products, recentOrders, user, users }) => (
     <Page title="Dashboard">
       <Greeting name={user.name} toFulfil={orders.toFulfil} />
 
@@ -115,9 +100,7 @@ export const route = defineRoute("/(dashboard)/")
       </Suspense>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
-          <Await resolve={stats}>{() => <RevenuePanel />}</Await>
-        </Suspense>
+        <RevenuePanel />
         <NeedsAttention orders={orders} products={products} />
       </div>
 

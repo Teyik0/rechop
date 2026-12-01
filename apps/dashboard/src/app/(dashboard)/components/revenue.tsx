@@ -1,5 +1,6 @@
 import * as OrderModel from "@spice-world/server/modules/orders/model";
 import type * as UserModel from "@spice-world/server/modules/users/model";
+import { Skeleton } from "@spice-world/ui/components/skeleton";
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -116,7 +117,7 @@ export function RevenuePanel() {
       }
       title="Revenue"
     >
-      {data ? <RevenueChart {...data} /> : null}
+      {data ? <RevenueChart {...data} /> : <Skeleton className="m-4 h-56" />}
     </Panel>
   );
 }
