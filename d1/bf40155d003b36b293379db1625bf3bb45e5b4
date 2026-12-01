@@ -1,0 +1,157 @@
+apps/server/drizzle/relations.ts
+  s_aeec440181c761::t_4c30a96657c802 27-34
+apps/server/drizzle/20261201180344_mcp_oauth/snapshot.json
+  s_aeec440181c761::t_b384dca70d1abd 1-3297
+apps/server/src/modules/inventories/index.ts
+  s_4f8d3773e6adf6::t_8554a1c6a50b1a 6,28-29,42-43,56-57,104-105,120-137
+  s_4f8d3773e6adf6::t_12a017f24bad2e 19,26-27,30,40-41,44,54-55,58,75-78,88-91,102-103,106
+apps/server/src/modules/attributes/index.ts
+  s_4f8d3773e6adf6::t_222826e7b8cbad 95-101
+  s_4f8d3773e6adf6::t_12a017f24bad2e 20,30-31,34,44-47,69-70,73,85-88,110-113,129-130
+  s_4f8d3773e6adf6::t_8554a1c6a50b1a 6,32-33,71-72,131-133,140-147
+  s_4f8d3773e6adf6::t_b7a29f5a4019fa 53-57
+apps/server/drizzle/20261201223519_user_name_email_not_null/snapshot.json
+  s_4f8d3773e6adf6::t_b7b78567ca520e 1-63
+apps/server/src/plugins/auth.plugin.tsx
+  s_aeec440181c761::t_67077aa6e647de 179-182,184-199,204
+  s_4f8d3773e6adf6::t_09c0aba29b7e59 304
+  s_aeec440181c761::t_dc6daee88134df 4,26,49
+  s_4f8d3773e6adf6::t_83db1b52fd8bae 54-56,300,302-303
+  s_aeec440181c761::t_792792ef88caed 1-2,200-203
+  s_aeec440181c761::t_ef1c5a4885f239 308
+  s_aeec440181c761::t_83f48b04b1b46e 14,183
+  s_4f8d3773e6adf6::t_6403fe1085dfe9 16-20,53,57-65,301,306-307,310-311,322-331,333,336,340,344,351,355
+  s_4f8d3773e6adf6::t_edb78c69c1c7bd 305
+apps/server/src/lib/env.ts
+  s_aeec440181c761::t_37ba16bdee0249 95
+  s_aeec440181c761::t_5bc04a8e11faa5 73
+  s_4f8d3773e6adf6::t_d823694b4c6acb 46,74
+  s_aeec440181c761::t_dd5dcee6166618 42-45,47
+  s_4f8d3773e6adf6::t_7977d6f27a70d4 96
+apps/server/src/modules/orders/model.ts
+  s_4f8d3773e6adf6::t_74c519a060abe7 191-192
+apps/server/tests/mcp/tools.eval.ts
+  s_4f8d3773e6adf6::t_9afc4899ef5852 1-2,4-21,23,25-57,59-103,105-106,108-112,114-115,117-135,137-142,144-166,183,191,194,207
+  s_4f8d3773e6adf6::t_5d4b5fddf35d9d 58,104,107
+  s_4f8d3773e6adf6::t_6286d541133dde 136,167,169-182,184-187,189-190,192-193,195-206,208-212
+  s_4f8d3773e6adf6::t_caea8f9e4f23e9 3,22,24,143,168
+  s_4f8d3773e6adf6::t_7256a4204663af 113,116
+  s_4f8d3773e6adf6::t_1e7880e59e0d38 188
+apps/server/src/modules/orders/index.ts
+  s_aeec440181c761::t_009957a55bb0b1 45-46,60-61,74,88
+  s_aeec440181c761::t_7a598b268d8495 76
+  s_aeec440181c761::t_234e285a510e01 89
+  s_4f8d3773e6adf6::t_e9b706890397b2 10
+  s_4f8d3773e6adf6::t_8554a1c6a50b1a 105-106,130-131
+  s_aeec440181c761::t_e128f48e0d4987 25
+  s_aeec440181c761::t_87faf91bf75f8d 62
+  s_4f8d3773e6adf6::t_785564bc8aca21 44,48,59,63,73,77,87,90
+  s_aeec440181c761::t_1960c96a4bafb2 47
+  s_4f8d3773e6adf6::t_12a017f24bad2e 103-104,107,128-129,132
+  s_aeec440181c761::t_1f1c84b734e45e 75
+apps/server/src/modules/users/errors.ts
+  s_4f8d3773e6adf6::t_a73bcc89d95a8f 13-16
+apps/server/tests/mcp/routes.test.ts
+  s_4f8d3773e6adf6::t_669e24f87a244a 313-318
+  s_4f8d3773e6adf6::t_f8f4a1ff3fd750 5,22-28,44-48,169-172,174,177-178,180,183,185-189,191-208,276-287,291,293-312,319-337
+  s_4f8d3773e6adf6::t_786fce63196ecd 288-290,292
+  s_4f8d3773e6adf6::t_8554a1c6a50b1a 1-4,6-21,29-43,49-168,173,175-176,179,181-182,184,190,209-275,338-439
+apps/server/src/index.ts
+  s_4f8d3773e6adf6::t_ba263ae2ae0fe0 10,55
+  s_4f8d3773e6adf6::t_a73bcc89d95a8f 24-33,56
+apps/server/drizzle/schema.ts
+  s_4f8d3773e6adf6::t_b7b78567ca520e 722-723
+  s_aeec440181c761::t_0f589b1c46c3cf 862-1094
+apps/server/src/modules/mcp/instructions.ts
+  s_4f8d3773e6adf6::t_bc0e607b448594 5-6
+  s_4f8d3773e6adf6::t_bf3b62bbca999e 2-4
+  s_4f8d3773e6adf6::t_eea9731110d8b5 7
+  s_4f8d3773e6adf6::t_89be34eede859c 1
+apps/server/src/modules/users/service.ts
+  s_4f8d3773e6adf6::t_04b4e054c7a9c5 244-254,256-257
+  s_4f8d3773e6adf6::t_a73bcc89d95a8f 11,23,25-26,33,227-243,255,258-260
+  s_4f8d3773e6adf6::t_1a0ae3d74ea27f 24,211-226
+apps/server/src/modules/categories/index.ts
+  s_4f8d3773e6adf6::t_8554a1c6a50b1a 7,31-32,69-70,101-102
+  s_4f8d3773e6adf6::t_b7a29f5a4019fa 51-55
+  s_4f8d3773e6adf6::t_12a017f24bad2e 21,29-30,33,67-68,71,80-83,99-100,103
+apps/server/src/modules/products/index.ts
+  s_4f8d3773e6adf6::t_8554a1c6a50b1a 109-110,144-145,220-221,243-244
+  s_aeec440181c761::t_9bec8d9fa403d0 55
+  s_aeec440181c761::t_11922ecdd52935 68-69,196
+  s_4f8d3773e6adf6::t_12a017f24bad2e 107-108,111,142-143,146,169-172,218-219,222,241-242,245,266-269
+  s_4f8d3773e6adf6::t_b7a29f5a4019fa 89-97
+  s_aeec440181c761::t_76232ed4e39f08 197
+  s_aeec440181c761::t_424559c58665be 70
+  s_4f8d3773e6adf6::t_09c0aba29b7e59 12
+  s_4f8d3773e6adf6::t_f08e8ee7f293e3 161
+  s_4f8d3773e6adf6::t_785564bc8aca21 67,71,195,198
+apps/server/src/modules/users/index.ts
+  s_4f8d3773e6adf6::t_a73bcc89d95a8f 88,100-108
+  s_4f8d3773e6adf6::t_8554a1c6a50b1a 5,25-26,52-53
+  s_4f8d3773e6adf6::t_12a017f24bad2e 16,23-24,27,37-40,50-51,54
+  s_4f8d3773e6adf6::t_1a0ae3d74ea27f 89-99
+apps/server/src/modules/mcp/tools.ts
+  s_4f8d3773e6adf6::t_09c0aba29b7e59 5-6,13-15
+  s_4f8d3773e6adf6::t_7c6a559e4fbce6 18,27-28,32,38,84,89-90,93,99,101-107,112-117,153-157,159-161,164,189-193,217
+  s_4f8d3773e6adf6::t_f08e8ee7f293e3 46-48,60,95-97,180-184
+  s_4f8d3773e6adf6::t_3f497f1f6a63d5 177-179
+  s_4f8d3773e6adf6::t_7fa73486b1a576 10-12,16
+  s_4f8d3773e6adf6::t_e9b706890397b2 1-4,7-9,17,24-26,29-31,33-37,39-45,49-59,61-83,85-88,91-92,100,118-152,158,162-163,165-176,185-188,194-216,218-225
+  s_4f8d3773e6adf6::t_8554a1c6a50b1a 19-23,94,98,108-111
+apps/server/src/modules/users/model.ts
+  s_4f8d3773e6adf6::t_1a0ae3d74ea27f 99-109
+  s_4f8d3773e6adf6::t_74c519a060abe7 70-71
+apps/server/src/modules/mcp/index.ts
+  s_4f8d3773e6adf6::t_d823694b4c6acb 14,139,141-142,149,152
+  s_4f8d3773e6adf6::t_e9b706890397b2 1-3,5-6,8-10,15-16,18-20,22,24,61,63-64,66-69,71-102,104-111,113-119,121-123,158
+  s_4f8d3773e6adf6::t_7fa73486b1a576 23,65,70,112,120
+  s_4f8d3773e6adf6::t_ba263ae2ae0fe0 4,7,11-13,17,21,25-27,45,47-60,62,124-138,140,143-147,153-157
+  s_4f8d3773e6adf6::t_6af3f844eea048 28-44,46,148,150-151
+  s_4f8d3773e6adf6::t_83db1b52fd8bae 103
+apps/server/tests/products/consistency.test.ts
+  s_4f8d3773e6adf6::t_74c519a060abe7 269
+apps/server/drizzle/20261201223519_user_name_email_not_null/migration.sql
+  s_4f8d3773e6adf6::t_b7b78567ca520e 1-2
+apps/server/src/modules/mcp/server.ts
+  s_4f8d3773e6adf6::t_e9b706890397b2 1-2,4-5,7,9-13,15-16,28-39
+  s_4f8d3773e6adf6::t_7fa73486b1a576 3,6,8,14,17-19,21-27
+  s_4f8d3773e6adf6::t_7c6a559e4fbce6 20
+apps/server/src/modules/collections/index.ts
+  s_4f8d3773e6adf6::t_8554a1c6a50b1a 5,38-39,54-55,71-72,88-89
+  s_4f8d3773e6adf6::t_12a017f24bad2e 17,23-26,36-37,40,52-53,56,69-70,73,86-87,90
+apps/server/.env.example
+  s_4f8d3773e6adf6::t_d823694b4c6acb 15
+  s_aeec440181c761::t_512aa02f2f889f 14
+apps/server/drizzle/20261201180344_mcp_oauth/migration.sql
+  s_aeec440181c761::t_b384dca70d1abd 1-158
+apps/server/package.json
+  s_4f8d3773e6adf6::t_6286d541133dde 12
+  s_aeec440181c761::t_271afd0f277467 18,20
+  s_aeec440181c761::t_17510c3f4b94d8 26,30-31
+  s_4f8d3773e6adf6::t_905e594607e271 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d1bf40155d003b36b293379db1625bf3bb45e5b4",
+  "prompts": {},
+  "sessions": {
+    "s_4f8d3773e6adf6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21c7d5c5-c7aa-4d76-aec2-66834dbd8f8d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_aeec440181c761": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dcdba7a76ffebwE4KQQUrB6n0U",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
