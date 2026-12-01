@@ -986,7 +986,7 @@ function ExistingStocks({
   });
   const [name, setName] = useState("");
   const request = useRef(0);
-  const loading = useRef(false);
+  const loading = useRef<boolean>(false);
   const [searching, setSearching] = useState(false);
   const free = ({ id, productId }: InventoryModel.stockResult) =>
     !taken.has(id) && productId !== ownerId;
@@ -1115,7 +1115,7 @@ function ExistingStocks({
           <div className="border-t p-1">
             <Button
               className="w-full"
-              onClick={() => load(name, list)}
+              onClick={() => !loading.current && load(name, list)}
               size="sm"
               type="button"
               variant="ghost"
