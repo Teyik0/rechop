@@ -39,3 +39,18 @@ export const userRouter = new Elysia({
     },
     async ({ params }) => await userService.getById(params),
   );
+
+export const accountRouter = new Elysia({
+  name: "account",
+  prefix: "/account",
+  tags: ["Account"],
+})
+  .use(betterAuthPlugin)
+  .get(
+    "/sessions",
+    {
+      access: "login",
+      response: { 200: t.Array(UserModel.sessionItem) },
+    },
+    async ({ user }) => await userService.sessions(user.id),
+  );

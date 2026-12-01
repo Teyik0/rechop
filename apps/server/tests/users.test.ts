@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { userRouter } from "@spice-world/server/modules/users";
+import { accountRouter, userRouter } from "@spice-world/server/modules/users";
 import type * as UserModel from "@spice-world/server/modules/users/model";
+import { eq } from "drizzle-orm";
 
 import { sessionTable, userTable } from "../drizzle/schema";
 import { testDb } from "./setup";
@@ -12,6 +13,9 @@ import {
   expectDefined,
   randomLowerString,
 } from "./utils/helper";
+
+const sessionToken = /session_token=(?<token>[^.;]+)/u;
+const hour = 3_600_000;
 
 const api = treaty(userRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
@@ -294,5 +298,73 @@ describe.concurrent("users routes", () => {
       expected,
       expected,
     ]);
+  });
+});
+
+describe.concurrent("account routes", () => {
+  const insertSession = async (
+    userId: string,
+    expiresAt: Date,
+    updatedAt: Date,
+  ) => {
+    const [session] = await testDb.db
+      .insert(sessionTable)
+      .values({
+        id: crypto.randomUUID(),
+        userId,
+        token: crypto.randomUUID(),
+        expiresAt,
+        updatedAt,
+      })
+      .returning();
+    expectDefined(session);
+    return session;
+  };
+
+  test("returns only the caller's active sessions, newest first", async () => {
+    const cookie = await createSessionCookie(testDb);
+    const token = cookie.match(sessionToken)?.groups?.token;
+    expectDefined(token);
+    const [current] = await testDb.db
+      .select({ id: sessionTable.id, userId: sessionTable.userId })
+      .from(sessionTable)
+      .where(eq(sessionTable.token, token));
+    expectDefined(current);
+    const [stranger] = await insertUsers(randomLowerString(), [{}]);
+    expectDefined(stranger);
+    const now = Date.now();
+    const [older, newer, expired, strangerSession] = await Promise.all([
+      insertSession(
+        current.userId,
+        new Date(now + hour),
+        new Date(now - 2 * hour),
+      ),
+      insertSession(current.userId, new Date(now + hour), new Date(now - hour)),
+      insertSession(current.userId, new Date(now - hour), new Date(now)),
+      insertSession(stranger.id, new Date(now + hour), new Date(now)),
+    ]);
+
+    const { data, status } = await treaty(accountRouter, {
+      headers: { cookie },
+    }).account.sessions.get();
+
+    expect(status).toBe(200);
+    expect(data?.map(({ id }) => id)).toEqual([current.id, newer.id, older.id]);
+    expect(data?.[0]).toMatchObject({ id: current.id, token });
+    expect(data?.map(({ id }) => id)).not.toContain(expired.id);
+    expect(data?.map(({ id }) => id)).not.toContain(strangerSession.id);
+  });
+
+  test("answers anonymous requests with 401", async () => {
+    const { status } = await treaty(accountRouter).account.sessions.get();
+    expect(status).toBe(401);
+  });
+
+  test("lets any signed-in role read its own sessions", async () => {
+    const { data, status } = await treaty(accountRouter, {
+      headers: { cookie: await createSessionCookie(testDb, "user") },
+    }).account.sessions.get();
+    expect(status).toBe(200);
+    expect(data).toHaveLength(1);
   });
 });

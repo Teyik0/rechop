@@ -9,7 +9,7 @@ import { collectionRouter } from "@spice-world/server/modules/collections";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
-import { userRouter } from "@spice-world/server/modules/users";
+import { accountRouter, userRouter } from "@spice-world/server/modules/users";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
@@ -48,6 +48,7 @@ const app = new Elysia()
   .use(inventoryRouter)
   .use(ordersRouter)
   .use(userRouter)
+  .use(accountRouter)
   .listen(Bun.env.PORT ?? 3001);
 
 console.log(

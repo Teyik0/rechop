@@ -177,4 +177,23 @@ export const userService = {
       .where(eq(userTable.id, id));
     return user ?? new UserNotFound();
   },
+
+  async sessions(userId: string) {
+    return await db
+      .select({
+        id: sessionTable.id,
+        token: sessionTable.token,
+        ipAddress: sessionTable.ipAddress,
+        userAgent: sessionTable.userAgent,
+        updatedAt: sessionTable.updatedAt,
+      })
+      .from(sessionTable)
+      .where(
+        and(
+          eq(sessionTable.userId, userId),
+          gt(sessionTable.expiresAt, new Date()),
+        ),
+      )
+      .orderBy(desc(sessionTable.updatedAt));
+  },
 };

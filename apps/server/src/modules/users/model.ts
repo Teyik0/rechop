@@ -85,6 +85,18 @@ export const userListItem = t.Object(
 );
 export type userListItem = UnwrapSchema<typeof userListItem>;
 
+export const sessionItem = t.Object(
+  {
+    id: t.String(),
+    token: t.String(),
+    ipAddress: t.Nullable(t.String()),
+    userAgent: t.Nullable(t.String()),
+    updatedAt: t.Date(),
+  },
+  { additionalProperties: false },
+);
+export type sessionItem = UnwrapSchema<typeof sessionItem>;
+
 export const userResult = t.Object(
   {
     ...userListItem.properties,

@@ -1,3 +1,4 @@
+import type * as UserModel from "@spice-world/server/modules/users/model";
 import { Badge } from "@spice-world/ui/components/badge";
 import { Button } from "@spice-world/ui/components/button";
 import { useRouter } from "@teyik0/furin/link";
@@ -10,9 +11,7 @@ import { authClient } from "../../../../lib/api";
 import { device, MOBILE } from "../../../../lib/device";
 import { formatAgo } from "../../../../lib/format";
 
-export type Session = NonNullable<
-  Awaited<ReturnType<typeof authClient.listSessions>>["data"]
->[number];
+export type Session = UserModel.sessionItem;
 
 export function SessionsCard({
   current,

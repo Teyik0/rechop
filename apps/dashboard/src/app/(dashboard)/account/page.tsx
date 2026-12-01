@@ -9,7 +9,7 @@ import { LockIcon, MonitorIcon, UserIcon } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
 
 import { Page } from "../../../components/page";
-import { authClient } from "../../../lib/api";
+import { api, authClient } from "../../../lib/api";
 import { AccountRail } from "./components/account-rail";
 import type { Passkey } from "./components/passkeys-card";
 import { PasskeysCard } from "./components/passkeys-card";
@@ -45,7 +45,7 @@ export const route = defineRoute("/(dashboard)/account/")
       }),
       authClient.listAccounts({ fetchOptions }),
       authClient.passkey.listUserPasskeys({ fetchOptions }),
-      authClient.listSessions({ fetchOptions }),
+      api.account.sessions.get({ headers: fetchOptions.headers }),
     ]);
     if (session.error || !session.data) {
       throw new Error(session.error?.message ?? "No session");
@@ -57,7 +57,7 @@ export const route = defineRoute("/(dashboard)/account/")
       throw new Error(passkeys.error.message);
     }
     if (sessions.error) {
-      throw new Error(sessions.error.message);
+      throw sessions.error;
     }
     return {
       accounts: accounts.data,
