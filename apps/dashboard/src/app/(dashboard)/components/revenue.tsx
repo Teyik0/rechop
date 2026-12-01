@@ -1,6 +1,5 @@
 import * as OrderModel from "@spice-world/server/modules/orders/model";
 import type * as UserModel from "@spice-world/server/modules/users/model";
-import { Skeleton } from "@spice-world/ui/components/skeleton";
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -10,12 +9,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@spice-world/ui/components/tooltip";
-import { useQuery } from "@teyik0/furin/client";
 import { useState } from "react";
 
 import { Panel } from "../../../components/panel";
 import { Stats } from "../../../components/stats";
-import { api } from "../../../lib/api";
 import {
   changeOf,
   formatCount,
@@ -25,50 +22,44 @@ import {
   formatPriceShort,
 } from "../../../lib/format";
 
-type Period = OrderModel.revenueQuery["period"];
+export type Period = OrderModel.revenueQuery["period"];
+export type revenueByPeriod = Record<Period, OrderModel.revenue>;
 export const PERIODS = Object.keys(OrderModel.REVENUE_DAYS) as Period[];
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const signed = (cents: number) =>
   `${cents < 0 ? "−" : "+"}${formatPrice(Math.abs(cents))}`;
 
-export function Kpis({ users }: { users: UserModel.facets }) {
-  const { data, error } = useQuery(
-    api.orders.revenue.get.live({ query: { period: "30d" } }),
-  );
+export function Kpis({
+  revenue,
+  users,
+}: {
+  revenue: OrderModel.revenue;
+  users: UserModel.facets;
+}) {
   const counts = [users.all, users.withOrders, users.joinedLast30Days];
   if (!counts.every(Number.isFinite)) {
     throw new Error(
       `kpis: facets payload without counts: ${JSON.stringify(users)}`,
     );
   }
-  if (error) {
-    return (
-      <p className="text-muted-foreground rounded-xl border px-4 py-6 text-center text-sm">
-        {error.value.detail ?? error.value.title}
-      </p>
-    );
-  }
-  if (!data) {
-    return <Skeleton className="h-[74px] rounded-xl" />;
-  }
-  const revenue = sum(data.days.map((day) => day.revenue));
-  const orders = sum(data.days.map((day) => day.orders));
-  const recent = data.days.slice(-14);
+  const total = sum(revenue.days.map((day) => day.revenue));
+  const orders = sum(revenue.days.map((day) => day.orders));
+  const recent = revenue.days.slice(-14);
   return (
     <Stats
       items={[
         {
           label: "Revenue · 30 Days",
-          value: formatPrice(revenue),
-          ...changeOf(revenue, data.previousRevenue),
+          value: formatPrice(total),
+          ...changeOf(total, revenue.previousRevenue),
           trend: recent.map((day) => day.revenue),
         },
         {
           label: "Paid Orders · 30 Days",
           value: formatCount(orders),
           hint: orders
-            ? `${formatPrice(Math.round(revenue / orders))} avg`
+            ? `${formatPrice(Math.round(total / orders))} avg`
             : undefined,
           trend: recent.map((day) => day.orders),
         },
@@ -89,11 +80,8 @@ export function Kpis({ users }: { users: UserModel.facets }) {
   );
 }
 
-export function RevenuePanel() {
+export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
   const [period, setPeriod] = useState<Period>("30d");
-  const { data, error } = useQuery(
-    api.orders.revenue.get.live({ query: { period } }),
-  );
   return (
     <Panel
       action={
@@ -127,32 +115,9 @@ export function RevenuePanel() {
       }
       title="Revenue"
     >
-      <RevenueBody
-        data={data}
-        failed={error?.value.detail ?? error?.value.title}
-      />
+      <RevenueChart {...revenue[period]} />
     </Panel>
   );
-}
-
-function RevenueBody({
-  data,
-  failed,
-}: {
-  data: OrderModel.revenue | undefined;
-  failed: string | undefined;
-}) {
-  if (data) {
-    return <RevenueChart {...data} />;
-  }
-  if (failed) {
-    return (
-      <p className="text-muted-foreground px-4 py-10 text-center text-sm">
-        {failed}
-      </p>
-    );
-  }
-  return <Skeleton className="m-4 h-56" />;
 }
 
 const niceCeil = (value: number) => {

@@ -27,7 +27,8 @@ import { Panel } from "../../components/panel";
 import { ROW_LINK } from "../../components/row-link";
 import { api } from "../../lib/api";
 import { formatAgo, formatCount, formatStock } from "../../lib/format";
-import { Kpis, RevenuePanel } from "./components/revenue";
+import type { revenueByPeriod } from "./components/revenue";
+import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
 import { OrderRow } from "./orders/components/order-row";
 import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
 
@@ -53,15 +54,27 @@ export const route = defineRoute("/(dashboard)/")
       throw products.error;
     }
 
-    const users = (async () => {
-      const { data, error } = await api.users.facets.get({
-        query: {},
-        headers: { cookie },
-      });
-      if (error) {
-        throw error;
+    const stats = (async () => {
+      const [users, ...revenue] = await Promise.all([
+        api.users.facets.get({ query: {}, headers: { cookie } }),
+        ...PERIODS.map((period) =>
+          api.orders.revenue.get({ query: { period }, headers: { cookie } }),
+        ),
+      ]);
+      if (users.error) {
+        throw users.error;
       }
-      return data;
+      for (const { error } of revenue) {
+        if (error) {
+          throw error;
+        }
+      }
+      return {
+        users: users.data,
+        revenue: Object.fromEntries(
+          PERIODS.map((period, i) => [period, revenue[i]?.data]),
+        ) as revenueByPeriod,
+      };
     })();
     const recentOrders = (async () => {
       const { error } = await api.orders.get.live({
@@ -85,22 +98,36 @@ export const route = defineRoute("/(dashboard)/")
     return defer({
       orders: orders.data,
       products: products.data,
-      users,
+      stats,
       recentOrders,
       lowStock,
     });
   })
   .head(() => ({ meta: [{ title: "Dashboard — Spice World" }] }))
-  .page(({ lowStock, orders, products, recentOrders, user, users }) => (
+  .page(({ lowStock, orders, products, recentOrders, stats, user }) => (
     <Page title="Dashboard">
       <Greeting name={user.name} toFulfil={orders.toFulfil} />
 
       <Suspense fallback={<Skeleton className="h-[74px] rounded-xl" />}>
-        <Await resolve={users}>{(facets) => <Kpis users={facets} />}</Await>
+        <Await
+          errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+          resolve={stats}
+        >
+          {({ revenue, users }) => (
+            <Kpis revenue={revenue["30d"]} users={users} />
+          )}
+        </Await>
       </Suspense>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <RevenuePanel />
+        <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
+          <Await
+            errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
+            resolve={stats}
+          >
+            {({ revenue }) => <RevenuePanel revenue={revenue} />}
+          </Await>
+        </Suspense>
         <NeedsAttention orders={orders} products={products} />
       </div>
 
