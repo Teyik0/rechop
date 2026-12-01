@@ -1323,6 +1323,11 @@ describe.concurrent("Product stock", () => {
         },
       );
       expect(error).toBeNull();
+      expect(
+        await testDb.db.query.product.findFirst({
+          where: { id: variant.productId },
+        }),
+      ).toBeUndefined();
       expect(await usageDrift(testDb)).not.toContain(to.id);
     });
 
@@ -1358,6 +1363,12 @@ describe.concurrent("Product stock", () => {
             .for("update"),
       );
       expect(error).toBeNull();
+      expect(
+        await testDb.db.query.productVariant.findFirst({
+          where: { id: variant.id },
+          columns: { price: true },
+        }),
+      ).toEqual({ price: 1234 });
     });
   });
 });

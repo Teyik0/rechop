@@ -143,8 +143,8 @@ export const stockProduct = t.Object(
     productName: t.String(),
     productSlug: t.String(),
     variants: t.Integer(),
-    minPerUnit: stockAmount,
-    maxPerUnit: stockAmount,
+    minPerUnit: quantityPerUnit,
+    maxPerUnit: quantityPerUnit,
   },
   { additionalProperties: false },
 );

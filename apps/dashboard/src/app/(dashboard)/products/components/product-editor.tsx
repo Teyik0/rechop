@@ -42,6 +42,7 @@ import {
 } from "@spice-world/ui/components/tooltip";
 import { standardSchema } from "@spice-world/ui/lib/schema";
 import { useNavigate } from "@teyik0/furin/link";
+import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { CheckIcon, CircleAlertIcon, InfoIcon, PlusIcon } from "lucide-react";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
@@ -70,6 +71,7 @@ import {
   newRow,
   postBodyOf,
   replacedStocks,
+  sentStock,
   settle,
   stockDraft,
   stockDraftOf,
@@ -107,6 +109,19 @@ const editorBody = t.Object({
   categoryId: t.String({ format: "uuid", error: "Pick a category." }),
   stock: stockDraft,
 });
+const editorSchema = standardSchema(editorBody);
+const sentSchema: typeof editorSchema = {
+  "~standard": {
+    ...editorSchema["~standard"],
+    validate: (value) => {
+      const body = value as UnwrapSchema<typeof editorBody>;
+      return editorSchema["~standard"].validate({
+        ...body,
+        stock: sentStock(body.stock),
+      });
+    },
+  },
+};
 
 const categoryHint = (
   product: ProductModel.productResult | undefined,
@@ -400,7 +415,7 @@ export function ProductEditor({
     defaultValues: saved ? fieldsOf(saved) : blank,
     validationLogic: validateOnSubmitThenChange,
     validators: {
-      onDynamic: standardSchema(editorBody),
+      onDynamic: sentSchema,
     },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value, formApi }) => {

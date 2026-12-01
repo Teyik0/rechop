@@ -6,7 +6,7 @@ Scripts for populating the database with test data.
 
 ### `seed.data.ts`
 
-Resets the catalog and orders (identities included), then seeds a fine-food spice shop, all in one transaction: a failure leaves the database as it was and exits with a non-zero code.
+Resets the catalog and orders (identities included), then seeds a fine-food spice shop, all in one transaction: a failure before the commit leaves the database as it was and exits with a non-zero code.
 
 **What it creates:**
 
@@ -21,7 +21,7 @@ Resets the catalog and orders (identities included), then seeds a fine-food spic
   - bundles (~2%): each variant draws from the stocks of two other products
   - untracked (~3%): variants without stock
 - 1 customer per product (100,000) and a dev admin (`admin@seed.spiceworld.test` / `spice-world-admin`, two-factor setup on first sign-in), all under `@seed.spiceworld.test` and recreated on each run; other users are kept
-- 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by one of the buyers (one customer in three, so two thirds of the accounts never order) and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. Paid orders reserve their stock on top of `onHand`. No PENDING order: its fake Stripe session could never be cancelled or reconciled
+- 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by one of the buyers (one customer in three, so two thirds of the accounts never order) and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. `onHand` is the stock left today, after the past sales; paid orders reserve their stock on top of it. No PENDING order: its fake Stripe session could never be cancelled or reconciled
 
 **Usage:**
 
@@ -32,9 +32,9 @@ bun run load/seed.data.ts 2000   # any count up to 103,680 (distinct names), che
 
 Before the commit it checks the derived data with the drifts the tests use (`listingDrift`, `usageDrift`, `reservedDrift` from `tests/utils/drift.ts`): any drift throws and rolls the whole seed back.
 
-After the commit it runs `VACUUM (ANALYZE)`: without it, the first reads after a bulk load rewrite every page and the dashboard hits the 8s statement timeout.
+After the commit it runs `VACUUM (ANALYZE)`: without it, the first reads after a bulk load rewrite every page and the dashboard hits the 8s statement timeout. A failure there keeps the seeded data: rerun `VACUUM (ANALYZE)` alone, no new reset needed.
 
-Reproducible: random choices use a fixed seed and ids are deterministic (sequential UUIDs, `md5` for rows created in SQL), so two runs with the same count produce the same data.
+Reproducible: random choices use a fixed seed and ids are deterministic (sequential UUIDs, `md5` for rows created in SQL), so two runs with the same count produce the same products, variants, stocks and order structure. Timestamps follow the run time and password hashes are salted, so they differ between runs.
 
 ### `load.test.ts`
 

@@ -271,12 +271,13 @@ export interface StockMove {
   before: number;
   id: string;
   lowStockAt: number;
+  lowStockBefore?: number;
   productId: string | null;
 }
 
 export const crossedConsumers = async (
   tx: Pick<Tx, "selectDistinct">,
-  moves: StockMove[],
+  moves: Pick<StockMove, "id" | "before" | "after">[],
 ) => {
   const { inventoryId, quantityPerUnit, productId } = variantInventoryTable;
   const crossing = moves
@@ -305,10 +306,11 @@ export async function refreshMoved(
   const crossed = await crossedConsumers(tx, moves);
   const owners = moves.flatMap(({ productId }) => productId ?? []);
   const shown = await refreshListing(tx, [...new Set([...owners, ...crossed])]);
-  const lowered = moves.flatMap(({ productId, before, after, lowStockAt }) =>
-    productId && before <= lowStockAt !== after <= lowStockAt
-      ? [productId]
-      : [],
+  const lowered = moves.flatMap(
+    ({ productId, before, after, lowStockAt, lowStockBefore = lowStockAt }) =>
+      productId && before <= lowStockBefore !== after <= lowStockAt
+        ? [productId]
+        : [],
   );
   return {
     stale: [
@@ -649,6 +651,7 @@ export async function updateStock(
     .returning({
       after: available.mapWith(Number),
       lowStockAt: inventoryTable.lowStockAt,
+      lowStockBefore: rowColumn("old", inventoryTable.lowStockAt),
       productId: inventoryTable.productId,
     });
   const after = moved?.after ?? 0;
@@ -657,6 +660,7 @@ export async function updateStock(
     before: after - adjust,
     after,
     lowStockAt: moved?.lowStockAt ?? 0,
+    lowStockBefore: moved?.lowStockBefore ?? 0,
     productId: moved?.productId ?? null,
   };
 }
@@ -745,14 +749,35 @@ async function relinkedStock(
   return relinked !== undefined;
 }
 
+async function variantAdded(
+  tx: Tx,
+  productIds: string[],
+  locked: { id: string }[],
+) {
+  const [added] = await tx
+    .select({ id: productVariantTable.id })
+    .from(productVariantTable)
+    .where(
+      and(
+        inArray(productVariantTable.productId, productIds),
+        notInArray(
+          productVariantTable.id,
+          locked.map((variant) => variant.id),
+        ),
+      ),
+    )
+    .limit(1);
+  return added !== undefined;
+}
+
 async function lockBulk(
   tx: Tx,
   { ids, status: requestedStatus, categoryId }: ProductModel.bulkPatchBody,
 ) {
   const stocks = requestedStatus ? await lockProductStock(tx, ids) : [];
-  if (categoryId) {
-    await lockVariants(tx, inArray(productVariantTable.productId, ids));
-  }
+  const variants = categoryId
+    ? await lockVariants(tx, inArray(productVariantTable.productId, ids))
+    : [];
   const locked = await tx
     .select({ id: productTable.id })
     .from(productTable)
@@ -762,7 +787,8 @@ async function lockBulk(
   if (locked.length !== ids.length) {
     return new ProductNotFound();
   }
-  return requestedStatus && (await relinkedStock(tx, ids, stocks))
+  return (requestedStatus && (await relinkedStock(tx, ids, stocks))) ||
+    (categoryId && (await variantAdded(tx, ids, variants)))
     ? RELINKED
     : stocks;
 }
@@ -818,12 +844,38 @@ export async function stockReserved(
 }
 
 async function lockVariants(tx: Tx, where: SQL | undefined) {
-  await tx
+  return await tx
     .select({ id: productVariantTable.id })
     .from(productVariantTable)
     .where(where)
     .orderBy(asc(productVariantTable.id))
     .for("update");
+}
+
+async function adjustedConsumers(
+  tx: Tx,
+  updates: NonNullable<ProductModel.inventoryOperations["update"]>,
+) {
+  const adjusted = updates.filter(({ adjust }) => adjust);
+  const current = adjusted.length
+    ? await tx
+        .select({ id: inventoryTable.id, before: available.mapWith(Number) })
+        .from(inventoryTable)
+        .where(
+          inArray(
+            inventoryTable.id,
+            adjusted.map((stock) => stock.id),
+          ),
+        )
+    : [];
+  return await crossedConsumers(
+    tx,
+    current.map(({ id, before }) => ({
+      id,
+      before,
+      after: before + (adjusted.find((stock) => stock.id === id)?.adjust ?? 0),
+    })),
+  );
 }
 
 async function lockProducts(tx: Pick<Tx, "select">, productIds: string[]) {
@@ -1032,111 +1084,111 @@ async function setCollections(
 export const productService = {
   async get(query: ProductModel.getQuery) {
     const { skip, take, collection, sortBy, sortDir, stock } = query;
-    const page = db
-      .select({ id: productTable.id })
-      .from(productTable)
-      .where(listingFilters(query))
-      .$dynamic();
-    if (
-      stock ||
-      sortBy === "priceMin" ||
-      sortBy === "priceMax" ||
-      sortBy === "stock" ||
-      sortBy === "level"
-    ) {
-      page.innerJoin(productListingTable, listedProduct);
-    }
-    if (collection) {
-      page
-        .innerJoin(
-          collectionProductTable,
-          eq(collectionProductTable.productId, productTable.id),
-        )
-        .innerJoin(
-          collectionTable,
-          and(
-            eq(collectionTable.id, collectionProductTable.collectionId),
-            eq(collectionTable.handle, collection),
-          ),
+    return await db.transaction(
+      async (tx) => {
+        const page = tx
+          .select({ id: productTable.id })
+          .from(productTable)
+          .where(listingFilters(query))
+          .$dynamic();
+        if (
+          stock ||
+          sortBy === "priceMin" ||
+          sortBy === "priceMax" ||
+          sortBy === "stock" ||
+          sortBy === "level"
+        ) {
+          page.innerJoin(productListingTable, listedProduct);
+        }
+        if (collection) {
+          page
+            .innerJoin(
+              collectionProductTable,
+              eq(collectionProductTable.productId, productTable.id),
+            )
+            .innerJoin(
+              collectionTable,
+              and(
+                eq(collectionTable.id, collectionProductTable.collectionId),
+                eq(collectionTable.handle, collection),
+              ),
+            );
+        }
+        const {
+          stockState,
+          stockDimension,
+          totalStock,
+          priceMin,
+          priceMax,
+          stockRatio: ratio,
+        } = productListingTable;
+        const sortKeys = {
+          name: [productTable.name],
+          createdAt: [productTable.createdAt, productTable.id],
+          updatedAt: [productTable.updatedAt, productTable.id],
+          priceMin: [priceMin, productTable.id],
+          priceMax: [priceMax, productTable.id],
+          stock: [stockState, stockDimension, totalStock, productTable.id],
+          level: [ratio, productTable.id],
+          position: [collectionProductTable.position],
+        };
+        const sort = sortBy ?? (collection ? "position" : "name");
+        const direction = sortDir === "desc" ? desc : asc;
+        const order = sortKeys[sort].map((key, index) =>
+          sort === "level" && index === 0
+            ? sql`${direction(key)} nulls last`
+            : direction(key),
         );
-    }
-    const {
-      stockState,
-      stockDimension,
-      totalStock,
-      priceMin,
-      priceMax,
-      stockRatio: ratio,
-    } = productListingTable;
-    const sortKeys = {
-      name: [productTable.name],
-      createdAt: [productTable.createdAt, productTable.id],
-      updatedAt: [productTable.updatedAt, productTable.id],
-      priceMin: [priceMin, productTable.id],
-      priceMax: [priceMax, productTable.id],
-      stock: [stockState, stockDimension, totalStock, productTable.id],
-      level: [ratio, productTable.id],
-      position: [collectionProductTable.position],
-    };
-    const sort = sortBy ?? (collection ? "position" : "name");
-    const direction = sortDir === "desc" ? desc : asc;
-    const order = sortKeys[sort].map((key, index) =>
-      sort === "level" && index === 0
-        ? sql`${direction(key)} nulls last`
-        : direction(key),
-    );
-    const ids = (
-      await page
-        .orderBy(...order)
-        .limit(take ?? 25)
-        .offset(skip ?? 0)
-    ).map(({ id }) => id);
+        const ids = (
+          await page
+            .orderBy(...order)
+            .limit(take ?? 25)
+            .offset(skip ?? 0)
+        ).map(({ id }) => id);
 
-    const cover = db
-      .select({
-        urlThumb: imageTable.urlThumb,
-        urlMedium: imageTable.urlMedium,
-      })
-      .from(imageTable)
-      .where(
-        and(
-          eq(imageTable.productId, productTable.id),
-          eq(imageTable.position, 0),
-        ),
-      )
-      .limit(1)
-      .as("cover");
-    const {
-      productId: _,
-      stockRatio: __,
-      ...listed
-    } = getColumns(productListingTable);
-    const rows = await db
-      .select({
-        ...getColumns(productTable),
-        ...listed,
-        lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${db
+        const cover = db
           .select({
-            value: sql`json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})`,
+            urlThumb: imageTable.urlThumb,
+            urlMedium: imageTable.urlMedium,
           })
-          .from(inventoryTable)
-          .where(eq(inventoryTable.productId, productTable.id))
-          .orderBy(stockRatio, inventoryTable.id)
-          .limit(1)}`,
-        img: cover.urlThumb,
-        imgMedium: cover.urlMedium,
-      })
-      .from(productTable)
-      .innerJoin(productListingTable, listedProduct)
-      .leftJoinLateral(cover, sql`true`)
-      .where(
-        and(
-          inArray(productTable.id, ids),
-          query.status && eq(productTable.status, query.status),
-        ),
-      );
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    return ids.flatMap((id) => byId.get(id) ?? []);
+          .from(imageTable)
+          .where(
+            and(
+              eq(imageTable.productId, productTable.id),
+              eq(imageTable.position, 0),
+            ),
+          )
+          .limit(1)
+          .as("cover");
+        const {
+          productId: _,
+          stockRatio: __,
+          ...listed
+        } = getColumns(productListingTable);
+        const rows = await tx
+          .select({
+            ...getColumns(productTable),
+            ...listed,
+            lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${db
+              .select({
+                value: sql`json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})`,
+              })
+              .from(inventoryTable)
+              .where(eq(inventoryTable.productId, productTable.id))
+              .orderBy(stockRatio, inventoryTable.id)
+              .limit(1)}`,
+            img: cover.urlThumb,
+            imgMedium: cover.urlMedium,
+          })
+          .from(productTable)
+          .innerJoin(productListingTable, listedProduct)
+          .leftJoinLateral(cover, sql`true`)
+          .where(inArray(productTable.id, ids));
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        return ids.flatMap((id) => byId.get(id) ?? []);
+      },
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
   },
 
   /** Newest first; only the author's display name leaves the server. */
@@ -1456,18 +1508,9 @@ export const productService = {
         if (conflict) {
           return conflict;
         }
-        const drawing = await tx
-          .selectDistinct({ productId: variantInventoryTable.productId })
-          .from(variantInventoryTable)
-          .where(
-            inArray(
-              variantInventoryTable.inventoryId,
-              (stockOps?.update ?? []).map((stock) => stock.id),
-            ),
-          );
         await lockProducts(tx, [
           id,
-          ...drawing.map((consumer) => consumer.productId),
+          ...(await adjustedConsumers(tx, stockOps?.update ?? [])),
         ]);
         const [updated] = await tx
           .update(productTable)

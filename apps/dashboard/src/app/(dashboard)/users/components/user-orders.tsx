@@ -9,8 +9,10 @@ import {
   TableRow,
 } from "@spice-world/ui/components/table";
 import { useInfiniteQuery } from "@teyik0/furin/client";
+import { Link } from "@teyik0/furin/link";
 
 import { LoadMore } from "../../../../components/load-more";
+import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
 import { formatCount, formatDate, formatPrice } from "../../../../lib/format";
 
@@ -88,9 +90,18 @@ export function UserOrders({
                 const [shippingTone, shippingLabel] =
                   SHIPPING[order.shippingStatus];
                 return (
-                  <TableRow key={order.id}>
-                    <TableCell className="pl-4 font-mono text-xs font-medium">
-                      #{order.id.slice(-8)}
+                  <TableRow
+                    className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative"
+                    key={order.id}
+                  >
+                    <TableCell className="pl-4">
+                      <Link
+                        className={`font-mono text-xs font-semibold tabular-nums ${ROW_LINK}`}
+                        params={{ id: order.id }}
+                        to="/orders/:id"
+                      >
+                        #{order.number}
+                      </Link>
                     </TableCell>
                     <TableCell className="text-muted-foreground tabular-nums">
                       <time

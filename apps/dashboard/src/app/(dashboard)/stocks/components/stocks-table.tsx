@@ -250,7 +250,15 @@ function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
           )}
         </form.AppField>
         {stock ? null : (
-          <form.AppField name="dimension">
+          <form.AppField
+            listeners={{
+              onChange: () => {
+                form.setFieldValue("quantity", Number.NaN);
+                form.setFieldValue("lowStockAt", 0);
+              },
+            }}
+            name="dimension"
+          >
             {() => (
               <SelectField
                 description="What the stock counts. It cannot change afterwards."
@@ -567,7 +575,9 @@ function UsedBy({ query, stock }: { query: StocksQuery; stock: Stock }) {
     return (
       <div className="grid">
         <span className="text-warning">Unused</span>
-        <span className="text-muted-foreground text-xs">Shared</span>
+        <span className="text-muted-foreground truncate text-xs first-letter:uppercase">
+          {stock.productName ?? "Shared"}
+        </span>
       </div>
     );
   }
@@ -867,15 +877,13 @@ export function StocksTable({
                             <span className="text-muted-foreground text-xs">
                               {label(stock.dimension)}
                             </span>
-                            {stock.productName ? (
-                              <span className="text-muted-foreground block truncate text-xs first-letter:uppercase md:hidden">
-                                {stock.productName}
-                              </span>
-                            ) : null}
                           </div>
                         </div>
                         <div className="mt-2 sm:hidden">
                           <StockLevel stock={stock} />
+                        </div>
+                        <div className="mt-2 md:hidden">
+                          <UsedBy query={current} stock={stock} />
                         </div>
                       </TableCell>
                       <TableCell className="hidden max-w-56 md:table-cell">

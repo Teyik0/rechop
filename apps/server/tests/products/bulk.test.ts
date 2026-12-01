@@ -30,8 +30,13 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
       status: "ARCHIVED",
     });
     expect(updated.status).toBe(200);
-    expect(updated.response.headers.get("x-furin-queries")).toContain(
-      "/products/facets",
+    expect(
+      JSON.parse(updated.response.headers.get("x-furin-queries") ?? "[]"),
+    ).toEqual(
+      expect.arrayContaining([
+        { id: "/products", scope: {} },
+        { id: "/products/facets", scope: {} },
+      ]),
     );
 
     const missing = await api.products.bulk.patch({

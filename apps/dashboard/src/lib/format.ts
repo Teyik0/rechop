@@ -101,7 +101,8 @@ export const formatTotalStock = (
   if (total !== null && dimension) {
     return formatStock(total, dimension);
   }
-  return stocks
-    ? `${count.format(stocks)} stocks · mixed units`
-    : "Not tracked";
+  if (!stocks) {
+    return "Not tracked";
+  }
+  return `${count.format(stocks)} ${stocks === 1 ? "stock" : "stocks"}`;
 };

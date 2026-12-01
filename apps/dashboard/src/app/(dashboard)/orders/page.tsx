@@ -119,6 +119,7 @@ export const route = defineRoute("/(dashboard)/orders/")
       api.orders.facets.get.live({
         query: {
           q: query.q,
+          userId: query.userId,
           status: query.status,
           shipping: query.shipping,
           period: query.period,

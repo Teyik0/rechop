@@ -477,7 +477,7 @@ function Items({ order }: { order: Order }) {
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate font-medium">{item.productName}</span>
-                {item.productId || item.variantId ? null : (
+                {item.productId && item.variantId ? null : (
                   <span className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
                     {item.productId ? "Variant deleted" : "Product deleted"}
                   </span>

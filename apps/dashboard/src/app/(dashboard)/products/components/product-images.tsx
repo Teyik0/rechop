@@ -29,7 +29,7 @@ import {
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { compact } from "./stock";
+import { compact } from "./operations";
 
 export interface ImageDraft {
   altText: string;

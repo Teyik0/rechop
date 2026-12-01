@@ -82,6 +82,7 @@ export const inventoryRouter = new Elysia({
         invalidate("/products/facets");
         invalidate("/inventories");
         invalidate("/inventories/facets");
+        invalidate("/inventories/:id");
       }
       return outcome;
     },

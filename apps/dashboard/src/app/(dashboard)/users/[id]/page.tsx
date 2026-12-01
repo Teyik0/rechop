@@ -13,12 +13,12 @@ import {
   UserRole,
   UserSessions,
 } from "../components/user-detail";
-import { ORDERS_PAGE_SIZE, UserOrders } from "../components/user-orders";
+import { UserOrders } from "../components/user-orders";
 
 export const route = defineRoute("/(dashboard)/users/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
   .loader(async ({ headers: { cookie }, params, request }) => {
-    const [profile, sessions, orders, orderFacets] = await Promise.all([
+    const [profile, sessions, orderFacets] = await Promise.all([
       api.users(params).get({ headers: { cookie } }),
       authClient.admin.listUserSessions({
         userId: params.id,
@@ -28,10 +28,6 @@ export const route = defineRoute("/(dashboard)/users/$id/")
             origin: new URL(request.url).origin,
           },
         },
-      }),
-      api.orders.get.live({
-        query: { userId: params.id, take: ORDERS_PAGE_SIZE },
-        headers: { cookie },
       }),
       api.orders.facets.get.live({
         query: { userId: params.id },
@@ -46,9 +42,6 @@ export const route = defineRoute("/(dashboard)/users/$id/")
     }
     if (sessions.error) {
       throw new Error(sessions.error.message);
-    }
-    if (orders.error) {
-      throw orders.error;
     }
     if (orderFacets.error) {
       throw orderFacets.error;

@@ -147,7 +147,8 @@ function Loaded({ id }: { id: string }) {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : null}
+            {rows.length || products.error ? null : (
               <Skeleton aria-busy="true" className="h-48" />
             )}
             <LoadMore

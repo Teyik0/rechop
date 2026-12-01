@@ -17,6 +17,7 @@ import type { ComponentProps } from "react";
 import { useState } from "react";
 
 import { unitsOf } from "../../../../lib/format";
+import { compact } from "./operations";
 
 type Product = ProductModel.productResult;
 type Attribute = Product["category"]["attributes"][number];
@@ -142,6 +143,26 @@ export const stockDraftOf = (product?: Product): StockDraft => {
   const valueIds = new Map(
     [...(values ?? [])].map(([valueId, inventoryId]) => [inventoryId, valueId]),
   );
+  const variants = product.variants.map(
+    ({ id, price, stock, attributeValues }) => ({
+      id,
+      deleted: false,
+      attributeValueIds: attributeValues.map((value) => value.id),
+      price,
+      links: (stock ?? []).map(({ inventoryId, quantityPerUnit }) => ({
+        stock: inventoryId,
+        quantityPerUnit,
+      })),
+    }),
+  );
+  const { attributes } = product.category;
+  const generated = new Set([
+    titled(product.name),
+    ...attributes.flatMap(({ values: options }) =>
+      options.map(({ value }) => titled(product.name, value)),
+    ),
+    ...variants.map((row) => titled(product.name, rowLabel(row, attributes))),
+  ]);
   return {
     ...shape,
     dimension:
@@ -152,18 +173,10 @@ export const stockDraftOf = (product?: Product): StockDraft => {
       id,
       key: id,
       owned: productId === product.id,
+      named: !(productId === product.id && generated.has(stock.name)),
       valueId: valueIds.get(id),
     })),
-    variants: product.variants.map(({ id, price, stock, attributeValues }) => ({
-      id,
-      deleted: false,
-      attributeValueIds: attributeValues.map((value) => value.id),
-      price,
-      links: (stock ?? []).map(({ inventoryId, quantityPerUnit }) => ({
-        stock: inventoryId,
-        quantityPerUnit,
-      })),
-    })),
+    variants,
   };
 };
 
@@ -199,7 +212,7 @@ const titled = (...parts: string[]) =>
     .slice(0, 100) || "Stock";
 
 const named = (stock: Stock, name: string): Stock =>
-  stock.id || stock.named ? stock : { ...stock, name };
+  stock.named ? stock : { ...stock, name };
 
 function stockFor(
   draft: StockDraft,
@@ -310,6 +323,13 @@ export const settle = (
   };
 };
 
+const heldStocks = (draft: StockDraft) => {
+  const deleted = usedBy(draft.variants.filter((row) => row.deleted));
+  return draft.stocks.filter(
+    ({ key, released }) => released || deleted.has(key),
+  );
+};
+
 const restored = (
   product: Product | undefined,
   draft: StockDraft,
@@ -348,7 +368,7 @@ export const switchLayout = (
       (saved) => saved.layout === layout && saved.attributeId === attributeId,
     ) ?? {
       ...draft,
-      stocks: draft.stocks.filter(({ released }) => released),
+      stocks: heldStocks(draft),
       variants: draft.variants.map((row) =>
         row.deleted
           ? row
@@ -391,7 +411,7 @@ export const switchDimension = (
     back ?? {
       ...draft,
       dimension,
-      stocks: draft.stocks.filter(({ released }) => released),
+      stocks: heldStocks(draft),
       variants: draft.variants.map((row) =>
         row.deleted ? row : { ...row, links: [] },
       ),
@@ -461,16 +481,28 @@ const distinctNames = (stocks: Stock[], taken: string[]) => {
   return stocks.map((stock) => {
     let { name } = stock;
     for (let n = 2; names.has(name); n += 1) {
-      name = `${stock.name} ${n}`;
+      name = `${stock.name.slice(0, 99 - String(n).length)} ${n}`;
     }
     names.add(name);
     return { ...stock, name };
   });
 };
 
-function stockPayload(draft: StockDraft) {
+const usedStocks = (draft: StockDraft) => {
   const used = usedBy(activeOf(draft));
-  const stocks = draft.stocks.filter(({ key }) => used.has(key));
+  return draft.stocks.filter(({ key }) => used.has(key));
+};
+
+export const sentStock = (draft: StockDraft): StockDraft => ({
+  ...draft,
+  stocks: usedStocks(draft),
+  variants: draft.variants.map((row) =>
+    row.deleted ? { ...row, links: [] } : row,
+  ),
+});
+
+function stockPayload(draft: StockDraft) {
+  const stocks = usedStocks(draft);
   const ids = new Map(
     stocks.flatMap(({ id, key }) => (id ? [[key, id] as const] : [])),
   );
@@ -497,13 +529,6 @@ function stockPayload(draft: StockDraft) {
         : null,
   };
 }
-
-export const compact = <T extends Record<string, unknown[]>>(operations: T) => {
-  const entries = Object.entries(operations).filter(([, list]) => list.length);
-  return entries.length
-    ? (Object.fromEntries(entries) as Partial<T>)
-    : undefined;
-};
 
 export function stockOperations(product: Product, draft: StockDraft) {
   const saved = stockDraftOf(product);

@@ -26,5 +26,5 @@ export const toastProblem = ({
   title,
 }: {
   detail?: string;
-  title: string;
-}) => toast.error(detail ?? title);
+  title?: string;
+}) => toast.error(detail ?? title ?? "Something went wrong. Try again.");

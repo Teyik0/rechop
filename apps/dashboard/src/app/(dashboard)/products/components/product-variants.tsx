@@ -1,5 +1,6 @@
 import * as InventoryModel from "@spice-world/server/modules/inventories/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
+import { SKIP_MAX } from "@spice-world/server/modules/shared";
 import { Button } from "@spice-world/ui/components/button";
 import {
   Combobox,
@@ -963,6 +964,7 @@ const PICK_PAGE = 50;
 
 interface StockPage {
   more: boolean;
+  query: string;
   skip: number;
   stocks: InventoryModel.stockResult[];
 }
@@ -977,6 +979,7 @@ function ExistingStocks({
   taken: Set<string>;
 }) {
   const [list, setList] = useState<StockPage>({
+    query: "",
     stocks: [],
     skip: 0,
     more: false,
@@ -999,15 +1002,16 @@ function ExistingStocks({
       return;
     }
     const page = {
+      query,
       stocks: data.filter(free),
       skip: skip + data.length,
-      more: data.length === PICK_PAGE,
+      more: data.length === PICK_PAGE && skip + data.length <= SKIP_MAX,
     };
     if (!page.more || page.stocks.length >= PICK_PAGE / 2) {
       return page;
     }
     const rest = await fetchPage(query, page.skip);
-    return rest && { ...rest, stocks: [...page.stocks, ...rest.stocks] };
+    return rest ? { ...rest, stocks: [...page.stocks, ...rest.stocks] } : page;
   };
   const load = async (query: string, from?: StockPage) => {
     if (!from) {
@@ -1048,7 +1052,7 @@ function ExistingStocks({
     <Combobox
       filter={null}
       inputValue={name}
-      items={list.stocks.filter(free)}
+      items={list.query === name ? list.stocks.filter(free) : []}
       itemToStringLabel={(stock: InventoryModel.stockResult) => stock.name}
       onInputValueChange={(next) => {
         setName(next);
@@ -1080,6 +1084,7 @@ function ExistingStocks({
             const { clientHeight, scrollHeight, scrollTop } = e.currentTarget;
             if (
               list.more &&
+              list.query === name &&
               !loading.current &&
               scrollHeight - scrollTop - clientHeight < 80
             ) {
@@ -1303,12 +1308,13 @@ function StockRow({
   const path = `stock.stocks[${index}]`;
   const name = stock.name || `Stock ${index + 1}`;
   const editable = custom && stock.owned;
+  const flagged: Invalid = unused ? () => false : invalid;
   return (
     <div className="grid gap-1">
       <div className={STOCK_COLS}>
         <StockName
           editable={stock.owned}
-          invalid={invalid(stock.name.trim().length, PER_UNIT)}
+          invalid={flagged(stock.name.trim().length, PER_UNIT)}
           name={name}
           onChange={(text) => onChange({ name: text, named: true })}
           path={path}
@@ -1326,7 +1332,7 @@ function StockRow({
           </span>
         )}
         <StockAmounts
-          invalid={invalid}
+          invalid={flagged}
           name={name}
           onChange={onChange}
           path={path}

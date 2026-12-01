@@ -6,7 +6,8 @@ import type * as InventoryModel from "@spice-world/server/modules/inventories/mo
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { adminView } from "@spice-world/server/modules/products/model";
-import { eq } from "drizzle-orm";
+import { refreshListing } from "@spice-world/server/modules/products/service";
+import { eq, inArray } from "drizzle-orm";
 
 import {
   inventoryTable,
@@ -20,6 +21,7 @@ import {
   createSessionCookie,
   createTestCategory,
   createTestOrder,
+  createTestStock,
   createTestUser,
   createTestVariant,
   expectDefined,
@@ -154,9 +156,10 @@ describe.concurrent("Inventory routes", () => {
   test("lists the stocks of products with the name of their owner", async () => {
     const variant = await createTestVariant(testDb);
     const { data } = await api.inventories({ id: variant.inventoryId }).get();
+    const owner = await read(variant.productId);
     expect(data).toMatchObject({
       productId: variant.productId,
-      productName: expect.any(String),
+      productName: owner.name,
       usedBy: { products: 1, variants: 1 },
     });
   });
@@ -250,6 +253,37 @@ describe.concurrent("Inventory routes", () => {
     const drift = await listingDrift(testDb);
     expect(drift).not.toContain(first.id);
     expect(drift).not.toContain(second.id);
+  });
+
+  test("rejects an id that is not a lowercase uuid", async () => {
+    const stock = await sachets();
+    const { status } = await api
+      .inventories({ id: stock.id.toUpperCase() })
+      .get();
+    expect(status).toBe(422);
+  });
+
+  test("reports the product page when a new threshold alerts one of its stocks but leaves its listing low", async () => {
+    const [alerted, quiet] = await Promise.all([
+      createTestStock(testDb, { onHand: 5, lowStockAt: 5 }),
+      createTestStock(testDb, { onHand: 5 }),
+    ]);
+    const variant = await createLinkedVariant(testDb, [
+      { inventoryId: alerted.id, quantityPerUnit: 1 },
+      { inventoryId: quiet.id, quantityPerUnit: 1 },
+    ]);
+    await testDb.db.transaction(async (tx) => {
+      await tx
+        .update(inventoryTable)
+        .set({ productId: variant.productId })
+        .where(inArray(inventoryTable.id, [alerted.id, quiet.id]));
+      await refreshListing(tx, [variant.productId]);
+    });
+    expect(await read(variant.productId)).toMatchObject({ stockState: "low" });
+    const { stale } = await recordPurges(() =>
+      api.inventories({ id: quiet.id }).patch({ lowStockAt: 5 }),
+    );
+    expect(stale).toEqual([`product:${variant.productId}`]);
   });
 
   test("lists the products drawing from a stock by name, with their variants and amounts per sale", async () => {
@@ -463,7 +497,7 @@ describe.concurrent("Inventory routes", () => {
     expectDefined(moved);
     const [variant] = moved.variants;
     expectDefined(variant);
-    await Promise.all([
+    const [bulk, relinked, ...archived] = await Promise.all([
       productsApi.products.bulk.patch({
         ids: products.map((product) => product.id),
         status: "DRAFT",
@@ -489,6 +523,13 @@ describe.concurrent("Inventory routes", () => {
             { headers: { "x-version": product.version } },
           ),
       ),
+    ]);
+    expect(bulk.status).toBe(200);
+    for (const { status } of [relinked, ...archived]) {
+      expect([200, 409]).toContain(status);
+    }
+    expect((await read(moved.id)).variants[0]?.stock).toMatchObject([
+      { inventoryId: relinked.status === 200 ? other.id : stock.id },
     ]);
     expect((await api.inventories({ id: stock.id }).get()).data?.selling).toBe(
       false,

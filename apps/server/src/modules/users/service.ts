@@ -105,24 +105,26 @@ export const userService = {
     ...filters
   }: UserModel.getQuery) {
     const direction = sortDir === "asc" ? asc : desc;
-    const ids = (
-      await db
-        .select({ id: userTable.id })
-        .from(userTable)
-        .where(and(...Object.values(listConditions(filters))))
-        .orderBy(
-          sql`${direction(listColumns[sortBy])} nulls last`,
-          direction(userTable.id),
-        )
-        .offset(skip ?? 0)
-        .limit(take ?? 25)
-    ).map(({ id }) => id);
-    const rows = await db
+    const order = [
+      sql`${direction(listColumns[sortBy])} nulls last`,
+      direction(userTable.id),
+    ];
+    return await db
       .select(listColumns)
       .from(userTable)
-      .where(inArray(userTable.id, ids));
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    return ids.flatMap((id) => byId.get(id) ?? []);
+      .where(
+        inArray(
+          userTable.id,
+          db
+            .select({ id: userTable.id })
+            .from(userTable)
+            .where(and(...Object.values(listConditions(filters))))
+            .orderBy(...order)
+            .offset(skip ?? 0)
+            .limit(take ?? 25),
+        ),
+      )
+      .orderBy(...order);
   },
 
   async facets({ search, ...filters }: UserModel.facetsQuery) {
