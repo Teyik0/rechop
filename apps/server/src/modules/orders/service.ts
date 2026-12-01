@@ -99,6 +99,12 @@ export const orderService = {
       },
       items: {
         extras: {
+          productSlug: (item: typeof orderItemTable) =>
+            sql<string | null>`${db
+              .select({ slug: productTable.slug })
+              .from(productTable)
+              .where(eq(productTable.id, item.productId))
+              .limit(1)}`,
           productImage: (item: typeof orderItemTable) =>
             sql<string | null>`${db
               .select({ urlThumb: imageTable.urlThumb })

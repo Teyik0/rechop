@@ -8,8 +8,9 @@ import type {
   ShippingStatus,
 } from "@spice-world/server/modules/orders/model";
 import { orderService } from "@spice-world/server/modules/orders/service";
+import { eq } from "drizzle-orm";
 
-import { imageTable } from "../../drizzle/schema";
+import { imageTable, productTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createSessionCookie,
@@ -297,6 +298,25 @@ describe.concurrent("orders routes", () => {
     await testDb.db.insert(imageTable).values([second, first]);
     const after = await admin.orders({ id: order.id }).get();
     expect(after.data?.items).toMatchObject([{ productImage: first.urlThumb }]);
+  });
+
+  test("links each item to the slug of its current product", async () => {
+    const order = await createTestOrder(testDb, await createTestUser(testDb));
+    const item = await testDb.db.query.orderItem.findFirst({
+      where: { orderId: order.id },
+    });
+    expectDefined(item?.productId);
+    const product = await testDb.db.query.product.findFirst({
+      where: { id: item.productId },
+    });
+    expectDefined(product);
+    const before = await admin.orders({ id: order.id }).get();
+    expect(before.data?.items).toMatchObject([{ productSlug: product.slug }]);
+    await testDb.db.delete(productTable).where(eq(productTable.id, product.id));
+    const after = await admin.orders({ id: order.id }).get();
+    expect(after.data?.items).toMatchObject([
+      { productId: null, productSlug: null },
+    ]);
   });
 
   test("numbers orders in creation order, without reusing a number", async () => {

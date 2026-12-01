@@ -21,6 +21,7 @@ import {
 import { Input } from "@spice-world/ui/components/input";
 import { Label } from "@spice-world/ui/components/label";
 import { Spinner } from "@spice-world/ui/components/spinner";
+import { Link } from "@teyik0/furin/link";
 import {
   CheckIcon,
   CopyIcon,
@@ -33,6 +34,7 @@ import type { ReactNode } from "react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { ROW_LINK } from "../../../../components/row-link";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
@@ -461,7 +463,10 @@ function Items({ order }: { order: Order }) {
       </CardHeader>
       <ul className="divide-y">
         {order.items.map((item) => (
-          <li className="flex items-center gap-3 px-4 py-3" key={item.id}>
+          <li
+            className="relative flex items-center gap-3 px-4 py-3"
+            key={item.id}
+          >
             {item.productImage ? (
               <img
                 alt=""
@@ -476,7 +481,19 @@ function Items({ order }: { order: Order }) {
             )}
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate font-medium">{item.productName}</span>
+                {item.productSlug ? (
+                  <Link
+                    className={`truncate font-medium ${ROW_LINK}`}
+                    params={{ slug: item.productSlug }}
+                    to="/products/:slug"
+                  >
+                    {item.productName}
+                  </Link>
+                ) : (
+                  <span className="truncate font-medium">
+                    {item.productName}
+                  </span>
+                )}
                 {item.productId && item.variantId ? null : (
                   <span className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
                     {item.productId ? "Variant deleted" : "Product deleted"}
