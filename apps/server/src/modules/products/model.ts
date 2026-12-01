@@ -349,10 +349,9 @@ export type patchBody = UnwrapSchema<typeof patchBody>;
 export const bulkPatchBody = t.Object(
   {
     ids: t.Array(uuid, { minItems: 1, uniqueItems: true }),
-    status: t.Optional(productStatus),
-    categoryId: t.Optional(uuid),
+    status: productStatus,
   },
-  { additionalProperties: false, minProperties: 2 },
+  { additionalProperties: false },
 );
 export type bulkPatchBody = UnwrapSchema<typeof bulkPatchBody>;
 

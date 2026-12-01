@@ -174,7 +174,6 @@ export function ProductsTable({
     >
       {selected.size ? (
         <BulkActions
-          categories={categories}
           ids={[...selected]}
           onDone={() => setSelected(new Set())}
         />
