@@ -1,0 +1,60 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "8809c98a-46ef-4247-9aa5-01622d336453",
+  "prevIds": [
+    "56231b9e-8ba2-4aa1-a5c4-d23bd906d494"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ProductVariant",
+        "ProductVariant_sku_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.ProductVariant_sku_trgm_idx",
+        "n|idx|public.ProductVariant_sku_trgm_idx",
+        "e|idx|public.ProductVariant_sku_trgm_idx",
+        "n|rel|public.ProductVariant_sku_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ProductVariant",
+        "n|sch|public",
+        "n|col|public.ProductVariant.sku"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductVariant",
+        "name": "ProductVariant_sku_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "sku",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

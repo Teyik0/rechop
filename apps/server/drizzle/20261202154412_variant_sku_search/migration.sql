@@ -1,0 +1,1 @@
+CREATE INDEX "ProductVariant_sku_trgm_idx" ON "ProductVariant" USING gin ("sku" gin_trgm_ops);

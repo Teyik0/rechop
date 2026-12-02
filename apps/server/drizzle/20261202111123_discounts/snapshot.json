@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "565a3999-e9a2-46e6-8670-65b2108a246c",
+  "id": "56231b9e-8ba2-4aa1-a5c4-d23bd906d494",
   "prevIds": [
     "7b012952-f7c6-4ab2-a0ab-de9ded7d3b01"
   ],
@@ -272,26 +272,6 @@
         "n|tbl|public.Order",
         "n|sch|public",
         "n|col|public.Order.discountCodeId"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "ProductVariant",
-        "ProductVariant_sku_trgm_idx"
-      ],
-      "writes": [
-        "s|idx|public.ProductVariant_sku_trgm_idx",
-        "n|idx|public.ProductVariant_sku_trgm_idx",
-        "e|idx|public.ProductVariant_sku_trgm_idx",
-        "n|rel|public.ProductVariant_sku_trgm_idx"
-      ],
-      "reads": [
-        "n|tbl|public.ProductVariant",
-        "n|sch|public",
-        "n|col|public.ProductVariant.sku"
       ]
     },
     {
@@ -1240,33 +1220,6 @@
         "where": null,
         "with": "",
         "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ProductVariant",
-        "name": "ProductVariant_sku_trgm_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "sku",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": {
-              "name": "gin_trgm_ops",
-              "default": false
-            }
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "gin",
         "concurrently": false,
         "entityType": "indexes"
       }
