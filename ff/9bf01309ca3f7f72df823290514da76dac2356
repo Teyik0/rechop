@@ -1,0 +1,48 @@
+apps/dashboard/src/components/chat.tsx
+  s_84bae5d818913f::t_d33295485a1a15 415
+  s_84bae5d818913f::t_9216468237c945 105
+  s_84bae5d818913f::t_57dce5eb7b848f 145
+  s_84bae5d818913f::t_b41ae04a132d0f 18,24-25,27,31,38,46-53,73-77,102-104,106-107,111-118,125-126,129-132,149-153,178
+  s_84bae5d818913f::t_0fba754071d296 408-414,416-426
+  s_84bae5d818913f::t_e847efc7c7a714 4,108-110,133-144,146-148
+  s_84bae5d818913f::t_2a45f55f7bc55e 281
+  s_84bae5d818913f::t_f189ae8cdc7f78 3
+  s_84bae5d818913f::t_28cf1a5ab2445c 119-124,127-128
+  s_84bae5d818913f::t_e98b1507302ec5 181,223,283-285,427-429
+apps/server/src/modules/mcp/index.ts
+  s_84bae5d818913f::t_53d369187eb7cb 160-163,166
+  s_84bae5d818913f::t_6bd292bb360d4d 12-18
+  s_84bae5d818913f::t_5a807ecc8db181 177-181,185-189
+  s_84bae5d818913f::t_571cb19f0ff2be 22
+  s_84bae5d818913f::t_245d3286d6b429 158-159,164-165,167-168,184
+apps/server/tests/mcp/chat.test.ts
+  s_84bae5d818913f::t_8d68431389c64b 1-43
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_84bae5d818913f::t_0f157601b2f410 485
+  s_84bae5d818913f::t_57dce5eb7b848f 53,479,539-544,556-561,623,666,687,800,809,820-825,844,851,860-863,903,907,914-917
+  s_84bae5d818913f::t_00193da22e5e9f 115,480-483
+  s_84bae5d818913f::t_55e01f5ee61609 484
+packages/ui/src/components/form.tsx
+  s_84bae5d818913f::t_85a4defdb8c7eb 31
+  s_84bae5d818913f::t_f189ae8cdc7f78 33
+  s_84bae5d818913f::t_e847efc7c7a714 32
+packages/ui/src/lib/schema.ts
+  s_84bae5d818913f::t_447730b9e58665 15,27
+  s_84bae5d818913f::t_30e1982246c3f0 1-4,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff9bf01309ca3f7f72df823290514da76dac2356",
+  "prompts": {},
+  "sessions": {
+    "s_84bae5d818913f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f95dea1-5769-4d09-acac-e8028debc509",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
