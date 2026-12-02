@@ -660,17 +660,16 @@ function discountLines(
     kind === "PERCENT"
       ? Math.floor((base * (value ?? 0)) / 100)
       : Math.min(kind === "AMOUNT" ? (value ?? 0) : 0, base);
-  let left = off;
+  const upTo = (subtotal: number) =>
+    base ? Math.floor((off * subtotal) / base) : 0;
+  let before = 0;
   return lines.map((line) => {
     if (!targeted.includes(line)) {
       return line;
     }
-    const share =
-      line === targeted.at(-1) || !base
-        ? left
-        : Math.floor((off * line.totalPrice) / base);
-    left -= share;
-    return { ...line, discountAmount: share };
+    const start = upTo(before);
+    before += line.totalPrice;
+    return { ...line, discountAmount: upTo(before) - start };
   });
 }
 

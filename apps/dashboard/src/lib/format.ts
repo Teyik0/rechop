@@ -35,10 +35,11 @@ const shopInput = new Intl.DateTimeFormat("sv-SE", {
 });
 export const toShopInput = (date: Date | string) =>
   shopInput.format(new Date(date)).replace(" ", "T");
+const offsetAt = (utc: number) =>
+  new Date(`${toShopInput(new Date(utc))}Z`).getTime() - utc;
 export const fromShopInput = (local: string) => {
-  const guess = new Date(`${local}Z`);
-  const shown = new Date(`${toShopInput(guess)}Z`);
-  return new Date(2 * guess.getTime() - shown.getTime());
+  const wall = new Date(`${local}Z`).getTime();
+  return new Date(wall - offsetAt(wall - offsetAt(wall)));
 };
 
 const relative = new Intl.RelativeTimeFormat("en", {

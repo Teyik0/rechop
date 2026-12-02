@@ -57,7 +57,7 @@ export const codesBody = t.Union([
     {
       count: t.Integer({ minimum: 1, maximum: 500 }),
       prefix: t.String({ pattern: "^[A-Z0-9_-]{0,16}$" }),
-      length: t.Integer({ minimum: 4, maximum: 16 }),
+      length: t.Integer({ minimum: 6, maximum: 16 }),
       usageLimit: t.Optional(usageLimit),
     },
     { additionalProperties: false },

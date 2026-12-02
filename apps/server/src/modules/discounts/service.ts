@@ -161,7 +161,6 @@ const labeledTargets = (tx: Tx | typeof db, discountIds: string[]) =>
     .where(inArray(discountTargetTable.discountId, discountIds))
     .orderBy(asc(discountTargetTable.id));
 
-/** Every variant an ITEMS discount reaches: one select per target type. */
 export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
   const targeted = (column: AnyColumn) =>
     tx
@@ -242,7 +241,6 @@ const usedBy = (discountId: SQL | AnyColumn) =>
       .where(eq(discountCodeTable.discountId, discountId)),
   );
 
-/** Reads a code for a cart. With lock, holds its discount and code rows until the transaction ends. */
 export async function readDiscount(
   tx: Tx | typeof db,
   {
@@ -282,7 +280,18 @@ export async function readDiscount(
       eq(discountTable.id, discountCodeTable.discountId),
     )
     .where(eq(discountCodeTable.code, code));
-  const [found] = lock ? await query.for("update") : await query;
+  if (lock) {
+    await tx
+      .select({ id: discountCodeTable.id })
+      .from(discountCodeTable)
+      .innerJoin(
+        discountTable,
+        eq(discountTable.id, discountCodeTable.discountId),
+      )
+      .where(eq(discountCodeTable.code, code))
+      .for("update");
+  }
+  const [found] = await query;
   if (!found) {
     return new DiscountCodeNotFound();
   }
@@ -627,6 +636,19 @@ export const discountService = {
     return await catchConstraints(
       writeFailures,
       db.transaction(async (tx) => {
+        await tx
+          .select({ id: inventoryTable.id })
+          .from(inventoryTable)
+          .where(
+            inArray(
+              inventoryTable.id,
+              targets.flatMap((target) =>
+                "inventoryId" in target ? [target.inventoryId] : [],
+              ),
+            ),
+          )
+          .orderBy(asc(inventoryTable.id))
+          .for("key share");
         const [updated] = await tx
           .update(discountTable)
           .set({

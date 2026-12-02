@@ -156,6 +156,33 @@ describe.concurrent("Checkout with a discount code", () => {
     );
   });
 
+  test("no line gets more off than it costs, even when the off nearly covers the cart", async () => {
+    const userId = await createTestUser(testDb);
+    const variants = await Promise.all(
+      [1000, 1000, 10].map((price) => createTestVariant(testDb, { price })),
+    );
+    const discount = await createDiscount({
+      kind: "AMOUNT",
+      value: 2009,
+      appliesTo: "ORDER",
+    });
+    const order = await placed(
+      userId,
+      discount.code,
+      ...variants.map(({ id }) => ({ variantId: id, quantity: 1 })),
+    );
+    expect(order.discountAmount).toBe(2009);
+    expect(
+      order.items.reduce((sum, item) => sum + item.discountAmount, 0),
+    ).toBe(2009);
+    for (const item of order.items) {
+      expect(item.discountAmount).toBeLessThanOrEqual(
+        item.unitPrice * item.quantity,
+      );
+    }
+    await expectNoDrift(testDb);
+  });
+
   test("reaches variants by product, category, collection and shared stock", async () => {
     const userId = await createTestUser(testDb);
     const [byProduct, byCategory, byCollection, outside] = await Promise.all(
@@ -387,7 +414,11 @@ describe.concurrent("Checkout with a discount code", () => {
 
   test("once per customer holds across every code of the discount, even concurrently", async () => {
     const userId = await createTestUser(testDb);
-    const variant = await createTestVariant(testDb, { price: 1000 });
+    const variants = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        createTestVariant(testDb, { price: 1000 }),
+      ),
+    );
     const discount = await createDiscount({
       kind: "PERCENT",
       value: 10,
@@ -404,10 +435,12 @@ describe.concurrent("Checkout with a discount code", () => {
       throw added;
     }
     expect(added.codes).toHaveLength(4);
-    const item = { variantId: variant.id, quantity: 1 };
     const outcomes = await Promise.all(
-      added.codes.map(({ code: discountCode }) =>
-        checkout(userId, discountCode, item),
+      added.codes.map(({ code: discountCode }, i) =>
+        checkout(userId, discountCode, {
+          variantId: variants[i]?.id as string,
+          quantity: 1,
+        }),
       ),
     );
     expect(
@@ -419,9 +452,12 @@ describe.concurrent("Checkout with a discount code", () => {
       ),
     );
     const otherUser = await createTestUser(testDb);
-    expect(await checkout(otherUser, discount.code, item)).not.toBeInstanceOf(
-      Error,
-    );
+    expect(
+      await checkout(otherUser, discount.code, {
+        variantId: variants[0]?.id as string,
+        quantity: 1,
+      }),
+    ).not.toBeInstanceOf(Error);
   });
 
   test("an expired checkout no longer holds a single-use code", async () => {

@@ -147,9 +147,9 @@ const fieldsOf = (discount?: Discount) => ({
 type Fields = ReturnType<typeof fieldsOf>;
 
 function ruleOf(value: Fields, saved?: Discount) {
-  const keptStart =
-    saved && value.startsAt === toShopInput(saved.startsAt)
-      ? saved.startsAt
+  const kept = (field: "startsAt" | "endsAt") =>
+    saved?.[field] && value[field] === toShopInput(saved[field])
+      ? saved[field]
       : undefined;
   return {
     name: value.name.trim(),
@@ -170,9 +170,10 @@ function ruleOf(value: Fields, saved?: Discount) {
     oncePerCustomer: value.oncePerCustomer,
     active: value.active,
     startsAt:
-      keptStart ??
+      kept("startsAt") ??
       (value.startsAt ? fromShopInput(value.startsAt) : new Date()),
-    endsAt: value.endsAt ? fromShopInput(value.endsAt) : null,
+    endsAt:
+      kept("endsAt") ?? (value.endsAt ? fromShopInput(value.endsAt) : null),
   };
 }
 
@@ -367,7 +368,7 @@ function CodesFields({
               <NumberInput
                 id="codes-length"
                 max={16}
-                min={4}
+                min={6}
                 onChange={(length) =>
                   onChange({ ...value, length: length ?? 0 })
                 }
