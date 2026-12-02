@@ -19,7 +19,7 @@ import {
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { and, eq, getTableColumns, lt } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 import { log } from "evlog";
 
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
@@ -155,7 +155,13 @@ export const aiRouter = (api: AnyElysia) => {
     )
     .post(
       "/chat",
-      { access: "admin" },
+      {
+        access: "admin",
+        body: t.Object(
+          { threadId: t.String({ minLength: 1 }) },
+          { additionalProperties: true },
+        ),
+      },
       async ({ body, user, problem, server, request }) => {
         let run: Awaited<ReturnType<typeof chatParamsFromRequestBody>>;
         try {

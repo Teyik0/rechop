@@ -40,4 +40,14 @@ describe.concurrent("chat", () => {
       value: { code: "INVALID_CHAT_RUN" },
     });
   });
+
+  test("rejects a run with an empty thread id", async () => {
+    const cookie = await createSessionCookie(testDb);
+    const { error } = await treaty(app, { headers: { cookie } }).chat.post({
+      ...run,
+      threadId: "",
+    });
+
+    expect(error).toMatchObject({ status: 422 });
+  });
 });
