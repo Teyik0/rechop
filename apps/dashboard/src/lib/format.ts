@@ -28,6 +28,19 @@ const time = new Intl.DateTimeFormat("en-GB", {
 export const formatDateTime = (date: Date | string) =>
   `${day.format(new Date(date))}, ${time.format(new Date(date))}`;
 
+const shopInput = new Intl.DateTimeFormat("sv-SE", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: SHOP_TIME_ZONE,
+});
+export const toShopInput = (date: Date | string) =>
+  shopInput.format(new Date(date)).replace(" ", "T");
+export const fromShopInput = (local: string) => {
+  const guess = new Date(`${local}Z`);
+  const shown = new Date(`${toShopInput(guess)}Z`);
+  return new Date(2 * guess.getTime() - shown.getTime());
+};
+
 const relative = new Intl.RelativeTimeFormat("en", {
   numeric: "auto",
   style: "short",

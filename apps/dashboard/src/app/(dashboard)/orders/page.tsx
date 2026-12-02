@@ -111,7 +111,7 @@ type OrdersQuery = UnwrapSchema<typeof ordersQuery>;
 export const route = defineRoute("/(dashboard)/orders/")
   .config({ mode: "ssr", query: ordersQuery })
   .loader(async ({ headers: { cookie }, query }) => {
-    const [orders, facets, stock] = await Promise.all([
+    const [orders, facets, stock, discount] = await Promise.all([
       api.orders.get.live({
         query: { ...query, take: PAGE_SIZE },
         headers: { cookie },
@@ -124,11 +124,17 @@ export const route = defineRoute("/(dashboard)/orders/")
           shipping: query.shipping,
           period: query.period,
           inventoryId: query.inventoryId,
+          discountId: query.discountId,
         },
         headers: { cookie },
       }),
       query.inventoryId
         ? api.inventories({ id: query.inventoryId }).get.live({
+            headers: { cookie },
+          })
+        : undefined,
+      query.discountId
+        ? api.discounts({ id: query.discountId }).get.live({
             headers: { cookie },
           })
         : undefined,
@@ -142,13 +148,19 @@ export const route = defineRoute("/(dashboard)/orders/")
     if (stock?.error && stock.error.status !== 404) {
       throw stock.error;
     }
-    return { facets: facets.data, stockName: stock?.data?.name };
+    if (discount?.error && discount.error.status !== 404) {
+      throw discount.error;
+    }
+    return {
+      facets: facets.data,
+      names: { stock: stock?.data?.name, discount: discount?.data?.name },
+    };
   })
   .head(() => ({ meta: [{ title: "Orders — Spice World" }] }))
-  .page(({ facets, query, stockName }) => (
+  .page(({ facets, names, query }) => (
     <Page title="Orders">
       <Stats items={statsOf(facets)} />
-      <Orders facets={facets} query={query} stockName={stockName} />
+      <Orders facets={facets} names={names} query={query} />
     </Page>
   ));
 
@@ -208,14 +220,19 @@ interface OrdersState {
   state: QueryState<OrdersQuery>;
 }
 
+interface FilterNames {
+  discount?: string;
+  stock?: string;
+}
+
 function Orders({
   facets,
+  names,
   query,
-  stockName,
 }: {
   facets: OrderModel.facets;
+  names: FilterNames;
   query: OrdersQuery;
-  stockName?: string;
 }) {
   const navigate = useNavigate();
   const state = useQueryState(query, (search) =>
@@ -223,7 +240,7 @@ function Orders({
   );
   return (
     <>
-      <OrdersToolbar facets={facets} state={state} stockName={stockName} />
+      <OrdersToolbar facets={facets} names={names} state={state} />
       <OrdersTable facets={facets} query={query} state={state} />
     </>
   );
@@ -301,9 +318,9 @@ function PeriodFilter({
 
 function OrdersToolbar({
   facets,
+  names,
   state,
-  stockName,
-}: OrdersState & { stockName?: string }) {
+}: OrdersState & { names: FilterNames }) {
   const [current, update] = state;
   const all = countAll(facets);
   const shown = countOf(facets, current.status);
@@ -389,8 +406,17 @@ function OrdersToolbar({
             ? [
                 {
                   key: "inventoryId",
-                  text: `Stock: ${stockName ?? "deleted"}`,
+                  text: `Stock: ${names.stock ?? "deleted"}`,
                   onRemove: () => update({ inventoryId: undefined }),
+                },
+              ]
+            : []),
+          ...(current.discountId
+            ? [
+                {
+                  key: "discountId",
+                  text: `Discount: ${names.discount ?? "deleted"}`,
+                  onRemove: () => update({ discountId: undefined }),
                 },
               ]
             : []),
@@ -427,6 +453,7 @@ function OrdersToolbar({
             shipping: undefined,
             period: undefined,
             inventoryId: undefined,
+            discountId: undefined,
           })
         }
       >
@@ -491,7 +518,8 @@ function OrdersTable({
             query.status ||
             query.shipping ||
             query.period ||
-            query.inventoryId
+            query.inventoryId ||
+            query.discountId
               ? "Try another search, or clear the filters."
               : "Orders appear here once customers check out."}
           </EmptyDescription>

@@ -197,7 +197,7 @@ function patchOf(
   );
 }
 
-const problemMessage = (
+export const problemMessage = (
   problem:
     | string
     | { detail?: string; title: string }
@@ -780,6 +780,7 @@ export function ProductEditor({
           saved && isDefault ? null : (
             <UnsavedBar
               creating={!saved}
+              noun="Product"
               onDiscard={
                 isDefault
                   ? undefined
@@ -1038,14 +1039,16 @@ function DeleteProductCard({
   );
 }
 
-function UnsavedBar({
+export function UnsavedBar({
   creating,
+  noun,
   onDiscard,
 }: {
   creating: boolean;
+  noun: string;
   onDiscard?: () => void;
 }) {
-  const text = creating ? "New product" : "Unsaved changes";
+  const text = creating ? `New ${noun.toLowerCase()}` : "Unsaved changes";
   return (
     <div
       aria-label={text}
@@ -1068,7 +1071,7 @@ function UnsavedBar({
         className="bg-background text-foreground hover:bg-background/90"
         size="sm"
       >
-        {creating ? "Create Product" : "Save"}
+        {creating ? `Create ${noun}` : "Save"}
       </SubmitButton>
     </div>
   );
