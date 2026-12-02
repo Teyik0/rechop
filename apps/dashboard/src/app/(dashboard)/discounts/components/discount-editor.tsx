@@ -896,22 +896,24 @@ function DeleteCard({ discount }: { discount: Discount }) {
 export function DiscountEditor({ discount }: { discount?: Discount }) {
   const navigate = useNavigate();
   const [saved, setSaved] = useState(discount);
+  const [base, setBase] = useState(discount);
   const [blank] = useState(() => fieldsOf());
 
   const form = useAppForm({
     defaultValues: saved ? fieldsOf(saved) : blank,
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value, formApi }) => {
-      const rule = ruleOf(value, saved);
-      if (saved) {
+      const rule = ruleOf(value, base);
+      if (base) {
         const { data, error } = await api
-          .discounts({ id: saved.id })
-          .patch(rule, { headers: { "x-version": saved.version } });
+          .discounts({ id: base.id })
+          .patch(rule, { headers: { "x-version": base.version } });
         if (error) {
           toast.error(problemMessage(error.value));
           return;
         }
         setSaved(data);
+        setBase(data);
         formApi.reset(fieldsOf(data));
         toast.success("Discount saved.");
         return;
@@ -1196,9 +1198,18 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                 {(field) => <field.CheckboxField label="Active" />}
               </form.AppField>
               {DATES.map(([key, title, empty]) => (
-                <form.Field key={key} name={key}>
+                <form.Field
+                  key={key}
+                  name={key}
+                  validators={{
+                    onSubmit: ({ value }) =>
+                      !value || toShopInput(fromShopInput(value)) === value
+                        ? undefined
+                        : "This time does not exist in Paris (clocks go forward)",
+                  }}
+                >
                   {(field) => (
-                    <Field>
+                    <Field data-invalid={!field.state.meta.isValid}>
                       <FieldLabel htmlFor={key}>{title}</FieldLabel>
                       <InputGroup>
                         <InputGroupInput
@@ -1211,6 +1222,11 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                       </InputGroup>
                       {field.state.value ? null : (
                         <FieldDescription>{empty}</FieldDescription>
+                      )}
+                      {field.state.meta.isValid ? null : (
+                        <FieldDescription className="text-destructive">
+                          {field.state.meta.errors.join(", ")}
+                        </FieldDescription>
                       )}
                     </Field>
                   )}

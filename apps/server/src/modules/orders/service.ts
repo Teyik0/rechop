@@ -729,7 +729,7 @@ function discountLines(
       ? Math.floor((base * (value ?? 0)) / 100)
       : Math.min(kind === "AMOUNT" ? (value ?? 0) : 0, base);
   const upTo = (subtotal: number) =>
-    base ? Math.floor((off * subtotal) / base) : 0;
+    base ? Number((BigInt(off) * BigInt(subtotal)) / BigInt(base)) : 0;
   let before = 0;
   return lines.map((line) => {
     if (!targeted.includes(line)) {
@@ -803,7 +803,7 @@ export function priceCart(
       ? 0
       : 500;
   const totalAmount = subtotalAmount - discountAmount + shippingAmount;
-  if (totalAmount > MAX_PRICE) {
+  if (subtotalAmount + shippingAmount > MAX_PRICE) {
     return new OrderAmountTooLarge();
   }
   return {

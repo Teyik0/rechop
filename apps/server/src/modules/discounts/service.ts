@@ -62,11 +62,12 @@ const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const PAID = ["PAID", "FULFILLED"] as const;
 
 const clock = sql`CURRENT_TIMESTAMP(3)`;
-const live = and(
-  eq(discountTable.active, true),
-  lte(discountTable.startsAt, clock),
-  or(isNull(discountTable.endsAt), gt(discountTable.endsAt, clock)),
-);
+const liveAt = (at: SQL) =>
+  and(
+    eq(discountTable.active, true),
+    lte(discountTable.startsAt, at),
+    or(isNull(discountTable.endsAt), gt(discountTable.endsAt, at)),
+  );
 const redeemable = exists(
   db
     .select({ id: discountCodeTable.id })
@@ -283,7 +284,7 @@ export async function readDiscount(
       value: discountTable.value,
       appliesTo: discountTable.appliesTo,
       minSubtotal: discountTable.minSubtotal,
-      isLive: sql<boolean>`${live}`,
+      isLive: sql<boolean>`${liveAt(sql`clock_timestamp()`)}`,
       exhausted: sql<boolean>`${discountCodeTable.used} >= coalesce(${discountCodeTable.usageLimit}, ${discountCodeTable.used} + 1)`,
       usedByCustomer: sql<boolean>`${discountTable.oncePerCustomer} and ${exists(
         tx
@@ -386,8 +387,14 @@ async function find(id: string, tx: Tx | typeof db = db) {
       .select({
         orders: sql<number>`(count(*) filter (where ${ne(orderTable.status, "CANCELLED")}))::int`,
         pending: sql<number>`(count(*) filter (where ${eq(orderTable.status, "PENDING")}))::int`,
-        discountGiven: sql<number>`coalesce(sum(${orderTable.discountAmount}) filter (where ${paid}), 0)::int`,
-        revenue: sql<number>`coalesce(sum(${orderTable.totalAmount}) filter (where ${paid}), 0)::int`,
+        discountGiven:
+          sql<number>`coalesce(sum(${orderTable.discountAmount}) filter (where ${paid}), 0)`.mapWith(
+            Number,
+          ),
+        revenue:
+          sql<number>`coalesce(sum(${orderTable.totalAmount}) filter (where ${paid}), 0)`.mapWith(
+            Number,
+          ),
       })
       .from(orderTable)
       .where(usedBy(sql`${id}::uuid`)),
@@ -494,7 +501,12 @@ const searchTargets = (q: string) => {
         productTable,
         eq(productTable.id, productVariantTable.productId),
       )
-      .where(ilike(productTable.name, pattern))
+      .where(
+        or(
+          ilike(productTable.name, pattern),
+          ilike(productVariantTable.sku, pattern),
+        ),
+      )
       .orderBy(asc(productTable.name), asc(productVariantTable.id))
       .limit(8),
     db
@@ -540,14 +552,14 @@ export const discountService = {
       .select({
         count: count().as("count"),
         first: sql<string | null>`min(${discountCodeTable.code})`.as("first"),
-        used: sql<number>`coalesce(sum(${discountCodeTable.used}), 0)::int`.as(
-          "used",
-        ),
+        used: sql<number>`coalesce(sum(${discountCodeTable.used}), 0)`
+          .mapWith(Number)
+          .as("used"),
         limit: sql<
           number | null
-        >`case when bool_or(${discountCodeTable.usageLimit} is null) then null else sum(${discountCodeTable.usageLimit})::int end`.as(
-          "limit",
-        ),
+        >`case when bool_or(${discountCodeTable.usageLimit} is null) then null else sum(${discountCodeTable.usageLimit}) end`
+          .mapWith(Number)
+          .as("limit"),
       })
       .from(discountCodeTable)
       .where(eq(discountCodeTable.discountId, discountTable.id))
@@ -616,8 +628,14 @@ export const discountService = {
       db
         .select({
           redemptions: tally(isNotNull(orderTable.discountCodeId)),
-          discountGiven: sql<number>`coalesce(${sum(orderTable.discountAmount)}, 0)::int`,
-          revenue: sql<number>`coalesce(${sum(orderTable.totalAmount)}, 0)::int`,
+          discountGiven:
+            sql<number>`coalesce(${sum(orderTable.discountAmount)}, 0)`.mapWith(
+              Number,
+            ),
+          revenue:
+            sql<number>`coalesce(${sum(orderTable.totalAmount)}, 0)`.mapWith(
+              Number,
+            ),
         })
         .from(orderTable)
         .where(recent),

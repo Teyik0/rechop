@@ -104,7 +104,7 @@ export const discountRouter = new Elysia({
       mcp: {
         name: "update_discount",
         description:
-          "Replace a discount's rule: send every field from get_discount, with x-version. Codes are managed with add_discount_codes and delete_discount_code. Past orders keep the amount they were given.",
+          "Replace a discount's rule. Body: name, kind, value (omit or null for FREE_SHIPPING), appliesTo, targets (ITEMS only: each get_discount target { type, id } becomes { [type + 'Id']: id }, e.g. { variantId }), minSubtotal, oncePerCustomer, active, startsAt, endsAt. Header x-version: the version from get_discount. Codes are managed with add_discount_codes and delete_discount_code. Past orders keep the amount they were given.",
       },
     },
     async ({ params, body, headers, invalidate }) => {

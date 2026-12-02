@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
 import { discountService } from "@spice-world/server/modules/discounts/service";
 import { orderService } from "@spice-world/server/modules/orders/service";
+import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import { eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 
@@ -155,6 +156,41 @@ describe.concurrent("Checkout with a discount code", () => {
         { variantId: other.id, discountAmount: 0 },
       ]),
     );
+  });
+
+  test("a full percent off covers large lines to the cent, and the gross amount stays bounded", async () => {
+    const userId = await createTestUser(testDb);
+    const [big, rest, priciest] = await Promise.all([
+      createTestVariant(testDb, { price: 50_000_000 }),
+      createTestVariant(testDb, { price: 49_999_499 }),
+      createTestVariant(testDb, { price: MAX_PRICE }),
+    ]);
+    const discount = await createDiscount({
+      kind: "PERCENT",
+      value: 100,
+      appliesTo: "ORDER",
+    });
+    const order = await placed(
+      userId,
+      discount.code,
+      { variantId: big.id, quantity: 1 },
+      { variantId: rest.id, quantity: 1 },
+    );
+    expect(order).toMatchObject({
+      subtotalAmount: 99_999_499,
+      discountAmount: 99_999_499,
+      totalAmount: 500,
+    });
+    for (const item of order.items) {
+      expect(item.discountAmount).toBe(item.unitPrice * item.quantity);
+    }
+    expect(
+      await checkout(userId, discount.code, {
+        variantId: priciest.id,
+        quantity: 2,
+      }),
+    ).toMatchObject({ code: "ORDER_AMOUNT_TOO_LARGE" });
+    await expectNoDrift(testDb);
   });
 
   test("no line gets more off than it costs, even when the off nearly covers the cart", async () => {

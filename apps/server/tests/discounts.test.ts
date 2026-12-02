@@ -104,6 +104,7 @@ describe.concurrent("Discount routes", () => {
     ],
     [{ startsAt: new Date("2030-01-02"), endsAt: new Date("2030-01-01") }],
     [{ codes: { code: "lower" } }],
+    [{ name: "   " }],
     [{ codes: { count: 5, prefix: "x", length: 6 } }],
   ])("rejects a malformed rule: %j", async (body) => {
     const { error } = await api.discounts.post({
@@ -197,6 +198,12 @@ describe.concurrent("Discount routes", () => {
     });
     expect(found).toEqual([
       { type: "inventory", id: stock.id, name: stock.name, detail: "Shared" },
+    ]);
+    const { data: bySku } = await api.discounts.targets.get({
+      query: { q: variant.sku as string },
+    });
+    expect(bySku).toEqual([
+      expect.objectContaining({ type: "variant", id: variant.id }),
     ]);
   });
 
