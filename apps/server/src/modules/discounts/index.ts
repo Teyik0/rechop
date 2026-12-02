@@ -89,7 +89,7 @@ export const discountRouter = new Elysia({
       mcp: {
         name: "get_discount",
         description:
-          "Return one discount with its version, targets, codes, reach and order stats. Use an id from list_discounts.",
+          "Return one discount with its version, targets, codes, reach (variant count capped just above 10,000) and order stats. Use an id from list_discounts.",
       },
     },
     async ({ params }) => await discountService.getById(params),

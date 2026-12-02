@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "8d8e1df3-e98e-4e8a-b924-4ea8b5f3d7e6",
+  "id": "56231b9e-8ba2-4aa1-a5c4-d23bd906d494",
   "prevIds": [
     "7b012952-f7c6-4ab2-a0ab-de9ded7d3b01"
   ],
@@ -36,6 +36,25 @@
         "n|enum|public.DiscountScope",
         "e|enum|public.DiscountScope",
         "n|type|public.DiscountScope"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountAttempt"
+      ],
+      "writes": [
+        "s|tbl|public.DiscountAttempt",
+        "n|tbl|public.DiscountAttempt",
+        "e|tbl|public.DiscountAttempt",
+        "n|rel|public.DiscountAttempt",
+        "n|type|public.DiscountAttempt",
+        "n|rel|public.DiscountAttempt_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -253,6 +272,29 @@
         "n|tbl|public.Order",
         "n|sch|public",
         "n|col|public.Order.discountCodeId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountAttempt"
+      ],
+      "writes": [
+        "s|fk|public.DiscountAttempt.DiscountAttempt_userId_user_id_fkey",
+        "n|fk|public.DiscountAttempt.DiscountAttempt_userId_user_id_fkey",
+        "e|fk|public.DiscountAttempt.DiscountAttempt_userId_user_id_fkey",
+        "n|con|public.DiscountAttempt.DiscountAttempt_userId_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountAttempt",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.DiscountAttempt.userId",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
       ]
     },
     {
@@ -487,6 +529,15 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "name": "DiscountAttempt",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "name": "DiscountCode",
         "isRlsEnabled": false,
         "entityType": "tables"
@@ -533,6 +584,54 @@
           "ITEMS"
         ],
         "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAttempt",
+        "name": "userId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAttempt",
+        "name": "count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAttempt",
+        "name": "resetAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
       }
     },
     {
@@ -1129,6 +1228,26 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "DiscountAttempt",
+        "name": "DiscountAttempt_userId_user_id_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "userId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "user",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "DiscountCode",
         "name": "DiscountCode_discountId_Discount_id_fkey",
         "nameExplicit": false,
@@ -1289,6 +1408,19 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "DiscountAttempt",
+        "name": "DiscountAttempt_pkey",
+        "columns": [
+          "userId"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "DiscountCode",
         "name": "DiscountCode_pkey",
         "columns": [
@@ -1341,6 +1473,16 @@
         ],
         "nullsNotDistinct": true,
         "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAttempt",
+        "name": "DiscountAttempt_count_check",
+        "value": "\"count\" >= 1",
+        "entityType": "checks"
       }
     },
     {

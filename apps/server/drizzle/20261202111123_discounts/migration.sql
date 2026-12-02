@@ -1,5 +1,12 @@
 CREATE TYPE "DiscountKind" AS ENUM('PERCENT', 'AMOUNT', 'FREE_SHIPPING');--> statement-breakpoint
 CREATE TYPE "DiscountScope" AS ENUM('ORDER', 'ITEMS');--> statement-breakpoint
+CREATE TABLE "DiscountAttempt" (
+	"userId" text PRIMARY KEY,
+	"count" integer NOT NULL,
+	"resetAt" timestamp(3) with time zone NOT NULL,
+	CONSTRAINT "DiscountAttempt_count_check" CHECK ("count" >= 1)
+);
+--> statement-breakpoint
 CREATE TABLE "DiscountCode" (
 	"id" uuid PRIMARY KEY,
 	"code" text NOT NULL,
@@ -50,6 +57,7 @@ CREATE UNIQUE INDEX "DiscountCode_code_key" ON "DiscountCode" ("code");--> state
 CREATE INDEX "DiscountCode_discountId_idx" ON "DiscountCode" ("discountId","code");--> statement-breakpoint
 CREATE INDEX "Discount_createdAt_id_idx" ON "Discount" ("createdAt","id");--> statement-breakpoint
 CREATE INDEX "Order_discountCodeId_idx" ON "Order" ("discountCodeId");--> statement-breakpoint
+ALTER TABLE "DiscountAttempt" ADD CONSTRAINT "DiscountAttempt_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "DiscountCode" ADD CONSTRAINT "DiscountCode_discountId_Discount_id_fkey" FOREIGN KEY ("discountId") REFERENCES "Discount"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_discountId_Discount_id_fkey" FOREIGN KEY ("discountId") REFERENCES "Discount"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_productId_Product_id_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE;--> statement-breakpoint

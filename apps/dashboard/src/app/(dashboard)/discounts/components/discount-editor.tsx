@@ -1,4 +1,5 @@
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
+import { REACH_CAP } from "@spice-world/server/modules/discounts/model";
 import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
@@ -176,6 +177,16 @@ function ruleOf(value: Fields, saved?: Discount) {
       kept("endsAt") ?? (value.endsAt ? fromShopInput(value.endsAt) : null),
   };
 }
+
+const reachText = (saved: Discount, targets: Target[]) => {
+  if (!sameTargets(saved.targets, targets)) {
+    return "Save to update the eligible variants.";
+  }
+  const { variants, products } = saved.reach;
+  return variants > REACH_CAP
+    ? `Eligible now: more than ${targetCount("variant", REACH_CAP)}.`
+    : `Eligible now: ${targetCount("variant", variants)} across ${targetCount("product", products)}.`;
+};
 
 const sameTargets = (a: Target[], b: Target[]) =>
   a.length === b.length &&
@@ -1125,9 +1136,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                           )}
                           {saved?.appliesTo === "ITEMS" ? (
                             <FieldDescription className="border-t border-dashed pt-3 tabular-nums">
-                              {sameTargets(saved.targets, field.state.value)
-                                ? `Eligible now: ${targetCount("variant", saved.reach.variants)} across ${targetCount("product", saved.reach.products)}.`
-                                : "Save to update the eligible variants."}
+                              {reachText(saved, field.state.value)}
                             </FieldDescription>
                           ) : null}
                         </Field>

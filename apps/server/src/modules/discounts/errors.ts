@@ -19,6 +19,14 @@ export class DiscountNotApplicable extends HTTPError.id(
   "Conflict",
 ) {}
 
+export class DiscountAttemptsExceeded extends HTTPError.id(
+  "DISCOUNT_ATTEMPTS_EXCEEDED",
+  "Too Many Requests",
+) {
+  override readonly detail =
+    "Too many discount code attempts. Wait a minute and retry.";
+}
+
 export class DiscountExhausted extends HTTPError.id(
   "DISCOUNT_EXHAUSTED",
   "Conflict",

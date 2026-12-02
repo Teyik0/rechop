@@ -1033,6 +1033,18 @@ export const discountCodeTable = pgTable(
   ],
 );
 
+export const discountAttemptTable = pgTable(
+  "DiscountAttempt",
+  {
+    userId: text()
+      .primaryKey()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    count: integer().notNull(),
+    resetAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+  },
+  (table) => [check("DiscountAttempt_count_check", sql`${table.count} >= 1`)],
+);
+
 export const jwksTable = pgTable("jwks", {
   id: text("id").primaryKey(),
   publicKey: text("public_key").notNull(),

@@ -37,6 +37,8 @@ export const discountCode = t.String({
   error: "Use 3 to 32 uppercase letters, digits, - or _.",
 });
 
+export const REACH_CAP = 10_000;
+
 const usageLimit = t.Integer({ minimum: 1, maximum: 1_000_000 });
 
 const target = t.Union([

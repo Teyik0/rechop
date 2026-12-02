@@ -9,6 +9,7 @@ import type Stripe from "stripe";
 import {
   collectionProductTable,
   collectionTable,
+  discountAttemptTable,
   discountCodeTable,
   orderTable,
   productTable,
@@ -467,6 +468,67 @@ describe.concurrent("Checkout with a discount code", () => {
         quantity: 1,
       }),
     ).not.toBeInstanceOf(Error);
+  });
+
+  test("a customer back from Stripe gets their single-use code again, never from a paid session", async () => {
+    const userId = await createTestUser(testDb);
+    const variant = await createTestVariant(testDb, { price: 1000 });
+    const discount = await createDiscount({
+      kind: "PERCENT",
+      value: 10,
+      appliesTo: "ORDER",
+      codes: { code: code(), usageLimit: 1 },
+    });
+    const item = { variantId: variant.id, quantity: 1 };
+    const left = await placed(userId, discount.code, item);
+    const back = await placed(userId, discount.code, item);
+    expect(stripe.statuses.get(left.stripeSessionId)).toBe("expired");
+    const [leftRow] = await testDb.db
+      .select({ status: orderTable.status })
+      .from(orderTable)
+      .where(eq(orderTable.id, left.id));
+    expect(leftRow?.status).toBe("CANCELLED");
+    expect(await usedOf(back.discountCodeId as string)).toBe(1);
+    stripe.statuses.set(back.stripeSessionId, "complete");
+    expect(await checkout(userId, discount.code, item)).toMatchObject({
+      code: "DISCOUNT_EXHAUSTED",
+    });
+    const [backRow] = await testDb.db
+      .select({ status: orderTable.status })
+      .from(orderTable)
+      .where(eq(orderTable.id, back.id));
+    expect(backRow?.status).toBe("PENDING");
+    await expectNoDrift(testDb);
+  });
+
+  test("limits code attempts per customer and minute, others untouched", async () => {
+    const [userId, otherUser] = await Promise.all([
+      createTestUser(testDb),
+      createTestUser(testDb),
+    ]);
+    const variant = await createTestVariant(testDb, { price: 1000 });
+    const item = { variantId: variant.id, quantity: 1 };
+    const outcomes = await Promise.all(
+      Array.from({ length: 11 }, () => checkout(userId, code(), item)),
+    );
+    expect(
+      outcomes.filter(
+        (outcome) =>
+          outcome instanceof Error &&
+          (outcome as { code?: string }).code === "DISCOUNT_ATTEMPTS_EXCEEDED",
+      ),
+    ).toHaveLength(1);
+    expect(await checkout(userId, undefined, item)).not.toBeInstanceOf(Error);
+    expect(await checkout(otherUser, code(), item)).toMatchObject({
+      code: "DISCOUNT_CODE_NOT_FOUND",
+    });
+    await testDb.db
+      .update(discountAttemptTable)
+      .set({ resetAt: sql`now()` })
+      .where(eq(discountAttemptTable.userId, userId));
+    expect(await checkout(userId, code(), item)).toMatchObject({
+      code: "DISCOUNT_CODE_NOT_FOUND",
+    });
   });
 
   test("an expired checkout no longer holds a single-use code", async () => {

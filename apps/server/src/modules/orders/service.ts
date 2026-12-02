@@ -38,7 +38,7 @@ import {
   DiscountExhausted,
   DiscountNotApplicable,
 } from "../discounts/errors";
-import { readDiscount } from "../discounts/service";
+import { countAttempt, readDiscount } from "../discounts/service";
 import { InsufficientStock } from "../products/errors";
 import { MAX_PRICE } from "../products/model";
 import { available, refreshMoved, variantLabel } from "../products/service";
@@ -152,12 +152,19 @@ export const orderService = {
         discount,
       );
     };
+    const limited = discountCode ? await countAttempt(userId) : undefined;
+    if (limited) {
+      return limited;
+    }
     let quote = await quoteCart();
     if (
       quote instanceof InsufficientStock ||
       quote instanceof DiscountExhausted ||
       quote instanceof DiscountAlreadyUsed
     ) {
+      if (discountCode) {
+        await this.releaseHolds(userId, discountCode);
+      }
       await this.reconcileExpired();
       quote = await quoteCart();
     }
@@ -280,6 +287,44 @@ export const orderService = {
         }
       }
     }
+  },
+
+  async releaseHolds(userId: string, discountCode: string) {
+    const held = await db
+      .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
+      .from(orderTable)
+      .where(
+        and(
+          eq(orderTable.userId, userId),
+          eq(orderTable.status, "PENDING"),
+          inArray(
+            orderTable.discountCodeId,
+            db
+              .select({ id: discountCodeTable.id })
+              .from(discountCodeTable)
+              .where(
+                inArray(
+                  discountCodeTable.discountId,
+                  db
+                    .select({ id: discountCodeTable.discountId })
+                    .from(discountCodeTable)
+                    .where(eq(discountCodeTable.code, discountCode)),
+                ),
+              ),
+          ),
+        ),
+      );
+    await Promise.all(
+      held.map(async ({ id, sessionId }) => {
+        try {
+          if (await closeStripeCheckout(sessionId)) {
+            await this.cancelPending(sessionId, id);
+          }
+        } catch (error) {
+          log.warn({ message: "Held order not released", id, error });
+        }
+      }),
+    );
   },
 
   async reconcileExpired() {

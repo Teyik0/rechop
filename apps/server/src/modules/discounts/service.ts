@@ -27,6 +27,7 @@ import {
   categoryTable,
   collectionProductTable,
   collectionTable,
+  discountAttemptTable,
   discountCodeTable,
   discountTable,
   discountTargetTable,
@@ -41,6 +42,7 @@ import type { ExpectedVersion, uuidGuard } from "../shared";
 import { likePattern } from "../shared";
 import {
   DiscountAlreadyUsed,
+  DiscountAttemptsExceeded,
   DiscountCodeNotFound,
   DiscountCodeTaken,
   DiscountExhausted,
@@ -52,6 +54,7 @@ import {
   DiscountVersionConflict,
 } from "./errors";
 import type * as DiscountModel from "./model";
+import { REACH_CAP } from "./model";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -232,6 +235,27 @@ export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
   ).as("eligible");
 };
 
+const ATTEMPTS_PER_MINUTE = 10;
+
+export async function countAttempt(userId: string) {
+  const fresh = sql`${discountAttemptTable.resetAt} <= now()`;
+  const nextReset = sql`now() + interval '1 minute'`;
+  const [attempt] = await db
+    .insert(discountAttemptTable)
+    .values({ userId, count: 1, resetAt: nextReset })
+    .onConflictDoUpdate({
+      target: discountAttemptTable.userId,
+      set: {
+        count: sql`case when ${fresh} then 1 else ${discountAttemptTable.count} + 1 end`,
+        resetAt: sql`case when ${fresh} then ${nextReset} else ${discountAttemptTable.resetAt} end`,
+      },
+    })
+    .returning({ count: discountAttemptTable.count });
+  return (attempt?.count ?? 0) > ATTEMPTS_PER_MINUTE
+    ? new DiscountAttemptsExceeded()
+    : undefined;
+}
+
 const usedBy = (discountId: SQL | AnyColumn) =>
   inArray(
     orderTable.discountCodeId,
@@ -330,7 +354,11 @@ async function find(id: string, tx: Tx | typeof db = db) {
   if (!discount) {
     return;
   }
-  const reached = eligibleVariants(tx, id);
+  const reached = tx
+    .select()
+    .from(eligibleVariants(tx, id))
+    .limit(REACH_CAP + 1)
+    .as("reached");
   const paid = inArray(orderTable.status, PAID);
   const [targets, codes, [reach], [stats]] = await Promise.all([
     labeledTargets(tx, [id]),
