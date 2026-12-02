@@ -1,6 +1,6 @@
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
-import { mcpResourceUrl } from "@spice-world/server/lib/env";
-import type { User } from "@spice-world/server/plugins/auth.plugin";
+import { apiUrl, mcpResourceUrl } from "@spice-world/server/lib/env";
+import type { Delegation } from "@spice-world/server/plugins/auth.plugin";
 import { delegatedUsers } from "@spice-world/server/plugins/auth.plugin";
 import type { AnyElysia } from "elysia";
 import { Elysia } from "elysia";
@@ -37,7 +37,7 @@ interface ObjectSchema {
 
 export interface RouteTool {
   annotations: { destructiveHint: boolean; readOnlyHint: boolean };
-  call: (input: Arguments, user: User) => Promise<Response>;
+  call: (input: Arguments, delegation: Delegation) => Promise<Response>;
   description: string;
   inputSchema: StandardSchemaWithJSON<Arguments>;
   name: string;
@@ -51,6 +51,19 @@ const needsFile = (schema: unknown): boolean => {
     (node?.items !== undefined && needsFile(node.items)) ||
     (node?.required ?? []).some((name) => needsFile(node?.properties?.[name]))
   );
+};
+
+const fileFields = (schema: unknown, path: string): string[] => {
+  if (needsFile(schema)) {
+    return [path];
+  }
+  const node = schema as ObjectSchema | undefined;
+  return [
+    ...(node?.items === undefined ? [] : fileFields(node.items, `${path}[]`)),
+    ...Object.entries(node?.properties ?? {}).flatMap(([name, child]) =>
+      fileFields(child, `${path}.${name}`),
+    ),
+  ];
 };
 
 const json = (value: unknown): unknown => {
@@ -109,6 +122,11 @@ const inputsOf = (route: Route) => {
       return [
         {
           key,
+          files: variants.flatMap(({ properties = {} }) =>
+            Object.entries(properties).flatMap(([name, child]) =>
+              fileFields(child, name),
+            ),
+          ),
           properties: Object.fromEntries(
             names.map((name) => {
               const options = variants.flatMap(({ properties }) =>
@@ -196,9 +214,14 @@ const toolOf = (app: AnyElysia, route: Route) => {
     }
   }
 
+  const files = [...new Set(inputs.flatMap((input) => input.files))];
+
   return {
     name: detail.operationId,
-    description: detail.description,
+    description:
+      files.length > 0
+        ? `${detail.description} File fields are not part of this tool: ${files.join(", ")}. To send them, call ${route.method} ${apiUrl}${route.path} as multipart/form-data.`
+        : detail.description,
     scope: route.method === "GET" ? "mcp:read" : "mcp:write",
     annotations: {
       readOnlyHint: route.method === "GET",
@@ -217,9 +240,9 @@ const toolOf = (app: AnyElysia, route: Route) => {
       required: [...new Set(inputs.flatMap(({ required }) => required))],
       additionalProperties: false,
     }),
-    call: async (input, user) => {
+    call: async (input, delegation) => {
       const request = requestOf(route, locations, input);
-      delegatedUsers.set(request, user);
+      delegatedUsers.set(request, delegation);
       return await app.handle(request);
     },
   } satisfies RouteTool;

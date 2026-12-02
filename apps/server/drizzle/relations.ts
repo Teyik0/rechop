@@ -18,6 +18,7 @@ const tables = {
   inventory: schema.inventoryTable,
   variantInventory: schema.variantInventoryTable,
   orderItemInventory: schema.orderItemInventoryTable,
+  apikey: schema.apikeyTable,
   passkey: schema.passkeyTable,
   session: schema.sessionTable,
   twoFactor: schema.twoFactorTable,

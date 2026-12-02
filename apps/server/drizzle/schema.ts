@@ -784,6 +784,41 @@ export const passkeyTable = pgTable(
   ],
 );
 
+export const apikeyTable = pgTable(
+  "apikey",
+  {
+    id: text().primaryKey(),
+    configId: text().notNull().default("default"),
+    name: text(),
+    start: text(),
+    referenceId: text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    prefix: text(),
+    key: text().notNull(),
+    refillInterval: integer(),
+    refillAmount: integer(),
+    lastRefillAt: timestamp({ precision: 3, withTimezone: true }),
+    enabled: boolean().default(true),
+    rateLimitEnabled: boolean().default(true),
+    rateLimitTimeWindow: integer(),
+    rateLimitMax: integer(),
+    requestCount: integer().default(0),
+    remaining: integer(),
+    lastRequest: timestamp({ precision: 3, withTimezone: true }),
+    expiresAt: timestamp({ precision: 3, withTimezone: true }),
+    createdAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+    updatedAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+    permissions: text(),
+    metadata: text(),
+  },
+  (table) => [
+    index("apikey_configId_idx").on(table.configId),
+    index("apikey_referenceId_idx").on(table.referenceId),
+    index("apikey_key_idx").on(table.key),
+  ],
+);
+
 export const verificationTable = pgTable(
   "verification",
   {

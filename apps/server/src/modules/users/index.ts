@@ -106,4 +106,14 @@ export const accountRouter = new Elysia({
     },
     async ({ params, user }) =>
       await userService.revokeApp(user.id, params.clientId),
+  )
+  .post(
+    "/api-keys/:id/roll",
+    {
+      access: "login",
+      params: t.Object({ id: t.String({ minLength: 1 }) }),
+      response: { 200: t.Object({ id: t.String(), key: t.String() }) },
+    },
+    async ({ params, user }) =>
+      await userService.rollApiKey(user.id, params.id),
   );

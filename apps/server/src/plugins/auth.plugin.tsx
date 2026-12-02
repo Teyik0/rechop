@@ -1,3 +1,4 @@
+import { apiKey } from "@better-auth/api-key";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
@@ -44,13 +45,15 @@ import { loggerPlugin } from "./logger.plugin";
 const resend = new Resend(env.RESEND_API_KEY);
 const from = "Spice World <noreply@teyik0.dev>";
 
+export const API_KEY_PREFIX = "sw_";
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
   disabledPaths: ["/token"],
   trustedOrigins: origins,
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === "/oauth2/consent") {
+      if (ctx.path === "/oauth2/consent" || ctx.path === "/api-key/create") {
         const session = await getSessionFromCtx<UserRow>(ctx, {
           disableCookieCache: true,
         });
@@ -58,7 +61,7 @@ export const auth = betterAuth({
           throw new APIError("FORBIDDEN", {
             code: "MCP_ADMIN_REQUIRED",
             message:
-              "MCP access requires an admin account with two-factor authentication.",
+              "Agent access requires an admin account with two-factor authentication.",
           });
         }
         return;
@@ -206,6 +209,12 @@ export const auth = betterAuth({
     admin(),
     twoFactor({ issuer: "Spice World", allowPasswordless: true }),
     passkey({ rpName: "Spice World" }),
+    apiKey({
+      defaultPrefix: API_KEY_PREFIX,
+      requireName: true,
+      keyExpiration: { defaultExpiresIn: 30 * 24 * 60 * 60, maxExpiresIn: 90 },
+      rateLimit: { timeWindow: 60_000, maxRequests: 120 },
+    }),
     haveIBeenPwned(),
     lastLoginMethod({ storeInDatabase: true }),
     emailOTP({
@@ -306,7 +315,31 @@ export const isMcpAdmin = (
   user.twoFactorEnabled &&
   !(user.banned && (!user.banExpires || user.banExpires > new Date()));
 
-export const delegatedUsers = new WeakMap<Request, User>();
+export interface Delegation {
+  agent: { id: string; via: "api-key" | "chat" | "mcp" };
+  user: User;
+}
+
+export const delegatedUsers = new WeakMap<Request, Delegation>();
+
+const apiKeyDelegation = async (
+  key: string | null,
+): Promise<Delegation | null> => {
+  if (!key) {
+    return null;
+  }
+  const { key: verified } = await auth.api.verifyApiKey({ body: { key } });
+  if (!verified) {
+    return null;
+  }
+  const [user] = await db
+    .select()
+    .from(userTable)
+    .where(eq(userTable.id, verified.referenceId));
+  return user && isMcpAdmin(user)
+    ? { agent: { id: verified.id, via: "api-key" }, user }
+    : null;
+};
 
 export interface AccessContext extends MacroTypeLambda {
   output: "optional" extends this["input"]
@@ -323,8 +356,13 @@ export const betterAuthPlugin = new Elysia({
     access: (level: "optional" | "login" | "admin") => ({
       $type: macroType<AccessContext>(),
       async derive({ log, request, problem, set }) {
-        const user =
+        const delegation =
           delegatedUsers.get(request) ??
+          (level === "admin"
+            ? await apiKeyDelegation(request.headers.get("x-api-key"))
+            : null);
+        const user =
+          delegation?.user ??
           (
             await auth.api.getSession({
               headers: request.headers,
@@ -334,6 +372,7 @@ export const betterAuthPlugin = new Elysia({
           null;
         log.set({
           user: user ? { id: user.id, role: user.role } : { role: "anonymous" },
+          agent: delegation?.agent,
         });
 
         if (!user && level !== "optional") {

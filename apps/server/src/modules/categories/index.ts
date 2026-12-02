@@ -99,7 +99,7 @@ export const categoryRouter = new Elysia({
       mcp: {
         name: "update_category",
         description:
-          "Rename a category, or create, rename and delete its attributes and their values, in one atomic call. Image upload is not available over MCP.",
+          "Rename a category, or create, rename and delete its attributes and their values, in one atomic call.",
       },
     },
     async ({ body, params }) =>

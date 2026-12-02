@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { mcpResourceUrl } from "@spice-world/server/lib/env";
+import { apiUrl, mcpResourceUrl } from "@spice-world/server/lib/env";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { mcpPlugin } from "@spice-world/server/modules/mcp/tools";
@@ -48,6 +48,8 @@ const app = aiRouter(
     .use(echoRouter),
 );
 
+await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });
+
 const RESOURCE_METADATA = /resource_metadata="[^"]+"/u;
 
 const envelope = {
@@ -73,7 +75,6 @@ const connect = async ({
     .set({ role, twoFactorEnabled })
     .where(eq(userTable.id, id));
   const clientId = crypto.randomUUID();
-  const iat = Math.floor(Date.now() / 1000);
   await testDb.db.insert(oauthClientTable).values({
     id: clientId,
     clientId,
@@ -85,9 +86,10 @@ const connect = async ({
     clientId,
     userId: id,
     scopes: scope.split(" "),
-    createdAt: new Date(iat * 1000),
-    updatedAt: new Date(iat * 1000),
+    createdAt: new Date(),
+    updatedAt: new Date(),
   });
+  const iat = Math.floor(Date.now() / 1000);
   const { token } = await auth.api.signJWT({
     body: {
       payload: {
@@ -204,6 +206,19 @@ describe.concurrent("MCP", () => {
         properties: { images: { properties: { update: {}, delete: {} } } },
         required: ["x-version", "id"],
       },
+    });
+    expect(tools.get("update_product")).toMatchObject({
+      description: expect.stringContaining(
+        `File fields are not part of this tool: images.create, images.update[].file. To send them, call PATCH ${apiUrl}/products/:id as multipart/form-data.`,
+      ),
+    });
+    expect(tools.get("update_category")).toMatchObject({
+      description: expect.stringContaining(
+        "File fields are not part of this tool: file.",
+      ),
+    });
+    expect(tools.get("get_order")).not.toMatchObject({
+      description: expect.stringContaining("File fields"),
     });
     expect(tools.get("update_product")).not.toMatchObject({
       inputSchema: { properties: { images: { properties: { create: {} } } } },

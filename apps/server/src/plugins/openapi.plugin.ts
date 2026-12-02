@@ -31,6 +31,7 @@ export const openApiConfig = openapi({
           in: "cookie",
           name: authCookies.sessionToken.name,
         },
+        apiKey: { type: "apiKey", in: "header", name: "x-api-key" },
       },
     },
   },

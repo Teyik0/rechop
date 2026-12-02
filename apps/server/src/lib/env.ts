@@ -94,4 +94,6 @@ export const env = validateEnv();
 
 export const mcpResourceUrl = new URL("/mcp", env.BETTER_AUTH_URL).href;
 
+export const apiUrl = new URL("/api", env.DASHBOARD_URL).href;
+
 export const origins = env.WEB_ORIGINS.split(",");

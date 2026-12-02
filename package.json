@@ -25,6 +25,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "@elysia/eden": "2.0.0-rc.1",
+    "@better-auth/api-key": "1.7.29",
     "@better-auth/cimd": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
     "@better-auth/mcp": "1.7.29",

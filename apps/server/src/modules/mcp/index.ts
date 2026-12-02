@@ -12,7 +12,7 @@ import type { User } from "@spice-world/server/plugins/auth.plugin";
 import { chat, toolDefinition, toServerSentEventsResponse } from "@tanstack/ai";
 import type { UIMessage } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
-import { and, eq, getTableColumns, lte } from "drizzle-orm";
+import { and, eq, getTableColumns, lt } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
 import { Elysia, t } from "elysia";
 import { log } from "evlog";
@@ -20,10 +20,13 @@ import { log } from "evlog";
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
 import { MCP_INSTRUCTIONS } from "./instructions";
 import { createMcpServer } from "./server";
+import type { Scope } from "./tools";
 import { isScopeSatisfied, routeTools } from "./tools";
 
-export const chatAgent = (api: AnyElysia) => {
-  const tools = routeTools(api).filter(({ scope }) => scope === "mcp:read");
+export const chatAgent = (api: AnyElysia, granted: Scope = "mcp:read") => {
+  const tools = routeTools(api).filter(({ scope }) =>
+    isScopeSatisfied(scope, new Set([granted])),
+  );
 
   return ({
     apiKey,
@@ -50,7 +53,10 @@ export const chatAgent = (api: AnyElysia) => {
         description: tool.description,
         inputSchema: tool.inputSchema,
       }).server(async (input) => {
-        const response = await tool.call(input, user);
+        const response = await tool.call(input, {
+          agent: { id: threadId, via: "chat" },
+          user,
+        });
         return await response.json();
       }),
     ),
@@ -63,11 +69,11 @@ export const aiRouter = (api: AnyElysia) => {
 
   const handler = createMcpHandler(
     ({ requestInfo }) => {
-      const user = requestInfo && delegatedUsers.get(requestInfo);
-      if (!user) {
+      const delegation = requestInfo && delegatedUsers.get(requestInfo);
+      if (!delegation) {
         throw new Error("MCP request without a delegated user");
       }
-      return createMcpServer(tools, user);
+      return createMcpServer(tools, delegation);
     },
     { legacy: "reject", onerror: (error) => log.error(error) },
   );
@@ -84,9 +90,9 @@ export const aiRouter = (api: AnyElysia) => {
           and(
             eq(oauthConsentTable.userId, userTable.id),
             eq(oauthConsentTable.clientId, clientId),
-            lte(
+            lt(
               oauthConsentTable.createdAt,
-              new Date(Number(claims.iat) * 1000),
+              new Date((Number(claims.iat) + 1) * 1000),
             ),
           ),
         )
@@ -104,7 +110,10 @@ export const aiRouter = (api: AnyElysia) => {
         );
       }
 
-      delegatedUsers.set(request, user);
+      delegatedUsers.set(request, {
+        agent: { id: clientId, via: "mcp" },
+        user,
+      });
       return await handler.fetch(request, {
         authInfo: {
           token: "",

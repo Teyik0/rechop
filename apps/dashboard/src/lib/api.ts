@@ -1,3 +1,4 @@
+import { apiKeyClient } from "@better-auth/api-key/client";
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { treaty } from "@elysia/eden";
@@ -33,6 +34,7 @@ const plugins = [
   magicLinkClient(),
   lastLoginMethodClient(),
   oauthProviderClient(),
+  apiKeyClient(),
   inferAdditionalFields<typeof auth>(),
 ];
 

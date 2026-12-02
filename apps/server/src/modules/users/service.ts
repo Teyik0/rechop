@@ -1,4 +1,7 @@
+import { defaultKeyHasher } from "@better-auth/api-key";
 import { db } from "@spice-world/server/lib/db";
+import { API_KEY_PREFIX } from "@spice-world/server/plugins/auth.plugin";
+import { generateRandomString } from "better-auth/crypto";
 import {
   and,
   asc,
@@ -20,6 +23,7 @@ import type { SelectedFields } from "drizzle-orm/pg-core";
 
 import {
   accountTable,
+  apikeyTable,
   oauthAccessTokenTable,
   oauthClientTable,
   oauthConsentTable,
@@ -30,7 +34,12 @@ import {
   userTable,
 } from "../../../drizzle/schema";
 import { likePattern } from "../shared";
-import { AppNotFound, SessionNotFound, UserNotFound } from "./errors";
+import {
+  ApiKeyNotFound,
+  AppNotFound,
+  SessionNotFound,
+  UserNotFound,
+} from "./errors";
 import type * as UserModel from "./model";
 
 const banned = sql<boolean>`(coalesce(${userTable.banned}, false) and (${userTable.banExpires} is null or ${userTable.banExpires} > now()))`;
@@ -257,5 +266,28 @@ export const userService = {
       );
       return app;
     });
+  },
+
+  async rollApiKey(userId: string, id: string) {
+    const key = `${API_KEY_PREFIX}${generateRandomString(64, "a-z", "A-Z")}`;
+    const [rolled] = await db
+      .update(apikeyTable)
+      .set({
+        key: await defaultKeyHasher(key),
+        start: key.slice(0, 6),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(apikeyTable.id, id),
+          eq(apikeyTable.referenceId, userId),
+          or(
+            isNull(apikeyTable.expiresAt),
+            gt(apikeyTable.expiresAt, new Date()),
+          ),
+        ),
+      )
+      .returning({ id: apikeyTable.id });
+    return rolled ? { id: rolled.id, key } : new ApiKeyNotFound();
   },
 };

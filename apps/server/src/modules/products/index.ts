@@ -241,7 +241,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "update_product",
         description:
-          "Update a product's fields, variants, inventories and collections in one atomic call. Prices are in euro cents. Pass x-version from get_product; a stale version is rejected. Image upload is not available over MCP.",
+          "Update a product's fields, variants, inventories and collections in one atomic call. Prices are in euro cents. Pass x-version from get_product; a stale version is rejected.",
       },
     },
     async ({ params, body, headers, invalidate }) => {
