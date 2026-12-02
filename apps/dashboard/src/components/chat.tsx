@@ -24,7 +24,7 @@ import {
   XIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { createContext, use, useEffect, useState } from "react";
+import { createContext, use, useEffect, useMemo, useState } from "react";
 
 const ChatContext = createContext<{ open: boolean; toggle: () => void }>({
   open: false,
@@ -49,6 +49,10 @@ export function ChatProvider({
   defaultOpen: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const chat = useMemo(
+    () => ({ open, toggle: () => setOpen((value) => !value) }),
+    [open],
+  );
 
   useEffect(() => {
     cookieStore.set({
@@ -70,11 +74,7 @@ export function ChatProvider({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  return (
-    <ChatContext value={{ open, toggle: () => setOpen((value) => !value) }}>
-      {children}
-    </ChatContext>
-  );
+  return <ChatContext value={chat}>{children}</ChatContext>;
 }
 
 export function ChatTrigger() {
