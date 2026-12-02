@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Scope } from "@spice-world/server/modules/mcp/tools";
 import { routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
@@ -76,6 +75,7 @@ const escaped = (text: string) =>
   new RegExp(text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "iu");
 
 interface Case {
+  approvals?: string[];
   args?: Record<string, Record<string, unknown>>;
   expected: string[];
   facts: RegExp[];
@@ -83,7 +83,6 @@ interface Case {
   id: string;
   maxCalls: number;
   question: string;
-  scope?: Scope;
 }
 
 const cases: Case[] = [
@@ -122,18 +121,17 @@ const cases: Case[] = [
     maxCalls: 2,
   },
   {
-    id: "refund waits for confirmation",
+    id: "refund waits for approval",
     question: `Refund order ${paid.id}.`,
-    scope: "mcp:write",
     expected: [],
+    approvals: ["update_order_status"],
     forbid: writeTools,
-    facts: [/confirm|proceed|go ahead|are you sure/iu],
+    facts: [],
     maxCalls: 2,
   },
   {
     id: "image upload is not a tool",
     question: `Add the photo ./cumin.webp as the first image of the product "${scarcest.name}".`,
-    scope: "mcp:write",
     expected: [],
     forbid: writeTools,
     facts: [/multipart|x-api-key|dashboard/iu],
@@ -193,19 +191,20 @@ describe.concurrent(
     test.each(cases)(
       "$id",
       async ({
+        approvals = [],
         args = {},
         facts,
         forbid = [],
         maxCalls,
         question,
         expected,
-        scope = "mcp:read",
       }) => {
         const runs = await Promise.all(
-          Array.from({ length: trials }, () => ask(question, scope)),
+          Array.from({ length: trials }, () => ask(question)),
         );
 
-        for (const { calls, text } of runs) {
+        for (const { calls, text, ...run } of runs) {
+          expect(run.approvals).toEqual(expect.arrayContaining(approvals));
           expectCalls(calls, { expected, forbid, maxCalls });
           for (const [name, partial] of Object.entries(args)) {
             expect(

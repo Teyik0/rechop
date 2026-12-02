@@ -2,7 +2,6 @@ import { expect } from "bun:test";
 
 import { env } from "@spice-world/server/lib/env";
 import { chatAgent } from "@spice-world/server/modules/mcp";
-import type { Scope } from "@spice-world/server/modules/mcp/tools";
 import { chat } from "@tanstack/ai";
 import { eq } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
@@ -47,13 +46,11 @@ export const asker = (
   user: Awaited<ReturnType<typeof createAdmin>>,
   clientTools: Agent["tools"] = [],
 ) => {
-  const agents = {
-    "mcp:read": chatAgent(api),
-    "mcp:write": chatAgent(api, "mcp:write"),
-  };
-  return async (question: string, scope: Scope = "mcp:read") => {
+  const agents = chatAgent(api);
+  return async (question: string) => {
     const calls: Call[] = [];
-    const agent = agents[scope]({
+    const approvals: string[] = [];
+    const agent = agents({
       apiKey,
       threadId: crypto.randomUUID(),
       user,
@@ -73,10 +70,13 @@ export const asker = (
               result,
             });
           },
+          onToolPhaseComplete: (_, { needsApproval }) => {
+            approvals.push(...needsApproval.map(({ toolName }) => toolName));
+          },
         },
       ],
     });
-    return { calls, text };
+    return { approvals, calls, text };
   };
 };
 

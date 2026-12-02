@@ -23,16 +23,13 @@ import { Elysia, t } from "elysia";
 import { log } from "evlog";
 
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
-import { MCP_INSTRUCTIONS } from "./instructions";
+import { CHAT_INSTRUCTIONS } from "./instructions";
 import * as McpModel from "./model";
 import { createMcpServer } from "./server";
-import type { Scope } from "./tools";
 import { isScopeSatisfied, routeTools } from "./tools";
 
-export const chatAgent = (api: AnyElysia, granted: Scope = "mcp:read") => {
-  const tools = routeTools(api).filter(({ scope }) =>
-    isScopeSatisfied(scope, new Set([granted])),
-  );
+export const chatAgent = (api: AnyElysia) => {
+  const tools = routeTools(api);
 
   return ({
     apiKey,
@@ -51,7 +48,7 @@ export const chatAgent = (api: AnyElysia, granted: Scope = "mcp:read") => {
         "x-opencode-session": threadId,
       },
     }),
-    systemPrompts: [MCP_INSTRUCTIONS],
+    systemPrompts: [CHAT_INSTRUCTIONS],
     threadId,
     tools: [
       ...tools.map((tool) =>
@@ -59,6 +56,7 @@ export const chatAgent = (api: AnyElysia, granted: Scope = "mcp:read") => {
           name: tool.name,
           description: tool.description,
           inputSchema: tool.inputSchema,
+          needsApproval: tool.scope === "mcp:write",
         }).server(async (input) => {
           const response = await tool.call(input, {
             agent: { id: threadId, via: "chat" },
