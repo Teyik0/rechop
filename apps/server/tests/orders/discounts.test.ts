@@ -470,7 +470,21 @@ describe.concurrent("Checkout with a discount code", () => {
     ).not.toBeInstanceOf(Error);
   });
 
-  test("a customer back from Stripe gets their single-use code again, never from a paid session", async () => {
+  const abandon = async (orderId: string) =>
+    await testDb.db
+      .update(orderTable)
+      .set({ createdAt: sql`now() - interval '1 minute'` })
+      .where(eq(orderTable.id, orderId));
+
+  const statusOf = async (orderId: string) => {
+    const [row] = await testDb.db
+      .select({ status: orderTable.status })
+      .from(orderTable)
+      .where(eq(orderTable.id, orderId));
+    return row?.status;
+  };
+
+  test("a customer back from Stripe gets their single-use code again, never from a fresh or paid session", async () => {
     const userId = await createTestUser(testDb);
     const variant = await createTestVariant(testDb, { price: 1000 });
     const discount = await createDiscount({
@@ -481,23 +495,62 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     const item = { variantId: variant.id, quantity: 1 };
     const left = await placed(userId, discount.code, item);
-    const back = await placed(userId, discount.code, item);
-    expect(stripe.statuses.get(left.stripeSessionId)).toBe("expired");
-    const [leftRow] = await testDb.db
-      .select({ status: orderTable.status })
-      .from(orderTable)
-      .where(eq(orderTable.id, left.id));
-    expect(leftRow?.status).toBe("CANCELLED");
-    expect(await usedOf(back.discountCodeId as string)).toBe(1);
-    stripe.statuses.set(back.stripeSessionId, "complete");
     expect(await checkout(userId, discount.code, item)).toMatchObject({
       code: "DISCOUNT_EXHAUSTED",
     });
-    const [backRow] = await testDb.db
-      .select({ status: orderTable.status })
-      .from(orderTable)
-      .where(eq(orderTable.id, back.id));
-    expect(backRow?.status).toBe("PENDING");
+    expect(await statusOf(left.id)).toBe("PENDING");
+    await abandon(left.id);
+    const back = await placed(userId, discount.code, item);
+    expect(stripe.statuses.get(left.stripeSessionId)).toBe("expired");
+    expect(await statusOf(left.id)).toBe("CANCELLED");
+    expect(await usedOf(back.discountCodeId as string)).toBe(1);
+    stripe.statuses.set(back.stripeSessionId, "complete");
+    await abandon(back.id);
+    expect(await checkout(userId, discount.code, item)).toMatchObject({
+      code: "DISCOUNT_EXHAUSTED",
+    });
+    expect(await statusOf(back.id)).toBe("PENDING");
+    await expectNoDrift(testDb);
+  });
+
+  test("another code of the discount releases a hold only when the discount is once per customer", async () => {
+    const [userId, otherUser] = await Promise.all([
+      createTestUser(testDb),
+      createTestUser(testDb),
+    ]);
+    const variant = await createTestVariant(testDb, { price: 1000 });
+    const item = { variantId: variant.id, quantity: 1 };
+    const holdAndRetry = async (oncePerCustomer: boolean) => {
+      const discount = await createDiscount({
+        kind: "PERCENT",
+        value: 10,
+        appliesTo: "ORDER",
+        oncePerCustomer,
+        codes: { code: code(), usageLimit: 1 },
+      });
+      const added = await discountService.addCodes({
+        id: discount.id,
+        code: code(),
+        usageLimit: 1,
+      });
+      if (added instanceof Error) {
+        throw added;
+      }
+      const other = added.codes.find(({ code: one }) => one !== discount.code);
+      expectDefined(other);
+      const held = await placed(userId, discount.code, item);
+      await abandon(held.id);
+      if (!oncePerCustomer) {
+        await placed(otherUser, other.code, item);
+      }
+      return { held, outcome: await checkout(userId, other.code, item) };
+    };
+    const shared = await holdAndRetry(false);
+    expect(shared.outcome).toMatchObject({ code: "DISCOUNT_EXHAUSTED" });
+    expect(await statusOf(shared.held.id)).toBe("PENDING");
+    const once = await holdAndRetry(true);
+    expect(once.outcome).not.toBeInstanceOf(Error);
+    expect(await statusOf(once.held.id)).toBe("CANCELLED");
     await expectNoDrift(testDb);
   });
 

@@ -183,7 +183,7 @@ const reachText = (saved: Discount, targets: Target[]) => {
     return "Save to update the eligible variants.";
   }
   const { variants, products } = saved.reach;
-  return variants > REACH_CAP
+  return products === null
     ? `Eligible now: more than ${targetCount("variant", REACH_CAP)}.`
     : `Eligible now: ${targetCount("variant", variants)} across ${targetCount("product", products)}.`;
 };

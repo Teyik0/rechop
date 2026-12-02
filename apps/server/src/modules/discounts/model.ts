@@ -237,7 +237,7 @@ export const discountResult = t.Object(
       ),
     ),
     reach: t.Object(
-      { products: t.Integer(), variants: t.Integer() },
+      { products: t.Nullable(t.Integer()), variants: t.Integer() },
       { additionalProperties: false },
     ),
     stats: t.Object(

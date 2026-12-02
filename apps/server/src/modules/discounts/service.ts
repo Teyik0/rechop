@@ -375,7 +375,9 @@ async function find(id: string, tx: Tx | typeof db = db) {
     discount.appliesTo === "ITEMS"
       ? tx
           .select({
-            products: countDistinct(reached.productId),
+            products: sql<
+              number | null
+            >`(case when ${count()} > ${REACH_CAP} then null else ${countDistinct(reached.productId)} end)::int`,
             variants: count(),
           })
           .from(reached)

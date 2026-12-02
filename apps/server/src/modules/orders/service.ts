@@ -23,6 +23,7 @@ import { Resend } from "resend";
 
 import {
   discountCodeTable,
+  discountTable,
   imageTable,
   inventoryTable,
   orderItemInventoryTable,
@@ -70,6 +71,7 @@ import {
 
 const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
+const HOLD_REPLACEABLE_AFTER = "30 seconds";
 export const STALE_BATCH = 20;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -297,18 +299,32 @@ export const orderService = {
         and(
           eq(orderTable.userId, userId),
           eq(orderTable.status, "PENDING"),
+          lt(
+            orderTable.createdAt,
+            sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`,
+          ),
           inArray(
             orderTable.discountCodeId,
             db
               .select({ id: discountCodeTable.id })
               .from(discountCodeTable)
+              .innerJoin(
+                discountTable,
+                eq(discountTable.id, discountCodeTable.discountId),
+              )
               .where(
-                inArray(
-                  discountCodeTable.discountId,
-                  db
-                    .select({ id: discountCodeTable.discountId })
-                    .from(discountCodeTable)
-                    .where(eq(discountCodeTable.code, discountCode)),
+                or(
+                  eq(discountCodeTable.code, discountCode),
+                  and(
+                    eq(discountTable.oncePerCustomer, true),
+                    inArray(
+                      discountCodeTable.discountId,
+                      db
+                        .select({ id: discountCodeTable.discountId })
+                        .from(discountCodeTable)
+                        .where(eq(discountCodeTable.code, discountCode)),
+                    ),
+                  ),
                 ),
               ),
           ),
