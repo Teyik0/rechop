@@ -1,0 +1,19 @@
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_75db2ac5e50f2d::t_b2337b7bdec5df 456
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b956c2ec415785856a6f88d712337dd8b2dd6493",
+  "prompts": {},
+  "sessions": {
+    "s_75db2ac5e50f2d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b62da198-2a23-411a-b780-42ec9f0ae556",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
