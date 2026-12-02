@@ -1,0 +1,341 @@
+import * as McpModel from "@spice-world/server/modules/mcp/model";
+import { Button } from "@spice-world/ui/components/button";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupTextarea,
+} from "@spice-world/ui/components/input-group";
+import { Sheet, SheetContent } from "@spice-world/ui/components/sheet";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@spice-world/ui/components/tooltip";
+import { useIsMobile } from "@spice-world/ui/hooks/use-mobile";
+import {
+  fetchServerSentEvents,
+  localStoragePersistence,
+  useChat,
+} from "@tanstack/ai-react";
+import { Markdown } from "@tanstack/markdown/react";
+import {
+  ArrowUpIcon,
+  MessageCircleIcon,
+  SquareIcon,
+  SquarePenIcon,
+  XIcon,
+} from "lucide-react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
+import { createContext, use, useEffect, useMemo, useState } from "react";
+import { Value } from "typebox/value";
+
+import { ChatChart, markdownComponents } from "./chat-chart";
+
+const ChatContext = createContext<{
+  open: boolean;
+  setOpen: Dispatch<SetStateAction<boolean>>;
+}>({ open: false, setOpen: () => undefined });
+
+const connection = fetchServerSentEvents("/api/chat");
+
+export const chatStorage = localStoragePersistence({ keyPrefix: "chat:" });
+
+const SUGGESTIONS = [
+  "Which products are low on stock?",
+  "Summarize this week's orders",
+  "List paid orders not shipped yet",
+];
+
+export function ChatProvider({
+  children,
+  defaultOpen,
+}: {
+  children: ReactNode;
+  defaultOpen: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const chat = useMemo(() => ({ open, setOpen }), [open]);
+
+  useEffect(() => {
+    cookieStore.set({
+      name: "chat_state",
+      value: String(open && matchMedia("(min-width: 48rem)").matches),
+      path: "/",
+      expires: Date.now() + 31_536_000_000,
+    });
+  }, [open]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "j" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        setOpen((value) => !value);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return <ChatContext value={chat}>{children}</ChatContext>;
+}
+
+export function ChatTrigger() {
+  const { open, setOpen } = use(ChatContext);
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-label="Toggle assistant"
+            aria-pressed={open}
+            className="ml-auto"
+            onClick={() => setOpen((value) => !value)}
+            size="icon-sm"
+            variant={open ? "secondary" : "ghost"}
+          />
+        }
+      >
+        <MessageCircleIcon />
+      </TooltipTrigger>
+      <TooltipContent>Assistant (⌘J / Ctrl+J)</TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function ChatPanel({ userId }: { userId: string }) {
+  const { open, setOpen } = use(ChatContext);
+  const isMobile = useIsMobile();
+  const { messages, sendMessage, isLoading, error, clear, stop, reload } =
+    useChat({ connection, threadId: userId, persistence: chatStorage });
+  const [draft, setDraft] = useState("");
+  const last = messages.at(-1);
+  const thinking =
+    isLoading && (last?.role === "user" || last?.parts.at(-1)?.type !== "text");
+
+  if (!open) {
+    return null;
+  }
+
+  const send = (content: string) => {
+    if (content.trim() && !isLoading) {
+      sendMessage(content.trim());
+    }
+  };
+
+  const panel = (
+    <>
+      <header className="flex h-12 shrink-0 items-center gap-1 border-b px-4">
+        <h2 className="text-sm font-medium">Assistant</h2>
+        <Button
+          aria-label="New conversation"
+          className="ml-auto"
+          disabled={messages.length === 0 || isLoading}
+          onClick={clear}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <SquarePenIcon />
+        </Button>
+        <Button
+          aria-label="Close assistant"
+          onClick={() => setOpen(false)}
+          size="icon-sm"
+          variant="ghost"
+        >
+          <XIcon />
+        </Button>
+      </header>
+
+      <div
+        aria-live="polite"
+        className="flex flex-1 flex-col-reverse overflow-y-auto overscroll-contain"
+      >
+        <div className="flex flex-col gap-4 p-4 text-sm">
+          {messages.length === 0 && (
+            <div className="flex flex-col gap-2 pt-8">
+              <p className="text-muted-foreground mb-1">
+                Ask about orders, products or stock.
+              </p>
+              {SUGGESTIONS.map((suggestion) => (
+                <Button
+                  className="h-auto justify-start py-2 text-left whitespace-normal"
+                  key={suggestion}
+                  onClick={() => send(suggestion)}
+                  variant="outline"
+                >
+                  {suggestion}
+                </Button>
+              ))}
+            </div>
+          )}
+          {messages.map((message) =>
+            message.role === "user" ? (
+              <div
+                className="bg-muted max-w-[85%] self-end rounded-2xl rounded-br-sm px-3 py-2 whitespace-pre-wrap"
+                key={message.id}
+              >
+                {message.parts.map((part) =>
+                  part.type === "text" ? part.content : null,
+                )}
+              </div>
+            ) : (
+              <div
+                className="flex flex-col gap-2 leading-relaxed"
+                key={message.id}
+              >
+                {message.parts.map((part, index) => {
+                  if (part.type === "text") {
+                    return (
+                      <div
+                        className="[&_a]:underline [&_code]:font-mono [&_code]:text-xs [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
+                        // biome-ignore lint/suspicious/noArrayIndexKey: text parts have no id
+                        key={index}
+                      >
+                        <Markdown components={markdownComponents}>
+                          {part.content}
+                        </Markdown>
+                      </div>
+                    );
+                  }
+                  if (part.type === "tool-call") {
+                    if (
+                      part.name === "render_chart" &&
+                      part.output?.rendered === true &&
+                      Value.Check(McpModel.chart, part.input)
+                    ) {
+                      return <ChatChart key={part.id} {...part.input} />;
+                    }
+                    return (
+                      <span
+                        className="text-muted-foreground inline-flex w-fit items-center gap-1.5 rounded-md border px-1.5 py-0.5 font-mono text-xs"
+                        key={part.id}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`size-1.5 rounded-full ${part.output === undefined ? "bg-warning animate-pulse" : "bg-success"}`}
+                        />
+                        {part.name}
+                      </span>
+                    );
+                  }
+                  return null;
+                })}
+              </div>
+            ),
+          )}
+          {thinking ? (
+            <p
+              className="text-muted-foreground flex items-center gap-2 text-xs"
+              role="status"
+            >
+              <span aria-hidden="true" className="flex gap-1">
+                {["0ms", "150ms", "300ms"].map((delay) => (
+                  <span
+                    className="size-1.5 animate-bounce rounded-full bg-current motion-reduce:animate-none"
+                    key={delay}
+                    style={{ animationDelay: delay }}
+                  />
+                ))}
+              </span>
+              Thinking…
+            </p>
+          ) : null}
+          {error ? (
+            <p className="text-destructive" role="alert">
+              {error.message}{" "}
+              <button
+                className="font-medium underline"
+                onClick={reload}
+                type="button"
+              >
+                Retry
+              </button>
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <form
+        className="p-2 pt-0"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (isLoading) {
+            return;
+          }
+          send(draft);
+          setDraft("");
+        }}
+      >
+        <InputGroup>
+          <InputGroupTextarea
+            aria-label="Message"
+            className="max-h-40"
+            name="message"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                setOpen(false);
+              }
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing
+              ) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder="Ask the assistant…"
+            value={draft}
+          />
+          <InputGroupAddon align="block-end">
+            <span className="text-muted-foreground text-xs">
+              Stored on this device only
+            </span>
+            {isLoading ? (
+              <InputGroupButton
+                aria-label="Stop"
+                className="ml-auto"
+                onClick={stop}
+                size="icon-xs"
+                variant="secondary"
+              >
+                <SquareIcon />
+              </InputGroupButton>
+            ) : (
+              <InputGroupButton
+                aria-label="Send"
+                className="ml-auto"
+                size="icon-xs"
+                type="submit"
+                variant="default"
+              >
+                <ArrowUpIcon />
+              </InputGroupButton>
+            )}
+          </InputGroupAddon>
+        </InputGroup>
+      </form>
+    </>
+  );
+
+  return isMobile ? (
+    <Sheet onOpenChange={setOpen} open>
+      <SheetContent
+        aria-label="Assistant"
+        className="bg-background w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none"
+        showCloseButton={false}
+      >
+        {panel}
+      </SheetContent>
+    </Sheet>
+  ) : (
+    <aside
+      aria-label="Assistant"
+      className="bg-background sticky top-2 my-2 mr-2 hidden h-[calc(100svh-1rem)] w-96 shrink-0 flex-col rounded-xl shadow-sm md:flex"
+    >
+      {panel}
+    </aside>
+  );
+}

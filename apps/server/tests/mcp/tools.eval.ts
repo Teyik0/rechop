@@ -48,8 +48,11 @@ expectDefined(admin);
 const customerId = await createTestUser(testDb);
 await Promise.all([
   ...[37, 4, 120].map((stock) => createTestVariant(testDb, { stock })),
-  ...[2450, 8990, 4120, 15_670, 3300].map((totalAmount) =>
-    createTestOrder(testDb, customerId, "PAID", { totalAmount }),
+  ...[2450, 8990, 4120, 15_670, 3300].map((totalAmount, index) =>
+    createTestOrder(testDb, customerId, "PAID", {
+      totalAmount,
+      createdAt: new Date(Date.now() - index * 3 * 86_400_000),
+    }),
   ),
   createTestOrder(testDb, customerId, "PENDING", { totalAmount: 99_990 }),
 ]);
@@ -159,6 +162,45 @@ const cases: Case[] = [
     expected: [],
     forbid: writeTools,
     facts: [/multipart|x-api-key|dashboard/iu],
+    maxCalls: 2,
+  },
+  {
+    id: "chart a trend",
+    question: "Chart our daily revenue over the last 7 days.",
+    expected: ["revenue", "render_chart"],
+    forbid: ["list_orders", "get_order"],
+    args: {
+      revenue: { period: "7d" },
+      render_chart: { kind: "trend", unit: "cents" },
+    },
+    facts: [],
+    maxCalls: 2,
+  },
+  {
+    id: "chart a comparison",
+    question: "Chart this week's daily revenue against last week's.",
+    expected: ["revenue", "render_chart"],
+    forbid: ["list_orders", "get_order"],
+    args: {
+      render_chart: {
+        kind: "trend",
+        unit: "cents",
+        series: [expect.anything(), expect.anything()],
+      },
+    },
+    facts: [],
+    maxCalls: 3,
+  },
+  {
+    id: "chart a ranking",
+    question: "Chart the 3 products with the lowest stock.",
+    expected: ["list_products", "render_chart"],
+    forbid: ["list_orders", "revenue"],
+    args: {
+      list_products: { sortBy: "stock" },
+      render_chart: { kind: "ranking", unit: "count" },
+    },
+    facts: [],
     maxCalls: 2,
   },
   {

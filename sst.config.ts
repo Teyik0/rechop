@@ -105,6 +105,7 @@ export default $config({
       },
     });
     const serverSecrets = [
+      "AI_API_KEY",
       "UPLOADTHING_TOKEN",
       "BETTER_AUTH_SECRET",
       "BETTER_AUTH_URL",

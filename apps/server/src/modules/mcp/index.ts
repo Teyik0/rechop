@@ -19,6 +19,7 @@ import { log } from "evlog";
 
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
 import { MCP_INSTRUCTIONS } from "./instructions";
+import * as McpModel from "./model";
 import { createMcpServer } from "./server";
 import type { Scope } from "./tools";
 import { isScopeSatisfied, routeTools } from "./tools";
@@ -47,19 +48,27 @@ export const chatAgent = (api: AnyElysia, granted: Scope = "mcp:read") => {
     }),
     systemPrompts: [MCP_INSTRUCTIONS],
     threadId,
-    tools: tools.map((tool) =>
+    tools: [
+      ...tools.map((tool) =>
+        toolDefinition({
+          name: tool.name,
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+        }).server(async (input) => {
+          const response = await tool.call(input, {
+            agent: { id: threadId, via: "chat" },
+            user,
+          });
+          return await response.json();
+        }),
+      ),
       toolDefinition({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-      }).server(async (input) => {
-        const response = await tool.call(input, {
-          agent: { id: threadId, via: "chat" },
-          user,
-        });
-        return await response.json();
-      }),
-    ),
+        name: "render_chart",
+        description:
+          "Draw a chart in the chat from values another tool returned. Use it when the user asks for a chart, or when a trend or a ranking of more than 5 values reads better as one than as a table.",
+        inputSchema: McpModel.chart,
+      }).server(async () => ({ rendered: true })),
+    ],
   });
 };
 
@@ -148,13 +157,14 @@ export const aiRouter = (api: AnyElysia) => {
           threadId: t.Optional(t.String({ minLength: 1 })),
         }),
       },
-      ({ body, user, problem }) => {
+      ({ body, user, problem, server, request }) => {
         if (!env.AI_API_KEY) {
           return problem(503, {
             code: "MISSING_AI_API_KEY",
             detail: "AI_API_KEY is not configured",
           });
         }
+        server?.timeout(request, 255);
 
         return toServerSentEventsResponse(
           chat({

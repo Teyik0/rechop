@@ -13,6 +13,8 @@ import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { Fragment } from "react";
 
+import { ChatTrigger } from "./chat";
+
 export function Page({
   children,
   parents = [],
@@ -47,6 +49,7 @@ export function Page({
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
+        <ChatTrigger />
       </header>
       <div className="flex flex-1 flex-col gap-6 p-6">{children}</div>
     </>
