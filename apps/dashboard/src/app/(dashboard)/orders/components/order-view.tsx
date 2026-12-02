@@ -449,11 +449,13 @@ function Items({ order }: { order: Order }) {
   const units = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   const totals = [
     ["Subtotal", formatPrice(order.subtotalAmount)],
-    ...(order.discountAmount
+    ...(order.discountCode
       ? [
           [
             `Discount · ${order.discountCode}`,
-            `−${formatPrice(order.discountAmount)}`,
+            order.discountAmount
+              ? `−${formatPrice(order.discountAmount)}`
+              : "Free shipping",
           ] as const,
         ]
       : []),

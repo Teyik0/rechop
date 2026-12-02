@@ -76,6 +76,14 @@ const shortDate = new Intl.DateTimeFormat("en-US", {
 export const formatDay = (value: Date | string) =>
   shortDate.format(new Date(value));
 
+const shopDay = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: SHOP_TIME_ZONE,
+});
+export const formatShopDay = (value: Date | string) =>
+  shopDay.format(new Date(value));
+
 const count = new Intl.NumberFormat("en-US");
 const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 export const changeOf = (current: number, previous: number) => {

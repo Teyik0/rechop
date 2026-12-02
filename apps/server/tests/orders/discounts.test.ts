@@ -369,6 +369,15 @@ describe.concurrent("Checkout with a discount code", () => {
         expect.objectContaining({ code: "DISCOUNT_EXHAUSTED" }),
       ),
     );
+    const coupons = await Promise.all(
+      stripe.coupons.mock.calls.flatMap(([params], i) =>
+        (params as Stripe.CouponCreateParams).name === discount.code
+          ? [stripe.coupons.mock.results[i]?.value as Promise<{ id: string }>]
+          : [],
+      ),
+    );
+    const deleted = stripe.deleteCoupon.mock.calls.map(([id]) => id);
+    expect(coupons.filter(({ id }) => !deleted.includes(id))).toHaveLength(1);
     const [codeRow] = discount.codes;
     expectDefined(codeRow);
     expect(await usedOf(codeRow.id)).toBe(1);

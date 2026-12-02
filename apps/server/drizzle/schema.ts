@@ -351,7 +351,7 @@ export const orderTable = pgTable(
     index("Order_discountCodeId_idx").on(table.discountCodeId),
     check(
       "Order_discount_check",
-      sql`${table.discountAmount} between 0 and ${table.subtotalAmount} and (${table.discountCodeId} is null) = (${table.discountCode} is null)`,
+      sql`${table.discountAmount} between 0 and ${table.subtotalAmount} and (${table.discountCodeId} is null) = (${table.discountCode} is null) and (${table.discountCodeId} is not null or ${table.discountAmount} = 0)`,
     ),
     index("Order_createdAt_idx").using(
       "btree",
@@ -961,7 +961,7 @@ export const discountTable = pgTable(
   (table) => [
     check(
       "Discount_value_check",
-      sql`case ${table.kind} when 'PERCENT' then ${table.value} between 1 and 100 when 'AMOUNT' then ${table.value} > 0 else ${table.value} is null end`,
+      sql`case ${table.kind} when 'PERCENT' then coalesce(${table.value} between 1 and 100, false) when 'AMOUNT' then coalesce(${table.value} > 0, false) else ${table.value} is null end`,
     ),
     check("Discount_minSubtotal_check", sql`${table.minSubtotal} >= 0`),
     check("Discount_period_check", sql`${table.endsAt} > ${table.startsAt}`),

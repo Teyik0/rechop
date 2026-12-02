@@ -72,7 +72,7 @@ interface DiscountRule {
   kind: discountKind;
   startsAt?: When;
   targets?: target[];
-  value?: number;
+  value?: number | null;
 }
 
 const ruleBreak = ({
@@ -89,7 +89,7 @@ const ruleBreak = ({
   if (kind === "AMOUNT" && !value) {
     return "An AMOUNT discount needs a value in cents";
   }
-  if (kind === "FREE_SHIPPING" && value !== undefined) {
+  if (kind === "FREE_SHIPPING" && value !== undefined && value !== null) {
     return "A FREE_SHIPPING discount takes no value";
   }
   if ((appliesTo === "ITEMS") !== targets.length > 0) {
@@ -108,7 +108,7 @@ const ruleBreak = ({
 const ruleFields = {
   name: t.String({ minLength: 1, maxLength: 100 }),
   kind: discountKind,
-  value: t.Optional(t.Integer({ minimum: 1, maximum: MAX_PRICE })),
+  value: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: MAX_PRICE }))),
   appliesTo: discountScope,
   targets: t.Optional(t.Array(target, { maxItems: 500 })),
   minSubtotal: t.Integer({ minimum: 0, maximum: MAX_PRICE }),

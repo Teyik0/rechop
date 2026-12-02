@@ -64,6 +64,7 @@ import {
   checkoutSession,
   closeStripeCheckout,
   createStripeCheckout,
+  deleteStripeCoupon,
   refundStripePayment,
 } from "./stripe";
 
@@ -221,6 +222,7 @@ export const orderService = {
           }
           if (
             cart.totalAmount !== quote.totalAmount ||
+            cart.discountAmount !== quote.discountAmount ||
             cart.lines.some(
               (line, i) => line.unitPrice !== quote.lines[i]?.unitPrice,
             )
@@ -271,6 +273,9 @@ export const orderService = {
     } finally {
       if (!placed) {
         await expireUnused(checkout.id);
+        if (checkout.couponId) {
+          await deleteStripeCoupon(checkout.couponId);
+        }
       }
     }
   },

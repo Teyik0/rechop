@@ -29,7 +29,11 @@ import { LoadMore } from "../../../../components/load-more";
 import { ROW_LINK } from "../../../../components/row-link";
 import { Stats } from "../../../../components/stats";
 import { api } from "../../../../lib/api";
-import { formatCount, formatDay, formatPrice } from "../../../../lib/format";
+import {
+  formatCount,
+  formatPrice,
+  formatShopDay,
+} from "../../../../lib/format";
 
 export const discountsQuery = t.Omit(DiscountModel.getQuery, ["skip", "take"], {
   additionalProperties: false,
@@ -66,10 +70,10 @@ export const periodText = ({
 }: Pick<Discount, "startsAt" | "endsAt" | "state">) => {
   if (state === "scheduled") {
     return endsAt
-      ? `${formatDay(startsAt)} → ${formatDay(endsAt)}`
-      : `From ${formatDay(startsAt)}`;
+      ? `${formatShopDay(startsAt)} → ${formatShopDay(endsAt)}`
+      : `From ${formatShopDay(startsAt)}`;
   }
-  return endsAt ? `Until ${formatDay(endsAt)}` : "No end";
+  return endsAt ? `Until ${formatShopDay(endsAt)}` : "No end";
 };
 
 export const STATES = {
@@ -140,15 +144,16 @@ export const targetCount = (type: DiscountModel.targetType, count: number) =>
   `${formatCount(count)} ${TARGET_NAMES[type][count === 1 ? 0 : 1]}`;
 
 function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
+  const minimum = discount.minSubtotal ? (
+    <span className="text-muted-foreground text-xs tabular-nums">
+      min {formatPrice(discount.minSubtotal)}
+    </span>
+  ) : null;
   if (discount.appliesTo === "ORDER") {
     return (
       <div className="grid">
         Whole order
-        {discount.minSubtotal ? (
-          <span className="text-muted-foreground text-xs tabular-nums">
-            min {formatPrice(discount.minSubtotal)}
-          </span>
-        ) : null}
+        {minimum}
       </div>
     );
   }
@@ -166,6 +171,7 @@ function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
           {only.count > 1 ? ` +${formatCount(only.count - 1)}` : ""}
         </span>
       ) : null}
+      {minimum}
     </div>
   );
 }

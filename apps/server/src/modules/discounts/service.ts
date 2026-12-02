@@ -383,20 +383,31 @@ async function addCodes(
   discountId: string,
   { usageLimit, ...codes }: DiscountModel.codesBody,
 ) {
-  const values =
-    "code" in codes
-      ? [codes.code]
-      : Array.from({ length: codes.count }, () =>
-          randomCode(codes.prefix, codes.length),
-        );
-  await tx.insert(discountCodeTable).values(
-    values.map((code) => ({
-      id: Bun.randomUUIDv7(),
-      discountId,
-      code,
-      usageLimit,
-    })),
-  );
+  const row = (code: string) => ({
+    id: Bun.randomUUIDv7(),
+    discountId,
+    code,
+    usageLimit,
+  });
+  if ("code" in codes) {
+    await tx.insert(discountCodeTable).values(row(codes.code));
+    return;
+  }
+  const generate = async (left: number): Promise<void> => {
+    const added = await tx
+      .insert(discountCodeTable)
+      .values(
+        Array.from({ length: left }, () =>
+          row(randomCode(codes.prefix, codes.length)),
+        ),
+      )
+      .onConflictDoNothing({ target: discountCodeTable.code })
+      .returning({ id: discountCodeTable.id });
+    if (added.length < left) {
+      await generate(left - added.length);
+    }
+  };
+  await generate(codes.count);
 }
 
 async function setTargets(

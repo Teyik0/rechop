@@ -227,6 +227,12 @@ function downloadCodes(name: string, codes: Discount["codes"]) {
 }
 
 const codesError = (codes: Codes) => {
+  if (
+    codes.usageLimit !== undefined &&
+    !(Number.isInteger(codes.usageLimit) && codes.usageLimit >= 1)
+  ) {
+    return "Each code takes at least 1 use, or leave it empty for unlimited";
+  }
   if ("code" in codes) {
     return CODE_PATTERN.test(codes.code)
       ? undefined
@@ -234,6 +240,9 @@ const codesError = (codes: Codes) => {
   }
   if (!(codes.count >= 1 && codes.count <= 500)) {
     return "Generate 1 to 500 codes";
+  }
+  if (!(codes.length >= 6 && codes.length <= 16)) {
+    return "The random part takes 6 to 16 characters";
   }
   return PREFIX_PATTERN.test(codes.prefix)
     ? undefined
@@ -432,7 +441,7 @@ function UsesField({
       <NumberInput
         id="codes-uses"
         min={1}
-        onChange={(uses) => onChange(uses && uses >= 1 ? uses : undefined)}
+        onChange={(uses) => onChange(uses ?? undefined)}
         placeholder="Unlimited"
         suffix="uses"
         value={value ?? null}
@@ -907,7 +916,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         return;
       }
       toast.success("Discount created.");
-      if (data.codes.length > 1) {
+      if ("count" in value.codes) {
         downloadCodes(data.name, data.codes);
       }
       await navigate({
@@ -1021,9 +1030,17 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                         )}
                       </form.Field>
                     )}
-                    <form.Field name="minSubtotal">
+                    <form.Field
+                      name="minSubtotal"
+                      validators={{
+                        onSubmit: ({ value }) =>
+                          value >= 0 && value <= MAX_PRICE
+                            ? undefined
+                            : `Enter 0 to ${formatPrice(MAX_PRICE)}`,
+                      }}
+                    >
                       {(field) => (
-                        <Field>
+                        <Field data-invalid={!field.state.meta.isValid}>
                           <FieldLabel htmlFor="minSubtotal">
                             Minimum Eligible Subtotal
                           </FieldLabel>
@@ -1036,6 +1053,11 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                             suffix="€"
                             value={field.state.value / 100}
                           />
+                          {field.state.meta.isValid ? null : (
+                            <FieldDescription className="text-destructive">
+                              {field.state.meta.errors.join(", ")}
+                            </FieldDescription>
+                          )}
                         </Field>
                       )}
                     </form.Field>

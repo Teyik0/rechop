@@ -4,9 +4,13 @@ import { treaty } from "@elysia/eden";
 import { discountRouter } from "@spice-world/server/modules/discounts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
 import { orderService } from "@spice-world/server/modules/orders/service";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
-import { productTable } from "../drizzle/schema";
+import {
+  discountCodeTable,
+  discountTable,
+  productTable,
+} from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   createSessionCookie,
@@ -112,8 +116,11 @@ describe.concurrent("Discount routes", () => {
 
   test("rejects a taken code, a missing target and a past end without writing", async () => {
     const taken = (await create()).codes[0]?.code as string;
+    const name = `rejected ${code()}`;
+    const fresh = [code(), code()];
     const duplicate = await api.discounts.post({
       ...base,
+      name,
       codes: { code: taken },
     });
     expect(duplicate.error?.value).toMatchObject({
@@ -122,20 +129,31 @@ describe.concurrent("Discount routes", () => {
     const missing = await api.discounts.post({
       ...base,
       appliesTo: "ITEMS",
+      name,
       targets: [{ variantId: missingId }],
-      codes: { code: code() },
+      codes: { code: fresh[0] as string },
     });
     expect(missing.error?.value).toMatchObject({
       code: "DISCOUNT_TARGET_NOT_FOUND",
     });
     const past = await api.discounts.post({
       ...base,
+      name,
       endsAt: new Date(Date.now() - 60_000),
-      codes: { code: code() },
+      codes: { code: fresh[1] as string },
     });
     expect(past.error?.value).toMatchObject({
       code: "DISCOUNT_PERIOD_INVALID",
     });
+    expect(
+      await testDb.db.$count(discountTable, eq(discountTable.name, name)),
+    ).toBe(0);
+    expect(
+      await testDb.db.$count(
+        discountCodeTable,
+        inArray(discountCodeTable.code, fresh),
+      ),
+    ).toBe(0);
   });
 
   test("labels its targets and counts the variants it reaches", async () => {

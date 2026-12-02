@@ -209,6 +209,9 @@ export const mockStripe = async () => {
   const coupons = spyOn(stripeClient.coupons, "create").mockImplementation(
     (async () => ({ id: `co_${crypto.randomUUID()}` })) as never,
   );
+  const deleteCoupon = spyOn(stripeClient.coupons, "del").mockImplementation(
+    (async (id: string) => ({ id, deleted: true })) as never,
+  );
   const retrieve = spyOn(sessions, "retrieve").mockImplementation(((
     id: string,
   ) => Promise.resolve({ id, status: statuses.get(id) })) as never);
@@ -250,6 +253,7 @@ export const mockStripe = async () => {
     beforeExpire,
     coupons,
     create,
+    deleteCoupon,
     expire,
     refund,
     refundOutcomes,
@@ -258,6 +262,7 @@ export const mockStripe = async () => {
     restore: () => {
       for (const spy of [
         coupons,
+        deleteCoupon,
         create,
         retrieve,
         expire,
