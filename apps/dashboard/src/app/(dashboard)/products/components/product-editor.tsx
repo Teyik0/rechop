@@ -50,6 +50,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
+import { AiFilled, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
@@ -111,6 +112,7 @@ const editorBody = t.Object({
   stock: stockDraft,
 });
 const editorSchema = standardSchema(editorBody);
+const chatFields = t.Omit(editorBody, ["stock"]);
 const sentSchema: typeof editorSchema = {
   "~standard": {
     ...editorSchema["~standard"],
@@ -474,6 +476,13 @@ export function ProductEditor({
     },
   });
 
+  const aiFilled = useChatForm(form, {
+    name: "fill_product_form",
+    description:
+      "Fill the product form open in the dashboard. It does not save: the user reviews and saves it. Take categoryId and collectionIds from list_categories and list_collections.",
+    schema: chatFields,
+  });
+
   return (
     <form
       action={submitOnce(form)}
@@ -527,7 +536,12 @@ export function ProductEditor({
                   <field.TextField
                     autoComplete="off"
                     description="Lowercase. The product URL follows the name."
-                    label="Name"
+                    label={
+                      <>
+                        Name
+                        <AiFilled when={aiFilled.has("name")} />
+                      </>
+                    }
                     onChange={(e) =>
                       field.handleChange(e.target.value.toLowerCase())
                     }
@@ -539,7 +553,12 @@ export function ProductEditor({
                 {(field) => (
                   <field.TextareaField
                     className="min-h-40"
-                    label="Description"
+                    label={
+                      <>
+                        Description
+                        <AiFilled when={aiFilled.has("description")} />
+                      </>
+                    }
                   />
                 )}
               </form.AppField>
@@ -601,6 +620,7 @@ export function ProductEditor({
         <form.Field name="status">
           {(field) => (
             <StatusCard
+              filled={aiFilled.has("status")}
               onChange={field.handleChange}
               value={field.state.value}
             />
@@ -643,6 +663,7 @@ export function ProductEditor({
           {(field) => (
             <CategoryCard
               categories={categories}
+              filled={aiFilled.has("categoryId")}
               hint={categoryHint(saved, field.state.value)}
               onCategories={setCategories}
               onSelect={field.handleChange}
@@ -663,6 +684,7 @@ export function ProductEditor({
           {(field) => (
             <CollectionsCard
               collections={collections}
+              filled={aiFilled.has("collectionIds")}
               onChange={field.handleChange}
               onCollections={setCollections}
               onDeleted={(id) =>
@@ -775,6 +797,7 @@ function VariantsCard({
 
 function CategoryCard({
   categories,
+  filled,
   hint,
   onCategories,
   onSelect,
@@ -783,6 +806,7 @@ function CategoryCard({
   value,
 }: Omit<ComponentProps<typeof CategoryActions>, "category"> & {
   categories: CategoryModel.categoryResult[];
+  filled: boolean;
   hint: string;
   value: string;
 }) {
@@ -793,7 +817,12 @@ function CategoryCard({
         <SelectField
           description={hint}
           items={categories.map(({ id, name }) => ({ label: name, value: id }))}
-          label="Category"
+          label={
+            <>
+              Category
+              <AiFilled when={filled} />
+            </>
+          }
           labelEnd={
             <CategoryActions
               category={selected}
@@ -812,12 +841,14 @@ function CategoryCard({
 
 function CollectionsCard({
   collections,
+  filled,
   onChange,
   onCollections,
   onDeleted,
   value,
 }: {
   collections: CollectionModel.collectionResult[];
+  filled: boolean;
   onChange: (ids: string[]) => void;
   onCollections: Dispatch<SetStateAction<CollectionModel.collectionResult[]>>;
   onDeleted: (id: string) => void;
@@ -826,7 +857,10 @@ function CollectionsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Collections</CardTitle>
+        <CardTitle className="flex items-center">
+          Collections
+          <AiFilled when={filled} />
+        </CardTitle>
         <CardDescription>Curated lists the store shows.</CardDescription>
         <CardAction>
           <CollectionDialog
@@ -866,16 +900,21 @@ function CollectionsCard({
 type Status = ProductModel.productResult["status"];
 
 function StatusCard({
+  filled,
   onChange,
   value,
 }: {
+  filled: boolean;
   onChange: (status: Status) => void;
   value: Status;
 }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle id="status-label">Status</CardTitle>
+        <CardTitle className="flex items-center" id="status-label">
+          Status
+          <AiFilled when={filled} />
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <ToggleGroup

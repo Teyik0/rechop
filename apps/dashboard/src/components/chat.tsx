@@ -1,5 +1,7 @@
 import * as McpModel from "@spice-world/server/modules/mcp/model";
 import { Button } from "@spice-world/ui/components/button";
+import type { AnyFormApi } from "@spice-world/ui/components/form";
+import { useSelector } from "@spice-world/ui/components/form";
 import {
   InputGroup,
   InputGroupAddon,
@@ -13,21 +15,27 @@ import {
   TooltipTrigger,
 } from "@spice-world/ui/components/tooltip";
 import { useIsMobile } from "@spice-world/ui/hooks/use-mobile";
+import { standardSchema } from "@spice-world/ui/lib/schema";
 import {
   fetchServerSentEvents,
   localStoragePersistence,
   useChat,
 } from "@tanstack/ai-react";
+import { toolDefinition } from "@tanstack/ai/client";
+import type { AnyClientTool } from "@tanstack/ai/client";
 import { Markdown } from "@tanstack/markdown/react";
+import { t } from "elysia";
 import {
   ArrowUpIcon,
   MessageCircleIcon,
+  SparklesIcon,
   SquareIcon,
   SquarePenIcon,
   XIcon,
 } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { createContext, use, useEffect, useMemo, useState } from "react";
+import type { TObject } from "typebox";
 import { Value } from "typebox/value";
 
 import { ChatChart, markdownComponents } from "./chat-chart";
@@ -35,7 +43,14 @@ import { ChatChart, markdownComponents } from "./chat-chart";
 const ChatContext = createContext<{
   open: boolean;
   setOpen: Dispatch<SetStateAction<boolean>>;
-}>({ open: false, setOpen: () => undefined });
+  tools: AnyClientTool[];
+  setTools: Dispatch<SetStateAction<AnyClientTool[]>>;
+}>({
+  open: false,
+  setOpen: () => undefined,
+  tools: [],
+  setTools: () => undefined,
+});
 
 const connection = fetchServerSentEvents("/api/chat");
 
@@ -55,7 +70,11 @@ export function ChatProvider({
   defaultOpen: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const chat = useMemo(() => ({ open, setOpen }), [open]);
+  const [tools, setTools] = useState<AnyClientTool[]>([]);
+  const chat = useMemo(
+    () => ({ open, setOpen, tools, setTools }),
+    [open, tools],
+  );
 
   useEffect(() => {
     cookieStore.set({
@@ -78,6 +97,61 @@ export function ChatProvider({
   }, []);
 
   return <ChatContext value={chat}>{children}</ChatContext>;
+}
+
+export function useChatForm(
+  form: AnyFormApi,
+  {
+    name,
+    description,
+    schema,
+  }: { name: string; description: string; schema: TObject },
+) {
+  const { setTools } = use(ChatContext);
+  const [filled, setFilled] = useState<Record<string, unknown>>({});
+  const kept = useSelector(
+    form.store,
+    (state) =>
+      Object.keys(filled).filter((field) =>
+        Value.Equal(state.values[field], filled[field]),
+      ),
+    { compare: Value.Equal },
+  );
+
+  useEffect(() => {
+    const tool = toolDefinition({
+      name,
+      description,
+      inputSchema: standardSchema(
+        t.Partial(schema, { additionalProperties: false }),
+      ),
+    }).client((fields) => {
+      const changed = Object.fromEntries(
+        Object.entries(fields).filter(
+          ([field, value]) => !Value.Equal(form.getFieldValue(field), value),
+        ),
+      );
+      for (const [field, value] of Object.entries(changed)) {
+        form.setFieldValue(field, value);
+      }
+      setFilled((previous) => ({ ...previous, ...changed }));
+      return { filled: Object.keys(changed) };
+    });
+    setTools((tools) => [...tools, tool]);
+    return () => setTools((tools) => tools.filter((other) => other !== tool));
+  }, [form, name, description, schema, setTools]);
+
+  return new Set(kept);
+}
+
+export function AiFilled({ when }: { when: boolean }) {
+  return when ? (
+    <SparklesIcon
+      aria-label="Filled by the assistant"
+      className="text-primary motion-safe:animate-in motion-safe:fade-in-0 ml-1.5 size-3.5 shrink-0"
+      role="img"
+    />
+  ) : null;
 }
 
 export function ChatTrigger() {
@@ -104,10 +178,10 @@ export function ChatTrigger() {
 }
 
 export function ChatPanel({ userId }: { userId: string }) {
-  const { open, setOpen } = use(ChatContext);
+  const { open, setOpen, tools } = use(ChatContext);
   const isMobile = useIsMobile();
   const { messages, sendMessage, isLoading, error, clear, stop, reload } =
-    useChat({ connection, threadId: userId, persistence: chatStorage });
+    useChat({ connection, threadId: userId, persistence: chatStorage, tools });
   const [draft, setDraft] = useState("");
   const last = messages.at(-1);
   const thinking =
@@ -149,7 +223,7 @@ export function ChatPanel({ userId }: { userId: string }) {
 
       <div
         aria-live="polite"
-        className="flex flex-1 flex-col-reverse overflow-y-auto overscroll-contain"
+        className="flex flex-1 [scrollbar-width:thin] [scrollbar-color:transparent_transparent] flex-col-reverse overflow-y-auto overscroll-contain focus-within:[scrollbar-color:var(--border)_transparent] hover:[scrollbar-color:var(--border)_transparent]"
       >
         <div className="flex flex-col gap-4 p-4 text-sm">
           {messages.length === 0 && (
@@ -207,16 +281,11 @@ export function ChatPanel({ userId }: { userId: string }) {
                       return <ChatChart key={part.id} {...part.input} />;
                     }
                     return (
-                      <span
-                        className="text-muted-foreground inline-flex w-fit items-center gap-1.5 rounded-md border px-1.5 py-0.5 font-mono text-xs"
+                      <ToolCall
                         key={part.id}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`size-1.5 rounded-full ${part.output === undefined ? "bg-warning animate-pulse" : "bg-success"}`}
-                        />
-                        {part.name}
-                      </span>
+                        name={part.name}
+                        output={part.output}
+                      />
                     );
                   }
                   return null;
@@ -337,5 +406,27 @@ export function ChatPanel({ userId }: { userId: string }) {
     >
       {panel}
     </aside>
+  );
+}
+
+function ToolCall({ name, output }: { name: string; output: unknown }) {
+  const filled =
+    typeof output === "object" &&
+    output !== null &&
+    "filled" in output &&
+    Array.isArray(output.filled)
+      ? output.filled
+      : [];
+  return (
+    <span className="text-muted-foreground inline-flex w-fit flex-wrap items-center gap-x-1.5 rounded-md border px-1.5 py-0.5 font-mono text-xs">
+      <span
+        aria-hidden="true"
+        className={`size-1.5 rounded-full ${output === undefined ? "bg-warning animate-pulse" : "bg-success"}`}
+      />
+      {name}
+      {filled.length > 0 ? (
+        <span className="text-muted-foreground/70">· {filled.join(", ")}</span>
+      ) : null}
+    </span>
   );
 }

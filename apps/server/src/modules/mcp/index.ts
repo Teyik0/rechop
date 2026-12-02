@@ -9,8 +9,13 @@ import {
   isMcpAdmin,
 } from "@spice-world/server/plugins/auth.plugin";
 import type { User } from "@spice-world/server/plugins/auth.plugin";
-import { chat, toolDefinition, toServerSentEventsResponse } from "@tanstack/ai";
-import type { UIMessage } from "@tanstack/ai";
+import {
+  chat,
+  chatParamsFromRequestBody,
+  mergeAgentTools,
+  toolDefinition,
+  toServerSentEventsResponse,
+} from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { and, eq, getTableColumns, lt } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
@@ -152,12 +157,21 @@ export const aiRouter = (api: AnyElysia) => {
       "/chat",
       {
         access: "admin",
-        body: t.Object({
-          messages: t.Array(t.Any()),
-          threadId: t.Optional(t.String({ minLength: 1 })),
-        }),
+        body: t.Object(
+          { threadId: t.String({ minLength: 1 }) },
+          { additionalProperties: true },
+        ),
       },
-      ({ body, user, problem, server, request }) => {
+      async ({ body, user, problem, server, request }) => {
+        let run: Awaited<ReturnType<typeof chatParamsFromRequestBody>>;
+        try {
+          run = await chatParamsFromRequestBody(body);
+        } catch (error) {
+          return problem(400, {
+            code: "INVALID_CHAT_RUN",
+            detail: String(error),
+          });
+        }
         if (!env.AI_API_KEY) {
           return problem(503, {
             code: "MISSING_AI_API_KEY",
@@ -166,14 +180,20 @@ export const aiRouter = (api: AnyElysia) => {
         }
         server?.timeout(request, 255);
 
+        const options = agent({
+          apiKey: env.AI_API_KEY,
+          threadId: run.threadId,
+          user,
+        });
         return toServerSentEventsResponse(
           chat({
-            ...agent({
-              apiKey: env.AI_API_KEY,
-              threadId: body.threadId ?? crypto.randomUUID(),
-              user,
-            }),
-            messages: body.messages as UIMessage[],
+            ...options,
+            messages: run.messages,
+            runId: run.runId,
+            parentRunId: run.parentRunId,
+            resume: run.resume,
+            state: run.state,
+            tools: mergeAgentTools(options.tools, run.tools),
           }),
         );
       },
