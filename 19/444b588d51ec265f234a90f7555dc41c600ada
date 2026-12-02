@@ -1,0 +1,25 @@
+apps/dashboard/src/components/chat-chart.tsx
+  s_1ae7f0748ae584::t_15d0f12bc5ce60 42,47,56,77-78,85,115-116,126
+apps/dashboard/src/components/chat.tsx
+  s_1ae7f0748ae584::t_4c1b93cbf8ca96 111-114,227-243,266-267,275,290
+apps/server/src/modules/mcp/model.ts
+  s_1ae7f0748ae584::t_dd7bff9a7cc301 21-24,29
+apps/server/src/modules/orders/index.ts
+  s_1ae7f0748ae584::t_dd7bff9a7cc301 76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "19444b588d51ec265f234a90f7555dc41c600ada",
+  "prompts": {},
+  "sessions": {
+    "s_1ae7f0748ae584": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aad4bf73-0e7d-47c4-8bc1-f45e1c722fb1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
