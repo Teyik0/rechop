@@ -1,0 +1,39 @@
+apps/dashboard/src/lib/locales.tsx
+  s_8aa12ef02d7d35::t_c2bb6f41f563c0 79,82,132-134,151
+  s_8aa12ef02d7d35::t_21f15cfb1c3f88 135-137,140,143
+  s_8aa12ef02d7d35::t_e751d97592410f 2-8,76-77,80-81,83-116,118-131,138-139,141-142,144-150,152-161
+  s_8aa12ef02d7d35::t_657f3280056955 78
+apps/dashboard/src/app/(dashboard)/products/components/category-dialog.tsx
+  s_8aa12ef02d7d35::t_004dc0bc6ca6c6 416-418
+  s_8aa12ef02d7d35::t_0e0f4986669075 475-476
+  s_8aa12ef02d7d35::t_7b85d278b5e948 54-60,313,335,386-393,524-573,676,680,684,688,692,695
+  s_8aa12ef02d7d35::t_2495c5cb73f00e 397-415,419-425
+  s_8aa12ef02d7d35::t_d560b29d093314 394,426,459,466,477,493,521,696,700,702,705,707,715,796,803,831
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_8aa12ef02d7d35::t_1eecfbe48f2c0f 439,457,566-576,583
+  s_8aa12ef02d7d35::t_b4de54f30ed750 604
+  s_8aa12ef02d7d35::t_32790e0c7a62ec 620
+  s_8aa12ef02d7d35::t_0ee2a6ab2ce593 57,60
+  s_8aa12ef02d7d35::t_9d51f980f4e49a 502-508
+apps/dashboard/src/app/(dashboard)/products/components/collection-dialog.tsx
+  s_8aa12ef02d7d35::t_47bd349dceeede 37-42
+  s_8aa12ef02d7d35::t_f42c39c24647a6 99,106,151-159,161-165,179
+  s_8aa12ef02d7d35::t_22aa87289942a5 191,193
+  s_8aa12ef02d7d35::t_3230d9c4a5c56e 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3319b21eeb8c6aac8c7134f4134acf17f8a6fea8",
+  "prompts": {},
+  "sessions": {
+    "s_8aa12ef02d7d35": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d359152f-3d05-411b-8725-551f0f8cdbbb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
