@@ -224,7 +224,9 @@ export const orderService = {
             cart.totalAmount !== quote.totalAmount ||
             cart.discountAmount !== quote.discountAmount ||
             cart.lines.some(
-              (line, i) => line.unitPrice !== quote.lines[i]?.unitPrice,
+              (line, i) =>
+                line.unitPrice !== quote.lines[i]?.unitPrice ||
+                line.discountAmount !== quote.lines[i]?.discountAmount,
             )
           ) {
             return new PriceChanged();
