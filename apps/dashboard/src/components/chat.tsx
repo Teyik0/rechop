@@ -108,6 +108,10 @@ export function ChatPanel({ userId }: { userId: string }) {
   const isMobile = useIsMobile();
   const { messages, sendMessage, isLoading, error, clear, stop, reload } =
     useChat({ connection, threadId: userId, persistence: chatStorage });
+  const [draft, setDraft] = useState("");
+  const last = messages.at(-1);
+  const thinking =
+    isLoading && (last?.role === "user" || last?.parts.at(-1)?.type !== "text");
 
   if (!open) {
     return null;
@@ -220,6 +224,23 @@ export function ChatPanel({ userId }: { userId: string }) {
               </div>
             ),
           )}
+          {thinking ? (
+            <p
+              className="text-muted-foreground flex items-center gap-2 text-xs"
+              role="status"
+            >
+              <span aria-hidden="true" className="flex gap-1">
+                {["0ms", "150ms", "300ms"].map((delay) => (
+                  <span
+                    className="size-1.5 animate-bounce rounded-full bg-current motion-reduce:animate-none"
+                    key={delay}
+                    style={{ animationDelay: delay }}
+                  />
+                ))}
+              </span>
+              Thinking…
+            </p>
+          ) : null}
           {error ? (
             <p className="text-destructive" role="alert">
               {error.message}{" "}
@@ -242,9 +263,8 @@ export function ChatPanel({ userId }: { userId: string }) {
           if (isLoading) {
             return;
           }
-          const form = event.currentTarget;
-          send(String(new FormData(form).get("message")));
-          form.reset();
+          send(draft);
+          setDraft("");
         }}
       >
         <InputGroup>
@@ -252,6 +272,7 @@ export function ChatPanel({ userId }: { userId: string }) {
             aria-label="Message"
             className="max-h-40"
             name="message"
+            onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 setOpen(false);
@@ -266,6 +287,7 @@ export function ChatPanel({ userId }: { userId: string }) {
               }
             }}
             placeholder="Ask the assistant…"
+            value={draft}
           />
           <InputGroupAddon align="block-end">
             <span className="text-muted-foreground text-xs">

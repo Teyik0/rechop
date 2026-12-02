@@ -18,12 +18,15 @@ export const chart = t.Object(
           points: t.Array(
             t.Object(
               {
-                label: t.String({ minLength: 1 }),
+                label: t.String({
+                  minLength: 1,
+                  description: "Unique within its series",
+                }),
                 value: t.Number({ minimum: 0 }),
               },
               { additionalProperties: false },
             ),
-            { minItems: 2, maxItems: 60 },
+            { minItems: 2, maxItems: 90 },
           ),
         },
         { additionalProperties: false },

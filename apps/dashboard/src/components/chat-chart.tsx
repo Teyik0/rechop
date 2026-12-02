@@ -39,11 +39,12 @@ export function ChatChart({ title, kind, unit, series }: McpModel.chart) {
   }));
   const top = niceCeil(
     Math.max(
+      1,
       ...series.flatMap(({ points }) => points.map(({ value }) => value)),
     ),
   );
   const share = (value = 0) => `${(value / top) * 100}%`;
-  const summary = `${title}: ${rows.map(({ label, values }) => `${label} ${values.map(show).join(" / ")}`).join(", ")}`;
+  const summary = `${title}: ${rows.map(({ label, values }) => `${label} ${values.map((value, index) => (series.length > 1 ? `${series[index]?.name} ${show(value)}` : show(value))).join(" / ")}`).join(", ")}`;
 
   return (
     <figure className="flex flex-col gap-3 rounded-lg border p-3">
@@ -52,7 +53,7 @@ export function ChatChart({ title, kind, unit, series }: McpModel.chart) {
         {series.length > 1 ? (
           <ul className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 font-normal">
             {series.map(({ name }, index) => (
-              <li className="flex items-center gap-1.5" key={name}>
+              <li className="flex items-center gap-1.5" key={COLORS[index]}>
                 <Swatch index={index} />
                 {name}
               </li>
@@ -73,15 +74,15 @@ export function ChatChart({ title, kind, unit, series }: McpModel.chart) {
               <span className="flex flex-col gap-0.5">
                 {values.map((value, index) => (
                   <span
-                    className={`block h-3 min-w-0.5 rounded-r-[4px] ${COLORS[index]}`}
-                    key={series[index]?.name}
+                    className={`block h-3 min-w-0.5 rounded-r-[4px] ${value === undefined ? "invisible" : COLORS[index]}`}
+                    key={COLORS[index]}
                     style={{ width: share(value) }}
                   />
                 ))}
               </span>
               <span className="text-muted-foreground flex flex-col gap-0.5 text-right leading-3 tabular-nums">
                 {values.map((value, index) => (
-                  <span key={series[index]?.name}>{show(value)}</span>
+                  <span key={COLORS[index]}>{show(value)}</span>
                 ))}
               </span>
             </li>
@@ -111,8 +112,8 @@ export function ChatChart({ title, kind, unit, series }: McpModel.chart) {
                 >
                   {values.map((value, index) => (
                     <div
-                      className={`min-h-0.5 flex-1 rounded-t-[4px] transition-opacity ${COLORS[index]}`}
-                      key={series[index]?.name}
+                      className={`min-h-0.5 flex-1 rounded-t-[4px] transition-opacity ${value === undefined ? "invisible" : COLORS[index]}`}
+                      key={COLORS[index]}
                       style={{ height: share(value) }}
                     />
                   ))}
@@ -122,7 +123,7 @@ export function ChatChart({ title, kind, unit, series }: McpModel.chart) {
                   {values.map((value, index) => (
                     <span
                       className="flex items-center gap-1.5 font-medium tabular-nums"
-                      key={series[index]?.name}
+                      key={COLORS[index]}
                     >
                       {series.length > 1 ? <Swatch index={index} /> : null}
                       {show(value)}
