@@ -1,0 +1,35 @@
+apps/server/src/modules/products/service.ts
+  s_aaa535749cf97b::t_36d1a8af195b13 719-722
+apps/server/tests/orders/routes.test.ts
+  s_c09dba9c2832cf::t_14323ff7406ca8 448-459,461
+apps/server/drizzle/20261202093626_query_scaling/migration.sql
+  s_aaa535749cf97b::t_36d1a8af195b13 2
+apps/server/src/modules/orders/service.ts
+  s_aaa535749cf97b::t_36d1a8af195b13 715-716,753-755
+apps/server/src/modules/products/model.ts
+  s_aaa535749cf97b::t_36d1a8af195b13 356
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "61202ac077805731a4a8959a8d6e4f09489a63d4",
+  "prompts": {},
+  "sessions": {
+    "s_aaa535749cf97b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4205c4a8-eed5-4a8c-b128-07fc6e50cf76",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_c09dba9c2832cf": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_dc9df8674ffevpMovlhEODatqp",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
