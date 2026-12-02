@@ -53,7 +53,7 @@ describe.concurrent("Discount routes", () => {
   const ruleOf = (discount: DiscountModel.discountResult) => ({
     name: discount.name,
     kind: discount.kind,
-    ...(discount.value === null ? {} : { value: discount.value }),
+    value: discount.value,
     appliesTo: discount.appliesTo,
     targets: discount.targets.map(({ type, id }) => ({ [`${type}Id`]: id })),
     minSubtotal: discount.minSubtotal,
@@ -235,6 +235,34 @@ describe.concurrent("Discount routes", () => {
         headers: { "x-version": 1 },
       });
     expect(missing.error?.value).toMatchObject({ code: "DISCOUNT_NOT_FOUND" });
+  });
+
+  test("takes back a free shipping rule as it reads it, null value included", async () => {
+    const created = await create({ kind: "FREE_SHIPPING", value: undefined });
+    expect(created.value).toBeNull();
+    const { data, error } = await api
+      .discounts({ id: created.id })
+      .patch(ruleOf(created) as DiscountModel.patchBody, {
+        headers: { "x-version": 1 },
+      });
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ kind: "FREE_SHIPPING", value: null });
+  });
+
+  test("the database refuses a percent or amount without a value", async () => {
+    await Promise.all(
+      (["PERCENT", "AMOUNT"] as const).map((kind) =>
+        expect(
+          (async () =>
+            await testDb.db.insert(discountTable).values({
+              id: Bun.randomUUIDv7(),
+              name: "no value",
+              kind,
+              appliesTo: "ORDER",
+            }))(),
+        ).rejects.toThrow(),
+      ),
+    );
   });
 
   test("generates unique codes and deletes only the unused ones", async () => {

@@ -2,9 +2,9 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "94670b11-dfa2-4e24-b863-468bffeecf3f",
+  "id": "8d8e1df3-e98e-4e8a-b924-4ea8b5f3d7e6",
   "prevIds": [
-    "7b67f493-f133-42ef-8727-1dd169236f12"
+    "7b012952-f7c6-4ab2-a0ab-de9ded7d3b01"
   ],
   "footprints": [
     {
@@ -1369,7 +1369,7 @@
         "schema": "public",
         "table": "Discount",
         "name": "Discount_value_check",
-        "value": "case \"kind\" when 'PERCENT' then \"value\" between 1 and 100 when 'AMOUNT' then \"value\" > 0 else \"value\" is null end",
+        "value": "case \"kind\" when 'PERCENT' then coalesce(\"value\" between 1 and 100, false) when 'AMOUNT' then coalesce(\"value\" > 0, false) else \"value\" is null end",
         "entityType": "checks"
       }
     },
@@ -1419,7 +1419,7 @@
         "schema": "public",
         "table": "Order",
         "name": "Order_discount_check",
-        "value": "\"discountAmount\" between 0 and \"subtotalAmount\" and (\"discountCodeId\" is null) = (\"discountCode\" is null)",
+        "value": "\"discountAmount\" between 0 and \"subtotalAmount\" and (\"discountCodeId\" is null) = (\"discountCode\" is null) and (\"discountCodeId\" is not null or \"discountAmount\" = 0)",
         "entityType": "checks"
       }
     }

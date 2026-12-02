@@ -25,7 +25,7 @@ CREATE TABLE "Discount" (
 	"version" integer DEFAULT 1 NOT NULL,
 	"createdAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	"updatedAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT "Discount_value_check" CHECK (case "kind" when 'PERCENT' then "value" between 1 and 100 when 'AMOUNT' then "value" > 0 else "value" is null end),
+	CONSTRAINT "Discount_value_check" CHECK (case "kind" when 'PERCENT' then coalesce("value" between 1 and 100, false) when 'AMOUNT' then coalesce("value" > 0, false) else "value" is null end),
 	CONSTRAINT "Discount_minSubtotal_check" CHECK ("minSubtotal" >= 0),
 	CONSTRAINT "Discount_period_check" CHECK ("endsAt" > "startsAt")
 );
@@ -59,4 +59,4 @@ ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_collectionId_Collect
 ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_inventoryId_Inventory_id_fkey" FOREIGN KEY ("inventoryId") REFERENCES "Inventory"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "Order" ADD CONSTRAINT "Order_discountCodeId_fkey" FOREIGN KEY ("discountCodeId") REFERENCES "DiscountCode"("id") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_discountAmount_check" CHECK ("discountAmount" between 0 and "totalPrice");--> statement-breakpoint
-ALTER TABLE "Order" ADD CONSTRAINT "Order_discount_check" CHECK ("discountAmount" between 0 and "subtotalAmount" and ("discountCodeId" is null) = ("discountCode" is null));
+ALTER TABLE "Order" ADD CONSTRAINT "Order_discount_check" CHECK ("discountAmount" between 0 and "subtotalAmount" and ("discountCodeId" is null) = ("discountCode" is null) and ("discountCodeId" is not null or "discountAmount" = 0));
