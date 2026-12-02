@@ -453,9 +453,7 @@ function Items({ order }: { order: Order }) {
       ? [
           [
             `Discount · ${order.discountCode}`,
-            order.discountAmount || order.shippingAmount
-              ? `−${formatPrice(order.discountAmount)}`
-              : "Free shipping",
+            `−${formatPrice(order.discountAmount)}`,
           ] as const,
         ]
       : []),
