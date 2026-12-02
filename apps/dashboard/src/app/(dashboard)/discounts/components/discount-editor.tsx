@@ -217,11 +217,12 @@ function downloadCodes(name: string, codes: Discount["codes"]) {
       [code, used, usageLimit ?? ""].join(","),
     ),
   ].join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  link.href = url;
   link.download = `${name.replace(/[^\w-]+/gu, "-").toLowerCase()}-codes.csv`;
   link.click();
-  URL.revokeObjectURL(link.href);
+  URL.revokeObjectURL(url);
 }
 
 const codesError = (codes: Codes) => {
@@ -456,29 +457,32 @@ function AddCodesDialog({
       return;
     }
     setPending(true);
-    const { data, error } = await api
-      .discounts({ id: discount.id })
-      .codes.post(codes);
-    setPending(false);
-    if (error) {
-      toastProblem(error.value);
-      return;
-    }
-    onSaved(data);
-    toast.success(
-      "code" in codes
-        ? `Code ${codes.code} added.`
-        : `${formatCount(codes.count)} codes generated.`,
-    );
-    if (!("code" in codes)) {
-      const known = new Set(discount.codes.map(({ id }) => id));
-      downloadCodes(
-        discount.name,
-        data.codes.filter(({ id }) => !known.has(id)),
+    try {
+      const { data, error } = await api
+        .discounts({ id: discount.id })
+        .codes.post(codes);
+      if (error) {
+        toastProblem(error.value);
+        return;
+      }
+      onSaved(data);
+      toast.success(
+        "code" in codes
+          ? `Code ${codes.code} added.`
+          : `${formatCount(codes.count)} codes generated.`,
       );
+      if (!("code" in codes)) {
+        const known = new Set(discount.codes.map(({ id }) => id));
+        downloadCodes(
+          discount.name,
+          data.codes.filter(({ id }) => !known.has(id)),
+        );
+      }
+      setCodes({ code: "" });
+      setOpen(false);
+    } finally {
+      setPending(false);
     }
-    setCodes({ code: "" });
-    setOpen(false);
   };
   return (
     <Dialog onOpenChange={setOpen} open={open}>
@@ -837,6 +841,37 @@ function PerformanceCard({ discount }: { discount: Discount }) {
   );
 }
 
+function DeleteCard({ discount }: { discount: Discount }) {
+  const navigate = useNavigate();
+  return (
+    <Card className="ring-destructive/25">
+      <CardHeader>
+        <CardTitle>Delete Discount</CardTitle>
+        <CardDescription>
+          Possible until an order uses it. Deactivate it afterwards.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ConfirmDelete
+          description="Its codes go with it. Refused once an order used one of them. This cannot be undone."
+          kind="Discount"
+          name={discount.name}
+          onConfirm={async () => {
+            const { error } = await api.discounts({ id: discount.id }).delete();
+            if (error) {
+              toastProblem(error.value);
+              return;
+            }
+            toast.success("Discount deleted.");
+            await navigate({ to: "/discounts", replace: true });
+          }}
+          size="sm"
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 export function DiscountEditor({ discount }: { discount?: Discount }) {
   const navigate = useNavigate();
   const [saved, setSaved] = useState(discount);
@@ -1170,35 +1205,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
 
         {saved ? <PerformanceCard discount={saved} /> : null}
 
-        {saved ? (
-          <Card className="ring-destructive/25">
-            <CardHeader>
-              <CardTitle>Delete Discount</CardTitle>
-              <CardDescription>
-                Possible until an order uses it. Deactivate it afterwards.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ConfirmDelete
-                description="Its codes go with it. Refused once an order used one of them. This cannot be undone."
-                kind="Discount"
-                name={saved.name}
-                onConfirm={async () => {
-                  const { error } = await api
-                    .discounts({ id: saved.id })
-                    .delete();
-                  if (error) {
-                    toastProblem(error.value);
-                    return;
-                  }
-                  toast.success("Discount deleted.");
-                  await navigate({ to: "/discounts", replace: true });
-                }}
-                size="sm"
-              />
-            </CardContent>
-          </Card>
-        ) : null}
+        {saved ? <DeleteCard discount={saved} /> : null}
       </aside>
 
       <form.Subscribe selector={(state) => state.isDefaultValue}>
