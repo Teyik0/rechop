@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { apiUrl, mcpResourceUrl } from "@spice-world/server/lib/env";
 import { categoryRouter } from "@spice-world/server/modules/categories";
+import { discountRouter } from "@spice-world/server/modules/discounts";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { mcpPlugin } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
@@ -45,6 +46,7 @@ const app = aiRouter(
     .use(categoryRouter)
     .use(productsRouter)
     .use(ordersRouter)
+    .use(discountRouter)
     .use(echoRouter),
 );
 
@@ -170,23 +172,32 @@ describe.concurrent("MCP", () => {
     const tools = new Map(result.tools.map((tool) => [tool.name, tool]));
 
     expect([...tools.keys()].sort()).toEqual([
+      "add_discount_codes",
       "count_categories",
       "count_products",
+      "create_discount",
       "delete_category",
+      "delete_discount",
+      "delete_discount_code",
       "delete_product",
+      "discount_facets",
       "echo",
       "get_category",
+      "get_discount",
       "get_order",
       "get_product",
       "get_product_by_slug",
       "list_categories",
+      "list_discounts",
       "list_orders",
       "list_product_comments",
       "list_products",
       "order_facets",
       "product_facets",
       "revenue",
+      "search_discount_targets",
       "update_category",
+      "update_discount",
       "update_order_shipping",
       "update_order_status",
       "update_product",
@@ -194,6 +205,17 @@ describe.concurrent("MCP", () => {
     ]);
     expect(tools.get("delete_product")).toMatchObject({
       annotations: { readOnlyHint: false, destructiveHint: true },
+    });
+    expect(tools.get("create_discount")).toMatchObject({
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      inputSchema: { required: expect.arrayContaining(["codes"]) },
+    });
+    expect(tools.get("update_discount")).toMatchObject({
+      inputSchema: { required: expect.arrayContaining(["x-version", "id"]) },
+    });
+    expect(tools.get("delete_discount_code")).toMatchObject({
+      annotations: { readOnlyHint: false, destructiveHint: true },
+      inputSchema: { required: ["id", "codeId"] },
     });
     expect(tools.get("get_order")).toMatchObject({
       annotations: { readOnlyHint: true, destructiveHint: false },

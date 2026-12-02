@@ -1,5 +1,4 @@
-import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
-import { REACH_CAP } from "@spice-world/server/modules/discounts/model";
+import * as DiscountModel from "@spice-world/server/modules/discounts/model";
 import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
@@ -58,6 +57,7 @@ import {
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
 import { Link, useNavigate } from "@teyik0/furin/link";
+import { t } from "elysia";
 import {
   CopyIcon,
   DownloadIcon,
@@ -68,6 +68,7 @@ import {
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { AiFilled, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
@@ -128,6 +129,23 @@ const DATES = [
   ["endsAt", "Ends", "Empty: no end date."],
 ] as const;
 
+const shopTime = t.String({
+  pattern: "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2})?$",
+  description: "Paris time as YYYY-MM-DDTHH:mm, or an empty string for none.",
+});
+const savedFields = t.Object({
+  ...t.Omit(t.Object(DiscountModel.ruleFields), ["targets"]).properties,
+  targets: t.Array(DiscountModel.targetResult, {
+    description: "Copy each target as search_discount_targets returns it.",
+  }),
+  startsAt: shopTime,
+  endsAt: shopTime,
+});
+const newFields = t.Object({
+  ...savedFields.properties,
+  codes: DiscountModel.codesBody,
+});
+
 const CODE_PATTERN = /^[A-Z0-9_-]{3,32}$/u;
 const PREFIX_PATTERN = /^[A-Z0-9_-]{0,16}$/u;
 const codeText = (text: string) => text.toUpperCase().replace(/\s/gu, "");
@@ -184,7 +202,7 @@ const reachText = (saved: Discount, targets: Target[]) => {
   }
   const { variants, products } = saved.reach;
   return products === null
-    ? `Eligible now: more than ${targetCount("variant", REACH_CAP)}.`
+    ? `Eligible now: more than ${targetCount("variant", DiscountModel.REACH_CAP)}.`
     : `Eligible now: ${targetCount("variant", variants)} across ${targetCount("product", products)}.`;
 };
 
@@ -319,7 +337,7 @@ function CodesFields({
     <FieldGroup>
       <ToggleGroup
         aria-label="Codes"
-        className="bg-muted grid w-full grid-cols-2 p-0.5"
+        className="bg-muted grid w-full grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] p-0.5"
         onValueChange={([next]) => {
           if (next === "one" && many) {
             onChange({ code: "", usageLimit: value.usageLimit });
@@ -351,7 +369,7 @@ function CodesFields({
       </ToggleGroup>
       {many ? (
         <>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
             <Field>
               <FieldLabel htmlFor="codes-count">How Many</FieldLabel>
               <NumberInput
@@ -382,7 +400,7 @@ function CodesFields({
               </InputGroup>
             </Field>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
             <Field>
               <FieldLabel htmlFor="codes-length">Random Part</FieldLabel>
               <NumberInput
@@ -410,7 +428,7 @@ function CodesFields({
           </FieldDescription>
         </>
       ) : (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
           <Field>
             <FieldLabel htmlFor="codes-code">Code</FieldLabel>
             <InputGroup>
@@ -804,7 +822,7 @@ function ChoiceGroup<Key extends string>({
   return (
     <ToggleGroup
       aria-label={label}
-      className="grid w-full auto-cols-fr grid-flow-col"
+      className="grid w-full grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]"
       onValueChange={([next]) => {
         const picked = options.find(([key]) => key === next);
         if (picked) {
@@ -940,6 +958,19 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
     },
   });
 
+  const aiFilled = useChatForm(form, {
+    name: "fill_discount_form",
+    description:
+      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. value: PERCENT 1 to 100, AMOUNT in euro cents, null for FREE_SHIPPING. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS. codes exists only on a new discount.",
+    schema: saved ? savedFields : newFields,
+  });
+  const label = (text: string, ...fields: (keyof Fields)[]) => (
+    <>
+      {text}
+      <AiFilled when={fields.some((field) => aiFilled.has(field))} />
+    </>
+  );
+
   return (
     <form
       action={submitOnce(form)}
@@ -973,7 +1004,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                 {(field) => (
                   <field.TextField
                     autoComplete="off"
-                    label="Name"
+                    label={label("Name", "name")}
                     maxLength={100}
                     placeholder="Christmas 2026…"
                   />
@@ -982,7 +1013,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
               <form.Field name="kind">
                 {(field) => (
                   <Field>
-                    <FieldLabel>Type</FieldLabel>
+                    <FieldLabel>{label("Type", "kind")}</FieldLabel>
                     <ChoiceGroup
                       label="Type"
                       onChange={(kind) => {
@@ -1012,7 +1043,9 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                       >
                         {(field) => (
                           <Field data-invalid={!field.state.meta.isValid}>
-                            <FieldLabel htmlFor="value">Value</FieldLabel>
+                            <FieldLabel htmlFor="value">
+                              {label("Value", "value")}
+                            </FieldLabel>
                             <NumberInput
                               id="value"
                               invalid={!field.state.meta.isValid}
@@ -1055,7 +1088,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                       {(field) => (
                         <Field data-invalid={!field.state.meta.isValid}>
                           <FieldLabel htmlFor="minSubtotal">
-                            Minimum Eligible Subtotal
+                            {label("Minimum Eligible Subtotal", "minSubtotal")}
                           </FieldLabel>
                           <NumberInput
                             id="minSubtotal"
@@ -1079,7 +1112,12 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
               </form.Subscribe>
               <form.AppField name="oncePerCustomer">
                 {(field) => (
-                  <field.CheckboxField label="Once per customer, across every code of this discount" />
+                  <field.CheckboxField
+                    label={label(
+                      "Once per customer, across every code of this discount",
+                      "oncePerCustomer",
+                    )}
+                  />
                 )}
               </form.AppField>
             </FieldGroup>
@@ -1088,7 +1126,9 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Applies To</CardTitle>
+            <CardTitle className="flex items-center">
+              {label("Applies To", "appliesTo", "targets")}
+            </CardTitle>
             <CardDescription>
               An item is eligible when it matches any target. A stock reaches
               every variant that draws from it.
@@ -1156,7 +1196,9 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         ) : (
           <Card>
             <CardHeader>
-              <CardTitle>Codes</CardTitle>
+              <CardTitle className="flex items-center">
+                {label("Codes", "codes")}
+              </CardTitle>
               <CardDescription>
                 What customers type at checkout. Add more codes once the
                 discount exists.
@@ -1195,7 +1237,9 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
           <CardContent>
             <FieldGroup>
               <form.AppField name="active">
-                {(field) => <field.CheckboxField label="Active" />}
+                {(field) => (
+                  <field.CheckboxField label={label("Active", "active")} />
+                )}
               </form.AppField>
               {DATES.map(([key, title, empty]) => (
                 <form.Field
@@ -1210,7 +1254,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                 >
                   {(field) => (
                     <Field data-invalid={!field.state.meta.isValid}>
-                      <FieldLabel htmlFor={key}>{title}</FieldLabel>
+                      <FieldLabel htmlFor={key}>{label(title, key)}</FieldLabel>
                       <InputGroup>
                         <InputGroupInput
                           id={key}

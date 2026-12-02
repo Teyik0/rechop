@@ -107,7 +107,7 @@ const ruleBreak = ({
   return "";
 };
 
-const ruleFields = {
+export const ruleFields = {
   name: t.String({
     minLength: 1,
     maxLength: 100,
