@@ -164,7 +164,7 @@ export const aiRouter = (api: AnyElysia) => {
             detail: "AI_API_KEY is not configured",
           });
         }
-        server?.timeout(request, 0);
+        server?.timeout(request, 255);
 
         return toServerSentEventsResponse(
           chat({
