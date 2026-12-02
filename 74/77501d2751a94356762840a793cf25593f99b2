@@ -1,0 +1,32 @@
+apps/server/src/modules/mcp/instructions.ts
+  s_75db2ac5e50f2d::t_7dde158066f504 3-14,16-19
+  s_75db2ac5e50f2d::t_1f32c43a9738c6 20
+apps/server/tests/mcp/tools.eval.ts
+  s_75db2ac5e50f2d::t_1e250eac5c783e 32,100,146,149,151,210,216,218,230-232,236,251,260,263-264
+apps/server/src/modules/mcp/index.ts
+  s_75db2ac5e50f2d::t_7dde158066f504 26,31-32,51,59
+apps/dashboard/src/components/chat.tsx
+  s_75db2ac5e50f2d::t_37be340147e94c 31-32,455,465-469,474-475,479-505,507-541,543-558,560-564,567,569-615,617,656
+  s_75db2ac5e50f2d::t_f71b9fe0da7fe6 19
+  s_75db2ac5e50f2d::t_60e0e664cbc1b7 325-328,461-463
+  s_75db2ac5e50f2d::t_5c6dcd14c01ab0 34,61-65,192-205,453-454,464,470-473,478,506,542,559,565-566,568,616,618-635,647-651,654
+  s_75db2ac5e50f2d::t_865f82717fdf96 476-477
+  s_75db2ac5e50f2d::t_fed7f2cc2da516 456-460
+  s_75db2ac5e50f2d::t_919bb2e08d9b7e 206-210,309-313,319,329-333,655
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7477501d2751a94356762840a793cf25593f99b2",
+  "prompts": {},
+  "sessions": {
+    "s_75db2ac5e50f2d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b62da198-2a23-411a-b780-42ec9f0ae556",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
