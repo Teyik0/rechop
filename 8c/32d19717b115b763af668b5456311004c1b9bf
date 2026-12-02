@@ -1,0 +1,27 @@
+apps/server/load/seed.data.ts
+  s_8aa12ef02d7d35::t_40d346399522e6 306-312
+apps/server/tests/products/consistency.test.ts
+  s_8aa12ef02d7d35::t_40d346399522e6 150-153,155-157
+apps/server/tests/utils/dummy-products.ts
+  s_8aa12ef02d7d35::t_40d346399522e6 270-283
+apps/server/tests/utils/helper.ts
+  s_8aa12ef02d7d35::t_40d346399522e6 463-468
+apps/server/tests/products/translations.test.ts
+  s_8aa12ef02d7d35::t_40d346399522e6 224-229,264-267,269-271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8c32d19717b115b763af668b5456311004c1b9bf",
+  "prompts": {},
+  "sessions": {
+    "s_8aa12ef02d7d35": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d359152f-3d05-411b-8725-551f0f8cdbbb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
