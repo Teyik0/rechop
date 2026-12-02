@@ -6,6 +6,7 @@ import { TooltipProvider } from "@spice-world/ui/components/tooltip";
 import { defineRoute } from "@teyik0/furin";
 
 import { AppSidebar } from "../../components/app-sidebar";
+import { ChatPanel, ChatProvider } from "../../components/chat";
 import { Toaster } from "../../components/toaster";
 import { authClient } from "../../lib/api";
 
@@ -25,22 +26,28 @@ export const route = defineRoute("/(dashboard)")
       throw redirect("/account?tab=security");
     }
     const sidebarOpen = String(cookie.sidebar_state?.value) !== "false";
-    return { user: session.user, sidebarOpen };
+    const chatOpen = String(cookie.chat_state?.value) === "true";
+    return { user: session.user, sidebarOpen, chatOpen };
   })
-  .layout(({ children, sidebarOpen, user }) => (
+  .layout(({ children, sidebarOpen, chatOpen, user }) => (
     <TooltipProvider>
       <SidebarProvider defaultOpen={sidebarOpen}>
-        <a
-          className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
-          href="#content"
-        >
-          Skip to Content
-        </a>
+        <ChatProvider defaultOpen={chatOpen}>
+          <a
+            className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
+            href="#content"
+          >
+            Skip to Content
+          </a>
 
-        <AppSidebar user={user} />
+          <AppSidebar user={user} />
 
-        <SidebarInset id="content">{children}</SidebarInset>
-        <Toaster />
+          <SidebarInset className="min-w-0" id="content">
+            {children}
+          </SidebarInset>
+          <ChatPanel userId={user.id} />
+          <Toaster />
+        </ChatProvider>
       </SidebarProvider>
     </TooltipProvider>
   ));

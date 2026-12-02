@@ -36,6 +36,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "../lib/api";
+import { chatStorage } from "./chat";
 import { Logo } from "./logo";
 import { useTheme } from "./theme";
 
@@ -153,6 +154,7 @@ export function AppSidebar({
                   <DropdownMenuItem
                     onClick={async () => {
                       await authClient.signOut();
+                      chatStorage.removeItem(user.id);
                       await navigate({ to: "/signin" });
                     }}
                   >
