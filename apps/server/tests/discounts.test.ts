@@ -1,0 +1,312 @@
+import { describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { discountRouter } from "@spice-world/server/modules/discounts";
+import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
+import { orderService } from "@spice-world/server/modules/orders/service";
+import { eq } from "drizzle-orm";
+
+import { productTable } from "../drizzle/schema";
+import { testDb } from "./setup";
+import {
+  createSessionCookie,
+  createTestStock,
+  createTestUser,
+  createTestVariant,
+  expectDefined,
+  mockStripe,
+  randomLowerString,
+  shippingAddress,
+} from "./utils/helper";
+
+const GENERATED = /^GEN-[A-HJKMNP-Z2-9]{6}$/u;
+
+await mockStripe();
+const headers = { cookie: await createSessionCookie(testDb) };
+const api = treaty(discountRouter, { headers });
+
+describe.concurrent("Discount routes", () => {
+  const missingId = "00000000-0000-4000-8000-000000000000";
+  const code = () => `R${randomLowerString(12).toUpperCase()}`;
+  const base = {
+    name: "route discount",
+    kind: "PERCENT",
+    value: 10,
+    appliesTo: "ORDER",
+  } as const;
+
+  const create = async (body: Partial<DiscountModel.postBody> = {}) => {
+    const { data, error } = await api.discounts.post({
+      ...base,
+      codes: { code: code() },
+      ...body,
+    } as DiscountModel.postBody);
+    expectDefined(data);
+    expect(error).toBeNull();
+    return data;
+  };
+
+  const ruleOf = (discount: DiscountModel.discountResult) => ({
+    name: discount.name,
+    kind: discount.kind,
+    ...(discount.value === null ? {} : { value: discount.value }),
+    appliesTo: discount.appliesTo,
+    targets: discount.targets.map(({ type, id }) => ({ [`${type}Id`]: id })),
+    minSubtotal: discount.minSubtotal,
+    oncePerCustomer: discount.oncePerCustomer,
+    active: discount.active,
+    startsAt: discount.startsAt,
+    endsAt: discount.endsAt,
+  });
+
+  test("creates, reads and lists a discount with the same shape", async () => {
+    const created = await create({ minSubtotal: 2000 });
+    expect(created).toMatchObject({
+      ...base,
+      minSubtotal: 2000,
+      state: "live",
+      version: 1,
+      targets: [],
+      codes: [{ used: 0, usageLimit: null }],
+      reach: { products: 0, variants: 0 },
+      stats: { orders: 0, pending: 0, discountGiven: 0, revenue: 0 },
+    });
+    const { data: read } = await api.discounts({ id: created.id }).get();
+    expect(read).toEqual(created);
+    const first = created.codes[0]?.code as string;
+    const { data: listed } = await api.discounts.get({ query: { q: first } });
+    expect(listed).toEqual([
+      expect.objectContaining({
+        id: created.id,
+        state: "live",
+        codes: { count: 1, first, used: 0, limit: null },
+        targets: [],
+      }),
+    ]);
+  });
+
+  test.each([
+    [{ kind: "PERCENT", value: 150 }],
+    [{ kind: "PERCENT", value: undefined }],
+    [{ kind: "AMOUNT", value: 0 }],
+    [{ kind: "FREE_SHIPPING", value: 10 }],
+    [{ appliesTo: "ITEMS" }],
+    [{ appliesTo: "ORDER", targets: [{ productId: missingId }] }],
+    [
+      {
+        appliesTo: "ITEMS",
+        targets: [{ productId: missingId }, { productId: missingId }],
+      },
+    ],
+    [{ startsAt: new Date("2030-01-02"), endsAt: new Date("2030-01-01") }],
+    [{ codes: { code: "lower" } }],
+    [{ codes: { count: 5, prefix: "x", length: 6 } }],
+  ])("rejects a malformed rule: %j", async (body) => {
+    const { error } = await api.discounts.post({
+      ...base,
+      codes: { code: code() },
+      ...body,
+    } as DiscountModel.postBody);
+    expect(error?.status).toBe(422);
+  });
+
+  test("rejects a taken code, a missing target and a past end without writing", async () => {
+    const taken = (await create()).codes[0]?.code as string;
+    const duplicate = await api.discounts.post({
+      ...base,
+      codes: { code: taken },
+    });
+    expect(duplicate.error?.value).toMatchObject({
+      code: "DISCOUNT_CODE_ALREADY_EXISTS",
+    });
+    const missing = await api.discounts.post({
+      ...base,
+      appliesTo: "ITEMS",
+      targets: [{ variantId: missingId }],
+      codes: { code: code() },
+    });
+    expect(missing.error?.value).toMatchObject({
+      code: "DISCOUNT_TARGET_NOT_FOUND",
+    });
+    const past = await api.discounts.post({
+      ...base,
+      endsAt: new Date(Date.now() - 60_000),
+      codes: { code: code() },
+    });
+    expect(past.error?.value).toMatchObject({
+      code: "DISCOUNT_PERIOD_INVALID",
+    });
+  });
+
+  test("labels its targets and counts the variants it reaches", async () => {
+    const [variant, other] = await Promise.all([
+      createTestVariant(testDb),
+      createTestVariant(testDb),
+    ]);
+    const stock = await createTestStock(testDb);
+    const created = await create({
+      appliesTo: "ITEMS",
+      targets: [
+        { variantId: variant.id },
+        { productId: other.productId },
+        { inventoryId: stock.id },
+      ],
+    });
+    const [product] = await testDb.db
+      .select({ name: productTable.name })
+      .from(productTable)
+      .where(eq(productTable.id, other.productId));
+    expect(created.targets).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "variant", id: variant.id }),
+        {
+          type: "product",
+          id: other.productId,
+          name: product?.name,
+          detail: null,
+        },
+        {
+          type: "inventory",
+          id: stock.id,
+          name: stock.name,
+          detail: "Shared",
+        },
+      ]),
+    );
+    expect(created.reach).toEqual({ products: 2, variants: 2 });
+    const { data: found } = await api.discounts.targets.get({
+      query: { q: stock.name },
+    });
+    expect(found).toEqual([
+      { type: "inventory", id: stock.id, name: stock.name, detail: "Shared" },
+    ]);
+  });
+
+  test("replaces the rule under its version and refuses a stale one", async () => {
+    const created = await create();
+    const variant = await createTestVariant(testDb);
+    const patched = await api.discounts({ id: created.id }).patch(
+      {
+        ...ruleOf(created),
+        kind: "AMOUNT",
+        value: 500,
+        appliesTo: "ITEMS",
+        targets: [{ variantId: variant.id }],
+        active: false,
+      } as DiscountModel.patchBody,
+      { headers: { "x-version": 1 } },
+    );
+    expect(patched.data).toMatchObject({
+      kind: "AMOUNT",
+      value: 500,
+      appliesTo: "ITEMS",
+      active: false,
+      state: "disabled",
+      version: 2,
+      targets: [{ type: "variant", id: variant.id }],
+    });
+    const stale = await api
+      .discounts({ id: created.id })
+      .patch(ruleOf(created) as DiscountModel.patchBody, {
+        headers: { "x-version": 1 },
+      });
+    expect(stale.error?.value).toMatchObject({ code: "VERSION_CONFLICT" });
+    const missing = await api
+      .discounts({ id: missingId })
+      .patch(ruleOf(created) as DiscountModel.patchBody, {
+        headers: { "x-version": 1 },
+      });
+    expect(missing.error?.value).toMatchObject({ code: "DISCOUNT_NOT_FOUND" });
+  });
+
+  test("generates unique codes and deletes only the unused ones", async () => {
+    const created = await create();
+    const { data: generated } = await api
+      .discounts({ id: created.id })
+      .codes.post({ count: 30, prefix: "GEN-", length: 6, usageLimit: 1 });
+    expectDefined(generated);
+    const fresh = generated.codes.filter(
+      ({ code: value }) => value !== created.codes[0]?.code,
+    );
+    expect(fresh).toHaveLength(30);
+    for (const { code: value, usageLimit } of fresh) {
+      expect(value).toMatch(GENERATED);
+      expect(usageLimit).toBe(1);
+    }
+    const [used, unused] = fresh;
+    expectDefined(used);
+    expectDefined(unused);
+    const variant = await createTestVariant(testDb);
+    const order = await orderService.createCheckout({
+      userId: await createTestUser(testDb),
+      items: [{ variantId: variant.id, quantity: 1 }],
+      shippingAddress,
+      discountCode: used.code,
+    });
+    expect(order).not.toBeInstanceOf(Error);
+    const blocked = await api
+      .discounts({ id: created.id })
+      .codes({ codeId: used.id })
+      .delete();
+    expect(blocked.error?.value).toMatchObject({ code: "DISCOUNT_IN_USE" });
+    const { data: left } = await api
+      .discounts({ id: created.id })
+      .codes({ codeId: unused.id })
+      .delete();
+    expect(left?.codes).toHaveLength(30);
+    expect(left?.stats).toMatchObject({ orders: 1, pending: 1 });
+    const kept = await api.discounts({ id: created.id }).delete();
+    expect(kept.error?.value).toMatchObject({ code: "DISCOUNT_IN_USE" });
+    const { data: listed } = await api.discounts.get({
+      query: { q: used.code },
+    });
+    expect(listed?.[0]?.codes).toMatchObject({
+      count: 30,
+      used: 1,
+      limit: null,
+    });
+  });
+
+  test("deletes an unused discount, then it is gone", async () => {
+    const created = await create();
+    const deleted = await api.discounts({ id: created.id }).delete();
+    expect(deleted.status).toBe(200);
+    const { error } = await api.discounts({ id: created.id }).get();
+    expect(error?.value).toMatchObject({ code: "DISCOUNT_NOT_FOUND" });
+    const again = await api.discounts({ id: created.id }).delete();
+    expect(again.error?.value).toMatchObject({ code: "DISCOUNT_NOT_FOUND" });
+  });
+
+  test("filters the list by state and counts the states in the facets", async () => {
+    const tag = `facet ${randomLowerString()}`;
+    await Promise.all([
+      create({ name: tag }),
+      create({ name: tag, active: false }),
+      create({ name: tag, startsAt: new Date(Date.now() + 86_400_000) }),
+      create({ name: tag, codes: { code: code(), usageLimit: 1 } }),
+    ]);
+    const { data: facets } = await api.discounts.facets.get({
+      query: { q: tag },
+    });
+    expect(facets?.state).toEqual({
+      all: 4,
+      live: 2,
+      scheduled: 1,
+      ended: 0,
+      used_up: 0,
+      disabled: 1,
+    });
+    const { data: disabled } = await api.discounts.get({
+      query: { q: tag, state: "disabled" },
+    });
+    expect(disabled?.map(({ state }) => state)).toEqual(["disabled"]);
+  });
+
+  test("is for admins only", async () => {
+    const userApi = treaty(discountRouter, {
+      headers: { cookie: await createSessionCookie(testDb, "user") },
+    });
+    const { error } = await userApi.discounts.get();
+    expect(error?.status).toBe(403);
+  });
+});

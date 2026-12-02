@@ -1,0 +1,185 @@
+import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
+import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { furinInvalidate } from "@teyik0/furin";
+import { Elysia, t } from "elysia";
+
+import { mcpPlugin } from "../mcp/tools";
+import { uuidGuard, versionHeaders } from "../shared";
+import * as DiscountModel from "./model";
+import { discountService } from "./service";
+
+export const discountRouter = new Elysia({
+  name: "discounts",
+  prefix: "/discounts",
+  tags: ["Discounts"],
+})
+  .use(drizzleErrorPlugin)
+  .use(betterAuthPlugin)
+  .use(furinInvalidate())
+  .use(mcpPlugin)
+  .get(
+    "/",
+    {
+      access: "admin",
+      query: DiscountModel.getQuery,
+      response: { 200: t.Array(DiscountModel.discountRow) },
+      mcp: {
+        name: "list_discounts",
+        description:
+          "List discounts, newest first, with their state, codes usage and targets. Filter by state or search a name or code.",
+      },
+    },
+    async ({ query }) => await discountService.get(query),
+  )
+  .get(
+    "/facets",
+    {
+      access: "admin",
+      query: DiscountModel.facetsQuery,
+      response: { 200: DiscountModel.facets },
+      mcp: {
+        name: "discount_facets",
+        description:
+          "Count discounts by state, plus the paid orders that used a code in the last 30 days: redemptions, discount given and revenue, in euro cents.",
+      },
+    },
+    async ({ query }) => await discountService.facets(query),
+  )
+  .get(
+    "/targets",
+    {
+      access: "admin",
+      query: DiscountModel.targetsQuery,
+      response: { 200: t.Array(DiscountModel.targetResult) },
+      mcp: {
+        name: "search_discount_targets",
+        description:
+          "Search the products, variants, categories, collections and stocks a discount can target, by name.",
+      },
+    },
+    async ({ query }) => await discountService.targets(query),
+  )
+  .post(
+    "/",
+    {
+      access: "admin",
+      body: DiscountModel.postBody,
+      response: { 201: DiscountModel.discountResult },
+      mcp: {
+        name: "create_discount",
+        description:
+          "Create a discount with its first code, or generate unique codes. PERCENT takes a value from 1 to 100, AMOUNT a value in euro cents, FREE_SHIPPING none. appliesTo ORDER takes no targets; ITEMS needs targets found with search_discount_targets.",
+      },
+    },
+    async ({ body, invalidate }) => {
+      const outcome = await discountService.post(body);
+      if (!(outcome instanceof Error)) {
+        invalidate("/discounts");
+        invalidate("/discounts/facets");
+      }
+      return outcome;
+    },
+  )
+  .guard({ schema: "merge", params: uuidGuard })
+  .get(
+    "/:id",
+    {
+      access: "admin",
+      response: { 200: DiscountModel.discountResult },
+      mcp: {
+        name: "get_discount",
+        description:
+          "Return one discount with its version, targets, codes, reach and order stats. Use an id from list_discounts.",
+      },
+    },
+    async ({ params }) => await discountService.getById(params),
+  )
+  .patch(
+    "/:id",
+    {
+      access: "admin",
+      body: DiscountModel.patchBody,
+      headers: versionHeaders,
+      response: { 200: DiscountModel.discountResult },
+      mcp: {
+        name: "update_discount",
+        description:
+          "Replace a discount's rule: send every field from get_discount, with x-version. Codes are managed with add_discount_codes and delete_discount_code. Past orders keep the amount they were given.",
+      },
+    },
+    async ({ params, body, headers, invalidate }) => {
+      const outcome = await discountService.patch({
+        ...params,
+        ...body,
+        expectedVersion: headers["x-version"],
+      });
+      if (!(outcome instanceof Error)) {
+        invalidate("/discounts");
+        invalidate("/discounts/facets");
+        invalidate("/discounts/:id");
+      }
+      return outcome;
+    },
+  )
+  .delete(
+    "/:id",
+    {
+      access: "admin",
+      mcp: {
+        name: "delete_discount",
+        description:
+          "Delete a discount no order used. Irreversible. Deactivate a used one instead.",
+      },
+    },
+    async ({ params, invalidate }) => {
+      const outcome = await discountService.delete(params);
+      if (!(outcome instanceof Error)) {
+        invalidate("/discounts");
+        invalidate("/discounts/facets");
+      }
+      return outcome;
+    },
+  )
+  .post(
+    "/:id/codes",
+    {
+      access: "admin",
+      body: DiscountModel.codesBody,
+      response: { 200: DiscountModel.discountResult },
+      mcp: {
+        name: "add_discount_codes",
+        description:
+          "Add one code, or generate count unique random codes: prefix + length characters. usageLimit caps the uses of each code.",
+      },
+    },
+    async ({ params, body, invalidate }) => {
+      const outcome = await discountService.addCodes({ ...params, ...body });
+      if (!(outcome instanceof Error)) {
+        invalidate("/discounts");
+        invalidate("/discounts/facets");
+        invalidate("/discounts/:id");
+      }
+      return outcome;
+    },
+  )
+  .delete(
+    "/:id/codes/:codeId",
+    {
+      access: "admin",
+      params: DiscountModel.codeParams,
+      response: { 200: DiscountModel.discountResult },
+      mcp: {
+        name: "delete_discount_code",
+        description: "Delete a code no order used. Irreversible.",
+      },
+    },
+    async ({ params, invalidate }) => {
+      const outcome = await discountService.deleteCode(params);
+      if (!(outcome instanceof Error)) {
+        invalidate("/discounts");
+        invalidate("/discounts/facets");
+        invalidate("/discounts/:id");
+      }
+      return outcome;
+    },
+  );

@@ -1,0 +1,62 @@
+CREATE TYPE "DiscountKind" AS ENUM('PERCENT', 'AMOUNT', 'FREE_SHIPPING');--> statement-breakpoint
+CREATE TYPE "DiscountScope" AS ENUM('ORDER', 'ITEMS');--> statement-breakpoint
+CREATE TABLE "DiscountCode" (
+	"id" uuid PRIMARY KEY,
+	"code" text NOT NULL,
+	"discountId" uuid NOT NULL,
+	"usageLimit" integer,
+	"used" integer DEFAULT 0 NOT NULL,
+	"createdAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT "DiscountCode_usageLimit_check" CHECK ("usageLimit" >= 1),
+	CONSTRAINT "DiscountCode_used_check" CHECK ("used" between 0 and coalesce("usageLimit", "used"))
+);
+--> statement-breakpoint
+CREATE TABLE "Discount" (
+	"id" uuid PRIMARY KEY,
+	"name" text NOT NULL,
+	"kind" "DiscountKind" NOT NULL,
+	"value" integer,
+	"appliesTo" "DiscountScope" NOT NULL,
+	"minSubtotal" integer DEFAULT 0 NOT NULL,
+	"oncePerCustomer" boolean DEFAULT false NOT NULL,
+	"active" boolean DEFAULT true NOT NULL,
+	"startsAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"endsAt" timestamp(3) with time zone,
+	"version" integer DEFAULT 1 NOT NULL,
+	"createdAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	"updatedAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+	CONSTRAINT "Discount_value_check" CHECK (case "kind" when 'PERCENT' then "value" between 1 and 100 when 'AMOUNT' then "value" > 0 else "value" is null end),
+	CONSTRAINT "Discount_minSubtotal_check" CHECK ("minSubtotal" >= 0),
+	CONSTRAINT "Discount_period_check" CHECK ("endsAt" > "startsAt")
+);
+--> statement-breakpoint
+CREATE TABLE "DiscountTarget" (
+	"id" uuid PRIMARY KEY,
+	"discountId" uuid NOT NULL,
+	"productId" uuid,
+	"variantId" uuid,
+	"categoryId" uuid,
+	"collectionId" uuid,
+	"inventoryId" uuid,
+	CONSTRAINT "DiscountTarget_key" UNIQUE NULLS NOT DISTINCT("discountId","productId","variantId","categoryId","collectionId","inventoryId"),
+	CONSTRAINT "DiscountTarget_one_check" CHECK (num_nonnulls("productId", "variantId", "categoryId", "collectionId", "inventoryId") = 1)
+);
+--> statement-breakpoint
+ALTER TABLE "OrderItem" ADD COLUMN "discountAmount" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "Order" ADD COLUMN "discountCodeId" uuid;--> statement-breakpoint
+ALTER TABLE "Order" ADD COLUMN "discountCode" text;--> statement-breakpoint
+ALTER TABLE "Order" ADD COLUMN "discountAmount" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "DiscountCode_code_key" ON "DiscountCode" ("code");--> statement-breakpoint
+CREATE INDEX "DiscountCode_discountId_idx" ON "DiscountCode" ("discountId","code");--> statement-breakpoint
+CREATE INDEX "Discount_createdAt_id_idx" ON "Discount" ("createdAt","id");--> statement-breakpoint
+CREATE INDEX "Order_discountCodeId_idx" ON "Order" ("discountCodeId");--> statement-breakpoint
+ALTER TABLE "DiscountCode" ADD CONSTRAINT "DiscountCode_discountId_Discount_id_fkey" FOREIGN KEY ("discountId") REFERENCES "Discount"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_discountId_Discount_id_fkey" FOREIGN KEY ("discountId") REFERENCES "Discount"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_productId_Product_id_fkey" FOREIGN KEY ("productId") REFERENCES "Product"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_variantId_ProductVariant_id_fkey" FOREIGN KEY ("variantId") REFERENCES "ProductVariant"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_categoryId_Category_id_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_collectionId_Collection_id_fkey" FOREIGN KEY ("collectionId") REFERENCES "Collection"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_inventoryId_Inventory_id_fkey" FOREIGN KEY ("inventoryId") REFERENCES "Inventory"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "Order" ADD CONSTRAINT "Order_discountCodeId_fkey" FOREIGN KEY ("discountCodeId") REFERENCES "DiscountCode"("id") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
+ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_discountAmount_check" CHECK ("discountAmount" between 0 and "totalPrice");--> statement-breakpoint
+ALTER TABLE "Order" ADD CONSTRAINT "Order_discount_check" CHECK ("discountAmount" between 0 and "subtotalAmount" and ("discountCodeId" is null) = ("discountCode" is null));

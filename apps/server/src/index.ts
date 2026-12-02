@@ -6,6 +6,7 @@ import { env } from "@spice-world/server/lib/env";
 import { attributeRouter } from "@spice-world/server/modules/attributes";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { collectionRouter } from "@spice-world/server/modules/collections";
+import { discountRouter } from "@spice-world/server/modules/discounts";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { ordersRouter } from "@spice-world/server/modules/orders";
@@ -27,6 +28,7 @@ const api = new Elysia()
   .use(attributeRouter)
   .use(productsRouter)
   .use(inventoryRouter)
+  .use(discountRouter)
   .use(ordersRouter)
   .use(userRouter)
   .use(accountRouter);

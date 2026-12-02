@@ -31,7 +31,12 @@ import {
   variantInventoryTable,
 } from "../../drizzle/schema";
 import type { createTestDatabase, TestDatabase } from "./db-manager";
-import { listingDrift, reservedDrift, usageDrift } from "./drift";
+import {
+  discountUsedDrift,
+  listingDrift,
+  reservedDrift,
+  usageDrift,
+} from "./drift";
 
 export function expectDefined<T>(value: T): asserts value is NonNullable<T> {
   expect(value).not.toBeUndefined();
@@ -201,6 +206,9 @@ export const mockStripe = async () => {
     statuses.set(id, "open");
     return { id, url: "https://checkout.example.com", status: "open" };
   }) as never);
+  const coupons = spyOn(stripeClient.coupons, "create").mockImplementation(
+    (async () => ({ id: `co_${crypto.randomUUID()}` })) as never,
+  );
   const retrieve = spyOn(sessions, "retrieve").mockImplementation(((
     id: string,
   ) => Promise.resolve({ id, status: statuses.get(id) })) as never);
@@ -240,6 +248,7 @@ export const mockStripe = async () => {
   return {
     beforeCreate,
     beforeExpire,
+    coupons,
     create,
     expire,
     refund,
@@ -248,6 +257,7 @@ export const mockStripe = async () => {
     statuses,
     restore: () => {
       for (const spy of [
+        coupons,
         create,
         retrieve,
         expire,
@@ -679,6 +689,7 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await listingDrift(testDb)).toEqual([]);
   expect(await usageDrift(testDb)).toEqual([]);
   expect(await reservedDrift(testDb)).toEqual([]);
+  expect(await discountUsedDrift(testDb)).toEqual([]);
 };
 
 /** The quantity left in the inventory a variant draws from. */

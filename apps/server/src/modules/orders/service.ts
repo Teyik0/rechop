@@ -1,6 +1,6 @@
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
-import { db, rowColumn } from "@spice-world/server/lib/db";
+import { catchConstraints, db, rowColumn } from "@spice-world/server/lib/db";
 import { env } from "@spice-world/server/lib/env";
 import type { SQL } from "drizzle-orm";
 import {
@@ -22,8 +22,7 @@ import { log } from "evlog";
 import { Resend } from "resend";
 
 import {
-  attributeValueTable,
-  attributeValueToProductVariantTable,
+  discountCodeTable,
   imageTable,
   inventoryTable,
   orderItemInventoryTable,
@@ -34,9 +33,15 @@ import {
   userTable,
   variantInventoryTable,
 } from "../../../drizzle/schema";
+import {
+  DiscountAlreadyUsed,
+  DiscountExhausted,
+  DiscountNotApplicable,
+} from "../discounts/errors";
+import { readDiscount } from "../discounts/service";
 import { InsufficientStock } from "../products/errors";
 import { MAX_PRICE } from "../products/model";
-import { available, refreshMoved } from "../products/service";
+import { available, refreshMoved, variantLabel } from "../products/service";
 import type { uuidGuard } from "../shared";
 import { likePattern } from "../shared";
 import {
@@ -122,16 +127,36 @@ export const orderService = {
     userId,
     items,
     shippingAddress,
+    discountCode,
   }: OrderModel.checkoutBody & { userId: string }) {
     const variantIds = items.map(({ variantId }) => variantId);
-    const quoteCart = async () =>
-      priceCart(
+    const readCode = async (tx: Tx | typeof db, lock = false) =>
+      discountCode
+        ? await readDiscount(
+            tx,
+            { code: discountCode, userId, variantIds },
+            lock,
+          )
+        : undefined;
+    const quoteCart = async () => {
+      const discount = await readCode(db);
+      if (discount instanceof Error) {
+        return discount;
+      }
+      return priceCart(
         items,
         await readCart(db, variantIds),
         await readStock(db, variantIds),
+        undefined,
+        discount,
       );
+    };
     let quote = await quoteCart();
-    if (quote instanceof InsufficientStock) {
+    if (
+      quote instanceof InsufficientStock ||
+      quote instanceof DiscountExhausted ||
+      quote instanceof DiscountAlreadyUsed
+    ) {
       await this.reconcileExpired();
       quote = await quoteCart();
     }
@@ -144,6 +169,10 @@ export const orderService = {
       items: stripeItems(quote),
       metadata: { orderId },
       expiresAt,
+      discount:
+        discountCode && quote.discountAmount
+          ? { code: discountCode, amount: quote.discountAmount }
+          : undefined,
     });
     if (!checkout) {
       return new StripeUnavailable();
@@ -152,78 +181,91 @@ export const orderService = {
     let restocked: Purge = {};
     let placed = false;
     try {
-      const result = await db.transaction(async (tx) => {
-        const locked = await tx
-          .select({ id: inventoryTable.id })
-          .from(inventoryTable)
-          .where(
-            inArray(
-              inventoryTable.id,
-              tx
-                .select({ id: variantInventoryTable.inventoryId })
-                .from(variantInventoryTable)
-                .where(inArray(variantInventoryTable.variantId, variantIds)),
-            ),
-          )
-          .orderBy(asc(inventoryTable.id))
-          .for("update");
-        await tx
-          .select({ id: productVariantTable.id })
-          .from(productVariantTable)
-          .where(inArray(productVariantTable.id, variantIds))
-          .orderBy(asc(productVariantTable.id))
-          .for("key share");
-        const cart = priceCart(
-          items,
-          await readCart(tx, variantIds),
-          await readStock(tx, variantIds),
-          new Set(locked.map(({ id }) => id)),
-        );
-        // Nothing written yet: safe to return.
-        if (cart instanceof Error) {
-          return cart;
-        }
-        if (
-          cart.lines.some(
-            (line, i) => line.unitPrice !== quote.lines[i]?.unitPrice,
-          )
-        ) {
-          return new PriceChanged();
-        }
-        await tx.insert(orderTable).values({
-          id: orderId,
-          userId,
-          stripeSessionId: checkout.id,
-          expiresAt,
-          subtotalAmount: cart.subtotalAmount,
-          shippingAmount: cart.shippingAmount,
-          totalAmount: cart.subtotalAmount + cart.shippingAmount,
-          shippingAddress,
-        });
-        const lines = cart.lines.map((line) => ({
-          ...line,
-          id: Bun.randomUUIDv7(),
-          orderId,
-        }));
-        await tx
-          .insert(orderItemTable)
-          .values(lines.map(({ stock, currency, ...line }) => line));
-        const reserved = lines.flatMap(({ id, stock }) =>
-          stock.map((link) => ({
-            ...link,
+      const result = await catchConstraints(
+        [DiscountExhausted],
+        db.transaction(async (tx) => {
+          const locked = await tx
+            .select({ id: inventoryTable.id })
+            .from(inventoryTable)
+            .where(
+              inArray(
+                inventoryTable.id,
+                tx
+                  .select({ id: variantInventoryTable.inventoryId })
+                  .from(variantInventoryTable)
+                  .where(inArray(variantInventoryTable.variantId, variantIds)),
+              ),
+            )
+            .orderBy(asc(inventoryTable.id))
+            .for("update");
+          await tx
+            .select({ id: productVariantTable.id })
+            .from(productVariantTable)
+            .where(inArray(productVariantTable.id, variantIds))
+            .orderBy(asc(productVariantTable.id))
+            .for("key share");
+          const discount = await readCode(tx, true);
+          if (discount instanceof Error) {
+            return discount;
+          }
+          const cart = priceCart(
+            items,
+            await readCart(tx, variantIds),
+            await readStock(tx, variantIds),
+            new Set(locked.map(({ id }) => id)),
+            discount,
+          );
+          // Nothing written yet: safe to return.
+          if (cart instanceof Error) {
+            return cart;
+          }
+          if (
+            cart.totalAmount !== quote.totalAmount ||
+            cart.lines.some(
+              (line, i) => line.unitPrice !== quote.lines[i]?.unitPrice,
+            )
+          ) {
+            return new PriceChanged();
+          }
+          await tx.insert(orderTable).values({
+            id: orderId,
+            userId,
+            stripeSessionId: checkout.id,
+            expiresAt,
+            subtotalAmount: cart.subtotalAmount,
+            shippingAmount: cart.shippingAmount,
+            discountAmount: cart.discountAmount,
+            discountCodeId: discount?.codeId,
+            discountCode: discount?.code,
+            totalAmount: cart.totalAmount,
+            shippingAddress,
+          });
+          const lines = cart.lines.map((line) => ({
+            ...line,
             id: Bun.randomUUIDv7(),
-            orderItemId: id,
-          })),
-        );
-        if (reserved.length) {
-          await tx.insert(orderItemInventoryTable).values(reserved);
-        }
-        restocked = await moveStock(tx, orderId, "reserve");
-        return status("Created", {
-          order: (await find({ id: orderId }, tx)) as OrderModel.orderResult,
-          checkoutUrl: checkout.url,
-        });
-      });
+            orderId,
+          }));
+          await tx
+            .insert(orderItemTable)
+            .values(lines.map(({ stock, currency, ...line }) => line));
+          const reserved = lines.flatMap(({ id, stock }) =>
+            stock.map((link) => ({
+              ...link,
+              id: Bun.randomUUIDv7(),
+              orderItemId: id,
+            })),
+          );
+          if (reserved.length) {
+            await tx.insert(orderItemInventoryTable).values(reserved);
+          }
+          restocked = await moveStock(tx, orderId, "reserve");
+          await moveUses(tx, orderId, 1);
+          return status("Created", {
+            order: (await find({ id: orderId }, tx)) as OrderModel.orderResult,
+            checkoutUrl: checkout.url,
+          });
+        }),
+      );
       placed = !(result instanceof Error);
       return await purgeOnSuccess(result, restocked);
     } finally {
@@ -308,7 +350,9 @@ export const orderService = {
         return {};
       }
       await lockOrderStock(tx, id);
-      return await moveStock(tx, id, "release");
+      const released = await moveStock(tx, id, "release");
+      await moveUses(tx, id, -1);
+      return released;
     });
     await purge(restocked);
   },
@@ -338,7 +382,13 @@ export const orderService = {
     return ids.flatMap((id) => byId.get(id) ?? []);
   },
 
-  async facets({ q, userId, inventoryId, ...filters }: OrderModel.facetsQuery) {
+  async facets({
+    q,
+    userId,
+    inventoryId,
+    discountId,
+    ...filters
+  }: OrderModel.facetsQuery) {
     const { shippingStatus, totalAmount, createdAt } = orderTable;
     const {
       status: byStatus,
@@ -386,7 +436,7 @@ export const orderService = {
         inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
       })
       .from(orderTable)
-      .where(listFilter({ q, userId, inventoryId }));
+      .where(listFilter({ q, userId, inventoryId, discountId }));
     return row as NonNullable<typeof row>;
   },
 
@@ -560,18 +610,7 @@ export const readCart = (tx: Tx | typeof db, variantIds: string[]) =>
     .select({
       id: productVariantTable.id,
       sku: productVariantTable.sku,
-      label: sql<string | null>`${tx
-        .select({
-          label: sql`string_agg(${attributeValueTable.value}, ' · ' order by ${attributeValueTable.id})`,
-        })
-        .from(attributeValueToProductVariantTable)
-        .innerJoin(
-          attributeValueTable,
-          eq(attributeValueTable.id, attributeValueToProductVariantTable.a),
-        )
-        .where(
-          eq(attributeValueToProductVariantTable.b, productVariantTable.id),
-        )}`,
+      label: variantLabel,
       price: productVariantTable.price,
       currency: productVariantTable.currency,
       productId: productTable.id,
@@ -597,11 +636,50 @@ export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
     )
     .where(inArray(variantInventoryTable.variantId, variantIds));
 
+type CartDiscount = Exclude<Awaited<ReturnType<typeof readDiscount>>, Error>;
+
+function discountLines(
+  lines: CartLine[],
+  { kind, value, minSubtotal, eligible }: CartDiscount,
+) {
+  const targeted = lines.filter(({ variantId }) =>
+    eligible.includes(variantId as string),
+  );
+  const base = targeted.reduce((sum, { totalPrice }) => sum + totalPrice, 0);
+  if (!targeted.length) {
+    return new DiscountNotApplicable(
+      "No item of the cart is eligible for this code",
+    );
+  }
+  if (base < minSubtotal) {
+    return new DiscountNotApplicable(
+      `This code needs ${minSubtotal} cents of eligible items`,
+    );
+  }
+  const off =
+    kind === "PERCENT"
+      ? Math.floor((base * (value ?? 0)) / 100)
+      : Math.min(kind === "AMOUNT" ? (value ?? 0) : 0, base);
+  let left = off;
+  return lines.map((line) => {
+    if (!targeted.includes(line)) {
+      return line;
+    }
+    const share =
+      line === targeted.at(-1) || !base
+        ? left
+        : Math.floor((off * line.totalPrice) / base);
+    left -= share;
+    return { ...line, discountAmount: share };
+  });
+}
+
 export function priceCart(
   items: OrderModel.checkoutBody["items"],
   rows: Awaited<ReturnType<typeof readCart>>,
   links: Awaited<ReturnType<typeof readStock>>,
   lockedIds?: Set<string>,
+  discount?: CartDiscount,
 ) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const stockOf = Map.groupBy(links, (link) => link.variantId);
@@ -642,17 +720,32 @@ export function priceCart(
       unitPrice: variant.price,
       quantity,
       totalPrice: variant.price * quantity,
+      discountAmount: 0,
     });
   }
-  const subtotalAmount = lines.reduce(
-    (sum, { totalPrice }) => sum + totalPrice,
-    0,
-  );
-  const shippingAmount = subtotalAmount > 5000 ? 0 : 500;
-  if (subtotalAmount + shippingAmount > MAX_PRICE) {
+  const priced = discount ? discountLines(lines, discount) : lines;
+  if (priced instanceof Error) {
+    return priced;
+  }
+  const total = (key: "totalPrice" | "discountAmount") =>
+    priced.reduce((sum, line) => sum + (line[key] ?? 0), 0);
+  const subtotalAmount = total("totalPrice");
+  const discountAmount = total("discountAmount");
+  const shippingAmount =
+    discount?.kind === "FREE_SHIPPING" || subtotalAmount - discountAmount > 5000
+      ? 0
+      : 500;
+  const totalAmount = subtotalAmount - discountAmount + shippingAmount;
+  if (totalAmount > MAX_PRICE) {
     return new OrderAmountTooLarge();
   }
-  return { lines, subtotalAmount, shippingAmount };
+  return {
+    lines: priced,
+    subtotalAmount,
+    discountAmount,
+    shippingAmount,
+    totalAmount,
+  };
 }
 
 const stripeItems = ({
@@ -725,6 +818,7 @@ const listConditions = (
     shipping,
     period,
     inventoryId,
+    discountId,
     q,
   }: OrderModel.facetsQuery & { userId?: string },
   order = orderTable,
@@ -740,6 +834,15 @@ const listConditions = (
             eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
           )
           .where(eq(orderItemInventoryTable.inventoryId, inventoryId)),
+      )
+    : undefined,
+  discountId: discountId
+    ? inArray(
+        order.discountCodeId,
+        db
+          .select({ id: discountCodeTable.id })
+          .from(discountCodeTable)
+          .where(eq(discountCodeTable.discountId, discountId)),
       )
     : undefined,
   userId: userId ? eq(order.userId, userId) : undefined,
@@ -809,6 +912,21 @@ async function lockOrderStock(tx: Tx, orderId: string) {
     )
     .orderBy(asc(inventoryTable.id))
     .for("update");
+}
+
+async function moveUses(tx: Tx, orderId: string, delta: 1 | -1) {
+  await tx
+    .update(discountCodeTable)
+    .set({ used: sql`${discountCodeTable.used} + ${delta}::int` })
+    .where(
+      inArray(
+        discountCodeTable.id,
+        tx
+          .select({ id: orderTable.discountCodeId })
+          .from(orderTable)
+          .where(eq(orderTable.id, orderId)),
+      ),
+    );
 }
 
 async function moveStock(

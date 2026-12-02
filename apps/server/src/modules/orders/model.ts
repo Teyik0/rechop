@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
+import { discountCode } from "../discounts/model";
 import { skip, take, uuid } from "../shared";
 
 export const OrderStatus = t.Union(
@@ -68,6 +69,7 @@ export const checkoutBody = t.Object(
       () => "A variant can only appear once per checkout",
     ),
     shippingAddress,
+    discountCode: t.Optional(discountCode),
   },
   { additionalProperties: false },
 );
@@ -90,6 +92,7 @@ export const getQuery = t.Object(
     sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
     userId: t.Optional(t.String({ minLength: 1 })),
     inventoryId: t.Optional(uuid),
+    discountId: t.Optional(uuid),
     q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   },
   { additionalProperties: false },
@@ -98,7 +101,7 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const facetsQuery = t.Pick(
   getQuery,
-  ["q", "status", "shipping", "period", "userId", "inventoryId"],
+  ["q", "status", "shipping", "period", "userId", "inventoryId", "discountId"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -208,6 +211,7 @@ export const orderResult = t.Object(
           unitPrice: t.Integer(),
           quantity: t.Integer(),
           totalPrice: t.Integer(),
+          discountAmount: t.Integer(),
           createdAt: t.Date(),
           updatedAt: t.Date(),
         },
@@ -228,6 +232,9 @@ export const orderResult = t.Object(
     subtotalAmount: t.Integer(),
     taxAmount: t.Integer(),
     totalAmount: t.Integer(),
+    discountCodeId: t.Nullable(uuid),
+    discountCode: t.Nullable(t.String()),
+    discountAmount: t.Integer(),
     trackingNumber: t.Nullable(t.String()),
     expiresAt: t.Date(),
     createdAt: t.Date(),
