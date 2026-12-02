@@ -157,13 +157,14 @@ export const aiRouter = (api: AnyElysia) => {
           threadId: t.Optional(t.String({ minLength: 1 })),
         }),
       },
-      ({ body, user, problem }) => {
+      ({ body, user, problem, server, request }) => {
         if (!env.AI_API_KEY) {
           return problem(503, {
             code: "MISSING_AI_API_KEY",
             detail: "AI_API_KEY is not configured",
           });
         }
+        server?.timeout(request, 0);
 
         return toServerSentEventsResponse(
           chat({
