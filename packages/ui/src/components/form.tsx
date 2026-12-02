@@ -29,7 +29,7 @@ import { Spinner } from "./spinner";
 import { Textarea } from "./textarea";
 
 export type { AnyFormApi } from "@tanstack/react-form";
-export { useStore } from "@tanstack/react-form";
+export { useSelector } from "@tanstack/react-form";
 
 const { fieldContext, formContext, useFieldContext } = createFormHookContexts();
 

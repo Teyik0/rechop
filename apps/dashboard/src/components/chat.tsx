@@ -1,7 +1,7 @@
 import * as McpModel from "@spice-world/server/modules/mcp/model";
 import { Button } from "@spice-world/ui/components/button";
 import type { AnyFormApi } from "@spice-world/ui/components/form";
-import { useStore } from "@spice-world/ui/components/form";
+import { useSelector } from "@spice-world/ui/components/form";
 import {
   InputGroup,
   InputGroupAddon,
@@ -109,7 +109,14 @@ export function useChatForm(
 ) {
   const { setTools } = use(ChatContext);
   const [filled, setFilled] = useState<Record<string, unknown>>({});
-  const values = useStore(form.store, (state) => state.values);
+  const kept = useSelector(
+    form.store,
+    (state) =>
+      Object.keys(filled).filter((field) =>
+        Value.Equal(state.values[field], filled[field]),
+      ),
+    { compare: Value.Equal },
+  );
 
   useEffect(() => {
     const tool = toolDefinition({
@@ -134,11 +141,7 @@ export function useChatForm(
     return () => setTools((tools) => tools.filter((other) => other !== tool));
   }, [form, name, description, schema, setTools]);
 
-  return new Set(
-    Object.keys(filled).filter((field) =>
-      Object.is(values[field], filled[field]),
-    ),
-  );
+  return new Set(kept);
 }
 
 export function AiFilled({ when }: { when: boolean }) {

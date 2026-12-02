@@ -192,6 +192,7 @@ export const aiRouter = (api: AnyElysia) => {
             runId: run.runId,
             parentRunId: run.parentRunId,
             resume: run.resume,
+            state: run.state,
             tools: mergeAgentTools(options.tools, run.tools),
           }),
         );
