@@ -1,0 +1,45 @@
+apps/server/src/modules/mcp/instructions.ts
+  s_4f8d3773e6adf6::t_2c20b30224274c 5
+apps/server/tests/mcp/tools.eval.ts
+  s_4f8d3773e6adf6::t_2c20b30224274c 28-30,78
+apps/server/src/plugins/auth.plugin.tsx
+  s_4f8d3773e6adf6::t_2c20b30224274c 303-307
+apps/server/src/modules/orders/index.ts
+  s_4f8d3773e6adf6::t_2c20b30224274c 62,107
+apps/server/.env.example
+  s_4f8d3773e6adf6::t_2c20b30224274c 15
+apps/dashboard/src/server.ts
+  s_4f8d3773e6adf6::t_3dbd10b149675a 6-16,18-20
+apps/server/tests/mcp/routes.test.ts
+  s_4f8d3773e6adf6::t_859ca5a120dbe6 76,88-89,98
+  s_4f8d3773e6adf6::t_6b2fd459f32db7 460
+  s_4f8d3773e6adf6::t_9b91bab1a065e7 199-201,203-209,365-386,451-459
+apps/server/src/modules/mcp/tools.ts
+  s_4f8d3773e6adf6::t_2c20b30224274c 18,22,33,47-54,67,183-187,200-201
+  s_4f8d3773e6adf6::t_859ca5a120dbe6 103-105,205
+sst.config.ts
+  s_4f8d3773e6adf6::t_3dbd10b149675a 36,191-195
+  s_4f8d3773e6adf6::t_0c3a110d887930 196
+apps/dashboard/src/app/(login)/consent/page.tsx
+  s_4f8d3773e6adf6::t_6b2fd459f32db7 17,117
+  s_4f8d3773e6adf6::t_f480e7da893125 25-26,104,136-137,139-144,150,153
+apps/server/src/modules/mcp/index.ts
+  s_4f8d3773e6adf6::t_859ca5a120dbe6 15,87,89
+  s_4f8d3773e6adf6::t_2c20b30224274c 88,90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6241ff7f2aa1d2d7eea241d8ef69dcbb59eb4701",
+  "prompts": {},
+  "sessions": {
+    "s_4f8d3773e6adf6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21c7d5c5-c7aa-4d76-aec2-66834dbd8f8d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
