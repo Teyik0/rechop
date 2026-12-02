@@ -5,6 +5,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   doublePrecision,
   foreignKey,
   index,
@@ -35,6 +36,10 @@ const createdAt = () =>
   timestamp({ precision: 3, withTimezone: true })
     .default(sql`CURRENT_TIMESTAMP`)
     .notNull();
+
+const tsvector = customType<{ data: string }>({
+  dataType: () => "tsvector",
+});
 
 const updatedAt = () =>
   timestamp({ precision: 3, withTimezone: true })
@@ -413,6 +418,11 @@ export const productTable = pgTable(
     version: integer().notNull().default(1),
     status: productStatus().default("DRAFT").notNull(),
     categoryId: uuid().notNull(),
+    nameSearch: tsvector()
+      .generatedAlwaysAs(
+        (): SQL => sql`to_tsvector('french'::regconfig, "name")`,
+      )
+      .notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -428,10 +438,7 @@ export const productTable = pgTable(
       "btree",
       table.categoryId.asc().nullsLast(),
     ),
-    index("Product_name_fts_idx").using(
-      "gin",
-      sql`to_tsvector('french'::regconfig, name)`,
-    ),
+    index("Product_nameSearch_idx").using("gin", table.nameSearch),
     index("Product_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
     uniqueIndex("Product_name_key").using(
       "btree",
@@ -478,6 +485,10 @@ export const productListingTable = pgTable(
     index("ProductListing_stockRatio_productId_idx").on(
       table.stockRatio,
       table.productId,
+    ),
+    index("ProductListing_stockRatio_desc_productId_idx").on(
+      table.stockRatio.desc().nullsLast(),
+      table.productId.desc().nullsFirst(),
     ),
     index("ProductListing_stock_productId_idx").on(
       table.stockState,
@@ -535,6 +546,10 @@ export const inventoryTable = pgTable(
       table.urgency,
       table.name,
       table.id,
+    ),
+    index("Inventory_name_trgm_idx").using(
+      "gin",
+      table.name.op("gin_trgm_ops"),
     ),
     index("Inventory_selling_urgency_name_id_idx").on(
       table.selling,
@@ -735,6 +750,8 @@ export const userTable = pgTable(
   },
   (table) => [
     uniqueIndex("user_email_key").using("btree", table.email.asc().nullsLast()),
+    index("user_email_trgm_idx").using("gin", table.email.op("gin_trgm_ops")),
+    index("user_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
     uniqueIndex("user_stripeCustomerId_key").using(
       "btree",
       table.stripeCustomerId.asc().nullsLast(),

@@ -4,6 +4,7 @@ import { treaty } from "@elysia/eden";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
+import { SKIP_MAX } from "@spice-world/server/modules/shared";
 import { inArray, sql } from "drizzle-orm";
 
 import {
@@ -46,15 +47,19 @@ describe.concurrent("GET /products - Integration Tests", () => {
   describe("GET /products", () => {
     it("refuses a fractional or too deep page, and a stock sort to non-admins", async () => {
       const user = treaty(productsRouter, { headers: { cookie: userCookie } });
-      const [fractional, deep, admin, visitor] = await Promise.all([
+      const [fractional, deepest, deep, admin, visitor] = await Promise.all([
         api.products.get({ query: { skip: 1.5 } }),
-        api.products.get({ query: { skip: 100_001 } }),
+        api.products.get({ query: { skip: SKIP_MAX } }),
+        api.products.get({ query: { skip: SKIP_MAX + 1 } }),
         api.products.get({ query: { sortBy: "stock" } }),
         user.products.get({ query: { sortBy: "stock" } }),
       ]);
-      expect([fractional.status, deep.status, admin.status]).toEqual([
-        422, 422, 200,
-      ]);
+      expect([
+        fractional.status,
+        deepest.status,
+        deep.status,
+        admin.status,
+      ]).toEqual([422, 200, 422, 200]);
       expect(visitor.error).toMatchObject({
         status: 403,
         value: { code: "STOCK_SORT_FORBIDDEN" },

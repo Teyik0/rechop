@@ -445,17 +445,20 @@ describe.concurrent("orders routes", () => {
       createTestOrder(testDb, userId, "PAID"),
       createTestOrder(testDb, userId, "REFUNDED"),
     ]);
-    const [byNumber, byEmail, byEmailAndStatus, byName] = await Promise.all([
-      admin.orders.get({ query: { take: 10, q: `${paid.number}` } }),
-      admin.orders.get({
-        query: { take: 10, q: userId.slice(0, 13).toUpperCase() },
-      }),
-      admin.orders.get({
-        query: { take: 10, q: userId, status: ["REFUNDED"] },
-      }),
-      admin.orders.get({ query: { take: 2, q: "test user" } }),
-    ]);
+    const [byNumber, byEmail, byEmailAndStatus, byName, beyondInt] =
+      await Promise.all([
+        admin.orders.get({ query: { take: 10, q: `${paid.number}` } }),
+        admin.orders.get({
+          query: { take: 10, q: userId.slice(0, 13).toUpperCase() },
+        }),
+        admin.orders.get({
+          query: { take: 10, q: userId, status: ["REFUNDED"] },
+        }),
+        admin.orders.get({ query: { take: 2, q: "test user" } }),
+        admin.orders.get({ query: { take: 10, q: "2147483648" } }),
+      ]);
     expect(byNumber.data).toMatchObject([{ id: paid.id }]);
+    expect(beyondInt.data).toEqual([]);
     expect(byEmail.data?.map(({ id }) => id).sort()).toEqual(
       [paid.id, refunded.id].sort(),
     );

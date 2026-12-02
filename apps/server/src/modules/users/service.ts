@@ -18,7 +18,7 @@ import {
   sql,
   sum,
 } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 
 import {
@@ -79,6 +79,36 @@ const listColumns = {
   createdAt: userTable.createdAt,
 };
 
+const paidStats = db
+  .select({
+    userId: orderTable.userId,
+    ordersCount: count().as("ordersCount"),
+    totalSpent: sum(orderTable.totalAmount).as("totalSpent"),
+    lastOrderAt: max(orderTable.createdAt).as("lastOrderAt"),
+  })
+  .from(orderTable)
+  .where(inArray(orderTable.status, ["PAID", "FULFILLED"]))
+  .groupBy(orderTable.userId)
+  .as("paidStats");
+
+const activity = db
+  .select({
+    userId: sessionTable.userId,
+    lastActiveAt: max(sessionTable.updatedAt).as("lastActiveAt"),
+  })
+  .from(sessionTable)
+  .groupBy(sessionTable.userId)
+  .as("activity");
+
+const sortKeys = {
+  createdAt: userTable.createdAt,
+  name: userTable.name,
+  ordersCount: sql`coalesce(${paidStats.ordersCount}, 0)`,
+  totalSpent: sql`coalesce(${paidStats.totalSpent}, 0)`,
+  lastOrderAt: paidStats.lastOrderAt,
+  lastActiveAt: activity.lastActiveAt,
+};
+
 const hasOrders = inArray(
   userTable.id,
   db
@@ -119,8 +149,8 @@ export const userService = {
     ...filters
   }: UserModel.getQuery) {
     const direction = sortDir === "asc" ? asc : desc;
-    const order = [
-      sql`${direction(listColumns[sortBy])} nulls last`,
+    const order = (key: SQLWrapper) => [
+      sql`${direction(key)} nulls last`,
       direction(userTable.id),
     ];
     return await db
@@ -132,13 +162,15 @@ export const userService = {
           db
             .select({ id: userTable.id })
             .from(userTable)
+            .leftJoin(paidStats, eq(paidStats.userId, userTable.id))
+            .leftJoin(activity, eq(activity.userId, userTable.id))
             .where(and(...Object.values(listConditions(filters))))
-            .orderBy(...order)
+            .orderBy(...order(sortKeys[sortBy]))
             .offset(skip ?? 0)
             .limit(take ?? 25),
         ),
       )
-      .orderBy(...order);
+      .orderBy(...order(listColumns[sortBy]));
   },
 
   async facets({ search, ...filters }: UserModel.facetsQuery) {

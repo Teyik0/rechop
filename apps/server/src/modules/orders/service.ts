@@ -712,6 +712,9 @@ const PERIODS = {
   "365d": "365 days",
 } satisfies Record<OrderModel.OrderPeriod, string>;
 
+const ORDER_NUMBER = /^[1-9]\d{0,9}$/u;
+const MAX_ORDER_NUMBER = 2_147_483_647;
+
 const shippable = (order = orderTable) =>
   inArray(order.status, ["PAID", "FULFILLED"]);
 
@@ -747,19 +750,18 @@ const listConditions = (
     period && gt(order.createdAt, sql`now() - ${PERIODS[period]}::interval`),
   q: q
     ? or(
-        eq(sql`${order.number}::text`, q),
-        inArray(
-          order.userId,
-          db
-            .select({ id: userTable.id })
-            .from(userTable)
-            .where(
-              or(
-                ilike(userTable.email, likePattern(q)),
-                ilike(userTable.name, likePattern(q)),
-              ),
+        ORDER_NUMBER.test(q) && Number(q) <= MAX_ORDER_NUMBER
+          ? eq(order.number, Number(q))
+          : undefined,
+        sql`${order.userId} = any(array(${db
+          .select({ id: userTable.id })
+          .from(userTable)
+          .where(
+            or(
+              ilike(userTable.email, likePattern(q)),
+              ilike(userTable.name, likePattern(q)),
             ),
-        ),
+          )}))`,
       )
     : undefined,
 });

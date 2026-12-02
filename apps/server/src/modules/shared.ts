@@ -33,7 +33,7 @@ export const likePattern = (term: string) =>
 export const MAX_ATTRIBUTES = 50;
 export const MAX_ATTRIBUTE_VALUES = 100;
 
-export const SKIP_MAX = 100_000;
+export const SKIP_MAX = 10_000;
 export const skip = t.Optional(
   t.Integer({ default: 0, minimum: 0, maximum: SKIP_MAX }),
 );
