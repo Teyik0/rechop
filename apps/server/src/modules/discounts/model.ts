@@ -112,7 +112,7 @@ const ruleFields = {
     minLength: 1,
     maxLength: 100,
     pattern: "\\S",
-    error: "Name the discount with at least one visible character.",
+    error: "Name the discount with at least one non-space character.",
   }),
   kind: discountKind,
   value: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: MAX_PRICE }))),
