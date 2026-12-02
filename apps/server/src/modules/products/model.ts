@@ -353,7 +353,7 @@ export const bulkPatchBody = t.Object(
       minItems: 1,
       maxItems: MAX_BULK_PRODUCTS,
       uniqueItems: true,
-      error: `Select 1 to ${MAX_BULK_PRODUCTS} distinct products.`,
+      error: `Send 1 to ${MAX_BULK_PRODUCTS} distinct product UUIDs.`,
     }),
     status: productStatus,
   },

@@ -710,20 +710,16 @@ async function lockStock(tx: Tx, inventoryIds: string[]) {
 }
 
 async function lockProductStock(tx: Tx, productIds: string[]) {
-  const drawn = await tx
-    .selectDistinct({ id: variantInventoryTable.inventoryId })
-    .from(variantInventoryTable)
-    .where(inArray(variantInventoryTable.productId, productIds));
   return await tx
     .select({ id: inventoryTable.id, productId: inventoryTable.productId })
     .from(inventoryTable)
     .where(
       or(
         inArray(inventoryTable.productId, productIds),
-        inArray(
-          inventoryTable.id,
-          drawn.map(({ id }) => id),
-        ),
+        sql`${inventoryTable.id} = any(array(${tx
+          .select({ id: variantInventoryTable.inventoryId })
+          .from(variantInventoryTable)
+          .where(inArray(variantInventoryTable.productId, productIds))}))`,
       ),
     )
     .orderBy(asc(inventoryTable.id))
