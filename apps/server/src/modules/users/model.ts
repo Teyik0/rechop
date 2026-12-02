@@ -67,8 +67,8 @@ export type facets = UnwrapSchema<typeof facets>;
 export const userListItem = t.Object(
   {
     id: t.String(),
-    name: t.Nullable(t.String()),
-    email: t.Nullable(t.String()),
+    name: t.String(),
+    email: t.String(),
     emailVerified: t.Boolean(),
     image: t.Nullable(t.String()),
     role: t.String(),
@@ -95,6 +95,17 @@ export const sessionItem = t.Object(
   { additionalProperties: false },
 );
 export type sessionItem = UnwrapSchema<typeof sessionItem>;
+
+export const appItem = t.Object(
+  {
+    clientId: t.String(),
+    name: t.Nullable(t.String()),
+    scopes: t.Array(t.String()),
+    createdAt: t.Date(),
+  },
+  { additionalProperties: false },
+);
+export type appItem = UnwrapSchema<typeof appItem>;
 
 export const userResult = t.Object(
   {

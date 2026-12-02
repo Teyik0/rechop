@@ -9,6 +9,8 @@
     "start": "NODE_ENV=production bun .furin/build/bun/server.js"
   },
   "dependencies": {
+    "@better-auth/api-key": "catalog:",
+    "@better-auth/oauth-provider": "catalog:",
     "@better-auth/passkey": "catalog:",
     "@dnd-kit/dom": "0.5.3",
     "@dnd-kit/helpers": "0.5.3",
@@ -20,7 +22,7 @@
     "elysia": "catalog:",
     "evlog": "catalog:",
     "exact-mirror": "1.2.8",
-    "lucide-react": "^1.81.0",
+    "lucide-react": "^1.85.0",
     "react": "catalog:",
     "react-dom": "catalog:",
     "sonner": "^2.0.8",

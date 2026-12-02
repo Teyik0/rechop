@@ -4,6 +4,7 @@ import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia, status, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
 import * as CategoryModel from "./model";
 import { categoryService } from "./service";
@@ -17,6 +18,7 @@ export const categoryRouter = new Elysia({
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)
+  .use(mcpPlugin)
   .get(
     "/",
     {
@@ -24,6 +26,11 @@ export const categoryRouter = new Elysia({
       cdn: "categories",
       query: CategoryModel.getQuery,
       response: { 200: t.Array(CategoryModel.categoryResult) },
+      mcp: {
+        name: "list_categories",
+        description:
+          "List categories with their attributes and values. Filter by name.",
+      },
     },
     async ({ query }) => await categoryService.get(query),
   )
@@ -41,7 +48,11 @@ export const categoryRouter = new Elysia({
   )
   .get(
     "/count",
-    { access: "optional", cdn: "categories" },
+    {
+      access: "optional",
+      cdn: "categories",
+      mcp: { name: "count_categories", description: "Count categories." },
+    },
     async () => await categoryService.count(),
   )
   .guard({ schema: "merge", params: uuidGuard })
@@ -53,6 +64,11 @@ export const categoryRouter = new Elysia({
       response: {
         200: CategoryModel.categoryResult,
       },
+      mcp: {
+        name: "get_category",
+        description:
+          "Return one category with its attributes and values. Use an id from list_categories.",
+      },
     },
     async ({ params }) => await categoryService.getById(params),
   )
@@ -61,6 +77,10 @@ export const categoryRouter = new Elysia({
     {
       access: "admin",
       imageCleanup: true,
+      mcp: {
+        name: "delete_category",
+        description: "Delete a category by id. Irreversible.",
+      },
     },
     async ({ params }) => {
       const result = await categoryService.delete(params);
@@ -76,6 +96,11 @@ export const categoryRouter = new Elysia({
         200: CategoryModel.categoryResult,
       },
       imageCleanup: true,
+      mcp: {
+        name: "update_category",
+        description:
+          "Rename a category, or create, rename and delete its attributes and their values, in one atomic call.",
+      },
     },
     async ({ body, params }) =>
       await categoryService.patch({ ...params, ...body }),

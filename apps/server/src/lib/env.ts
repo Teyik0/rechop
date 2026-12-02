@@ -39,6 +39,12 @@ const envSchema = t.Object({
   GOOGLE_CLIENT_SECRET: t.String({ minLength: 1 }),
   AXIOM_TOKEN: t.String({ minLength: 1 }),
 
+  DASHBOARD_URL: t.String({
+    format: "uri",
+    default: "http://localhost:5174",
+  }),
+  AI_API_KEY: t.Optional(t.String({ minLength: 1 })),
+
   // CDN purge through the Vercel REST API: required when deployed (lib/cdn.ts)
   VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
   VERCEL_PROJECT_ID: t.Optional(t.String({ minLength: 1 })),
@@ -64,6 +70,8 @@ function validateEnv(): EnvSchema {
       GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
       RESEND_API_KEY: process.env.RESEND_API_KEY,
       AXIOM_TOKEN: process.env.AXIOM_TOKEN,
+      DASHBOARD_URL: process.env.DASHBOARD_URL,
+      AI_API_KEY: process.env.AI_API_KEY,
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
       STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
@@ -83,5 +91,9 @@ function validateEnv(): EnvSchema {
 
 // Run validation immediately on module load and get the parsed result
 export const env = validateEnv();
+
+export const mcpResourceUrl = new URL("/mcp", env.BETTER_AUTH_URL).href;
+
+export const apiUrl = new URL("/api", env.DASHBOARD_URL).href;
 
 export const origins = env.WEB_ORIGINS.split(",");

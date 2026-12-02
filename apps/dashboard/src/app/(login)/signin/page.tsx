@@ -4,12 +4,13 @@ import { FieldError, FieldSeparator } from "@spice-world/ui/components/field";
 import { GoogleSignInForm } from "@spice-world/ui/components/google-sign-in-form";
 import { SignInForm } from "@spice-world/ui/components/sign-in-form";
 import { Await, defineRoute } from "@teyik0/furin";
-import { Link, useNavigate } from "@teyik0/furin/link";
+import { Link, useRouter } from "@teyik0/furin/link";
 import { FingerprintIcon, MailIcon } from "lucide-react";
 import { Suspense, useState, useTransition } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
-import { authClient, requireAdmin } from "../../../lib/api";
+import { authClient } from "../../../lib/api";
+import { finishSignIn } from "../../../lib/sign-in";
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -54,7 +55,7 @@ function LastUsed({ show }: { show: boolean }) {
 }
 
 function OtherMethods({ lastMethod }: { lastMethod?: string }) {
-  const navigate = useNavigate();
+  const router = useRouter();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   return (
@@ -77,17 +78,12 @@ function OtherMethods({ lastMethod }: { lastMethod?: string }) {
         disabled={pending}
         onClick={() =>
           startTransition(async () => {
-            const { error: failure } = await authClient.signIn.passkey();
+            const { data, error: failure } = await authClient.signIn.passkey();
             if (failure) {
               setError(failure.message ?? "Passkey sign-in failed. Try again.");
               return;
             }
-            const denied = await requireAdmin();
-            if (denied) {
-              setError(denied);
-              return;
-            }
-            await navigate({ to: "/" });
+            setError(await finishSignIn(router.navigate, data));
           })
         }
         variant="outline"
@@ -114,7 +110,7 @@ function OtherMethods({ lastMethod }: { lastMethod?: string }) {
 }
 
 function SignIn({ defaultEmail }: { defaultEmail?: string }) {
-  const navigate = useNavigate();
+  const router = useRouter();
   return (
     <SignInForm
       action={async ({ email, password, rememberMe }) => {
@@ -133,15 +129,7 @@ function SignIn({ defaultEmail }: { defaultEmail?: string }) {
               expires: Date.now() + YEAR_MS,
             })
           : cookieStore.delete("lastEmail"));
-        if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
-          await navigate({ to: "/two-factor" });
-          return;
-        }
-        const denied = await requireAdmin();
-        if (denied) {
-          return denied;
-        }
-        await navigate({ to: "/" });
+        return await finishSignIn(router.navigate, data);
       }}
       defaultEmail={defaultEmail}
       forgotPassword={

@@ -1,4 +1,8 @@
+import { apiKey } from "@better-auth/api-key";
+import { cimd } from "@better-auth/cimd";
+import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { stripe } from "@better-auth/stripe";
 import ChangeEmailVerification from "@spice-world/emails/src/change-email-verification";
@@ -8,14 +12,19 @@ import PasswordReset from "@spice-world/emails/src/password-reset";
 import ResetPassword from "@spice-world/emails/src/reset-password";
 import VerifyEmail from "@spice-world/emails/src/spiceworld-welcome";
 import { db } from "@spice-world/server/lib/db";
-import { env, origins } from "@spice-world/server/lib/env";
+import { env, mcpResourceUrl, origins } from "@spice-world/server/lib/env";
 import { stripeClient } from "@spice-world/server/lib/stripe";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import {
+  APIError,
+  createAuthMiddleware,
+  getSessionFromCtx,
+} from "better-auth/api";
 import { betterAuth } from "better-auth/minimal";
 import {
   admin,
   emailOTP,
   haveIBeenPwned,
+  jwt,
   lastLoginMethod,
   magicLink,
   oAuthProxy,
@@ -36,11 +45,27 @@ import { loggerPlugin } from "./logger.plugin";
 const resend = new Resend(env.RESEND_API_KEY);
 const from = "Spice World <noreply@teyik0.dev>";
 
+export const API_KEY_PREFIX = "sw_";
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
+  disabledPaths: ["/token"],
   trustedOrigins: origins,
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path === "/oauth2/consent" || ctx.path === "/api-key/create") {
+        const session = await getSessionFromCtx<UserRow>(ctx, {
+          disableCookieCache: true,
+        });
+        if (session && !isMcpAdmin(session.user)) {
+          throw new APIError("FORBIDDEN", {
+            code: "MCP_ADMIN_REQUIRED",
+            message:
+              "Agent access requires an admin account with two-factor authentication.",
+          });
+        }
+        return;
+      }
       const emailSignIn =
         ctx.path === "/sign-in/magic-link" ||
         ctx.path === "/sign-in/email-otp" ||
@@ -154,10 +179,42 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    jwt({ disableSettingJwtHeader: true }),
+    mcp({
+      loginPage: `${env.DASHBOARD_URL}/signin`,
+      consentPage: `${env.DASHBOARD_URL}/consent`,
+      resource: mcpResourceUrl,
+      scopes: [
+        "openid",
+        "profile",
+        "email",
+        "offline_access",
+        "mcp:read",
+        "mcp:write",
+      ],
+      refreshTokenReuseInterval: 0,
+      clientRegistrationDefaultScopes: [
+        "openid",
+        "profile",
+        "offline_access",
+        "mcp:read",
+      ],
+      clientRegistrationAllowedScopes: ["mcp:write"],
+    }),
+    cimd({
+      fetchClientMetadataResource,
+      metadataProfile: "mcp-2026-07-28",
+    }),
     openAPI(),
     admin(),
     twoFactor({ issuer: "Spice World", allowPasswordless: true }),
     passkey({ rpName: "Spice World" }),
+    apiKey({
+      defaultPrefix: API_KEY_PREFIX,
+      requireName: true,
+      keyExpiration: { defaultExpiresIn: 30 * 24 * 60 * 60, maxExpiresIn: 90 },
+      rateLimit: { timeWindow: 60_000, maxRequests: 120 },
+    }),
     haveIBeenPwned(),
     lastLoginMethod({ storeInDatabase: true }),
     emailOTP({
@@ -249,13 +306,45 @@ export type User = typeof auth.$Infer.Session.user;
 
 export const isAdmin = (user: User | null) => user?.role === "admin";
 
-interface AccessContext extends MacroTypeLambda {
+type UserRow = typeof userTable.$inferSelect;
+
+export const isMcpAdmin = (
+  user: Pick<UserRow, "banExpires" | "banned" | "role" | "twoFactorEnabled">,
+) =>
+  user.role === "admin" &&
+  user.twoFactorEnabled &&
+  !(user.banned && (!user.banExpires || user.banExpires > new Date()));
+
+export interface Delegation {
+  agent: { id: string; via: "api-key" | "chat" | "mcp" };
+  user: User;
+}
+
+export const delegatedUsers = new WeakMap<Request, Delegation>();
+
+const apiKeyDelegation = async (
+  key: string | null,
+): Promise<Delegation | null> => {
+  if (!key) {
+    return null;
+  }
+  const { key: verified } = await auth.api.verifyApiKey({ body: { key } });
+  if (!verified) {
+    return null;
+  }
+  const [user] = await db
+    .select()
+    .from(userTable)
+    .where(eq(userTable.id, verified.referenceId));
+  return user && isMcpAdmin(user)
+    ? { agent: { id: verified.id, via: "api-key" }, user }
+    : null;
+};
+
+export interface AccessContext extends MacroTypeLambda {
   output: "optional" extends this["input"]
-    ? {
-        [K in keyof typeof auth.$Infer.Session]:
-          (typeof auth.$Infer.Session)[K] | null;
-      }
-    : typeof auth.$Infer.Session;
+    ? { user: User | null }
+    : { user: User };
 }
 
 export const betterAuthPlugin = new Elysia({
@@ -266,40 +355,46 @@ export const betterAuthPlugin = new Elysia({
   .macro({
     access: (level: "optional" | "login" | "admin") => ({
       $type: macroType<AccessContext>(),
-      async derive({ log, request: { headers }, problem, set }) {
-        const session = await auth.api.getSession({
-          headers,
-          query: { disableCookieCache: level !== "optional" },
-        });
+      async derive({ log, request, problem, set }) {
+        const delegation =
+          delegatedUsers.get(request) ??
+          (level === "admin"
+            ? await apiKeyDelegation(request.headers.get("x-api-key"))
+            : null);
+        const user =
+          delegation?.user ??
+          (
+            await auth.api.getSession({
+              headers: request.headers,
+              query: { disableCookieCache: level !== "optional" },
+            })
+          )?.user ??
+          null;
         log.set({
-          user: session
-            ? { id: session.user.id, role: session.user.role }
-            : { role: "anonymous" },
+          user: user ? { id: user.id, role: user.role } : { role: "anonymous" },
+          agent: delegation?.agent,
         });
 
-        if (!session && level !== "optional") {
+        if (!user && level !== "optional") {
           return problem("Unauthorized");
         }
 
-        if (level === "admin" && session && session.user.role !== "admin") {
+        if (level === "admin" && user && user.role !== "admin") {
           return problem("Forbidden");
         }
 
-        if (level === "admin" && session && !session.user.twoFactorEnabled) {
+        if (level === "admin" && user && !user.twoFactorEnabled) {
           return problem("Forbidden", {
             code: "TWO_FACTOR_SETUP_REQUIRED",
             detail: "Admins must enable two-factor authentication.",
           });
         }
 
-        if (isAdmin(session?.user ?? null)) {
+        if (isAdmin(user)) {
           set.headers["cache-control"] = "private, no-store";
         }
 
-        return {
-          user: session?.user ?? null,
-          session: session?.session ?? null,
-        };
+        return { user };
       },
     }),
   });

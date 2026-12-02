@@ -1,9 +1,10 @@
 import { TwoFactorForm } from "@spice-world/ui/components/two-factor-form";
 import { defineRoute } from "@teyik0/furin";
-import { Link, useNavigate } from "@teyik0/furin/link";
+import { Link, useRouter } from "@teyik0/furin/link";
 
 import { AuthHeading } from "../../../components/auth-heading";
-import { authClient, requireAdmin } from "../../../lib/api";
+import { authClient } from "../../../lib/api";
+import { finishSignIn } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(login)/two-factor/")
   .config({ mode: "ssg" })
@@ -13,7 +14,8 @@ export const route = defineRoute("/(login)/two-factor/")
   .page(() => <TwoFactor />);
 
 function TwoFactor() {
-  const navigate = useNavigate();
+  const router = useRouter();
+
   return (
     <>
       <AuthHeading title="Two-factor authentication">
@@ -22,32 +24,24 @@ function TwoFactor() {
       </AuthHeading>
       <TwoFactorForm
         verifyBackupCode={async ({ code, trustDevice }) => {
-          const { error } = await authClient.twoFactor.verifyBackupCode({
+          const { data, error } = await authClient.twoFactor.verifyBackupCode({
             code,
             trustDevice,
           });
           if (error) {
             return error.message ?? "This code is invalid. Try again.";
           }
-          const denied = await requireAdmin();
-          if (denied) {
-            return denied;
-          }
-          await navigate({ to: "/" });
+          return await finishSignIn(router.navigate, data);
         }}
         verifyTotp={async ({ code, trustDevice }) => {
-          const { error } = await authClient.twoFactor.verifyTotp({
+          const { data, error } = await authClient.twoFactor.verifyTotp({
             code,
             trustDevice,
           });
           if (error) {
             return error.message ?? "This code is invalid. Try again.";
           }
-          const denied = await requireAdmin();
-          if (denied) {
-            return denied;
-          }
-          await navigate({ to: "/" });
+          return await finishSignIn(router.navigate, data);
         }}
       />
       <Link
