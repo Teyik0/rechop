@@ -47,8 +47,10 @@ apps/server/drizzle/schema.ts
   s_8aa12ef02d7d35::t_0b2fa473f87acb 8,28-29
   s_8aa12ef02d7d35::t_9a187710b47286 3,58,63-66,70,77-79,193,213-215,332,360,878-883,907,1141-1332
   s_8aa12ef02d7d35::t_ee390929978534 46-57,59-62,67-69,71-76,80-86
+  s_8aa12ef02d7d35::t_d3e004b2bce46d 1140
 apps/server/src/index.ts
   s_8aa12ef02d7d35::t_cf1bdec7fb31e4 10
+  s_8aa12ef02d7d35::t_01aca777c554c2 26
 apps/dashboard/src/app/(dashboard)/languages/page.tsx
   s_8aa12ef02d7d35::t_479522ef281b1d 1-178
 apps/dashboard/src/app/(dashboard)/layout.tsx
@@ -97,6 +99,7 @@ apps/server/src/modules/categories/errors.ts
   s_8aa12ef02d7d35::t_74bc761973f051 28
 apps/server/src/modules/categories/index.ts
   s_8aa12ef02d7d35::t_7e44cc3d63a624 1-4,10-11,33,69,71-74,82-89
+  s_8aa12ef02d7d35::t_a4bc6d908d078c 37
 apps/server/src/modules/categories/model.ts
   s_8aa12ef02d7d35::t_e20ae7c464158b 4-10,25,28,34-42,45-46,50-52,54,65,77,85,108,112,127,147,150,156,164-185,187-190,192-197,199-224
 apps/server/src/modules/categories/service.ts
