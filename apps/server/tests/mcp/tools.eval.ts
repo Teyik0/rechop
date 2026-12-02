@@ -162,6 +162,30 @@ const cases: Case[] = [
     maxCalls: 2,
   },
   {
+    id: "chart a trend",
+    question: "Chart our daily revenue over the last 7 days.",
+    expected: ["revenue", "render_chart"],
+    forbid: ["list_orders", "get_order"],
+    args: {
+      revenue: { period: "7d" },
+      render_chart: { kind: "trend", unit: "cents" },
+    },
+    facts: [],
+    maxCalls: 2,
+  },
+  {
+    id: "chart a ranking",
+    question: "Chart the 3 products with the lowest stock.",
+    expected: ["list_products", "render_chart"],
+    forbid: ["list_orders", "revenue"],
+    args: {
+      list_products: { sortBy: "stock" },
+      render_chart: { kind: "ranking", unit: "count" },
+    },
+    facts: [],
+    maxCalls: 2,
+  },
+  {
     id: "no tool needed",
     question: "In one sentence, what can you help me with?",
     expected: [],

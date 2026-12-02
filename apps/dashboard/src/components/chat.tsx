@@ -26,6 +26,8 @@ import {
 import type { ReactNode } from "react";
 import { createContext, use, useEffect, useMemo, useState } from "react";
 
+import { ChatChart, markdownComponents } from "./chat-chart";
+
 const ChatContext = createContext<{ open: boolean; toggle: () => void }>({
   open: false,
   toggle: () => undefined,
@@ -57,7 +59,7 @@ export function ChatProvider({
   useEffect(() => {
     cookieStore.set({
       name: "chat_state",
-      value: String(open),
+      value: String(open && matchMedia("(min-width: 48rem)").matches),
       path: "/",
       expires: Date.now() + 31_536_000_000,
     });
@@ -95,7 +97,7 @@ export function ChatTrigger() {
       >
         <MessageCircleIcon />
       </TooltipTrigger>
-      <TooltipContent>Assistant (⌘J)</TooltipContent>
+      <TooltipContent>Assistant (⌘J / Ctrl+J)</TooltipContent>
     </Tooltip>
   );
 }
@@ -125,7 +127,7 @@ export function ChatPanel({ userId }: { userId: string }) {
         <Button
           aria-label="New conversation"
           className="ml-auto"
-          disabled={messages.length === 0}
+          disabled={messages.length === 0 || isLoading}
           onClick={clear}
           size="icon-sm"
           variant="ghost"
@@ -176,19 +178,30 @@ export function ChatPanel({ userId }: { userId: string }) {
               </div>
             ) : (
               <div
-                className="flex flex-col gap-2 leading-relaxed [&_a]:underline [&_code]:font-mono [&_code]:text-xs [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2 [&_strong]:font-semibold [&_table]:block [&_table]:overflow-x-auto [&_table]:text-xs [&_td]:border [&_td]:px-2 [&_th]:border [&_th]:px-2 [&_ul]:list-disc [&_ul]:pl-5"
+                className="flex flex-col gap-2 leading-relaxed"
                 key={message.id}
               >
                 {message.parts.map((part, index) => {
                   if (part.type === "text") {
                     return (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: text parts have no id
-                      <div key={index}>
-                        <Markdown>{part.content}</Markdown>
+                      <div
+                        className="[&_a]:underline [&_code]:font-mono [&_code]:text-xs [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p+p]:mt-2 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-5"
+                        // biome-ignore lint/suspicious/noArrayIndexKey: text parts have no id
+                        key={index}
+                      >
+                        <Markdown components={markdownComponents}>
+                          {part.content}
+                        </Markdown>
                       </div>
                     );
                   }
                   if (part.type === "tool-call") {
+                    if (
+                      part.name === "render_chart" &&
+                      part.output?.rendered === true
+                    ) {
+                      return <ChatChart key={part.id} {...part.input} />;
+                    }
                     return (
                       <span
                         className="text-muted-foreground inline-flex w-fit items-center gap-1.5 rounded-md border px-1.5 py-0.5 font-mono text-xs"
@@ -226,6 +239,9 @@ export function ChatPanel({ userId }: { userId: string }) {
         className="p-2 pt-0"
         onSubmit={(event) => {
           event.preventDefault();
+          if (isLoading) {
+            return;
+          }
           const form = event.currentTarget;
           send(String(new FormData(form).get("message")));
           form.reset();
@@ -237,6 +253,9 @@ export function ChatPanel({ userId }: { userId: string }) {
             className="max-h-40"
             name="message"
             onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                toggle();
+              }
               if (
                 event.key === "Enter" &&
                 !event.shiftKey &&
