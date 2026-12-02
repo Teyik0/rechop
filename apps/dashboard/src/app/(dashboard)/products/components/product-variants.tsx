@@ -1489,7 +1489,7 @@ function Stocks({
   const pool = value.stocks[poolIndex];
   if (value.layout === "SHARED") {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 @md/field-group:grid-cols-2 @2xl/field-group:grid-cols-4">
         <Field>
           <FieldLabel htmlFor={`stock.stocks[${poolIndex}].name`}>
             Name

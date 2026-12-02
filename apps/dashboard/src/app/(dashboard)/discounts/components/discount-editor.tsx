@@ -974,10 +974,10 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
   return (
     <form
       action={submitOnce(form)}
-      className="mx-auto grid w-full max-w-6xl items-start gap-6 pb-20 lg:grid-cols-[minmax(0,1fr)_20rem]"
+      className="mx-auto grid w-full max-w-6xl items-start gap-6 pb-20 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]"
       noValidate
     >
-      <div className="flex flex-wrap items-center gap-3 lg:col-span-2">
+      <div className="flex flex-wrap items-center gap-3 @3xl/main:col-span-2">
         <h1 className="text-2xl font-semibold tracking-tight">
           {saved ? saved.name : "New Discount"}
         </h1>
@@ -1028,7 +1028,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
               </form.Field>
               <form.Subscribe selector={(state) => state.values.kind}>
                 {(kind) => (
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-4 @md/field-group:grid-cols-2">
                     {kind === "FREE_SHIPPING" ? null : (
                       <form.Field
                         name="value"
@@ -1228,7 +1228,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         )}
       </div>
 
-      <aside className="grid gap-6 lg:sticky lg:top-16">
+      <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
         <Card>
           <CardHeader>
             <CardTitle>Status</CardTitle>
