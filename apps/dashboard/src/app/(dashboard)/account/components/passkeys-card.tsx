@@ -42,7 +42,7 @@ export function PasskeysCard({ passkeys }: { passkeys: Passkey[] }) {
           Add Passkey
         </Button>
       }
-      className="lg:col-span-2"
+      className="@3xl/main:col-span-2"
       description="Face ID, Touch ID, Windows Hello or a security key. No password, no code."
       title="Passkeys"
     >

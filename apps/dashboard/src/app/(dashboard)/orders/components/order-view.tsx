@@ -166,7 +166,7 @@ export function OrderView({ initial }: { initial: Order }) {
 
       <Progress order={order} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid items-start gap-6 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]">
         <Items order={order} />
         <aside className="flex flex-col gap-4">
           <Card size="sm">

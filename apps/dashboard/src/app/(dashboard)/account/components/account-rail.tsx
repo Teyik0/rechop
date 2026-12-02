@@ -15,7 +15,7 @@ export function AccountRail({
 }) {
   const done = checks.filter((check) => check.done).length;
   return (
-    <aside className="flex flex-col gap-4 lg:sticky lg:top-16">
+    <aside className="flex flex-col gap-4 @3xl/main:sticky @3xl/main:top-16">
       <section className="bg-card flex flex-col gap-3 rounded-xl border p-5">
         <UserAvatar
           className="size-16 text-2xl"

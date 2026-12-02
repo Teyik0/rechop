@@ -183,7 +183,7 @@ export function SignInMethodsCard({
   );
   return (
     <SettingsCard
-      className="lg:col-span-2"
+      className="@3xl/main:col-span-2"
       description="Ways to sign in to this account."
       title="Sign-in Methods"
     >

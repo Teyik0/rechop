@@ -52,7 +52,7 @@ export function SessionsCard({
           </Button>
         ) : null
       }
-      className="lg:col-span-2"
+      className="@3xl/main:col-span-2"
       description="Devices signed in to your account. Sign out of any you don’t recognize."
       title="Active Sessions"
     >

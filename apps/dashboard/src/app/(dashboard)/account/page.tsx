@@ -118,7 +118,7 @@ export const route = defineRoute("/(dashboard)/account/")
 
       return (
         <Page title="Account">
-          <div className="grid max-w-6xl items-start gap-6 lg:grid-cols-[18.75rem_minmax(0,1fr)]">
+          <div className="grid max-w-6xl items-start gap-6 @3xl/main:grid-cols-[18.75rem_minmax(0,1fr)]">
             <AccountRail
               checks={[
                 {
@@ -183,7 +183,7 @@ export const route = defineRoute("/(dashboard)/account/")
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
-              <div className="grid items-start gap-4 lg:grid-cols-2">
+              <div className="grid items-start gap-4 @3xl/main:grid-cols-2">
                 {current === "profile" ? (
                   <>
                     <NameCard name={me.name} />
