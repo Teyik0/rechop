@@ -98,8 +98,12 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
     });
 
   const copy = async (key: string) => {
-    await navigator.clipboard.writeText(`SPICE_WORLD_API_KEY=${key}`);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(`SPICE_WORLD_API_KEY=${key}`);
+      setCopied(true);
+    } catch {
+      toast.error("Couldn’t copy. Select the key to copy it.");
+    }
   };
 
   return (
@@ -209,6 +213,10 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-32">
                   <DropdownMenuItem
+                    disabled={
+                      apiKey.expiresAt !== null &&
+                      new Date(apiKey.expiresAt) <= new Date()
+                    }
                     onClick={() => setConfirming({ action: "roll", apiKey })}
                   >
                     <RefreshCwIcon />

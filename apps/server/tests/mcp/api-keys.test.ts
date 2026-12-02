@@ -72,11 +72,10 @@ describe.concurrent("API keys", () => {
     expect(wrongKey.status).toBe(401);
   });
 
-  test("refuses a key to a user who is not an admin with two-factor", () => {
+  test("refuses a key to a user who is not an admin with two-factor", () =>
     expect(createKey("user")).rejects.toMatchObject({
       body: { code: "MCP_ADMIN_REQUIRED" },
-    });
-  });
+    }));
 
   test("stops a key once its owner is no longer an admin with two-factor", async () => {
     const { id: userId, key } = await createKey();
