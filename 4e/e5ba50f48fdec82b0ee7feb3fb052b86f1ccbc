@@ -1,0 +1,23 @@
+apps/server/src/modules/mcp/index.ts
+  s_84bae5d818913f::t_b5a9bd8590be46 195
+packages/ui/src/components/form.tsx
+  s_84bae5d818913f::t_b5a9bd8590be46 32
+apps/dashboard/src/components/chat.tsx
+  s_84bae5d818913f::t_b5a9bd8590be46 4,112-119,144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4ee5ba50f48fdec82b0ee7feb3fb052b86f1ccbc",
+  "prompts": {},
+  "sessions": {
+    "s_84bae5d818913f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f95dea1-5769-4d09-acac-e8028debc509",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
