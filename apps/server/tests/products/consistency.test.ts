@@ -4,6 +4,7 @@ import { treaty } from "@elysia/eden";
 import { db } from "@spice-world/server/lib/db";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { MAX_BULK_PRODUCTS } from "@spice-world/server/modules/products/model";
 import { eq, inArray } from "drizzle-orm";
 
 import {
@@ -703,10 +704,10 @@ describe.concurrent("products", () => {
 });
 
 describe.concurrent("products bulk", () => {
-  it("rejects missing products and repeated ids", async () => {
+  it("rejects missing products, repeated ids and oversized batches", async () => {
     const [product] = await createTestProducts(testDb, 1);
     expectDefined(product);
-    const [missing, repeated] = await Promise.all([
+    const [missing, repeated, oversized] = await Promise.all([
       api.products.bulk.patch({
         ids: [product.id, Bun.randomUUIDv7()],
         status: "ARCHIVED",
@@ -715,12 +716,22 @@ describe.concurrent("products bulk", () => {
         ids: [product.id, product.id],
         status: "ARCHIVED",
       }),
+      api.products.bulk.patch({
+        ids: [
+          product.id,
+          ...Array.from({ length: MAX_BULK_PRODUCTS }, () =>
+            Bun.randomUUIDv7(),
+          ),
+        ],
+        status: "ARCHIVED",
+      }),
     ]);
     expect(missing.error).toMatchObject({
       status: 404,
       value: { code: "PRODUCT_NOT_FOUND" },
     });
     expect(repeated.status).toBe(422);
+    expect(oversized.status).toBe(422);
     const { data } = await api.products({ id: product.id }).get();
     expect(data?.status).toBe(product.status);
   });

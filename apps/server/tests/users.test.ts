@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { SKIP_MAX } from "@spice-world/server/modules/shared";
 import { accountRouter, userRouter } from "@spice-world/server/modules/users";
 import type * as UserModel from "@spice-world/server/modules/users/model";
 import { eq } from "drizzle-orm";
@@ -255,7 +256,7 @@ describe.concurrent("users routes", () => {
       api.users.get({ query: { take: 0 } }),
       api.users.get({ query: { take: 101 } }),
       api.users.get({ query: { take: 1.5 } }),
-      api.users.get({ query: { skip: 100_001 } }),
+      api.users.get({ query: { skip: SKIP_MAX + 1 } }),
       api.users.get({
         query: { filter: "owner" as "admin" },
       }),

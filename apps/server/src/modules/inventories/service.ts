@@ -44,6 +44,7 @@ import {
   updateStock,
 } from "../products/service";
 import type { uuidGuard } from "../shared";
+import { likePattern } from "../shared";
 import { InventoryNotFound } from "./errors";
 import type * as InventoryModel from "./model";
 
@@ -62,16 +63,13 @@ const named = (name?: string) => {
   if (!name) {
     return;
   }
-  const pattern = `%${name.replace(/[\\%_]/gu, "\\$&")}%`;
+  const pattern = likePattern(name);
   return or(
     ilike(inventoryTable.name, pattern),
-    inArray(
-      productId,
-      db
-        .select({ id: productTable.id })
-        .from(productTable)
-        .where(ilike(productTable.name, pattern)),
-    ),
+    sql`${productId} = any(array(${db
+      .select({ id: productTable.id })
+      .from(productTable)
+      .where(ilike(productTable.name, pattern))}))`,
   );
 };
 const owned = (owner?: InventoryModel.facetsQuery["owner"]) =>

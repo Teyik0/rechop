@@ -331,7 +331,7 @@ const listingFilters = ({
   and(
     productStatus && eq(productTable.status, productStatus),
     name
-      ? sql`to_tsvector('french', ${productTable.name}) @@ plainto_tsquery('french', ${name})`
+      ? sql`${productTable.nameSearch} @@ plainto_tsquery('french', ${name})`
       : undefined,
     categories?.length
       ? inArray(
@@ -354,6 +354,7 @@ async function find(
 ) {
   const product = await tx.query.product.findFirst({
     where: { ...key, status: productStatus ?? EmptyFilter },
+    columns: { nameSearch: false },
     with: {
       category: {
         columns: { id: true, name: true },
@@ -709,6 +710,10 @@ async function lockStock(tx: Tx, inventoryIds: string[]) {
 }
 
 async function lockProductStock(tx: Tx, productIds: string[]) {
+  const drawn = await tx
+    .selectDistinct({ id: variantInventoryTable.inventoryId })
+    .from(variantInventoryTable)
+    .where(inArray(variantInventoryTable.productId, productIds));
   return await tx
     .select({ id: inventoryTable.id, productId: inventoryTable.productId })
     .from(inventoryTable)
@@ -717,10 +722,7 @@ async function lockProductStock(tx: Tx, productIds: string[]) {
         inArray(inventoryTable.productId, productIds),
         inArray(
           inventoryTable.id,
-          tx
-            .select({ id: variantInventoryTable.inventoryId })
-            .from(variantInventoryTable)
-            .where(inArray(variantInventoryTable.productId, productIds)),
+          drawn.map(({ id }) => id),
         ),
       ),
     )
@@ -1134,9 +1136,10 @@ export const productService = {
           stockRatio: __,
           ...listed
         } = getColumns(productListingTable);
+        const { nameSearch: ___, ...columns } = getColumns(productTable);
         const rows = await tx
           .select({
-            ...getColumns(productTable),
+            ...columns,
             ...listed,
             lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${db
               .select({

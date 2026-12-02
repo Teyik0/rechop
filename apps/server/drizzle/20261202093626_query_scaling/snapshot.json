@@ -1,0 +1,311 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "7b012952-f7c6-4ab2-a0ab-de9ded7d3b01",
+  "prevIds": [
+    "7b67f493-f133-42ef-8727-1dd169236f12"
+  ],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Product",
+        "Product_name_fts_idx"
+      ],
+      "writes": [
+        "s|idx|public.Product_name_fts_idx",
+        "n|idx|public.Product_name_fts_idx",
+        "e|idx|public.Product_name_fts_idx",
+        "n|rel|public.Product_name_fts_idx"
+      ],
+      "reads": [
+        "e|tbl|public.Product",
+        "n|sch|public"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Product",
+        "nameSearch"
+      ],
+      "writes": [
+        "s|col|public.Product.nameSearch",
+        "n|col|public.Product.nameSearch",
+        "e|col|public.Product.nameSearch"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Inventory",
+        "Inventory_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.Inventory_name_trgm_idx",
+        "n|idx|public.Inventory_name_trgm_idx",
+        "e|idx|public.Inventory_name_trgm_idx",
+        "n|rel|public.Inventory_name_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public",
+        "n|col|public.Inventory.name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ProductListing",
+        "ProductListing_stockRatio_desc_productId_idx"
+      ],
+      "writes": [
+        "s|idx|public.ProductListing_stockRatio_desc_productId_idx",
+        "n|idx|public.ProductListing_stockRatio_desc_productId_idx",
+        "e|idx|public.ProductListing_stockRatio_desc_productId_idx",
+        "n|rel|public.ProductListing_stockRatio_desc_productId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ProductListing",
+        "n|sch|public",
+        "n|col|public.ProductListing.stockRatio",
+        "n|col|public.ProductListing.productId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Product",
+        "Product_nameSearch_idx"
+      ],
+      "writes": [
+        "s|idx|public.Product_nameSearch_idx",
+        "n|idx|public.Product_nameSearch_idx",
+        "e|idx|public.Product_nameSearch_idx",
+        "n|rel|public.Product_nameSearch_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.Product.nameSearch"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "user",
+        "user_email_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.user_email_trgm_idx",
+        "n|idx|public.user_email_trgm_idx",
+        "e|idx|public.user_email_trgm_idx",
+        "n|rel|public.user_email_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user.email"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "user",
+        "user_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.user_name_trgm_idx",
+        "n|idx|public.user_name_trgm_idx",
+        "e|idx|public.user_name_trgm_idx",
+        "n|rel|public.user_name_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user.name"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Product",
+        "name": "nameSearch",
+        "type": "tsvector",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "to_tsvector('french'::regconfig, \"name\")",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Inventory",
+        "name": "Inventory_name_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductListing",
+        "name": "ProductListing_stockRatio_desc_productId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "stockRatio",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "productId",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": true,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Product",
+        "name": "Product_nameSearch_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "nameSearch",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "user_email_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "email",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "user",
+        "name": "user_name_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Product_name_fts_idx\"]"
+    }
+  ]
+}

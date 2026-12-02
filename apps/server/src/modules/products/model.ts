@@ -13,6 +13,7 @@ import {
 import { imageResult, onceEach, skip, take, uuid } from "../shared";
 
 export const MAX_IMAGES_PER_PRODUCT = 10;
+export const MAX_BULK_PRODUCTS = 100;
 
 const productName = t.String({
   pattern: "^(?!new$)[a-zà-öø-ÿœ]+(?: [a-zà-öø-ÿœ]+)*$",
@@ -348,7 +349,12 @@ export type patchBody = UnwrapSchema<typeof patchBody>;
 
 export const bulkPatchBody = t.Object(
   {
-    ids: t.Array(uuid, { minItems: 1, uniqueItems: true }),
+    ids: t.Array(uuid, {
+      minItems: 1,
+      maxItems: MAX_BULK_PRODUCTS,
+      uniqueItems: true,
+      error: `Select 1 to ${MAX_BULK_PRODUCTS} distinct products.`,
+    }),
     status: productStatus,
   },
   { additionalProperties: false },
