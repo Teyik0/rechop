@@ -1,0 +1,30 @@
+apps/server/src/modules/discounts/model.ts
+  s_75db2ac5e50f2d::t_f42636670f34dd 240
+apps/server/src/modules/discounts/service.ts
+  s_75db2ac5e50f2d::t_f42636670f34dd 378-380
+apps/server/src/modules/orders/service.ts
+  s_75db2ac5e50f2d::t_f42636670f34dd 26,74,302-305,311-314,316-324
+  s_75db2ac5e50f2d::t_36a452ccd6e62f 325-327
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_75db2ac5e50f2d::t_2e8f2ea94f2b04 186
+apps/server/tests/orders/discounts.test.ts
+  s_75db2ac5e50f2d::t_65cb1b641ab4e7 473-487,498-502,505,508,512-553
+apps/server/src/modules/discounts/index.ts
+  s_75db2ac5e50f2d::t_f42636670f34dd 92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "be2ba127218d77dfd13833f78a35a05e93348ca7",
+  "prompts": {},
+  "sessions": {
+    "s_75db2ac5e50f2d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b62da198-2a23-411a-b780-42ec9f0ae556",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
