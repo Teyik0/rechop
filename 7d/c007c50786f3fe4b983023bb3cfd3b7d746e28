@@ -1,0 +1,43 @@
+apps/storefront/src/app/page.tsx
+  s_8aa12ef02d7d35::t_d991a4085b0039 45
+  s_8aa12ef02d7d35::t_658f131ac04100 6,35-39,41-44,49,55
+apps/server/drizzle/20261202082442_catalog_translations/migration.sql
+  s_8aa12ef02d7d35::t_c6c941f4ca50cb 64
+apps/server/src/modules/locales/model.ts
+  s_8aa12ef02d7d35::t_197fd7cd4577a0 7-12,79-86
+apps/server/tests/locales.test.ts
+  s_8aa12ef02d7d35::t_197fd7cd4577a0 15-18,21,74,112
+apps/storefront/src/app/collection/page.tsx
+  s_8aa12ef02d7d35::t_d991a4085b0039 200,208,219,235,331
+  s_8aa12ef02d7d35::t_f0a9c6bfbcdff2 10,35,37,48,54,68,181-185,187-188
+apps/server/src/modules/shared.ts
+  s_8aa12ef02d7d35::t_a3476673ac5e7d 15-16
+  s_8aa12ef02d7d35::t_9f12fde3c878db 8
+apps/dashboard/src/app/(dashboard)/products/components/category-dialog.tsx
+  s_8aa12ef02d7d35::t_b10b54e555673a 244,254-255
+  s_8aa12ef02d7d35::t_b9566b69bad6a7 48,259-261
+apps/server/tests/categories/post.test.ts
+  s_8aa12ef02d7d35::t_db1845f6423fec 276-277,279-289,291-292
+  s_8aa12ef02d7d35::t_81aca21de3650e 266
+  s_8aa12ef02d7d35::t_4d15a9b0714a7f 278
+  s_8aa12ef02d7d35::t_a3476673ac5e7d 21,290
+  s_8aa12ef02d7d35::t_d90d54ac10cd43 293
+apps/storefront/src/app/layout.tsx
+  s_8aa12ef02d7d35::t_9f4ed3b4592d09 10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7dc007c50786f3fe4b983023bb3cfd3b7d746e28",
+  "prompts": {},
+  "sessions": {
+    "s_8aa12ef02d7d35": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d359152f-3d05-411b-8725-551f0f8cdbbb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
