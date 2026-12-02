@@ -1,4 +1,7 @@
-import type { StandardSchemaV1 } from "@standard-schema/spec";
+import type {
+  StandardJSONSchemaV1,
+  StandardSchemaV1,
+} from "@standard-schema/spec";
 import type { Static, TSchema } from "typebox";
 import { Compile } from "typebox/compile";
 
@@ -7,8 +10,9 @@ const pointer = (path: string) => path.split("/").slice(1).map(decode);
 
 export function standardSchema<T extends TSchema>(
   schema: T,
-): StandardSchemaV1<Static<T>> {
+): StandardSchemaV1<Static<T>> & StandardJSONSchemaV1<Static<T>> {
   const validator = Compile(schema);
+  const jsonSchema = () => Object.fromEntries(Object.entries(schema));
   const message = (at: string[], fallback: string) => {
     const node = at.reduce<unknown>(
       (parent, key) => (parent as Record<string, unknown> | undefined)?.[key],
@@ -20,6 +24,7 @@ export function standardSchema<T extends TSchema>(
     "~standard": {
       version: 1,
       vendor: "typebox",
+      jsonSchema: { input: jsonSchema, output: jsonSchema },
       validate(value) {
         if (validator.Check(value)) {
           return { value: value as Static<T> };
