@@ -1,0 +1,21 @@
+apps/server/src/modules/mcp/index.ts
+  s_84bae5d818913f::t_30a50ca8156ced 22,158-164
+apps/server/tests/mcp/chat.test.ts
+  s_84bae5d818913f::t_30a50ca8156ced 43-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "13087bdefdf6a66dd21a1ada223e77b64dfe3821",
+  "prompts": {},
+  "sessions": {
+    "s_84bae5d818913f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f95dea1-5769-4d09-acac-e8028debc509",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
