@@ -11,12 +11,29 @@ export const chart = t.Object(
     unit: t.Union([t.Literal("cents"), t.Literal("count")], {
       description: "cents for money exactly as the API returns it",
     }),
-    points: t.Array(
+    series: t.Array(
       t.Object(
-        { label: t.String({ minLength: 1 }), value: t.Number({ minimum: 0 }) },
+        {
+          name: t.String({ minLength: 1 }),
+          points: t.Array(
+            t.Object(
+              {
+                label: t.String({ minLength: 1 }),
+                value: t.Number({ minimum: 0 }),
+              },
+              { additionalProperties: false },
+            ),
+            { minItems: 2, maxItems: 60 },
+          ),
+        },
         { additionalProperties: false },
       ),
-      { minItems: 2, maxItems: 60 },
+      {
+        minItems: 1,
+        maxItems: 4,
+        description:
+          "One series per compared measure of the same unit (e.g. this week and last week); points of different series line up by label",
+      },
     ),
   },
   { additionalProperties: false },

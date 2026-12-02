@@ -13,19 +13,56 @@ const niceCeil = (value: number) => {
   return Math.ceil(value / step) * step;
 };
 
-export function ChatChart({ title, kind, unit, points }: McpModel.chart) {
+const COLORS = ["bg-chart-1", "bg-chart-3", "bg-chart-4", "bg-chart-2"];
+
+const Swatch = ({ index }: { index: number }) => (
+  <span
+    aria-hidden="true"
+    className={`size-2 shrink-0 rounded-[2px] ${COLORS[index]}`}
+  />
+);
+
+export function ChatChart({ title, kind, unit, series }: McpModel.chart) {
   const format = unit === "cents" ? formatPrice : formatCount;
   const short = unit === "cents" ? formatPriceShort : formatCount;
-  const top = niceCeil(Math.max(...points.map(({ value }) => value)));
-  const share = (value: number) => `${(value / top) * 100}%`;
-  const summary = `${title}: ${points.map(({ label, value }) => `${label} ${format(value)}`).join(", ")}`;
+  const show = (value?: number) => (value === undefined ? "–" : format(value));
+  const byLabel = series.map(
+    ({ points }) => new Map(points.map(({ label, value }) => [label, value])),
+  );
+  const rows = [
+    ...new Set(
+      series.flatMap(({ points }) => points.map(({ label }) => label)),
+    ),
+  ].map((label) => ({
+    label,
+    values: byLabel.map((values) => values.get(label)),
+  }));
+  const top = niceCeil(
+    Math.max(
+      ...series.flatMap(({ points }) => points.map(({ value }) => value)),
+    ),
+  );
+  const share = (value = 0) => `${(value / top) * 100}%`;
+  const summary = `${title}: ${rows.map(({ label, values }) => `${label} ${values.map(show).join(" / ")}`).join(", ")}`;
 
   return (
     <figure className="flex flex-col gap-3 rounded-lg border p-3">
-      <figcaption className="text-xs font-medium">{title}</figcaption>
+      <figcaption className="flex flex-col gap-1.5 text-xs font-medium">
+        {title}
+        {series.length > 1 ? (
+          <ul className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 font-normal">
+            {series.map(({ name }, index) => (
+              <li className="flex items-center gap-1.5" key={name}>
+                <Swatch index={index} />
+                {name}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </figcaption>
       {kind === "ranking" ? (
-        <ul aria-label={summary} className="flex flex-col gap-1.5 text-xs">
-          {points.map(({ label, value }) => (
+        <ul aria-label={summary} className="flex flex-col gap-2 text-xs">
+          {rows.map(({ label, values }) => (
             <li
               className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-2"
               key={label}
@@ -33,14 +70,19 @@ export function ChatChart({ title, kind, unit, points }: McpModel.chart) {
               <span className="truncate" title={label}>
                 {label}
               </span>
-              <span className="h-3">
-                <span
-                  className="bg-chart-1 block h-full min-w-0.5 rounded-r-[4px]"
-                  style={{ width: share(value) }}
-                />
+              <span className="flex flex-col gap-0.5">
+                {values.map((value, index) => (
+                  <span
+                    className={`block h-3 min-w-0.5 rounded-r-[4px] ${COLORS[index]}`}
+                    key={series[index]?.name}
+                    style={{ width: share(value) }}
+                  />
+                ))}
               </span>
-              <span className="text-muted-foreground tabular-nums">
-                {format(value)}
+              <span className="text-muted-foreground flex flex-col gap-0.5 text-right leading-3 tabular-nums">
+                {values.map((value, index) => (
+                  <span key={series[index]?.name}>{show(value)}</span>
+                ))}
               </span>
             </li>
           ))}
@@ -56,25 +98,36 @@ export function ChatChart({ title, kind, unit, points }: McpModel.chart) {
           </div>
           <div
             aria-label={summary}
-            className="flex h-32 items-end gap-0.5 border-b bg-[linear-gradient(var(--color-border)_1px,transparent_1px)] bg-size-[100%_50%] [&:hover>*>*]:opacity-40 [&>*:hover>*]:opacity-100!"
+            className={`flex h-32 items-end border-b bg-[linear-gradient(var(--color-border)_1px,transparent_1px)] bg-size-[100%_50%] [&:hover>*>*]:opacity-40 [&>*:hover>*]:opacity-100! ${series.length > 1 ? "gap-1.5" : "gap-0.5"}`}
             role="img"
           >
-            {points.map(({ label, value }) => (
+            {rows.map(({ label, values }) => (
               <Tooltip key={label}>
                 <TooltipTrigger
                   delay={0}
-                  render={<div className="flex h-full flex-1 items-end" />}
+                  render={
+                    <div className="flex h-full flex-1 items-end gap-px" />
+                  }
                 >
-                  <div
-                    className="bg-chart-1 min-h-0.5 w-full rounded-t-[4px] transition-opacity"
-                    style={{ height: share(value) }}
-                  />
+                  {values.map((value, index) => (
+                    <div
+                      className={`min-h-0.5 flex-1 rounded-t-[4px] transition-opacity ${COLORS[index]}`}
+                      key={series[index]?.name}
+                      style={{ height: share(value) }}
+                    />
+                  ))}
                 </TooltipTrigger>
-                <TooltipContent className="flex-col items-start gap-0">
+                <TooltipContent className="flex-col items-start gap-0.5">
                   <span>{label}</span>
-                  <span className="font-medium tabular-nums">
-                    {format(value)}
-                  </span>
+                  {values.map((value, index) => (
+                    <span
+                      className="flex items-center gap-1.5 font-medium tabular-nums"
+                      key={series[index]?.name}
+                    >
+                      {series.length > 1 ? <Swatch index={index} /> : null}
+                      {show(value)}
+                    </span>
+                  ))}
                 </TooltipContent>
               </Tooltip>
             ))}
@@ -83,8 +136,8 @@ export function ChatChart({ title, kind, unit, points }: McpModel.chart) {
             aria-hidden="true"
             className="text-muted-foreground col-start-2 flex justify-between text-[10px]"
           >
-            <span>{points.at(0)?.label}</span>
-            <span>{points.at(-1)?.label}</span>
+            <span>{rows.at(0)?.label}</span>
+            <span>{rows.at(-1)?.label}</span>
           </div>
         </div>
       )}

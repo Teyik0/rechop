@@ -1,3 +1,4 @@
+import * as McpModel from "@spice-world/server/modules/mcp/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
   InputGroup,
@@ -5,11 +6,13 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from "@spice-world/ui/components/input-group";
+import { Sheet, SheetContent } from "@spice-world/ui/components/sheet";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@spice-world/ui/components/tooltip";
+import { useIsMobile } from "@spice-world/ui/hooks/use-mobile";
 import {
   fetchServerSentEvents,
   localStoragePersistence,
@@ -23,15 +26,16 @@ import {
   SquarePenIcon,
   XIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { createContext, use, useEffect, useMemo, useState } from "react";
+import { Value } from "typebox/value";
 
 import { ChatChart, markdownComponents } from "./chat-chart";
 
-const ChatContext = createContext<{ open: boolean; toggle: () => void }>({
-  open: false,
-  toggle: () => undefined,
-});
+const ChatContext = createContext<{
+  open: boolean;
+  setOpen: Dispatch<SetStateAction<boolean>>;
+}>({ open: false, setOpen: () => undefined });
 
 const connection = fetchServerSentEvents("/api/chat");
 
@@ -51,10 +55,7 @@ export function ChatProvider({
   defaultOpen: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const chat = useMemo(
-    () => ({ open, toggle: () => setOpen((value) => !value) }),
-    [open],
-  );
+  const chat = useMemo(() => ({ open, setOpen }), [open]);
 
   useEffect(() => {
     cookieStore.set({
@@ -80,7 +81,7 @@ export function ChatProvider({
 }
 
 export function ChatTrigger() {
-  const { open, toggle } = use(ChatContext);
+  const { open, setOpen } = use(ChatContext);
   return (
     <Tooltip>
       <TooltipTrigger
@@ -89,7 +90,7 @@ export function ChatTrigger() {
             aria-label="Toggle assistant"
             aria-pressed={open}
             className="ml-auto"
-            onClick={toggle}
+            onClick={() => setOpen((value) => !value)}
             size="icon-sm"
             variant={open ? "secondary" : "ghost"}
           />
@@ -103,7 +104,8 @@ export function ChatTrigger() {
 }
 
 export function ChatPanel({ userId }: { userId: string }) {
-  const { open, toggle } = use(ChatContext);
+  const { open, setOpen } = use(ChatContext);
+  const isMobile = useIsMobile();
   const { messages, sendMessage, isLoading, error, clear, stop, reload } =
     useChat({ connection, threadId: userId, persistence: chatStorage });
 
@@ -117,11 +119,8 @@ export function ChatPanel({ userId }: { userId: string }) {
     }
   };
 
-  return (
-    <aside
-      aria-label="Assistant"
-      className="bg-background fixed inset-0 z-50 flex flex-col md:sticky md:top-2 md:z-auto md:my-2 md:mr-2 md:h-[calc(100svh-1rem)] md:w-96 md:shrink-0 md:rounded-xl md:shadow-sm"
-    >
+  const panel = (
+    <>
       <header className="flex h-12 shrink-0 items-center gap-1 border-b px-4">
         <h2 className="text-sm font-medium">Assistant</h2>
         <Button
@@ -136,7 +135,7 @@ export function ChatPanel({ userId }: { userId: string }) {
         </Button>
         <Button
           aria-label="Close assistant"
-          onClick={toggle}
+          onClick={() => setOpen(false)}
           size="icon-sm"
           variant="ghost"
         >
@@ -198,7 +197,8 @@ export function ChatPanel({ userId }: { userId: string }) {
                   if (part.type === "tool-call") {
                     if (
                       part.name === "render_chart" &&
-                      part.output?.rendered === true
+                      part.output?.rendered === true &&
+                      Value.Check(McpModel.chart, part.input)
                     ) {
                       return <ChatChart key={part.id} {...part.input} />;
                     }
@@ -254,7 +254,7 @@ export function ChatPanel({ userId }: { userId: string }) {
             name="message"
             onKeyDown={(event) => {
               if (event.key === "Escape") {
-                toggle();
+                setOpen(false);
               }
               if (
                 event.key === "Enter" &&
@@ -295,6 +295,25 @@ export function ChatPanel({ userId }: { userId: string }) {
           </InputGroupAddon>
         </InputGroup>
       </form>
+    </>
+  );
+
+  return isMobile ? (
+    <Sheet onOpenChange={setOpen} open>
+      <SheetContent
+        aria-label="Assistant"
+        className="bg-background w-full gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-none"
+        showCloseButton={false}
+      >
+        {panel}
+      </SheetContent>
+    </Sheet>
+  ) : (
+    <aside
+      aria-label="Assistant"
+      className="bg-background sticky top-2 my-2 mr-2 hidden h-[calc(100svh-1rem)] w-96 shrink-0 flex-col rounded-xl shadow-sm md:flex"
+    >
+      {panel}
     </aside>
   );
 }

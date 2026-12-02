@@ -73,7 +73,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "revenue",
         description:
-          "Revenue for a period, in euro cents: one entry per day (revenue and paid orders) plus the previous period's total. Use for money totals and daily trends; use order_facets for counts and delays.",
+          "Revenue for a period, in euro cents: one entry per day (revenue and paid orders) plus the previous period's total. Use for money totals and daily trends; to compare two periods day by day, take one longer period and split its days. Use order_facets for counts and delays.",
       },
     },
     async ({ query }) => await orderService.revenue(query),
