@@ -472,8 +472,33 @@ const writeFailures = [
   DiscountPeriodInvalid,
 ] as const;
 
+const variantHits = (pattern: string) => {
+  const matching = (where: SQL) =>
+    db
+      .select({
+        id: productVariantTable.id,
+        name: productTable.name,
+        detail: sql<
+          string | null
+        >`coalesce(${variantLabel}, ${productVariantTable.sku})`.as("detail"),
+      })
+      .from(productVariantTable)
+      .innerJoin(
+        productTable,
+        eq(productTable.id, productVariantTable.productId),
+      )
+      .where(where)
+      .orderBy(asc(productTable.name), asc(productVariantTable.id))
+      .limit(8);
+  return union(
+    matching(ilike(productTable.name, pattern)),
+    matching(ilike(productVariantTable.sku, pattern)),
+  ).as("hits");
+};
+
 const searchTargets = (q: string) => {
   const pattern = likePattern(q);
+  const hits = variantHits(pattern);
   return [
     db
       .select({
@@ -490,24 +515,12 @@ const searchTargets = (q: string) => {
     db
       .select({
         type: sql<DiscountModel.targetType>`'variant'`,
-        id: productVariantTable.id,
-        name: productTable.name,
-        detail: sql<
-          string | null
-        >`coalesce(${variantLabel}, ${productVariantTable.sku})`,
+        id: hits.id,
+        name: hits.name,
+        detail: hits.detail,
       })
-      .from(productVariantTable)
-      .innerJoin(
-        productTable,
-        eq(productTable.id, productVariantTable.productId),
-      )
-      .where(
-        or(
-          ilike(productTable.name, pattern),
-          ilike(productVariantTable.sku, pattern),
-        ),
-      )
-      .orderBy(asc(productTable.name), asc(productVariantTable.id))
+      .from(hits)
+      .orderBy(asc(hits.name), asc(hits.id))
       .limit(8),
     db
       .select({

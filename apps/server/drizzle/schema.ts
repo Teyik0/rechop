@@ -629,6 +629,10 @@ export const productVariantTable = pgTable(
       "btree",
       table.sku.asc().nullsLast(),
     ),
+    index("ProductVariant_sku_trgm_idx").using(
+      "gin",
+      table.sku.op("gin_trgm_ops"),
+    ),
     uniqueIndex("ProductVariant_id_productId_key").using(
       "btree",
       table.id.asc().nullsLast(),

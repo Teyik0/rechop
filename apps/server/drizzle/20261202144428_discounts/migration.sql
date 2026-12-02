@@ -57,6 +57,7 @@ CREATE UNIQUE INDEX "DiscountCode_code_key" ON "DiscountCode" ("code");--> state
 CREATE INDEX "DiscountCode_discountId_idx" ON "DiscountCode" ("discountId","code");--> statement-breakpoint
 CREATE INDEX "Discount_createdAt_id_idx" ON "Discount" ("createdAt","id");--> statement-breakpoint
 CREATE INDEX "Order_discountCodeId_idx" ON "Order" ("discountCodeId");--> statement-breakpoint
+CREATE INDEX "ProductVariant_sku_trgm_idx" ON "ProductVariant" USING gin ("sku" gin_trgm_ops);--> statement-breakpoint
 ALTER TABLE "DiscountAttempt" ADD CONSTRAINT "DiscountAttempt_userId_user_id_fkey" FOREIGN KEY ("userId") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "DiscountCode" ADD CONSTRAINT "DiscountCode_discountId_Discount_id_fkey" FOREIGN KEY ("discountId") REFERENCES "Discount"("id") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_discountId_Discount_id_fkey" FOREIGN KEY ("discountId") REFERENCES "Discount"("id") ON DELETE CASCADE;--> statement-breakpoint
