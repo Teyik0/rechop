@@ -1,0 +1,103 @@
+apps/server/tests/mcp/tools.eval.ts
+  s_4f8d3773e6adf6::t_e9d5509b8f98ff 5,33-36,68,81,85-89,108,146-163,173,180,216,219
+  s_4f8d3773e6adf6::t_74a97fc832d0a7 60-65
+  s_4f8d3773e6adf6::t_94ac5a8fbb7b13 236-239
+apps/server/package.json
+  s_4f8d3773e6adf6::t_f47b00ff9bac93 18
+apps/server/src/modules/products/index.ts
+  s_4f8d3773e6adf6::t_a0fe9fa383cbf7 244
+apps/server/src/lib/env.ts
+  s_4f8d3773e6adf6::t_bb36ca880df2bc 97-98
+apps/server/src/modules/mcp/server.ts
+  s_ed8e2e2c11c95d::t_a512f34b9a4cb4 2,8,29
+apps/server/drizzle/relations.ts
+  s_4f8d3773e6adf6::t_8ec5a274354418 21
+apps/server/src/modules/users/errors.ts
+  s_4f8d3773e6adf6::t_e950524da11880 17,22-23
+  s_4f8d3773e6adf6::t_74a97fc832d0a7 18-21
+apps/server/src/modules/categories/index.ts
+  s_4f8d3773e6adf6::t_a0fe9fa383cbf7 102
+apps/dashboard/src/app/(dashboard)/account/page.tsx
+  s_4f8d3773e6adf6::t_54d9f67218a05a 14,45-56,72-74,77,86-99,101-111,113-117,119-152,154-218,221-224
+apps/server/src/plugins/openapi.plugin.ts
+  s_4f8d3773e6adf6::t_7c3d8644735fd5 34
+apps/server/drizzle/20261202082435_api_keys/snapshot.json
+  s_4f8d3773e6adf6::t_8ec5a274354418 1-581
+apps/server/src/modules/mcp/tools.ts
+  s_4f8d3773e6adf6::t_3cfa31aa5b8643 217
+  s_ed8e2e2c11c95d::t_a512f34b9a4cb4 3,40,243,245
+  s_4f8d3773e6adf6::t_bb36ca880df2bc 2,56-68,125-129,221-224
+  s_ed8e2e2c11c95d::t_fefc1bf4e2afe7 218
+apps/server/src/plugins/auth.plugin.tsx
+  s_4f8d3773e6adf6::t_4e2fbd7852713b 1,56,64,212,214-217,324,328-338,342
+  s_ed8e2e2c11c95d::t_a512f34b9a4cb4 318-323,325-327,339-341,359,364-365,375
+  s_4f8d3773e6adf6::t_e950524da11880 48-49,213,361-363
+apps/server/src/modules/users/service.ts
+  s_4f8d3773e6adf6::t_74a97fc832d0a7 37-42,284-287
+  s_4f8d3773e6adf6::t_e950524da11880 1,3-4,26,270-283,288-291
+  s_4f8d3773e6adf6::t_af3dd322eaf14f 292
+apps/server/tests/mcp/api-keys.test.ts
+  s_4f8d3773e6adf6::t_c88e40d5293c3a 3,5,30,50-56,82,89-126,128-165
+  s_4f8d3773e6adf6::t_78a5bd43b01c80 76
+  s_4f8d3773e6adf6::t_f867096093123b 21,127
+  s_4f8d3773e6adf6::t_32afef5f5de72d 1-2,4,6-20,22-29,31-49,57-75,77-81,83-88,166-167
+apps/server/src/modules/mcp/index.ts
+  s_4f8d3773e6adf6::t_e0545b85f2d046 15,93,95
+  s_4f8d3773e6adf6::t_e9d5509b8f98ff 23,26-29
+  s_ed8e2e2c11c95d::t_a512f34b9a4cb4 56-59,72-73,76,113-116
+apps/dashboard/src/lib/api.ts
+  s_4f8d3773e6adf6::t_54d9f67218a05a 1,37
+apps/server/src/modules/users/index.ts
+  s_4f8d3773e6adf6::t_e950524da11880 109-118
+apps/dashboard/src/app/(dashboard)/account/components/api-keys-card.tsx
+  s_4f8d3773e6adf6::t_2345aece17cc43 1-10,12-18,21-29,34-35,48-51,53-85,95,197-205,207-226,231-263
+  s_4f8d3773e6adf6::t_c373d49393295b 11,19-20,30-33,36-47,52,86-94,96-196,206,227-230,264-266
+apps/server/tests/mcp/routes.test.ts
+  s_aaa535749cf97b::t_7b25c0e0409709 4,210-222
+  s_4f8d3773e6adf6::t_a859ef2531ff14 51-52
+  s_4f8d3773e6adf6::t_e0545b85f2d046 89-90,92
+apps/server/drizzle/schema.ts
+  s_4f8d3773e6adf6::t_8ec5a274354418 787-821
+package.json
+  s_4f8d3773e6adf6::t_f47b00ff9bac93 28
+apps/server/drizzle/20261202082435_api_keys/migration.sql
+  s_4f8d3773e6adf6::t_8ec5a274354418 1-29
+apps/server/src/modules/mcp/instructions.ts
+  s_4f8d3773e6adf6::t_a0fe9fa383cbf7 1-2,9
+apps/dashboard/package.json
+  s_4f8d3773e6adf6::t_f47b00ff9bac93 12
+bun.lock
+  s_4f8d3773e6adf6::t_320b63f1358004 24,55,150,266-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c8f2bd2e3b22a91cc05984a9742fdcf4a7714963",
+  "prompts": {},
+  "sessions": {
+    "s_4f8d3773e6adf6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21c7d5c5-c7aa-4d76-aec2-66834dbd8f8d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_aaa535749cf97b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4205c4a8-eed5-4a8c-b128-07fc6e50cf76",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_ed8e2e2c11c95d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8627c8af-92d1-4630-bae4-7b2c0fc3236d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
