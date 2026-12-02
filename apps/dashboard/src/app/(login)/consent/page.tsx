@@ -14,7 +14,7 @@ import {
   ShieldCheckIcon,
   Undo2Icon,
 } from "lucide-react";
-import { Suspense, useState, useTransition } from "react";
+import { Suspense, useState, useSyncExternalStore, useTransition } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
 import { authClient } from "../../../lib/api";
@@ -22,8 +22,8 @@ import { navigateTo } from "../../../lib/sign-in";
 
 const scopeLabels: Record<string, string> = {
   email: "Read your email address",
-  "mcp:read": "Read products and orders",
-  "mcp:write": "Change products and orders",
+  "mcp:read": "Read the catalog, orders and customer accounts",
+  "mcp:write": "Change the catalog, inventories and orders",
   offline_access: "Stay connected while you are away",
   openid: "Sign you in",
   profile: "Read your name and picture",
@@ -101,7 +101,7 @@ export const route = defineRoute("/(login)/consent/")
       };
     }
     const clientId = query.client_id;
-    const { data } = clientId
+    const { data, error: unknownClient } = clientId
       ? await authClient.oauth2.publicClient({
           query: { client_id: clientId },
           fetchOptions,
@@ -114,7 +114,7 @@ export const route = defineRoute("/(login)/consent/")
         kind: "consent",
         redirectHost: query.redirect_uri && hostOf(query.redirect_uri),
         scopes: (query.scope ?? "").split(" ").filter(Boolean),
-        verified: clientId?.startsWith("https://") ?? false,
+        verified: !unknownClient && (clientId?.startsWith("https://") ?? false),
       },
     };
   })
@@ -133,16 +133,24 @@ export const route = defineRoute("/(login)/consent/")
     </Suspense>
   ));
 
+const noSubscription = () => () => undefined;
+
 function Denied({ link, message, title }: Denial) {
+  const search = useSyncExternalStore(
+    noSubscription,
+    () => window.location.search,
+    () => "",
+  );
+  const toSignIn = link.to === backToSignIn.to;
   return (
     <>
       <AuthHeading title={title}>{message}</AuthHeading>
       <Button
         nativeButton={false}
-        render={<Link to={link.to} />}
+        render={<Link to={toSignIn ? `${link.to}${search}` : link.to} />}
         variant="outline"
       >
-        {link.to === backToSignIn.to ? (
+        {toSignIn ? (
           <Undo2Icon data-icon="inline-start" />
         ) : (
           <ShieldCheckIcon data-icon="inline-start" />

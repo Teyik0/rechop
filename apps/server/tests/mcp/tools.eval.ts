@@ -25,6 +25,9 @@ if (!apiKey) {
 }
 
 const trials = Number(Bun.env.EVAL_TRIALS ?? 3);
+if (!Number.isInteger(trials) || trials < 1) {
+  throw new Error("EVAL_TRIALS must be a positive integer");
+}
 const api = new Elysia().use(productsRouter).use(ordersRouter);
 const agent = chatAgent(api);
 const tools = new Map(routeTools(api).map((tool) => [tool.name, tool]));
@@ -72,7 +75,7 @@ expectDefined(scarcest);
 
 const euros = (cents: number) =>
   new RegExp(
-    `${Math.trunc(cents / 100)}[.,]${String(cents % 100).padStart(2, "0")}`,
+    `(?<![\\d.,])${Math.trunc(cents / 100)}[.,]${String(cents % 100).padStart(2, "0")}(?!\\d)`,
     "u",
   );
 

@@ -59,7 +59,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "order_facets",
         description:
-          "Count orders and summarize backlog and shipping delay over a period. Use for aggregates, not a single order. Revenue is in euro cents.",
+          "Count orders by status and shipping over an optional period (toShipInPeriod too). toFulfil, toShip, inTransit and oldestToFulfil are the current backlog and ignore the period. Use for aggregates, not a single order. Revenue is in euro cents.",
       },
     },
     async ({ query }) => await orderService.facets(query),
@@ -104,6 +104,7 @@ export const ordersRouter = new Elysia({
         name: "update_order_status",
         description:
           "Move an order: PENDING to CANCELLED (closes its Stripe checkout), PAID to FULFILLED, PAID or FULFILLED to REFUNDED (refunds the customer through Stripe). Confirm with the user before refunding.",
+        destructive: true,
       },
     },
     async ({ params, body, invalidate }) => {

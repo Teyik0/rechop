@@ -15,11 +15,11 @@ export const isScopeSatisfied = (
   (required === "mcp:read" && granted.has("mcp:write"));
 
 export const mcpPlugin = new Elysia({ name: "mcp-tools" }).macro({
-  mcp: (tool: { name: string; description: string }) => ({
+  mcp: (tool: { name: string; description: string; destructive?: true }) => ({
     detail: {
       operationId: tool.name,
       description: tool.description,
-      "x-mcp": true,
+      "x-mcp": { destructive: tool.destructive ?? false },
     },
   }),
 });
@@ -30,6 +30,7 @@ type Arguments = Record<string, unknown>;
 
 interface ObjectSchema {
   anyOf?: ObjectSchema[];
+  items?: unknown;
   properties?: Record<string, unknown>;
   required?: string[];
 }
@@ -43,8 +44,14 @@ export interface RouteTool {
   scope: Scope;
 }
 
-const isFile = (schema: unknown) =>
-  (schema as Record<string, unknown> | undefined)?.["~kind"] === "File";
+const needsFile = (schema: unknown): boolean => {
+  const node = schema as (ObjectSchema & { "~kind"?: string }) | undefined;
+  return (
+    node?.["~kind"] === "File" ||
+    (node?.items !== undefined && needsFile(node.items)) ||
+    (node?.required ?? []).some((name) => needsFile(node?.properties?.[name]))
+  );
+};
 
 const json = (value: unknown): unknown => {
   if (Array.isArray(value)) {
@@ -57,7 +64,7 @@ const json = (value: unknown): unknown => {
   const branches = schema.anyOf ?? schema.oneOf;
   return Object.fromEntries(
     Object.entries(schema)
-      .filter(([key, child]) => !(key.startsWith("~") || isFile(child)))
+      .filter(([key, child]) => !(key.startsWith("~") || needsFile(child)))
       .filter(([key]) => key !== "nullable" || !Array.isArray(branches))
       .map(([key, child]) => [key, json(child)]),
   );
@@ -93,7 +100,9 @@ const inputsOf = (route: Route) => {
       const names = [
         ...new Set(
           variants.flatMap(({ properties = {} }) =>
-            Object.keys(properties).filter((name) => !isFile(properties[name])),
+            Object.keys(properties).filter(
+              (name) => !needsFile(properties[name]),
+            ),
           ),
         ),
       ];
@@ -171,7 +180,11 @@ const requestOf = (
 };
 
 const toolOf = (app: AnyElysia, route: Route) => {
-  const detail = route.hooks.detail as Record<string, string>;
+  const detail = route.hooks.detail as {
+    description: string;
+    operationId: string;
+    "x-mcp": { destructive: boolean };
+  };
   const inputs = inputsOf(route);
   const locations = locationsOf(route, inputs);
   for (const { groups } of route.path.matchAll(/:(?<name>\w+)/gu)) {
@@ -184,12 +197,12 @@ const toolOf = (app: AnyElysia, route: Route) => {
   }
 
   return {
-    name: String(detail.operationId),
-    description: String(detail.description),
+    name: detail.operationId,
+    description: detail.description,
     scope: route.method === "GET" ? "mcp:read" : "mcp:write",
     annotations: {
       readOnlyHint: route.method === "GET",
-      destructiveHint: route.method === "DELETE",
+      destructiveHint: route.method === "DELETE" || detail["x-mcp"].destructive,
     },
     inputSchema: validatedByRoute({
       type: "object",

@@ -12,7 +12,7 @@ import type { User } from "@spice-world/server/plugins/auth.plugin";
 import { chat, toolDefinition, toServerSentEventsResponse } from "@tanstack/ai";
 import type { UIMessage } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
-import { and, eq, getTableColumns } from "drizzle-orm";
+import { and, eq, getTableColumns, lte } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
 import { Elysia, t } from "elysia";
 import { log } from "evlog";
@@ -84,6 +84,10 @@ export const aiRouter = (api: AnyElysia) => {
           and(
             eq(oauthConsentTable.userId, userTable.id),
             eq(oauthConsentTable.clientId, clientId),
+            lte(
+              oauthConsentTable.createdAt,
+              new Date(Number(claims.iat) * 1000),
+            ),
           ),
         )
         .where(eq(userTable.id, String(claims.sub)))

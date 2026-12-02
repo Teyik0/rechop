@@ -33,6 +33,7 @@ export default $config({
           // Auth is served through the web /api proxy; Google only knows the production URL.
           BETTER_AUTH_URL: `https://${webDomain}`,
           BETTER_AUTH_PRODUCTION_URL: "https://spice-world-web.vercel.app",
+          DASHBOARD_URL: `https://${webDomain}`,
         },
         deleteOnDestroy: true,
       });
@@ -186,6 +187,12 @@ export default $config({
           value: database.properties.prodConnectionString,
           targets: ["production"],
           sensitive: true,
+        },
+        {
+          key: "DASHBOARD_URL",
+          value: "https://spice-world-web.vercel.app",
+          targets: ["production", "preview"], // PR deployments override it with their own web domain
+          sensitive: false,
         },
         // CDN purge through the REST API (apps/server/src/lib/cdn.ts)
         {

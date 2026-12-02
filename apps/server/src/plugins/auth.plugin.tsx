@@ -300,8 +300,11 @@ export const isAdmin = (user: User | null) => user?.role === "admin";
 type UserRow = typeof userTable.$inferSelect;
 
 export const isMcpAdmin = (
-  user: Pick<UserRow, "banned" | "role" | "twoFactorEnabled">,
-) => user.role === "admin" && user.twoFactorEnabled && !user.banned;
+  user: Pick<UserRow, "banExpires" | "banned" | "role" | "twoFactorEnabled">,
+) =>
+  user.role === "admin" &&
+  user.twoFactorEnabled &&
+  !(user.banned && (!user.banExpires || user.banExpires > new Date()));
 
 export const delegatedUsers = new WeakMap<Request, User>();
 

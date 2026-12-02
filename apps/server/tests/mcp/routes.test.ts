@@ -73,6 +73,7 @@ const connect = async ({
     .set({ role, twoFactorEnabled })
     .where(eq(userTable.id, id));
   const clientId = crypto.randomUUID();
+  const iat = Math.floor(Date.now() / 1000);
   await testDb.db.insert(oauthClientTable).values({
     id: clientId,
     clientId,
@@ -84,8 +85,8 @@ const connect = async ({
     clientId,
     userId: id,
     scopes: scope.split(" "),
-    createdAt: new Date(),
-    updatedAt: new Date(),
+    createdAt: new Date(iat * 1000),
+    updatedAt: new Date(iat * 1000),
   });
   const { token } = await auth.api.signJWT({
     body: {
@@ -94,6 +95,7 @@ const connect = async ({
         iss: (await auth.$context).baseURL,
         aud: mcpResourceUrl,
         azp: clientId,
+        iat,
         scope,
       },
     },
@@ -194,8 +196,17 @@ describe.concurrent("MCP", () => {
     expect(tools.get("get_order")).toMatchObject({
       annotations: { readOnlyHint: true, destructiveHint: false },
     });
+    expect(tools.get("update_order_status")).toMatchObject({
+      annotations: { readOnlyHint: false, destructiveHint: true },
+    });
     expect(tools.get("update_product")).toMatchObject({
-      inputSchema: { required: ["x-version", "id"] },
+      inputSchema: {
+        properties: { images: { properties: { update: {}, delete: {} } } },
+        required: ["x-version", "id"],
+      },
+    });
+    expect(tools.get("update_product")).not.toMatchObject({
+      inputSchema: { properties: { images: { properties: { create: {} } } } },
     });
     expect(tools.get("update_order_shipping")).toMatchObject({
       inputSchema: {
@@ -351,6 +362,28 @@ describe.concurrent("MCP", () => {
     expect(tooMany).toMatchObject({ isError: true, body: { status: 422 } });
   });
 
+  test("lets an admin whose ban expired in, but not a banned one", async () => {
+    const [expired, banned] = await Promise.all([connect(), connect()]);
+    await Promise.all([
+      testDb.db
+        .update(userTable)
+        .set({ banned: true, banExpires: new Date(Date.now() - 60_000) })
+        .where(eq(userTable.id, expired.userId)),
+      testDb.db
+        .update(userTable)
+        .set({ banned: true, banExpires: new Date(Date.now() + 60_000) })
+        .where(eq(userTable.id, banned.userId)),
+    ]);
+
+    const [expiredResponse, bannedResponse] = await Promise.all([
+      rpc(expired.token, "tools/list"),
+      rpc(banned.token, "tools/list"),
+    ]);
+
+    expect(expiredResponse.status).toBe(200);
+    expect(bannedResponse.status).toBe(403);
+  });
+
   test("forbids a user who is not an admin with two-factor", async () => {
     const [customer, noTwoFactor] = await Promise.all([
       connect({ role: "user" }),
@@ -415,6 +448,16 @@ describe.concurrent("MCP", () => {
       status: 404,
       value: { code: "APP_NOT_FOUND" },
     });
+
+    await testDb.db.insert(oauthConsentTable).values({
+      id: crypto.randomUUID(),
+      clientId,
+      userId,
+      scopes: ["mcp:read"],
+      createdAt: new Date(Date.now() + 1000),
+      updatedAt: new Date(Date.now() + 1000),
+    });
+    expect((await rpc(token, "tools/list")).status).toBe(403);
   });
 
   test("refuses dynamic client registration", async () => {
