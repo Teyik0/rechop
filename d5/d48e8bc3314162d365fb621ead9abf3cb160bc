@@ -1,0 +1,19 @@
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_0b5c24e39084e6::t_1d4be6e6700400 742
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d5d48e8bc3314162d365fb621ead9abf3cb160bc",
+  "prompts": {},
+  "sessions": {
+    "s_0b5c24e39084e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
