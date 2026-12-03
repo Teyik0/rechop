@@ -1,0 +1,36 @@
+apps/server/tests/orders/discounts.test.ts
+  s_0b5c24e39084e6::t_2a943a394a6697 331,363-367
+  s_0b5c24e39084e6::t_fdb32de10a1ce6 335
+  s_0b5c24e39084e6::t_fc6e0b10ef103c 368
+apps/dashboard/src/app/(dashboard)/account/components/profile-cards.tsx
+  s_0b5c24e39084e6::t_1ee03596850caf 89
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_0b5c24e39084e6::t_deabe5a1b5d98e 290-294,297-301,593,984,986-990,1021,1305-1312
+  s_0b5c24e39084e6::t_9caacdcd857fed 752-754
+  s_0b5c24e39084e6::t_9dc3916c7e1929 276-277,595-596,605-607,755-756,782,1314-1315
+apps/dashboard/src/components/chat.tsx
+  s_0b5c24e39084e6::t_541bb2ded576f8 60,118
+  s_0b5c24e39084e6::t_deabe5a1b5d98e 119-124,145-149,151,163
+  s_0b5c24e39084e6::t_f52cee1d2c9563 213-214,225-235,357-358,393-407,495-499,502-503,505,512,556-557,571-572,575,577,589,646-647
+apps/server/src/modules/orders/service.ts
+  s_0b5c24e39084e6::t_845d289da2532c 77,843-846
+  s_0b5c24e39084e6::t_a5aaa74a445807 847
+apps/server/tests/mcp/tools.eval.ts
+  s_0b5c24e39084e6::t_eee44402100c26 264
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a023217a991799a74ce30dcaed13753e17c049d",
+  "prompts": {},
+  "sessions": {
+    "s_0b5c24e39084e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
