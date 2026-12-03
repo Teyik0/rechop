@@ -639,9 +639,292 @@ h2 {
   color: #e8e7e2;
 }
 
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+body:has(.pdp) .top {
+  color: var(--ink);
+}
+
+.pdp,
+.below {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 56px;
+  align-items: start;
+  padding: 112px var(--gutter) 0;
+}
+
+.gal {
+  display: grid;
+  gap: 12px;
+}
+
+.stage {
+  position: relative;
+}
+
+.track {
+  display: flex;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  /* biome-ignore lint/suspicious/useBaseline: progressive, the scrollbar shows where unsupported */
+  scrollbar-width: none;
+}
+
+.slide {
+  flex: 0 0 100%;
+  aspect-ratio: 1;
+  scroll-snap-align: start;
+}
+
+.count {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 3px 8px;
+  font-variant-numeric: tabular-nums;
+  background: rgb(241 240 236 / 0.92);
+}
+
+.thumbs {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+}
+
+.thumbs button {
+  width: 88px;
+  aspect-ratio: 1;
+  padding: 0;
+  cursor: pointer;
+  border: 0;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+}
+
+.thumbs button:hover,
+.thumbs [aria-current] {
+  opacity: 1;
+}
+
+.thumbs [aria-current] {
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.buy {
+  display: grid;
+  gap: 22px;
+  padding-top: 8px;
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--mute);
+}
+
+.crumb {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+
+.crumb:hover {
+  text-decoration-color: currentColor;
+}
+
+.buy h1 {
+  font-size: clamp(36px, 4.2vw, 56px);
+  line-height: 1.02;
+}
+
+.buy h1::first-letter,
+.dl dd::first-letter {
+  text-transform: uppercase;
+}
+
+.price {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.price b {
+  font: 300 30px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.desc {
+  max-width: 52ch;
+  color: var(--mute);
+}
+
+.opts {
+  display: grid;
+  gap: 18px;
+  padding-block: 22px;
+  border-block: 1px solid var(--line);
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  margin-bottom: 10px;
+}
+
+.opts b {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.opts .chip {
+  cursor: pointer;
+}
+
+.opts .chip:has(:checked) {
+  color: var(--soft);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.opts .chip:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.chip.na {
+  border-style: dashed;
+  opacity: 0.6;
+}
+
+.chip.oos {
+  text-decoration: line-through;
+}
+
+.buy .btn {
+  justify-content: center;
+  min-height: 48px;
+}
+
+.btn:disabled {
+  color: var(--mute);
+  cursor: not-allowed;
+  background: none;
+  border: 1px solid var(--line);
+}
+
+.state {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.state::before {
+  width: 7px;
+  height: 7px;
+  content: "";
+  background: #3f6b3a;
+  border-radius: 50%;
+}
+
+.state.low::before {
+  background: #a5651c;
+}
+
+.state.out::before {
+  background: #8e1d16;
+}
+
+.mini {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.mini li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.below {
+  padding-top: 96px;
+}
+
+.dl {
+  border-top: 1px solid var(--line);
+}
+
+.dl div {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 2fr;
+  gap: 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.reviews {
+  display: grid;
+  gap: 20px;
+}
+
+.reviews li {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    scroll-behavior: auto;
+  }
+}
+
 @media (max-width: 900px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pdp,
+  .below {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .pdp {
+    padding: 96px 0 0;
+  }
+
+  .thumbs,
+  .buy {
+    padding-inline: var(--gutter);
+  }
+
+  .thumbs button {
+    width: 56px;
   }
 
   .gift {
