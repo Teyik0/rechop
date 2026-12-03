@@ -6,15 +6,18 @@ import { useState, useTransition } from "react";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { RETRY } from "../../../lib/sign-in";
+import { authError } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/compte/")
   .config({ mode: "ssr" })
   .loader(async ({ headers, redirect }) => {
-    const { data: session } = await authClient.getSession({
+    const { data: session, error } = await authClient.getSession({
       query: { disableCookieCache: true },
       fetchOptions: { headers: { cookie: headers.cookie ?? "" } },
     });
+    if (error) {
+      throw new Error(authError(error));
+    }
     if (!session) {
       throw redirect("/connexion");
     }
@@ -54,7 +57,7 @@ function SignOut() {
           startTransition(async () => {
             const { error: failure } = await authClient.signOut();
             if (failure) {
-              setError(failure.message ?? RETRY);
+              setError(authError(failure));
               return;
             }
             await navigate({ to: "/", replace: true });

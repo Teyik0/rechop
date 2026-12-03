@@ -5,6 +5,7 @@ import { t } from "elysia";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
+import { authError } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/reinitialiser-mot-de-passe/")
   .config({ mode: "ssr", query: t.Object({ token: t.Optional(t.String()) }) })
@@ -28,9 +29,12 @@ export const route = defineRoute("/(auth)/reinitialiser-mot-de-passe/")
                 newPassword,
                 token,
               });
-              return error
+              if (!error) {
+                return;
+              }
+              return error.code === "INVALID_TOKEN"
                 ? "Ce lien est invalide ou a expiré. Demandez-en un nouveau."
-                : undefined;
+                : authError(error);
             }}
             locale="fr"
           />

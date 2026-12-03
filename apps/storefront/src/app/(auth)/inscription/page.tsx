@@ -6,7 +6,7 @@ import { useNavigate } from "@teyik0/furin/link";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { RETRY, signInWithGoogle } from "../../../lib/sign-in";
+import { authError, signInWithGoogle } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/inscription/")
   .config({ mode: "ssg" })
@@ -28,7 +28,7 @@ function SignUp() {
             callbackURL: `${window.location.origin}/compte`,
           });
           if (error) {
-            return error.message ?? RETRY;
+            return authError(error);
           }
           await navigate({
             to: "/inscription/verification",
@@ -37,9 +37,6 @@ function SignUp() {
         }}
         locale="fr"
       />
-      <p className="legal">
-        En créant un compte, vous acceptez nos conditions de vente.
-      </p>
     </AuthPanel>
   );
 }

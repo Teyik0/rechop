@@ -4,7 +4,7 @@ import { Link } from "@teyik0/furin/link";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { RETRY } from "../../../lib/sign-in";
+import { authError } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/mot-de-passe-oublie/")
   .config({ mode: "ssg" })
@@ -24,7 +24,7 @@ export const route = defineRoute("/(auth)/mot-de-passe-oublie/")
             email,
             redirectTo: `${window.location.origin}/reinitialiser-mot-de-passe`,
           });
-          return error ? (error.message ?? RETRY) : undefined;
+          return error ? authError(error) : undefined;
         }}
         locale="fr"
       />

@@ -1,23 +1,27 @@
-import { FieldSeparator } from "@spice-world/ui/components/field";
+import { FieldError, FieldSeparator } from "@spice-world/ui/components/field";
 import { GoogleSignInForm } from "@spice-world/ui/components/google-sign-in-form";
 import { SignInForm } from "@spice-world/ui/components/sign-in-form";
 import { defineRoute } from "@teyik0/furin";
 import { Link, useNavigate } from "@teyik0/furin/link";
+import { t } from "elysia";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { RETRY, signInWithGoogle } from "../../../lib/sign-in";
+import { authError, signInWithGoogle } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/")
-  .config({ mode: "ssg" })
+  .config({ mode: "ssr", query: t.Object({ error: t.Optional(t.String()) }) })
   .head(() => ({ meta: [{ title: "Connexion — Spice World" }] }))
-  .page(() => <SignIn />);
+  .page(({ query: { error } }) => <SignIn googleFailed={Boolean(error)} />);
 
-function SignIn() {
+function SignIn({ googleFailed }: { googleFailed: boolean }) {
   const navigate = useNavigate();
   return (
     <AuthPanel tab="/connexion">
       <GoogleSignInForm action={signInWithGoogle} locale="fr" />
+      {googleFailed ? (
+        <FieldError>La connexion avec Google a échoué. Réessayez.</FieldError>
+      ) : null}
       <FieldSeparator>ou</FieldSeparator>
       <SignInForm
         action={async ({ email, password, rememberMe }) => {
@@ -25,6 +29,7 @@ function SignIn() {
             email,
             password,
             rememberMe,
+            callbackURL: `${window.location.origin}/compte`,
           });
           if (error?.code === "EMAIL_NOT_VERIFIED") {
             await navigate({
@@ -34,7 +39,7 @@ function SignIn() {
             return;
           }
           if (error) {
-            return error.message ?? RETRY;
+            return authError(error);
           }
           await navigate({
             to:

@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@teyik0/furin/link";
 
 import { AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
-import { RETRY } from "../../../../lib/sign-in";
+import { authError } from "../../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/email/")
   .config({ mode: "ssg" })
@@ -33,7 +33,7 @@ function EmailSignIn() {
                   callbackURL: `${window.location.origin}/compte`,
                   errorCallbackURL: `${window.location.origin}/connexion`,
                 });
-          return error ? (error.message ?? RETRY) : undefined;
+          return error ? authError(error) : undefined;
         }}
         verify={async ({ email, code }) => {
           const { error } = await authClient.signIn.emailOtp({
@@ -41,7 +41,7 @@ function EmailSignIn() {
             otp: code,
           });
           if (error) {
-            return error.message ?? RETRY;
+            return authError(error);
           }
           await navigate({ to: "/compte" });
         }}

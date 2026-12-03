@@ -8,7 +8,7 @@ import { useEffect, useState, useTransition } from "react";
 
 import { AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
-import { RETRY } from "../../../../lib/sign-in";
+import { authError } from "../../../../lib/sign-in";
 
 const COOLDOWN = 60;
 
@@ -69,7 +69,7 @@ function Resend({ email }: { email: string }) {
   }, [wait]);
 
   return (
-    <>
+    <div className="resend">
       <Button
         disabled={wait > 0 || pending}
         onClick={() =>
@@ -78,7 +78,11 @@ function Resend({ email }: { email: string }) {
               email,
               callbackURL: `${window.location.origin}/compte`,
             });
-            setStatus(error ? (error.message ?? RETRY) : "E-mail renvoyé.");
+            if (error) {
+              setStatus(authError(error));
+              return;
+            }
+            setStatus("E-mail renvoyé.");
             setWait(COOLDOWN);
           })
         }
@@ -88,9 +92,9 @@ function Resend({ email }: { email: string }) {
           ? `Renvoyer l’e-mail · ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")}`
           : "Renvoyer l’e-mail"}
       </Button>
-      {status ? (
-        <FieldDescription role="status">{status}</FieldDescription>
-      ) : null}
-    </>
+      <FieldDescription className="resend-status" role="status">
+        {status}
+      </FieldDescription>
+    </div>
   );
 }

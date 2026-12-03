@@ -128,12 +128,15 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: true,
     sendResetPassword: async ({ user, url }, request?) => {
-      await resend.emails.send({
+      const { error } = await resend.emails.send({
         from,
         to: [user.email],
         subject: "Spice World - Réinitialisez votre mot de passe",
         react: <ResetPassword resetLink={publicLink(url, request)} />,
       });
+      if (error) {
+        throw new Error(error.message);
+      }
     },
     onPasswordReset: async ({ user }) => {
       await resend.emails.send({
@@ -149,12 +152,15 @@ export const auth = betterAuth({
     sendOnSignIn: true,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }, request?) => {
-      await resend.emails.send({
+      const { error } = await resend.emails.send({
         from,
         to: [user.email],
         subject: "Spice World - Confirmez votre adresse e-mail",
         react: <VerifyEmail verifyLink={publicLink(url, request)} />,
       });
+      if (error) {
+        throw new Error(error.message);
+      }
     },
   },
   user: {

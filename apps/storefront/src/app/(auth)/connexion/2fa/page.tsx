@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@teyik0/furin/link";
 
 import { AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
-import { RETRY } from "../../../../lib/sign-in";
+import { authError } from "../../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/2fa/")
   .config({ mode: "ssg" })
@@ -32,7 +32,7 @@ function TwoFactor() {
             trustDevice,
           });
           if (error) {
-            return error.message ?? RETRY;
+            return authError(error);
           }
           await navigate({ to: "/compte" });
         }}
@@ -42,7 +42,7 @@ function TwoFactor() {
             trustDevice,
           });
           if (error) {
-            return error.message ?? RETRY;
+            return authError(error);
           }
           await navigate({ to: "/compte" });
         }}
