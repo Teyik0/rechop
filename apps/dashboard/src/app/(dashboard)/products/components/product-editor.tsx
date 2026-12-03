@@ -492,7 +492,7 @@ export function ProductEditor({
       const draft = form.getFieldValue("stock");
       const ids = new Set(
         stock.variants.flatMap(({ stock: links }) =>
-          links.flatMap((link) =>
+          (links ?? []).flatMap((link) =>
             "inventoryId" in link ? [link.inventoryId] : [],
           ),
         ),

@@ -142,23 +142,26 @@ const plannedStock = (calls: Call[]) => {
     fill?.args.stock,
   );
   const stockOf = new Map(inventories.map((stock) => [stock.ref, stock]));
-  return {
-    inventories,
-    byValues: Object.fromEntries(
-      variants.map(({ attributeValueIds, price, stock }) => [
+  const planned = variants.map(
+    ({ attributeValueIds, price, stock }) =>
+      [
         attributeValueIds
           .map((id) => labels.get(id))
           .toSorted()
           .join(" "),
         {
           price,
-          stock: stock.map((link) => ({
+          stock: (stock ?? []).map((link) => ({
             ...link,
             ...("ref" in link && stockOf.get(link.ref)),
           })),
         },
-      ]),
-    ),
+      ] as const,
+  );
+  return {
+    inventories,
+    values: planned.map(([values]) => values).toSorted(),
+    byValues: Object.fromEntries(planned),
   };
 };
 
@@ -273,9 +276,16 @@ const cases: Case[] = [
     productForm: true,
     expected: ["list_categories", "fill_product_form"],
     forbid: writeTools,
-    args: { fill_product_form: { categoryId: spices.id } },
+    args: {
+      fill_product_form: {
+        categoryId: spices.id,
+        name: "smoked paprika",
+        description: expect.stringMatching(/\S/u),
+      },
+    },
     check: (calls) => {
-      const { inventories, byValues } = plannedStock(calls);
+      const { inventories, values, byValues } = plannedStock(calls);
+      expect(values).toEqual(["100g", "250g", "50g"]);
       expect(inventories).toHaveLength(3);
       for (const [weight, price] of [
         ["50g", 450],
@@ -297,9 +307,16 @@ const cases: Case[] = [
     productForm: true,
     expected: ["list_categories", "fill_product_form"],
     forbid: writeTools,
-    args: { fill_product_form: { categoryId: spices.id } },
+    args: {
+      fill_product_form: {
+        categoryId: spices.id,
+        name: "ground cumin",
+        description: expect.stringMatching(/\S/u),
+      },
+    },
     check: (calls) => {
-      const { inventories, byValues } = plannedStock(calls);
+      const { inventories, values, byValues } = plannedStock(calls);
+      expect(values).toEqual(["100g", "250g", "50g"]);
       expect(inventories).toMatchObject([
         { dimension: "MASS", quantity: 5_000_000 },
       ]);
@@ -318,14 +335,23 @@ const cases: Case[] = [
     productForm: true,
     expected: ["list_categories", "fill_product_form"],
     forbid: writeTools,
-    args: { fill_product_form: { categoryId: spices.id } },
+    args: {
+      fill_product_form: {
+        categoryId: spices.id,
+        name: "spice duo",
+        description: expect.stringMatching(/\S/u),
+      },
+    },
     check: (calls) => {
-      const { inventories, byValues } = plannedStock(calls);
+      const { inventories, values, byValues } = plannedStock(calls);
+      expect(values).toEqual(["100g", "250g"]);
       expect(
-        inventories.map(({ dimension, quantity }) => ({ dimension, quantity })),
+        inventories
+          .map(({ dimension, quantity }) => ({ dimension, quantity }))
+          .toSorted((a, b) => a.quantity - b.quantity),
       ).toEqual([
-        { dimension: "COUNT", quantity: 40 },
         { dimension: "COUNT", quantity: 30 },
+        { dimension: "COUNT", quantity: 40 },
       ]);
       for (const [weight, price, quantityPerUnit] of [
         ["100g", 990, 1],
@@ -349,9 +375,21 @@ const cases: Case[] = [
     productForm: true,
     expected: ["list_categories", "fill_product_form"],
     forbid: writeTools,
-    args: { fill_product_form: { categoryId: spices.id } },
+    args: {
+      fill_product_form: {
+        categoryId: spices.id,
+        name: "saffron threads",
+        description: expect.stringMatching(/\S/u),
+      },
+    },
     check: (calls) => {
-      const { inventories, byValues } = plannedStock(calls);
+      const { inventories, values, byValues } = plannedStock(calls);
+      expect(values).toEqual([
+        "100g france",
+        "100g spain",
+        "50g france",
+        "50g spain",
+      ]);
       expect(
         inventories
           .map(({ dimension, quantity }) => ({ dimension, quantity }))
@@ -385,9 +423,16 @@ const cases: Case[] = [
     productForm: true,
     expected: ["list_categories", "list_inventories", "fill_product_form"],
     forbid: writeTools,
-    args: { fill_product_form: { categoryId: spices.id } },
+    args: {
+      fill_product_form: {
+        categoryId: spices.id,
+        name: "spice gift box",
+        description: expect.stringMatching(/\S/u),
+      },
+    },
     check: (calls) => {
-      const { inventories, byValues } = plannedStock(calls);
+      const { inventories, values, byValues } = plannedStock(calls);
+      expect(values).toEqual(["250g"]);
       expect(inventories).toEqual([]);
       expect(byValues["250g"]?.price).toBe(2490);
       expect(byValues["250g"]?.stock).toEqual(
@@ -401,6 +446,28 @@ const cases: Case[] = [
     },
     facts: [],
     maxCalls: 4,
+  },
+  {
+    id: "fill an untracked variant",
+    question: `Fill the product form: "spice sampler" in the ${spices.name} category, a short description, and one 50g variant at 5 € sold without counting stock.`,
+    productForm: true,
+    expected: ["list_categories", "fill_product_form"],
+    forbid: writeTools,
+    args: {
+      fill_product_form: {
+        categoryId: spices.id,
+        name: "spice sampler",
+        description: expect.stringMatching(/\S/u),
+      },
+    },
+    check: (calls) => {
+      const { inventories, values, byValues } = plannedStock(calls);
+      expect(values).toEqual(["50g"]);
+      expect(inventories).toEqual([]);
+      expect(byValues["50g"]).toEqual({ price: 500, stock: [] });
+    },
+    facts: [],
+    maxCalls: 3,
   },
   {
     id: "no tool needed",
@@ -435,7 +502,7 @@ const productFormTool = toolDefinition({
         ({ attributeValueIds, price, stock }) => ({
           values: attributeValueIds.map((id) => labels.get(id)).join(" · "),
           price,
-          stock: stock.map((link) => ({
+          stock: (stock ?? []).map((link) => ({
             name: names.get(stockKey(link)),
             quantityPerUnit: link.quantityPerUnit,
           })),

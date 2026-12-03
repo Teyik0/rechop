@@ -210,7 +210,7 @@ export const plannedDraft = (
         ...newRow(),
         attributeValueIds,
         price,
-        links: stock.map((link) => ({
+        links: (stock ?? []).map((link) => ({
           stock: ProductModel.stockKey(link),
           quantityPerUnit: link.quantityPerUnit,
         })),
