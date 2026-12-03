@@ -739,7 +739,7 @@ function TargetPicker({
       setFound({ q: "", items: [], status: "done" });
       return;
     }
-    setFound((current) => ({ ...current, status: "searching" }));
+    setFound({ q: next, items: [], status: "searching" });
     const { data, error } = await api.discounts.targets.get({ query: { q } });
     if (id !== request.current) {
       return;
