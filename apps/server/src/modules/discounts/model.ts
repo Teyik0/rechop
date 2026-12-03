@@ -38,6 +38,7 @@ export const discountCode = t.String({
 });
 
 export const REACH_CAP = 10_000;
+export const CODES_SHOWN = 500;
 
 const usageLimit = t.Integer({ minimum: 1, maximum: 1_000_000 });
 
@@ -153,6 +154,22 @@ export type patchBody = UnwrapSchema<typeof patchBody>;
 export const codeParams = t.Object({ id: uuid, codeId: uuid });
 export type codeParams = UnwrapSchema<typeof codeParams>;
 
+export const codesQuery = t.Object(
+  { after: t.Optional(uuid), take: take(CODES_SHOWN, CODES_SHOWN) },
+  { additionalProperties: false },
+);
+export type codesQuery = UnwrapSchema<typeof codesQuery>;
+
+export const codeResult = t.Object(
+  {
+    id: uuid,
+    code: t.String(),
+    usageLimit: t.Nullable(t.Integer()),
+    used: t.Integer(),
+  },
+  { additionalProperties: false },
+);
+
 export const getQuery = t.Object(
   {
     q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
@@ -230,17 +247,8 @@ export const discountResult = t.Object(
     createdAt: t.Date(),
     updatedAt: t.Date(),
     targets: t.Array(targetResult),
-    codes: t.Array(
-      t.Object(
-        {
-          id: uuid,
-          code: t.String(),
-          usageLimit: t.Nullable(t.Integer()),
-          used: t.Integer(),
-        },
-        { additionalProperties: false },
-      ),
-    ),
+    codes: t.Array(codeResult),
+    codeCount: t.Integer(),
     reach: t.Object(
       { products: t.Nullable(t.Integer()), variants: t.Integer() },
       { additionalProperties: false },

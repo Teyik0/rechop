@@ -11,7 +11,7 @@ export class DiscountCodeNotFound extends HTTPError.id(
   "DISCOUNT_CODE_NOT_FOUND",
   "Not Found",
 ) {
-  override readonly detail = "This discount code does not exist";
+  override readonly detail = "This discount code is not valid";
 }
 
 export class DiscountNotApplicable extends HTTPError.id(
@@ -33,6 +33,14 @@ export class DiscountExhausted extends HTTPError.id(
 ) {
   static readonly constraints = ["23514:DiscountCode_used_check"];
   override readonly detail = "This discount code has no use left";
+}
+
+export class DiscountHeld extends HTTPError.id("DISCOUNT_HELD", "Conflict") {
+  static readonly constraints = [
+    "23505:Order_userId_discountCodeId_pending_key",
+  ];
+  override readonly detail =
+    "A checkout with this code is already open: finish it or retry in a minute";
 }
 
 export class DiscountAlreadyUsed extends HTTPError.id(

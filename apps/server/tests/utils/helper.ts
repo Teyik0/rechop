@@ -178,6 +178,8 @@ export const createSessionCookie = async (
 export const mockStripe = async () => {
   const { stripeClient } = await import("@spice-world/server/lib/stripe");
   const statuses = new Map<string, "open" | "complete" | "expired">();
+  const amounts = new Map<string, number>();
+  const couponAmounts = new Map<string, number>();
   const beforeCreate = new Map<string, () => Promise<unknown>>();
   const beforeExpire = new Map<string, () => Promise<unknown>>();
   const refundedCharges = new Map<string, boolean>();
@@ -196,6 +198,7 @@ export const mockStripe = async () => {
   const { sessions } = stripeClient.checkout;
   const create = spyOn(sessions, "create").mockImplementation((async ({
     line_items = [],
+    discounts = [],
   }: Stripe.Checkout.SessionCreateParams) => {
     await Promise.all(
       line_items.map(({ price_data }) =>
@@ -204,17 +207,38 @@ export const mockStripe = async () => {
     );
     const id = `cs_test_${crypto.randomUUID()}`;
     statuses.set(id, "open");
+    amounts.set(
+      id,
+      line_items.reduce(
+        (sum, { price_data, quantity }) =>
+          sum + (price_data?.unit_amount ?? 0) * (quantity ?? 1),
+        0,
+      ) -
+        discounts.reduce(
+          (sum, { coupon }) => sum + (couponAmounts.get(coupon ?? "") ?? 0),
+          0,
+        ),
+    );
     return { id, url: "https://checkout.example.com", status: "open" };
   }) as never);
-  const coupons = spyOn(stripeClient.coupons, "create").mockImplementation(
-    (async () => ({ id: `co_${crypto.randomUUID()}` })) as never,
-  );
+  const coupons = spyOn(stripeClient.coupons, "create").mockImplementation((({
+    amount_off,
+  }: Stripe.CouponCreateParams) => {
+    const id = `co_${crypto.randomUUID()}`;
+    couponAmounts.set(id, amount_off ?? 0);
+    return Promise.resolve({ id });
+  }) as never);
   const deleteCoupon = spyOn(stripeClient.coupons, "del").mockImplementation(
     (async (id: string) => ({ id, deleted: true })) as never,
   );
   const retrieve = spyOn(sessions, "retrieve").mockImplementation(((
     id: string,
-  ) => Promise.resolve({ id, status: statuses.get(id) })) as never);
+  ) =>
+    Promise.resolve({
+      id,
+      status: statuses.get(id),
+      amount_total: amounts.get(id) ?? null,
+    })) as never);
   const expire = spyOn(sessions, "expire").mockImplementation((async (
     id: string,
   ) => {

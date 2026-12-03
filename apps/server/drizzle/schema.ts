@@ -332,6 +332,7 @@ export const orderTable = pgTable(
     discountCodeId: uuid(),
     discountCode: text(),
     discountAmount: integer().default(0).notNull(),
+    stripeCouponId: text(),
   },
   (table) => [
     foreignKey({
@@ -349,6 +350,9 @@ export const orderTable = pgTable(
       .onUpdate("cascade")
       .onDelete("restrict"),
     index("Order_discountCodeId_idx").on(table.discountCodeId),
+    uniqueIndex("Order_userId_discountCodeId_pending_key")
+      .on(table.userId, table.discountCodeId)
+      .where(sql`${table.status} = 'PENDING'`),
     check(
       "Order_discount_check",
       sql`${table.discountAmount} between 0 and ${table.subtotalAmount} and (${table.discountCodeId} is null) = (${table.discountCode} is null) and (${table.discountCodeId} is not null or ${table.discountAmount} = 0)`,
@@ -970,6 +974,7 @@ export const discountTable = pgTable(
     check("Discount_minSubtotal_check", sql`${table.minSubtotal} >= 0`),
     check("Discount_period_check", sql`${table.endsAt} > ${table.startsAt}`),
     index("Discount_createdAt_id_idx").on(table.createdAt, table.id),
+    index("Discount_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
   ],
 );
 
@@ -1011,6 +1016,19 @@ export const discountTargetTable = pgTable(
         table.inventoryId,
       )
       .nullsNotDistinct(),
+    ...(
+      [
+        "productId",
+        "variantId",
+        "categoryId",
+        "collectionId",
+        "inventoryId",
+      ] as const
+    ).map((column) =>
+      index(`DiscountTarget_${column}_idx`)
+        .on(table[column])
+        .where(sql`${table[column]} is not null`),
+    ),
   ],
 );
 
@@ -1029,6 +1047,11 @@ export const discountCodeTable = pgTable(
   (table) => [
     uniqueIndex("DiscountCode_code_key").on(table.code),
     index("DiscountCode_discountId_idx").on(table.discountId, table.code),
+    index("DiscountCode_discountId_id_idx").on(table.discountId, table.id),
+    index("DiscountCode_code_trgm_idx").using(
+      "gin",
+      table.code.op("gin_trgm_ops"),
+    ),
     check("DiscountCode_usageLimit_check", sql`${table.usageLimit} >= 1`),
     check(
       "DiscountCode_used_check",
@@ -1040,9 +1063,7 @@ export const discountCodeTable = pgTable(
 export const discountAttemptTable = pgTable(
   "DiscountAttempt",
   {
-    userId: text()
-      .primaryKey()
-      .references(() => userTable.id, { onDelete: "cascade" }),
+    key: text().primaryKey(),
     count: integer().notNull(),
     resetAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
   },

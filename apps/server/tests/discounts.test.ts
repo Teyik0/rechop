@@ -7,6 +7,7 @@ import { orderService } from "@spice-world/server/modules/orders/service";
 import { eq, inArray } from "drizzle-orm";
 
 import {
+  collectionTable,
   discountCodeTable,
   discountTable,
   productTable,
@@ -18,12 +19,15 @@ import {
   createTestUser,
   createTestVariant,
   expectDefined,
+  expectNoDrift,
   mockStripe,
   randomLowerString,
+  runBlocked,
   shippingAddress,
 } from "./utils/helper";
 
 const GENERATED = /^GEN-[A-HJKMNP-Z2-9]{6}$/u;
+const PAGED = /^PAGE-/u;
 
 await mockStripe();
 const headers = { cookie: await createSessionCookie(testDb) };
@@ -318,6 +322,68 @@ describe.concurrent("Discount routes", () => {
       used: 1,
       limit: null,
     });
+  });
+
+  test("shows the newest 500 codes and pages the others", async () => {
+    const created = await create();
+    const one = api.discounts({ id: created.id });
+    await one.codes.post({ count: 500, prefix: "PAGE-", length: 8 });
+    const { data: last } = await one.codes.post({ code: code() });
+    expectDefined(last);
+    expect(last.codeCount).toBe(502);
+    expect(last.codes).toHaveLength(500);
+    expect(last.codes[0]?.code).not.toMatch(PAGED);
+    const { data: first } = await one.codes.get({ query: { take: 300 } });
+    expectDefined(first);
+    const { data: rest } = await one.codes.get({
+      query: { after: first.at(-1)?.id as string },
+    });
+    expectDefined(rest);
+    expect(first.slice(0, 2)).toEqual(last.codes.slice(0, 2));
+    expect(new Set([...first, ...rest].map(({ id }) => id)).size).toBe(502);
+    const missing = await api
+      .discounts({ id: missingId })
+      .codes.get({ query: {} });
+    expect(missing.error?.value).toMatchObject({ code: "DISCOUNT_NOT_FOUND" });
+  });
+
+  test("replacing the targets while one is deleted fails cleanly instead of deadlocking", async () => {
+    const collectionId = Bun.randomUUIDv7();
+    await testDb.db.insert(collectionTable).values({
+      id: collectionId,
+      handle: `c-${randomLowerString()}`,
+      name: "collection",
+    });
+    const created = await create({
+      appliesTo: "ITEMS",
+      targets: [{ collectionId }],
+    });
+    const deleted = eq(collectionTable.id, collectionId);
+    const outcome = await runBlocked(
+      testDb,
+      (tx) => tx.select().from(collectionTable).where(deleted).for("update"),
+      () =>
+        api
+          .discounts({ id: created.id })
+          .patch(
+            { ...ruleOf(created), targets: [{ collectionId }] },
+            { headers: { "x-version": 1 } },
+          ),
+      (tx) => tx.delete(collectionTable).where(deleted),
+    );
+    expect(outcome.error?.value).toMatchObject({
+      code: "DISCOUNT_TARGET_NOT_FOUND",
+    });
+    const { data: ended } = await api.discounts({ id: created.id }).get();
+    expect(ended).toMatchObject({ version: 1, targets: [], state: "ended" });
+    const order = await orderService.createCheckout({
+      userId: await createTestUser(testDb),
+      items: [{ variantId: (await createTestVariant(testDb)).id, quantity: 1 }],
+      shippingAddress,
+      discountCode: created.codes[0]?.code,
+    });
+    expect(order).toMatchObject({ code: "DISCOUNT_NOT_APPLICABLE" });
+    await expectNoDrift(testDb);
   });
 
   test("deletes an unused discount, then it is gone", async () => {

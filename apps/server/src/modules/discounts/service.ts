@@ -16,6 +16,7 @@ import {
   lt,
   lte,
   ne,
+  notExists,
   or,
   sql,
   sum,
@@ -35,6 +36,7 @@ import {
   orderTable,
   productTable,
   productVariantTable,
+  userTable,
   variantInventoryTable,
 } from "../../../drizzle/schema";
 import { variantLabel } from "../products/service";
@@ -47,14 +49,13 @@ import {
   DiscountCodeTaken,
   DiscountExhausted,
   DiscountInUse,
-  DiscountNotApplicable,
   DiscountNotFound,
   DiscountPeriodInvalid,
   DiscountTargetNotFound,
   DiscountVersionConflict,
 } from "./errors";
 import type * as DiscountModel from "./model";
-import { REACH_CAP } from "./model";
+import { CODES_SHOWN, REACH_CAP } from "./model";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -82,8 +83,18 @@ const redeemable = exists(
       ),
     ),
 );
+const untargeted = and(
+  eq(discountTable.appliesTo, "ITEMS"),
+  notExists(
+    db
+      .select({ id: discountTargetTable.id })
+      .from(discountTargetTable)
+      .where(eq(discountTargetTable.discountId, discountTable.id)),
+  ),
+);
 const state = sql<DiscountModel.discountState>`case
   when not ${discountTable.active} then 'disabled'
+  when ${untargeted} then 'ended'
   when ${discountTable.startsAt} > ${clock} then 'scheduled'
   when ${discountTable.endsAt} <= ${clock} then 'ended'
   when not ${redeemable} then 'used_up'
@@ -236,26 +247,30 @@ export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
   ).as("eligible");
 };
 
-const ATTEMPTS_PER_MINUTE = 10;
+export const ATTEMPTS_PER_MINUTE = { user: 10, ip: 30 };
 
-export async function countAttempt(userId: string) {
+async function countAttempt(by: keyof typeof ATTEMPTS_PER_MINUTE, id: string) {
   const fresh = sql`${discountAttemptTable.resetAt} <= now()`;
   const nextReset = sql`now() + interval '1 minute'`;
   const [attempt] = await db
     .insert(discountAttemptTable)
-    .values({ userId, count: 1, resetAt: nextReset })
+    .values({ key: `${by}:${id}`, count: 1, resetAt: nextReset })
     .onConflictDoUpdate({
-      target: discountAttemptTable.userId,
+      target: discountAttemptTable.key,
       set: {
         count: sql`case when ${fresh} then 1 else ${discountAttemptTable.count} + 1 end`,
         resetAt: sql`case when ${fresh} then ${nextReset} else ${discountAttemptTable.resetAt} end`,
       },
     })
     .returning({ count: discountAttemptTable.count });
-  return (attempt?.count ?? 0) > ATTEMPTS_PER_MINUTE
+  return (attempt?.count ?? 0) > ATTEMPTS_PER_MINUTE[by]
     ? new DiscountAttemptsExceeded()
     : undefined;
 }
+
+export const limitAttempts = async (userId: string, ip?: string | null) =>
+  (await countAttempt("user", userId)) ??
+  (ip ? await countAttempt("ip", ip) : undefined);
 
 const usedBy = (discountId: SQL | AnyColumn) =>
   inArray(
@@ -306,22 +321,34 @@ export async function readDiscount(
     )
     .where(eq(discountCodeTable.code, code));
   if (lock) {
+    const named = eq(discountCodeTable.code, code);
+    await tx
+      .select({ id: discountTable.id })
+      .from(discountTable)
+      .where(
+        inArray(
+          discountTable.id,
+          tx
+            .select({ id: discountCodeTable.discountId })
+            .from(discountCodeTable)
+            .where(named),
+        ),
+      )
+      .for("share");
     await tx
       .select({ id: discountCodeTable.id })
       .from(discountCodeTable)
-      .innerJoin(
-        discountTable,
-        eq(discountTable.id, discountCodeTable.discountId),
-      )
-      .where(eq(discountCodeTable.code, code))
+      .where(named)
       .for("update");
+    await tx
+      .select({ id: userTable.id })
+      .from(userTable)
+      .where(eq(userTable.id, userId))
+      .for("no key update");
   }
   const [found] = await query;
-  if (!found) {
+  if (!found?.isLive) {
     return new DiscountCodeNotFound();
-  }
-  if (!found.isLive) {
-    return new DiscountNotApplicable("This discount code is not active");
   }
   if (found.exhausted) {
     return new DiscountExhausted();
@@ -342,6 +369,29 @@ export async function readDiscount(
   return { ...discount, eligible: eligible.map(({ id }) => id) };
 }
 
+const codeColumns = {
+  id: discountCodeTable.id,
+  code: discountCodeTable.code,
+  usageLimit: discountCodeTable.usageLimit,
+  used: discountCodeTable.used,
+};
+
+const codesOf = (
+  tx: Tx | typeof db,
+  { id, after, take }: DiscountModel.codesQuery & uuidGuard,
+) =>
+  tx
+    .select(codeColumns)
+    .from(discountCodeTable)
+    .where(
+      and(
+        eq(discountCodeTable.discountId, id),
+        after ? lt(discountCodeTable.id, after) : undefined,
+      ),
+    )
+    .orderBy(desc(discountCodeTable.id))
+    .limit(take ?? CODES_SHOWN);
+
 async function find(id: string, tx: Tx | typeof db = db) {
   const [discount] = await tx
     .select({
@@ -361,18 +411,10 @@ async function find(id: string, tx: Tx | typeof db = db) {
     .limit(REACH_CAP + 1)
     .as("reached");
   const paid = inArray(orderTable.status, PAID);
-  const [targets, codes, [reach], [stats]] = await Promise.all([
+  const [targets, codes, codeCount, [reach], [stats]] = await Promise.all([
     labeledTargets(tx, [id]),
-    tx
-      .select({
-        id: discountCodeTable.id,
-        code: discountCodeTable.code,
-        usageLimit: discountCodeTable.usageLimit,
-        used: discountCodeTable.used,
-      })
-      .from(discountCodeTable)
-      .where(eq(discountCodeTable.discountId, id))
-      .orderBy(asc(discountCodeTable.code)),
+    codesOf(tx, { id }),
+    tx.$count(discountCodeTable, eq(discountCodeTable.discountId, id)),
     discount.appliesTo === "ITEMS"
       ? tx
           .select({
@@ -403,6 +445,7 @@ async function find(id: string, tx: Tx | typeof db = db) {
     ...discount,
     targets: targets.map(({ discountId, ...target }) => target),
     codes,
+    codeCount,
     reach: reach ?? { products: 0, variants: 0 },
     stats: stats ?? { orders: 0, pending: 0, discountGiven: 0, revenue: 0 },
   } as DiscountModel.discountResult;
@@ -463,6 +506,31 @@ async function setTargets(
         ...target,
       })),
     );
+  }
+}
+
+const targetTables = [
+  [inventoryTable, "inventoryId"],
+  [productVariantTable, "variantId"],
+  [productTable, "productId"],
+  [categoryTable, "categoryId"],
+  [collectionTable, "collectionId"],
+] as const;
+
+async function lockTargets(tx: Tx, targets: DiscountModel.target[]) {
+  for (const [table, key] of targetTables) {
+    const ids = targets.flatMap((target) =>
+      key in target ? [(target as Record<typeof key, string>)[key]] : [],
+    );
+    if (ids.length) {
+      // biome-ignore lint/performance/noAwaitInLoops: locks are taken one table after another, in the shared order
+      await tx
+        .select({ id: table.id })
+        .from(table)
+        .where(inArray(table.id, ids))
+        .orderBy(asc(table.id))
+        .for("key share");
+    }
   }
 }
 
@@ -681,6 +749,17 @@ export const discountService = {
     return (await find(id)) ?? new DiscountNotFound();
   },
 
+  async codes(query: DiscountModel.codesQuery & uuidGuard) {
+    const [codes, [discount]] = await Promise.all([
+      codesOf(db, query),
+      db
+        .select({ id: discountTable.id })
+        .from(discountTable)
+        .where(eq(discountTable.id, query.id)),
+    ]);
+    return discount ? codes : new DiscountNotFound();
+  },
+
   async post({ codes, targets = [], ...discount }: DiscountModel.postBody) {
     const id = Bun.randomUUIDv7();
     const created = await catchConstraints(
@@ -708,19 +787,7 @@ export const discountService = {
     return await catchConstraints(
       writeFailures,
       db.transaction(async (tx) => {
-        await tx
-          .select({ id: inventoryTable.id })
-          .from(inventoryTable)
-          .where(
-            inArray(
-              inventoryTable.id,
-              targets.flatMap((target) =>
-                "inventoryId" in target ? [target.inventoryId] : [],
-              ),
-            ),
-          )
-          .orderBy(asc(inventoryTable.id))
-          .for("key share");
+        await lockTargets(tx, targets);
         const [updated] = await tx
           .update(discountTable)
           .set({

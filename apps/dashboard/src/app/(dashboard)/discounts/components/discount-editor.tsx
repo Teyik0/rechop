@@ -255,6 +255,24 @@ function downloadCodes(name: string, codes: Discount["codes"]) {
   URL.revokeObjectURL(url);
 }
 
+async function allCodes(
+  id: string,
+  after?: string,
+): Promise<Discount["codes"] | null> {
+  const { data, error } = await api
+    .discounts({ id })
+    .codes.get({ query: { after } });
+  if (error) {
+    toastProblem(error.value);
+    return null;
+  }
+  if (data.length < DiscountModel.CODES_SHOWN) {
+    return data;
+  }
+  const rest = await allCodes(id, data.at(-1)?.id);
+  return rest && [...data, ...rest];
+}
+
 const codesError = (codes: Codes) => {
   if (
     codes.usageLimit !== undefined &&
@@ -583,9 +601,17 @@ function CodesCard({
           deleted.
         </CardDescription>
         <CardAction className="flex gap-1">
-          {discount.codes.length > 1 ? (
+          {discount.codeCount > 1 ? (
             <Button
-              onClick={() => downloadCodes(discount.name, discount.codes)}
+              onClick={async () => {
+                const codes =
+                  discount.codes.length < discount.codeCount
+                    ? await allCodes(discount.id)
+                    : discount.codes;
+                if (codes) {
+                  downloadCodes(discount.name, codes);
+                }
+              }}
               size="sm"
               type="button"
               variant="ghost"
@@ -658,6 +684,13 @@ function CodesCard({
                 ))}
               </TableBody>
             </Table>
+            {discount.codes.length < discount.codeCount ? (
+              <p className="text-muted-foreground border-t px-3 py-2 text-xs">
+                Newest {formatCount(discount.codes.length)} of{" "}
+                {formatCount(discount.codeCount)} codes shown. The CSV has them
+                all.
+              </p>
+            ) : null}
           </div>
         ) : (
           <p className="text-muted-foreground text-sm">

@@ -39,13 +39,15 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   REFUNDED: [],
 };
 
+const addressLine = t.String({ minLength: 1, maxLength: 200 });
+
 const shippingAddress = t.Object(
   {
-    name: t.String(),
-    line1: t.String(),
-    line2: t.Optional(t.String()),
-    city: t.String(),
-    postalCode: t.String(),
+    name: addressLine,
+    line1: addressLine,
+    line2: t.Optional(addressLine),
+    city: addressLine,
+    postalCode: t.String({ minLength: 1, maxLength: 20 }),
     country: t.String({ pattern: "^[A-Z]{2}$" }),
   },
   { additionalProperties: false },
@@ -223,7 +225,14 @@ export const orderResult = t.Object(
     stripePaymentIntentId: t.Nullable(t.String()),
     shippingAddress: t.Nullable(
       t.Object(
-        { ...shippingAddress.properties, country: t.String() },
+        {
+          name: t.String(),
+          line1: t.String(),
+          line2: t.Optional(t.String()),
+          city: t.String(),
+          postalCode: t.String(),
+          country: t.String(),
+        },
         { additionalProperties: false },
       ),
     ),

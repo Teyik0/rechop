@@ -78,3 +78,10 @@ export class RefundPending extends HTTPError.id("REFUND_PENDING", "Conflict") {
 export class RefundFailed extends HTTPError.id("REFUND_FAILED", "Bad Gateway") {
   override readonly detail = "Stripe refund could not be created";
 }
+
+export class PaymentAmountMismatch extends HTTPError.id(
+  "PAYMENT_AMOUNT_MISMATCH",
+  "Conflict",
+) {
+  override readonly detail = "The amount paid differs from the order total";
+}

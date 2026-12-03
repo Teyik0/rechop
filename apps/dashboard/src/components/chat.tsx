@@ -517,7 +517,9 @@ function ToolApprovals({
         <ApprovalRow
           approval={approval}
           key={approval.id}
-          opened={approvals.length === 1}
+          opened={
+            approvals.length === 1 || approval.toolName.includes("discount")
+          }
           resuming={resuming}
         />
       ))}

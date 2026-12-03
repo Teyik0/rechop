@@ -279,13 +279,19 @@ export const auth = betterAuth({
       onEvent: async (event: Stripe.Event) => {
         switch (event.type) {
           case "checkout.session.completed": {
-            const { id, metadata, payment_intent, payment_status } =
-              event.data.object;
+            const {
+              id,
+              metadata,
+              payment_intent,
+              payment_status,
+              amount_total,
+            } = event.data.object;
             if (payment_status !== "unpaid" && metadata?.orderId) {
               const order = await orderService.handleOrderPaid(
                 id,
                 metadata.orderId,
                 typeof payment_intent === "string" ? payment_intent : null,
+                amount_total ?? 0,
               );
               if (order instanceof Error) {
                 throw new Error(order.detail); // Better Auth answers 400: Stripe retries

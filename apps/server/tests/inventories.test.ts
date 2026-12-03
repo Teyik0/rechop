@@ -764,7 +764,12 @@ describe.concurrent("Inventory routes", () => {
       throw checkout;
     }
     const { order } = checkout.response;
-    await orderService.handleOrderPaid(order.stripeSessionId, order.id, null);
+    await orderService.handleOrderPaid(
+      order.stripeSessionId,
+      order.id,
+      null,
+      order.totalAmount,
+    );
     await orderService.updateStatus({ id: order.id, status: "FULFILLED" });
     await productsApi.products({ id: variant.productId }).delete();
     const one = api.inventories({ id: stock.id });

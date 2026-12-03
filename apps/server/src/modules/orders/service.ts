@@ -35,11 +35,11 @@ import {
   variantInventoryTable,
 } from "../../../drizzle/schema";
 import {
-  DiscountAlreadyUsed,
   DiscountExhausted,
+  DiscountHeld,
   DiscountNotApplicable,
 } from "../discounts/errors";
-import { countAttempt, readDiscount } from "../discounts/service";
+import { limitAttempts, readDiscount } from "../discounts/service";
 import { InsufficientStock } from "../products/errors";
 import { MAX_PRICE } from "../products/model";
 import { available, refreshMoved, variantLabel } from "../products/service";
@@ -54,6 +54,7 @@ import {
   OrderNotFound,
   OrderRequiresRefund,
   OrderStatusChanged,
+  PaymentAmountMismatch,
   PriceChanged,
   RefundFailed,
   RefundPending,
@@ -97,6 +98,7 @@ async function find(
 
 export const orderService = {
   findOptions: {
+    columns: { stripeCouponId: false as const },
     with: {
       user: {
         columns: {
@@ -128,10 +130,11 @@ export const orderService = {
 
   async createCheckout({
     userId,
+    ip,
     items,
     shippingAddress,
     discountCode,
-  }: OrderModel.checkoutBody & { userId: string }) {
+  }: OrderModel.checkoutBody & { userId: string; ip?: string | null }) {
     const variantIds = items.map(({ variantId }) => variantId);
     const readCode = async (tx: Tx | typeof db, lock = false) =>
       discountCode
@@ -154,20 +157,21 @@ export const orderService = {
         discount,
       );
     };
-    const limited = discountCode ? await countAttempt(userId) : undefined;
-    if (limited) {
-      return limited;
+    if (discountCode) {
+      const limited = await limitAttempts(userId, ip);
+      if (limited) {
+        return limited;
+      }
+      await this.releaseHolds(userId, discountCode);
     }
     let quote = await quoteCart();
     if (
       quote instanceof InsufficientStock ||
-      quote instanceof DiscountExhausted ||
-      quote instanceof DiscountAlreadyUsed
+      quote instanceof DiscountExhausted
     ) {
-      if (discountCode) {
-        await this.releaseHolds(userId, discountCode);
-      }
-      await this.reconcileExpired();
+      await this.reconcileExpired(
+        quote instanceof DiscountExhausted ? discountCode : undefined,
+      );
       quote = await quoteCart();
     }
     if (quote instanceof Error) {
@@ -192,7 +196,7 @@ export const orderService = {
     let placed = false;
     try {
       const result = await catchConstraints(
-        [DiscountExhausted],
+        [DiscountExhausted, DiscountHeld],
         db.transaction(async (tx) => {
           const locked = await tx
             .select({ id: inventoryTable.id })
@@ -225,7 +229,6 @@ export const orderService = {
             new Set(locked.map(({ id }) => id)),
             discount,
           );
-          // Nothing written yet: safe to return.
           if (cart instanceof Error) {
             return cart;
           }
@@ -250,6 +253,7 @@ export const orderService = {
             discountAmount: cart.discountAmount,
             discountCodeId: discount?.codeId,
             discountCode: discount?.code,
+            stripeCouponId: checkout.couponId,
             totalAmount: cart.totalAmount,
             shippingAddress,
           });
@@ -343,7 +347,7 @@ export const orderService = {
     );
   },
 
-  async reconcileExpired() {
+  async reconcileExpired(discountCode?: string) {
     const stale = await db
       .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
       .from(orderTable)
@@ -351,6 +355,15 @@ export const orderService = {
         and(
           eq(orderTable.status, "PENDING"),
           lt(orderTable.expiresAt, sql`now()`),
+          discountCode
+            ? inArray(
+                orderTable.discountCodeId,
+                db
+                  .select({ id: discountCodeTable.id })
+                  .from(discountCodeTable)
+                  .where(eq(discountCodeTable.code, discountCode)),
+              )
+            : undefined,
         ),
       )
       .orderBy(sql`random()`)
@@ -369,6 +382,7 @@ export const orderService = {
               typeof session.payment_intent === "string"
                 ? session.payment_intent
                 : null,
+              session.amount_total ?? 0,
             );
           }
           if (session.status === "expired") {
@@ -381,14 +395,13 @@ export const orderService = {
     );
   },
 
-  /** Stock is already reserved by createCheckout. */
   async handleOrderPaid(
     stripeSessionId: string,
     id: string,
     stripePaymentIntentId: string | null,
+    amountTotal: number,
   ) {
-    // Stripe may deliver an event more than once: only PENDING can become PAID
-    await db
+    const [paid] = await db
       .update(orderTable)
       .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
       .where(
@@ -396,13 +409,26 @@ export const orderService = {
           eq(orderTable.id, id),
           eq(orderTable.stripeSessionId, stripeSessionId),
           eq(orderTable.status, "PENDING"),
+          eq(orderTable.totalAmount, amountTotal),
         ),
-      );
-    return (await find({ id, stripeSessionId })) ?? new OrderNotFound();
+      )
+      .returning({ couponId: orderTable.stripeCouponId });
+    if (paid?.couponId) {
+      await deleteStripeCoupon(paid.couponId);
+    }
+    const order = await find({ id, stripeSessionId });
+    if (!order) {
+      return new OrderNotFound();
+    }
+    if (order.status === "PENDING" && order.totalAmount !== amountTotal) {
+      log.error({ message: "Paid amount differs from the order total", id });
+      return new PaymentAmountMismatch();
+    }
+    return order;
   },
 
   async cancelPending(stripeSessionId: string, id: string) {
-    const restocked = await db.transaction(async (tx) => {
+    const { restocked, couponId } = await db.transaction(async (tx) => {
       const [cancelled] = await tx
         .update(orderTable)
         .set({ status: "CANCELLED", closedAt: now })
@@ -413,16 +439,19 @@ export const orderService = {
             eq(orderTable.status, "PENDING"),
           ),
         )
-        .returning({ id: orderTable.id });
+        .returning({ couponId: orderTable.stripeCouponId });
       if (!cancelled) {
-        return {};
+        return { restocked: {}, couponId: null };
       }
       await lockOrderStock(tx, id);
       const released = await moveStock(tx, id, "release");
       await moveUses(tx, id, -1);
-      return released;
+      return { restocked: released, couponId: cancelled.couponId };
     });
     await purge(restocked);
+    if (couponId) {
+      await deleteStripeCoupon(couponId);
+    }
   },
 
   async get({
@@ -798,13 +827,17 @@ export function priceCart(
     priced.reduce((sum, line) => sum + (line[key] ?? 0), 0);
   const subtotalAmount = total("totalPrice");
   const discountAmount = total("discountAmount");
+  const shipping = (amount: number) => (amount > 5000 ? 0 : 500);
   const shippingAmount =
-    discount?.kind === "FREE_SHIPPING" || subtotalAmount - discountAmount > 5000
+    discount?.kind === "FREE_SHIPPING"
       ? 0
-      : 500;
+      : shipping(subtotalAmount - discountAmount);
   const totalAmount = subtotalAmount - discountAmount + shippingAmount;
   if (subtotalAmount + shippingAmount > MAX_PRICE) {
     return new OrderAmountTooLarge();
+  }
+  if (discount && totalAmount >= subtotalAmount + shipping(subtotalAmount)) {
+    return new DiscountNotApplicable("This code takes nothing off this cart");
   }
   return {
     lines: priced,

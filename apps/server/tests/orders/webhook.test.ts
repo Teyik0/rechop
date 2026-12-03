@@ -68,11 +68,16 @@ describe.concurrent("Stripe webhook", () => {
     expect(order).toMatchObject(expected);
   };
 
-  const sessionOf = (order: { id: string; stripeSessionId: string }) => ({
+  const sessionOf = (order: {
+    id: string;
+    stripeSessionId: string;
+    totalAmount: number;
+  }) => ({
     id: order.stripeSessionId,
     metadata: { orderId: order.id },
     payment_status: "paid",
     payment_intent: `pi_${order.id}`,
+    amount_total: order.totalAmount,
   });
 
   test("completed marks the order PAID, also when delivered twice", async () => {
@@ -126,6 +131,21 @@ describe.concurrent("Stripe webhook", () => {
       200,
     );
     await expectOrder(order.id, { status: "REFUNDED" });
+  });
+
+  test("a paid amount other than the order total is rejected and keeps it PENDING", async () => {
+    const order = await createOrder();
+    expect(
+      await send("checkout.session.completed", {
+        ...sessionOf(order),
+        amount_total: order.totalAmount - 1,
+      }),
+    ).toBe(400);
+    await expectOrder(order.id, { status: "PENDING" });
+    expect(await send("checkout.session.completed", sessionOf(order))).toBe(
+      200,
+    );
+    await expectOrder(order.id, { status: "PAID" });
   });
 
   test("session and order mismatch is rejected and writes nothing", async () => {

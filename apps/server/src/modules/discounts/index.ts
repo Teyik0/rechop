@@ -89,7 +89,7 @@ export const discountRouter = new Elysia({
       mcp: {
         name: "get_discount",
         description:
-          "Return one discount with its version, targets, codes, reach (variants capped just above 10,000, products null past that cap) and order stats. Use an id from list_discounts.",
+          "Return one discount with its version, targets, its newest 500 codes and codeCount, reach (variants capped just above 10,000, products null past that cap) and order stats. Use an id from list_discounts; list_discount_codes pages older codes.",
       },
     },
     async ({ params }) => await discountService.getById(params),
@@ -139,6 +139,21 @@ export const discountRouter = new Elysia({
       }
       return outcome;
     },
+  )
+  .get(
+    "/:id/codes",
+    {
+      access: "admin",
+      query: DiscountModel.codesQuery,
+      response: { 200: t.Array(DiscountModel.codeResult) },
+      mcp: {
+        name: "list_discount_codes",
+        description:
+          "List a discount's codes, newest first, up to take (500 at most). Pass after: the last id of a page to get the next one.",
+      },
+    },
+    async ({ params, query }) =>
+      await discountService.codes({ ...params, ...query }),
   )
   .post(
     "/:id/codes",

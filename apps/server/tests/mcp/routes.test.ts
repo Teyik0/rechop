@@ -188,6 +188,7 @@ describe.concurrent("MCP", () => {
       "get_product",
       "get_product_by_slug",
       "list_categories",
+      "list_discount_codes",
       "list_discounts",
       "list_orders",
       "list_product_comments",

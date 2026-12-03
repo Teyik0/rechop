@@ -35,7 +35,7 @@ export async function createStripeCheckout({
       discount &&
       (await stripeClient.coupons.create({
         amount_off: discount.amount,
-        currency: "eur",
+        currency: items[0]?.currency.toLowerCase() ?? "eur",
         duration: "once",
         max_redemptions: 1,
         name: discount.code,
