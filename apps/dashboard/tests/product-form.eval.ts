@@ -212,6 +212,7 @@ const cases: Case[] = [
         ["250g", 1890, 2],
       ] as const) {
         expect(variants[weight]?.price).toBe(price);
+        expect(variants[weight]?.stock).toHaveLength(2);
         expect(variants[weight]?.stock).toEqual(
           expect.arrayContaining(
             [30, 40].map((quantity) =>
@@ -230,9 +231,14 @@ const cases: Case[] = [
     values: ["250g"],
     expected: ["list_inventories"],
     maxCalls: 4,
-    check: ({ layout, variants }) => {
+    check: ({ layout, stocks, variants }) => {
       expect(layout).toBe("CUSTOM");
+      expect(stocks.map(({ name }) => name).toSorted()).toEqual([
+        "cumin jars",
+        "paprika jars",
+      ]);
       expect(variants["250g"]?.price).toBe(2490);
+      expect(variants["250g"]?.stock).toHaveLength(2);
       expect(variants["250g"]?.stock).toEqual(
         expect.arrayContaining(
           ["cumin jars", "paprika jars"].map((name) =>

@@ -12,11 +12,11 @@ const stockPlan = t.Refine(
     {
       inventories: ProductModel.postBody.properties.inventories,
       variants: t.Array(
-        t.Pick(ProductModel.variantCreate, [
-          "attributeValueIds",
-          "price",
-          "stock",
-        ]),
+        t.Pick(
+          ProductModel.variantCreate,
+          ["attributeValueIds", "price", "stock"],
+          { additionalProperties: false },
+        ),
         { minItems: 1 },
       ),
     },
