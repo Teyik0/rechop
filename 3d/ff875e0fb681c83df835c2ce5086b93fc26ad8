@@ -1,0 +1,53 @@
+knip.json
+  s_499ee957f7d93c::t_63d3c7c34ae1d7 16
+apps/storefront/src/components/tins.tsx
+  s_499ee957f7d93c::t_fd383e2299be73 6-11,63
+apps/storefront/src/app/globals.css
+  s_499ee957f7d93c::t_1abe0fea80ff00 1-95
+apps/storefront/src/app/layout.tsx
+  s_499ee957f7d93c::t_c7326b40d01798 20,22,27-28,33,38,52
+  s_499ee957f7d93c::t_785b079b605ec2 1,7,21,23-24,31-32,34-35,39-47,53,57,63-73
+apps/storefront/src/components/product-card.tsx
+  s_499ee957f7d93c::t_c7326b40d01798 21,36,42,52,59
+  s_499ee957f7d93c::t_e11e8a9ae48cb9 4,18-20,22,26,35,37-41,43,47-50,58,60
+apps/storefront/src/app/produits/[slug]/page.tsx
+  s_499ee957f7d93c::t_40e850c0de579d 13,85-89,102-104,108,113-115,126-127,130,144-147,150,163,169,175,185,234-237,239-244,249,256-258,260-264,267,269,271-276,278,284,289,300-302,311-315,319-322,325,327-330,339,341-347,351-357,365-366,368-371,373,389-393
+  s_499ee957f7d93c::t_e3dde43c46106f 15-84,90-97
+  s_499ee957f7d93c::t_1e0904b2a3eb17 14
+apps/storefront/src/lib/styles.ts
+  s_499ee957f7d93c::t_1abe0fea80ff00 1-9
+apps/storefront/furin.config.ts
+  s_499ee957f7d93c::t_1abe0fea80ff00 3,8
+apps/storefront/src/app/page.tsx
+  s_499ee957f7d93c::t_fd383e2299be73 44
+  s_499ee957f7d93c::t_5862c4e199f9bd 7,40,42,45-46,48-49,51-52,55,57-58,71-73,88-95,100-101,103-104,106-108,112,118,125-126,134-135,137,139,141-143,150-174
+  s_499ee957f7d93c::t_c7326b40d01798 39,41,50,56,67,70,83,87,102,105,124,136
+  s_499ee957f7d93c::t_8e2af268173da6 140
+apps/storefront/bunfig.toml
+  s_499ee957f7d93c::t_a9f5d54d3d3704 2
+apps/storefront/package.json
+  s_499ee957f7d93c::t_a9f5d54d3d3704 25-27
+apps/storefront/src/app/collection/page.tsx
+  s_499ee957f7d93c::t_6bc042f93eb2dd 10,188
+  s_499ee957f7d93c::t_c7326b40d01798 12-77,79-183
+  s_499ee957f7d93c::t_fd383e2299be73 78
+  s_499ee957f7d93c::t_a57a667011a9ae 11,189-191,249,261,267,275,302,331,341-343
+bun.lock
+  s_499ee957f7d93c::t_0e412e07b531f9 108-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3dff875e0fb681c83df835c2ce5086b93fc26ad8",
+  "prompts": {},
+  "sessions": {
+    "s_499ee957f7d93c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f5c94b9-a909-49c0-bcde-0790d097ff8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
