@@ -46,7 +46,7 @@ import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { CheckIcon, CircleAlertIcon, InfoIcon, PlusIcon } from "lucide-react";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
@@ -57,6 +57,13 @@ import { api } from "../../../../lib/api";
 import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
 import { ON_DARK } from "./bulk-actions";
 import { CategoryActions, CategoryAttributes } from "./category-dialog";
+import type { ProductForm } from "./chat-form";
+import {
+  filledDraft,
+  formRecap,
+  linkedIds,
+  productFormTool,
+} from "./chat-form";
 import { CollectionDialog, ProductCollections } from "./collection-dialog";
 import { draftsOf, imageOperations, ProductImages } from "./product-images";
 import {
@@ -69,6 +76,7 @@ import { STATUSES } from "./products-query";
 import { Price, STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
 import {
+  linkedStock,
   newRow,
   postBodyOf,
   replacedStocks,
@@ -112,7 +120,6 @@ const editorBody = t.Object({
   stock: stockDraft,
 });
 const editorSchema = standardSchema(editorBody);
-const chatFields = t.Omit(editorBody, ["stock"]);
 const sentSchema: typeof editorSchema = {
   "~standard": {
     ...editorSchema["~standard"],
@@ -123,18 +130,14 @@ const sentSchema: typeof editorSchema = {
         ...body,
         stock: sentStock(body.stock),
       });
-      if (result instanceof Promise || !result.issues) {
+      if (result instanceof Promise) {
         return result;
       }
-      const issues = result.issues.filter(
+      const issues = result.issues?.filter(
         ({ path = [] }) =>
-          !(
-            path[0] === "stock" &&
-            path[1] === "stocks" &&
-            unsent.has(Number(path[2]))
-          ),
+          !(path[1] === "stocks" && unsent.has(Number(path[2]))),
       );
-      return issues.length ? { issues } : { value: body };
+      return issues?.length ? { issues } : { value: body };
     },
   },
 };
@@ -476,11 +479,57 @@ export function ProductEditor({
     },
   });
 
+  const attributesOf = useCallback(
+    (categoryId: string) =>
+      categories.find(({ id }) => id === categoryId)?.attributes ?? [],
+    [categories],
+  );
+  const toForm = useCallback(
+    async ({ stock, ...fields }: Partial<ProductForm>) => {
+      if (!stock) {
+        return fields;
+      }
+      const draft = form.getFieldValue("stock");
+      const linked = await Promise.all(
+        linkedIds(stock).map(async (id) => {
+          const known = draft.stocks.find((other) => other.id === id);
+          if (known) {
+            return known;
+          }
+          const { data, error } = await api.inventories({ id }).get();
+          if (error) {
+            throw new Error(
+              `Inventory ${id}: ${error.value.detail ?? error.value.title}`,
+            );
+          }
+          return linkedStock(data);
+        }),
+      );
+      return {
+        ...fields,
+        stock: filledDraft(
+          stock,
+          draft,
+          linked,
+          attributesOf(fields.categoryId ?? form.getFieldValue("categoryId")),
+          fields.name ?? form.getFieldValue("name"),
+        ),
+      };
+    },
+    [form, attributesOf],
+  );
+  const recap = useCallback(
+    () =>
+      formRecap(
+        form.getFieldValue("stock"),
+        attributesOf(form.getFieldValue("categoryId")),
+      ),
+    [form, attributesOf],
+  );
   const aiFilled = useChatForm(form, {
-    name: "fill_product_form",
-    description:
-      "Fill the product form open in the dashboard. It does not save: the user reviews and saves it. Take categoryId and collectionIds from list_categories and list_collections.",
-    schema: chatFields,
+    ...productFormTool,
+    toForm,
+    recap,
   });
 
   return (
@@ -603,6 +652,7 @@ export function ProductEditor({
                     categories.find(({ id }) => id === categoryId) ??
                     saved?.category
                   }
+                  filled={aiFilled.has("stock")}
                   onChange={field.handleChange}
                   product={saved}
                   productName={productName}
@@ -748,6 +798,7 @@ export function ProductEditor({
 
 function VariantsCard({
   category,
+  filled,
   onChange,
   product,
   productName,
@@ -756,12 +807,16 @@ function VariantsCard({
   value,
 }: Omit<ComponentProps<typeof ProductVariants>, "category"> & {
   category?: ComponentProps<typeof ProductVariants>["category"];
+  filled: boolean;
   resetKey: string;
 }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Variants & Stock</CardTitle>
+        <CardTitle className="flex items-center">
+          Variants & Stock
+          <AiFilled when={filled} />
+        </CardTitle>
         <CardDescription>{layoutText(value)}</CardDescription>
         <CardAction>
           <StockLayoutMenu

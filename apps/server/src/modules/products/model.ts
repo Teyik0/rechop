@@ -78,10 +78,10 @@ const stockLink = t.Union([
 export type stockLink = UnwrapSchema<typeof stockLink>;
 const variantStock = t.Nullable(t.Array(stockLink, { minItems: 1 }));
 
-const stockKey = (link: stockLink) =>
+export const stockKey = (link: stockLink) =>
   "ref" in link ? link.ref : link.inventoryId;
 
-const stockRefsProblem = (
+export const stockRefsProblem = (
   declared: { ref: string }[] = [],
   variants: { stock?: stockLink[] | null }[] = [],
 ) => {
