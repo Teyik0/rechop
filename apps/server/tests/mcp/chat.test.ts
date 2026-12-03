@@ -1,11 +1,20 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { aiRouter } from "@spice-world/server/modules/mcp";
+import { aiRouter, chatAgent } from "@spice-world/server/modules/mcp";
+import { productsRouter } from "@spice-world/server/modules/products";
+import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 
+import { userTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
-import { createSessionCookie } from "../utils/helper";
+import {
+  createSessionCookie,
+  createTestProducts,
+  createTestUser,
+  enableTwoFactor,
+  expectDefined,
+} from "../utils/helper";
 
 const app = aiRouter(new Elysia());
 const run = {
@@ -49,5 +58,28 @@ describe.concurrent("chat", () => {
     });
 
     expect(error).toMatchObject({ status: 422 });
+  });
+
+  test("hands the response text to the model and throws a problem", async () => {
+    const adminId = await createTestUser(testDb);
+    await enableTwoFactor(testDb, adminId);
+    const [admin] = await testDb.db
+      .update(userTable)
+      .set({ role: "admin" })
+      .where(eq(userTable.id, adminId))
+      .returning();
+    expectDefined(admin);
+    const [product] = await createTestProducts(testDb, 1);
+    expectDefined(product);
+    const deleteProduct = chatAgent(new Elysia().use(productsRouter))({
+      apiKey: "unused",
+      threadId: "thread",
+      user: admin,
+    }).tools.find(({ name }) => name === "delete_product");
+
+    expect(await deleteProduct?.execute?.({ id: product.id })).toBe("OK");
+    await expect(deleteProduct?.execute?.({ id: product.id })).rejects.toThrow(
+      "PRODUCT_NOT_FOUND",
+    );
   });
 });

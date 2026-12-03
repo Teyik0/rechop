@@ -9,7 +9,14 @@ export const PUBLIC_ORIGIN_HEADER = "x-public-origin";
 
 export const apiProxy =
   (apiUrl: string) =>
-  ({ request }: { request: Request }) => {
+  ({
+    request,
+    server,
+  }: {
+    request: Request;
+    server?: { timeout: (request: Request, seconds: number) => void } | null;
+  }) => {
+    server?.timeout(request, 255);
     const { origin, pathname, search } = new URL(request.url);
     const path =
       pathname.startsWith("/api/") && !pathname.startsWith("/api/auth/")

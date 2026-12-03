@@ -28,6 +28,28 @@ import * as McpModel from "./model";
 import { createMcpServer } from "./server";
 import { isScopeSatisfied, routeTools } from "./tools";
 
+const ping = new TextEncoder().encode(": ping\n\n");
+
+const withHeartbeat = (response: Response) => {
+  let timer: Timer | undefined;
+  const stop = () => clearInterval(timer);
+  const body = response.body?.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      start(controller) {
+        timer = setInterval(() => {
+          try {
+            controller.enqueue(ping);
+          } catch {
+            stop();
+          }
+        }, 5000);
+      },
+      flush: stop,
+    }),
+  );
+  return new Response(body, response);
+};
+
 export const chatAgent = (api: AnyElysia) => {
   const tools = routeTools(api);
 
@@ -62,7 +84,11 @@ export const chatAgent = (api: AnyElysia) => {
             agent: { id: threadId, via: "chat" },
             user,
           });
-          return await response.json();
+          const text = await response.text();
+          if (!response.ok) {
+            throw new Error(text);
+          }
+          return text;
         }),
       ),
       toolDefinition({
@@ -160,7 +186,7 @@ export const aiRouter = (api: AnyElysia) => {
           { additionalProperties: true },
         ),
       },
-      async ({ body, user, problem, server, request }) => {
+      async ({ body, user, problem }) => {
         let run: Awaited<ReturnType<typeof chatParamsFromRequestBody>>;
         try {
           run = await chatParamsFromRequestBody(body);
@@ -176,23 +202,23 @@ export const aiRouter = (api: AnyElysia) => {
             detail: "AI_API_KEY is not configured",
           });
         }
-        server?.timeout(request, 255);
-
         const options = agent({
           apiKey: env.AI_API_KEY,
           threadId: run.threadId,
           user,
         });
-        return toServerSentEventsResponse(
-          chat({
-            ...options,
-            messages: run.messages,
-            runId: run.runId,
-            parentRunId: run.parentRunId,
-            resume: run.resume,
-            state: run.state,
-            tools: mergeAgentTools(options.tools, run.tools),
-          }),
+        return withHeartbeat(
+          toServerSentEventsResponse(
+            chat({
+              ...options,
+              messages: run.messages,
+              runId: run.runId,
+              parentRunId: run.parentRunId,
+              resume: run.resume,
+              state: run.state,
+              tools: mergeAgentTools(options.tools, run.tools),
+            }),
+          ),
         );
       },
     );

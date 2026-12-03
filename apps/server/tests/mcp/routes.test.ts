@@ -212,7 +212,7 @@ describe.concurrent("MCP", () => {
       inputSchema: { required: expect.arrayContaining(["codes"]) },
     });
     expect(tools.get("update_discount")).toMatchObject({
-      inputSchema: { required: expect.arrayContaining(["x-version", "id"]) },
+      inputSchema: { required: expect.arrayContaining(["x_version", "id"]) },
     });
     expect(tools.get("delete_discount_code")).toMatchObject({
       annotations: { readOnlyHint: false, destructiveHint: true },
@@ -227,7 +227,7 @@ describe.concurrent("MCP", () => {
     expect(tools.get("update_product")).toMatchObject({
       inputSchema: {
         properties: { images: { properties: { update: {}, delete: {} } } },
-        required: ["x-version", "id"],
+        required: ["x_version", "id"],
       },
     });
     expect(tools.get("update_product")).toMatchObject({
@@ -342,7 +342,7 @@ describe.concurrent("MCP", () => {
       await Promise.all([
         callTool(token, "update_product", {
           id: variant.productId,
-          "x-version": product.version,
+          x_version: product.version,
           name: "renamed spice",
         }),
         callTool(token, "update_order_shipping", {
@@ -362,7 +362,7 @@ describe.concurrent("MCP", () => {
 
     const stale = await callTool(token, "update_product", {
       id: variant.productId,
-      "x-version": product.version,
+      x_version: product.version,
       name: "stale spice",
     });
 

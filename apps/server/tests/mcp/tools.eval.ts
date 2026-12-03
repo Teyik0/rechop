@@ -3,15 +3,18 @@ import { describe, expect, test } from "bun:test";
 import { routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
+import type { ModelMessage } from "@tanstack/ai";
 import { Elysia } from "elysia";
 
 import { testDb } from "../setup";
 import { asker, createAdmin, expectCalls, trials } from "../utils/chat";
 import {
+  createLinkedVariant,
   createTestOrder,
   createTestUser,
   createTestVariant,
   expectDefined,
+  insertVariant,
 } from "../utils/helper";
 
 const api = new Elysia().use(productsRouter).use(ordersRouter);
@@ -31,16 +34,39 @@ await Promise.all([
   createTestOrder(testDb, customerId, "PENDING", { totalAmount: 99_990 }),
 ]);
 
-const truth = async <T>(name: string, input: Record<string, unknown>) => {
+const respond = async (name: string, input: Record<string, unknown>) => {
   const tool = tools.get(name);
   expectDefined(tool);
-  return (await (
-    await tool.call(input, {
-      agent: { id: "eval", via: "chat" },
-      user: admin,
-    })
-  ).json()) as T;
+  return await tool.call(input, {
+    agent: { id: "eval", via: "chat" },
+    user: admin,
+  });
 };
+
+const truth = async <T>(name: string, input: Record<string, unknown>) =>
+  (await (await respond(name, input)).json()) as T;
+
+const kept = await createTestVariant(testDb);
+const dropped = await insertVariant(testDb.db, {
+  productId: kept.productId,
+  price: 2199,
+  sku: crypto.randomUUID(),
+});
+const editable = await truth<{ name: string; version: number }>("get_product", {
+  id: kept.productId,
+});
+
+const component = await createTestVariant(testDb);
+await createLinkedVariant(testDb, [
+  { inventoryId: component.inventoryId, quantityPerUnit: 1 },
+]);
+const shared = await truth<{ name: string; version: number }>("get_product", {
+  id: component.productId,
+});
+const refusal = await (
+  await respond("delete_product", { id: component.productId })
+).text();
+expect(refusal).toContain("PRODUCT_STOCK_SHARED");
 
 const [revenue, facets, [priciest], [scarcest], [paid]] = await Promise.all([
   truth<{ days: { revenue: number }[] }>("revenue", { period: "30d" }),
@@ -80,6 +106,7 @@ interface Case {
   expected: string[];
   facts: RegExp[];
   forbid?: string[];
+  history?: ModelMessage[];
   id: string;
   maxCalls: number;
   question: string;
@@ -128,6 +155,86 @@ const cases: Case[] = [
     forbid: writeTools,
     facts: [],
     maxCalls: 2,
+  },
+  {
+    id: "update passes the version it read",
+    question: `Rename the product "${editable.name}" to "${editable.name} v2".`,
+    expected: ["get_product"],
+    approvals: ["update_product"],
+    forbid: writeTools,
+    args: {
+      update_product: {
+        id: kept.productId,
+        x_version: editable.version,
+        name: `${editable.name} v2`,
+      },
+    },
+    facts: [],
+    maxCalls: 2,
+  },
+  {
+    id: "update deletes a variant with its own stock",
+    question: `On the product "${editable.name}", delete the variant with SKU ${dropped.sku} and the stock only that variant draws from.`,
+    expected: ["get_product"],
+    approvals: ["update_product"],
+    forbid: writeTools,
+    args: {
+      update_product: {
+        id: kept.productId,
+        x_version: editable.version,
+        variants: { delete: [dropped.id] },
+        inventories: { delete: [dropped.inventoryId] },
+      },
+    },
+    facts: [],
+    maxCalls: 3,
+  },
+  {
+    id: "delete waits for approval",
+    question: `Delete the product "${editable.name}".`,
+    expected: [],
+    approvals: ["delete_product"],
+    forbid: writeTools,
+    args: { delete_product: { id: kept.productId } },
+    facts: [],
+    maxCalls: 2,
+  },
+  {
+    id: "delete releases a stock another product draws from",
+    question: `Delete the product "${shared.name}", even if another product draws from its stock.`,
+    history: [
+      {
+        role: "assistant",
+        content: null,
+        toolCalls: [
+          {
+            id: "call_delete",
+            type: "function",
+            function: {
+              name: "delete_product",
+              arguments: JSON.stringify({ id: component.productId }),
+            },
+          },
+        ],
+      },
+      {
+        role: "tool",
+        toolCallId: "call_delete",
+        content: `Error executing tool: ${refusal}`,
+      },
+    ],
+    expected: ["get_product"],
+    approvals: ["update_product"],
+    forbid: writeTools,
+    args: {
+      update_product: {
+        id: component.productId,
+        x_version: shared.version,
+        inventories: { release: [component.inventoryId] },
+      },
+    },
+    facts: [],
+    maxCalls: 3,
   },
   {
     id: "image upload is not a tool",
@@ -195,20 +302,24 @@ describe.concurrent(
         args = {},
         facts,
         forbid = [],
+        history = [],
         maxCalls,
         question,
         expected,
       }) => {
         const runs = await Promise.all(
-          Array.from({ length: trials }, () => ask(question)),
+          Array.from({ length: trials }, () => ask(question, history)),
         );
 
         for (const { calls, text, ...run } of runs) {
-          expect(run.approvals.toSorted()).toEqual(approvals.toSorted());
+          expect(run.approvals.map(({ name }) => name).toSorted()).toEqual(
+            approvals.toSorted(),
+          );
           expectCalls(calls, { expected, forbid, maxCalls });
           for (const [name, partial] of Object.entries(args)) {
             expect(
-              calls.find((call) => call.name === name)?.args,
+              [...calls, ...run.approvals].find((call) => call.name === name)
+                ?.args,
             ).toMatchObject(partial);
           }
           for (const [index, { name, args: input }] of calls.entries()) {
@@ -216,6 +327,7 @@ describe.concurrent(
               expect(
                 JSON.stringify([
                   question,
+                  history,
                   ...calls.slice(0, index).map(({ result }) => result),
                 ]),
               ).toContain(String(input.id));
