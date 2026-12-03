@@ -1,0 +1,40 @@
+apps/server/tests/mcp/tools.eval.ts
+  s_812a5f66cabe32::t_5d302c84977d73 7,10,18,20-21,205,209
+apps/server/src/modules/products/model.ts
+  s_812a5f66cabe32::t_beb2d80ee38b27 84
+apps/dashboard/package.json
+  s_812a5f66cabe32::t_ab2dcd757be03a 9-10
+apps/dashboard/src/app/(dashboard)/products/components/chat-form.ts
+  s_812a5f66cabe32::t_20592a0872cd53 34,37-51
+  s_812a5f66cabe32::t_6c006351dbad6a 1-33,35-36,52-134
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_812a5f66cabe32::t_f921f992404512 133,136,138
+  s_812a5f66cabe32::t_18ed311083518b 482-486,488,494,510-514,519-525
+  s_812a5f66cabe32::t_46ec5dbb52eb6a 60-66,140,526-527,530
+apps/server/tests/utils/chat.ts
+  s_812a5f66cabe32::t_5d302c84977d73 11
+  s_812a5f66cabe32::t_fe229f6d77627b 1-10,12-103
+apps/dashboard/tests/product-form.eval.ts
+  s_812a5f66cabe32::t_ab2dcd757be03a 100-109,113-114,282
+  s_812a5f66cabe32::t_17146189b8834b 1-7,9-66,68-72,76-95,99,110-112,115-278,280-281,283-289
+  s_812a5f66cabe32::t_a8a0a95c04a3a3 8,67,73-75,96-98,279
+  s_812a5f66cabe32::t_9508babc7c3262 290-293
+apps/dashboard/src/app/(dashboard)/products/components/stock.tsx
+  s_812a5f66cabe32::t_c1eb4984600401 135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1c3764b824bae01b1b36069e112e7f6b5338a793",
+  "prompts": {},
+  "sessions": {
+    "s_812a5f66cabe32": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5e4cb21f-0521-4775-a207-4f4050397316",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
