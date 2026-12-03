@@ -1,13 +1,10 @@
-import "../../public/style.css";
+import "./globals.css";
 import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
-
-const FONTS =
-  "@font-face{font-family:'Hanken Grotesk';src:url(/public/fonts/hanken-grotesk.woff2) format(woff2);font-weight:300 600;font-display:swap}:root{--clouds:url(/public/img/clouds.webp);--grain:url(/public/img/grain.webp)}";
 
 export const route = defineRootRoute()
   .config({ mode: "ssg" })
   .layout(({ children }) => (
-    <html lang="fr">
+    <html className="scroll-smooth motion-reduce:scroll-auto" lang="fr">
       <head>
         <meta content="#4b4c4d" name="theme-color" />
         <link
@@ -20,34 +17,57 @@ export const route = defineRootRoute()
         <style>{FONTS}</style>
         <HeadContent />
       </head>
-      <body>
-        <a className="skip" href="#contenu">
+      <body className="group/body bg-fog text-ink text-[15px]/[1.6] antialiased">
+        <a
+          className="left-gutter bg-ink text-soft absolute -top-25 z-2 px-3.5 py-2.5 focus:top-2"
+          href="#contenu"
+        >
           Aller au contenu
         </a>
-        <header className="top">
-          <p className="bar mono">
+        <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
+          <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
             Livraison offerte dès 40&nbsp;€ — Expédié sous 48&nbsp;h
           </p>
-          <nav aria-label="Principale" className="nav">
-            <a className="logo" href="/" translate="no">
+          <nav
+            aria-label="Principale"
+            className="px-gutter flex items-center justify-between gap-6 py-5"
+          >
+            <a className={logo} href="/" translate="no">
               Spice World
             </a>
-            <span className="links mono">
-              <a href="/collection">Collection</a>
-              <a href="/#coffret">Coffrets</a>
-              <a href="/#familles">Familles</a>
+            <span className="text-label hidden gap-7 uppercase sm:flex">
+              {LINKS.map(([href, label]) => (
+                <a
+                  className="py-2 underline-offset-4 hover:underline"
+                  href={href}
+                  key={href}
+                >
+                  {label}
+                </a>
+              ))}
             </span>
           </nav>
         </header>
         <main id="contenu">{children}</main>
-        <footer className="foot">
-          <p className="logo" translate="no">
+        <footer className="bg-night px-gutter text-ash mt-24 grid gap-2 py-10">
+          <p className={`${logo} text-bone`} translate="no">
             Spice World
           </p>
           <p>Épices d’exception, conditionnées à Paris.</p>
-          <p className="mono">© 2026 Spice World</p>
+          <p className="text-label uppercase">© 2026 Spice World</p>
         </footer>
         <Scripts />
       </body>
     </html>
   ));
+
+const FONTS =
+  "@font-face{font-family:'Hanken Grotesk';src:url(/public/fonts/hanken-grotesk.woff2) format(woff2);font-weight:300 600;font-display:swap}:root{--clouds:url(/public/img/clouds.webp);--grain:url(/public/img/grain.webp)}";
+
+const LINKS = [
+  ["/collection", "Collection"],
+  ["/#coffret", "Coffrets"],
+  ["/#familles", "Familles"],
+] as const;
+
+const logo = "font-medium text-xl/none tracking-[-0.02em]";

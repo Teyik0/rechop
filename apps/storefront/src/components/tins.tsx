@@ -3,8 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { Label, Layout } from "../three/tin";
 
 const SIZE = {
-  hero: { height: 463, width: 720 },
-  trio: { height: 420, width: 650 },
+  hero: {
+    className: "mx-auto mt-2 aspect-[1440/926] w-[min(100%,720px)]",
+    height: 463,
+    width: 720,
+  },
+  trio: { className: "aspect-[1300/840] w-full", height: 420, width: 650 },
 } as const;
 
 export function Tins({ labels, layout }: { labels: Label[]; layout: Layout }) {
@@ -56,7 +60,7 @@ export function Tins({ labels, layout }: { labels: Label[]; layout: Layout }) {
   return (
     <img
       alt=""
-      className={`tins tins-${layout}`}
+      className={`block h-auto opacity-0 transition-opacity duration-800 data-ready:opacity-100 motion-reduce:transition-none ${SIZE[layout].className}`}
       data-ready={src ? "" : undefined}
       height={SIZE[layout].height}
       ref={image}
