@@ -1067,7 +1067,10 @@ export const discountAttemptTable = pgTable(
     count: integer().notNull(),
     resetAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
   },
-  (table) => [check("DiscountAttempt_count_check", sql`${table.count} >= 1`)],
+  (table) => [
+    check("DiscountAttempt_count_check", sql`${table.count} >= 1`),
+    index("DiscountAttempt_resetAt_idx").on(table.resetAt),
+  ],
 );
 
 export const jwksTable = pgTable("jwks", {

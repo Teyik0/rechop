@@ -1,0 +1,1 @@
+CREATE INDEX "DiscountAttempt_resetAt_idx" ON "DiscountAttempt" ("resetAt");

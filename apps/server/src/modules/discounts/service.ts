@@ -268,9 +268,15 @@ async function countAttempt(by: keyof typeof ATTEMPTS_PER_MINUTE, id: string) {
     : undefined;
 }
 
-export const limitAttempts = async (userId: string, ip?: string | null) =>
-  (await countAttempt("user", userId)) ??
-  (ip ? await countAttempt("ip", ip) : undefined);
+export async function limitAttempts(userId: string, ip?: string | null) {
+  await db
+    .delete(discountAttemptTable)
+    .where(lte(discountAttemptTable.resetAt, sql`now()`));
+  return (
+    (await countAttempt("user", userId)) ??
+    (ip ? await countAttempt("ip", ip) : undefined)
+  );
+}
 
 const usedBy = (discountId: SQL | AnyColumn) =>
   inArray(

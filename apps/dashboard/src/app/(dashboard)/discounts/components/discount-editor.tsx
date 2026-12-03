@@ -255,24 +255,6 @@ function downloadCodes(name: string, codes: Discount["codes"]) {
   URL.revokeObjectURL(url);
 }
 
-async function allCodes(
-  id: string,
-  after?: string,
-): Promise<Discount["codes"] | null> {
-  const { data, error } = await api
-    .discounts({ id })
-    .codes.get({ query: { after } });
-  if (error) {
-    toastProblem(error.value);
-    return null;
-  }
-  if (data.length < DiscountModel.CODES_SHOWN) {
-    return data;
-  }
-  const rest = await allCodes(id, data.at(-1)?.id);
-  return rest && [...data, ...rest];
-}
-
 const CHAT_CLEARS = { kind: ["value"] };
 
 const SEARCH_EMPTY = {
@@ -597,6 +579,24 @@ function CodesCard({
   onSaved: (discount: Discount) => void;
 }) {
   const [deleting, setDeleting] = useState(false);
+  const exportCodes = async () => {
+    const codes = [...discount.codes];
+    while (codes.length < discount.codeCount) {
+      // biome-ignore lint/performance/noAwaitInLoops: each page starts after the last code of the previous one
+      const { data, error } = await api
+        .discounts({ id: discount.id })
+        .codes.get({ query: { after: codes.at(-1)?.id } });
+      if (error) {
+        toastProblem(error.value);
+        return;
+      }
+      if (!data.length) {
+        break;
+      }
+      codes.push(...data);
+    }
+    downloadCodes(discount.name, codes);
+  };
   const remove = async (codeId: string, code: string) => {
     setDeleting(true);
     try {
@@ -625,15 +625,7 @@ function CodesCard({
         <CardAction className="flex gap-1">
           {discount.codeCount > 1 ? (
             <Button
-              onClick={async () => {
-                const codes =
-                  discount.codes.length < discount.codeCount
-                    ? await allCodes(discount.id)
-                    : discount.codes;
-                if (codes) {
-                  downloadCodes(discount.name, codes);
-                }
-              }}
+              onClick={exportCodes}
               size="sm"
               type="button"
               variant="ghost"

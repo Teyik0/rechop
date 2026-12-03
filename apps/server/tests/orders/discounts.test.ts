@@ -695,9 +695,21 @@ describe.concurrent("Checkout with a discount code", () => {
       .update(discountAttemptTable)
       .set({ resetAt: sql`now()` })
       .where(eq(discountAttemptTable.key, `user:${userId}`));
+    const stale = `ip:stale-${randomLowerString()}`;
+    await testDb.db.insert(discountAttemptTable).values({
+      key: stale,
+      count: 30,
+      resetAt: sql`now() - interval '1 minute'`,
+    });
     expect(await checkout(userId, code(), item)).toMatchObject({
       code: "DISCOUNT_CODE_NOT_FOUND",
     });
+    expect(
+      await testDb.db.$count(
+        discountAttemptTable,
+        eq(discountAttemptTable.key, stale),
+      ),
+    ).toBe(0);
   });
 
   test("an expired checkout no longer holds a single-use code", async () => {
