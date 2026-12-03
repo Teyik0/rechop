@@ -132,7 +132,7 @@ const layoutOf = (
   return { layout: "CUSTOM" };
 };
 
-const shaped = (
+export const shaped = (
   draft: Omit<StockDraft, "layout" | "dimension">,
   attributes: Attribute[],
 ): StockDraft => {
@@ -192,32 +192,6 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     attributes,
   );
 };
-
-export const plannedDraft = (
-  { inventories = [], variants }: ProductModel.stockPlan,
-  linked: Stock[],
-  attributes: Attribute[],
-): StockDraft =>
-  shaped(
-    {
-      stocks: [
-        ...inventories.map(({ ref, lowStockAt = 0, ...stock }) =>
-          newStock({ ...stock, key: ref, lowStockAt, named: true }),
-        ),
-        ...linked,
-      ],
-      variants: variants.map(({ attributeValueIds, price, stock }) => ({
-        ...newRow(),
-        attributeValueIds,
-        price,
-        links: (stock ?? []).map((link) => ({
-          stock: ProductModel.stockKey(link),
-          quantityPerUnit: link.quantityPerUnit,
-        })),
-      })),
-    },
-    attributes,
-  );
 
 export const linkedStock = (picked: InventoryModel.stockResult) =>
   Value.Clean(stockRow, { ...picked, key: picked.id, owned: false }) as Stock;

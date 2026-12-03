@@ -1,7 +1,6 @@
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
 import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import * as McpModel from "@spice-world/server/modules/mcp/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   AlertDialog,
@@ -58,6 +57,13 @@ import { api } from "../../../../lib/api";
 import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
 import { ON_DARK } from "./bulk-actions";
 import { CategoryActions, CategoryAttributes } from "./category-dialog";
+import type { ProductForm } from "./chat-form";
+import {
+  filledDraft,
+  formRecap,
+  linkedIds,
+  productFormTool,
+} from "./chat-form";
 import { CollectionDialog, ProductCollections } from "./collection-dialog";
 import { draftsOf, imageOperations, ProductImages } from "./product-images";
 import {
@@ -72,10 +78,8 @@ import type { StockDraft } from "./stock";
 import {
   linkedStock,
   newRow,
-  plannedDraft,
   postBodyOf,
   replacedStocks,
-  rowLabel,
   sentStock,
   settle,
   stockDraft,
@@ -126,18 +130,14 @@ const sentSchema: typeof editorSchema = {
         ...body,
         stock: sentStock(body.stock),
       });
-      if (result instanceof Promise || !result.issues) {
+      if (result instanceof Promise) {
         return result;
       }
-      const issues = result.issues.filter(
+      const issues = result.issues?.filter(
         ({ path = [] }) =>
-          !(
-            path[0] === "stock" &&
-            path[1] === "stocks" &&
-            unsent.has(Number(path[2]))
-          ),
+          !(path[1] === "stocks" && unsent.has(Number(path[2]))),
       );
-      return issues.length ? { issues } : { value: body };
+      return issues?.length ? { issues } : { value: body };
     },
   },
 };
@@ -479,26 +479,19 @@ export function ProductEditor({
     },
   });
 
+  const attributesOf = useCallback(
+    (categoryId: string) =>
+      categories.find(({ id }) => id === categoryId)?.attributes ?? [],
+    [categories],
+  );
   const toForm = useCallback(
-    async ({ stock, ...fields }: Partial<ProductModel.productForm>) => {
+    async ({ stock, ...fields }: Partial<ProductForm>) => {
       if (!stock) {
         return fields;
       }
-      const attributes =
-        categories.find(
-          ({ id }) =>
-            id === (fields.categoryId ?? form.getFieldValue("categoryId")),
-        )?.attributes ?? [];
       const draft = form.getFieldValue("stock");
-      const ids = new Set(
-        stock.variants.flatMap(({ stock: links }) =>
-          (links ?? []).flatMap((link) =>
-            "inventoryId" in link ? [link.inventoryId] : [],
-          ),
-        ),
-      );
       const linked = await Promise.all(
-        [...ids].map(async (id) => {
+        linkedIds(stock).map(async (id) => {
           const known = draft.stocks.find((other) => other.id === id);
           if (known) {
             return known;
@@ -512,52 +505,29 @@ export function ProductEditor({
           return linkedStock(data);
         }),
       );
-      const planned = plannedDraft(stock, linked, attributes);
       return {
         ...fields,
-        stock: settle(
-          {
-            ...planned,
-            stocks: [
-              ...planned.stocks,
-              ...draft.stocks.filter(({ id }) => id && !ids.has(id)),
-            ],
-            variants: [
-              ...draft.variants
-                .filter(({ id }) => id)
-                .map((row) => ({ ...row, deleted: true })),
-              ...planned.variants,
-            ],
-          },
-          attributes,
+        stock: filledDraft(
+          stock,
+          draft,
+          linked,
+          attributesOf(fields.categoryId ?? form.getFieldValue("categoryId")),
           fields.name ?? form.getFieldValue("name"),
         ),
       };
     },
-    [form, categories],
+    [form, attributesOf],
   );
-  const recap = useCallback(() => {
-    const { layout, stocks, variants } = form.getFieldValue("stock");
-    const attributes =
-      categories.find(({ id }) => id === form.getFieldValue("categoryId"))
-        ?.attributes ?? [];
-    const names = new Map(stocks.map(({ key, name }) => [key, name]));
-    return {
-      layout,
-      variants: variants
-        .filter(({ deleted }) => !deleted)
-        .map((row) => ({
-          values: rowLabel(row, attributes),
-          price: row.price,
-          stock: row.links.map(({ stock, quantityPerUnit }) => ({
-            name: names.get(stock),
-            quantityPerUnit,
-          })),
-        })),
-    };
-  }, [form, categories]);
+  const recap = useCallback(
+    () =>
+      formRecap(
+        form.getFieldValue("stock"),
+        attributesOf(form.getFieldValue("categoryId")),
+      ),
+    [form, attributesOf],
+  );
   const aiFilled = useChatForm(form, {
-    ...McpModel.productFormTool,
+    ...productFormTool,
     toForm,
     recap,
   });

@@ -81,7 +81,7 @@ const variantStock = t.Nullable(t.Array(stockLink, { minItems: 1 }));
 export const stockKey = (link: stockLink) =>
   "ref" in link ? link.ref : link.inventoryId;
 
-const stockRefsProblem = (
+export const stockRefsProblem = (
   declared: { ref: string }[] = [],
   variants: { stock?: stockLink[] | null }[] = [],
 ) => {
@@ -317,38 +317,6 @@ export const postBody = t.Refine(
   ({ inventories, variants }) => stockRefsProblem(inventories, variants),
 );
 export type postBody = UnwrapSchema<typeof postBody>;
-
-export const stockPlan = t.Refine(
-  t.Object(
-    {
-      inventories: t.Optional(t.Array(inventoryCreate, { minItems: 1 })),
-      variants: t.Array(
-        t.Pick(variantCreate, ["attributeValueIds", "price", "stock"], {
-          additionalProperties: false,
-        }),
-        { minItems: 1 },
-      ),
-    },
-    {
-      additionalProperties: false,
-      description:
-        "Every variant of the product and the stocks they draw from. Declare each stock once in inventories under a ref, then list in each variant's stock the refs it draws from with the amount taken per unit sold, in the stock's base unit. Its own stock per variant: one COUNT stock each, quantityPerUnit 1. One stock shared by every variant, e.g. a 5 kg sack sold as 50g and 100g pouches: one MASS stock of 5000000 mg, each variant taking its weight in mg. A variant may draw from several stocks, e.g. a gift box taking one jar of each spice. A stock that already exists, such as another product's, is not declared: link it by its inventoryId from list_inventories, and omit inventories when every stock already exists. A variant whose stock is null sells without counting stock",
-    },
-  ),
-  ({ inventories, variants }) => !stockRefsProblem(inventories, variants),
-  ({ inventories, variants }) => stockRefsProblem(inventories, variants),
-);
-export type stockPlan = UnwrapSchema<typeof stockPlan>;
-
-export const productForm = t.Object(
-  {
-    ...t.Omit(t.Object(productCreate), ["images"]).properties,
-    stock: stockPlan,
-  },
-  { additionalProperties: false },
-);
-export type productForm = UnwrapSchema<typeof productForm>;
-
 const patchRefsProblem = ({
   inventories,
   variants,
