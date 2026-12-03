@@ -118,7 +118,10 @@ const has =
   ({ attributeValues }: Variant) =>
     ids.every((id) => attributeValues.some((value) => value.id === id));
 
-function Gallery({ images }: { images: publicProductResult["images"] }) {
+function Gallery({
+  images,
+  name,
+}: Pick<publicProductResult, "images" | "name">) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   const many = images.length > 1;
@@ -146,7 +149,7 @@ function Gallery({ images }: { images: publicProductResult["images"] }) {
               key={image.id}
             >
               <img
-                alt={image.altText ?? ""}
+                alt={image.altText ?? name}
                 className="size-full object-cover mix-blend-multiply"
                 fetchPriority={index ? undefined : "high"}
                 height={1200}
@@ -235,7 +238,7 @@ function ProductView({
         className={`${columns} md:px-gutter items-start gap-7 pt-24 md:pt-28`}
         data-header="ink"
       >
-        <Gallery images={product.images} />
+        <Gallery images={product.images} name={product.name} />
         <div className="px-gutter grid gap-[22px] pt-2 md:px-0">
           <nav
             aria-label="Fil d’Ariane"
