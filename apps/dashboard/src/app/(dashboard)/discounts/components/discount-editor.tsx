@@ -1,6 +1,8 @@
 import * as DiscountModel from "@spice-world/server/modules/discounts/model";
+import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
 import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
+import { Calendar } from "@spice-world/ui/components/calendar";
 import {
   Card,
   CardAction,
@@ -45,6 +47,11 @@ import {
   InputGroupText,
 } from "@spice-world/ui/components/input-group";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@spice-world/ui/components/popover";
+import {
   Table,
   TableBody,
   TableCell,
@@ -59,6 +66,7 @@ import {
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
 import {
+  CalendarIcon,
   CopyIcon,
   DownloadIcon,
   PlusIcon,
@@ -74,6 +82,7 @@ import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
   formatCount,
+  formatDateTime,
   formatPrice,
   fromShopInput,
   toShopInput,
@@ -124,9 +133,34 @@ const UNITS = {
   },
 } as const;
 
+const shopDayAfter = (days: number) => {
+  const day = new Date(`${toShopInput(new Date()).slice(0, 10)}T00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+};
+
 const DATES = [
-  ["startsAt", "Starts", "Empty: starts once created."],
-  ["endsAt", "Ends", "Empty: no end date."],
+  [
+    "startsAt",
+    "Starts",
+    "Empty: starts once created.",
+    "00:00",
+    [
+      ["Now", () => toShopInput(new Date())],
+      ["Tomorrow", () => `${shopDayAfter(1)}T00:00`],
+      ["In a week", () => `${shopDayAfter(7)}T00:00`],
+    ],
+  ],
+  [
+    "endsAt",
+    "Ends",
+    "Empty: no end date.",
+    "23:59",
+    [
+      ["In a week", () => `${shopDayAfter(7)}T23:59`],
+      ["In 30 days", () => `${shopDayAfter(30)}T23:59`],
+    ],
+  ],
 ] as const;
 
 const shopTime = t.String({
@@ -338,6 +372,112 @@ function NumberInput({
         <InputGroupText>{suffix}</InputGroupText>
       </InputGroupAddon>
     </InputGroup>
+  );
+}
+
+function ShopDateTime({
+  defaultTime,
+  id,
+  invalid,
+  onChange,
+  presets,
+  value,
+}: {
+  defaultTime: string;
+  id: string;
+  invalid: boolean;
+  onChange: (value: string) => void;
+  presets: (typeof DATES)[number][4];
+  value: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [day = "", time = defaultTime] = value.split("T");
+  const pick = (next: string) => {
+    onChange(next);
+    setOpen(false);
+  };
+  return (
+    <Popover onOpenChange={setOpen} open={open}>
+      <PopoverTrigger
+        render={
+          <Button
+            aria-invalid={invalid}
+            className="w-full justify-start font-normal tabular-nums"
+            id={id}
+            type="button"
+            variant="outline"
+          />
+        }
+      >
+        <CalendarIcon data-icon="inline-start" />
+        {value ? (
+          formatDateTime(fromShopInput(value))
+        ) : (
+          <span className="text-muted-foreground">Pick a date</span>
+        )}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto flex-row gap-0 p-0">
+        <div className="grid min-w-32 content-start gap-0.5 border-e p-2">
+          {presets.map(([name, at]) => (
+            <Button
+              className="justify-start"
+              key={name}
+              onClick={() => pick(at())}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
+        <div className="grid gap-3 p-3">
+          <Calendar
+            className="[--cell-size:--spacing(8)] p-0"
+            defaultMonth={value ? fromShopInput(value) : undefined}
+            mode="single"
+            onSelect={(date) =>
+              date && onChange(`${toShopInput(date).slice(0, 10)}T${time}`)
+            }
+            selected={value ? fromShopInput(value) : undefined}
+            timeZone={SHOP_TIME_ZONE}
+            weekStartsOn={1}
+          />
+          <InputGroup>
+            <InputGroupAddon>
+              <InputGroupText>Time</InputGroupText>
+            </InputGroupAddon>
+            <InputGroupInput
+              aria-label="Time"
+              className="tabular-nums dark:scheme-dark [&::-webkit-calendar-picker-indicator]:hidden"
+              disabled={!day}
+              onChange={(e) =>
+                e.target.value && onChange(`${day}T${e.target.value}`)
+              }
+              type="time"
+              value={time}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupText>Paris</InputGroupText>
+            </InputGroupAddon>
+          </InputGroup>
+          <div className="flex justify-between">
+            <Button
+              disabled={!value}
+              onClick={() => pick("")}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              Clear
+            </Button>
+            <Button onClick={() => setOpen(false)} size="sm" type="button">
+              Done
+            </Button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -1297,7 +1437,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                   <field.CheckboxField label={label("Active", "active")} />
                 )}
               </form.AppField>
-              {DATES.map(([key, title, empty]) => (
+              {DATES.map(([key, title, empty, defaultTime, presets]) => (
                 <form.Field
                   key={key}
                   name={key}
@@ -1318,15 +1458,14 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                   {(field) => (
                     <Field data-invalid={!field.state.meta.isValid}>
                       <FieldLabel htmlFor={key}>{label(title, key)}</FieldLabel>
-                      <InputGroup>
-                        <InputGroupInput
-                          id={key}
-                          name={key}
-                          onChange={(e) => field.handleChange(e.target.value)}
-                          type="datetime-local"
-                          value={field.state.value}
-                        />
-                      </InputGroup>
+                      <ShopDateTime
+                        defaultTime={defaultTime}
+                        id={key}
+                        invalid={!field.state.meta.isValid}
+                        onChange={field.handleChange}
+                        presets={presets}
+                        value={field.state.value}
+                      />
                       {field.state.value ? null : (
                         <FieldDescription>{empty}</FieldDescription>
                       )}
