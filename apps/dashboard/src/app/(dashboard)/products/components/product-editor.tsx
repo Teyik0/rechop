@@ -1,6 +1,7 @@
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
 import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
+import * as McpModel from "@spice-world/server/modules/mcp/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   AlertDialog,
@@ -46,7 +47,7 @@ import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { CheckIcon, CircleAlertIcon, InfoIcon, PlusIcon } from "lucide-react";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
@@ -69,9 +70,12 @@ import { STATUSES } from "./products-query";
 import { Price, STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
 import {
+  linkedStock,
   newRow,
+  plannedDraft,
   postBodyOf,
   replacedStocks,
+  rowLabel,
   sentStock,
   settle,
   stockDraft,
@@ -112,7 +116,6 @@ const editorBody = t.Object({
   stock: stockDraft,
 });
 const editorSchema = standardSchema(editorBody);
-const chatFields = t.Omit(editorBody, ["stock"]);
 const sentSchema: typeof editorSchema = {
   "~standard": {
     ...editorSchema["~standard"],
@@ -476,11 +479,87 @@ export function ProductEditor({
     },
   });
 
+  const toForm = useCallback(
+    async ({ stock, ...fields }: Partial<ProductModel.productForm>) => {
+      if (!stock) {
+        return fields;
+      }
+      const attributes =
+        categories.find(
+          ({ id }) =>
+            id === (fields.categoryId ?? form.getFieldValue("categoryId")),
+        )?.attributes ?? [];
+      const draft = form.getFieldValue("stock");
+      const ids = new Set(
+        stock.variants.flatMap(({ stock: links }) =>
+          links.flatMap((link) =>
+            "inventoryId" in link ? [link.inventoryId] : [],
+          ),
+        ),
+      );
+      const linked = await Promise.all(
+        [...ids].map(async (id) => {
+          const known = draft.stocks.find((other) => other.id === id);
+          if (known) {
+            return known;
+          }
+          const { data, error } = await api.inventories({ id }).get();
+          if (error) {
+            throw new Error(
+              `Inventory ${id}: ${error.value.detail ?? error.value.title}`,
+            );
+          }
+          return linkedStock(data);
+        }),
+      );
+      const planned = plannedDraft(stock, linked, attributes);
+      return {
+        ...fields,
+        stock: settle(
+          {
+            ...planned,
+            stocks: [
+              ...planned.stocks,
+              ...draft.stocks.filter(({ id }) => id && !ids.has(id)),
+            ],
+            variants: [
+              ...draft.variants
+                .filter(({ id }) => id)
+                .map((row) => ({ ...row, deleted: true })),
+              ...planned.variants,
+            ],
+          },
+          attributes,
+          fields.name ?? form.getFieldValue("name"),
+        ),
+      };
+    },
+    [form, categories],
+  );
+  const recap = useCallback(() => {
+    const { layout, stocks, variants } = form.getFieldValue("stock");
+    const attributes =
+      categories.find(({ id }) => id === form.getFieldValue("categoryId"))
+        ?.attributes ?? [];
+    const names = new Map(stocks.map(({ key, name }) => [key, name]));
+    return {
+      layout,
+      variants: variants
+        .filter(({ deleted }) => !deleted)
+        .map((row) => ({
+          values: rowLabel(row, attributes),
+          price: row.price,
+          stock: row.links.map(({ stock, quantityPerUnit }) => ({
+            name: names.get(stock),
+            quantityPerUnit,
+          })),
+        })),
+    };
+  }, [form, categories]);
   const aiFilled = useChatForm(form, {
-    name: "fill_product_form",
-    description:
-      "Fill the product form open in the dashboard. It does not save: the user reviews and saves it. Take categoryId and collectionIds from list_categories and list_collections.",
-    schema: chatFields,
+    ...McpModel.productFormTool,
+    toForm,
+    recap,
   });
 
   return (
@@ -603,6 +682,7 @@ export function ProductEditor({
                     categories.find(({ id }) => id === categoryId) ??
                     saved?.category
                   }
+                  filled={aiFilled.has("stock")}
                   onChange={field.handleChange}
                   product={saved}
                   productName={productName}
@@ -748,6 +828,7 @@ export function ProductEditor({
 
 function VariantsCard({
   category,
+  filled,
   onChange,
   product,
   productName,
@@ -756,12 +837,16 @@ function VariantsCard({
   value,
 }: Omit<ComponentProps<typeof ProductVariants>, "category"> & {
   category?: ComponentProps<typeof ProductVariants>["category"];
+  filled: boolean;
   resetKey: string;
 }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Variants & Stock</CardTitle>
+        <CardTitle className="flex items-center">
+          Variants & Stock
+          <AiFilled when={filled} />
+        </CardTitle>
         <CardDescription>{layoutText(value)}</CardDescription>
         <CardAction>
           <StockLayoutMenu

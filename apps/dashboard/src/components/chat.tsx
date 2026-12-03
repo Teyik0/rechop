@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { createContext, use, useEffect, useMemo, useState } from "react";
-import type { TObject } from "typebox";
+import type { Static, TObject } from "typebox";
 import { Value } from "typebox/value";
 
 import { ChatChart, markdownComponents } from "./chat-chart";
@@ -99,13 +99,25 @@ export function ChatProvider({
   return <ChatContext value={chat}>{children}</ChatContext>;
 }
 
-export function useChatForm(
+const asIs = <Fields,>(fields: Fields) => fields;
+
+export function useChatForm<Schema extends TObject>(
   form: AnyFormApi,
   {
     name,
     description,
     schema,
-  }: { name: string; description: string; schema: TObject },
+    toForm = asIs,
+    recap,
+  }: {
+    name: string;
+    description: string;
+    schema: Schema;
+    toForm?: (
+      fields: Partial<Static<Schema>>,
+    ) => Record<string, unknown> | Promise<Record<string, unknown>>;
+    recap?: () => unknown;
+  },
 ) {
   const { setTools } = use(ChatContext);
   const [filled, setFilled] = useState<Record<string, unknown>>({});
@@ -125,9 +137,9 @@ export function useChatForm(
       inputSchema: standardSchema(
         t.Partial(schema, { additionalProperties: false }),
       ),
-    }).client((fields) => {
+    }).client(async (fields) => {
       const changed = Object.fromEntries(
-        Object.entries(fields).filter(
+        Object.entries(await toForm(fields as Partial<Static<Schema>>)).filter(
           ([field, value]) => !Value.Equal(form.getFieldValue(field), value),
         ),
       );
@@ -135,11 +147,11 @@ export function useChatForm(
         form.setFieldValue(field, value);
       }
       setFilled((previous) => ({ ...previous, ...changed }));
-      return { filled: Object.keys(changed) };
+      return { filled: Object.keys(changed), form: recap?.() };
     });
     setTools((tools) => [...tools, tool]);
     return () => setTools((tools) => tools.filter((other) => other !== tool));
-  }, [form, name, description, schema, setTools]);
+  }, [form, name, description, schema, toForm, recap, setTools]);
 
   return new Set(kept);
 }

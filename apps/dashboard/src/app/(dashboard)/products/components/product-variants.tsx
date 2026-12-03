@@ -56,6 +56,7 @@ import type { Layout, Stock, StockDraft } from "./stock";
 import {
   availableOf,
   DIMENSIONS,
+  linkedStock,
   newRow,
   newStock,
   releasedStock,
@@ -610,9 +611,6 @@ function VariantRow({
     >
       {pick ? (
         <div className="grid min-w-0 gap-1">
-          <span className="text-muted-foreground truncate text-xs">
-            {saved ? `Was ${name}` : "New variant"}
-          </span>
           <AttributePicker
             attributes={attributes}
             invalid={showErrors}
@@ -622,6 +620,11 @@ function VariantRow({
             taken={taken}
             value={row.attributeValueIds}
           />
+          {saved ? (
+            <span className="text-muted-foreground truncate text-xs">
+              Was {name}
+            </span>
+          ) : null}
         </div>
       ) : (
         <span className="min-w-0 truncate text-sm">
@@ -1072,8 +1075,7 @@ function ExistingStocks({
       }}
       onValueChange={(picked: InventoryModel.stockResult | null) => {
         if (picked) {
-          const { id, productId: _, ...stock } = picked;
-          onPick({ ...stock, id, key: id, owned: false });
+          onPick(linkedStock(picked));
           setName("");
         }
       }}
@@ -1704,10 +1706,10 @@ export function ProductVariants({
         shape={shape}
       />
 
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div className="-mx-2 overflow-x-auto px-2">
         <div
           aria-label="Variants"
-          className="grid min-w-[40rem] gap-2"
+          className="grid min-w-[45rem] gap-2"
           role="group"
         >
           <div className={`${cols} text-muted-foreground text-xs`}>
