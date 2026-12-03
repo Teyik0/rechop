@@ -4,7 +4,10 @@ import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
 export const route = defineRootRoute()
   .config({ mode: "ssg" })
   .layout(({ children }) => (
-    <html className="scroll-smooth motion-reduce:scroll-auto" lang="fr">
+    <html
+      className="scroll-smooth scheme-light motion-reduce:scroll-auto"
+      lang="fr"
+    >
       <head>
         <meta content="#4b4c4d" name="theme-color" />
         <link
