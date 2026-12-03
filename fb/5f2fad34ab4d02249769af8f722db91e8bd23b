@@ -1,0 +1,21 @@
+apps/dashboard/tests/product-form.eval.ts
+  s_812a5f66cabe32::t_10e3b11ad8348e 215,234,236-239,241
+apps/dashboard/src/app/(dashboard)/products/components/chat-form.ts
+  s_812a5f66cabe32::t_10e3b11ad8348e 15-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fb5f2fad34ab4d02249769af8f722db91e8bd23b",
+  "prompts": {},
+  "sessions": {
+    "s_812a5f66cabe32": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5e4cb21f-0521-4775-a207-4f4050397316",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
