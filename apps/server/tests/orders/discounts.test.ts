@@ -370,6 +370,22 @@ describe.concurrent("Checkout with a discount code", () => {
     await expectNoDrift(testDb);
   });
 
+  test("free shipping on a free item places a no-cost order", async () => {
+    const userId = await createTestUser(testDb);
+    const variant = await createTestVariant(testDb, { price: 0 });
+    const discount = await createDiscount({
+      kind: "FREE_SHIPPING",
+      appliesTo: "ORDER",
+    });
+    expect(
+      await placed(userId, discount.code, {
+        variantId: variant.id,
+        quantity: 1,
+      }),
+    ).toMatchObject({ subtotalAmount: 0, shippingAmount: 0, totalAmount: 0 });
+    await expectNoDrift(testDb);
+  });
+
   test("rejects a code that does not apply, without reserving anything", async () => {
     const userId = await createTestUser(testDb);
     const [variant, untargeted] = await Promise.all([

@@ -840,7 +840,7 @@ export function priceCart(
   if (discount && totalAmount >= subtotalAmount + shipping(subtotalAmount)) {
     return new DiscountNotApplicable("This code takes nothing off this cart");
   }
-  if (discount && totalAmount < CARD_MINIMUM) {
+  if (discount && totalAmount > 0 && totalAmount < CARD_MINIMUM) {
     return new DiscountNotApplicable(
       "This code brings the total under the 0.50 card payment minimum",
     );

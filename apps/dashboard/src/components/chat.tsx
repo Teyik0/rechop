@@ -150,11 +150,15 @@ export function useChatForm<Schema extends TObject>(
         t.Partial(schema, { additionalProperties: false }),
       ),
     }).client(async (fields) => {
-      const cleared = Object.keys(fields).flatMap((field) =>
-        (clears[field] ?? [])
-          .filter((dependent) => !(dependent in fields))
-          .map((dependent) => [dependent, null] as const),
-      );
+      const cleared = Object.entries(fields)
+        .filter(
+          ([field, value]) => !Value.Equal(form.getFieldValue(field), value),
+        )
+        .flatMap(([field]) =>
+          (clears[field] ?? [])
+            .filter((dependent) => !(dependent in fields))
+            .map((dependent) => [dependent, null] as const),
+        );
       const changed = Object.fromEntries(
         [
           ...Object.entries(await toForm(fields as Partial<Static<Schema>>)),

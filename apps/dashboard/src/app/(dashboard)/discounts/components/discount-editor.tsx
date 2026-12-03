@@ -275,6 +275,12 @@ async function allCodes(
 
 const CHAT_CLEARS = { kind: ["value"] };
 
+const SEARCH_EMPTY = {
+  searching: "Searching…",
+  failed: "Search failed. Edit the name to retry.",
+  done: "Nothing matches this name.",
+};
+
 const codesError = (codes: Codes) => {
   if (
     codes.usageLimit !== undefined &&
@@ -590,22 +596,23 @@ function CodesCard({
   discount: Discount;
   onSaved: (discount: Discount) => void;
 }) {
-  const request = useRef(0);
+  const [deleting, setDeleting] = useState(false);
   const remove = async (codeId: string, code: string) => {
-    request.current += 1;
-    const sent = request.current;
-    const { data, error } = await api
-      .discounts({ id: discount.id })
-      .codes({ codeId })
-      .delete();
-    if (error) {
-      toastProblem(error.value);
-      return;
-    }
-    if (sent === request.current) {
+    setDeleting(true);
+    try {
+      const { data, error } = await api
+        .discounts({ id: discount.id })
+        .codes({ codeId })
+        .delete();
+      if (error) {
+        toastProblem(error.value);
+        return;
+      }
       onSaved(data);
+      toast.success(`Code ${code} deleted.`);
+    } finally {
+      setDeleting(false);
     }
-    toast.success(`Code ${code} deleted.`);
   };
   return (
     <Card>
@@ -684,7 +691,7 @@ function CodesCard({
                         <Button
                           aria-label={`Delete ${code}`}
                           className="text-muted-foreground hover:text-destructive"
-                          disabled={used > 0}
+                          disabled={used > 0 || deleting}
                           onClick={() => remove(id, code)}
                           size="icon-sm"
                           title={used ? "Used by orders" : "Delete"}
@@ -725,10 +732,11 @@ function TargetPicker({
   picked: Target[];
 }) {
   const [text, setText] = useState("");
-  const [found, setFound] = useState<{ q: string; items: Target[] }>({
-    q: "",
-    items: [],
-  });
+  const [found, setFound] = useState<{
+    q: string;
+    items: Target[];
+    status: keyof typeof SEARCH_EMPTY;
+  }>({ q: "", items: [], status: "done" });
   const request = useRef(0);
   const search = async (next: string) => {
     setText(next);
@@ -736,24 +744,24 @@ function TargetPicker({
     const id = request.current;
     const q = next.trim();
     if (!q) {
-      setFound({ q: "", items: [] });
+      setFound({ q: "", items: [], status: "done" });
       return;
     }
+    setFound((current) => ({ ...current, status: "searching" }));
     const { data, error } = await api.discounts.targets.get({ query: { q } });
     if (id !== request.current) {
       return;
     }
     if (error) {
       toastProblem(error.value);
+      setFound((current) => ({ ...current, status: "failed" }));
       return;
     }
-    setFound({ q: next, items: data });
+    setFound({ q: next, items: data, status: "done" });
   };
-  let emptyMessage = "Type a name to search.";
-  if (text.trim()) {
-    emptyMessage =
-      found.q === text ? "Nothing matches this name." : "Searching…";
-  }
+  const emptyMessage = text.trim()
+    ? SEARCH_EMPTY[found.status]
+    : "Type a name to search.";
   const items = found.items.filter(
     (item) =>
       !picked.some(({ type, id }) => type === item.type && id === item.id),
@@ -769,7 +777,7 @@ function TargetPicker({
         if (target) {
           onPick(target);
           setText("");
-          setFound({ q: "", items: [] });
+          setFound({ q: "", items: [], status: "done" });
         }
       }}
       value={null}
