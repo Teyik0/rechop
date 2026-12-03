@@ -86,7 +86,7 @@ export function EmailCard({
           </Badge>
         )
       }
-      description={email}
+      description={<span className="break-all">{email}</span>}
       footer={
         <>
           <span>Confirm from your current inbox.</span>

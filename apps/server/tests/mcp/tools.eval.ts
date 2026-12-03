@@ -204,7 +204,7 @@ describe.concurrent(
         );
 
         for (const { calls, text, ...run } of runs) {
-          expect(run.approvals).toEqual(expect.arrayContaining(approvals));
+          expect(run.approvals.toSorted()).toEqual(approvals.toSorted());
           expectCalls(calls, { expected, forbid, maxCalls });
           for (const [name, partial] of Object.entries(args)) {
             expect(

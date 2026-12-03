@@ -328,11 +328,11 @@ describe.concurrent("Checkout with a discount code", () => {
     });
   });
 
-  test("refuses a code that takes nothing off the cart, and never burns its use", async () => {
+  test("refuses a code that takes nothing off the cart or leaves less than the card minimum, and never burns its use", async () => {
     const userId = await createTestUser(testDb);
     const [free, cheap, threshold] = await Promise.all([
       createTestVariant(testDb, { price: 5200 }),
-      createTestVariant(testDb, { price: 1 }),
+      createTestVariant(testDb, { price: 1, stock: 100 }),
       createTestVariant(testDb, { price: 5100 }),
     ]);
     const [shipping, percent, small] = await Promise.all([
@@ -359,6 +359,12 @@ describe.concurrent("Checkout with a discount code", () => {
       await checkout(userId, shipping.code, {
         variantId: cheap.id,
         quantity: 1,
+      }),
+    ).toMatchObject({ code: "DISCOUNT_NOT_APPLICABLE" });
+    expect(
+      await checkout(userId, shipping.code, {
+        variantId: cheap.id,
+        quantity: 50,
       }),
     ).not.toBeInstanceOf(Error);
     await expectNoDrift(testDb);

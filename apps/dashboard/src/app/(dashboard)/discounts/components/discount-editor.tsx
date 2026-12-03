@@ -273,6 +273,8 @@ async function allCodes(
   return rest && [...data, ...rest];
 }
 
+const CHAT_CLEARS = { kind: ["value"] };
+
 const codesError = (codes: Codes) => {
   if (
     codes.usageLimit !== undefined &&
@@ -285,10 +287,18 @@ const codesError = (codes: Codes) => {
       ? undefined
       : "Use 3 to 32 uppercase letters, digits, - or _";
   }
-  if (!(codes.count >= 1 && codes.count <= 500)) {
+  if (!(
+    Number.isInteger(codes.count) &&
+    codes.count >= 1 &&
+    codes.count <= 500
+  )) {
     return "Generate 1 to 500 codes";
   }
-  if (!(codes.length >= 6 && codes.length <= 16)) {
+  if (!(
+    Number.isInteger(codes.length) &&
+    codes.length >= 6 &&
+    codes.length <= 16
+  )) {
     return "The random part takes 6 to 16 characters";
   }
   return PREFIX_PATTERN.test(codes.prefix)
@@ -580,7 +590,10 @@ function CodesCard({
   discount: Discount;
   onSaved: (discount: Discount) => void;
 }) {
+  const request = useRef(0);
   const remove = async (codeId: string, code: string) => {
+    request.current += 1;
+    const sent = request.current;
     const { data, error } = await api
       .discounts({ id: discount.id })
       .codes({ codeId })
@@ -589,7 +602,9 @@ function CodesCard({
       toastProblem(error.value);
       return;
     }
-    onSaved(data);
+    if (sent === request.current) {
+      onSaved(data);
+    }
     toast.success(`Code ${code} deleted.`);
   };
   return (
@@ -734,6 +749,11 @@ function TargetPicker({
     }
     setFound({ q: next, items: data });
   };
+  let emptyMessage = "Type a name to search.";
+  if (text.trim()) {
+    emptyMessage =
+      found.q === text ? "Nothing matches this name." : "Searching…";
+  }
   const items = found.items.filter(
     (item) =>
       !picked.some(({ type, id }) => type === item.type && id === item.id),
@@ -759,11 +779,7 @@ function TargetPicker({
         placeholder="Search products, variants, categories, collections, stocks…"
       />
       <ComboboxContent>
-        <ComboboxEmpty>
-          {text.trim()
-            ? "Nothing matches this name."
-            : "Type a name to search."}
-        </ComboboxEmpty>
+        <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
         <ComboboxList>
           {(target: Target) => (
             <ComboboxItem key={`${target.type}:${target.id}`} value={target}>
@@ -965,7 +981,13 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         }
         setSaved(data);
         setBase(data);
+        const current = formApi.state.values;
         formApi.reset(fieldsOf(data));
+        for (const field of Object.keys(value) as (keyof Fields)[]) {
+          if (current[field] !== value[field]) {
+            formApi.setFieldValue(field, current[field]);
+          }
+        }
         toast.success("Discount saved.");
         return;
       }
@@ -996,6 +1018,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
     description:
       "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. value: PERCENT 1 to 100, AMOUNT in euro cents, null for FREE_SHIPPING. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS. codes exists only on a new discount.",
     schema: saved ? savedFields : newFields,
+    clears: CHAT_CLEARS,
   });
   const label = (text: string, ...fields: (keyof Fields)[]) => (
     <>
@@ -1279,10 +1302,17 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                   key={key}
                   name={key}
                   validators={{
-                    onSubmit: ({ value }) =>
-                      !value || toShopInput(fromShopInput(value)) === value
+                    onSubmit: ({ value }) => {
+                      if (!value) {
+                        return;
+                      }
+                      if (Number.isNaN(Date.parse(`${value}Z`))) {
+                        return "Enter a valid date and time";
+                      }
+                      return toShopInput(fromShopInput(value)) === value
                         ? undefined
-                        : "This time does not exist in Paris (clocks go forward)",
+                        : "This time does not exist in Paris (clocks go forward)";
+                    },
                   }}
                 >
                   {(field) => (

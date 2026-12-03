@@ -57,6 +57,7 @@ const ChatContext = createContext<{
 });
 
 const connection = fetchServerSentEvents("/api/chat");
+const NO_CLEARS: Record<string, string[]> = {};
 
 type Approval = Extract<
   ReturnType<typeof useChat>["interrupts"][number],
@@ -118,6 +119,7 @@ export function useChatForm<Schema extends TObject>(
     schema,
     toForm = asIs,
     recap,
+    clears = NO_CLEARS,
   }: {
     name: string;
     description: string;
@@ -126,6 +128,7 @@ export function useChatForm<Schema extends TObject>(
       fields: Partial<Static<Schema>>,
     ) => Record<string, unknown> | Promise<Record<string, unknown>>;
     recap?: () => unknown;
+    clears?: Record<string, string[]>;
   },
 ) {
   const { setTools } = use(ChatContext);
@@ -147,8 +150,16 @@ export function useChatForm<Schema extends TObject>(
         t.Partial(schema, { additionalProperties: false }),
       ),
     }).client(async (fields) => {
+      const cleared = Object.keys(fields).flatMap((field) =>
+        (clears[field] ?? [])
+          .filter((dependent) => !(dependent in fields))
+          .map((dependent) => [dependent, null] as const),
+      );
       const changed = Object.fromEntries(
-        Object.entries(await toForm(fields as Partial<Static<Schema>>)).filter(
+        [
+          ...Object.entries(await toForm(fields as Partial<Static<Schema>>)),
+          ...cleared,
+        ].filter(
           ([field, value]) => !Value.Equal(form.getFieldValue(field), value),
         ),
       );
@@ -160,7 +171,7 @@ export function useChatForm<Schema extends TObject>(
     });
     setTools((tools) => [...tools, tool]);
     return () => setTools((tools) => tools.filter((other) => other !== tool));
-  }, [form, name, description, schema, toForm, recap, setTools]);
+  }, [form, name, description, schema, toForm, recap, clears, setTools]);
 
   return new Set(kept);
 }
@@ -210,6 +221,8 @@ export function ChatPanel({ userId }: { userId: string }) {
     stop,
     reload,
     interrupts,
+    interruptErrors,
+    retryInterrupts,
     resuming,
   } = useChat({
     connection,
@@ -220,6 +233,17 @@ export function ChatPanel({ userId }: { userId: string }) {
   const approvals = interrupts.filter(
     (interrupt) => interrupt.kind === "server-tool-approval",
   );
+  const [decisions, setDecisions] = useState<
+    Record<string, boolean | undefined>
+  >({});
+  const decide = (approval: Approval, approved?: boolean) => {
+    setDecisions((current) => ({ ...current, [approval.id]: approved }));
+    if (approved === undefined) {
+      approval.clearResolution();
+    } else {
+      approval.resolveInterrupt(approved);
+    }
+  };
   const [draft, setDraft] = useState("");
   const last = messages.at(-1);
   const thinking =
@@ -341,6 +365,8 @@ export function ChatPanel({ userId }: { userId: string }) {
                         part.type === "tool-call" && part.id === toolCallId,
                     ),
                   )}
+                  decide={decide}
+                  decisions={decisions}
                   resuming={resuming}
                 />
               </div>
@@ -373,6 +399,21 @@ export function ChatPanel({ userId }: { userId: string }) {
               >
                 Retry
               </button>
+            </p>
+          ) : null}
+          {interruptErrors.length ? (
+            <p className="text-destructive" role="alert">
+              {interruptErrors.map(({ message }) => message).join(" ")}{" "}
+              {interruptErrors.some(({ retryable }) => retryable) ? (
+                <button
+                  className="font-medium underline disabled:opacity-50"
+                  disabled={resuming}
+                  onClick={retryInterrupts}
+                  type="button"
+                >
+                  Retry
+                </button>
+              ) : null}
             </p>
           ) : null}
         </div>
@@ -462,17 +503,24 @@ export function ChatPanel({ userId }: { userId: string }) {
   );
 }
 
+interface Decisions {
+  decide: (approval: Approval, approved?: boolean) => void;
+  decisions: Record<string, boolean | undefined>;
+}
+
 function ToolApprovals({
   approvals,
+  decide,
+  decisions,
   resuming,
-}: {
+}: Decisions & {
   approvals: Approval[];
   resuming: boolean;
 }) {
   const pending = approvals.filter(({ status }) => status === "pending");
   const resolveAll = (approved: boolean) => {
     for (const approval of pending) {
-      approval.resolveInterrupt(approved);
+      decide(approval, approved);
     }
   };
   if (approvals.length === 0) {
@@ -516,6 +564,8 @@ function ToolApprovals({
       {approvals.map((approval) => (
         <ApprovalRow
           approval={approval}
+          approved={decisions[approval.id]}
+          decide={decide}
           key={approval.id}
           opened={
             approvals.length === 1 || approval.toolName.includes("discount")
@@ -529,15 +579,17 @@ function ToolApprovals({
 
 function ApprovalRow({
   approval,
+  approved,
+  decide,
   opened,
   resuming,
-}: {
+}: Pick<Decisions, "decide"> & {
   approval: Approval;
+  approved: boolean | undefined;
   opened: boolean;
   resuming: boolean;
 }) {
   const [open, setOpen] = useState(opened);
-  const [approved, setApproved] = useState<boolean>();
   const fields =
     typeof approval.originalArgs === "object" && approval.originalArgs !== null
       ? Object.fromEntries(Object.entries(approval.originalArgs))
@@ -545,10 +597,7 @@ function ApprovalRow({
   const subject = [fields.name, fields.code, fields.id].find(
     (value) => typeof value === "string",
   );
-  const resolve = (decision: boolean) => {
-    setApproved(decision);
-    approval.resolveInterrupt(decision);
-  };
+  const resolve = (decision: boolean) => decide(approval, decision);
 
   return (
     <div className="flex flex-col gap-2 px-3 py-2">
@@ -605,10 +654,8 @@ function ApprovalRow({
               <>
                 {approved ? "Approved" : "Rejected"}
                 <Button
-                  onClick={() => {
-                    setApproved(undefined);
-                    approval.clearResolution();
-                  }}
+                  disabled={resuming}
+                  onClick={() => decide(approval)}
                   size="xs"
                   variant="ghost"
                 >

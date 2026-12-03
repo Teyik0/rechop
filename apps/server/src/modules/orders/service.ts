@@ -74,6 +74,7 @@ const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
 const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
 const HOLD_REPLACEABLE_AFTER = "30 seconds";
 export const STALE_BATCH = 20;
+const CARD_MINIMUM = 50;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -838,6 +839,11 @@ export function priceCart(
   }
   if (discount && totalAmount >= subtotalAmount + shipping(subtotalAmount)) {
     return new DiscountNotApplicable("This code takes nothing off this cart");
+  }
+  if (discount && totalAmount < CARD_MINIMUM) {
+    return new DiscountNotApplicable(
+      "This code brings the total under the 0.50 card payment minimum",
+    );
   }
   return {
     lines: priced,
