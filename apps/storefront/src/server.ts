@@ -1,14 +1,11 @@
+import { apiProxy } from "@spice-world/server/client";
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { env } from "./lib/env";
 
 const app = new Elysia()
-  .get("/api/products", ({ request }) =>
-    fetch(`${env.API_URL}/products${new URL(request.url).search}`, {
-      decompress: false,
-    }),
-  )
+  .all("/api/*", apiProxy(env.API_URL))
   .use(await furin({ style: "nextjs" }));
 
 export const port = Number(Bun.env.PORT ?? 4172);

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import type { Static } from "typebox";
 import { Type } from "typebox";
 
+import type { Locale } from "../lib/auth-messages";
+import { authMessages, byLocale } from "../lib/auth-messages";
 import { standardSchema } from "../lib/schema";
 import { Button } from "./button";
 import { FieldError, FieldGroup } from "./field";
@@ -13,26 +14,35 @@ import {
   useAppForm,
 } from "./form";
 
-const totpBody = Type.Object({
-  code: Type.String({
-    pattern: "^[0-9]{6}$",
-    error: "Enter the 6-digit code from your authenticator app.",
-  }),
-  trustDevice: Type.Boolean(),
-});
-const backupBody = Type.Object({
-  code: Type.String({ minLength: 1, error: "Enter one of your backup codes." }),
-  trustDevice: Type.Boolean(),
-});
-type TwoFactorValues = Static<typeof totpBody>;
-type Verify = (values: TwoFactorValues) => Promise<string | undefined>;
+const totpValidators = byLocale((m) =>
+  standardSchema(
+    Type.Object({
+      code: Type.String({ pattern: "^[0-9]{6}$", error: m.totpInvalid }),
+      trustDevice: Type.Boolean(),
+    }),
+  ),
+);
+const backupValidators = byLocale((m) =>
+  standardSchema(
+    Type.Object({
+      code: Type.String({ minLength: 1, error: m.backupMissing }),
+      trustDevice: Type.Boolean(),
+    }),
+  ),
+);
+type Verify = (values: {
+  code: string;
+  trustDevice: boolean;
+}) => Promise<string | undefined>;
 
 interface TwoFactorFormProps {
+  locale?: Locale;
   verifyBackupCode: Verify;
   verifyTotp: Verify;
 }
 
 export function TwoFactorForm({
+  locale = "en",
   verifyBackupCode,
   verifyTotp,
 }: TwoFactorFormProps) {
@@ -41,6 +51,7 @@ export function TwoFactorForm({
     <CodeForm
       backup={backup}
       key={String(backup)}
+      locale={locale}
       onToggle={() => setBackup(!backup)}
       verify={backup ? verifyBackupCode : verifyTotp}
     />
@@ -49,17 +60,22 @@ export function TwoFactorForm({
 
 function CodeForm({
   backup,
+  locale,
   onToggle,
   verify,
 }: {
   backup: boolean;
+  locale: Locale;
   onToggle: () => void;
   verify: Verify;
 }) {
+  const m = authMessages[locale];
   const [{ error }, onSubmit] = useActionResult(verify);
   const form = useAppForm({
     defaultValues: { code: "", trustDevice: false },
-    validators: { onSubmit: standardSchema(backup ? backupBody : totpBody) },
+    validators: {
+      onSubmit: (backup ? backupValidators : totpValidators)[locale],
+    },
     onSubmit,
     onSubmitInvalid: focusFirstError,
   });
@@ -74,7 +90,7 @@ function CodeForm({
                 autoComplete="off"
                 autoFocus
                 className="font-mono"
-                label="Backup Code"
+                label={m.backupCode}
                 spellCheck={false}
               />
             ) : (
@@ -83,7 +99,7 @@ function CodeForm({
                 autoFocus
                 className="text-center font-mono text-lg tracking-[0.5em]"
                 inputMode="numeric"
-                label="Authentication Code"
+                label={m.authCode}
                 maxLength={6}
                 placeholder="000000"
               />
@@ -91,14 +107,12 @@ function CodeForm({
           }
         </form.AppField>
         <form.AppField name="trustDevice">
-          {(field) => (
-            <field.CheckboxField label="Trust this device for 30 days" />
-          )}
+          {(field) => <field.CheckboxField label={m.trustDevice} />}
         </form.AppField>
         {error ? <FieldError>{error}</FieldError> : null}
-        <SubmitButton>Verify</SubmitButton>
+        <SubmitButton>{m.verify}</SubmitButton>
         <Button onClick={onToggle} type="button" variant="ghost">
-          {backup ? "Use Your Authenticator App" : "Use a Backup Code"}
+          {backup ? m.useAuthenticator : m.useBackupCode}
         </Button>
       </FieldGroup>
     </form>

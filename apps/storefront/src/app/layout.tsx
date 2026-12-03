@@ -36,6 +36,9 @@ export const route = defineRootRoute()
               <a href="/collection">Collection</a>
               <a href="/#coffret">Coffrets</a>
               <a href="/#familles">Familles</a>
+              <a className="acct" href="/compte">
+                Compte
+              </a>
             </span>
           </nav>
         </header>

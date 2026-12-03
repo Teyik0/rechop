@@ -23,13 +23,14 @@ export default $config({
     if ($app.stage.startsWith("pr-")) {
       // Stable web URL, known before deploying: the server must trust it as an origin.
       const webDomain = `spice-world-web-${$app.stage}-teyik0-team.vercel.app`;
+      const storefrontDomain = `spice-world-storefront-${$app.stage}-teyik0-team.vercel.app`;
       const server = new vercel.Deployment("spice-world-server-pr", {
         projectId: process.env.VERCEL_SERVER_PROJECT_ID as string,
         ref: process.env.PR_SHA as string, // a new commit replaces the deployment
         production: false,
         environment: {
           DATABASE_URL: process.env.PR_DATABASE_URL as string,
-          WEB_ORIGINS: `https://${webDomain}`,
+          WEB_ORIGINS: `https://${webDomain},https://${storefrontDomain}`,
           // Auth is served through the web /api proxy; Google only knows the production URL.
           BETTER_AUTH_URL: `https://${webDomain}`,
           BETTER_AUTH_PRODUCTION_URL: "https://spice-world-web.vercel.app",
@@ -48,7 +49,6 @@ export default $config({
         alias: webDomain,
         deploymentId: web.id,
       });
-      const storefrontDomain = `spice-world-storefront-${$app.stage}-teyik0-team.vercel.app`;
       const storefrontProject = new vercel.Project(
         "spice-world-storefront-pr",
         {

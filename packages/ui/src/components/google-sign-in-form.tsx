@@ -1,15 +1,22 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
 
+import type { Locale } from "../lib/auth-messages";
+import { authMessages } from "../lib/auth-messages";
 import { FieldError } from "./field";
 import { SubmitButton } from "./form";
 
 interface GoogleSignInFormProps {
   action: () => Promise<string | undefined>;
   badge?: ReactNode;
+  locale?: Locale;
 }
 
-export function GoogleSignInForm({ action, badge }: GoogleSignInFormProps) {
+export function GoogleSignInForm({
+  action,
+  badge,
+  locale = "en",
+}: GoogleSignInFormProps) {
   const [error, setError] = useState<string>();
   return (
     <form
@@ -40,7 +47,7 @@ export function GoogleSignInForm({ action, badge }: GoogleSignInFormProps) {
             fill="#EB4335"
           />
         </svg>
-        Continue with Google
+        {authMessages[locale].google}
         {badge}
       </SubmitButton>
       {error ? <FieldError>{error}</FieldError> : null}

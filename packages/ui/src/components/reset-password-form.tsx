@@ -1,6 +1,8 @@
 import type { Static } from "typebox";
 import { Type } from "typebox";
 
+import type { AuthMessages, Locale } from "../lib/auth-messages";
+import { authMessages, byLocale } from "../lib/auth-messages";
 import { standardSchema } from "../lib/schema";
 import { FieldDescription, FieldError, FieldGroup } from "./field";
 import {
@@ -11,38 +13,35 @@ import {
   useAppForm,
 } from "./form";
 
-// Better Auth's minPasswordLength (8) is the rule; the API enforces it too.
-const resetPasswordBody = Type.Object({
-  newPassword: Type.String({
-    minLength: 8,
-    error: "Use at least 8 characters.",
-  }),
-  confirmPassword: Type.String(),
-});
-const validator = standardSchema(resetPasswordBody);
+const resetPasswordBody = (m: AuthMessages) =>
+  Type.Object({
+    newPassword: Type.String({ minLength: 8, error: m.passwordTooShort }),
+    confirmPassword: Type.String(),
+  });
+const validators = byLocale((m) => standardSchema(resetPasswordBody(m)));
 
 interface ResetPasswordFormProps {
-  /** Sets the new password; resolves with the message to show, or nothing. */
   action: (
-    values: Static<typeof resetPasswordBody>,
+    values: Static<ReturnType<typeof resetPasswordBody>>,
   ) => Promise<string | undefined>;
+  locale?: Locale;
 }
 
-export function ResetPasswordForm({ action }: ResetPasswordFormProps) {
+export function ResetPasswordForm({
+  action,
+  locale = "en",
+}: ResetPasswordFormProps) {
+  const m = authMessages[locale];
   const [{ done, error }, onSubmit] = useActionResult(action);
   const form = useAppForm({
     defaultValues: { newPassword: "", confirmPassword: "" },
-    validators: { onSubmit: validator },
+    validators: { onSubmit: validators[locale] },
     onSubmit,
     onSubmitInvalid: focusFirstError,
   });
 
   if (done) {
-    return (
-      <FieldDescription role="status">
-        Your password has been reset. You can now sign in with it.
-      </FieldDescription>
-    );
+    return <FieldDescription role="status">{m.resetDone}</FieldDescription>;
   }
   return (
     <form action={submitOnce(form)} noValidate>
@@ -51,7 +50,7 @@ export function ResetPasswordForm({ action }: ResetPasswordFormProps) {
           {(field) => (
             <field.TextField
               autoComplete="new-password"
-              label="New Password"
+              label={m.newPassword}
               type="password"
             />
           )}
@@ -62,19 +61,19 @@ export function ResetPasswordForm({ action }: ResetPasswordFormProps) {
             onSubmit: ({ value, fieldApi }) =>
               value === fieldApi.form.getFieldValue("newPassword")
                 ? undefined
-                : { message: "Passwords must match." },
+                : { message: m.passwordsMismatch },
           }}
         >
           {(field) => (
             <field.TextField
               autoComplete="new-password"
-              label="Confirm Password"
+              label={m.confirmPassword}
               type="password"
             />
           )}
         </form.AppField>
         {error ? <FieldError>{error}</FieldError> : null}
-        <SubmitButton>Reset Password</SubmitButton>
+        <SubmitButton>{m.resetPassword}</SubmitButton>
       </FieldGroup>
     </form>
   );

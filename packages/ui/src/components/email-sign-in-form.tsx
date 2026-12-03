@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { Static } from "typebox";
 import { Type } from "typebox";
 
+import type { AuthMessages, Locale } from "../lib/auth-messages";
+import { authMessages, byLocale } from "../lib/auth-messages";
 import { standardSchema } from "../lib/schema";
 import { Button } from "./button";
 import { FieldDescription, FieldError, FieldGroup } from "./field";
@@ -13,23 +15,25 @@ import {
   useAppForm,
 } from "./form";
 
-const emailBody = Type.Object({
-  email: Type.String({
-    format: "email",
-    error: "Enter a valid email address.",
-  }),
-  method: Type.Union([Type.Literal("code"), Type.Literal("link")]),
-});
-const codeBody = Type.Object({
-  code: Type.String({
-    pattern: "^[0-9]{6}$",
-    error: "Enter the 6-digit code from the email.",
-  }),
-});
+const emailBody = (m: AuthMessages) =>
+  Type.Object({
+    email: Type.String({ format: "email", error: m.emailInvalid }),
+    method: Type.Union([Type.Literal("code"), Type.Literal("link")]),
+  });
+const emailValidators = byLocale((m) => standardSchema(emailBody(m)));
+const codeValidators = byLocale((m) =>
+  standardSchema(
+    Type.Object({
+      code: Type.String({ pattern: "^[0-9]{6}$", error: m.codeInvalid }),
+    }),
+  ),
+);
+type EmailValues = Static<ReturnType<typeof emailBody>>;
 
 interface EmailSignInFormProps {
   defaultEmail?: string;
-  send: (values: Static<typeof emailBody>) => Promise<string | undefined>;
+  locale?: Locale;
+  send: (values: EmailValues) => Promise<string | undefined>;
   verify: (values: {
     email: string;
     code: string;
@@ -38,24 +42,22 @@ interface EmailSignInFormProps {
 
 export function EmailSignInForm({
   defaultEmail = "",
+  locale = "en",
   send,
   verify,
 }: EmailSignInFormProps) {
-  const [sent, setSent] = useState<Static<typeof emailBody>>();
-  const [{ error }, onSend] = useActionResult(
-    async (values: Static<typeof emailBody>) => {
-      const failure = await send(values);
-      if (!failure) {
-        setSent(values);
-      }
-      return failure;
-    },
-  );
+  const m = authMessages[locale];
+  const [sent, setSent] = useState<EmailValues>();
+  const [{ error }, onSend] = useActionResult(async (values: EmailValues) => {
+    const failure = await send(values);
+    if (!failure) {
+      setSent(values);
+    }
+    return failure;
+  });
   const form = useAppForm({
-    defaultValues: { email: defaultEmail, method: "code" } as Static<
-      typeof emailBody
-    >,
-    validators: { onSubmit: standardSchema(emailBody) },
+    defaultValues: { email: defaultEmail, method: "code" } as EmailValues,
+    validators: { onSubmit: emailValidators[locale] },
     onSubmit: onSend,
     onSubmitInvalid: focusFirstError,
   });
@@ -64,11 +66,10 @@ export function EmailSignInForm({
     return (
       <FieldGroup>
         <FieldDescription role="status">
-          We sent a sign-in link to <strong>{sent.email}</strong>. It expires in
-          5 minutes.
+          {m.linkSentTo} <strong>{sent.email}</strong>. {m.linkExpires}
         </FieldDescription>
         <Button onClick={() => setSent(undefined)} variant="outline">
-          Use Another Email
+          {m.useAnotherEmail}
         </Button>
       </FieldGroup>
     );
@@ -77,6 +78,7 @@ export function EmailSignInForm({
     return (
       <CodeStep
         email={sent.email}
+        locale={locale}
         onBack={() => setSent(undefined)}
         verify={verify}
       />
@@ -89,8 +91,8 @@ export function EmailSignInForm({
           {(field) => (
             <field.TextField
               autoComplete="email"
-              label="Email"
-              placeholder="you@example.com"
+              label={m.email}
+              placeholder={m.emailPlaceholder}
               spellCheck={false}
               type="email"
             />
@@ -99,13 +101,13 @@ export function EmailSignInForm({
         {error ? <FieldError>{error}</FieldError> : null}
         <div className="grid gap-2">
           <SubmitButton onClick={() => form.setFieldValue("method", "code")}>
-            Email Me a Code
+            {m.emailCode}
           </SubmitButton>
           <SubmitButton
             onClick={() => form.setFieldValue("method", "link")}
             variant="outline"
           >
-            Email Me a Sign-In Link
+            {m.emailLink}
           </SubmitButton>
         </div>
       </FieldGroup>
@@ -115,19 +117,22 @@ export function EmailSignInForm({
 
 function CodeStep({
   email,
+  locale,
   onBack,
   verify,
 }: {
   email: string;
+  locale: Locale;
   onBack: () => void;
   verify: EmailSignInFormProps["verify"];
 }) {
+  const m = authMessages[locale];
   const [{ error }, onSubmit] = useActionResult(
-    async ({ code }: Static<typeof codeBody>) => await verify({ email, code }),
+    async ({ code }: { code: string }) => await verify({ email, code }),
   );
   const form = useAppForm({
     defaultValues: { code: "" },
-    validators: { onSubmit: standardSchema(codeBody) },
+    validators: { onSubmit: codeValidators[locale] },
     onSubmit,
     onSubmitInvalid: focusFirstError,
   });
@@ -140,18 +145,18 @@ function CodeStep({
               autoComplete="one-time-code"
               autoFocus
               className="text-center font-mono text-lg tracking-[0.5em]"
-              description={`Sent to ${email}. It expires in 5 minutes.`}
+              description={`${m.codeSentTo} ${email}. ${m.codeExpires}`}
               inputMode="numeric"
-              label="Code"
+              label={m.code}
               maxLength={6}
               placeholder="000000"
             />
           )}
         </form.AppField>
         {error ? <FieldError>{error}</FieldError> : null}
-        <SubmitButton>Sign In</SubmitButton>
+        <SubmitButton>{m.signIn}</SubmitButton>
         <Button onClick={onBack} type="button" variant="ghost">
-          Use Another Email
+          {m.useAnotherEmail}
         </Button>
       </FieldGroup>
     </form>

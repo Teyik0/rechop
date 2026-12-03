@@ -2,6 +2,7 @@ import { apiKey } from "@better-auth/api-key";
 import { cimd } from "@better-auth/cimd";
 import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
+import { i18n, locales } from "@better-auth/i18n";
 import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { stripe } from "@better-auth/stripe";
@@ -11,6 +12,7 @@ import OneTimeCode from "@spice-world/emails/src/one-time-code";
 import PasswordReset from "@spice-world/emails/src/password-reset";
 import ResetPassword from "@spice-world/emails/src/reset-password";
 import VerifyEmail from "@spice-world/emails/src/spiceworld-welcome";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { db } from "@spice-world/server/lib/db";
 import { env, mcpResourceUrl, origins } from "@spice-world/server/lib/env";
 import { stripeClient } from "@spice-world/server/lib/stripe";
@@ -43,6 +45,21 @@ import { isFullyRefunded } from "../modules/orders/stripe";
 import { loggerPlugin } from "./logger.plugin";
 
 const resend = new Resend(env.RESEND_API_KEY);
+
+const publicOrigin = (request?: Request) => {
+  const origin = request?.headers.get(PUBLIC_ORIGIN_HEADER);
+  return origin && origins.includes(origin) ? origin : undefined;
+};
+
+const onOrigin = (url: string, origin: string) => {
+  const { pathname, search } = new URL(url);
+  return `${origin}${pathname}${search}`;
+};
+
+const publicLink = (url: string, request?: Request) => {
+  const origin = publicOrigin(request);
+  return origin ? onOrigin(url, origin) : url;
+};
 const from = "Spice World <noreply@teyik0.dev>";
 
 export const API_KEY_PREFIX = "sw_";
@@ -110,12 +127,12 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: true,
-    sendResetPassword: async ({ user, url }) => {
+    sendResetPassword: async ({ user, url }, request?) => {
       await resend.emails.send({
         from,
         to: [user.email],
         subject: "Spice World - Réinitialisez votre mot de passe",
-        react: <ResetPassword resetLink={url} />,
+        react: <ResetPassword resetLink={publicLink(url, request)} />,
       });
     },
     onPasswordReset: async ({ user }) => {
@@ -129,13 +146,14 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
+    sendOnSignIn: true,
     autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({ user, url }) => {
+    sendVerificationEmail: async ({ user, url }, request?) => {
       await resend.emails.send({
         from,
         to: [user.email],
-        subject: "Spice World - Verify your email",
-        react: <VerifyEmail verifyLink={url} />,
+        subject: "Spice World - Confirmez votre adresse e-mail",
+        react: <VerifyEmail verifyLink={publicLink(url, request)} />,
       });
     },
   },
@@ -233,12 +251,12 @@ export const auth = betterAuth({
     }),
     magicLink({
       disableSignUp: true,
-      sendMagicLink: async ({ email, url }) => {
+      sendMagicLink: async ({ email, url }, ctx) => {
         const { error } = await resend.emails.send({
           from,
           to: [email],
           subject: "Spice World - Votre lien de connexion",
-          react: <MagicLink signInLink={url} />,
+          react: <MagicLink signInLink={publicLink(url, ctx?.request)} />,
         });
         if (error) {
           throw new Error(error.message);
@@ -246,8 +264,7 @@ export const auth = betterAuth({
       },
     }),
     oAuthProxy({
-      currentURL: env.BETTER_AUTH_URL,
-      productionURL: env.BETTER_AUTH_PRODUCTION_URL,
+      productionURL: env.BETTER_AUTH_PRODUCTION_URL ?? env.BETTER_AUTH_URL,
     }),
     stripe({
       stripeClient,
@@ -299,8 +316,35 @@ export const auth = betterAuth({
         }
       },
     }),
+    i18n({
+      translations: {
+        en: locales.en,
+        fr: {
+          ...locales.fr,
+          INVALID_BACKUP_CODE: "Code de secours invalide.",
+          INVALID_CODE: "Code invalide.",
+          INVALID_OTP: "Code invalide.",
+          INVALID_TWO_FACTOR_COOKIE:
+            "Session de vérification expirée. Reconnectez-vous.",
+          OTP_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
+          OTP_HAS_EXPIRED: "Ce code a expiré. Demandez-en un nouveau.",
+          PASSWORD_COMPROMISED:
+            "Ce mot de passe figure dans une fuite de données. Choisissez-en un autre.",
+          TOO_MANY_ATTEMPTS: "Trop de tentatives. Demandez un nouveau code.",
+          TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE:
+            "Trop de tentatives. Demandez un nouveau code.",
+        },
+      },
+    }),
   ],
 });
+
+export const authHandler = (request: Request) => {
+  const origin = publicOrigin(request);
+  return auth.handler(
+    origin ? new Request(onOrigin(request.url, origin), request) : request,
+  );
+};
 
 export type User = typeof auth.$Infer.Session.user;
 
