@@ -11,7 +11,9 @@ import { chip, ghost } from "../../lib/styles";
 
 export const route = defineRoute("/collection/")
   .config({
-    mode: "ssr",
+    mode: "isr",
+    revalidate: 600,
+    tags: ["products", "categories"],
     query: t.Object(
       {
         ...t.Pick(getQuery, ["name", "categories", "sortBy", "sortDir"])
