@@ -1,0 +1,48 @@
+apps/server/src/plugins/auth.plugin.tsx
+  s_83f0e6d2d77b3c::t_b2e6cf8b4a73ab 131,137-139,155,161-163
+apps/server/tests/client.test.ts
+  s_83f0e6d2d77b3c::t_fb90fdd4f1c611 14
+  s_83f0e6d2d77b3c::t_b2e6cf8b4a73ab 1-13,15-39
+apps/storefront/src/app/(auth)/compte/page.tsx
+  s_83f0e6d2d77b3c::t_47b224b2e1ed7e 9,60
+  s_83f0e6d2d77b3c::t_5bd3175f9f1ef5 14,18-20
+apps/storefront/src/app/(auth)/inscription/verification/page.tsx
+  s_83f0e6d2d77b3c::t_e90972c2351655 72
+  s_83f0e6d2d77b3c::t_47b224b2e1ed7e 11
+  s_83f0e6d2d77b3c::t_5bd3175f9f1ef5 81-85,95-98
+apps/storefront/src/app/(auth)/mot-de-passe-oublie/page.tsx
+  s_83f0e6d2d77b3c::t_47b224b2e1ed7e 7,27
+apps/storefront/src/app/(auth)/connexion/email/page.tsx
+  s_83f0e6d2d77b3c::t_47b224b2e1ed7e 7,36,44
+apps/storefront/src/app/(auth)/connexion/2fa/page.tsx
+  s_83f0e6d2d77b3c::t_47b224b2e1ed7e 7,35,45
+apps/storefront/src/lib/sign-in.ts
+  s_83f0e6d2d77b3c::t_47b224b2e1ed7e 3-12,20
+apps/storefront/src/app/(auth)/inscription/page.tsx
+  s_83f0e6d2d77b3c::t_47b224b2e1ed7e 9,31
+apps/storefront/src/app/(auth)/connexion/page.tsx
+  s_83f0e6d2d77b3c::t_47b224b2e1ed7e 10,42
+  s_83f0e6d2d77b3c::t_5bd3175f9f1ef5 1,6,23-24,32
+  s_83f0e6d2d77b3c::t_64d8064a68a435 13,15,17,22
+apps/storefront/src/app/(auth)/reinitialiser-mot-de-passe/page.tsx
+  s_83f0e6d2d77b3c::t_5bd3175f9f1ef5 8,32-35,37
+apps/storefront/src/app/(auth)/auth.css
+  s_83f0e6d2d77b3c::t_535f75d757624d 3,117,132-135,144-145,149,153,157-159
+  s_83f0e6d2d77b3c::t_e90972c2351655 128-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2bf7e520ba5444f7a50caacfdb34fc662f69df63",
+  "prompts": {},
+  "sessions": {
+    "s_83f0e6d2d77b3c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96c8adba-237a-4e90-b3e7-253e39ddec66",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
