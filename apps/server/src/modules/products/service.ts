@@ -49,6 +49,7 @@ import {
   variantInventoryTable,
 } from "../../../drizzle/schema";
 import { categoryService } from "../categories/service";
+import { CollectionFull } from "../collections/errors";
 import type * as InventoryModel from "../inventories/model";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { uploadFileErrStatus } from "../shared";
@@ -1315,6 +1316,7 @@ export const productService = {
         VariantSkuTaken,
         ProductCategoryNotFound,
         ProductCollectionNotFound,
+        CollectionFull,
         VariantAttributeValueNotFound,
         StockNameTaken,
       ],
@@ -1458,6 +1460,7 @@ export const productService = {
         VariantSkuTaken,
         ProductCategoryNotFound,
         ProductCollectionNotFound,
+        CollectionFull,
         VariantAttributeValueNotFound,
         InsufficientStock,
         StockLimitExceeded,

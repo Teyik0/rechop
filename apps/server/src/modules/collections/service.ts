@@ -10,6 +10,7 @@ import {
 } from "../../../drizzle/schema";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import {
+  CollectionFull,
   CollectionHandleTaken,
   CollectionNotFound,
   CollectionProductNotFound,
@@ -76,7 +77,7 @@ export const collectionService = {
   async post({ productIds = [], ...data }: CollectionModel.postBody) {
     const id = Bun.randomUUIDv7();
     const collection = await catchConstraints(
-      [CollectionHandleTaken, CollectionProductNotFound],
+      [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
       db.transaction(async (tx) => {
         await tx.insert(collectionTable).values({ id, ...data });
         await setProducts(tx, id, productIds);
@@ -100,7 +101,7 @@ export const collectionService = {
     ...data
   }: uuidGuard & CollectionModel.patchBody & ExpectedVersion) {
     const result = await catchConstraints(
-      [CollectionHandleTaken, CollectionProductNotFound],
+      [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
       db.transaction(async (tx) => {
         const [row] = await tx
           .update(collectionTable)

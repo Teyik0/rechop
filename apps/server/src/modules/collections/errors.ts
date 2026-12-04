@@ -31,3 +31,11 @@ export class CollectionProductNotFound extends HTTPError.id(
   ];
   override readonly detail = "One or more products do not exist";
 }
+
+export class CollectionFull extends HTTPError.id(
+  "COLLECTION_FULL",
+  "Conflict",
+) {
+  static readonly constraints = ["23514:CollectionProduct_limit_check"];
+  override readonly detail = "A collection holds at most 100 products";
+}

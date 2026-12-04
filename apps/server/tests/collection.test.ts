@@ -523,6 +523,46 @@ describe.concurrent("Collection routes test", () => {
       );
       expect(data?.version).toBe(created.data.version + products.length);
     });
+
+    test("refuses to join a collection that already holds 100 products", async () => {
+      const [joining, ...members] = await createTestProducts(testDb, 101);
+      expectDefined(joining);
+      const created = await api.collections.post({
+        handle: handle(),
+        name: "Full",
+        productIds: members.map(({ id }) => id),
+      });
+      expectDefined(created.data);
+      const { error, status } = await patchCollections(joining, [
+        created.data.id,
+      ]);
+      expect(status).toBe(409);
+      expect(error).toMatchObject({ value: { code: "COLLECTION_FULL" } });
+      expect(
+        (await api.collections({ id: created.data.id }).get()).data,
+      ).toEqual(created.data);
+    });
+
+    test("lets one of concurrent products take the last place of a collection", async () => {
+      const products = await createTestProducts(testDb, 103);
+      const members = products.slice(0, 99);
+      const joining = products.slice(99);
+      const created = await api.collections.post({
+        handle: handle(),
+        name: "Last place",
+        productIds: members.map(({ id }) => id),
+      });
+      expectDefined(created.data);
+      const collectionId = created.data.id;
+      const results = await Promise.all(
+        joining.map((product) => patchCollections(product, [collectionId])),
+      );
+      expect(results.map(({ status }) => status).toSorted()).toEqual([
+        200, 409, 409, 409,
+      ]);
+      const { data } = await api.collections({ id: collectionId }).get();
+      expect(data?.productIds).toHaveLength(100);
+    });
   });
 
   describe("products GET ?collection", () => {
