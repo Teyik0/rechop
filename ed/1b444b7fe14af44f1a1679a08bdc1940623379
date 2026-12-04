@@ -1,0 +1,36 @@
+apps/storefront/src/app/(auth)/connexion/2fa/page.tsx
+  s_83f0e6d2d77b3c::t_d5c5f35d777567 10
+apps/storefront/src/app/(auth)/inscription/verification/page.tsx
+  s_83f0e6d2d77b3c::t_320e252559dad4 16-20
+apps/storefront/src/app/(auth)/layout.tsx
+  s_83f0e6d2d77b3c::t_0a96f11b09835c 6
+apps/storefront/src/app/(auth)/reinitialiser-mot-de-passe/page.tsx
+  s_83f0e6d2d77b3c::t_320e252559dad4 11-15
+apps/storefront/src/app/(auth)/connexion/page.tsx
+  s_83f0e6d2d77b3c::t_320e252559dad4 13-17
+apps/storefront/src/app/(auth)/inscription/page.tsx
+  s_83f0e6d2d77b3c::t_d5c5f35d777567 12
+apps/storefront/src/app/(auth)/mot-de-passe-oublie/page.tsx
+  s_83f0e6d2d77b3c::t_d5c5f35d777567 10
+apps/storefront/src/app/(auth)/connexion/email/page.tsx
+  s_83f0e6d2d77b3c::t_d5c5f35d777567 10
+apps/storefront/src/app/(auth)/compte/page.tsx
+  s_83f0e6d2d77b3c::t_caec21f88009ea 3,5,12-13,16,21,29-54,57-63
+  s_83f0e6d2d77b3c::t_ab30a54cad5386 64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ed1b444b7fe14af44f1a1679a08bdc1940623379",
+  "prompts": {},
+  "sessions": {
+    "s_83f0e6d2d77b3c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96c8adba-237a-4e90-b3e7-253e39ddec66",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
