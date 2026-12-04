@@ -15,7 +15,7 @@ import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
-import { auth } from "./plugins/auth.plugin.tsx";
+import { authHandler } from "./plugins/auth.plugin.tsx";
 import { loggerPlugin } from "./plugins/logger.plugin";
 import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
 
@@ -49,7 +49,7 @@ const app = new Elysia()
   )
   .use(loggerPlugin)
   .use(corsPlugin)
-  .mount(auth.handler)
+  .mount(authHandler)
   .use(openApiConfig)
   .use(openApiLogin)
   .use(aiRouter(api))

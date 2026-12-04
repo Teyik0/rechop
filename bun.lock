@@ -58,6 +58,7 @@
         "@better-auth/api-key": "catalog:",
         "@better-auth/cimd": "catalog:",
         "@better-auth/drizzle-adapter": "catalog:",
+        "@better-auth/i18n": "catalog:",
         "@better-auth/mcp": "catalog:",
         "@better-auth/passkey": "catalog:",
         "@better-auth/stripe": "catalog:",
@@ -91,10 +92,13 @@
     "apps/storefront": {
       "name": "@spice-world/storefront",
       "dependencies": {
+        "@spice-world/ui": "workspace:*",
         "@teyik0/furin": "0.9.0-alpha.6",
+        "better-auth": "catalog:",
         "elysia": "catalog:",
         "evlog": "catalog:",
         "exact-mirror": "1.2.8",
+        "lucide-react": "^1.85.0",
         "react": "catalog:",
         "react-dom": "catalog:",
         "three": "0.187.0",
@@ -155,6 +159,7 @@
     "@better-auth/api-key": "1.7.29",
     "@better-auth/cimd": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
+    "@better-auth/i18n": "1.7.29",
     "@better-auth/mcp": "1.7.29",
     "@better-auth/oauth-provider": "1.7.29",
     "@better-auth/passkey": "1.7.29",
@@ -275,6 +280,8 @@
     "@better-auth/core": ["@better-auth/core@1.7.29", "", { "dependencies": { "@standard-schema/spec": "^1.1.0", "zod": "^4.5.4" }, "peerDependencies": { "@better-auth/utils": "^0.4.2 || ^0.5.0", "@better-fetch/fetch": "1.3.3", "@opentelemetry/api": "^1.9.0", "better-call": "~1.4.5", "jose": "^6.1.0", "kysely": "^0.28.5 || ^0.29.0", "nanostores": "^1.0.1" }, "optionalPeers": ["@opentelemetry/api"] }, "sha512-zLDC4nUtBz7t3uPM+TG6OukkALYQYi+IxWjBNX59ynSiyHomXLj0q2dDe6k61y3mFzhSAdDYhjZ/0D0W/LGcyw=="],
 
     "@better-auth/drizzle-adapter": ["@better-auth/drizzle-adapter@1.7.29", "", { "peerDependencies": { "@better-auth/core": "^1.7.29", "@better-auth/utils": "^0.4.2 || ^0.5.0", "drizzle-orm": "^0.45.2 || >=1.0.0-rc.1 <2.0.0" }, "optionalPeers": ["drizzle-orm"] }, "sha512-CiIWG+ahxEhVAKgOVHoclzPFrDEGJhTOPk/CvHRCnFS/06bVdk/bTXFd4U5NUfjeXnaA5W2A4A2+zOMCR9walg=="],
+
+    "@better-auth/i18n": ["@better-auth/i18n@1.7.29", "", { "peerDependencies": { "@better-auth/core": "^1.7.29", "better-auth": "^1.7.29" } }, "sha512-bmoDou8GSSJGVmiYgaDjLbYJjELq+g5ngUaNOpoz0q5FFp/UlKlJN3bWm8uEA11xUGYIk4DOs86BfcvFKIMLMg=="],
 
     "@better-auth/kysely-adapter": ["@better-auth/kysely-adapter@1.7.29", "", { "peerDependencies": { "@better-auth/core": "^1.7.29", "@better-auth/utils": "^0.4.2 || ^0.5.0", "kysely": "^0.28.17 || ^0.29.0" }, "optionalPeers": ["kysely"] }, "sha512-jPYkt84dAvsVTyBSEQ8o7hyYnpXxhvsa53AP8sRzvxC1M9BrBWFr+2YQposy+4SgfcPVJCbwlLhTl8YN8pAGqg=="],
 

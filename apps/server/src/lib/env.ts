@@ -26,7 +26,7 @@ const envSchema = t.Object({
   WEB_ORIGINS: t.String({
     pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
     default:
-      "http://localhost:3000,http://localhost:3001,http://localhost:5174",
+      "http://localhost:3000,http://localhost:3001,http://localhost:4172,http://localhost:5174",
   }),
   STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
   STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),

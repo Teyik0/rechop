@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
+import { env } from "@spice-world/server/lib/env";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { userRouter } from "@spice-world/server/modules/users";
-import { auth } from "@spice-world/server/plugins/auth.plugin";
+import { auth, authHandler } from "@spice-world/server/plugins/auth.plugin";
 import { symmetricDecrypt } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 
@@ -21,6 +23,8 @@ import {
 const password = "a-long-unique-test-passphrase";
 const OTP = /\b\d{6}\b/u;
 const MAGIC_LINK = /href="(?<link>[^"]*magic-link\/verify[^"]*)"/u;
+const VERIFY_LINK = /href="(?<link>[^"]*verify-email[^"]*)"/u;
+const STATE_COOKIE = /better-auth\.state=(?<id>[^.;]+)/u;
 
 const signedInUser = async () => {
   const email = `${randomLowerString()}@example.com`;
@@ -154,6 +158,107 @@ describe.concurrent("auth methods", () => {
         },
       }),
     ).rejects.toMatchObject({ body: { code: "PASSWORD_COMPROMISED" } });
+  });
+
+  test("resends the verification link when an unverified customer signs in", async () => {
+    const email = `${randomLowerString()}@example.com`;
+    await auth.api.createUser({
+      body: { email, password, name: "Unverified" },
+    });
+
+    await expect(
+      auth.api.signInEmail({ body: { email, password } }),
+    ).rejects.toMatchObject({ body: { code: "EMAIL_NOT_VERIFIED" } });
+    expect(lastEmailTo(email)).toMatchObject({
+      subject: "Spice World - Confirmez votre adresse e-mail",
+    });
+  });
+
+  test("sends no verification link on a wrong password", async () => {
+    const email = `${randomLowerString()}@example.com`;
+    await auth.api.createUser({
+      body: { email, password, name: "Unverified" },
+    });
+
+    await expect(
+      auth.api.signInEmail({ body: { email, password: "a-wrong-passphrase" } }),
+    ).rejects.toMatchObject({ body: { code: "INVALID_EMAIL_OR_PASSWORD" } });
+    expect(lastEmailTo(email)).toBeUndefined();
+  });
+
+  test("links emails to the site the customer signed up on", async () => {
+    const signUp = async (origin: string) => {
+      const email = `${randomLowerString()}@example.com`;
+      await authHandler(
+        new Request("http://api.internal/api/auth/sign-up/email", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "http://localhost:4172",
+            [PUBLIC_ORIGIN_HEADER]: origin,
+          },
+          body: JSON.stringify({ email, password, name: "Customer" }),
+        }),
+      );
+      return lastEmailTo(email)?.html.match(VERIFY_LINK)?.groups?.link;
+    };
+
+    expect(await signUp("http://localhost:4172")).toStartWith(
+      "http://localhost:4172/api/auth/verify-email?",
+    );
+    expect(await signUp("https://evil.example")).toStartWith(
+      `${env.BETTER_AUTH_URL}/api/auth/verify-email?`,
+    );
+  });
+
+  test("brings a Google sign-in back to the site it started on", async () => {
+    const response = await authHandler(
+      new Request("http://api.internal/api/auth/sign-in/social", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:4172",
+          [PUBLIC_ORIGIN_HEADER]: "http://localhost:4172",
+        },
+        body: JSON.stringify({
+          provider: "google",
+          callbackURL: "http://localhost:4172/compte",
+        }),
+      }),
+    );
+    const state = response.headers.getSetCookie().join(";").match(STATE_COOKIE)
+      ?.groups?.id;
+    expectDefined(state);
+    const row = await testDb.db.query.verification.findFirst({
+      where: { identifier: `auth-state:${state}` },
+    });
+    expectDefined(row);
+
+    expect(JSON.parse(row.value)).toMatchObject({
+      callbackURL: `http://localhost:4172/api/auth/callback/google/oauth-proxy?callbackURL=${encodeURIComponent("http://localhost:4172/compte")}`,
+    });
+  });
+
+  test("answers auth errors in the language the client asks for", async () => {
+    const { email } = await signedInUser();
+    const signIn = (language: string) =>
+      auth.api.signInEmail({
+        body: { email, password: "a-wrong-passphrase" },
+        headers: new Headers({ "accept-language": language }),
+      });
+
+    await expect(signIn("fr-FR,fr;q=0.9")).rejects.toMatchObject({
+      body: {
+        code: "INVALID_EMAIL_OR_PASSWORD",
+        message: "Email ou mot de passe invalide",
+      },
+    });
+    await expect(signIn("de")).rejects.toMatchObject({
+      body: {
+        code: "INVALID_EMAIL_OR_PASSWORD",
+        message: "Invalid email or password",
+      },
+    });
   });
 
   test("starts a passkey registration for a signed-in user", async () => {
