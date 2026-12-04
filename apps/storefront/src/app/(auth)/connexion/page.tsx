@@ -5,7 +5,7 @@ import { defineRoute } from "@teyik0/furin";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
 
-import { AuthPanel } from "../../../components/auth-panel";
+import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
 import { authError, signInWithGoogle } from "../../../lib/sign-in";
 
@@ -49,13 +49,16 @@ function SignIn({ googleFailed }: { googleFailed: boolean }) {
           });
         }}
         forgotPassword={
-          <Link className="auth-link" to="/mot-de-passe-oublie">
+          <Link
+            className={`${authLink} ml-auto text-xs`}
+            to="/mot-de-passe-oublie"
+          >
             Oublié&nbsp;?
           </Link>
         }
         locale="fr"
       />
-      <Link className="auth-link" to="/connexion/email">
+      <Link className={authLink} to="/connexion/email">
         Recevoir un code par e-mail
       </Link>
     </AuthPanel>

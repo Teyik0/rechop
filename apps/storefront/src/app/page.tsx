@@ -4,32 +4,8 @@ import { Link } from "@teyik0/furin/link";
 import { ProductCard } from "../components/product-card";
 import { Tins } from "../components/tins";
 import { api } from "../lib/api";
+import { btn } from "../lib/styles";
 import type { Label } from "../three/tin";
-
-const KAMPOT: Label = {
-  accent: "#8E1D16",
-  meta: "CAMBODGE · 40 G",
-  name: "Poivre rouge de Kampot",
-  no: "N°01",
-};
-const HERO = [KAMPOT];
-const TRIO: Label[] = [
-  {
-    accent: "#56622F",
-    meta: "NÉPAL · 30 G",
-    name: "Baie de Timut",
-    no: "N°02",
-  },
-  KAMPOT,
-  { accent: "#2F4A59", meta: "JAPON · 20 G", name: "Sansho vert", no: "N°03" },
-];
-
-const REASSURANCE = [
-  ["Livraison offerte", "Dès 40 € d’achat"],
-  ["Expédié sous 48 h", "Depuis Paris"],
-  ["Paiement sécurisé", "Carte, Apple Pay"],
-  ["Retours 30 jours", "Sans justification"],
-] as const;
 
 export const route = defineRoute("/")
   .config({ mode: "isr", revalidate: 600, tags: ["products", "categories"] })
@@ -60,18 +36,26 @@ export const route = defineRoute("/")
   }))
   .page(({ categories, products }) => (
     <>
-      <section className="hero fog">
-        <p className="mono dim">Nouvelle collection</p>
-        <h1>
-          Épices <em>d’exception.</em>
+      <section className="fog px-gutter text-soft bg-(image:--spot-hero) pt-[130px] pb-10 text-center sm:pt-[150px]">
+        <p className="text-label uppercase opacity-80">Nouvelle collection</p>
+        <h1 className="mt-3.5 text-[clamp(52px,9vw,120px)] leading-[0.95] font-light tracking-[-0.035em]">
+          Épices <em className="not-italic opacity-70">d’exception.</em>
         </h1>
-        <p className="sub">Choisies à la source, conditionnées à Paris.</p>
+        <p className="mt-4 text-base/[1.6]">
+          Choisies à la source, conditionnées à Paris.
+        </p>
         <Tins labels={HERO} layout="hero" />
-        <div className="ctas mono">
-          <a className="btn" href="/collection">
+        <div className="flex flex-wrap justify-center gap-3">
+          <a
+            className={`${btn} bg-ink text-soft basis-full hover:bg-black sm:basis-auto`}
+            href="/collection"
+          >
             Découvrir la collection
           </a>
-          <a className="btn light" href="#coffret">
+          <a
+            className={`${btn} bg-soft/92 text-ink hover:bg-soft basis-full sm:basis-auto`}
+            href="#coffret"
+          >
             Coffrets cadeaux
           </a>
         </div>
@@ -80,11 +64,13 @@ export const route = defineRoute("/")
       {products.length ? (
         <section
           aria-labelledby="collection-title"
-          className="sec"
+          className="px-gutter scroll-mt-6 pt-24"
           id="collection"
         >
-          <h2 id="collection-title">Les incontournables</h2>
-          <ul className="cards">
+          <h2 className="text-title mb-6" id="collection-title">
+            Les incontournables
+          </h2>
+          <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
             {products.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -94,37 +80,50 @@ export const route = defineRoute("/")
 
       <section
         aria-labelledby="coffret-title"
-        className="gift fog"
+        className="fog mx-gutter text-soft mt-24 grid min-h-[420px] scroll-mt-6 items-center bg-(image:--spot-gift) md:grid-cols-[1.2fr_1fr]"
         id="coffret"
       >
         <Tins labels={TRIO} layout="trio" />
-        <div className="gift-t">
-          <p className="mono dim">Coffret</p>
-          <h2 id="coffret-title">Le coffret Découverte</h2>
-          <p>Trois épices essentielles dans un écrin, prêt à offrir.</p>
-          <p className="mono">Bientôt disponible</p>
+        <div className="px-gutter grid gap-3.5 pb-10 md:py-10 md:pl-0">
+          <p className="text-label uppercase opacity-80">Coffret</p>
+          <h2 className="text-title" id="coffret-title">
+            Le coffret Découverte
+          </h2>
+          <p className="max-w-[30ch]">
+            Trois épices essentielles dans un écrin, prêt à offrir.
+          </p>
+          <p className="text-label uppercase">Bientôt disponible</p>
         </div>
       </section>
 
       {categories.length ? (
-        <section aria-labelledby="familles-title" className="sec" id="familles">
-          <h2 id="familles-title">Par famille</h2>
-          <ul className="cats">
+        <section
+          aria-labelledby="familles-title"
+          className="px-gutter scroll-mt-6 pt-24"
+          id="familles"
+        >
+          <h2 className="text-title mb-6" id="familles-title">
+            Par famille
+          </h2>
+          <ul className="grid gap-3.5 sm:grid-cols-3">
             {categories.map((category) => (
               <li key={category.id}>
                 <Link
-                  className="cat fog"
+                  className="fog flex aspect-video items-end bg-(image:--spot-cat) p-5 sm:aspect-square"
                   search={{ categories: [category.name] }}
                   to="/collection"
                 >
                   <img
                     alt=""
+                    className="absolute inset-0 -z-2 size-full object-cover opacity-85 mix-blend-multiply"
                     height={500}
                     loading="lazy"
                     src={category.image.urlMedium}
                     width={500}
                   />
-                  <h3>{category.name}</h3>
+                  <h3 className="text-[28px] leading-[1.2] font-light capitalize">
+                    {category.name}
+                  </h3>
                 </Link>
               </li>
             ))}
@@ -132,13 +131,44 @@ export const route = defineRoute("/")
         </section>
       ) : null}
 
-      <ul aria-label="Nos engagements" className="reas">
+      <ul
+        aria-label="Nos engagements"
+        className="mx-gutter border-line mt-24 grid grid-cols-2 border-y md:grid-cols-4"
+      >
         {REASSURANCE.map(([title, detail]) => (
-          <li key={title}>
-            <span className="mono">{title}</span>
+          <li
+            className="text-mute grid gap-1 py-[22px] pr-4 text-sm/[1.6]"
+            key={title}
+          >
+            <span className="text-ink text-label uppercase">{title}</span>
             <span>{detail}</span>
           </li>
         ))}
       </ul>
     </>
   ));
+
+const KAMPOT: Label = {
+  accent: "#8E1D16",
+  meta: "CAMBODGE · 40 G",
+  name: "Poivre rouge de Kampot",
+  no: "N°01",
+};
+const HERO = [KAMPOT];
+const TRIO: Label[] = [
+  {
+    accent: "#56622F",
+    meta: "NÉPAL · 30 G",
+    name: "Baie de Timut",
+    no: "N°02",
+  },
+  KAMPOT,
+  { accent: "#2F4A59", meta: "JAPON · 20 G", name: "Sansho vert", no: "N°03" },
+];
+
+const REASSURANCE = [
+  ["Livraison offerte", "Dès 40 € d’achat"],
+  ["Expédié sous 48 h", "Depuis Paris"],
+  ["Paiement sécurisé", "Carte, Apple Pay"],
+  ["Retours 30 jours", "Sans justification"],
+] as const;

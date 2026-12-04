@@ -6,7 +6,7 @@ import { t } from "elysia";
 import { MailIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 
-import { AuthPanel } from "../../../../components/auth-panel";
+import { authLink, AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
 import { authError } from "../../../../lib/sign-in";
 
@@ -28,7 +28,10 @@ export const route = defineRoute("/(auth)/inscription/verification/")
         </>
       }
     >
-      <span aria-hidden="true" className="sent-icon">
+      <span
+        aria-hidden="true"
+        className="border-ink grid size-12 place-items-center border"
+      >
         <MailIcon />
       </span>
       <header>
@@ -46,10 +49,10 @@ export const route = defineRoute("/(auth)/inscription/verification/")
         </p>
       </header>
       {email ? <Resend email={email} /> : null}
-      <p className="legal">
+      <p className="text-mute text-center text-xs">
         Rien reçu&nbsp;? Regardez dans vos courriers indésirables.
       </p>
-      <Link className="auth-link" to="/inscription">
+      <Link className={authLink} to="/inscription">
         Utiliser une autre adresse
       </Link>
     </AuthPanel>
@@ -69,7 +72,7 @@ function Resend({ email }: { email: string }) {
   }, [wait]);
 
   return (
-    <div className="resend">
+    <div className="grid">
       <Button
         disabled={wait > 0 || pending}
         onClick={() =>
@@ -92,7 +95,7 @@ function Resend({ email }: { email: string }) {
           ? `Renvoyer l’e-mail · ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, "0")}`
           : "Renvoyer l’e-mail"}
       </Button>
-      <FieldDescription className="resend-status" role="status">
+      <FieldDescription className="not-empty:mt-3" role="status">
         {status}
       </FieldDescription>
     </div>

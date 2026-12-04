@@ -1,6 +1,7 @@
 import type { publicListItem } from "@spice-world/server/modules/products/model";
 
 import { formatPrice } from "../lib/format";
+import { shot } from "../lib/styles";
 
 export function ProductCard({
   family,
@@ -14,12 +15,15 @@ export function ProductCard({
   const out = product.stockState === "out";
   const badge = (out && "Épuisé") || (fresh && "Nouveau");
   return (
-    <li className={out ? "card out" : "card"}>
-      <a className="hit" href={`/produits/${product.slug}`}>
-        <div className="shot fog">
+    <li>
+      <a className="group block" href={`/produits/${product.slug}`}>
+        <div
+          className={`${shot} group-hover:outline-ink group-focus-visible:outline-ink aspect-3/4 group-hover:outline group-hover:-outline-offset-1 group-focus-visible:outline group-focus-visible:-outline-offset-1`}
+        >
           {product.img && product.imgMedium ? (
             <img
               alt=""
+              className={`size-full object-cover mix-blend-multiply ${out ? "opacity-55 grayscale-60" : ""}`}
               height={400}
               loading="lazy"
               sizes="(max-width: 900px) 50vw, 25vw"
@@ -28,21 +32,32 @@ export function ProductCard({
               width={300}
             />
           ) : null}
-          {badge ? <span className="badge mono">{badge}</span> : null}
-          <span aria-hidden="true" className="quick mono">
+          {badge ? (
+            <span className="bg-soft/92 text-label absolute top-2.5 left-2.5 px-2 py-[3px] uppercase">
+              {badge}
+            </span>
+          ) : null}
+          <span
+            aria-hidden="true"
+            className="bg-ink text-label text-soft absolute inset-x-2.5 bottom-2.5 p-2.5 text-center uppercase opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+          >
             Voir le produit
           </span>
         </div>
-        <div className="card-t">
-          <h3>{product.name}</h3>
+        <div className="mt-3 flex items-baseline justify-between gap-3">
+          <h3 className="min-w-0 text-[17px]/[1.2] tracking-[-0.01em]">
+            {product.name}
+          </h3>
           {product.priceMin === null ? null : (
-            <span className="mono">
+            <span className="text-label whitespace-nowrap uppercase">
               {product.priceMin === product.priceMax ? "" : "dès "}
               {formatPrice(product.priceMin)}
             </span>
           )}
         </div>
-        {family ? <p className="mono dim fam">{family}</p> : null}
+        {family ? (
+          <p className="text-label mt-1 uppercase opacity-80">{family}</p>
+        ) : null}
       </a>
     </li>
   );

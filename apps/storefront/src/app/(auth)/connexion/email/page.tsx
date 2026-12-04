@@ -2,7 +2,7 @@ import { EmailSignInForm } from "@spice-world/ui/components/email-sign-in-form";
 import { defineRoute } from "@teyik0/furin";
 import { Link, useNavigate } from "@teyik0/furin/link";
 
-import { AuthPanel } from "../../../../components/auth-panel";
+import { authLink, AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
 import { authError } from "../../../../lib/sign-in";
 
@@ -46,7 +46,7 @@ function EmailSignIn() {
           await navigate({ to: "/compte" });
         }}
       />
-      <Link className="auth-link" to="/connexion">
+      <Link className={authLink} to="/connexion">
         Retour à la connexion
       </Link>
     </AuthPanel>

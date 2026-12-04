@@ -15,6 +15,7 @@ import { t } from "elysia";
 import { ChevronDownIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useState } from "react";
+import { Value } from "typebox/value";
 
 import { unitsOf } from "../../../../lib/format";
 import { compact } from "./operations";
@@ -77,20 +78,17 @@ type Row = StockDraft["variants"][number];
 const pickedValue = (attribute: Attribute, valueIds: string[]) =>
   attribute.values.find(({ id }) => valueIds.includes(id));
 
-const stockPerValue = (product: Product, attribute: Attribute) => {
+const stockPerValue = (draft: StockDraft, attribute: Attribute) => {
   const stocks = new Map<string, string>();
-  const consistent = product.variants.every(({ attributeValues, stock }) => {
-    const value = pickedValue(
-      attribute,
-      attributeValues.map(({ id }) => id),
-    );
-    const inventoryId = stock?.[0]?.inventoryId;
-    if (!(value && inventoryId)) {
+  const consistent = draft.variants.every(({ attributeValueIds, links }) => {
+    const value = pickedValue(attribute, attributeValueIds);
+    const key = links[0]?.stock;
+    if (!(value && key)) {
       return false;
     }
-    const known = stocks.get(value.id) ?? inventoryId;
+    const known = stocks.get(value.id) ?? key;
     stocks.set(value.id, known);
-    return known === inventoryId;
+    return known === key;
   });
   return consistent && new Set(stocks.values()).size === stocks.size
     ? stocks
@@ -98,21 +96,20 @@ const stockPerValue = (product: Product, attribute: Attribute) => {
 };
 
 const layoutOf = (
-  product: Product,
+  draft: StockDraft,
+  attributes: Attribute[],
 ): Pick<StockDraft, "attributeId" | "layout"> & {
   values?: Map<string, string>;
 } => {
-  const owned = product.inventories.filter(
-    ({ productId }) => productId === product.id,
-  );
-  const links = product.variants.map(({ stock }) => stock ?? []);
+  const owned = draft.stocks.filter((stock) => stock.owned);
+  const links = draft.variants.map((row) => row.links);
   const simple =
-    owned.length === product.inventories.length &&
+    owned.length === draft.stocks.length &&
     links.every((stock) => stock.length === 1);
   if (!simple) {
     return { layout: "CUSTOM" };
   }
-  const used = new Set(links.flat().map(({ inventoryId }) => inventoryId));
+  const used = new Set(links.flat().map(({ stock }) => stock));
   if (
     used.size === links.length &&
     links.flat().every(({ quantityPerUnit }) => quantityPerUnit === 1) &&
@@ -126,8 +123,8 @@ const layoutOf = (
   if (new Set(owned.map(({ dimension }) => dimension)).size > 1) {
     return { layout: "CUSTOM" };
   }
-  for (const attribute of product.category.attributes) {
-    const values = stockPerValue(product, attribute);
+  for (const attribute of attributes) {
+    const values = stockPerValue(draft, attribute);
     if (values) {
       return { layout: "ATTRIBUTE", attributeId: attribute.id, values };
     }
@@ -135,14 +132,32 @@ const layoutOf = (
   return { layout: "CUSTOM" };
 };
 
+export const shaped = (
+  draft: Omit<StockDraft, "layout" | "dimension">,
+  attributes: Attribute[],
+): StockDraft => {
+  const { values, ...shape } = layoutOf(
+    { ...draft, layout: "CUSTOM", dimension: "COUNT" },
+    attributes,
+  );
+  const valueIds = new Map(
+    [...(values ?? [])].map(([valueId, key]) => [key, valueId]),
+  );
+  return {
+    ...shape,
+    dimension: draft.stocks.find(({ owned }) => owned)?.dimension ?? "COUNT",
+    stocks: draft.stocks.map((stock) => ({
+      ...stock,
+      valueId: valueIds.get(stock.key),
+    })),
+    variants: draft.variants,
+  };
+};
+
 export const stockDraftOf = (product?: Product): StockDraft => {
   if (!product) {
     return { layout: "VARIANT", dimension: "COUNT", stocks: [], variants: [] };
   }
-  const { values, ...shape } = layoutOf(product);
-  const valueIds = new Map(
-    [...(values ?? [])].map(([valueId, inventoryId]) => [inventoryId, valueId]),
-  );
   const variants = product.variants.map(
     ({ id, price, stock, attributeValues }) => ({
       id,
@@ -163,22 +178,23 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     ),
     ...variants.map((row) => titled(product.name, rowLabel(row, attributes))),
   ]);
-  return {
-    ...shape,
-    dimension:
-      product.inventories.find(({ productId }) => productId === product.id)
-        ?.dimension ?? "COUNT",
-    stocks: product.inventories.map(({ id, productId, ...stock }) => ({
-      ...stock,
-      id,
-      key: id,
-      owned: productId === product.id,
-      named: !(productId === product.id && generated.has(stock.name)),
-      valueId: valueIds.get(id),
-    })),
-    variants,
-  };
+  return shaped(
+    {
+      stocks: product.inventories.map(({ id, productId, ...stock }) => ({
+        ...stock,
+        id,
+        key: id,
+        owned: productId === product.id,
+        named: !(productId === product.id && generated.has(stock.name)),
+      })),
+      variants,
+    },
+    attributes,
+  );
 };
+
+export const linkedStock = (picked: InventoryModel.stockResult) =>
+  Value.Clean(stockRow, { ...picked, key: picked.id, owned: false }) as Stock;
 
 export const newRow = (): Row => ({
   key: crypto.randomUUID(),

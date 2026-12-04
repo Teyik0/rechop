@@ -3,7 +3,7 @@ import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 
-import { AuthPanel } from "../../../components/auth-panel";
+import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
 import { authError } from "../../../lib/sign-in";
 
@@ -44,14 +44,14 @@ export const route = defineRoute("/(auth)/reinitialiser-mot-de-passe/")
           <h2>Lien invalide</h2>
           <p>
             Ce lien est incomplet ou a expiré.{" "}
-            <Link className="auth-link" to="/mot-de-passe-oublie">
+            <Link className={authLink} to="/mot-de-passe-oublie">
               Demandez-en un nouveau
             </Link>
             .
           </p>
         </header>
       )}
-      <Link className="auth-link" to="/connexion">
+      <Link className={authLink} to="/connexion">
         Retour à la connexion
       </Link>
     </AuthPanel>

@@ -110,6 +110,7 @@
         "@types/react-dom": "catalog:",
         "@types/three": "0.187.0",
         "bun-plugin-tailwind": "^0.1.2",
+        "tailwindcss": "^4.3.5",
       },
     },
     "packages/emails": {

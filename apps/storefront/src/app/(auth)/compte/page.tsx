@@ -38,7 +38,7 @@ export const route = defineRoute("/(auth)/compte/")
       }
     >
       <header>
-        <p className="mono dim">Connecté en tant que</p>
+        <p className="text-label uppercase opacity-80">Connecté en tant que</p>
         <h2 translate="no">{user.email}</h2>
       </header>
       <SignOut />

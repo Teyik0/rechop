@@ -4,3 +4,10 @@ const eur = new Intl.NumberFormat("fr-FR", {
 });
 
 export const formatPrice = (cents: number) => eur.format(cents / 100);
+
+const day = new Intl.DateTimeFormat("fr-FR", {
+  dateStyle: "long",
+  timeZone: "Europe/Paris",
+});
+
+export const formatDate = (date: Date) => day.format(new Date(date));

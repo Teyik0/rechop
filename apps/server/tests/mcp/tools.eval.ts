@@ -1,49 +1,24 @@
 import { describe, expect, test } from "bun:test";
 
-import { env } from "@spice-world/server/lib/env";
-import { chatAgent } from "@spice-world/server/modules/mcp";
 import type { Scope } from "@spice-world/server/modules/mcp/tools";
 import { routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
-import { chat } from "@tanstack/ai";
-import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 
-import { userTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import { asker, createAdmin, expectCalls, trials } from "../utils/chat";
 import {
   createTestOrder,
   createTestUser,
   createTestVariant,
-  enableTwoFactor,
   expectDefined,
 } from "../utils/helper";
 
-const apiKey = env.AI_API_KEY;
-if (!apiKey) {
-  throw new Error("AI_API_KEY is required to run the MCP evals");
-}
-
-const trials = Number(Bun.env.EVAL_TRIALS ?? 3);
-if (!Number.isInteger(trials) || trials < 1) {
-  throw new Error("EVAL_TRIALS must be a positive integer");
-}
 const api = new Elysia().use(productsRouter).use(ordersRouter);
-const agents = {
-  "mcp:read": chatAgent(api),
-  "mcp:write": chatAgent(api, "mcp:write"),
-};
 const tools = new Map(routeTools(api).map((tool) => [tool.name, tool]));
-
-const adminId = await createTestUser(testDb);
-await enableTwoFactor(testDb, adminId);
-const [admin] = await testDb.db
-  .update(userTable)
-  .set({ role: "admin" })
-  .where(eq(userTable.id, adminId))
-  .returning();
-expectDefined(admin);
+const admin = await createAdmin(testDb);
+const ask = asker(api, admin);
 
 const customerId = await createTestUser(testDb);
 await Promise.all([
@@ -212,37 +187,6 @@ const cases: Case[] = [
   },
 ];
 
-const ask = async (question: string, scope: Scope) => {
-  const calls: {
-    args: Record<string, unknown>;
-    name: string;
-    result: unknown;
-  }[] = [];
-  const { text } = await chat({
-    ...agents[scope]({ apiKey, threadId: crypto.randomUUID(), user: admin }),
-    stream: false,
-    messages: [{ role: "user", content: question }],
-    middleware: [
-      {
-        onAfterToolCall: (_, { toolCall, toolName, result }) => {
-          calls.push({
-            args: JSON.parse(toolCall.function.arguments),
-            name: toolName,
-            result,
-          });
-        },
-      },
-    ],
-  });
-  return { calls, text };
-};
-
-const isProblem = (result: unknown) =>
-  typeof result === "object" &&
-  result !== null &&
-  "status" in result &&
-  typeof result.status === "number";
-
 describe.concurrent(
   `MCP chat: ${cases.length} cases × ${trials} trials`,
   () => {
@@ -262,11 +206,7 @@ describe.concurrent(
         );
 
         for (const { calls, text } of runs) {
-          const names = calls.map(({ name }) => name);
-          expect(names).toEqual(expect.arrayContaining(expected));
-          expect(names.filter((name) => forbid.includes(name))).toEqual([]);
-          expect(names.slice(maxCalls)).toEqual([]);
-          expect(calls.filter(({ result }) => isProblem(result))).toEqual([]);
+          expectCalls(calls, { expected, forbid, maxCalls });
           for (const [name, partial] of Object.entries(args)) {
             expect(
               calls.find((call) => call.name === name)?.args,

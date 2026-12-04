@@ -2,7 +2,7 @@ import { ForgotPasswordForm } from "@spice-world/ui/components/forgot-password-f
 import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
-import { AuthPanel } from "../../../components/auth-panel";
+import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
 import { authError } from "../../../lib/sign-in";
 
@@ -28,7 +28,7 @@ export const route = defineRoute("/(auth)/mot-de-passe-oublie/")
         }}
         locale="fr"
       />
-      <Link className="auth-link" to="/connexion">
+      <Link className={authLink} to="/connexion">
         Retour à la connexion
       </Link>
     </AuthPanel>
