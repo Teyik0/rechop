@@ -1,12 +1,11 @@
 {
   "hooks": {
-    "PostToolUse": [
+    "Stop": [
       {
-        "matcher": "Edit|MultiEdit|Write",
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.ts|*.tsx) cd \"$CLAUDE_PROJECT_DIR\" || exit 0; bun lint/check-rules.ts 1>&2; rules=$?; bunx biome lint --diagnostic-level=error \"$f\" 1>&2 || exit 2; [ $rules -eq 0 ] || exit 2;; esac"
+            "command": "jq -e .stop_hook_active > /dev/null && exit 0; cd \"$CLAUDE_PROJECT_DIR\" || exit 0; files=$( { git diff --name-only --diff-filter=d HEAD; git ls-files -o --exclude-standard; } | grep -E '\\.tsx?$'); [ -z \"$files\" ] && exit 0; { bun lint/check-rules.ts && bunx biome check --diagnostic-level=error $files; } 1>&2 || exit 2"
           }
         ]
       }
