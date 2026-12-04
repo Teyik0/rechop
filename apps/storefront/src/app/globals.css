@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@source "../";
+
+@theme {
+  --font-sans: "Hanken Grotesk", system-ui, sans-serif;
+  --breakpoint-sm: 37.5rem;
+  --breakpoint-md: 56.25rem;
+  --color-fog: #c9cac7;
+  --color-ink: #151515;
+  --color-mute: #4e4f52;
+  --color-soft: #f1f0ec;
+  --color-line: rgb(21 21 21 / 0.16);
+  --color-night: #1b1b1a;
+  --color-pebble: #d9d8d3;
+  --color-ash: #a3a29d;
+  --color-bone: #e8e7e2;
+  --color-leaf: #3f6b3a;
+  --color-ochre: #a5651c;
+  --color-ember: #8e1d16;
+  --spacing-gutter: clamp(16px, 4vw, 48px);
+  --text-label: 11px;
+  --text-label--line-height: 1.5;
+  --text-label--letter-spacing: 0.16em;
+  --text-label--font-weight: 500;
+  --text-title: clamp(32px, 4vw, 48px);
+  --text-title--line-height: 1;
+  --text-title--letter-spacing: -0.035em;
+  --text-title--font-weight: 300;
+  --spot-hero: radial-gradient(
+    ellipse 60% 55% at 50% 72%,
+    #e2e2de 0%,
+    #b7b8b5 40%,
+    #737574 72%,
+    #3f4041 100%
+  );
+  --spot-lead: radial-gradient(
+    ellipse 70% 120% at 50% 110%,
+    #c9cac7 0%,
+    #9a9b99 45%,
+    #5d5f5f 80%,
+    #3f4041 100%
+  );
+  --spot-shot: radial-gradient(
+    ellipse 70% 60% at 50% 62%,
+    #dcdcd8,
+    #a9aaa7 70%,
+    #8c8e8d
+  );
+  --spot-gift: radial-gradient(
+    ellipse 70% 80% at 28% 60%,
+    #c8c9c6,
+    #8d8f8e 55%,
+    #4f5151
+  );
+  --spot-cat: radial-gradient(
+    ellipse 80% 70% at 60% 70%,
+    #d5d5d2,
+    #9fa09e 70%,
+    #7e807f
+  );
+}
+
+@utility fog {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+
+  &::before,
+  &::after {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    content: "";
+  }
+
+  &::before {
+    background: var(--clouds) center / cover;
+    mix-blend-mode: soft-light;
+  }
+
+  &::after {
+    background: var(--grain);
+    mix-blend-mode: overlay;
+    opacity: 0.35;
+  }
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+}

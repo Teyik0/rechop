@@ -13,7 +13,7 @@
     },
     "apps/storefront": {
       "entry": ["furin.config.ts", "src/app/**/{page,layout}.tsx"],
-      "project": ["src/**/*.{ts,tsx}"]
+      "project": ["src/**/*.{ts,tsx,css}"]
     },
     "packages/emails": {
       "ignoreDependencies": ["css-tree"]
