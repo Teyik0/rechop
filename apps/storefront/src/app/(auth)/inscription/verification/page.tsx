@@ -12,11 +12,7 @@ import { authClient } from "../../../../lib/api";
 const COOLDOWN = 60;
 
 export const route = defineRoute("/(auth)/inscription/verification/")
-  .config({
-    mode: "isr",
-    revalidate: 3600,
-    query: t.Object({ email: t.Optional(t.String()) }),
-  })
+  .config({ mode: "ssr", query: t.Object({ email: t.Optional(t.String()) }) })
   .head(() => ({
     meta: [
       { title: "Vérifiez votre e-mail — Spice World" },

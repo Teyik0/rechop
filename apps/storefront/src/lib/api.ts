@@ -29,7 +29,8 @@ const authOptions = {
       try {
         const response = await fetch(input, init);
         return response.ok ||
-          typeof (await response.clone().json()).message === "string"
+          (response.status < 500 &&
+            typeof (await response.clone().json()).message === "string")
           ? response
           : unavailable();
       } catch {

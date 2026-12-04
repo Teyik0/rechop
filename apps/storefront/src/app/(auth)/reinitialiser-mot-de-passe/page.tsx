@@ -7,11 +7,7 @@ import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
 
 export const route = defineRoute("/(auth)/reinitialiser-mot-de-passe/")
-  .config({
-    mode: "isr",
-    revalidate: 3600,
-    query: t.Object({ token: t.Optional(t.String()) }),
-  })
+  .config({ mode: "ssr", query: t.Object({ token: t.Optional(t.String()) }) })
   .head(() => ({
     meta: [
       { title: "Nouveau mot de passe — Spice World" },
