@@ -4,7 +4,6 @@ import { Link, useNavigate } from "@teyik0/furin/link";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
-import { authError } from "../../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/2fa/")
   .config({ mode: "isr", revalidate: 3600 })
@@ -32,7 +31,7 @@ function TwoFactor() {
             trustDevice,
           });
           if (error) {
-            return authError(error);
+            return error.message;
           }
           await navigate({ to: "/compte" });
         }}
@@ -42,7 +41,7 @@ function TwoFactor() {
             trustDevice,
           });
           if (error) {
-            return authError(error);
+            return error.message;
           }
           await navigate({ to: "/compte" });
         }}

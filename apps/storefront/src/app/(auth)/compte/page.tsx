@@ -6,7 +6,6 @@ import { Suspense, useEffect, useState, useTransition } from "react";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { authError } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/compte/")
   .config({ mode: "isr", revalidate: 3600 })
@@ -16,7 +15,7 @@ export const route = defineRoute("/(auth)/compte/")
       fetchOptions: { headers: { cookie: headers.get("cookie") ?? "" } },
     });
     if (error) {
-      throw new Error(authError(error));
+      throw new Error(error.message);
     }
     return { account: session?.user ?? null };
   })
@@ -74,7 +73,7 @@ function SignOut() {
           startTransition(async () => {
             const { error: failure } = await authClient.signOut();
             if (failure) {
-              setError(authError(failure));
+              setError(failure.message);
               return;
             }
             await navigate({ to: "/", replace: true });

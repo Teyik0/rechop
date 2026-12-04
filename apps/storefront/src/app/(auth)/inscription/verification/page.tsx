@@ -8,7 +8,6 @@ import { useEffect, useState, useTransition } from "react";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
-import { authError } from "../../../../lib/sign-in";
 
 const COOLDOWN = 60;
 
@@ -64,7 +63,7 @@ export const route = defineRoute("/(auth)/inscription/verification/")
 
 function Resend({ email }: { email: string }) {
   const [wait, setWait] = useState(COOLDOWN);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<string>();
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -86,7 +85,7 @@ function Resend({ email }: { email: string }) {
               callbackURL: `${window.location.origin}/compte`,
             });
             if (error) {
-              setStatus(authError(error));
+              setStatus(error.message);
               return;
             }
             setStatus("E-mail renvoyé.");

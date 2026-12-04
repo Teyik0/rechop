@@ -4,7 +4,6 @@ import { Link, useNavigate } from "@teyik0/furin/link";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
-import { authError } from "../../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/email/")
   .config({ mode: "isr", revalidate: 3600 })
@@ -33,7 +32,9 @@ function EmailSignIn() {
                   callbackURL: `${window.location.origin}/compte`,
                   errorCallbackURL: `${window.location.origin}/connexion`,
                 });
-          return error ? authError(error) : undefined;
+          return error?.code === "TWO_FACTOR_REQUIRED"
+            ? TWO_FACTOR_REQUIRED
+            : error?.message;
         }}
         verify={async ({ email, code }) => {
           const { error } = await authClient.signIn.emailOtp({
@@ -41,7 +42,9 @@ function EmailSignIn() {
             otp: code,
           });
           if (error) {
-            return authError(error);
+            return error.code === "TWO_FACTOR_REQUIRED"
+              ? TWO_FACTOR_REQUIRED
+              : error.message;
           }
           await navigate({ to: "/compte" });
         }}
@@ -52,3 +55,6 @@ function EmailSignIn() {
     </AuthPanel>
   );
 }
+
+const TWO_FACTOR_REQUIRED =
+  "Ce compte est protégé par la double authentification. Connectez-vous avec votre mot de passe.";

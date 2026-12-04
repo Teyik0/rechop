@@ -13,8 +13,30 @@ export const api = createIsomorphicFn()
   .server(() => createApiClient(env.API_URL))
   .client(() => createApiClient(`${window.location.origin}/api`))();
 
+const unavailable = () =>
+  Response.json(
+    { message: "Service indisponible. Réessayez dans un instant." },
+    { status: 503 },
+  );
+
 const authOptions = {
-  fetchOptions: { headers: { "accept-language": "fr" } },
+  fetchOptions: {
+    headers: { "accept-language": "fr" },
+    customFetchImpl: async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ) => {
+      try {
+        const response = await fetch(input, init);
+        return response.ok ||
+          typeof (await response.clone().json()).message === "string"
+          ? response
+          : unavailable();
+      } catch {
+        return unavailable();
+      }
+    },
+  },
   plugins: [emailOTPClient(), magicLinkClient(), twoFactorClient()],
 };
 

@@ -7,7 +7,7 @@ import { t } from "elysia";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { authError, signInWithGoogle } from "../../../lib/sign-in";
+import { signInWithGoogle } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/")
   .config({
@@ -16,16 +16,20 @@ export const route = defineRoute("/(auth)/connexion/")
     query: t.Object({ error: t.Optional(t.String()) }),
   })
   .head(() => ({ meta: [{ title: "Connexion — Spice World" }] }))
-  .page(({ query: { error } }) => <SignIn googleFailed={Boolean(error)} />);
+  .page(({ query: { error } }) => <SignIn failure={error} />);
 
-function SignIn({ googleFailed }: { googleFailed: boolean }) {
+function SignIn({ failure }: { failure?: string }) {
   const navigate = useNavigate();
   return (
     <AuthPanel tab="/connexion">
-      <GoogleSignInForm action={signInWithGoogle} locale="fr" />
-      {googleFailed ? (
-        <FieldError>La connexion avec Google a échoué. Réessayez.</FieldError>
+      {failure ? (
+        <FieldError>
+          {failure === "INVALID_TOKEN"
+            ? "Ce lien de connexion est invalide ou a expiré. Demandez-en un nouveau."
+            : "La connexion a échoué. Réessayez."}
+        </FieldError>
       ) : null}
+      <GoogleSignInForm action={signInWithGoogle} locale="fr" />
       <FieldSeparator>ou</FieldSeparator>
       <SignInForm
         action={async ({ email, password, rememberMe }) => {
@@ -43,7 +47,7 @@ function SignIn({ googleFailed }: { googleFailed: boolean }) {
             return;
           }
           if (error) {
-            return authError(error);
+            return error.message;
           }
           await navigate({
             to:

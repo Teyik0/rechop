@@ -4,7 +4,6 @@ import { Link } from "@teyik0/furin/link";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { authError } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/mot-de-passe-oublie/")
   .config({ mode: "isr", revalidate: 3600 })
@@ -24,7 +23,7 @@ export const route = defineRoute("/(auth)/mot-de-passe-oublie/")
             email,
             redirectTo: `${window.location.origin}/reinitialiser-mot-de-passe`,
           });
-          return error ? authError(error) : undefined;
+          return error?.message;
         }}
         locale="fr"
       />

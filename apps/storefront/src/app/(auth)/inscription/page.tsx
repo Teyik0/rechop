@@ -6,7 +6,7 @@ import { useNavigate } from "@teyik0/furin/link";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { authError, signInWithGoogle } from "../../../lib/sign-in";
+import { signInWithGoogle } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/inscription/")
   .config({ mode: "isr", revalidate: 3600 })
@@ -28,7 +28,7 @@ function SignUp() {
             callbackURL: `${window.location.origin}/compte`,
           });
           if (error) {
-            return authError(error);
+            return error.message;
           }
           await navigate({
             to: "/inscription/verification",
