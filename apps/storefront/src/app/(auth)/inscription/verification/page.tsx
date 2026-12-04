@@ -13,7 +13,11 @@ import { authError } from "../../../../lib/sign-in";
 const COOLDOWN = 60;
 
 export const route = defineRoute("/(auth)/inscription/verification/")
-  .config({ mode: "ssr", query: t.Object({ email: t.Optional(t.String()) }) })
+  .config({
+    mode: "isr",
+    revalidate: 3600,
+    query: t.Object({ email: t.Optional(t.String()) }),
+  })
   .head(() => ({
     meta: [
       { title: "Vérifiez votre e-mail — Spice World" },

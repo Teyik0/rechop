@@ -10,7 +10,11 @@ import { authClient } from "../../../lib/api";
 import { authError, signInWithGoogle } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/")
-  .config({ mode: "ssr", query: t.Object({ error: t.Optional(t.String()) }) })
+  .config({
+    mode: "isr",
+    revalidate: 3600,
+    query: t.Object({ error: t.Optional(t.String()) }),
+  })
   .head(() => ({ meta: [{ title: "Connexion — Spice World" }] }))
   .page(({ query: { error } }) => <SignIn googleFailed={Boolean(error)} />);
 

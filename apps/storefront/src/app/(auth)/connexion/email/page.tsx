@@ -7,7 +7,7 @@ import { authClient } from "../../../../lib/api";
 import { authError } from "../../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/email/")
-  .config({ mode: "ssg" })
+  .config({ mode: "isr", revalidate: 3600 })
   .head(() => ({ meta: [{ title: "Connexion par e-mail — Spice World" }] }))
   .page(() => <EmailSignIn />);
 

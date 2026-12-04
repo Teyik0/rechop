@@ -9,7 +9,7 @@ import { authClient } from "../../../lib/api";
 import { authError, signInWithGoogle } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/inscription/")
-  .config({ mode: "ssg" })
+  .config({ mode: "isr", revalidate: 3600 })
   .head(() => ({ meta: [{ title: "Créer un compte — Spice World" }] }))
   .page(() => <SignUp />);
 

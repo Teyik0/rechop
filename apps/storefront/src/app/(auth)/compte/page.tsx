@@ -1,27 +1,24 @@
 import { Button } from "@spice-world/ui/components/button";
 import { FieldError } from "@spice-world/ui/components/field";
-import { defineRoute } from "@teyik0/furin";
+import { Await, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
-import { useState, useTransition } from "react";
+import { Suspense, useEffect, useState, useTransition } from "react";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
 import { authError } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/compte/")
-  .config({ mode: "ssr" })
-  .loader(async ({ headers, redirect }) => {
+  .config({ mode: "isr", revalidate: 3600 })
+  .requestLoader(async ({ headers }) => {
     const { data: session, error } = await authClient.getSession({
       query: { disableCookieCache: true },
-      fetchOptions: { headers: { cookie: headers.cookie ?? "" } },
+      fetchOptions: { headers: { cookie: headers.get("cookie") ?? "" } },
     });
     if (error) {
       throw new Error(authError(error));
     }
-    if (!session) {
-      throw redirect("/connexion");
-    }
-    return { user: session.user };
+    return { account: session?.user ?? null };
   })
   .head(() => ({
     meta: [
@@ -29,21 +26,41 @@ export const route = defineRoute("/(auth)/compte/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ user }) => (
-    <AuthPanel
-      title={
-        <>
-          Bonjour, <em>{user.name}.</em>
-        </>
-      }
-    >
-      <header>
-        <p className="text-label uppercase opacity-80">Connecté en tant que</p>
-        <h2 translate="no">{user.email}</h2>
-      </header>
-      <SignOut />
-    </AuthPanel>
+  .page(({ account }) => (
+    <Suspense fallback={<AuthPanel>{null}</AuthPanel>}>
+      <Await resolve={account}>
+        {(user) =>
+          user ? (
+            <AuthPanel
+              title={
+                <>
+                  Bonjour, <em>{user.name}.</em>
+                </>
+              }
+            >
+              <header>
+                <p className="text-label uppercase opacity-80">
+                  Connecté en tant que
+                </p>
+                <h2 translate="no">{user.email}</h2>
+              </header>
+              <SignOut />
+            </AuthPanel>
+          ) : (
+            <ToSignIn />
+          )
+        }
+      </Await>
+    </Suspense>
   ));
+
+function ToSignIn() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    navigate({ to: "/connexion", replace: true });
+  }, [navigate]);
+  return <AuthPanel>{null}</AuthPanel>;
+}
 
 function SignOut() {
   const navigate = useNavigate();

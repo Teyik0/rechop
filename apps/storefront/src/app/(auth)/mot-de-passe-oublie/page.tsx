@@ -7,7 +7,7 @@ import { authClient } from "../../../lib/api";
 import { authError } from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/mot-de-passe-oublie/")
-  .config({ mode: "ssg" })
+  .config({ mode: "isr", revalidate: 3600 })
   .head(() => ({ meta: [{ title: "Mot de passe oublié — Spice World" }] }))
   .page(() => (
     <AuthPanel>
