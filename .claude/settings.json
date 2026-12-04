@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.ts|*.tsx) cd \"$CLAUDE_PROJECT_DIR\" || exit 0; bun lint/check-rules.ts 1>&2; rules=$?; bunx biome lint --diagnostic-level=error \"$f\" 1>&2 || exit 2; [ $rules -eq 0 ] || exit 2;; esac"
+          }
+        ]
+      }
+    ]
+  }
+}

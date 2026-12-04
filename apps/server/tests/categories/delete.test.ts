@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { db } from "@spice-world/server/lib/db";
+import { refreshListing } from "@spice-world/server/modules/products/service";
 
 import { productTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
@@ -29,13 +30,16 @@ describe.concurrent("category DELETE", () => {
     expectDefined(image);
 
     const id = Bun.randomUUIDv7();
-    await db.insert(productTable).values({
-      id,
-      name: id,
-      slug: id,
-      description: "test",
-      categoryId: category.id,
-      updatedAt: new Date(),
+    await db.transaction(async (tx) => {
+      await tx.insert(productTable).values({
+        id,
+        name: id,
+        slug: id,
+        description: "test",
+        categoryId: category.id,
+        updatedAt: new Date(),
+      });
+      await refreshListing(tx, [id]);
     });
     const result = await api.categories({ id: category.id }).delete();
     expect(result.error).toMatchObject({

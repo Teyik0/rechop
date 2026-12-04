@@ -1,6 +1,7 @@
 {
   "root": false,
   "extends": ["../../biome.jsonc"],
+  "plugins": ["../../lint/no-promise-chains.grit"],
   "linter": {
     "rules": {
       "performance": {

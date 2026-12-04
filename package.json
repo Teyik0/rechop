@@ -11,7 +11,8 @@
     "start": "bun run --parallel --filter './apps/*' start stripe",
     "cache:clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules && bun pm cache rm",
     "iup": "bun update --interactive --recursive",
-    "knip": "knip"
+    "knip": "knip",
+    "rules": "bun lint/check-rules.ts"
   },
   "workspaces": [
     "apps/*",

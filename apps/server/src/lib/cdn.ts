@@ -50,27 +50,42 @@ type Action = "invalidate-by-tags" | "dangerously-delete-by-tags";
  * The REST API, since the `@vercel/functions` purge is a no-op in the container runtime
  * (tested in production: the cache stayed HIT after a write).
  */
+async function failure(response: unknown) {
+  if (!(response instanceof Response)) {
+    return String(response);
+  }
+  try {
+    return `${response.status} ${await response.text()}`;
+  } catch {
+    return String(response.status);
+  }
+}
+
 async function send(
   action: Action,
   tags: string[],
   attempt = 1,
 ): Promise<void> {
-  const response = await fetch(
-    `https://api.vercel.com/v1/edge-cache/${action}?projectIdOrName=${VERCEL_PROJECT_ID}&teamId=${VERCEL_TEAM_ID}`,
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${VERCEL_PURGE_TOKEN}`,
-        "content-type": "application/json",
+  let response: unknown;
+  try {
+    response = await fetch(
+      `https://api.vercel.com/v1/edge-cache/${action}?projectIdOrName=${VERCEL_PROJECT_ID}&teamId=${VERCEL_TEAM_ID}`,
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${VERCEL_PURGE_TOKEN}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          tags,
+          target: env.NODE_ENV === "preview" ? "preview" : "production",
+        }),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       },
-      // A preview write must not purge production copies, and the other way round.
-      body: JSON.stringify({
-        tags,
-        target: env.NODE_ENV === "preview" ? "preview" : "production",
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    },
-  ).catch((error: unknown) => error);
+    );
+  } catch (error) {
+    response = error;
+  }
   if (response instanceof Response && response.ok) {
     return;
   }
@@ -82,10 +97,7 @@ async function send(
     action: "cdn_purge",
     purge: action,
     tags,
-    error:
-      response instanceof Response
-        ? `${response.status} ${await response.text().catch(() => "")}`
-        : String(response),
+    error: await failure(response),
   });
 }
 

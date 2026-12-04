@@ -223,9 +223,12 @@ describe("Load Testing", () => {
     if (!Bun.env.DATABASE_URL) {
       throw new Error("DATABASE_URL should be set");
     }
-    const res = await fetch("http://localhost:3001/categories").catch(
-      () => null,
-    );
+    let res: Response | undefined;
+    try {
+      res = await fetch("http://localhost:3001/categories");
+    } catch {
+      res = undefined;
+    }
     if (!res?.ok) {
       throw new Error("Server not reachable on :3001");
     }

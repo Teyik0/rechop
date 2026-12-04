@@ -1,12 +1,13 @@
 import "./utils/vercel"; // first: sets the Vercel env before any import of lib/env
 import "./utils/auth-services";
-import { afterAll } from "bun:test";
+import { afterAll, expect } from "bun:test";
 import { relative } from "node:path";
 
 import { setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
 import { createTestDatabase } from "./utils/db-manager";
+import { listingDrift, reservedDrift, usageDrift } from "./utils/drift";
 
 setFileTypeDetector(fileTypeFromBlob);
 
@@ -19,7 +20,13 @@ export const testDb = await createTestDatabase(
 );
 
 afterAll(async () => {
+  const drift = {
+    listing: await listingDrift(testDb),
+    usage: await usageDrift(testDb),
+    reserved: await reservedDrift(testDb),
+  };
   const { db } = await import("@spice-world/server/lib/db"); // Must stay dynamic: lib/db reads DATABASE_URL when it is loaded.
   await db.$client.close();
   await testDb.destroy();
+  expect(drift).toEqual({ listing: [], usage: [], reserved: [] });
 });
