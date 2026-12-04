@@ -1,0 +1,30 @@
+apps/server/src/modules/mcp/instructions.ts
+  s_75db2ac5e50f2d::t_f9e8024150c002 6
+apps/server/src/modules/discounts/model.ts
+  s_75db2ac5e50f2d::t_b97866a6408c9b 110
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_75db2ac5e50f2d::t_e68c5510a4e872 60
+  s_75db2ac5e50f2d::t_b97866a6408c9b 1,71,132-148,205,961-963,965-973,1007,1016,1046-1048,1091,1115-1120,1129-1131,1199-1201,1240-1242,1257
+  s_75db2ac5e50f2d::t_090cdb3d105525 825
+  s_75db2ac5e50f2d::t_63d3d40a485722 372,403,431
+  s_75db2ac5e50f2d::t_3817907dc12552 964
+  s_75db2ac5e50f2d::t_31b115a35717aa 340
+apps/server/tests/mcp/routes.test.ts
+  s_75db2ac5e50f2d::t_f9e8024150c002 6,49,175,178,180-181,183,186,191,198,200,209-219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2ba0b65bf2219422dc1bcba0420f71ca838e5aea",
+  "prompts": {},
+  "sessions": {
+    "s_75db2ac5e50f2d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b62da198-2a23-411a-b780-42ec9f0ae556",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
