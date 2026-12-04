@@ -18,6 +18,12 @@ apps/server/tests/mcp/chat.test.ts
   s_53372476e5f31b::t_95406086e1746e 63,82-83
   s_53372476e5f31b::t_198b0a86d5d4e7 4-6,9,11-17,62,64-80
   s_0b5c24e39084e6::t_330aa92015c2b6 84
+apps/server/src/client.ts
+  s_0b5c24e39084e6::t_6dc29e1e628bd4 12-19
+apps/server/tests/utils/chat.ts
+  s_0b5c24e39084e6::t_77f8b9074beff4 5,51,53,63,75-80
+apps/dashboard/src/components/chat.tsx
+  s_0b5c24e39084e6::t_ce4ede028ad75f 153-154,160,164
 ---
 {
   "schema_version": "authorship/3.0.0",
