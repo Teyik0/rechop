@@ -12,6 +12,7 @@ apps/dashboard/src/components/chat.tsx
   s_0b5c24e39084e6::t_541bb2ded576f8 60,122
   s_0b5c24e39084e6::t_deabe5a1b5d98e 123-125,131-132,153-157
   s_0b5c24e39084e6::t_f52cee1d2c9563 224-225,236-246,368-369,404-418,506-510,513-514,516,523,567-568,582-583,586,588,600,657-658
+  s_ed3a285c471eb5::t_7ddda1d07fe490 159
 apps/server/src/modules/orders/service.ts
   s_0b5c24e39084e6::t_845d289da2532c 77,843-846
   s_0b5c24e39084e6::t_a5aaa74a445807 847
@@ -28,6 +29,14 @@ apps/server/tests/mcp/tools.eval.ts
       "agent_id": {
         "tool": "claude",
         "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_ed3a285c471eb5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8738a848-2c97-4cef-879a-e6f09c20a6c8",
         "model": "claude-opus-5-5"
       },
       "human_author": "teyik0 <teyik0.fr@icloud.com>"
