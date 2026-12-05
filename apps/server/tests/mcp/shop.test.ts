@@ -198,11 +198,24 @@ describe.concurrent("shop MCP", () => {
     )?.groups?.url;
     expectDefined(metadataUrl);
     const metadata = await app.handle(new Request(metadataUrl));
-    expect(await metadata.json()).toEqual({
+    expect(await metadata.json()).toMatchObject({
       resource: shopMcpResourceUrl,
       authorization_servers: [baseURL],
       bearer_methods_supported: ["header"],
       scopes_supported: ["shop:read", "shop:write"],
+    });
+  });
+
+  test("advertises only the admin scopes on the admin resource", async () => {
+    const url = new URL(
+      "/.well-known/oauth-protected-resource/mcp",
+      mcpResourceUrl,
+    ).href;
+    const generated = await auth.handler(new Request(url));
+    const served = await app.handle(new Request(url));
+    expect(await served.json()).toEqual({
+      ...((await generated.json()) as Record<string, unknown>),
+      scopes_supported: ["mcp:read", "mcp:write"],
     });
   });
 

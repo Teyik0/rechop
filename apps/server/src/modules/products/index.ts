@@ -69,7 +69,7 @@ export const productsRouter = new Elysia({
         name: "list_products",
         audience: ["admin", "shop"],
         description:
-          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. Example: { status: "DRAFT", take: 5 }.',
+          "List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. Example: { take: 5 }.",
       },
     },
     async ({ query, user }) => {

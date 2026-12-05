@@ -16,6 +16,7 @@ import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { db } from "@spice-world/server/lib/db";
 import {
   env,
+  MCP_SCOPES,
   mcpResourceUrl,
   origins,
   SHOP_SCOPES,
@@ -240,7 +241,7 @@ export const auth = betterAuth({
         },
       ],
       clientRegistrationDefaultResources: [shopMcpResourceUrl],
-      scopes: [...IDENTITY_SCOPES, "mcp:read", "mcp:write", ...SHOP_SCOPES],
+      scopes: [...IDENTITY_SCOPES, ...MCP_SCOPES, ...SHOP_SCOPES],
       refreshTokenReuseInterval: 0,
       clientRegistrationDefaultScopes: [
         "openid",

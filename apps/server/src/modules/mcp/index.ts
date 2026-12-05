@@ -3,6 +3,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { db } from "@spice-world/server/lib/db";
 import {
   env,
+  MCP_SCOPES,
   mcpResourceUrl,
   SHOP_SCOPES,
   shopMcpResourceUrl,
@@ -23,6 +24,7 @@ import {
   toServerSentEventsResponse,
 } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
+import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
 import { and, eq, getTableColumns, lt } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
 import { Elysia, t } from "elysia";
@@ -116,6 +118,7 @@ const SERVERS = {
   admin: {
     resource: mcpResourceUrl,
     readScope: "mcp:read",
+    scopes: MCP_SCOPES,
     instructions: MCP_INSTRUCTIONS,
     allows: isMcpAdmin,
     delegate: (user: User) => user,
@@ -123,6 +126,7 @@ const SERVERS = {
   shop: {
     resource: shopMcpResourceUrl,
     readScope: "shop:read",
+    scopes: SHOP_SCOPES,
     instructions: SHOP_MCP_INSTRUCTIONS,
     allows: isActive,
     delegate: (user: User): User => ({ ...user, role: "user" }),
@@ -201,6 +205,16 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
   );
 };
 
+const resourceMetadata =
+  ({ resource, scopes }: (typeof SERVERS)[Audience]) =>
+  async () => ({
+    resource,
+    authorization_servers: [(await auth.$context).baseURL],
+    bearer_methods_supported: ["header"],
+    dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS],
+    scopes_supported: scopes,
+  });
+
 export const aiRouter = (api: AnyElysia) => {
   const agent = chatAgent(api);
   const fetchMcp = protectedMcp(api, "admin");
@@ -217,14 +231,14 @@ export const aiRouter = (api: AnyElysia) => {
       ({ request }) => fetchShopMcp(request),
     )
     .get(
+      "/.well-known/oauth-protected-resource/mcp",
+      { detail: { hide: true } },
+      resourceMetadata(SERVERS.admin),
+    )
+    .get(
       "/.well-known/oauth-protected-resource/shop/mcp",
       { detail: { hide: true } },
-      async () => ({
-        resource: shopMcpResourceUrl,
-        authorization_servers: [(await auth.$context).baseURL],
-        bearer_methods_supported: ["header"],
-        scopes_supported: SHOP_SCOPES,
-      }),
+      resourceMetadata(SERVERS.shop),
     )
     .post(
       "/chat",

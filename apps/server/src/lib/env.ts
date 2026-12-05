@@ -98,6 +98,7 @@ export const env = validateEnv();
 
 export const mcpResourceUrl = new URL("/mcp", env.BETTER_AUTH_URL).href;
 
+export const MCP_SCOPES = ["mcp:read", "mcp:write"];
 export const SHOP_SCOPES = ["shop:read", "shop:write"];
 
 export const shopMcpResourceUrl = new URL("/shop/mcp", env.BETTER_AUTH_URL)
