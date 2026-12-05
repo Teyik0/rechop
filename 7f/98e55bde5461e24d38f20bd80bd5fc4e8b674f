@@ -1,0 +1,63 @@
+apps/server/drizzle/schema.ts
+  s_ad1b8062f8724a::t_65ac18545c9466 25,324
+  s_ad1b8062f8724a::t_1b3a4e84868e1f 325
+apps/server/.env.example
+  s_ad1b8062f8724a::t_4d271c002ca2d9 19-20
+apps/server/tests/orders/routes.test.ts
+  s_ad1b8062f8724a::t_69e82cbfbb4760 17-20,302-304,312-314,770,773,776,780-814
+  s_ad1b8062f8724a::t_b7d437ccdb7d77 16
+apps/server/src/modules/carts/model.ts
+  s_ad1b8062f8724a::t_c01e5bf2f8d08c 51-55
+apps/server/src/lib/env.ts
+  s_ad1b8062f8724a::t_c01e5bf2f8d08c 49,80
+apps/server/tests/carts.test.ts
+  s_ad1b8062f8724a::t_1cd3b6be3df395 14,519-539
+  s_ad1b8062f8724a::t_6bc5b0ce380353 540-541
+apps/storefront/src/lib/cart.ts
+  s_ad1b8062f8724a::t_6253e755f8c658 53-54
+apps/server/src/modules/carts/service.ts
+  s_ad1b8062f8724a::t_86d02f64a72d82 151,172
+apps/server/src/lib/address-validation.ts
+  s_ad1b8062f8724a::t_c01e5bf2f8d08c 1-4,7-8,10-70
+  s_ad1b8062f8724a::t_44c65c73299a88 5-6,9
+apps/server/tests/setup.ts
+  s_ad1b8062f8724a::t_69e82cbfbb4760 3
+apps/server/tests/utils/address-validation.ts
+  s_ad1b8062f8724a::t_69e82cbfbb4760 1-53
+  s_ad1b8062f8724a::t_c7081ea44caac2 54-56
+sst.config.ts
+  s_ad1b8062f8724a::t_4d271c002ca2d9 129
+apps/server/tests/utils/helper.ts
+  s_ad1b8062f8724a::t_d0bf918b04e36b 742
+apps/server/src/modules/orders/service.ts
+  s_ad1b8062f8724a::t_86d02f64a72d82 98,109-115
+  s_ad1b8062f8724a::t_d6d3fe25e9066c 46-47
+  s_ad1b8062f8724a::t_1af24f6d31b1df 1
+apps/storefront/src/app/commande/components/address-form.tsx
+  s_ad1b8062f8724a::t_4b72d64205f815 68-71
+  s_ad1b8062f8724a::t_c9569deec233e8 22,158-180
+  s_ad1b8062f8724a::t_9349a396ec962f 23-25
+  s_ad1b8062f8724a::t_abc276b8b66ef5 181-183
+  s_ad1b8062f8724a::t_6b9d0328377e75 30-31,43,54-56,64,74,132
+apps/server/src/modules/orders/model.ts
+  s_ad1b8062f8724a::t_c01e5bf2f8d08c 50-51,76
+apps/server/src/modules/orders/errors.ts
+  s_ad1b8062f8724a::t_d0bf918b04e36b 20
+  s_ad1b8062f8724a::t_c01e5bf2f8d08c 18-19,21-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7f98e55bde5461e24d38f20bd80bd5fc4e8b674f",
+  "prompts": {},
+  "sessions": {
+    "s_ad1b8062f8724a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b332afc-f1ae-4c2b-8f00-48747be7a034",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
