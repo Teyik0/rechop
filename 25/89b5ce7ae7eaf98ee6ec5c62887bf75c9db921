@@ -1,0 +1,28 @@
+apps/server/tests/orders/discounts.test.ts
+  s_0b5c24e39084e6::t_66a3626f63c8aa 373-388
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_0b5c24e39084e6::t_deabe5a1b5d98e 609
+  s_0b5c24e39084e6::t_86ee5a9a7e4636 278-283,599,601-608,610,612-614,694,735-739,747,750,757,760,762
+  s_0b5c24e39084e6::t_c73a4c11937ac9 763-764,780
+apps/dashboard/src/components/chat.tsx
+  s_0b5c24e39084e6::t_86ee5a9a7e4636 153,157-161
+  s_0b5c24e39084e6::t_66a3626f63c8aa 154-156
+apps/server/src/modules/orders/service.ts
+  s_0b5c24e39084e6::t_86ee5a9a7e4636 843
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2589b5ce7ae7eaf98ee6ec5c62887bf75c9db921",
+  "prompts": {},
+  "sessions": {
+    "s_0b5c24e39084e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+apps/server/drizzle/20261202111123_discounts/migration.sql
+  s_75db2ac5e50f2d::t_04cf7200b7206b 1-70
+apps/server/drizzle/20261202111123_discounts/snapshot.json
+  s_75db2ac5e50f2d::t_04cf7200b7206b 1-1569
+apps/server/drizzle/20261202154412_variant_sku_search/migration.sql
+  s_75db2ac5e50f2d::t_91d9428f865946 1
+apps/server/drizzle/20261202154412_variant_sku_search/snapshot.json
+  s_75db2ac5e50f2d::t_5f95f2cf879fad 1-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5ab4c961a907bd119adf44e1dbdfda5c139cff7b",
+  "prompts": {},
+  "sessions": {
+    "s_75db2ac5e50f2d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b62da198-2a23-411a-b780-42ec9f0ae556",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

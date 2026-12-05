@@ -1,0 +1,31 @@
+apps/server/tests/orders/discounts.test.ts
+  s_0b5c24e39084e6::t_cf4ebf110fbcf8 698-703,707-712
+apps/server/drizzle/schema.ts
+  s_0b5c24e39084e6::t_dfc4ca4e66a61b 1070-1073
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_0b5c24e39084e6::t_dfc4ca4e66a61b 582-597
+  s_0b5c24e39084e6::t_c960cbffadf708 598-599
+  s_0b5c24e39084e6::t_ef1c14ae81be85 628
+apps/server/drizzle/20261203085808_discount_attempt_expiry/migration.sql
+  s_0b5c24e39084e6::t_dfc4ca4e66a61b 1
+apps/server/src/modules/discounts/service.ts
+  s_0b5c24e39084e6::t_dfc4ca4e66a61b 271-279
+apps/server/drizzle/20261203085808_discount_attempt_expiry/snapshot.json
+  s_0b5c24e39084e6::t_dfc4ca4e66a61b 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73a5c08f0c180be0c36b19ee8d191cc5ce71cce8",
+  "prompts": {},
+  "sessions": {
+    "s_0b5c24e39084e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
