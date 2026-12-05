@@ -20,8 +20,9 @@ import {
   mcpResourceUrl,
   origins,
   SHOP_SCOPES,
-  shopMcpResourceUrl,
+  shopMcpResourceUrls,
 } from "@spice-world/server/lib/env";
+import { fromProxy } from "@spice-world/server/lib/shopper-ip";
 import { stripeClient } from "@spice-world/server/lib/stripe";
 import {
   APIError,
@@ -55,7 +56,12 @@ const resend = new Resend(env.RESEND_API_KEY);
 
 const publicOrigin = (request?: Request) => {
   const origin = request?.headers.get(PUBLIC_ORIGIN_HEADER);
-  return origin && origins.includes(origin) ? origin : undefined;
+  return request &&
+    origin &&
+    origins.includes(origin) &&
+    (!env.PROXY_SECRET || fromProxy(request, env.PROXY_SECRET))
+    ? origin
+    : undefined;
 };
 
 const onOrigin = (url: string, origin: string) => {
@@ -81,12 +87,16 @@ const grantsShopOnly = (body?: { oauth_query?: string; scope?: string }) => {
     .filter(Boolean);
   return (
     resources.length > 0 &&
-    resources.every((resource) => resource === shopMcpResourceUrl) &&
+    resources.every((resource) => shopMcpResourceUrls.includes(resource)) &&
     scopes.every((scope) => !scope.startsWith("mcp:"))
   );
 };
 
 export const auth = betterAuth({
+  baseURL: {
+    allowedHosts: origins.map((origin) => new URL(origin).host),
+    fallback: env.BETTER_AUTH_URL,
+  },
   database: drizzleAdapter(db, { provider: "pg" }),
   disabledPaths: ["/token"],
   trustedOrigins: origins,
@@ -231,16 +241,14 @@ export const auth = betterAuth({
   plugins: [
     jwt({ disableSettingJwtHeader: true }),
     mcp({
-      loginPage: `${env.DASHBOARD_URL}/signin`,
-      consentPage: `${env.DASHBOARD_URL}/consent`,
+      loginPage: "/oauth/signin",
+      consentPage: "/oauth/consent",
       resource: mcpResourceUrl,
-      resources: [
-        {
-          identifier: shopMcpResourceUrl,
-          allowedScopes: [...IDENTITY_SCOPES, ...SHOP_SCOPES],
-        },
-      ],
-      clientRegistrationDefaultResources: [shopMcpResourceUrl],
+      resources: shopMcpResourceUrls.map((identifier) => ({
+        identifier,
+        allowedScopes: [...IDENTITY_SCOPES, ...SHOP_SCOPES],
+      })),
+      clientRegistrationDefaultResources: shopMcpResourceUrls,
       scopes: [...IDENTITY_SCOPES, ...MCP_SCOPES, ...SHOP_SCOPES],
       refreshTokenReuseInterval: 0,
       clientRegistrationDefaultScopes: [
@@ -378,11 +386,17 @@ export const auth = betterAuth({
   ],
 });
 
+export const requestOrigin = (request: Request) =>
+  publicOrigin(request) ?? new URL(request.url).origin;
+
 export const authHandler = (request: Request) => {
   const origin = publicOrigin(request);
-  return auth.handler(
-    origin ? new Request(onOrigin(request.url, origin), request) : request,
-  );
+  if (!origin) {
+    return auth.handler(request);
+  }
+  const proxied = new Request(onOrigin(request.url, origin), request);
+  proxied.headers.set("host", new URL(origin).host);
+  return auth.handler(proxied);
 };
 
 export type User = typeof auth.$Infer.Session.user;

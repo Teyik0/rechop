@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import {
+  authIssuer,
   mcpResourceUrl,
-  shopMcpResourceUrl,
+  shopMcpResourceUrls,
 } from "@spice-world/server/lib/env";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { aiRouter } from "@spice-world/server/modules/mcp";
@@ -31,7 +32,9 @@ const app = aiRouter(
 
 await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });
 
-const { baseURL } = await auth.$context;
+const [shopMcpResourceUrl, otherShopMcpResourceUrl] = shopMcpResourceUrls;
+expectDefined(shopMcpResourceUrl);
+expectDefined(otherShopMcpResourceUrl);
 const REDIRECT_URI = "http://localhost/cb";
 const RESOURCE_METADATA = /resource_metadata="(?<url>[^"]+)"/u;
 
@@ -39,7 +42,7 @@ const base64url = (bytes: ArrayBuffer) =>
   Buffer.from(bytes).toString("base64url");
 
 const registerClient = async () => {
-  await auth.handler(new Request(`${baseURL}/ok`));
+  await auth.handler(new Request(`${authIssuer(mcpResourceUrl)}/ok`));
   const resources = await testDb.db
     .select({ identifier: oauthResourceTable.identifier })
     .from(oauthResourceTable)
@@ -62,7 +65,7 @@ const registerClient = async () => {
     requirePKCE: true,
   });
   await testDb.db.insert(oauthClientResourceTable).values(
-    [shopMcpResourceUrl, mcpResourceUrl].map((resourceId) => ({
+    [...shopMcpResourceUrls, mcpResourceUrl].map((resourceId) => ({
       id: crypto.randomUUID(),
       clientId,
       resourceId,
@@ -81,7 +84,7 @@ const authorize = async (
   const challenge = base64url(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
   );
-  const authorizeUrl = new URL(`${baseURL}/oauth2/authorize`);
+  const authorizeUrl = new URL(`${authIssuer(resource)}/oauth2/authorize`);
   for (const [key, value] of Object.entries({
     response_type: "code",
     client_id: clientId,
@@ -97,13 +100,16 @@ const authorize = async (
   const redirect = await auth.handler(
     new Request(authorizeUrl.href, { headers: { cookie } }),
   );
-  const consentUrl = new URL(String(redirect.headers.get("location")));
-  return { oauthQuery: consentUrl.search.slice(1), verifier };
+  const pageUrl = new URL(
+    String(redirect.headers.get("location")),
+    authorizeUrl,
+  );
+  return { oauthQuery: pageUrl.search.slice(1), pageUrl, verifier };
 };
 
-const consent = (cookie: string, oauthQuery: string) =>
+const consent = (cookie: string, oauthQuery: string, resource: string) =>
   auth.handler(
-    new Request(`${baseURL}/oauth2/consent`, {
+    new Request(`${authIssuer(resource)}/oauth2/consent`, {
       method: "POST",
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({ accept: true, oauth_query: oauthQuery }),
@@ -114,11 +120,12 @@ const exchange = async (
   clientId: string,
   redirectUrl: string,
   verifier: string,
+  resource: string,
 ) => {
   const code = new URL(redirectUrl).searchParams.get("code");
   expectDefined(code);
   const response = await auth.handler(
-    new Request(`${baseURL}/oauth2/token`, {
+    new Request(`${authIssuer(resource)}/oauth2/token`, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -127,7 +134,7 @@ const exchange = async (
         redirect_uri: REDIRECT_URI,
         client_id: clientId,
         code_verifier: verifier,
-        resource: shopMcpResourceUrl,
+        resource,
       }),
     }),
   );
@@ -140,17 +147,22 @@ const exchange = async (
 const connectCustomer = async (
   scope = "shop:read shop:write",
   role: "user" | "admin" = "user",
+  resource = shopMcpResourceUrl,
 ) => {
   const cookie = await createSessionCookie(testDb, role);
   const clientId = await registerClient();
   const { oauthQuery, verifier } = await authorize(cookie, clientId, {
     scope,
-    resource: shopMcpResourceUrl,
+    resource,
   });
-  const consented = await consent(cookie, oauthQuery);
+  const consented = await consent(cookie, oauthQuery, resource);
   expect(consented.status).toBe(200);
   const { url } = (await consented.json()) as { url: string };
-  return { clientId, cookie, token: await exchange(clientId, url, verifier) };
+  return {
+    clientId,
+    cookie,
+    token: await exchange(clientId, url, verifier, resource),
+  };
 };
 
 const rpc = (
@@ -200,7 +212,7 @@ describe.concurrent("shop MCP", () => {
     const metadata = await app.handle(new Request(metadataUrl));
     expect(await metadata.json()).toMatchObject({
       resource: shopMcpResourceUrl,
-      authorization_servers: [baseURL],
+      authorization_servers: [authIssuer(shopMcpResourceUrl)],
       bearer_methods_supported: ["header"],
       scopes_supported: ["shop:read", "shop:write"],
     });
@@ -258,6 +270,44 @@ describe.concurrent("shop MCP", () => {
     expect(admin.status).toBe(401);
   });
 
+  test("refuses a token issued by another shop", async () => {
+    const { token } = await connectCustomer();
+    const other = await rpc(otherShopMcpResourceUrl, token, "tools/list");
+    expect(other.status).toBe(401);
+  });
+
+  test("signs in and asks consent on the host the agent connects through", async () => {
+    const clientId = await registerClient();
+    const { pageUrl } = await authorize("", clientId, {
+      scope: "shop:read",
+      resource: otherShopMcpResourceUrl,
+    });
+    expect(pageUrl.origin).toBe(new URL(otherShopMcpResourceUrl).origin);
+    expect(pageUrl.pathname).toBe("/oauth/signin");
+    const cookie = await createSessionCookie(testDb, "user");
+    const { pageUrl: consentUrl } = await authorize(cookie, clientId, {
+      scope: "shop:read",
+      resource: otherShopMcpResourceUrl,
+    });
+    expect(consentUrl.origin).toBe(new URL(otherShopMcpResourceUrl).origin);
+    expect(consentUrl.pathname).toBe("/oauth/consent");
+  });
+
+  test("serves no shop MCP on the back office host", async () => {
+    const shopOnDashboard = new URL("/shop/mcp", mcpResourceUrl).href;
+    const call = await rpc(shopOnDashboard, null, "tools/list");
+    expect(call.status).toBe(404);
+    const metadata = await app.handle(
+      new Request(
+        new URL(
+          "/.well-known/oauth-protected-resource/shop/mcp",
+          mcpResourceUrl,
+        ).href,
+      ),
+    );
+    expect(metadata.status).toBe(404);
+  });
+
   test("delegates an admin as a customer on the shop server", async () => {
     const { token } = await connectCustomer("shop:read", "admin");
     const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
@@ -278,7 +328,7 @@ describe.concurrent("shop MCP", () => {
       scope: "mcp:read",
       resource: mcpResourceUrl,
     });
-    const response = await consent(cookie, oauthQuery);
+    const response = await consent(cookie, oauthQuery, mcpResourceUrl);
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({
       code: "MCP_ADMIN_REQUIRED",

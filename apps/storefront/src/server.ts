@@ -4,10 +4,17 @@ import { Elysia } from "elysia";
 
 import { env } from "./lib/env";
 
+const proxy = apiProxy(env.API_URL, env.PROXY_SECRET, env.BEHIND_EDGE === "1");
+
 const app = new Elysia()
-  .all(
-    "/api/*",
-    apiProxy(env.API_URL, env.PROXY_SECRET, env.BEHIND_EDGE === "1"),
+  .all("/api/*", proxy)
+  .all("/shop/mcp", proxy)
+  .all("/.well-known/*", proxy)
+  .get("/oauth/signin", ({ request, redirect }) =>
+    redirect(`/connexion${new URL(request.url).search}`),
+  )
+  .get("/oauth/consent", ({ request, redirect }) =>
+    redirect(`/autorisation${new URL(request.url).search}`),
   )
   .use(await furin({ style: "nextjs" }));
 

@@ -6,6 +6,7 @@ import { Suspense, useActionState, useEffect, useState } from "react";
 import { api, authClient } from "../../lib/api";
 import { formatMonth } from "../../lib/format";
 import { btn } from "../../lib/styles";
+import { Assistants } from "./components/assistants";
 import { LISTED, Orders, PAGE } from "./components/orders";
 import { Profile } from "./components/profile";
 import { Failure } from "./components/row";
@@ -25,7 +26,7 @@ export const route = defineRoute("/compte/")
     if (!session.data) {
       return { account: null };
     }
-    const [orders, sessions, passkeys, accounts] = await Promise.all([
+    const [orders, sessions, passkeys, accounts, apps] = await Promise.all([
       api.orders.get({
         query: { status: LISTED, take: PAGE, userId: session.data.user.id },
         headers: cookie,
@@ -35,6 +36,7 @@ export const route = defineRoute("/compte/")
         fetchOptions: { headers: cookie },
       }),
       authClient.listAccounts({ fetchOptions: { headers: cookie } }),
+      api.account.apps.get({ headers: cookie }),
     ]);
     if (orders.error) {
       throw orders.error;
@@ -48,8 +50,12 @@ export const route = defineRoute("/compte/")
     if (accounts.error) {
       throw new Error(accounts.error.message);
     }
+    if (apps.error) {
+      throw apps.error;
+    }
     return {
       account: {
+        apps: apps.data,
         current: session.data.session.id,
         hasPassword: accounts.data.some(
           ({ providerId }) => providerId === "credential",
@@ -106,6 +112,7 @@ export const route = defineRoute("/compte/")
                     passkeys={data.passkeys}
                     sessions={data.sessions}
                   />
+                  <Assistants apps={data.apps} />
                 </div>
               </div>
             </>
@@ -121,6 +128,7 @@ const SECTIONS = [
   ["commandes", "Commandes"],
   ["profil", "Profil"],
   ["securite", "Sécurité"],
+  ["assistants", "Assistants"],
 ] as const;
 
 function Hero({

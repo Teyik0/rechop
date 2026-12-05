@@ -1,9 +1,10 @@
 import { TwoFactorForm } from "@spice-world/ui/components/two-factor-form";
 import { defineRoute } from "@teyik0/furin";
-import { Link, useNavigate } from "@teyik0/furin/link";
+import { useNavigate } from "@teyik0/furin/link";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
+import { finishSignIn, useSearch } from "../../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/2fa/")
   .config({ mode: "isr", revalidate: 3600 })
@@ -14,6 +15,7 @@ export const route = defineRoute("/(auth)/connexion/2fa/")
 
 function TwoFactor() {
   const navigate = useNavigate();
+  const search = useSearch();
   return (
     <AuthPanel>
       <header>
@@ -26,29 +28,29 @@ function TwoFactor() {
       <TwoFactorForm
         locale="fr"
         verifyBackupCode={async ({ code, trustDevice }) => {
-          const { error } = await authClient.twoFactor.verifyBackupCode({
+          const { data, error } = await authClient.twoFactor.verifyBackupCode({
             code,
             trustDevice,
           });
           if (error) {
             return error.message;
           }
-          await navigate({ to: "/compte" });
+          await finishSignIn(navigate, data);
         }}
         verifyTotp={async ({ code, trustDevice }) => {
-          const { error } = await authClient.twoFactor.verifyTotp({
+          const { data, error } = await authClient.twoFactor.verifyTotp({
             code,
             trustDevice,
           });
           if (error) {
             return error.message;
           }
-          await navigate({ to: "/compte" });
+          await finishSignIn(navigate, data);
         }}
       />
-      <Link className={authLink} to="/connexion">
+      <a className={authLink} href={`/connexion${search}`}>
         Retour à la connexion
-      </Link>
+      </a>
     </AuthPanel>
   );
 }

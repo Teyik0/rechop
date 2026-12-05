@@ -1,3 +1,4 @@
+import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { createApiClient } from "@spice-world/server/client";
 import { createIsomorphicFn } from "@teyik0/furin";
@@ -42,6 +43,7 @@ const authOptions = {
   plugins: [
     emailOTPClient(),
     magicLinkClient(),
+    oauthProviderClient(),
     passkeyClient(),
     twoFactorClient(),
   ],

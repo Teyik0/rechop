@@ -28,6 +28,10 @@ const envSchema = t.Object({
     default:
       "http://localhost:3000,http://localhost:3001,http://localhost:4172,http://localhost:5174",
   }),
+  SHOP_ORIGINS: t.String({
+    pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
+    default: "http://localhost:4172",
+  }),
   STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
   STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),
   STRIPE_PUBLISHABLE_KEY: t.String({ minLength: 1 }),
@@ -84,6 +88,7 @@ function validateEnv(): EnvSchema {
       NODE_ENV: process.env.NODE_ENV,
       PORT: process.env.PORT,
       WEB_ORIGINS: process.env.WEB_ORIGINS,
+      SHOP_ORIGINS: process.env.SHOP_ORIGINS,
       VERCEL_PURGE_TOKEN: process.env.VERCEL_PURGE_TOKEN,
       VERCEL_PROJECT_ID: process.env.VERCEL_PROJECT_ID,
       VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID,
@@ -96,14 +101,21 @@ function validateEnv(): EnvSchema {
 // Run validation immediately on module load and get the parsed result
 export const env = validateEnv();
 
-export const mcpResourceUrl = new URL("/mcp", env.BETTER_AUTH_URL).href;
+const shopOrigins = env.SHOP_ORIGINS.split(",");
+
+export const origins = [
+  ...new Set([...env.WEB_ORIGINS.split(","), ...shopOrigins]),
+];
+
+export const authIssuer = (url: string) => new URL("/api/auth", url).href;
+
+export const mcpResourceUrl = new URL("/mcp", env.DASHBOARD_URL).href;
 
 export const MCP_SCOPES = ["mcp:read", "mcp:write"];
 export const SHOP_SCOPES = ["shop:read", "shop:write"];
 
-export const shopMcpResourceUrl = new URL("/shop/mcp", env.BETTER_AUTH_URL)
-  .href;
+export const shopMcpResourceUrls = shopOrigins.map(
+  (origin) => new URL("/shop/mcp", origin).href,
+);
 
 export const apiUrl = new URL("/api", env.DASHBOARD_URL).href;
-
-export const origins = env.WEB_ORIGINS.split(",");
