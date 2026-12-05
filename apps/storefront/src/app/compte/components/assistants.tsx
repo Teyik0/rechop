@@ -51,9 +51,16 @@ function Revoke({ clientId }: { clientId: string }) {
       <Action
         className={textLink}
         run={async () => {
-          const { error } = await api.account.apps({ clientId }).delete();
-          setRevoking(false);
-          return error && { message: error.value.detail ?? error.value.title };
+          try {
+            const { error } = await api.account.apps({ clientId }).delete();
+            return (
+              error && {
+                message: error.value.detail ?? error.value.title,
+              }
+            );
+          } finally {
+            setRevoking(false);
+          }
         }}
       >
         Confirmer le retrait
