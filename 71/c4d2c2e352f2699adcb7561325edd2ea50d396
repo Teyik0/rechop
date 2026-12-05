@@ -1,0 +1,19 @@
+apps/dashboard/tests/product-form.eval.ts
+  s_5a37b76f6cf10a::t_63e9ea470dccfb 281-286
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "71c4d2c2e352f2699adcb7561325edd2ea50d396",
+  "prompts": {},
+  "sessions": {
+    "s_5a37b76f6cf10a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d615a1ba-4a09-4d3b-8d14-fdd3896fec86",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
