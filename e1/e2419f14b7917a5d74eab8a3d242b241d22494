@@ -1,0 +1,91 @@
+apps/server/src/modules/carts/helpers/queries.ts
+  s_de41c49f0d1189::t_f06758c7fb7b33 123
+  s_de41c49f0d1189::t_f78b3fcff0639d 144-158
+  s_de41c49f0d1189::t_8fb57d36f9462a 165
+  s_de41c49f0d1189::t_c3e0e532376f1d 102,134
+  s_de41c49f0d1189::t_f4c46297182b8b 1-10,12-77,93-101,103-111,113-122,124-133,135-140,142-143,159-164,166-168
+  s_de41c49f0d1189::t_f8cef30987a945 11,84-92,112
+  s_de41c49f0d1189::t_c57fc027065016 78-83,141
+apps/server/src/modules/mcp/tools.ts
+  s_de41c49f0d1189::t_6c68586177fd4e 8-9,16-17,23-28,32-35,217-224,244,270,272-277
+apps/server/src/plugins/auth.plugin.tsx
+  s_de41c49f0d1189::t_976307c8ba9503 17-23,73-87,98-102,236-240,242-243,250,252
+  s_de41c49f0d1189::t_be1a828ac768b9 393-395,398
+apps/dashboard/tests/product-form.eval.ts
+  s_de41c49f0d1189::t_d2009bcfb0b057 40,279
+apps/server/src/modules/carts/index.ts
+  s_de41c49f0d1189::t_5bbc13861f617f 1-144
+apps/server/src/modules/carts/service.ts
+  s_de41c49f0d1189::t_6fd93b5d50b76a 2-159,161-191
+  s_de41c49f0d1189::t_f78b3fcff0639d 1,160
+apps/server/src/modules/orders/model.ts
+  s_de41c49f0d1189::t_6d174c85d51a29 56-71,74
+apps/server/src/modules/mcp/server.ts
+  s_de41c49f0d1189::t_be1a828ac768b9 7-11,14
+apps/server/drizzle/schema.ts
+  s_de41c49f0d1189::t_5dcfd4bf1cdc59 1308-1371
+apps/server/tests/mcp/routes.test.ts
+  s_de41c49f0d1189::t_b29acbe413176a 278
+  s_de41c49f0d1189::t_f06758c7fb7b33 279-291
+  s_de41c49f0d1189::t_aa2fed41bed134 5,9,45-52,277
+  s_de41c49f0d1189::t_303c5436ab493d 292-293
+apps/server/src/index.ts
+  s_de41c49f0d1189::t_81e793c9fe7c15 7,35-36
+apps/server/src/lib/env.ts
+  s_de41c49f0d1189::t_9b1dc80679eb44 103-105
+  s_de41c49f0d1189::t_976307c8ba9503 101-102
+apps/server/drizzle/20261205135324_carts/migration.sql
+  s_de41c49f0d1189::t_d3691b4c5486ec 1-23
+  s_de41c49f0d1189::t_132bdae4e252de 24-42
+apps/server/drizzle/20261205135324_carts/snapshot.json
+  s_de41c49f0d1189::t_d3691b4c5486ec 1-527
+apps/server/tests/mcp/shop.test.ts
+  s_de41c49f0d1189::t_bfca29d88efd11 36,91,186
+  s_de41c49f0d1189::t_7a5867f57d8447 1-2,4-12,14-35,37-90,92-185,187-229,233-265
+  s_de41c49f0d1189::t_160fc2671b50ff 3,13,230-232
+apps/server/src/modules/orders/service.ts
+  s_de41c49f0d1189::t_81e793c9fe7c15 31,364-385
+apps/server/src/modules/mcp/instructions.ts
+  s_de41c49f0d1189::t_be1a828ac768b9 22-30
+apps/server/src/modules/orders/helpers/cart.ts
+  s_de41c49f0d1189::t_1a0f9c7408bec9 102,112,116-121,123,141-167,169-173,182,184-188,197-199,201-202,214-232
+  s_de41c49f0d1189::t_c3e0e532376f1d 23,25-26,72
+  s_de41c49f0d1189::t_211af3020777f9 174-181,183,189-191,196
+  s_de41c49f0d1189::t_f06758c7fb7b33 62-65,200
+apps/server/src/modules/carts/helpers/ordered.ts
+  s_de41c49f0d1189::t_ba96c5f32c2c90 1-64
+apps/server/tests/mcp/tools.eval.ts
+  s_de41c49f0d1189::t_f06758c7fb7b33 21-23
+apps/dashboard/src/app/(login)/consent/constants.ts
+  s_de41c49f0d1189::t_99a87188072f7c 5-6
+apps/server/src/modules/carts/model.ts
+  s_de41c49f0d1189::t_f06758c7fb7b33 5-8
+  s_de41c49f0d1189::t_032efc19dced91 32
+  s_de41c49f0d1189::t_97d115c8c269ba 1-4,9-31,33-90
+apps/server/src/modules/mcp/index.ts
+  s_de41c49f0d1189::t_513af4cfc7d826 65
+  s_de41c49f0d1189::t_be1a828ac768b9 4-9,14,32-36,39,115-128,130-132,139,144,165,188,193-195,199-204,211-225
+apps/server/tests/carts.test.ts
+  s_de41c49f0d1189::t_49caff33f0e177 1-67,71-135,139-172,176,180-199,203-209,214-329
+  s_de41c49f0d1189::t_f06758c7fb7b33 68-70,136-138,173-175,177-179,200-202,210-213
+apps/server/src/modules/products/index.ts
+  s_de41c49f0d1189::t_8b348d5dea0b90 70,173,200,224
+apps/server/src/modules/carts/errors.ts
+  s_de41c49f0d1189::t_032efc19dced91 1-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e1e2419f14b7917a5d74eab8a3d242b241d22494",
+  "prompts": {},
+  "sessions": {
+    "s_de41c49f0d1189": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50e853a6-c4f1-46ca-b55c-5031f2b992b9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
