@@ -1,0 +1,20 @@
+apps/dashboard/src/app/(dashboard)/discounts/components/discounts-table.tsx
+  s_0b5c24e39084e6::t_f26588a7f9149d 211
+  s_0b5c24e39084e6::t_e09222a397e1d9 212-213,254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3b5f3eebb0d55a451f1a4bd9e0fd18ea7599d1ae",
+  "prompts": {},
+  "sessions": {
+    "s_0b5c24e39084e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
