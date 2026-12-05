@@ -84,7 +84,11 @@ export const cart = t.Object(
     ),
     discount: t.Nullable(
       t.Object(
-        { code: t.String(), problem: t.Nullable(t.String()) },
+        {
+          code: t.String(),
+          problem: t.Nullable(t.String()),
+          missing: t.Nullable(t.Integer({ minimum: 0 })),
+        },
         { additionalProperties: false },
       ),
     ),

@@ -175,6 +175,8 @@ export async function priceItems(
     items.map(({ variantId, addedBy }) => [variantId, addedBy]),
   );
   const problem = quoted instanceof Error ? reason(quoted) : null;
+  const missing =
+    quoted instanceof DiscountNotApplicable ? (quoted.missing ?? null) : null;
   const [issue] = issues.values();
   const availableOf = (variantId: string) => {
     const lineIssue = issues.get(variantId);
@@ -199,7 +201,7 @@ export async function priceItems(
       available: availableOf(line.variantId),
       addedBy: addedByOf.get(line.variantId) ?? null,
     })),
-    discount: applied ? { code: applied.code, problem } : null,
+    discount: applied ? { code: applied.code, problem, missing } : null,
     subtotalAmount: totals.subtotalAmount,
     discountAmount: totals.discountAmount,
     shippingAmount: totals.shippingAmount,

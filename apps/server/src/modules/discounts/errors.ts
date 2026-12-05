@@ -17,7 +17,18 @@ export class DiscountCodeNotFound extends HTTPError.id(
 export class DiscountNotApplicable extends HTTPError.id(
   "DISCOUNT_NOT_APPLICABLE",
   "Conflict",
-) {}
+) {
+  readonly missing?: number;
+
+  constructor(detail?: string, missing?: number) {
+    super(detail);
+    this.missing = missing;
+  }
+
+  override extension() {
+    return this.missing === undefined ? {} : { missing: this.missing };
+  }
+}
 
 export class DiscountAttemptsExceeded extends HTTPError.id(
   "DISCOUNT_ATTEMPTS_EXCEEDED",

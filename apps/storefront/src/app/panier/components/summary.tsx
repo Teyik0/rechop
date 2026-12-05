@@ -18,7 +18,9 @@ const blocker = (cart: Cart) => {
     return "Certains articles demandent votre attention avant le paiement.";
   }
   if (cart.discount?.problem) {
-    return "Retirez le code promo pour continuer.";
+    return cart.discount.missing === null
+      ? "Retirez le code promo pour continuer."
+      : "Complétez le panier ou retirez le code pour continuer.";
   }
   return cart.blockedBy && "Ce panier ne peut pas être commandé en l’état.";
 };
@@ -226,7 +228,8 @@ function Discount({ discount }: { discount: Cart["discount"] }) {
         </div>
         {discount.problem ? (
           <p className={alert}>
-            Code gardé, pas encore appliqué : il ne s’applique pas à ce panier.
+            Code gardé, pas encore appliqué.{" "}
+            <Unlock missing={discount.missing} />
           </p>
         ) : null}
         {failure}
@@ -265,4 +268,13 @@ function Discount({ discount }: { discount: Cart["discount"] }) {
       {failure}
     </form>
   );
+}
+
+function Unlock({ missing }: { missing: number | null }) {
+  if (missing === null) {
+    return "Il ne s’applique pas à ce panier.";
+  }
+  return missing
+    ? `Ajoutez encore ${formatPrice(missing)} d’articles éligibles pour en profiter.`
+    : "Ajoutez un article éligible pour en profiter.";
 }

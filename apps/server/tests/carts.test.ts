@@ -262,6 +262,32 @@ describe.concurrent("cart", () => {
     });
   });
 
+  test("tells a kept item code needs an eligible item", async () => {
+    const api = await shopper();
+    const [target, other] = await Promise.all([
+      createTestVariant(testDb),
+      createTestVariant(testDb),
+    ]);
+    const code = await createDiscount({
+      kind: "PERCENT",
+      value: 10,
+      appliesTo: "ITEMS",
+      targets: [{ variantId: target.id }],
+    });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: other.id, quantity: 1 }] },
+    });
+    const { data } = await api.account.cart.patch({ discountCode: code });
+    expect(data).toMatchObject({
+      discount: {
+        code,
+        problem: "No item of the cart is eligible for this code",
+        missing: 0,
+      },
+      discountAmount: 0,
+    });
+  });
+
   test("keeps a code that does not fit yet and applies it once it does", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb, { price: 1000 });
@@ -284,6 +310,7 @@ describe.concurrent("cart", () => {
       discount: {
         code,
         problem: "This code needs 3000 cents of eligible items",
+        missing: 2000,
       },
       discountAmount: 0,
       blockedBy: "This code needs 3000 cents of eligible items",
@@ -292,7 +319,7 @@ describe.concurrent("cart", () => {
       items: { set: [{ variantId: variant.id, quantity: 3 }] },
     });
     expect(data).toMatchObject({
-      discount: { code, problem: null },
+      discount: { code, problem: null, missing: null },
       lines: [{ discountAmount: 300 }],
       subtotalAmount: 3000,
       discountAmount: 300,

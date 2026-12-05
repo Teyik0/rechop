@@ -86,11 +86,13 @@ function discountLines(
   if (!targeted.length) {
     return new DiscountNotApplicable(
       "No item of the cart is eligible for this code",
+      minSubtotal,
     );
   }
   if (base < minSubtotal) {
     return new DiscountNotApplicable(
       `This code needs ${minSubtotal} cents of eligible items`,
+      minSubtotal - base,
     );
   }
   const off =
