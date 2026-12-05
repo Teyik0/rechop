@@ -1,0 +1,27 @@
+apps/server/src/modules/orders/index.ts
+  s_0b5c24e39084e6::t_d9b2bc56b9e969 37,41
+apps/server/src/lib/shopper-ip.ts
+  s_0b5c24e39084e6::t_d9b2bc56b9e969 5,12-23
+  s_0b5c24e39084e6::t_40d76aad223d8f 3
+apps/server/tests/client.test.ts
+  s_0b5c24e39084e6::t_5deea4be4faffe 17-18,59,68
+  s_0b5c24e39084e6::t_b36bb7831f66aa 71-77,79-81
+apps/server/src/client.ts
+  s_0b5c24e39084e6::t_d9b2bc56b9e969 12-19,27-29,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "610a34ca5f85ce8600be1dae5147965dbeaa9353",
+  "prompts": {},
+  "sessions": {
+    "s_0b5c24e39084e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
