@@ -31,7 +31,7 @@ export const cartRouter = new Elysia({
         name: "get_cart",
         audience: ["shop"],
         description:
-          "Return the user's cart priced now: lines with their issue (UNAVAILABLE, INSUFFICIENT_STOCK), the discount code and why it does not apply, totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
+          "Return the user's cart priced now: lines with their issue (UNAVAILABLE, INSUFFICIENT_STOCK) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code and why it does not apply, totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
       },
     },
     async ({ set, user }) => {

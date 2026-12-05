@@ -335,6 +335,44 @@ describe.concurrent("orders routes", () => {
     expect(after.data?.items).toMatchObject([{ productImage: first.urlThumb }]);
   });
 
+  test("shows the first product image on the Stripe checkout", async () => {
+    const variant = await createTestVariant(testDb);
+    const image = (position: number) => {
+      const key = `${crypto.randomUUID()}-${position}`;
+      return {
+        id: Bun.randomUUIDv7(),
+        productId: variant.productId,
+        position,
+        keyThumb: key,
+        keyMedium: key,
+        keyLarge: key,
+        urlThumb: `https://cdn.example.com/${key}-thumb.webp`,
+        urlMedium: `https://cdn.example.com/${key}-medium.webp`,
+        urlLarge: `https://cdn.example.com/${key}-large.webp`,
+      };
+    };
+    const [second, first] = [image(1), image(0)];
+    await testDb.db.insert(imageTable).values([second, first]);
+    const { error } = await user.orders.checkout.post({
+      items: [{ variantId: variant.id, quantity: 1 }],
+      shippingAddress,
+    });
+    expect(error).toBeNull();
+    expect(stripe.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line_items: expect.arrayContaining([
+          expect.objectContaining({
+            price_data: expect.objectContaining({
+              product_data: expect.objectContaining({
+                images: [first.urlMedium],
+              }),
+            }),
+          }),
+        ]),
+      }),
+    );
+  });
+
   test("links each item to the slug of its current product", async () => {
     const order = await createTestOrder(testDb, await createTestUser(testDb));
     const item = await testDb.db.query.orderItem.findFirst({

@@ -1,8 +1,9 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 
 import type { orderItemTable } from "../../../../drizzle/schema";
 import {
+  imageTable,
   inventoryTable,
   productTable,
   productVariantTable,
@@ -43,6 +44,16 @@ export const readCart = (tx: Tx | typeof db, variantIds: string[]) =>
     .from(productVariantTable)
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
     .where(inArray(productVariantTable.id, variantIds));
+
+export const readCovers = (tx: Tx | typeof db, productIds: string[]) =>
+  tx
+    .selectDistinctOn([imageTable.productId], {
+      productId: imageTable.productId,
+      url: imageTable.urlMedium,
+    })
+    .from(imageTable)
+    .where(inArray(imageTable.productId, productIds))
+    .orderBy(asc(imageTable.productId), asc(imageTable.position));
 
 export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
   tx
@@ -156,9 +167,17 @@ export function checkLines(
       needed: (demand.get(inventoryId) ?? 0) + quantity * quantityPerUnit,
     }));
     if (needs.some(({ left, needed }) => left < needed)) {
+      const room = Math.min(
+        ...stock.map(({ inventoryId, quantityPerUnit, left }) =>
+          Math.floor((left - (demand.get(inventoryId) ?? 0)) / quantityPerUnit),
+        ),
+      );
       issues.set(
         variantId,
-        new InsufficientStock(`Insufficient stock for variant ${variantId}`),
+        new InsufficientStock(
+          `Insufficient stock for variant ${variantId}`,
+          Math.max(room, 0),
+        ),
       );
       continue;
     }

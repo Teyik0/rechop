@@ -55,7 +55,7 @@ import {
   ShopOriginRequired,
   StripeUnavailable,
 } from "./errors";
-import { priceCart, readCart, readStock } from "./helpers/cart";
+import { priceCart, readCart, readCovers, readStock } from "./helpers/cart";
 import { moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
 import {
@@ -147,7 +147,12 @@ export const orderService = {
     const orderId = Bun.randomUUIDv7();
     const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
     const checkout = await createStripeCheckout({
-      items: stripeItems(quote),
+      items: stripeItems(
+        quote,
+        await readCovers(db, [
+          ...new Set(quote.lines.map(({ productId }) => productId)),
+        ]),
+      ),
       metadata: { orderId },
       expiresAt,
       origin,

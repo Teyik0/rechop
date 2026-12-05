@@ -66,5 +66,16 @@ const ERRORS: Record<string, string> = {
   VARIANT_NOT_AVAILABLE: "Cet article n’est plus disponible.",
 };
 
+export const stockError = (available: number, held: number) => {
+  if (available <= held) {
+    return held
+      ? "Votre panier contient déjà tout le stock disponible."
+      : "Cet article n’est plus en stock.";
+  }
+  return held
+    ? `Il n’en reste que ${available}, dont ${held} déjà dans votre panier.`
+    : `Il n’en reste que ${available}.`;
+};
+
 export const cartError = (code?: string) =>
   (code && ERRORS[code]) || "Le panier est indisponible. Réessayez.";

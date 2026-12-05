@@ -128,18 +128,24 @@ export async function refundStripePayment(paymentIntentId: string) {
   }
 }
 
-export const stripeItems = ({
-  lines,
-  shippingAmount,
-}: {
-  lines: CartLine[];
-  shippingAmount: number;
-}) => [
-  ...lines.map(({ productName, unitPrice, currency, quantity }) => ({
+export const stripeItems = (
+  {
+    lines,
+    shippingAmount,
+  }: {
+    lines: CartLine[];
+    shippingAmount: number;
+  },
+  covers: { productId: string | null; url: string }[],
+) => [
+  ...lines.map(({ productId, productName, unitPrice, currency, quantity }) => ({
     name: productName,
     priceInCents: unitPrice,
     currency,
     quantity,
+    images: covers
+      .filter((cover) => cover.productId === productId)
+      .map(({ url }) => url),
   })),
   ...(shippingAmount
     ? [

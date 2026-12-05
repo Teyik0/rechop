@@ -176,6 +176,12 @@ export async function priceItems(
   );
   const problem = quoted instanceof Error ? reason(quoted) : null;
   const [issue] = issues.values();
+  const availableOf = (variantId: string) => {
+    const lineIssue = issues.get(variantId);
+    return lineIssue instanceof InsufficientStock
+      ? (lineIssue.available ?? null)
+      : null;
+  };
   return {
     lines: lines.map((line) => ({
       variantId: line.variantId,
@@ -190,6 +196,7 @@ export async function priceItems(
       totalPrice: line.totalPrice,
       discountAmount: discountOf.get(line.variantId) ?? 0,
       issue: issueOf(issues.get(line.variantId)),
+      available: availableOf(line.variantId),
       addedBy: addedByOf.get(line.variantId) ?? null,
     })),
     discount: applied ? { code: applied.code, problem } : null,

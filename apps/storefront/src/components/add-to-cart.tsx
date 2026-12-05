@@ -7,6 +7,7 @@ import {
   cartError,
   guestItems,
   saveGuestItems,
+  stockError,
   withQuantity,
 } from "../lib/cart";
 import { solid, textLink } from "../lib/styles";
@@ -16,40 +17,56 @@ type Outcome = { added: number } | { error: string } | undefined;
 
 type Held = readonly { variantId: string; quantity: number }[];
 
+type Refusal = { error: string; room?: number } | undefined;
+
 const heldOf = (items: Held, variantId: string) =>
   items.find((item) => item.variantId === variantId)?.quantity ?? 0;
 
-async function addToAccount(lines: Held, variantId: string, quantity: number) {
+const tooMany = (available: number, held: number): Refusal => ({
+  error: stockError(available, held),
+  room: available > held ? available - held : undefined,
+});
+
+async function addToAccount(
+  lines: Held,
+  variantId: string,
+  quantity: number,
+): Promise<Refusal> {
+  const held = heldOf(lines, variantId);
   const { error } = await api.account.cart.patch({
-    items: {
-      set: [{ variantId, quantity: heldOf(lines, variantId) + quantity }],
-    },
+    items: { set: [{ variantId, quantity: held + quantity }] },
   });
+  if (error && "available" in error.value) {
+    return tooMany(Number(error.value.available), held);
+  }
   if (error) {
-    return cartError("code" in error.value ? error.value.code : undefined);
+    return {
+      error: cartError("code" in error.value ? error.value.code : undefined),
+    };
   }
   window.dispatchEvent(new Event(CART_CHANGE));
 }
 
-async function addAsGuest(variantId: string, quantity: number) {
+async function addAsGuest(
+  variantId: string,
+  quantity: number,
+): Promise<Refusal> {
   const guest = guestItems();
-  const items = withQuantity(
-    guest,
-    variantId,
-    heldOf(guest, variantId) + quantity,
-  );
+  const held = heldOf(guest, variantId);
+  const items = withQuantity(guest, variantId, held + quantity);
   const { data, error } = await api.cart.quote.post({ items });
   if (error) {
-    return cartError();
+    return { error: cartError() };
   }
-  const issue = data.lines.find((line) => line.variantId === variantId)?.issue;
-  if (issue !== null) {
-    return cartError(
-      issue === "INSUFFICIENT_STOCK" ? issue : "VARIANT_NOT_AVAILABLE",
-    );
+  const line = data.lines.find((item) => item.variantId === variantId);
+  if (line?.issue === "INSUFFICIENT_STOCK") {
+    return tooMany(line.available ?? 0, held);
+  }
+  if (!line || line.issue) {
+    return { error: cartError("VARIANT_NOT_AVAILABLE") };
   }
   if (!saveGuestItems(items)) {
-    return cartError();
+    return { error: cartError() };
   }
 }
 
@@ -74,7 +91,10 @@ export function AddToCart({
     const refusal = cart
       ? await addToAccount(cart.lines, variant.id, quantity)
       : await addAsGuest(variant.id, quantity);
-    return refusal ? { error: refusal } : { added: quantity };
+    if (refusal?.room) {
+      setQuantity(refusal.room);
+    }
+    return refusal ? { error: refusal.error } : { added: quantity };
   }, undefined);
 
   return (

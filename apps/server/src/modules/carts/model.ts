@@ -76,6 +76,7 @@ export const cart = t.Object(
           totalPrice: t.Integer(),
           discountAmount: t.Integer(),
           issue: t.Nullable(LineIssue),
+          available: t.Nullable(t.Integer({ minimum: 0 })),
           addedBy: t.Nullable(t.String()),
         },
         { additionalProperties: false },

@@ -13,6 +13,7 @@ import { orderTable, productTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   createSessionCookie,
+  createSharedVariants,
   createTestProducts,
   createTestVariant,
   expectDefined,
@@ -125,6 +126,7 @@ describe.concurrent("cart", () => {
       value: {
         code: "INSUFFICIENT_STOCK",
         detail: `Insufficient stock for variant ${scarce.id}`,
+        available: 1,
       },
     });
     const unchanged = await api.account.cart.get();
@@ -196,7 +198,7 @@ describe.concurrent("cart", () => {
       items: { set: [{ variantId: scarce.id, quantity: 4 }] },
     });
     expect(short.error).toMatchObject({
-      value: { code: "INSUFFICIENT_STOCK" },
+      value: { code: "INSUFFICIENT_STOCK", available: 3 },
     });
     const { data } = await api.account.cart.get();
     expect(data?.lines).toEqual([]);
@@ -255,7 +257,7 @@ describe.concurrent("cart", () => {
     expectDefined(placed);
     const { data } = await api.account.cart.get();
     expect(data).toMatchObject({
-      lines: [{ issue: "INSUFFICIENT_STOCK" }],
+      lines: [{ issue: "INSUFFICIENT_STOCK", available: 3 }],
       blockedBy: `Insufficient stock for variant ${variant.id}`,
     });
   });
@@ -355,12 +357,36 @@ describe.concurrent("cart", () => {
     });
     expect(blocked).toMatchObject({
       lines: [
-        { variantId: short.id, issue: "INSUFFICIENT_STOCK", addedBy: null },
+        {
+          variantId: short.id,
+          issue: "INSUFFICIENT_STOCK",
+          available: 1,
+          addedBy: null,
+        },
       ],
       discount: null,
     });
     expect(blocked?.lines).toHaveLength(1);
     expect(blocked?.blockedBy).not.toBeNull();
+  });
+
+  test("tells how many units a shared stock still allows", async () => {
+    const [large, small] = await createSharedVariants(testDb, {
+      quantity: 1000,
+      usages: [250, 100],
+    });
+    expectDefined(large);
+    expectDefined(small);
+    const { data } = await treaty(quoteRouter).cart.quote.post({
+      items: [
+        { variantId: large.id, quantity: 2 },
+        { variantId: small.id, quantity: 6 },
+      ],
+    });
+    expect(data?.lines).toMatchObject([
+      { variantId: large.id, issue: null, available: null },
+      { variantId: small.id, issue: "INSUFFICIENT_STOCK", available: 5 },
+    ]);
   });
 
   test("refuses an empty or repeated guest quote", async () => {

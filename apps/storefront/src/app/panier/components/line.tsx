@@ -5,18 +5,8 @@ import { Quantity } from "../../../components/quantity";
 import { formatPrice } from "../../../lib/format";
 import { ghost, shot, textLink } from "../../../lib/styles";
 
-const ISSUES = {
-  INSUFFICIENT_STOCK: [
-    "before:bg-ochre",
-    "Stock insuffisant pour cette quantité.",
-    "Réduisez-la pour continuer.",
-  ],
-  UNAVAILABLE: [
-    "before:bg-ember",
-    "N’est plus disponible.",
-    "Retirez-le pour continuer.",
-  ],
-} as const;
+const dot =
+  "flex items-start gap-2 text-[13px] before:mt-[7px] before:size-[7px] before:shrink-0 before:rounded-full";
 
 export function Line({
   by,
@@ -65,16 +55,7 @@ export function Line({
             Ajouté par {by}
           </p>
         ) : null}
-        {line.issue ? (
-          <p
-            className={`flex items-start gap-2 text-[13px] before:mt-[7px] before:size-[7px] before:shrink-0 before:rounded-full ${ISSUES[line.issue][0]}`}
-          >
-            <span>
-              <b className="font-medium">{ISSUES[line.issue][1]}</b>{" "}
-              {ISSUES[line.issue][2]}
-            </span>
-          </p>
-        ) : null}
+        <Issue line={line} onQuantity={onQuantity} pending={pending} />
       </div>
       <p className={`${total} max-sm:hidden sm:text-right`}>
         {formatPrice(line.totalPrice)}
@@ -101,5 +82,49 @@ export function Line({
         <p className={`${total} sm:hidden`}>{formatPrice(line.totalPrice)}</p>
       </div>
     </li>
+  );
+}
+
+function Issue({
+  line,
+  onQuantity,
+  pending,
+}: {
+  line: cart["lines"][number];
+  onQuantity: (quantity: number) => void;
+  pending: boolean;
+}) {
+  if (line.issue === "UNAVAILABLE" || line.available === 0) {
+    return (
+      <p className={`${dot} before:bg-ember`}>
+        <span>
+          <b className="font-medium">
+            {line.issue === "UNAVAILABLE"
+              ? "N’est plus disponible."
+              : "N’est plus en stock."}
+          </b>{" "}
+          Retirez-le pour continuer.
+        </span>
+      </p>
+    );
+  }
+  if (!line.available) {
+    return null;
+  }
+  const { available } = line;
+  return (
+    <p className={`${dot} before:bg-ochre`}>
+      <span>
+        <b className="font-medium">Il n’en reste que {available}.</b>{" "}
+        <button
+          className={textLink}
+          disabled={pending}
+          onClick={() => onQuantity(available)}
+          type="button"
+        >
+          Ajuster à {available}
+        </button>
+      </span>
+    </p>
   );
 }
