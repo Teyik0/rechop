@@ -1,11 +1,18 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { db } from "@spice-world/server/lib/db";
-import { env, mcpResourceUrl } from "@spice-world/server/lib/env";
+import {
+  env,
+  MCP_SCOPES,
+  mcpResourceUrl,
+  SHOP_SCOPES,
+  shopMcpResourceUrl,
+} from "@spice-world/server/lib/env";
 import {
   auth,
   betterAuthPlugin,
   delegatedUsers,
+  isActive,
   isMcpAdmin,
 } from "@spice-world/server/plugins/auth.plugin";
 import type { User } from "@spice-world/server/plugins/auth.plugin";
@@ -17,15 +24,21 @@ import {
   toServerSentEventsResponse,
 } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
+import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
 import { and, eq, getTableColumns, lt } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
 import { Elysia, t } from "elysia";
 import { log } from "evlog";
 
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
-import { CHAT_INSTRUCTIONS } from "./instructions";
+import {
+  CHAT_INSTRUCTIONS,
+  MCP_INSTRUCTIONS,
+  SHOP_MCP_INSTRUCTIONS,
+} from "./instructions";
 import * as McpModel from "./model";
 import { createMcpServer } from "./server";
+import type { Audience } from "./tools";
 import { isScopeSatisfied, routeTools } from "./tools";
 
 const ping = new TextEncoder().encode(": ping\n\n");
@@ -51,7 +64,7 @@ const withHeartbeat = (response: Response) => {
 };
 
 export const chatAgent = (api: AnyElysia) => {
-  const tools = routeTools(api);
+  const tools = routeTools(api, "admin");
 
   return ({
     apiKey,
@@ -101,22 +114,41 @@ export const chatAgent = (api: AnyElysia) => {
   });
 };
 
-export const aiRouter = (api: AnyElysia) => {
-  const tools = routeTools(api);
-  const agent = chatAgent(api);
+const SERVERS = {
+  admin: {
+    resource: mcpResourceUrl,
+    readScope: "mcp:read",
+    scopes: MCP_SCOPES,
+    instructions: MCP_INSTRUCTIONS,
+    allows: isMcpAdmin,
+    delegate: (user: User) => user,
+  },
+  shop: {
+    resource: shopMcpResourceUrl,
+    readScope: "shop:read",
+    scopes: SHOP_SCOPES,
+    instructions: SHOP_MCP_INSTRUCTIONS,
+    allows: isActive,
+    delegate: (user: User): User => ({ ...user, role: "user" }),
+  },
+} satisfies Record<Audience, unknown>;
 
+const protectedMcp = (api: AnyElysia, audience: Audience) => {
+  const { resource, readScope, instructions, allows, delegate } =
+    SERVERS[audience];
+  const tools = routeTools(api, audience);
   const handler = createMcpHandler(
     ({ requestInfo }) => {
       const delegation = requestInfo && delegatedUsers.get(requestInfo);
       if (!delegation) {
         throw new Error("MCP request without a delegated user");
       }
-      return createMcpServer(tools, delegation);
+      return createMcpServer(tools, delegation, instructions);
     },
     { legacy: "reject", onerror: (error) => log.error(error) },
   );
 
-  const fetchMcp = requireMcpAuth(
+  return requireMcpAuth(
     auth,
     async (request, claims) => {
       const clientId = String(claims.azp);
@@ -137,7 +169,7 @@ export const aiRouter = (api: AnyElysia) => {
         .where(eq(userTable.id, String(claims.sub)))
         .limit(1);
 
-      if (!(user && isMcpAdmin(user))) {
+      if (!(user && allows(user))) {
         return Response.json(
           {
             jsonrpc: "2.0",
@@ -150,7 +182,7 @@ export const aiRouter = (api: AnyElysia) => {
 
       delegatedUsers.set(request, {
         agent: { id: clientId, via: "mcp" },
-        user,
+        user: delegate(user),
       });
       return await handler.fetch(request, {
         authInfo: {
@@ -160,22 +192,53 @@ export const aiRouter = (api: AnyElysia) => {
             .split(" ")
             .filter(Boolean),
           expiresAt: Number(claims.exp),
-          resource: new URL(mcpResourceUrl),
+          resource: new URL(resource),
         },
       });
     },
     {
-      resource: mcpResourceUrl,
-      requiredScopes: ["mcp:read"],
-      challengeScopes: ["mcp:read"],
+      resource,
+      requiredScopes: [readScope],
+      challengeScopes: [readScope],
       isScopeSatisfied,
     },
   );
+};
+
+const resourceMetadata =
+  ({ resource, scopes }: (typeof SERVERS)[Audience]) =>
+  async () => ({
+    resource,
+    authorization_servers: [(await auth.$context).baseURL],
+    bearer_methods_supported: ["header"],
+    dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS],
+    scopes_supported: scopes,
+  });
+
+export const aiRouter = (api: AnyElysia) => {
+  const agent = chatAgent(api);
+  const fetchMcp = protectedMcp(api, "admin");
+  const fetchShopMcp = protectedMcp(api, "shop");
 
   return new Elysia({ normalize: false, name: "ai" })
     .use(betterAuthPlugin)
     .post("/mcp", { parse: "none", detail: { hide: true } }, ({ request }) =>
       fetchMcp(request),
+    )
+    .post(
+      "/shop/mcp",
+      { parse: "none", detail: { hide: true } },
+      ({ request }) => fetchShopMcp(request),
+    )
+    .get(
+      "/.well-known/oauth-protected-resource/mcp",
+      { detail: { hide: true } },
+      resourceMetadata(SERVERS.admin),
+    )
+    .get(
+      "/.well-known/oauth-protected-resource/shop/mcp",
+      { detail: { hide: true } },
+      resourceMetadata(SERVERS.shop),
     )
     .post(
       "/chat",

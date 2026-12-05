@@ -18,7 +18,9 @@ import {
 } from "../utils/helper";
 
 const api = new Elysia().use(productsRouter).use(ordersRouter);
-const tools = new Map(routeTools(api).map((tool) => [tool.name, tool]));
+const tools = new Map(
+  routeTools(api, "admin").map((tool) => [tool.name, tool]),
+);
 const admin = await createAdmin(testDb);
 const ask = asker(api, admin);
 

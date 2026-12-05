@@ -5,24 +5,34 @@ import { delegatedUsers } from "@spice-world/server/plugins/auth.plugin";
 import type { AnyElysia } from "elysia";
 import { Elysia } from "elysia";
 
-export type Scope = "mcp:read" | "mcp:write";
+export type Audience = "admin" | "shop";
+export type Scope = "mcp:read" | "mcp:write" | "shop:read" | "shop:write";
 
 export const isScopeSatisfied = (
   required: string,
   granted: ReadonlySet<string>,
 ) =>
   granted.has(required) ||
-  (required === "mcp:read" && granted.has("mcp:write"));
+  (required === "mcp:read" && granted.has("mcp:write")) ||
+  (required === "shop:read" && granted.has("shop:write"));
 
 export const mcpPlugin = new Elysia({
   normalize: false,
   name: "mcp-tools",
 }).macro({
-  mcp: (tool: { name: string; description: string; destructive?: true }) => ({
+  mcp: (tool: {
+    name: string;
+    description: string;
+    destructive?: true;
+    audience?: Audience[];
+  }) => ({
     detail: {
       operationId: tool.name,
       description: tool.description,
-      "x-mcp": { destructive: tool.destructive ?? false },
+      "x-mcp": {
+        destructive: tool.destructive ?? false,
+        audience: tool.audience ?? ["admin"],
+      },
     },
   }),
 });
@@ -204,12 +214,14 @@ const requestOf = (
   });
 };
 
-const toolOf = (app: AnyElysia, route: Route) => {
-  const detail = route.hooks.detail as {
-    description: string;
-    operationId: string;
-    "x-mcp": { destructive: boolean };
-  };
+interface McpDetail {
+  description: string;
+  operationId: string;
+  "x-mcp": { audience: Audience[]; destructive: boolean };
+}
+
+const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
+  const detail = route.hooks.detail as McpDetail;
   const inputs = inputsOf(route);
   const locations = locationsOf(route, inputs);
   for (const { groups } of route.path.matchAll(/:(?<name>\w+)/gu)) {
@@ -229,7 +241,7 @@ const toolOf = (app: AnyElysia, route: Route) => {
       files.length > 0
         ? `${detail.description} File fields are not part of this tool: ${files.join(", ")}. To send them, call ${route.method} ${apiUrl}${route.path} as multipart/form-data.`
         : detail.description,
-    scope: route.method === "GET" ? "mcp:read" : "mcp:write",
+    scope: `${audience === "shop" ? "shop" : "mcp"}:${route.method === "GET" ? "read" : "write"}`,
     annotations: {
       readOnlyHint: route.method === "GET",
       destructiveHint: route.method === "DELETE" || detail["x-mcp"].destructive,
@@ -255,10 +267,14 @@ const toolOf = (app: AnyElysia, route: Route) => {
   } satisfies RouteTool;
 };
 
-export const routeTools = (app: AnyElysia) => {
+export const routeTools = (app: AnyElysia, audience: Audience) => {
   const tools = app.routes
-    .filter(({ hooks }) => hooks.detail?.["x-mcp"])
-    .map((route) => toolOf(app, route));
+    .filter(({ hooks }) =>
+      (hooks.detail as McpDetail | undefined)?.["x-mcp"]?.audience.includes(
+        audience,
+      ),
+    )
+    .map((route) => toolOf(app, route, audience));
   const names = tools.map(({ name }) => name);
   const duplicate = names.find((name, index) => names.indexOf(name) !== index);
   if (duplicate) {

@@ -1305,3 +1305,67 @@ export const oauthClientAssertionTable = pgTable("oauth_client_assertion", {
     withTimezone: true,
   }).notNull(),
 });
+
+export const cartTable = pgTable(
+  "Cart",
+  {
+    userId: text().primaryKey(),
+    discountCodeId: uuid(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [userTable.id],
+      name: "Cart_userId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.discountCodeId],
+      foreignColumns: [discountCodeTable.id],
+      name: "Cart_discountCodeId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
+    index("Cart_discountCodeId_idx").on(table.discountCodeId),
+  ],
+);
+
+export const cartItemTable = pgTable(
+  "CartItem",
+  {
+    userId: text().notNull(),
+    variantId: uuid().notNull(),
+    quantity: integer().notNull(),
+    addedBy: text(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.userId, table.variantId],
+      name: "CartItem_pkey",
+    }),
+    foreignKey({
+      columns: [table.userId],
+      foreignColumns: [cartTable.userId],
+      name: "CartItem_userId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.variantId],
+      foreignColumns: [productVariantTable.id],
+      name: "CartItem_variantId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    index("CartItem_variantId_idx").on(table.variantId),
+    check(
+      "CartItem_quantity_check",
+      sql`${table.quantity} between 1 and 10000`,
+    ),
+  ],
+);

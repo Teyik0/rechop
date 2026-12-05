@@ -67,8 +67,9 @@ export const productsRouter = new Elysia({
       },
       mcp: {
         name: "list_products",
+        audience: ["admin", "shop"],
         description:
-          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. Example: { status: "DRAFT", take: 5 }.',
+          "List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. Example: { take: 5 }.",
       },
     },
     async ({ query, user }) => {
@@ -169,6 +170,7 @@ export const productsRouter = new Elysia({
       },
       mcp: {
         name: "get_product_by_slug",
+        audience: ["admin", "shop"],
         description: "Return one product by its URL slug.",
       },
     },
@@ -195,6 +197,7 @@ export const productsRouter = new Elysia({
       },
       mcp: {
         name: "get_product",
+        audience: ["admin", "shop"],
         description: "Return one product by id. Use after list_products.",
       },
     },
@@ -218,6 +221,7 @@ export const productsRouter = new Elysia({
       },
       mcp: {
         name: "list_product_comments",
+        audience: ["admin", "shop"],
         description:
           "List customer comments on a product. Use an id from list_products.",
       },

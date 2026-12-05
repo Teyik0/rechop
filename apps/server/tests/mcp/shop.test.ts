@@ -1,0 +1,298 @@
+import { describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import {
+  mcpResourceUrl,
+  shopMcpResourceUrl,
+} from "@spice-world/server/lib/env";
+import { cartRouter } from "@spice-world/server/modules/carts";
+import { aiRouter } from "@spice-world/server/modules/mcp";
+import { ordersRouter } from "@spice-world/server/modules/orders";
+import { productsRouter } from "@spice-world/server/modules/products";
+import { auth } from "@spice-world/server/plugins/auth.plugin";
+import { inArray } from "drizzle-orm";
+import { Elysia } from "elysia";
+
+import {
+  oauthClientResourceTable,
+  oauthClientTable,
+  oauthResourceTable,
+} from "../../drizzle/schema";
+import { testDb } from "../setup";
+import {
+  createSessionCookie,
+  createTestVariant,
+  expectDefined,
+} from "../utils/helper";
+
+const app = aiRouter(
+  new Elysia().use(productsRouter).use(ordersRouter).use(cartRouter),
+);
+
+await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });
+
+const { baseURL } = await auth.$context;
+const REDIRECT_URI = "http://localhost/cb";
+const RESOURCE_METADATA = /resource_metadata="(?<url>[^"]+)"/u;
+
+const base64url = (bytes: ArrayBuffer) =>
+  Buffer.from(bytes).toString("base64url");
+
+const registerClient = async () => {
+  await auth.handler(new Request(`${baseURL}/ok`));
+  const resources = await testDb.db
+    .select({ identifier: oauthResourceTable.identifier })
+    .from(oauthResourceTable)
+    .where(
+      inArray(oauthResourceTable.identifier, [
+        shopMcpResourceUrl,
+        mcpResourceUrl,
+      ]),
+    );
+  expect(resources).toHaveLength(2);
+  const clientId = crypto.randomUUID();
+  await testDb.db.insert(oauthClientTable).values({
+    id: clientId,
+    clientId,
+    name: "Shopping agent",
+    redirectUris: [REDIRECT_URI],
+    tokenEndpointAuthMethod: "none",
+    grantTypes: ["authorization_code", "refresh_token"],
+    responseTypes: ["code"],
+    requirePKCE: true,
+  });
+  await testDb.db.insert(oauthClientResourceTable).values(
+    [shopMcpResourceUrl, mcpResourceUrl].map((resourceId) => ({
+      id: crypto.randomUUID(),
+      clientId,
+      resourceId,
+      createdAt: new Date(),
+    })),
+  );
+  return clientId;
+};
+
+const authorize = async (
+  cookie: string,
+  clientId: string,
+  { scope, resource }: { scope: string; resource: string },
+) => {
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)).buffer);
+  const challenge = base64url(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+  );
+  const authorizeUrl = new URL(`${baseURL}/oauth2/authorize`);
+  for (const [key, value] of Object.entries({
+    response_type: "code",
+    client_id: clientId,
+    redirect_uri: REDIRECT_URI,
+    scope,
+    resource,
+    state: "state",
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+  })) {
+    authorizeUrl.searchParams.set(key, value);
+  }
+  const redirect = await auth.handler(
+    new Request(authorizeUrl.href, { headers: { cookie } }),
+  );
+  const consentUrl = new URL(String(redirect.headers.get("location")));
+  return { oauthQuery: consentUrl.search.slice(1), verifier };
+};
+
+const consent = (cookie: string, oauthQuery: string) =>
+  auth.handler(
+    new Request(`${baseURL}/oauth2/consent`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ accept: true, oauth_query: oauthQuery }),
+    }),
+  );
+
+const exchange = async (
+  clientId: string,
+  redirectUrl: string,
+  verifier: string,
+) => {
+  const code = new URL(redirectUrl).searchParams.get("code");
+  expectDefined(code);
+  const response = await auth.handler(
+    new Request(`${baseURL}/oauth2/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        client_id: clientId,
+        code_verifier: verifier,
+        resource: shopMcpResourceUrl,
+      }),
+    }),
+  );
+  const { access_token: token } = (await response.json()) as {
+    access_token: string;
+  };
+  return token;
+};
+
+const connectCustomer = async (
+  scope = "shop:read shop:write",
+  role: "user" | "admin" = "user",
+) => {
+  const cookie = await createSessionCookie(testDb, role);
+  const clientId = await registerClient();
+  const { oauthQuery, verifier } = await authorize(cookie, clientId, {
+    scope,
+    resource: shopMcpResourceUrl,
+  });
+  const consented = await consent(cookie, oauthQuery);
+  expect(consented.status).toBe(200);
+  const { url } = (await consented.json()) as { url: string };
+  return { clientId, cookie, token: await exchange(clientId, url, verifier) };
+};
+
+const rpc = (
+  resource: string,
+  token: string | null,
+  method: string,
+  params: Record<string, unknown> = {},
+) =>
+  app.handle(
+    new Request(resource, {
+      method: "POST",
+      headers: {
+        accept: "application/json, text/event-stream",
+        "content-type": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": method,
+        ...(typeof params.name === "string" && { "mcp-name": params.name }),
+        ...(token && { authorization: `Bearer ${token}` }),
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method,
+        params: {
+          ...params,
+          _meta: {
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientCapabilities": {},
+            "io.modelcontextprotocol/clientInfo": {
+              name: "test",
+              version: "1.0.0",
+            },
+          },
+        },
+      }),
+    }),
+  );
+
+describe.concurrent("shop MCP", () => {
+  test("publishes its own protected resource metadata", async () => {
+    const challenge = await rpc(shopMcpResourceUrl, null, "tools/list");
+    expect(challenge.status).toBe(401);
+    const metadataUrl = RESOURCE_METADATA.exec(
+      String(challenge.headers.get("www-authenticate")),
+    )?.groups?.url;
+    expectDefined(metadataUrl);
+    const metadata = await app.handle(new Request(metadataUrl));
+    expect(await metadata.json()).toMatchObject({
+      resource: shopMcpResourceUrl,
+      authorization_servers: [baseURL],
+      bearer_methods_supported: ["header"],
+      scopes_supported: ["shop:read", "shop:write"],
+    });
+  });
+
+  test("advertises only the admin scopes on the admin resource", async () => {
+    const url = new URL(
+      "/.well-known/oauth-protected-resource/mcp",
+      mcpResourceUrl,
+    ).href;
+    const generated = await auth.handler(new Request(url));
+    const served = await app.handle(new Request(url));
+    expect(await served.json()).toEqual({
+      ...((await generated.json()) as Record<string, unknown>),
+      scopes_supported: ["mcp:read", "mcp:write"],
+    });
+  });
+
+  test("lets a customer consent and fill the cart through an agent", async () => {
+    const { clientId, cookie, token } = await connectCustomer();
+    const list = await rpc(shopMcpResourceUrl, token, "tools/list");
+    const { result } = (await list.json()) as {
+      result: { tools: { name: string }[] };
+    };
+    expect(result.tools.map(({ name }) => name).sort()).toEqual([
+      "get_cart",
+      "get_product",
+      "get_product_by_slug",
+      "list_product_comments",
+      "list_products",
+      "update_cart",
+    ]);
+
+    const variant = await createTestVariant(testDb, { price: 800 });
+    const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
+      name: "update_cart",
+      arguments: { items: { set: [{ variantId: variant.id, quantity: 2 }] } },
+    });
+    const called = (await call.json()) as {
+      result: { isError: boolean; content: [{ text: string }] };
+    };
+    expect(called.result.isError).toBe(false);
+    expect(JSON.parse(called.result.content[0].text)).toMatchObject({
+      lines: [{ variantId: variant.id, quantity: 2, addedBy: clientId }],
+    });
+
+    const shopper = treaty(cartRouter, { headers: { cookie } });
+    const { data } = await shopper.account.cart.get();
+    expect(data).toMatchObject({ lines: [{ addedBy: clientId }] });
+  });
+
+  test("binds the token to the shop resource only", async () => {
+    const { token } = await connectCustomer();
+    const admin = await rpc(mcpResourceUrl, token, "tools/list");
+    expect(admin.status).toBe(401);
+  });
+
+  test("delegates an admin as a customer on the shop server", async () => {
+    const { token } = await connectCustomer("shop:read", "admin");
+    const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
+      name: "list_products",
+      arguments: { sortBy: "stock" },
+    });
+    const called = (await call.json()) as {
+      result: { isError: boolean; content: [{ text: string }] };
+    };
+    expect(called.result.isError).toBe(true);
+    expect(called.result.content[0].text).toContain("STOCK_SORT_FORBIDDEN");
+  });
+
+  test("refuses a customer the admin resource at consent", async () => {
+    const cookie = await createSessionCookie(testDb, "user");
+    const clientId = await registerClient();
+    const { oauthQuery } = await authorize(cookie, clientId, {
+      scope: "mcp:read",
+      resource: mcpResourceUrl,
+    });
+    const response = await consent(cookie, oauthQuery);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: "MCP_ADMIN_REQUIRED",
+    });
+  });
+
+  test("asks a read-only agent to step up before changing the cart", async () => {
+    const { token } = await connectCustomer("shop:read");
+    const variant = await createTestVariant(testDb);
+    const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
+      name: "update_cart",
+      arguments: { items: { set: [{ variantId: variant.id, quantity: 1 }] } },
+    });
+    expect(call.status).toBe(403);
+    expect(call.headers.get("www-authenticate")).toContain("shop:write");
+  });
+});

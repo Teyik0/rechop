@@ -1,0 +1,464 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { cartRouter } from "@spice-world/server/modules/carts";
+import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
+import { discountService } from "@spice-world/server/modules/discounts/service";
+import { orderService } from "@spice-world/server/modules/orders/service";
+import { productService } from "@spice-world/server/modules/products/service";
+import { eq, sql } from "drizzle-orm";
+
+import { orderTable, productTable } from "../drizzle/schema";
+import { testDb } from "./setup";
+import {
+  createSessionCookie,
+  createTestProducts,
+  createTestVariant,
+  expectDefined,
+  insertVariant,
+  mockStripe,
+  randomLowerString,
+  shippingAddress,
+} from "./utils/helper";
+
+const shopper = async () =>
+  treaty(cartRouter, {
+    headers: { cookie: await createSessionCookie(testDb, "user") },
+  });
+
+const versionOf = async (productId: string) => {
+  const [product] = await testDb.db
+    .select({ version: productTable.version })
+    .from(productTable)
+    .where(eq(productTable.id, productId));
+  expectDefined(product);
+  return product.version;
+};
+
+const createDiscount = async (
+  rule: Omit<DiscountModel.postBody, "name" | "codes">,
+) => {
+  const created = await discountService.post({
+    name: "cart discount",
+    codes: { code: `C${randomLowerString(12).toUpperCase()}` },
+    ...rule,
+  });
+  if (created instanceof Error) {
+    throw created;
+  }
+  const [first] = created.response.codes;
+  expectDefined(first);
+  return first.code;
+};
+
+describe.concurrent("cart", () => {
+  let stripe: Awaited<ReturnType<typeof mockStripe>>;
+
+  beforeAll(async () => {
+    stripe = await mockStripe();
+  });
+
+  afterAll(() => {
+    stripe.restore();
+  });
+
+  test("sets a line idempotently and prices it", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb, { price: 1200 });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 2 }] },
+    });
+    const { data, error } = await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 2 }] },
+    });
+    expect(error).toBeNull();
+    expect(data).toMatchObject({
+      lines: [
+        {
+          variantId: variant.id,
+          quantity: 2,
+          unitPrice: 1200,
+          totalPrice: 2400,
+          issue: null,
+          addedBy: null,
+        },
+      ],
+      subtotalAmount: 2400,
+      shippingAmount: 500,
+      totalAmount: 2900,
+      discount: null,
+      blockedBy: null,
+    });
+  });
+
+  test("applies a patch all or nothing", async () => {
+    const api = await shopper();
+    const [cumin, paprika, scarce] = await Promise.all([
+      createTestVariant(testDb, { price: 1000 }),
+      createTestVariant(testDb, { price: 500 }),
+      createTestVariant(testDb, { stock: 1 }),
+    ]);
+    await api.account.cart.patch({
+      items: {
+        set: [
+          { variantId: cumin.id, quantity: 1 },
+          { variantId: paprika.id, quantity: 2 },
+        ],
+      },
+    });
+    const refused = await api.account.cart.patch({
+      items: {
+        set: [
+          { variantId: cumin.id, quantity: 4 },
+          { variantId: scarce.id, quantity: 2 },
+        ],
+        remove: [paprika.id],
+      },
+    });
+    expect(refused.error).toMatchObject({
+      status: 409,
+      value: {
+        code: "INSUFFICIENT_STOCK",
+        detail: `Insufficient stock for variant ${scarce.id}`,
+      },
+    });
+    const unchanged = await api.account.cart.get();
+    expect(
+      unchanged.data?.lines.map(({ variantId, quantity }) => ({
+        variantId,
+        quantity,
+      })),
+    ).toEqual(
+      expect.arrayContaining([
+        { variantId: cumin.id, quantity: 1 },
+        { variantId: paprika.id, quantity: 2 },
+      ]),
+    );
+    expect(unchanged.data?.lines).toHaveLength(2);
+    const { data } = await api.account.cart.patch({
+      items: {
+        set: [{ variantId: cumin.id, quantity: 4 }],
+        remove: [paprika.id],
+      },
+    });
+    expect(
+      data?.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
+    ).toEqual([{ variantId: cumin.id, quantity: 4 }]);
+  });
+
+  test("refuses a variant named twice in one patch", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb);
+    const { error } = await api.account.cart.patch({
+      items: {
+        set: [{ variantId: variant.id, quantity: 1 }],
+        remove: [variant.id],
+      },
+    });
+    expect(error).toMatchObject({ status: 422 });
+  });
+
+  test("reports an empty cart as blocked", async () => {
+    const api = await shopper();
+    const { data } = await api.account.cart.get();
+    expect(data).toMatchObject({
+      lines: [],
+      totalAmount: 500,
+      blockedBy: "The cart is empty",
+    });
+  });
+
+  test("refuses a variant that is not for sale or short of stock", async () => {
+    const api = await shopper();
+    const [draft, scarce] = await Promise.all([
+      createTestVariant(testDb, { status: "DRAFT" }),
+      createTestVariant(testDb, { stock: 3 }),
+    ]);
+    const unpublished = await api.account.cart.patch({
+      items: { set: [{ variantId: draft.id, quantity: 1 }] },
+    });
+    expect(unpublished.error).toMatchObject({
+      status: 409,
+      value: { code: "VARIANT_NOT_AVAILABLE" },
+    });
+    const missing = await api.account.cart.patch({
+      items: { set: [{ variantId: Bun.randomUUIDv7(), quantity: 1 }] },
+    });
+    expect(missing.error).toMatchObject({
+      value: { code: "VARIANT_NOT_AVAILABLE" },
+    });
+    const short = await api.account.cart.patch({
+      items: { set: [{ variantId: scarce.id, quantity: 4 }] },
+    });
+    expect(short.error).toMatchObject({
+      value: { code: "INSUFFICIENT_STOCK" },
+    });
+    const { data } = await api.account.cart.get();
+    expect(data?.lines).toEqual([]);
+  });
+
+  test("follows product changes without a copy to refresh", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb, { price: 1000 });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+
+    const repriced = await productService.patch({
+      id: variant.productId,
+      expectedVersion: await versionOf(variant.productId),
+      variants: { update: [{ id: variant.id, price: 1500 }] },
+    });
+    expect(repriced).not.toBeInstanceOf(Error);
+    const afterPrice = await api.account.cart.get();
+    expect(afterPrice.data).toMatchObject({
+      lines: [{ unitPrice: 1500, totalPrice: 1500, issue: null }],
+      subtotalAmount: 1500,
+    });
+
+    const archived = await productService.patch({
+      id: variant.productId,
+      expectedVersion: await versionOf(variant.productId),
+      status: "ARCHIVED",
+    });
+    expect(archived).not.toBeInstanceOf(Error);
+    const afterArchive = await api.account.cart.get();
+    expect(afterArchive.data).toMatchObject({
+      lines: [{ variantId: variant.id, issue: "UNAVAILABLE" }],
+      subtotalAmount: 0,
+      blockedBy: `Variant ${variant.id} is not available for purchase`,
+    });
+
+    await productService.delete({ id: variant.productId });
+    const afterDelete = await api.account.cart.get();
+    expect(afterDelete.data?.lines).toEqual([]);
+  });
+
+  test("flags a line whose stock dropped after it was added", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb, { stock: 5 });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 5 }] },
+    });
+    const other = await shopper();
+    await other.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 2 }] },
+    });
+    const { data: placed } = await other.account.cart.checkout.post({
+      shippingAddress,
+    });
+    expectDefined(placed);
+    const { data } = await api.account.cart.get();
+    expect(data).toMatchObject({
+      lines: [{ issue: "INSUFFICIENT_STOCK" }],
+      blockedBy: `Insufficient stock for variant ${variant.id}`,
+    });
+  });
+
+  test("keeps a code that does not fit yet and applies it once it does", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb, { price: 1000 });
+    const code = await createDiscount({
+      kind: "PERCENT",
+      value: 10,
+      appliesTo: "ORDER",
+      minSubtotal: 3000,
+    });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+    const unknown = await api.account.cart.patch({ discountCode: "NOPE-404" });
+    expect(unknown.error).toMatchObject({
+      status: 404,
+      value: { code: "DISCOUNT_CODE_NOT_FOUND" },
+    });
+    const kept = await api.account.cart.patch({ discountCode: code });
+    expect(kept.data).toMatchObject({
+      discount: {
+        code,
+        problem: "This code needs 3000 cents of eligible items",
+      },
+      discountAmount: 0,
+      blockedBy: "This code needs 3000 cents of eligible items",
+    });
+    const { data } = await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 3 }] },
+    });
+    expect(data).toMatchObject({
+      discount: { code, problem: null },
+      lines: [{ discountAmount: 300 }],
+      subtotalAmount: 3000,
+      discountAmount: 300,
+      totalAmount: 3200,
+      blockedBy: null,
+    });
+    const removed = await api.account.cart.patch({ discountCode: null });
+    expect(removed.data).toMatchObject({ discount: null, discountAmount: 0 });
+  });
+
+  test("merges a guest cart with the max of each quantity, idempotently", async () => {
+    const api = await shopper();
+    const [cumin, paprika, draft] = await Promise.all([
+      createTestVariant(testDb),
+      createTestVariant(testDb),
+      createTestVariant(testDb, { status: "DRAFT" }),
+    ]);
+    await api.account.cart.patch({
+      items: { set: [{ variantId: cumin.id, quantity: 2 }] },
+    });
+    const guest = [
+      { variantId: cumin.id, quantity: 1 },
+      { variantId: paprika.id, quantity: 3 },
+      { variantId: draft.id, quantity: 1 },
+    ];
+    const first = await api.account.cart.merge.post({ items: guest });
+    const second = await api.account.cart.merge.post({ items: guest });
+    expect(first.data?.skipped).toEqual([draft.id]);
+    expect(second.data).toEqual(first.data);
+    expect(
+      second.data?.cart.lines.map(({ variantId, quantity }) => ({
+        variantId,
+        quantity,
+      })),
+    ).toEqual([
+      { variantId: cumin.id, quantity: 2 },
+      { variantId: paprika.id, quantity: 3 },
+    ]);
+  });
+
+  test("holds at most 100 lines", async () => {
+    const api = await shopper();
+    const [product] = await createTestProducts(testDb, 1);
+    expectDefined(product);
+    const variants = await Promise.all(
+      Array.from({ length: 101 }, () =>
+        insertVariant(testDb.db, {
+          productId: product.id,
+          price: 100,
+          sku: crypto.randomUUID(),
+        }),
+      ),
+    );
+    const [last, ...hundred] = variants;
+    expectDefined(last);
+    const merged = await api.account.cart.merge.post({
+      items: hundred.map(({ id }) => ({ variantId: id, quantity: 1 })),
+    });
+    expect(merged.data?.cart.lines).toHaveLength(100);
+    const { error } = await api.account.cart.patch({
+      items: { set: [{ variantId: last.id, quantity: 1 }] },
+    });
+    expect(error).toMatchObject({ status: 409, value: { code: "CART_FULL" } });
+  });
+
+  test("serializes concurrent patches of one cart", async () => {
+    const api = await shopper();
+    const [cumin, paprika] = await Promise.all([
+      createTestVariant(testDb),
+      createTestVariant(testDb),
+    ]);
+    const patches = await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        api.account.cart.patch({
+          items: {
+            set: (index % 2 ? [cumin, paprika] : [paprika, cumin]).map(
+              ({ id }) => ({ variantId: id, quantity: index + 1 }),
+            ),
+          },
+        }),
+      ),
+    );
+    expect(patches.map(({ error }) => error)).toEqual(
+      Array.from({ length: 6 }, () => null),
+    );
+  });
+
+  test("treats the shopper's own abandoned checkout as releasable", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb, { price: 2000 });
+    const code = await createDiscount({
+      kind: "AMOUNT",
+      value: 500,
+      appliesTo: "ORDER",
+      oncePerCustomer: true,
+    });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+      discountCode: code,
+    });
+    const first = await api.account.cart.checkout.post({ shippingAddress });
+    expectDefined(first.data);
+    const { data: held } = await api.account.cart.get();
+    expect(held?.discount?.problem).toBeString();
+
+    await testDb.db
+      .update(orderTable)
+      .set({ createdAt: sql`now() - interval '1 minute'` })
+      .where(eq(orderTable.id, first.data.order.id));
+    const { data: released } = await api.account.cart.get();
+    expect(released).toMatchObject({
+      discount: { code, problem: null },
+      discountAmount: 500,
+      blockedBy: null,
+    });
+    const reapplied = await api.account.cart.patch({ discountCode: code });
+    expect(reapplied.error).toBeNull();
+    const second = await api.account.cart.checkout.post({ shippingAddress });
+    expect(second.error).toBeNull();
+    expect(second.data?.order).toMatchObject({
+      discountCode: code,
+      discountAmount: 500,
+    });
+  });
+
+  test("checks out the cart and removes what was paid", async () => {
+    const api = await shopper();
+    const [kept, bought] = await Promise.all([
+      createTestVariant(testDb, { price: 2000 }),
+      createTestVariant(testDb, { price: 3000 }),
+    ]);
+    const code = await createDiscount({
+      kind: "AMOUNT",
+      value: 500,
+      appliesTo: "ORDER",
+    });
+    const empty = await api.account.cart.checkout.post({ shippingAddress });
+    expect(empty.error).toMatchObject({
+      status: 409,
+      value: { code: "CART_EMPTY" },
+    });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: kept.id, quantity: 3 }] },
+    });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: bought.id, quantity: 1 }] },
+    });
+    await api.account.cart.patch({ discountCode: code });
+    const { data: priced } = await api.account.cart.get();
+    const { data, error } = await api.account.cart.checkout.post({
+      shippingAddress,
+    });
+    expect(error).toBeNull();
+    expectDefined(data);
+    expect(data.order).toMatchObject({
+      totalAmount: priced?.totalAmount,
+      discountCode: code,
+      discountAmount: 500,
+    });
+
+    await api.account.cart.patch({
+      items: { set: [{ variantId: kept.id, quantity: 5 }] },
+    });
+    await orderService.handleOrderPaid(
+      data.order.stripeSessionId,
+      data.order.id,
+      `pi_${data.order.id}`,
+      data.order.totalAmount,
+    );
+    const after = await api.account.cart.get();
+    expect(after.data).toMatchObject({
+      lines: [{ variantId: kept.id, quantity: 2 }],
+      discount: null,
+    });
+  });
+});
