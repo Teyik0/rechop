@@ -73,6 +73,7 @@ function validateEnv(): EnvSchema {
       AXIOM_TOKEN: process.env.AXIOM_TOKEN,
       DASHBOARD_URL: process.env.DASHBOARD_URL,
       AI_API_KEY: process.env.AI_API_KEY,
+      PROXY_SECRET: process.env.PROXY_SECRET,
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
       STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
