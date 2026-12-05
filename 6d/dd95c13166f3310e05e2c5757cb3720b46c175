@@ -1,0 +1,28 @@
+apps/server/tests/orders/discounts.test.ts
+  s_0b5c24e39084e6::t_7eff25e2083607 902-909,911-930
+  s_0b5c24e39084e6::t_9c1dc1958bc1db 910,931-933
+  s_0b5c24e39084e6::t_75e0d0239d4415 934-935
+apps/server/tests/orders/webhook.test.ts
+  s_0b5c24e39084e6::t_93dfa62000c04e 147,149-150
+  s_0b5c24e39084e6::t_9c1dc1958bc1db 136,138-145
+  s_0b5c24e39084e6::t_f597ad8b0e6930 148
+apps/server/src/modules/orders/service.ts
+  s_0b5c24e39084e6::t_5933fb624fb9ee 430-431
+  s_0b5c24e39084e6::t_f4b6ee5a3cdbc0 426-429
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6ddd95c13166f3310e05e2c5757cb3720b46c175",
+  "prompts": {},
+  "sessions": {
+    "s_0b5c24e39084e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
