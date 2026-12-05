@@ -1,7 +1,7 @@
-import { Await, defineRoute } from "@teyik0/furin";
+import { defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
-import { Suspense, useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import { api, authClient } from "../../lib/api";
 import { formatMonth } from "../../lib/format";
@@ -13,9 +13,9 @@ import { Failure } from "./components/row";
 import { Security } from "./components/security";
 
 export const route = defineRoute("/compte/")
-  .config({ mode: "isr", revalidate: 3600 })
-  .requestLoader(async ({ headers }) => {
-    const cookie = { cookie: headers.get("cookie") ?? "" };
+  .config({ mode: "ssr" })
+  .loader(async ({ headers, redirect }) => {
+    const cookie = { cookie: headers.cookie ?? "" };
     const session = await authClient.getSession({
       query: { disableCookieCache: true },
       fetchOptions: { headers: cookie },
@@ -24,7 +24,7 @@ export const route = defineRoute("/compte/")
       throw new Error(session.error.message);
     }
     if (!session.data) {
-      return { account: null };
+      throw redirect("/connexion");
     }
     const [orders, sessions, passkeys, accounts, apps] = await Promise.all([
       api.orders.get({
@@ -74,54 +74,44 @@ export const route = defineRoute("/compte/")
     ],
   }))
   .page(({ account }) => (
-    <Suspense fallback={<Hero title="Bonjour." />}>
-      <Await resolve={account}>
-        {(data) =>
-          data ? (
-            <>
-              <Hero
-                aside={<SignOut />}
-                title={
-                  <>
-                    Bonjour, <em>{data.user.name}.</em>
-                  </>
-                }
-              >
-                <p className="text-label mt-4 flex flex-wrap gap-x-7 gap-y-2.5 uppercase opacity-85 md:mt-5.5">
-                  <span>Client depuis {formatMonth(data.user.createdAt)}</span>
-                  <span
-                    className="text-sm font-normal tracking-normal normal-case"
-                    translate="no"
-                  >
-                    {data.user.email}
-                  </span>
-                </p>
-              </Hero>
-              <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
-                <Rail />
-                <div className="grid gap-22">
-                  <Orders orders={data.orders} userId={data.user.id} />
-                  <Profile
-                    email={data.user.email}
-                    emailVerified={data.user.emailVerified}
-                    hasPassword={data.hasPassword}
-                    name={data.user.name}
-                  />
-                  <Security
-                    current={data.current}
-                    passkeys={data.passkeys}
-                    sessions={data.sessions}
-                  />
-                  <Assistants apps={data.apps} />
-                </div>
-              </div>
-            </>
-          ) : (
-            <ToSignIn />
-          )
+    <>
+      <Hero
+        aside={<SignOut />}
+        title={
+          <>
+            Bonjour, <em>{account.user.name}.</em>
+          </>
         }
-      </Await>
-    </Suspense>
+      >
+        <p className="text-label mt-4 flex flex-wrap gap-x-7 gap-y-2.5 uppercase opacity-85 md:mt-5.5">
+          <span>Client depuis {formatMonth(account.user.createdAt)}</span>
+          <span
+            className="text-sm font-normal tracking-normal normal-case"
+            translate="no"
+          >
+            {account.user.email}
+          </span>
+        </p>
+      </Hero>
+      <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
+        <Rail />
+        <div className="grid gap-22">
+          <Orders orders={account.orders} userId={account.user.id} />
+          <Profile
+            email={account.user.email}
+            emailVerified={account.user.emailVerified}
+            hasPassword={account.hasPassword}
+            name={account.user.name}
+          />
+          <Security
+            current={account.current}
+            passkeys={account.passkeys}
+            sessions={account.sessions}
+          />
+          <Assistants apps={account.apps} />
+        </div>
+      </div>
+    </>
   ));
 
 const SECTIONS = [
@@ -195,14 +185,6 @@ function Rail() {
       ))}
     </nav>
   );
-}
-
-function ToSignIn() {
-  const navigate = useNavigate();
-  useEffect(() => {
-    navigate({ to: "/connexion", replace: true });
-  }, [navigate]);
-  return <Hero title="Bonjour." />;
 }
 
 function SignOut() {
