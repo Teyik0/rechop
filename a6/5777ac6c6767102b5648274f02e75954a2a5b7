@@ -1,0 +1,21 @@
+apps/storefront/src/app/compte/page.tsx
+  s_ad1b8062f8724a::t_b1e09bc90468dc 16-18,27
+  s_ad1b8062f8724a::t_87887c18142ecc 1,4,82,87,92,99,101-104,107-109,111
+  s_ad1b8062f8724a::t_c9a2478b2389a4 77-81,83,85-86,88-91,93-98,100,105-106,110,112-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a65777ac6c6767102b5648274f02e75954a2a5b7",
+  "prompts": {},
+  "sessions": {
+    "s_ad1b8062f8724a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b332afc-f1ae-4c2b-8f00-48747be7a034",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
