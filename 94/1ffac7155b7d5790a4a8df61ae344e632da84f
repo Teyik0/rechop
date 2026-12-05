@@ -1,0 +1,31 @@
+apps/server/src/modules/discounts/service.ts
+  s_0b5c24e39084e6::t_cbc3a7b961abf5 332-338
+  s_0b5c24e39084e6::t_20f9073b6ec0ff 327-331,339-343,356-366
+apps/server/src/modules/orders/errors.ts
+  s_0b5c24e39084e6::t_cc2285e4460a08 88-94
+apps/server/src/plugins/auth.plugin.tsx
+  s_0b5c24e39084e6::t_ec66d0d1e203d5 294
+apps/server/src/modules/orders/service.ts
+  s_0b5c24e39084e6::t_ec66d0d1e203d5 387,432
+  s_0b5c24e39084e6::t_cc2285e4460a08 58,404,406-408
+apps/server/tests/orders/discounts.test.ts
+  s_0b5c24e39084e6::t_0a51b081418ef2 842-844,848,854,868-877,881,885
+apps/server/tests/orders/webhook.test.ts
+  s_0b5c24e39084e6::t_50de418ed8947e 153-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "941ffac7155b7d5790a4a8df61ae344e632da84f",
+  "prompts": {},
+  "sessions": {
+    "s_0b5c24e39084e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
