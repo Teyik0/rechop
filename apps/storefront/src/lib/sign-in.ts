@@ -2,6 +2,7 @@ import type { Router } from "@teyik0/furin/link";
 import { useSyncExternalStore } from "react";
 
 import { authClient } from "./api";
+import { CART_CHANGE } from "./cart";
 
 const noSubscription = () => () => undefined;
 
@@ -16,11 +17,9 @@ export const inOAuthFlow = () =>
   new URLSearchParams(window.location.search).has("sig");
 
 const returnPath = () => {
-  const target = new URL(
-    new URLSearchParams(window.location.search).get("retour") ?? "/compte",
-    window.location.origin,
-  );
-  return target.origin === window.location.origin
+  const retour = new URLSearchParams(window.location.search).get("retour");
+  const target = URL.parse(retour ?? "/compte", window.location.origin);
+  return target?.origin === window.location.origin
     ? `${target.pathname}${target.search}${target.hash}`
     : "/compte";
 };
@@ -51,6 +50,7 @@ export const finishSignIn = async (
     window.location.assign(data.url);
     return;
   }
+  window.dispatchEvent(new Event(CART_CHANGE));
   await navigate(returnPath());
 };
 

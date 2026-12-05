@@ -118,7 +118,10 @@ function Address({ name }: { name?: string }) {
           "code" in refused.value ? refused.value.code : undefined,
         );
       }
-      window.location.assign(data.checkoutUrl ?? "/commande/confirmee");
+      if (!data.checkoutUrl) {
+        return cartError("STRIPE_UNAVAILABLE");
+      }
+      window.location.assign(data.checkoutUrl);
     },
     undefined,
   );

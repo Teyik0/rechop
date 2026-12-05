@@ -7,6 +7,14 @@ export class OrderNotFound extends HTTPError.id(
   override readonly detail = "Order not found";
 }
 
+export class ShopOriginRequired extends HTTPError.id(
+  "SHOP_ORIGIN_REQUIRED",
+  "Forbidden",
+) {
+  override readonly detail =
+    "Checkout must start from a shop listed in SHOP_ORIGINS";
+}
+
 export class StripeUnavailable extends HTTPError.id(
   "STRIPE_UNAVAILABLE",
   "Bad Gateway",

@@ -2,6 +2,7 @@ import type { Purge } from "@spice-world/server/lib/cdn";
 import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
 import { catchConstraints, db, rowColumn } from "@spice-world/server/lib/db";
+import { shopOrigins } from "@spice-world/server/lib/env";
 import type { SQL } from "drizzle-orm";
 import {
   and,
@@ -51,6 +52,7 @@ import {
   PriceChanged,
   RefundFailed,
   RefundPending,
+  ShopOriginRequired,
   StripeUnavailable,
 } from "./errors";
 import { priceCart, readCart, readStock } from "./helpers/cart";
@@ -97,6 +99,9 @@ export const orderService = {
     ip?: string | null;
     origin: string;
   }) {
+    if (!shopOrigins.includes(origin)) {
+      return new ShopOriginRequired();
+    }
     const variantIds = items.map(({ variantId }) => variantId);
     const readCode = async (tx: Tx | typeof db, lock = false) =>
       discountCode

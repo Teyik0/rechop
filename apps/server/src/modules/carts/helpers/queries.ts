@@ -1,5 +1,5 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import {
   cartItemTable,
@@ -7,6 +7,7 @@ import {
   discountCodeTable,
   imageTable,
   productTable,
+  productVariantTable,
 } from "../../../../drizzle/schema";
 import { DiscountNotApplicable } from "../../discounts/errors";
 import { readDiscount } from "../../discounts/helpers/redeem";
@@ -21,6 +22,19 @@ import {
 } from "../../orders/helpers/cart";
 import { InsufficientStock } from "../../products/errors";
 import type * as CartModel from "../model";
+
+export const liveVariants = (tx: Tx | typeof db, variantIds: string[]) =>
+  tx
+    .select({ id: productVariantTable.id })
+    .from(productVariantTable)
+    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
+    .where(
+      and(
+        inArray(productVariantTable.id, variantIds),
+        eq(productTable.status, "PUBLISHED"),
+      ),
+    )
+    .orderBy(asc(productVariantTable.id));
 
 export const readItems = (tx: Tx | typeof db, userId: string) =>
   tx

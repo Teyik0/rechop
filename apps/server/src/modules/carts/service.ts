@@ -1,10 +1,9 @@
 import { catchConstraints, db, rowColumn } from "@spice-world/server/lib/db";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import {
   cartItemTable,
   cartTable,
-  productTable,
   productVariantTable,
 } from "../../../drizzle/schema";
 import { limitAttempts } from "../discounts/helpers/attempts";
@@ -13,6 +12,7 @@ import { orderService } from "../orders/service";
 import { CartEmpty, CartFull } from "./errors";
 import { patchedItems } from "./helpers/patch";
 import {
+  liveVariants,
   lockCart,
   priceItems,
   readCode,
@@ -27,9 +27,19 @@ export const cartService = {
   },
 
   async quote({ items }: CartModel.itemsBody) {
+    const live = new Set(
+      (
+        await liveVariants(
+          db,
+          items.map(({ variantId }) => variantId),
+        )
+      ).map(({ id }) => id),
+    );
     return await priceItems(
       db,
-      items.map((item) => ({ ...item, addedBy: null })),
+      items
+        .filter(({ variantId }) => live.has(variantId))
+        .map((item) => ({ ...item, addedBy: null })),
     );
   },
 
@@ -106,24 +116,10 @@ export const cartService = {
     return await catchConstraints(
       [CartFull],
       db.transaction(async (tx) => {
-        const live = await tx
-          .select({ id: productVariantTable.id })
-          .from(productVariantTable)
-          .innerJoin(
-            productTable,
-            eq(productTable.id, productVariantTable.productId),
-          )
-          .where(
-            and(
-              inArray(
-                productVariantTable.id,
-                items.map(({ variantId }) => variantId),
-              ),
-              eq(productTable.status, "PUBLISHED"),
-            ),
-          )
-          .orderBy(asc(productVariantTable.id))
-          .for("key share", { of: productVariantTable });
+        const live = await liveVariants(
+          tx,
+          items.map(({ variantId }) => variantId),
+        ).for("key share", { of: productVariantTable });
         const liveIds = new Set(live.map(({ id }) => id));
         const kept = items.filter(({ variantId }) => liveIds.has(variantId));
         await lockCart(tx, userId);

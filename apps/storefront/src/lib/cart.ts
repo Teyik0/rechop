@@ -1,4 +1,5 @@
-import type { itemsBody } from "@spice-world/server/modules/carts/model";
+import { itemsBody } from "@spice-world/server/modules/carts/model";
+import { Value } from "typebox/value";
 
 export type CartItems = itemsBody["items"];
 
@@ -8,7 +9,8 @@ export const CART_CHANGE = "panier";
 
 export const guestItems = (): CartItems => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    const items = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return Value.Check(itemsBody, { items }) ? items : [];
   } catch {
     return [];
   }
@@ -21,6 +23,9 @@ export const saveGuestItems = (items: CartItems) => {
     } else {
       localStorage.removeItem(KEY);
     }
+    return true;
+  } catch {
+    return false;
   } finally {
     window.dispatchEvent(new Event(CART_CHANGE));
   }

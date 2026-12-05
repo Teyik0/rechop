@@ -20,11 +20,15 @@ import {
   mockStripe,
   randomLowerString,
   shippingAddress,
+  shopOrigin,
 } from "./utils/helper";
 
 const shopper = async () =>
   treaty(cartRouter, {
-    headers: { cookie: await createSessionCookie(testDb, "user") },
+    headers: {
+      cookie: await createSessionCookie(testDb, "user"),
+      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+    },
   });
 
 const versionOf = async (productId: string) => {
@@ -327,7 +331,7 @@ describe.concurrent("cart", () => {
     ]);
   });
 
-  test("quotes a guest cart like the same account cart", async () => {
+  test("quotes a guest cart like the account cart, without unpublished products", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb, { price: 1200 });
     const short = await createTestVariant(testDb, { stock: 1 });
@@ -352,10 +356,10 @@ describe.concurrent("cart", () => {
     expect(blocked).toMatchObject({
       lines: [
         { variantId: short.id, issue: "INSUFFICIENT_STOCK", addedBy: null },
-        { variantId: unpublished.id, issue: "UNAVAILABLE" },
       ],
       discount: null,
     });
+    expect(blocked?.lines).toHaveLength(1);
     expect(blocked?.blockedBy).not.toBeNull();
   });
 
@@ -458,7 +462,7 @@ describe.concurrent("cart", () => {
     });
   });
 
-  test("sends Stripe back to the shop the checkout came from", async () => {
+  test("sends Stripe back to the calling shop and refuses other origins", async () => {
     const shop = "http://localhost:4173";
     const api = treaty(cartRouter, {
       headers: {
@@ -480,6 +484,19 @@ describe.concurrent("cart", () => {
         cancel_url: `${shop}/checkout/cancel`,
       }),
     );
+    const direct = treaty(cartRouter, {
+      headers: { cookie: await createSessionCookie(testDb, "user") },
+    });
+    await direct.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+    const refused = await direct.account.cart.checkout.post({
+      shippingAddress,
+    });
+    expect(refused.error).toMatchObject({
+      status: 403,
+      value: { code: "SHOP_ORIGIN_REQUIRED" },
+    });
   });
 
   test("checks out the cart and removes what was paid", async () => {

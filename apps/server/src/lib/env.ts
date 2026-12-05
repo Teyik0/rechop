@@ -97,7 +97,7 @@ function validateEnv(): EnvSchema {
 // Run validation immediately on module load and get the parsed result
 export const env = validateEnv();
 
-const shopOrigins = env.SHOP_ORIGINS.split(",");
+export const shopOrigins = env.SHOP_ORIGINS.split(",");
 
 export const origins = [
   ...new Set([...env.WEB_ORIGINS.split(","), ...shopOrigins]),

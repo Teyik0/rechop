@@ -81,8 +81,19 @@ function Basket({
           return;
         }
         const { data, error: failure } = await api.cart.quote.post({ items });
-        setError(failure ? cartError() : undefined);
-        setCart(data ?? EMPTY);
+        if (failure) {
+          setError(cartError());
+          return;
+        }
+        setError(undefined);
+        setCart(data);
+        if (data.lines.length < items.length) {
+          saveGuestItems(
+            items.filter(({ variantId }) =>
+              data.lines.some((line) => line.variantId === variantId),
+            ),
+          );
+        }
       });
     const sync = signedIn ? syncAccount : syncGuest;
     if (!signedIn) {
@@ -95,7 +106,9 @@ function Basket({
   const update = (variantId: string, quantity: number) =>
     start(async () => {
       if (!signedIn) {
-        saveGuestItems(withQuantity(guestItems(), variantId, quantity));
+        if (!saveGuestItems(withQuantity(guestItems(), variantId, quantity))) {
+          setError(cartError());
+        }
         return;
       }
       const { error: refused } = await api.account.cart.patch({
@@ -113,7 +126,15 @@ function Basket({
     });
 
   if (!cart) {
-    return <div className="min-h-[60vh]" data-header="ink" />;
+    return (
+      <div className="px-gutter min-h-[60vh] pt-36" data-header="ink">
+        {error ? (
+          <p className="text-ember text-[13px]" role="alert">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    );
   }
   if (!cart.lines.length) {
     return <Empty />;

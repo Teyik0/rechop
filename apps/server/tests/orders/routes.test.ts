@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import type * as OrderModel from "@spice-world/server/modules/orders/model";
 import type {
@@ -22,13 +23,17 @@ import {
   expectNoDrift,
   mockStripe,
   shippingAddress,
+  shopOrigin,
 } from "../utils/helper";
 
 const admin = treaty(ordersRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
 const user = treaty(ordersRouter, {
-  headers: { cookie: await createSessionCookie(testDb, "user") },
+  headers: {
+    cookie: await createSessionCookie(testDb, "user"),
+    [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+  },
 });
 
 describe.concurrent("orders routes", () => {

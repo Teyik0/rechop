@@ -48,7 +48,9 @@ async function addAsGuest(variantId: string, quantity: number) {
       issue === "INSUFFICIENT_STOCK" ? issue : "VARIANT_NOT_AVAILABLE",
     );
   }
-  saveGuestItems(items);
+  if (!saveGuestItems(items)) {
+    return cartError();
+  }
 }
 
 export function AddToCart({
