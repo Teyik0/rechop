@@ -2,7 +2,7 @@
 @import "@spice-world/ui/theme.css";
 
 @source "../";
-@source "../../../../packages/ui/src/components/{*-form,button,checkbox,combobox,field,form,input,input-group,label,separator,spinner,textarea}.tsx";
+@source "../../../../packages/ui/src/components/{*-form,button,checkbox,combobox,field,form,input,label,separator,spinner,textarea}.tsx";
 
 @theme {
   --font-sans: "Hanken Grotesk", system-ui, sans-serif;

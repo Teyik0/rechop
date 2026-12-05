@@ -1,17 +1,14 @@
+import { Combobox as ComboboxPrimitive } from "@base-ui/react";
 import {
   Combobox,
   ComboboxContent,
-  ComboboxInput,
   ComboboxItem,
   ComboboxList,
 } from "@spice-world/ui/components/combobox";
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-} from "@spice-world/ui/components/field";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { FormField } from "../../../components/form";
+import { Input } from "../../../components/ui/input";
 import { loadPlaces, readAddress } from "../../../lib/maps";
 
 interface Hit {
@@ -33,7 +30,7 @@ export function Street({
   onPick,
   value,
 }: {
-  errors: { message?: string }[];
+  errors: ({ message?: string } | undefined)[];
   invalid: boolean;
   mapsKey: string | null;
   name: string;
@@ -107,8 +104,7 @@ export function Street({
   };
 
   return (
-    <Field data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>Adresse</FieldLabel>
+    <FormField errors={errors} htmlFor={id} invalid={invalid} label="Adresse">
       <Combobox
         autoHighlight
         filter={null}
@@ -128,21 +124,20 @@ export function Street({
         open={open && hits.length > 0}
         value={null}
       >
-        <ComboboxInput
+        <ComboboxPrimitive.Input
           aria-invalid={invalid}
           autoComplete="shipping address-line1"
-          className="w-full"
           id={id}
           maxLength={200}
           name={name}
           onBlur={onBlur}
           placeholder="Numéro et rue"
-          showTrigger={false}
+          render={<Input />}
         />
-        <ComboboxContent>
+        <ComboboxContent className="rounded-none">
           <ComboboxList>
             {(hit: Hit) => (
-              <ComboboxItem key={hit.id} value={hit}>
+              <ComboboxItem className="rounded-none" key={hit.id} value={hit}>
                 <span className="grid">
                   {hit.main}
                   <span className="text-muted-foreground text-xs">
@@ -160,7 +155,6 @@ export function Street({
           </p>
         </ComboboxContent>
       </Combobox>
-      {invalid ? <FieldError errors={errors} /> : null}
-    </Field>
+    </FormField>
   );
 }

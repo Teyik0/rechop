@@ -1,17 +1,12 @@
 import type { orderResult } from "@spice-world/server/modules/orders/model";
 import { shippingAddress } from "@spice-world/server/modules/orders/model";
-import { FieldError, FieldGroup } from "@spice-world/ui/components/field";
-import {
-  focusFirstError,
-  SubmitButton,
-  submitOnce,
-  useAppForm,
-} from "@spice-world/ui/components/form";
+import { focusFirstError, submitOnce } from "@spice-world/ui/components/form";
 import { standardSchema } from "@spice-world/ui/lib/schema";
 import { LockIcon } from "lucide-react";
 import { useState } from "react";
 import { Type } from "typebox";
 
+import { SubmitButton, useAppForm } from "../../../components/form";
 import { api } from "../../../lib/api";
 import { cartError } from "../../../lib/cart";
 import { textLink } from "../../../lib/styles";
@@ -77,77 +72,79 @@ export function AddressForm({
   });
 
   return (
-    <form action={submitOnce(form)} className="max-w-[560px]" noValidate>
-      <FieldGroup>
-        <form.AppField name="name">
-          {(field) => (
-            <field.TextField autoComplete="shipping name" label="Nom complet" />
-          )}
-        </form.AppField>
-        <form.AppField name="line1">
-          {(field) => (
-            <Street
-              errors={field.state.meta.errors}
-              invalid={field.state.meta.isTouched && !field.state.meta.isValid}
-              mapsKey={mapsKey}
-              name={field.name}
-              onBlur={field.handleBlur}
-              onChange={field.handleChange}
-              onPick={(picked) => {
-                form.setFieldValue("line1", picked.line1);
-                form.setFieldValue("postalCode", picked.postalCode);
-                form.setFieldValue("city", picked.city);
-              }}
-              value={field.state.value}
-            />
-          )}
-        </form.AppField>
-        <form.AppField name="line2">
+    <form
+      action={submitOnce(form)}
+      className="grid max-w-[560px] gap-5"
+      noValidate
+    >
+      <form.AppField name="name">
+        {(field) => (
+          <field.TextField autoComplete="shipping name" label="Nom complet" />
+        )}
+      </form.AppField>
+      <form.AppField name="line1">
+        {(field) => (
+          <Street
+            errors={field.state.meta.errors}
+            invalid={field.state.meta.isTouched && !field.state.meta.isValid}
+            mapsKey={mapsKey}
+            name={field.name}
+            onBlur={field.handleBlur}
+            onChange={field.handleChange}
+            onPick={(picked) => {
+              form.setFieldValue("line1", picked.line1);
+              form.setFieldValue("postalCode", picked.postalCode);
+              form.setFieldValue("city", picked.city);
+            }}
+            value={field.state.value}
+          />
+        )}
+      </form.AppField>
+      <form.AppField name="line2">
+        {(field) => (
+          <field.TextField
+            autoComplete="shipping address-line2"
+            label="Complément (facultatif)"
+            placeholder="Bâtiment, étage, code d’accès…"
+          />
+        )}
+      </form.AppField>
+      <div className="grid gap-5 sm:grid-cols-[12rem_minmax(0,1fr)]">
+        <form.AppField name="postalCode">
           {(field) => (
             <field.TextField
-              autoComplete="shipping address-line2"
-              label="Complément (facultatif)"
-              placeholder="Bâtiment, étage, code d’accès…"
+              autoComplete="shipping postal-code"
+              inputMode="numeric"
+              label="Code postal"
             />
           )}
         </form.AppField>
-        <div className="grid gap-[inherit] sm:grid-cols-[12rem_minmax(0,1fr)]">
-          <form.AppField name="postalCode">
-            {(field) => (
-              <field.TextField
-                autoComplete="shipping postal-code"
-                inputMode="numeric"
-                label="Code postal"
-              />
-            )}
-          </form.AppField>
-          <form.AppField name="city">
-            {(field) => (
-              <field.TextField
-                autoComplete="shipping address-level2"
-                label="Ville"
-              />
-            )}
-          </form.AppField>
-        </div>
-        <p className="text-muted-foreground text-[13px]">
-          Livraison en France uniquement, expédiée sous 48&nbsp;h.
+        <form.AppField name="city">
+          {(field) => (
+            <field.TextField
+              autoComplete="shipping address-level2"
+              label="Ville"
+            />
+          )}
+        </form.AppField>
+      </div>
+      <p className="text-mute text-[13px]">
+        Livraison en France uniquement, expédiée sous 48&nbsp;h.
+      </p>
+      {failure ? (
+        <p className="text-ember text-[13px]" role="alert">
+          {failure.error}{" "}
+          {failure.fix ? (
+            <a className={textLink} href="/panier">
+              Corriger le panier
+            </a>
+          ) : null}
         </p>
-        {failure ? (
-          <FieldError>
-            {failure.error}{" "}
-            {failure.fix ? (
-              <a className={textLink} href="/panier">
-                Corriger le panier
-              </a>
-            ) : null}
-          </FieldError>
-        ) : null}
-        <SubmitButton disabled={leaving} size="lg">
-          <LockIcon aria-hidden="true" data-icon="inline-start" />
-          {leaving ? "Redirection vers Stripe…" : "Payer avec Stripe"}
-        </SubmitButton>
-      </FieldGroup>
+      ) : null}
+      <SubmitButton disabled={leaving}>
+        <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        {leaving ? "Redirection vers Stripe…" : "Payer avec Stripe"}
+      </SubmitButton>
     </form>
   );
 }
