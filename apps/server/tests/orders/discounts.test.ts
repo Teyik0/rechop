@@ -894,13 +894,43 @@ describe.concurrent("Checkout with a discount code", () => {
         paymentIntent,
         amount,
       );
-    expect(await pay(order.totalAmount + 300)).toMatchObject({
-      code: "PAYMENT_AMOUNT_MISMATCH",
-    });
-    expect(await statusOf(order.id)).toBe("PENDING");
     expect(await pay(order.totalAmount)).toMatchObject({ status: "PAID" });
     const coupon = await couponOf(order.id);
     expect(stripe.deleteCoupon).toHaveBeenCalledWith(coupon);
+    await expectNoDrift(testDb);
+  });
+
+  test("refunds and cancels an order paid another amount, giving its code use back", async () => {
+    const userId = await createTestUser(testDb);
+    const variant = await createTestVariant(testDb, { price: 2000 });
+    const discount = await createDiscount({
+      kind: "AMOUNT",
+      value: 300,
+      appliesTo: "ORDER",
+      codes: { code: code(), usageLimit: 1 },
+    });
+    const order = await placed(userId, discount.code, {
+      variantId: variant.id,
+      quantity: 1,
+    });
+    const paymentIntent = `pi_${crypto.randomUUID()}`;
+
+    expect(
+      await orderService.handleOrderPaid(
+        order.stripeSessionId,
+        order.id,
+        paymentIntent,
+        order.totalAmount + 300,
+      ),
+    ).toMatchObject({ code: "PAYMENT_AMOUNT_MISMATCH" });
+    expect(stripe.refund).toHaveBeenCalledWith({
+      payment_intent: paymentIntent,
+    });
+    expect(await statusOf(order.id)).toBe("CANCELLED");
+    expect(stripe.deleteCoupon).toHaveBeenCalledWith(await couponOf(order.id));
+    const [held] = discount.codes;
+    expectDefined(held);
+    expect(await usedOf(held.id)).toBe(0);
     await expectNoDrift(testDb);
   });
 });

@@ -423,6 +423,12 @@ export const orderService = {
     }
     if (order.status === "PENDING" && order.totalAmount !== amountTotal) {
       log.error({ message: "Paid amount differs from the order total", id });
+      if (
+        !stripePaymentIntentId ||
+        (await refundStripePayment(stripePaymentIntentId))
+      ) {
+        await this.cancelPending(stripeSessionId, id);
+      }
       return new PaymentAmountMismatch();
     }
     return order;

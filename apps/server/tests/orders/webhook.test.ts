@@ -133,19 +133,21 @@ describe.concurrent("Stripe webhook", () => {
     await expectOrder(order.id, { status: "REFUNDED" });
   });
 
-  test("a paid amount other than the order total is rejected and keeps it PENDING", async () => {
+  test("a paid amount other than the order total is refunded and cancels the order", async () => {
     const order = await createOrder();
+    const mismatched = {
+      ...sessionOf(order),
+      amount_total: order.totalAmount - 1,
+    };
+    expect(await send("checkout.session.completed", mismatched)).toBe(400);
+    await expectOrder(order.id, { status: "CANCELLED" });
+    expect(await send("checkout.session.completed", mismatched)).toBe(200);
+    await expectOrder(order.id, { status: "CANCELLED" });
     expect(
-      await send("checkout.session.completed", {
-        ...sessionOf(order),
-        amount_total: order.totalAmount - 1,
-      }),
-    ).toBe(400);
-    await expectOrder(order.id, { status: "PENDING" });
-    expect(await send("checkout.session.completed", sessionOf(order))).toBe(
-      200,
-    );
-    await expectOrder(order.id, { status: "PAID" });
+      stripe.refund.mock.calls.filter(
+        ([params]) => params?.payment_intent === mismatched.payment_intent,
+      ),
+    ).toHaveLength(1);
   });
 
   test("session and order mismatch is rejected and writes nothing", async () => {
