@@ -1,0 +1,36 @@
+apps/server/src/modules/carts/helpers/patch.ts
+  s_de41c49f0d1189::t_2316659400258e 1-55
+apps/server/tests/mcp/shop.test.ts
+  s_de41c49f0d1189::t_60a8cc91bfc3ce 140-144,248-258
+  s_de41c49f0d1189::t_60f4c8b6156dbf 259-260
+apps/server/tests/carts.test.ts
+  s_de41c49f0d1189::t_60a8cc91bfc3ce 9,11,125-134,351-409
+  s_de41c49f0d1189::t_f023c67eaa50c3 410
+apps/server/src/modules/discounts/helpers/redeem.ts
+  s_de41c49f0d1189::t_5115143da0f50c 2,10,25-31,34-46,57,67
+apps/server/src/modules/carts/helpers/ordered.ts
+  s_de41c49f0d1189::t_14dba4fb7a1239 2,27-30,56
+apps/server/src/modules/carts/helpers/queries.ts
+  s_de41c49f0d1189::t_14dba4fb7a1239 36-44,112
+apps/server/src/modules/carts/service.ts
+  s_de41c49f0d1189::t_2316659400258e 14,48-50,52,64,70
+  s_de41c49f0d1189::t_14dba4fb7a1239 16,58,121
+apps/server/src/modules/mcp/index.ts
+  s_de41c49f0d1189::t_14dba4fb7a1239 121,128,133-134,181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6cffc5e646d59c628930d9ae3e8aaf2a545bad97",
+  "prompts": {},
+  "sessions": {
+    "s_de41c49f0d1189": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50e853a6-c4f1-46ca-b55c-5031f2b992b9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
