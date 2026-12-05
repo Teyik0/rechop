@@ -26,32 +26,60 @@ export const cartService = {
     return await readPricedCart(db, userId);
   },
 
-  async setItem({
+  async patch({
     userId,
-    variantId,
-    quantity,
+    ip,
     addedBy,
-  }: CartModel.itemParams &
-    CartModel.setItemBody & { userId: string; addedBy: string | null }) {
+    items,
+    discountCode,
+  }: CartModel.patchBody & {
+    userId: string;
+    ip?: string | null;
+    addedBy: string | null;
+  }) {
+    if (discountCode) {
+      const limited = await limitAttempts(userId, ip);
+      if (limited) {
+        return limited;
+      }
+    }
     return await catchConstraints(
       [CartFull],
       db.transaction(async (tx) => {
-        const [variant] = await tx
-          .select({ id: productVariantTable.id })
-          .from(productVariantTable)
-          .where(eq(productVariantTable.id, variantId))
-          .for("key share");
-        if (!variant) {
+        const set = items?.set ?? [];
+        const removed = new Set(items?.remove);
+        const locked = set.length
+          ? await tx
+              .select({ id: productVariantTable.id })
+              .from(productVariantTable)
+              .where(
+                inArray(
+                  productVariantTable.id,
+                  set.map(({ variantId }) => variantId),
+                ),
+              )
+              .orderBy(asc(productVariantTable.id))
+              .for("key share")
+          : [];
+        const lockedIds = new Set(locked.map(({ id }) => id));
+        const missing = set.find(({ variantId }) => !lockedIds.has(variantId));
+        if (missing) {
           return new VariantNotAvailable(
-            `Variant ${variantId} is not available for purchase`,
+            `Variant ${missing.variantId} is not available for purchase`,
           );
         }
-        const items = await readItems(tx, userId);
-        const { lines, issues } = await checkItems(tx, [
-          ...items.filter((item) => item.variantId !== variantId),
-          { variantId, quantity },
-        ]);
-        const issue = issues.get(variantId);
+        const setIds = new Set(set.map(({ variantId }) => variantId));
+        const next = [
+          ...(await readItems(tx, userId)).filter(
+            ({ variantId }) =>
+              !(removed.has(variantId) || setIds.has(variantId)),
+          ),
+          ...set,
+        ];
+        const { lines, issues } = await checkItems(tx, next);
+        const issue = set
+          .map(({ variantId }) => issues.get(variantId))
+          .find(Boolean);
         if (issue) {
           return issue;
         }
@@ -61,68 +89,48 @@ export const cartService = {
         if (refused) {
           return refused;
         }
+        const discount = discountCode
+          ? await readDiscount(tx, {
+              code: discountCode,
+              userId,
+              variantIds: next.map(({ variantId }) => variantId),
+            })
+          : undefined;
+        if (discount instanceof Error) {
+          return discount;
+        }
         await tx.insert(cartTable).values({ userId }).onConflictDoNothing();
-        await tx
-          .insert(cartItemTable)
-          .values({ userId, variantId, quantity, addedBy })
-          .onConflictDoUpdate({
-            target: [cartItemTable.userId, cartItemTable.variantId],
-            set: { quantity, addedBy },
-          });
+        if (removed.size) {
+          await tx
+            .delete(cartItemTable)
+            .where(
+              and(
+                eq(cartItemTable.userId, userId),
+                inArray(cartItemTable.variantId, [...removed]),
+              ),
+            );
+        }
+        if (set.length) {
+          await tx
+            .insert(cartItemTable)
+            .values(set.map((line) => ({ ...line, userId, addedBy })))
+            .onConflictDoUpdate({
+              target: [cartItemTable.userId, cartItemTable.variantId],
+              set: {
+                quantity: rowColumn("excluded", cartItemTable.quantity),
+                addedBy: rowColumn("excluded", cartItemTable.addedBy),
+              },
+            });
+        }
+        if (discountCode !== undefined) {
+          await tx
+            .update(cartTable)
+            .set({ discountCodeId: discount?.codeId ?? null })
+            .where(eq(cartTable.userId, userId));
+        }
         return await readPricedCart(tx, userId);
       }),
     );
-  },
-
-  async removeItem({
-    userId,
-    variantId,
-  }: CartModel.itemParams & { userId: string }) {
-    await db
-      .delete(cartItemTable)
-      .where(
-        and(
-          eq(cartItemTable.userId, userId),
-          eq(cartItemTable.variantId, variantId),
-        ),
-      );
-    return await readPricedCart(db, userId);
-  },
-
-  async setDiscount({
-    userId,
-    ip,
-    code,
-  }: CartModel.discountBody & { userId: string; ip?: string | null }) {
-    const limited = await limitAttempts(userId, ip);
-    if (limited) {
-      return limited;
-    }
-    const items = await readItems(db, userId);
-    const discount = await readDiscount(db, {
-      code,
-      userId,
-      variantIds: items.map(({ variantId }) => variantId),
-    });
-    if (discount instanceof Error) {
-      return discount;
-    }
-    await db
-      .insert(cartTable)
-      .values({ userId, discountCodeId: discount.codeId })
-      .onConflictDoUpdate({
-        target: cartTable.userId,
-        set: { discountCodeId: discount.codeId },
-      });
-    return await readPricedCart(db, userId);
-  },
-
-  async removeDiscount(userId: string) {
-    await db
-      .update(cartTable)
-      .set({ discountCodeId: null })
-      .where(eq(cartTable.userId, userId));
-    return await readPricedCart(db, userId);
   },
 
   async merge({ userId, items }: CartModel.mergeBody & { userId: string }) {

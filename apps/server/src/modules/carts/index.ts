@@ -38,60 +38,24 @@ export const cartRouter = new Elysia({
       return await cartService.get(user.id);
     },
   )
-  .put(
-    "/items/:variantId",
+  .patch(
+    "/",
     {
       access: "login",
-      params: CartModel.itemParams,
-      body: CartModel.setItemBody,
+      body: CartModel.patchBody,
       response: { 200: CartModel.cart },
       mcp: {
-        name: "set_cart_item",
+        name: "update_cart",
         audience: ["shop"],
         description:
-          "Set the quantity of a variant in the user's cart, adding the line if needed. Idempotent: pass the total quantity wanted, not an increment. Refused when the variant is not for sale or its stock is short.",
-      },
-    },
-    async ({ params, body, user, request }) =>
-      await cartService.setItem({
-        ...params,
-        ...body,
-        userId: user.id,
-        addedBy: delegatedUsers.get(request)?.agent.id ?? null,
-      }),
-  )
-  .delete(
-    "/items/:variantId",
-    {
-      access: "login",
-      params: CartModel.itemParams,
-      response: { 200: CartModel.cart },
-      mcp: {
-        name: "remove_cart_item",
-        audience: ["shop"],
-        description: "Remove a variant from the user's cart.",
-      },
-    },
-    async ({ params, user }) =>
-      await cartService.removeItem({ ...params, userId: user.id }),
-  )
-  .put(
-    "/discount",
-    {
-      access: "login",
-      body: CartModel.discountBody,
-      response: { 200: CartModel.cart },
-      mcp: {
-        name: "apply_discount_code",
-        audience: ["shop"],
-        description:
-          "Apply a discount code the user gave you to their cart. Unknown, used up or already used codes are refused; a code that does not fit the current lines is kept and its problem shown. Attempts are rate limited: never guess codes.",
+          "Change the user's cart in one call. items.set gives the total quantity wanted for each variant (not an increment) and adds missing lines; items.remove drops variants; discountCode applies a code the user gave you, null removes it. All or nothing: a variant not for sale or short of stock refuses the whole call, and the error names it. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
       },
     },
     async ({ body, user, request, server }) =>
-      await cartService.setDiscount({
+      await cartService.patch({
         ...body,
         userId: user.id,
+        addedBy: delegatedUsers.get(request)?.agent.id ?? null,
         ip: shopperIp(
           request,
           server,
@@ -99,19 +63,6 @@ export const cartRouter = new Elysia({
           env.BEHIND_EDGE === "1",
         ),
       }),
-  )
-  .delete(
-    "/discount",
-    {
-      access: "login",
-      response: { 200: CartModel.cart },
-      mcp: {
-        name: "remove_discount_code",
-        audience: ["shop"],
-        description: "Remove the discount code from the user's cart.",
-      },
-    },
-    async ({ user }) => await cartService.removeDiscount(user.id),
   )
   .post(
     "/merge",

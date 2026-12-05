@@ -65,12 +65,12 @@ describe.concurrent("cart", () => {
   test("sets a line idempotently and prices it", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb, { price: 1200 });
-    await api.account.cart
-      .items({ variantId: variant.id })
-      .put({ quantity: 2 });
-    const { data, error } = await api.account.cart
-      .items({ variantId: variant.id })
-      .put({ quantity: 2 });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 2 }] },
+    });
+    const { data, error } = await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 2 }] },
+    });
     expect(error).toBeNull();
     expect(data).toMatchObject({
       lines: [
@@ -91,6 +91,60 @@ describe.concurrent("cart", () => {
     });
   });
 
+  test("applies a patch all or nothing", async () => {
+    const api = await shopper();
+    const [cumin, paprika, scarce] = await Promise.all([
+      createTestVariant(testDb, { price: 1000 }),
+      createTestVariant(testDb, { price: 500 }),
+      createTestVariant(testDb, { stock: 1 }),
+    ]);
+    await api.account.cart.patch({
+      items: {
+        set: [
+          { variantId: cumin.id, quantity: 1 },
+          { variantId: paprika.id, quantity: 2 },
+        ],
+      },
+    });
+    const refused = await api.account.cart.patch({
+      items: {
+        set: [
+          { variantId: cumin.id, quantity: 4 },
+          { variantId: scarce.id, quantity: 2 },
+        ],
+        remove: [paprika.id],
+      },
+    });
+    expect(refused.error).toMatchObject({
+      status: 409,
+      value: {
+        code: "INSUFFICIENT_STOCK",
+        detail: `Insufficient stock for variant ${scarce.id}`,
+      },
+    });
+    const { data } = await api.account.cart.patch({
+      items: {
+        set: [{ variantId: cumin.id, quantity: 4 }],
+        remove: [paprika.id],
+      },
+    });
+    expect(
+      data?.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
+    ).toEqual([{ variantId: cumin.id, quantity: 4 }]);
+  });
+
+  test("refuses a variant named twice in one patch", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb);
+    const { error } = await api.account.cart.patch({
+      items: {
+        set: [{ variantId: variant.id, quantity: 1 }],
+        remove: [variant.id],
+      },
+    });
+    expect(error).toMatchObject({ status: 422 });
+  });
+
   test("reports an empty cart as blocked", async () => {
     const api = await shopper();
     const { data } = await api.account.cart.get();
@@ -107,22 +161,22 @@ describe.concurrent("cart", () => {
       createTestVariant(testDb, { status: "DRAFT" }),
       createTestVariant(testDb, { stock: 3 }),
     ]);
-    const unpublished = await api.account.cart
-      .items({ variantId: draft.id })
-      .put({ quantity: 1 });
+    const unpublished = await api.account.cart.patch({
+      items: { set: [{ variantId: draft.id, quantity: 1 }] },
+    });
     expect(unpublished.error).toMatchObject({
       status: 409,
       value: { code: "VARIANT_NOT_AVAILABLE" },
     });
-    const missing = await api.account.cart
-      .items({ variantId: Bun.randomUUIDv7() })
-      .put({ quantity: 1 });
+    const missing = await api.account.cart.patch({
+      items: { set: [{ variantId: Bun.randomUUIDv7(), quantity: 1 }] },
+    });
     expect(missing.error).toMatchObject({
       value: { code: "VARIANT_NOT_AVAILABLE" },
     });
-    const short = await api.account.cart
-      .items({ variantId: scarce.id })
-      .put({ quantity: 4 });
+    const short = await api.account.cart.patch({
+      items: { set: [{ variantId: scarce.id, quantity: 4 }] },
+    });
     expect(short.error).toMatchObject({
       value: { code: "INSUFFICIENT_STOCK" },
     });
@@ -133,9 +187,9 @@ describe.concurrent("cart", () => {
   test("follows product changes without a copy to refresh", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb, { price: 1000 });
-    await api.account.cart
-      .items({ variantId: variant.id })
-      .put({ quantity: 1 });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
 
     const repriced = await productService.patch({
       id: variant.productId,
@@ -170,13 +224,13 @@ describe.concurrent("cart", () => {
   test("flags a line whose stock dropped after it was added", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb, { stock: 5 });
-    await api.account.cart
-      .items({ variantId: variant.id })
-      .put({ quantity: 5 });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 5 }] },
+    });
     const other = await shopper();
-    await other.account.cart
-      .items({ variantId: variant.id })
-      .put({ quantity: 2 });
+    await other.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 2 }] },
+    });
     const { data: placed } = await other.account.cart.checkout.post({
       shippingAddress,
     });
@@ -197,15 +251,15 @@ describe.concurrent("cart", () => {
       appliesTo: "ORDER",
       minSubtotal: 3000,
     });
-    await api.account.cart
-      .items({ variantId: variant.id })
-      .put({ quantity: 1 });
-    const unknown = await api.account.cart.discount.put({ code: "NOPE-404" });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+    const unknown = await api.account.cart.patch({ discountCode: "NOPE-404" });
     expect(unknown.error).toMatchObject({
       status: 404,
       value: { code: "DISCOUNT_CODE_NOT_FOUND" },
     });
-    const kept = await api.account.cart.discount.put({ code });
+    const kept = await api.account.cart.patch({ discountCode: code });
     expect(kept.data).toMatchObject({
       discount: {
         code,
@@ -214,9 +268,9 @@ describe.concurrent("cart", () => {
       discountAmount: 0,
       blockedBy: "This code needs 3000 cents of eligible items",
     });
-    const { data } = await api.account.cart
-      .items({ variantId: variant.id })
-      .put({ quantity: 3 });
+    const { data } = await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 3 }] },
+    });
     expect(data).toMatchObject({
       discount: { code, problem: null },
       lines: [{ discountAmount: 300 }],
@@ -225,7 +279,7 @@ describe.concurrent("cart", () => {
       totalAmount: 3200,
       blockedBy: null,
     });
-    const removed = await api.account.cart.discount.delete();
+    const removed = await api.account.cart.patch({ discountCode: null });
     expect(removed.data).toMatchObject({ discount: null, discountAmount: 0 });
   });
 
@@ -236,7 +290,9 @@ describe.concurrent("cart", () => {
       createTestVariant(testDb),
       createTestVariant(testDb, { status: "DRAFT" }),
     ]);
-    await api.account.cart.items({ variantId: cumin.id }).put({ quantity: 2 });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: cumin.id, quantity: 2 }] },
+    });
     const guest = [
       { variantId: cumin.id, quantity: 1 },
       { variantId: paprika.id, quantity: 3 },
@@ -276,9 +332,9 @@ describe.concurrent("cart", () => {
       items: hundred.map(({ id }) => ({ variantId: id, quantity: 1 })),
     });
     expect(merged.data?.cart.lines).toHaveLength(100);
-    const { error } = await api.account.cart
-      .items({ variantId: last.id })
-      .put({ quantity: 1 });
+    const { error } = await api.account.cart.patch({
+      items: { set: [{ variantId: last.id, quantity: 1 }] },
+    });
     expect(error).toMatchObject({ status: 409, value: { code: "CART_FULL" } });
   });
 
@@ -298,9 +354,13 @@ describe.concurrent("cart", () => {
       status: 409,
       value: { code: "CART_EMPTY" },
     });
-    await api.account.cart.items({ variantId: kept.id }).put({ quantity: 3 });
-    await api.account.cart.items({ variantId: bought.id }).put({ quantity: 1 });
-    await api.account.cart.discount.put({ code });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: kept.id, quantity: 3 }] },
+    });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: bought.id, quantity: 1 }] },
+    });
+    await api.account.cart.patch({ discountCode: code });
     const { data: priced } = await api.account.cart.get();
     const { data, error } = await api.account.cart.checkout.post({
       shippingAddress,
@@ -313,7 +373,9 @@ describe.concurrent("cart", () => {
       discountAmount: 500,
     });
 
-    await api.account.cart.items({ variantId: kept.id }).put({ quantity: 5 });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: kept.id, quantity: 5 }] },
+    });
     await orderService.handleOrderPaid(
       data.order.stripeSessionId,
       data.order.id,

@@ -210,21 +210,18 @@ describe.concurrent("shop MCP", () => {
       result: { tools: { name: string }[] };
     };
     expect(result.tools.map(({ name }) => name).sort()).toEqual([
-      "apply_discount_code",
       "get_cart",
       "get_product",
       "get_product_by_slug",
       "list_product_comments",
       "list_products",
-      "remove_cart_item",
-      "remove_discount_code",
-      "set_cart_item",
+      "update_cart",
     ]);
 
     const variant = await createTestVariant(testDb, { price: 800 });
     const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
-      name: "set_cart_item",
-      arguments: { variantId: variant.id, quantity: 2 },
+      name: "update_cart",
+      arguments: { items: { set: [{ variantId: variant.id, quantity: 2 }] } },
     });
     const called = (await call.json()) as {
       result: { isError: boolean; content: [{ text: string }] };
@@ -263,8 +260,8 @@ describe.concurrent("shop MCP", () => {
     const { token } = await connectCustomer("shop:read");
     const variant = await createTestVariant(testDb);
     const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
-      name: "set_cart_item",
-      arguments: { variantId: variant.id, quantity: 1 },
+      name: "update_cart",
+      arguments: { items: { set: [{ variantId: variant.id, quantity: 1 }] } },
     });
     expect(call.status).toBe(403);
     expect(call.headers.get("www-authenticate")).toContain("shop:write");

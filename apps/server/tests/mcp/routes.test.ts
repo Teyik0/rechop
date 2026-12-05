@@ -284,10 +284,7 @@ describe.concurrent("MCP", () => {
       get_product: "shop:read",
       list_product_comments: "shop:read",
       get_cart: "shop:read",
-      set_cart_item: "shop:write",
-      remove_cart_item: "shop:write",
-      apply_discount_code: "shop:write",
-      remove_discount_code: "shop:write",
+      update_cart: "shop:write",
     });
   });
 

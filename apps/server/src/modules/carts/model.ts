@@ -8,25 +8,39 @@ import {
 } from "../orders/model";
 import { uuid } from "../shared";
 
-const quantity = t.Integer({ minimum: 1, maximum: 10_000 });
-
-export const itemParams = t.Object(
-  { variantId: uuid },
+const line = t.Object(
+  { variantId: uuid, quantity: t.Integer({ minimum: 1, maximum: 10_000 }) },
   { additionalProperties: false },
 );
-export type itemParams = UnwrapSchema<typeof itemParams>;
 
-export const setItemBody = t.Object(
-  { quantity },
-  { additionalProperties: false },
+export const patchBody = t.Refine(
+  t.Object(
+    {
+      items: t.Optional(
+        t.Object(
+          {
+            set: t.Optional(t.Array(line, { minItems: 1, maxItems: 100 })),
+            remove: t.Optional(
+              t.Array(uuid, { minItems: 1, maxItems: 100, uniqueItems: true }),
+            ),
+          },
+          { additionalProperties: false, minProperties: 1 },
+        ),
+      ),
+      discountCode: t.Optional(t.Nullable(discountCode)),
+    },
+    { additionalProperties: false, minProperties: 1 },
+  ),
+  ({ items }) => {
+    const ids = [
+      ...(items?.set ?? []).map(({ variantId }) => variantId),
+      ...(items?.remove ?? []),
+    ];
+    return new Set(ids).size === ids.length;
+  },
+  () => "A variant can only appear once per patch",
 );
-export type setItemBody = UnwrapSchema<typeof setItemBody>;
-
-export const discountBody = t.Object(
-  { code: discountCode },
-  { additionalProperties: false },
-);
-export type discountBody = UnwrapSchema<typeof discountBody>;
+export type patchBody = UnwrapSchema<typeof patchBody>;
 
 export const mergeBody = t.Object(
   { items: checkoutItems },
