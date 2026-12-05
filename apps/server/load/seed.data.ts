@@ -23,16 +23,21 @@ import * as schema from "../drizzle/schema";
 import {
   accountTable,
   attributeTable,
+  attributeTranslationTable,
   attributeValueTable,
   attributeValueToProductVariantTable,
+  attributeValueTranslationTable,
   categoryTable,
+  categoryTranslationTable,
   imageTable,
   inventoryTable,
+  localeTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
   passkeyTable,
   productTable,
+  productTranslationTable,
   productVariantTable,
   sessionTable,
   twoFactorTable,
@@ -42,6 +47,7 @@ import {
   verificationTokenTable,
 } from "../drizzle/schema";
 import { env } from "../src/lib/env";
+import { LANGUAGES } from "../src/modules/locales/model";
 import {
   priceCart,
   readCart,
@@ -85,130 +91,258 @@ const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)] as T;
 const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-const WEIGHT = "poids";
-const HARVEST = "récolte";
-const weights = words("50g, 100g, 250g, 500g, 1kg");
-const harvests = words("2022, 2023, 2024, 2025, 2026");
-const CATALOG = {
-  poivres: {
-    attributes: {
-      [WEIGHT]: weights,
-      mouture: words("grains, concassé, mignonnette, moulu, moulin"),
-    },
-    bases: words(
+const LOCALE = "en";
+const LOCALES = [LOCALE, "fr"] as const;
+type Text = Record<(typeof LOCALES)[number], string>;
+const texts = (en: string, fr: string) => {
+  const french = words(fr);
+  return words(en).map((text, i): Text => ({ en: text, fr: french[i] ?? "" }));
+};
+const DESCRIBE = {
+  en: (lead: string, range: string, house: string) =>
+    `${lead}, ${range} range, by ${house}.`,
+  fr: (lead: string, range: string, house: string) =>
+    `${lead}, gamme ${range}, par ${house}.`,
+};
+const WEIGHT = { en: "weight", fr: "poids" };
+const HARVEST = { en: "harvest", fr: "récolte" };
+const weights = texts(
+  "50g, 100g, 250g, 500g, 1kg",
+  "50g, 100g, 250g, 500g, 1kg",
+);
+const harvests = texts(
+  "2022, 2023, 2024, 2025, 2026",
+  "2022, 2023, 2024, 2025, 2026",
+);
+const CATALOG = [
+  {
+    name: { en: "peppers", fr: "poivres" },
+    attributes: [
+      { name: WEIGHT, values: weights },
+      {
+        name: { en: "grind", fr: "mouture" },
+        values: texts(
+          "whole, cracked, mignonette, ground, mill",
+          "grains, concassé, mignonnette, moulu, moulin",
+        ),
+      },
+    ],
+    bases: texts(
+      "black pepper, white pepper, green pepper, red pepper, long pepper, sichuan pepper, timut pepper, cubeb pepper, pink peppercorns, wild pepper, selim pepper, grains of paradise",
       "poivre noir, poivre blanc, poivre vert, poivre rouge, poivre long, poivre de sichuan, poivre de timut, poivre cubèbe, baies roses, poivre sauvage, poivre de selim, maniguette",
     ),
-    origins: words(
+    origins: texts(
+      "from kampot, from kerala, from sarawak, from madagascar, from tellicherry, from penja, from lampong, from vietnam, from sumatra, from nepal, from cambodia, from brazil",
       "de kampot, du kerala, de sarawak, de madagascar, de tellicherry, de penja, de lampong, du vietnam, de sumatra, du népal, du cambodge, du brésil",
     ),
-    blurb: "Moulu à la commande pour garder toute sa puissance aromatique.",
-  },
-  épices: {
-    attributes: {
-      [WEIGHT]: weights,
-      conditionnement: words("sachet, bocal, boîte, recharge, tube"),
+    blurb: {
+      en: "Ground to order to keep its full aromatic strength.",
+      fr: "Moulu à la commande pour garder toute sa puissance aromatique.",
     },
-    bases: words(
+  },
+  {
+    name: { en: "spices", fr: "épices" },
+    attributes: [
+      { name: WEIGHT, values: weights },
+      {
+        name: { en: "packaging", fr: "conditionnement" },
+        values: texts(
+          "pouch, jar, tin, refill, tube",
+          "sachet, bocal, boîte, recharge, tube",
+        ),
+      },
+    ],
+    bases: texts(
+      "cumin, turmeric, coriander, cinnamon, nutmeg, cloves, green cardamom, black cardamom, ginger, star anise, fenugreek, caraway",
       "cumin, curcuma, coriandre, cannelle, muscade, girofle, cardamome verte, cardamome noire, gingembre, anis étoilé, fenugrec, carvi",
     ),
-    origins: words(
+    origins: texts(
+      "from kerala, from ceylon, from zanzibar, from morocco, from turkey, from grenada, from guatemala, from tunisia, from rajasthan, from java, from the moluccas, from sri lanka",
       "du kerala, de ceylan, de zanzibar, du maroc, de turquie, de grenade, du guatemala, de tunisie, du rajasthan, de java, des moluques, du sri lanka",
     ),
-    blurb: "Sélectionnée chez de petits producteurs et torréfiée en France.",
-  },
-  piments: {
-    attributes: {
-      intensité: words("doux, moyen, fort, extra fort"),
-      [HARVEST]: harvests,
+    blurb: {
+      en: "Sourced from small growers and roasted in France.",
+      fr: "Sélectionnée chez de petits producteurs et torréfiée en France.",
     },
-    bases: words(
+  },
+  {
+    name: { en: "chillies", fr: "piments" },
+    attributes: [
+      {
+        name: { en: "heat", fr: "intensité" },
+        values: texts(
+          "mild, medium, hot, extra hot",
+          "doux, moyen, fort, extra fort",
+        ),
+      },
+      { name: HARVEST, values: harvests },
+    ],
+    bases: texts(
+      "paprika, smoked paprika, cayenne pepper, basque chilli, chipotle chilli, ancho chilli, habanero chilli, thai chilli, jalapeño chilli, urfa chilli, guajillo chilli, chilli flakes",
       "paprika, paprika fumé, piment de cayenne, piment basque, piment chipotle, piment ancho, piment habanero, piment oiseau, piment jalapeño, piment urfa, piment guajillo, flocons de piment",
     ),
-    origins: words(
+    origins: texts(
+      "from mexico, from la vera, from hungary, from szeged, from the basque country, from cayenne, from turkey, from korea, from sichuan, from thailand, from peru, from new mexico",
       "du mexique, de la vera, de hongrie, de szeged, du pays basque, de cayenne, de turquie, de corée, du sichuan, de thaïlande, du pérou, du nouveau mexique",
     ),
-    blurb: "Séché au soleil, chaque récolte a son caractère.",
-  },
-  vanilles: {
-    attributes: {
-      calibre: words("12 cm, 14 cm, 16 cm, 18 cm"),
-      [HARVEST]: harvests,
+    blurb: {
+      en: "Sun-dried, every harvest has its own character.",
+      fr: "Séché au soleil, chaque récolte a son caractère.",
     },
-    bases: words(
+  },
+  {
+    name: { en: "vanilla", fr: "vanilles" },
+    attributes: [
+      {
+        name: { en: "length", fr: "calibre" },
+        values: texts(
+          "12 cm, 14 cm, 16 cm, 18 cm",
+          "12 cm, 14 cm, 16 cm, 18 cm",
+        ),
+      },
+      { name: HARVEST, values: harvests },
+    ],
+    bases: texts(
+      "bourbon vanilla, black vanilla, tahitensis vanilla, frosted vanilla, pompona vanilla, vanilla powder, vanilla pods, vanilla caviar, vanilla extract, vanilla sugar, split vanilla, gourmet vanilla",
       "vanille bourbon, vanille noire, vanille tahitensis, vanille givrée, vanille pompona, vanille en poudre, gousses de vanille, caviar de vanille, extrait de vanille, sucre vanillé, vanille fendue, vanille gourmet",
     ),
-    origins: words(
+    origins: texts(
+      "from madagascar, from tahiti, from the comoros, from réunion, from mexico, from papua, from tonga, from mayotte, from java, from the antilles, from sri lanka, from nosy be",
       "de madagascar, de tahiti, des comores, de la réunion, du mexique, de papouasie, de tonga, de mayotte, de java, des antilles, du sri lanka, de nosy be",
     ),
-    blurb: "Gousses charnues, affinées plusieurs mois en malle.",
-  },
-  herbes: {
-    attributes: {
-      format: words("sachet, bocal, boîte, recharge"),
-      coupe: words("entière, ciselée, émiettée, en poudre, lyophilisée"),
+    blurb: {
+      en: "Plump pods, aged for several months in trunks.",
+      fr: "Gousses charnues, affinées plusieurs mois en malle.",
     },
-    bases: words(
+  },
+  {
+    name: { en: "herbs", fr: "herbes" },
+    attributes: [
+      {
+        name: { en: "format", fr: "format" },
+        values: texts(
+          "pouch, jar, tin, refill",
+          "sachet, bocal, boîte, recharge",
+        ),
+      },
+      {
+        name: { en: "cut", fr: "coupe" },
+        values: texts(
+          "whole, chopped, crumbled, powdered, freeze-dried",
+          "entière, ciselée, émiettée, en poudre, lyophilisée",
+        ),
+      },
+    ],
+    bases: texts(
+      "thyme, rosemary, oregano, basil, savory, tarragon, marjoram, sage, bay leaf, dill, chives, mint",
       "thym, romarin, origan, basilic, sarriette, estragon, marjolaine, sauge, laurier, aneth, ciboulette, menthe",
     ),
-    origins: words(
+    origins: texts(
+      "from provence, from greece, from sicily, from crete, from morocco, from tuscany, from corsica, from the alps, from lebanon, from cyprus, from the luberon, from the drôme",
       "de provence, de grèce, de sicile, de crète, du maroc, de toscane, de corse, des alpes, du liban, de chypre, du luberon, de la drôme",
     ),
-    blurb: "Cueillie à la main et séchée à basse température.",
-  },
-  mélanges: {
-    attributes: {
-      format: words("sachet, bocal, coffret, recharge"),
-      mouture: words("entière, concassée, moulue, fine, extra fine"),
+    blurb: {
+      en: "Hand-picked and dried at low temperature.",
+      fr: "Cueillie à la main et séchée à basse température.",
     },
-    bases: words(
+  },
+  {
+    name: { en: "blends", fr: "mélanges" },
+    attributes: [
+      {
+        name: { en: "format", fr: "format" },
+        values: texts(
+          "pouch, jar, gift box, refill",
+          "sachet, bocal, coffret, recharge",
+        ),
+      },
+      {
+        name: { en: "grind", fr: "mouture" },
+        values: texts(
+          "whole, cracked, ground, fine, extra fine",
+          "entière, concassée, moulue, fine, extra fine",
+        ),
+      },
+    ],
+    bases: texts(
+      "ras el hanout, garam masala, curry, colombo, four spice, five spice, zaatar, dukkah, baharat, berbere, tandoori, gingerbread spice",
       "ras el hanout, garam masala, curry, colombo, quatre épices, cinq épices, zaatar, dukkah, baharat, berbéré, tandoori, épices à pain",
     ),
-    origins: words(
+    origins: texts(
+      "from marrakech, from tunis, from bombay, from beirut, from cairo, from new orleans, from the antilles, from pondicherry, from zanzibar, from harar, from madras, from damascus",
       "de marrakech, de tunis, de bombay, de beyrouth, du caire, de la nouvelle orléans, des antilles, de pondichéry, de zanzibar, de harar, de madras, de damas",
     ),
-    blurb: "Assemblé à la main selon une recette de famille.",
-  },
-  sels: {
-    attributes: {
-      [WEIGHT]: weights,
-      grain: words("fin, moyen, gros, paillettes, cristaux"),
+    blurb: {
+      en: "Blended by hand from a family recipe.",
+      fr: "Assemblé à la main selon une recette de famille.",
     },
-    bases: words(
+  },
+  {
+    name: { en: "salts", fr: "sels" },
+    attributes: [
+      { name: WEIGHT, values: weights },
+      {
+        name: { en: "grain", fr: "grain" },
+        values: texts(
+          "fine, medium, coarse, flakes, crystals",
+          "fin, moyen, gros, paillettes, cristaux",
+        ),
+      },
+    ],
+    bases: texts(
+      "fleur de sel, grey salt, pink salt, black salt, smoked salt, herb salt, chilli salt, truffle salt, sea salt, blue salt, lemon salt, sesame salt",
       "fleur de sel, sel gris, sel rose, sel noir, sel fumé, sel aux herbes, sel au piment, sel à la truffe, sel de mer, sel bleu, sel au citron, sel au sésame",
     ),
-    origins: words(
+    origins: texts(
+      "from guérande, from camargue, from noirmoutier, from île de ré, from pakistan, from hawaii, from brittany, from sicily, from portugal, from persia, from bali, from denmark",
       "de guérande, de camargue, de noirmoutier, de ré, du pakistan, de hawaï, de bretagne, de sicile, du portugal, de perse, de bali, du danemark",
     ),
-    blurb: "Récolté au râteau de bois, sans additif.",
-  },
-  "thés et infusions": {
-    attributes: {
-      [WEIGHT]: weights,
-      conditionnement: words("vrac, sachets, boîte métal, coffret, recharge"),
+    blurb: {
+      en: "Raked by hand with wooden tools, no additives.",
+      fr: "Récolté au râteau de bois, sans additif.",
     },
-    bases: words(
+  },
+  {
+    name: { en: "teas and infusions", fr: "thés et infusions" },
+    attributes: [
+      { name: WEIGHT, values: weights },
+      {
+        name: { en: "packaging", fr: "conditionnement" },
+        values: texts(
+          "loose, tea bags, metal tin, gift box, refill",
+          "vrac, sachets, boîte métal, coffret, recharge",
+        ),
+      },
+    ],
+    bases: texts(
+      "green tea, black tea, white tea, oolong tea, smoked tea, matcha, chai, rooibos, mate, verbena, chamomile, hibiscus",
       "thé vert, thé noir, thé blanc, thé oolong, thé fumé, matcha, chaï, rooibos, maté, verveine, camomille, hibiscus",
     ),
-    origins: words(
+    origins: texts(
+      "from yunnan, from darjeeling, from ceylon, from japan, from taiwan, from nepal, from kenya, from shizuoka, from fujian, from the cape, from paraguay, from georgia",
       "du yunnan, de darjeeling, de ceylan, du japon, de taïwan, du népal, du kenya, de shizuoka, du fujian, du cap, du paraguay, de géorgie",
     ),
-    blurb: "Infusion longue en bouche, à déguster sans sucre.",
+    blurb: {
+      en: "Long finish, best enjoyed without sugar.",
+      fr: "Infusion longue en bouche, à déguster sans sucre.",
+    },
   },
-};
-const RANGES = words(
+];
+const RANGES = texts(
+  "tradition, reserve, grand cru, selection, prestige, signature, organic, natural, premium, chef edition, classic, rare, extra, first harvest, wild harvest, special cuvée, limited edition, terroir",
   "tradition, réserve, grand cru, sélection, prestige, signature, bio, nature, premium, du chef, classique, rare, extra, première récolte, cueillette sauvage, cuvée spéciale, édition limitée, terroir",
 );
 const HOUSES = words(
   "maison verdier, comptoir delorme, atelier marceau, maison albaret, comptoir vidal",
 );
 const MAX_PRODUCTS =
-  Object.values(CATALOG).reduce(
+  CATALOG.reduce(
     (total, { bases, origins }) => total + bases.length * origins.length,
     0,
   ) *
   RANGES.length *
   HOUSES.length;
-const PACKAGING = words("sachet kraft, bocal en verre, coffret cadeau");
+const PACKAGING = words("kraft pouch, glass jar, gift box");
 const FIRST_NAMES = words(
   "Camille, Léa, Louis, Hugo, Manon, Chloé, Jules, Inès, Gabriel, Emma, Lucas, Sarah, Nathan, Jade, Arthur, Zoé, Théo, Alice, Raphaël, Lina",
 );
@@ -272,9 +406,8 @@ async function insertAll<TRow>(
 }
 
 async function seedCategories(tx: Tx) {
-  const categories = Object.entries(CATALOG).map(([name, entry], i) => ({
+  const categories = CATALOG.map((entry, i) => ({
     id: nextId(),
-    name,
     imageId: nextId(),
     entry,
     image: {
@@ -288,7 +421,7 @@ async function seedCategories(tx: Tx) {
     },
   }));
   const attributes = categories.flatMap(({ id: categoryId, entry }) =>
-    Object.entries(entry.attributes).map(([name, values]) => ({
+    entry.attributes.map(({ name, values }) => ({
       id: nextId(),
       name,
       categoryId,
@@ -301,14 +434,40 @@ async function seedCategories(tx: Tx) {
       categories.map(({ imageId, image }) => ({ id: imageId, ...image })),
     );
   await tx.insert(categoryTable).values(categories);
+  await tx.insert(categoryTranslationTable).values(
+    LOCALES.flatMap((locale) =>
+      categories.map(({ id, entry }) => ({
+        categoryId: id,
+        locale,
+        name: entry.name[locale],
+      })),
+    ),
+  );
   await tx.insert(attributeTable).values(attributes);
-  await tx
-    .insert(attributeValueTable)
-    .values(
-      attributes.flatMap(({ id: attributeId, values }) =>
-        values.map((value) => ({ ...value, attributeId })),
-      ),
-    );
+  await tx.insert(attributeTranslationTable).values(
+    LOCALES.flatMap((locale) =>
+      attributes.map(({ id, categoryId, name }) => ({
+        attributeId: id,
+        categoryId,
+        locale,
+        name: name[locale],
+      })),
+    ),
+  );
+  const options = attributes.flatMap(({ id: attributeId, values }) =>
+    values.map((option) => ({ ...option, attributeId })),
+  );
+  await tx.insert(attributeValueTable).values(options);
+  await tx.insert(attributeValueTranslationTable).values(
+    LOCALES.flatMap((locale) =>
+      options.map(({ id, attributeId, value }) => ({
+        attributeValueId: id,
+        attributeId,
+        locale,
+        value: value[locale],
+      })),
+    ),
+  );
   const combos = categories.flatMap(({ id: categoryId }) => {
     const all = attributes
       .filter((attribute) => attribute.categoryId === categoryId)
@@ -340,26 +499,46 @@ function seedProducts(
           RANGES.flatMap((range) =>
             HOUSES.map((house) => ({
               categoryId,
-              name: `${base} ${origin} ${range} ${house}`,
-              description: `${base.charAt(0).toUpperCase()}${base.slice(1)} ${origin}, gamme ${range}, par ${house}. ${blurb}`,
+              translations: LOCALES.map((locale) => {
+                const name = `${base[locale]} ${origin[locale]} ${range[locale]} ${house}`;
+                const lead = `${base[locale].charAt(0).toUpperCase()}${base[locale].slice(1)} ${origin[locale]}`;
+                return {
+                  locale,
+                  searchConfig: LANGUAGES[locale],
+                  name,
+                  slug: slugOf(name),
+                  description: `${DESCRIBE[locale](lead, range[locale], house)} ${blurb[locale]}`,
+                };
+              }),
             })),
           ),
         ),
       ),
     )
-    .map((product) => ({ product, rank: Bun.hash.crc32(product.name) }))
+    .map((product) => ({
+      product,
+      rank: Bun.hash.crc32(product.translations[0]?.name ?? ""),
+    }))
     .sort((a, b) => a.rank - b.rank)
     .slice(0, NUM_PRODUCTS)
     .map(({ product }, i) => ({
       ...product,
       id: nextId(),
-      slug: slugOf(product.name),
       status: productStatus(i),
       createdAt: new Date(NOW - ((i + 1) / NUM_PRODUCTS) * HISTORY_DAYS * DAY),
     }));
   return step(
     `${products.length.toLocaleString()} products`,
-    insertAll(products, (chunk) => tx.insert(productTable).values(chunk)),
+    insertAll(products, async (chunk) => {
+      await tx.insert(productTable).values(chunk);
+      await tx
+        .insert(productTranslationTable)
+        .values(
+          chunk.flatMap(({ id, translations }) =>
+            translations.map((text) => ({ productId: id, ...text })),
+          ),
+        );
+    }),
   );
 }
 
@@ -486,7 +665,7 @@ async function seedOrders(
   const variantIds = sellable.map(({ id }) => id);
   const buyers = customers.filter((_, i) => i % BUYER_EVERY === 0);
   const cartRows = new Map(
-    (await readCart(tx, variantIds)).map((row) => [row.id, row]),
+    (await readCart(tx, variantIds, LOCALE)).map((row) => [row.id, row]),
   );
   const stockRows = Map.groupBy(
     (await readStock(tx, variantIds))
@@ -531,6 +710,7 @@ async function seedOrders(
         ...order,
         id,
         userId: customer.id,
+        locale: LOCALE,
         stripeSessionId: `cs_seed_${id}`,
         stripePaymentIntentId: order.paidAt && `pi_seed_${id}`,
         trackingNumber: order.shippedAt && `LP${id.slice(-10).toUpperCase()}FR`,
@@ -705,7 +885,7 @@ async function seedCatalog(
         .select({
           id: productVariantTable.id,
           productId: productVariantTable.productId,
-          name: sql<string>`${productTable.name} || ' · ' || string_agg(${attributeValueTable.value}, ' · ' order by ${attributeValueTable.attributeId})`.as(
+          name: sql<string>`${productTranslationTable.name} || ' · ' || string_agg(${attributeValueTranslationTable.value}, ' · ' order by ${attributeValueTranslationTable.attributeId})`.as(
             "name",
           ),
           onHand:
@@ -716,18 +896,30 @@ async function seedCatalog(
         })
         .from(productVariantTable)
         .innerJoin(
-          productTable,
-          eq(productTable.id, productVariantTable.productId),
+          productTranslationTable,
+          and(
+            eq(
+              productTranslationTable.productId,
+              productVariantTable.productId,
+            ),
+            eq(productTranslationTable.locale, LOCALE),
+          ),
         )
         .innerJoin(
           attributeValueToProductVariantTable,
           eq(attributeValueToProductVariantTable.b, productVariantTable.id),
         )
         .innerJoin(
-          attributeValueTable,
-          eq(attributeValueTable.id, attributeValueToProductVariantTable.a),
+          attributeValueTranslationTable,
+          and(
+            eq(
+              attributeValueTranslationTable.attributeValueId,
+              attributeValueToProductVariantTable.a,
+            ),
+            eq(attributeValueTranslationTable.locale, LOCALE),
+          ),
         )
-        .groupBy(productVariantTable.id, productTable.id),
+        .groupBy(productVariantTable.id, productTranslationTable.name),
     ),
   );
   await step(
@@ -749,9 +941,9 @@ async function seedCatalog(
       variantId: variantInventoryTable.variantId,
       productId: variantInventoryTable.productId,
       inventoryId: variantInventoryTable.inventoryId,
-      valueId: attributeValueTable.id,
-      value: attributeValueTable.value,
-      attribute: attributeTable.name,
+      valueId: attributeValueTranslationTable.attributeValueId,
+      value: attributeValueTranslationTable.value,
+      attribute: attributeTranslationTable.name,
     })
     .from(variantInventoryTable)
     .innerJoin(
@@ -762,12 +954,24 @@ async function seedCatalog(
       ),
     )
     .innerJoin(
-      attributeValueTable,
-      eq(attributeValueTable.id, attributeValueToProductVariantTable.a),
+      attributeValueTranslationTable,
+      and(
+        eq(
+          attributeValueTranslationTable.attributeValueId,
+          attributeValueToProductVariantTable.a,
+        ),
+        eq(attributeValueTranslationTable.locale, LOCALE),
+      ),
     )
     .innerJoin(
-      attributeTable,
-      eq(attributeTable.id, attributeValueTable.attributeId),
+      attributeTranslationTable,
+      and(
+        eq(
+          attributeTranslationTable.attributeId,
+          attributeValueTranslationTable.attributeId,
+        ),
+        eq(attributeTranslationTable.locale, LOCALE),
+      ),
     )
     .as("attributed");
   const weighed = tx.$with("weighed").as(
@@ -785,12 +989,17 @@ async function seedCatalog(
           ),
       })
       .from(attributed)
-      .where(eq(attributed.attribute, WEIGHT)),
+      .where(eq(attributed.attribute, WEIGHT[LOCALE])),
   );
   const productName = tx
-    .select({ name: productTable.name })
-    .from(productTable)
-    .where(eq(productTable.id, inventoryTable.productId));
+    .select({ name: productTranslationTable.name })
+    .from(productTranslationTable)
+    .where(
+      and(
+        eq(productTranslationTable.productId, inventoryTable.productId),
+        eq(productTranslationTable.locale, LOCALE),
+      ),
+    );
   const massStocks = tx.$with("massStocks").as(
     tx
       .update(inventoryTable)
@@ -843,7 +1052,7 @@ async function seedCatalog(
       .from(attributed)
       .where(
         and(
-          eq(attributed.attribute, HARVEST),
+          eq(attributed.attribute, HARVEST[LOCALE]),
           inLayout(attributed.productId, STOCK_LAYOUTS.perHarvest),
         ),
       ),
@@ -1029,6 +1238,14 @@ async function main() {
       )} restart identity cascade`,
     );
     await tx.delete(userTable).where(like(userTable.email, `%@${SEED_DOMAIN}`));
+    await tx.insert(localeTable).values(
+      LOCALES.map((code) => ({
+        code,
+        searchConfig: LANGUAGES[code],
+        enabled: true,
+        isDefault: code === LOCALE,
+      })),
+    );
     const { categories, combos } = await seedCategories(tx);
     console.log(`✓ ${categories.length} categories with attributes`);
     const customers = await seedUsers(tx);

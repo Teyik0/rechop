@@ -7,6 +7,7 @@ import {
   discountCodeTable,
   imageTable,
   productTable,
+  productTranslationTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
 import { DiscountNotApplicable } from "../../discounts/errors";
@@ -71,6 +72,7 @@ export const readCode = async (tx: Tx | typeof db, userId: string) => {
 export async function checkItems(
   tx: Tx | typeof db,
   items: { variantId: string; quantity: number }[],
+  locale: string,
 ) {
   const variantIds = items.map(({ variantId }) => variantId);
   if (!variantIds.length) {
@@ -78,25 +80,34 @@ export async function checkItems(
   }
   return checkLines(
     items,
-    await readCart(tx, variantIds),
+    await readCart(tx, variantIds, locale),
     await readStock(tx, variantIds),
   );
 }
 
-const readProducts = (tx: Tx | typeof db, productIds: string[]) =>
+const readProducts = (
+  tx: Tx | typeof db,
+  productIds: string[],
+  locale: string,
+) =>
   tx
     .select({
-      id: productTable.id,
-      slug: productTable.slug,
+      id: productTranslationTable.productId,
+      slug: productTranslationTable.slug,
       image: sql<string | null>`(${tx
         .select({ urlThumb: imageTable.urlThumb })
         .from(imageTable)
-        .where(eq(imageTable.productId, productTable.id))
+        .where(eq(imageTable.productId, productTranslationTable.productId))
         .orderBy(imageTable.position)
         .limit(1)})`,
     })
-    .from(productTable)
-    .where(inArray(productTable.id, productIds));
+    .from(productTranslationTable)
+    .where(
+      and(
+        inArray(productTranslationTable.productId, productIds),
+        eq(productTranslationTable.locale, locale),
+      ),
+    );
 
 const reason = (error: Error & { detail?: string }) =>
   error.detail ?? error.message;
@@ -139,11 +150,13 @@ async function quoteCode(
 export async function readPricedCart(
   tx: Tx | typeof db,
   userId: string,
+  locale: string,
 ): Promise<CartModel.cart> {
   const code = await readCode(tx, userId);
   return await priceItems(
     tx,
     await readItems(tx, userId),
+    locale,
     code ? { code, userId } : undefined,
   );
 }
@@ -151,9 +164,10 @@ export async function readPricedCart(
 export async function priceItems(
   tx: Tx | typeof db,
   items: { variantId: string; quantity: number; addedBy: string | null }[],
+  locale: string,
   applied?: { code: string; userId: string },
 ): Promise<CartModel.cart> {
-  const { lines, issues } = await checkItems(tx, items);
+  const { lines, issues } = await checkItems(tx, items, locale);
   const sellable = lines.filter(({ variantId }) => !issues.has(variantId));
   const quoted =
     applied && (await quoteCode(tx, applied.userId, applied.code, sellable));
@@ -166,9 +180,11 @@ export async function priceItems(
     ]),
   );
   const products = lines.length
-    ? await readProducts(tx, [
-        ...new Set(lines.map(({ productId }) => productId)),
-      ])
+    ? await readProducts(
+        tx,
+        [...new Set(lines.map(({ productId }) => productId))],
+        locale,
+      )
     : [];
   const productOf = new Map(products.map((product) => [product.id, product]));
   const addedByOf = new Map(

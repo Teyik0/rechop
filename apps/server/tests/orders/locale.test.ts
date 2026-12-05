@@ -1,0 +1,234 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { cartRouter } from "@spice-world/server/modules/carts";
+import { ordersRouter } from "@spice-world/server/modules/orders";
+import { and, eq } from "drizzle-orm";
+
+import {
+  attributeValueToProductVariantTable,
+  attributeValueTranslationTable,
+  localeTable,
+  orderTable,
+  productTranslationTable,
+} from "../../drizzle/schema";
+import { testDb } from "../setup";
+import {
+  createSessionCookie,
+  createTestCategory,
+  createTestVariant,
+  expectDefined,
+  LOCALE,
+  mockStripe,
+  randomLowerString,
+  shippingAddress,
+} from "../utils/helper";
+
+const ENABLED = "en";
+const DISABLED = "de";
+
+const user = treaty(ordersRouter, {
+  headers: { cookie: await createSessionCookie(testDb, "user") },
+});
+const shopper = treaty(cartRouter, {
+  headers: { cookie: await createSessionCookie(testDb, "user") },
+});
+
+const translatedVariant = async () => {
+  const variant = await createTestVariant(testDb);
+  const category = await createTestCategory({
+    testDb,
+    attributeCount: 2,
+    attributeValueCount: 1,
+  });
+  const values = category.attributes.flatMap((attribute) =>
+    attribute.values.map((value) => ({
+      attributeValueId: value.id,
+      attributeId: attribute.id,
+      fr: value.value,
+      en: `value ${randomLowerString()}`,
+    })),
+  );
+  const name = `product ${randomLowerString()}`;
+  await testDb.db.transaction(async (tx) => {
+    await tx.insert(attributeValueToProductVariantTable).values(
+      values.map(({ attributeValueId }) => ({
+        a: attributeValueId,
+        b: variant.id,
+      })),
+    );
+    await tx.insert(attributeValueTranslationTable).values(
+      values.map(({ attributeValueId, attributeId, en }) => ({
+        attributeValueId,
+        attributeId,
+        locale: ENABLED,
+        value: en,
+      })),
+    );
+    await tx.insert(productTranslationTable).values({
+      productId: variant.productId,
+      locale: ENABLED,
+      searchConfig: "english",
+      name,
+      slug: name.replaceAll(" ", "-"),
+      description: "translated for the checkout",
+    });
+  });
+  const [fr] = await testDb.db
+    .select({
+      name: productTranslationTable.name,
+      slug: productTranslationTable.slug,
+    })
+    .from(productTranslationTable)
+    .where(
+      and(
+        eq(productTranslationTable.productId, variant.productId),
+        eq(productTranslationTable.locale, LOCALE),
+      ),
+    );
+  expectDefined(fr);
+  const label = (locale: "fr" | "en") =>
+    values
+      .toSorted((a, b) => a.attributeValueId.localeCompare(b.attributeValueId))
+      .map((value) => value[locale])
+      .join(" · ");
+  return { variant, fr, en: { name }, label };
+};
+
+describe.concurrent("checkout locale", () => {
+  let stripe: Awaited<ReturnType<typeof mockStripe>>;
+
+  beforeAll(async () => {
+    stripe = await mockStripe();
+    await testDb.db
+      .insert(localeTable)
+      .values([
+        { code: ENABLED, searchConfig: "english", enabled: true },
+        { code: DISABLED, searchConfig: "german", enabled: false },
+      ])
+      .onConflictDoNothing();
+  });
+
+  afterAll(() => {
+    stripe.restore();
+  });
+
+  test("rejects a language that does not exist or is disabled", async () => {
+    const { id: variantId } = await createTestVariant(testDb);
+    const results = await Promise.all(
+      ["zz", DISABLED].map((locale) =>
+        user.orders.checkout.post({
+          items: [{ variantId, quantity: 1 }],
+          shippingAddress,
+          locale,
+        }),
+      ),
+    );
+    for (const { error } of results) {
+      expect(error).toMatchObject({
+        status: 404,
+        value: { code: "LOCALE_NOT_AVAILABLE" },
+      });
+    }
+  });
+
+  test("rejects a language code that is not ISO 639-1", async () => {
+    const { id: variantId } = await createTestVariant(testDb);
+    const results = await Promise.all(
+      ["FR", "fra", ""].map((locale) =>
+        user.orders.checkout.post({
+          items: [{ variantId, quantity: 1 }],
+          shippingAddress,
+          locale,
+        }),
+      ),
+    );
+    expect(results.map(({ status }) => status)).toEqual([422, 422, 422]);
+  });
+
+  test("snapshots the names in the checkout language and links the default slug", async () => {
+    const { variant, fr, en, label } = await translatedVariant();
+    const checkout = (locale: string) =>
+      user.orders.checkout.post({
+        items: [{ variantId: variant.id, quantity: 1 }],
+        shippingAddress,
+        locale,
+      });
+    const [english, french] = await Promise.all([
+      checkout(ENABLED),
+      checkout(LOCALE),
+    ]);
+    expect(english.status).toBe(201);
+    expect(french.status).toBe(201);
+    expect(english.data?.order).toMatchObject({
+      locale: ENABLED,
+      items: [
+        {
+          productName: en.name,
+          variantName: label("en"),
+          productSlug: fr.slug,
+        },
+      ],
+    });
+    expect(french.data?.order).toMatchObject({
+      locale: LOCALE,
+      items: [
+        {
+          productName: fr.name,
+          variantName: label("fr"),
+          productSlug: fr.slug,
+        },
+      ],
+    });
+    const orderId = english.data?.order.id;
+    expectDefined(orderId);
+    const [stored] = await testDb.db
+      .select({ locale: orderTable.locale })
+      .from(orderTable)
+      .where(eq(orderTable.id, orderId));
+    expect(stored?.locale).toBe(ENABLED);
+    const lineNames = stripe.create.mock.calls.map(([params]) =>
+      JSON.stringify(params),
+    );
+    expect(lineNames.some((params) => params.includes(en.name))).toBe(true);
+  });
+
+  test("reads the cart in the requested language and checks it out in it", async () => {
+    const { variant, fr, en, label } = await translatedVariant();
+    const { error } = await shopper.account.cart.patch(
+      { items: { set: [{ variantId: variant.id, quantity: 1 }] } },
+      { query: { locale: ENABLED } },
+    );
+    expect(error).toBeNull();
+    const read = (locale: string) =>
+      shopper.account.cart.get({ query: { locale } });
+    const [english, french, disabled] = await Promise.all([
+      read(ENABLED),
+      read(LOCALE),
+      read(DISABLED),
+    ]);
+    expect(english.data?.lines).toMatchObject([
+      { productName: en.name, variantName: label("en"), issue: null },
+    ]);
+    expect(french.data?.lines).toMatchObject([
+      {
+        productName: fr.name,
+        productSlug: fr.slug,
+        variantName: label("fr"),
+        issue: null,
+      },
+    ]);
+    expect(disabled.error).toMatchObject({
+      status: 404,
+      value: { code: "LOCALE_NOT_AVAILABLE" },
+    });
+    const placed = await shopper.account.cart.checkout.post({
+      shippingAddress,
+      locale: ENABLED,
+    });
+    expect(placed.data?.order).toMatchObject({
+      locale: ENABLED,
+      items: [{ productName: en.name, variantName: label("en") }],
+    });
+  });
+});

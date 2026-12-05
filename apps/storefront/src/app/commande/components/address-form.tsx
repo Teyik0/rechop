@@ -30,10 +30,12 @@ const addressForm = standardSchema(
 const NOT_CART = ["ADDRESS_NOT_FOUND", "STRIPE_UNAVAILABLE"];
 
 export function AddressForm({
+  locale,
   mapsKey,
   name: fullName,
   saved,
 }: {
+  locale: string;
   mapsKey: string | null;
   name?: string;
   saved: orderResult["shippingAddress"];
@@ -61,6 +63,7 @@ export function AddressForm({
           ...(line2 ? { line2 } : {}),
           country: "FR",
         },
+        locale,
         ...(doubtful === typed && { addressConfirmed: true }),
       });
       if (error) {

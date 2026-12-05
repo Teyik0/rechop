@@ -22,11 +22,16 @@ import { CheckoutLink, Summary } from "./components/summary";
 
 export const route = defineRoute("/panier/")
   .config({ mode: "ssr" })
-  .loader(({ headers }) => {
+  .loader(async ({ headers }) => {
+    const locales = await api.locales.get();
+    if (locales.error) {
+      throw locales.error;
+    }
+    const locale = locales.data.find(({ isDefault }) => isDefault)?.code ?? "";
     const cookie = { cookie: headers.cookie ?? "" };
     const account = (async () => {
       const [cart, apps] = await Promise.all([
-        api.account.cart.get({ headers: cookie }),
+        api.account.cart.get({ headers: cookie, query: { locale } }),
         api.account.apps.get({ headers: cookie }),
       ]);
       if (cart.error?.status === 401) {
@@ -40,7 +45,7 @@ export const route = defineRoute("/panier/")
       }
       return { apps: apps.data, cart: cart.data };
     })();
-    return defer({ account });
+    return defer({ account, locale });
   })
   .head(() => ({
     meta: [
@@ -48,7 +53,7 @@ export const route = defineRoute("/panier/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ account }) => (
+  .page(({ account, locale }) => (
     <Await
       errorElement={
         <Pending>
@@ -60,7 +65,7 @@ export const route = defineRoute("/panier/")
       fallback={<Pending />}
       resolve={account}
     >
-      {(resolved) => <Basket account={resolved} />}
+      {(resolved) => <Basket account={resolved} locale={locale} />}
     </Await>
   ));
 
@@ -76,8 +81,10 @@ const EMPTY: Cart = {
 
 function Basket({
   account,
+  locale,
 }: {
   account: { apps: appItem[]; cart: Cart } | null;
+  locale: string;
 }) {
   const signedIn = Boolean(account);
   const [cart, setCart] = useState(account?.cart);
@@ -90,7 +97,9 @@ function Basket({
       latest += 1;
       const read = latest;
       start(async () => {
-        const { data, error: failure } = await api.account.cart.get();
+        const { data, error: failure } = await api.account.cart.get({
+          query: { locale },
+        });
         if (read !== latest) {
           return;
         }
@@ -108,9 +117,10 @@ function Basket({
             setCart(EMPTY);
             return;
           }
-          const { data, error: failure } = await api.cart.quote.post({
-            items,
-          });
+          const { data, error: failure } = await api.cart.quote.post(
+            { items },
+            { query: { locale } },
+          );
           if (failure) {
             setError(cartError());
             return;
@@ -133,7 +143,7 @@ function Basket({
     sync();
     window.addEventListener(CART_CHANGE, sync);
     return () => window.removeEventListener(CART_CHANGE, sync);
-  }, [signedIn]);
+  }, [locale, signedIn]);
 
   const update = (variantId: string, quantity: number) =>
     start(async () => {
@@ -146,11 +156,14 @@ function Basket({
         }
         return;
       }
-      const { error: refused } = await api.account.cart.patch({
-        items: quantity
-          ? { set: [{ variantId, quantity }] }
-          : { remove: [variantId] },
-      });
+      const { error: refused } = await api.account.cart.patch(
+        {
+          items: quantity
+            ? { set: [{ variantId, quantity }] }
+            : { remove: [variantId] },
+        },
+        { query: { locale } },
+      );
       if (refused) {
         setError(cartError(codeOf(refused.value)));
         return;
@@ -221,7 +234,12 @@ function Basket({
             Continuer mes achats
           </a>
         </div>
-        <Summary cart={cart} pending={pending} signedIn={signedIn} />
+        <Summary
+          cart={cart}
+          locale={locale}
+          pending={pending}
+          signedIn={signedIn}
+        />
       </section>
       <div className="bg-night px-gutter text-soft sticky bottom-0 z-1 mt-6 flex items-center justify-between gap-4 py-3 md:hidden">
         <p className="grid">

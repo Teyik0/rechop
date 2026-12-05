@@ -1,0 +1,2551 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c22a1a95-898c-456e-a69d-d79d8b6b15ed",
+  "prevIds": [
+    "d18bea26-9ca1-4be1-8c3f-0aa6f5a12949"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "AttributeTranslation"
+      ],
+      "writes": [
+        "s|tbl|public.AttributeTranslation",
+        "n|tbl|public.AttributeTranslation",
+        "e|tbl|public.AttributeTranslation",
+        "n|rel|public.AttributeTranslation",
+        "n|type|public.AttributeTranslation",
+        "n|rel|public.AttributeTranslation_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "AttributeValueTranslation"
+      ],
+      "writes": [
+        "s|tbl|public.AttributeValueTranslation",
+        "n|tbl|public.AttributeValueTranslation",
+        "e|tbl|public.AttributeValueTranslation",
+        "n|rel|public.AttributeValueTranslation",
+        "n|type|public.AttributeValueTranslation",
+        "n|rel|public.AttributeValueTranslation_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CategoryTranslation"
+      ],
+      "writes": [
+        "s|tbl|public.CategoryTranslation",
+        "n|tbl|public.CategoryTranslation",
+        "e|tbl|public.CategoryTranslation",
+        "n|rel|public.CategoryTranslation",
+        "n|type|public.CategoryTranslation",
+        "n|rel|public.CategoryTranslation_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "CollectionTranslation"
+      ],
+      "writes": [
+        "s|tbl|public.CollectionTranslation",
+        "n|tbl|public.CollectionTranslation",
+        "e|tbl|public.CollectionTranslation",
+        "n|rel|public.CollectionTranslation",
+        "n|type|public.CollectionTranslation",
+        "n|rel|public.CollectionTranslation_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Locale"
+      ],
+      "writes": [
+        "s|tbl|public.Locale",
+        "n|tbl|public.Locale",
+        "e|tbl|public.Locale",
+        "n|rel|public.Locale",
+        "n|type|public.Locale",
+        "n|rel|public.Locale_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ProductSlugRedirect"
+      ],
+      "writes": [
+        "s|tbl|public.ProductSlugRedirect",
+        "n|tbl|public.ProductSlugRedirect",
+        "e|tbl|public.ProductSlugRedirect",
+        "n|rel|public.ProductSlugRedirect",
+        "n|type|public.ProductSlugRedirect",
+        "n|rel|public.ProductSlugRedirect_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "ProductTranslation"
+      ],
+      "writes": [
+        "s|tbl|public.ProductTranslation",
+        "n|tbl|public.ProductTranslation",
+        "e|tbl|public.ProductTranslation",
+        "n|rel|public.ProductTranslation",
+        "n|type|public.ProductTranslation",
+        "n|rel|public.ProductTranslation_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Attribute",
+        "Attribute_categoryId_name_key"
+      ],
+      "writes": [
+        "s|idx|public.Attribute_categoryId_name_key",
+        "n|idx|public.Attribute_categoryId_name_key",
+        "e|idx|public.Attribute_categoryId_name_key",
+        "n|rel|public.Attribute_categoryId_name_key"
+      ],
+      "reads": [
+        "n|tbl|public.Attribute",
+        "n|sch|public",
+        "e|col|public.Attribute.categoryId",
+        "e|col|public.Attribute.name"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Attribute.categoryId.name"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "AttributeValue",
+        "AttributeValue_attributeId_value_key"
+      ],
+      "writes": [
+        "s|idx|public.AttributeValue_attributeId_value_key",
+        "n|idx|public.AttributeValue_attributeId_value_key",
+        "e|idx|public.AttributeValue_attributeId_value_key",
+        "n|rel|public.AttributeValue_attributeId_value_key"
+      ],
+      "reads": [
+        "n|tbl|public.AttributeValue",
+        "n|sch|public",
+        "e|col|public.AttributeValue.attributeId",
+        "e|col|public.AttributeValue.value"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.AttributeValue.attributeId.value"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Category",
+        "Category_name_key"
+      ],
+      "writes": [
+        "s|idx|public.Category_name_key",
+        "n|idx|public.Category_name_key",
+        "e|idx|public.Category_name_key",
+        "n|rel|public.Category_name_key"
+      ],
+      "reads": [
+        "n|tbl|public.Category",
+        "n|sch|public",
+        "e|col|public.Category.name"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Category.name"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Collection",
+        "Collection_handle_key"
+      ],
+      "writes": [
+        "s|idx|public.Collection_handle_key",
+        "n|idx|public.Collection_handle_key",
+        "e|idx|public.Collection_handle_key",
+        "n|rel|public.Collection_handle_key"
+      ],
+      "reads": [
+        "n|tbl|public.Collection",
+        "n|sch|public",
+        "e|col|public.Collection.handle"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Collection.handle"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Product",
+        "Product_name_key"
+      ],
+      "writes": [
+        "s|idx|public.Product_name_key",
+        "n|idx|public.Product_name_key",
+        "e|idx|public.Product_name_key",
+        "n|rel|public.Product_name_key"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "e|col|public.Product.name"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Product.name"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Product",
+        "Product_slug_key"
+      ],
+      "writes": [
+        "s|idx|public.Product_slug_key",
+        "n|idx|public.Product_slug_key",
+        "e|idx|public.Product_slug_key",
+        "n|rel|public.Product_slug_key"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "e|col|public.Product.slug"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Product.slug"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Product",
+        "Product_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.Product_name_trgm_idx",
+        "n|idx|public.Product_name_trgm_idx",
+        "e|idx|public.Product_name_trgm_idx",
+        "n|rel|public.Product_name_trgm_idx"
+      ],
+      "reads": [
+        "e|tbl|public.Product",
+        "n|sch|public",
+        "e|col|public.Product.name"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Product",
+        "Product_nameSearch_idx"
+      ],
+      "writes": [
+        "s|idx|public.Product_nameSearch_idx",
+        "n|idx|public.Product_nameSearch_idx",
+        "e|idx|public.Product_nameSearch_idx",
+        "n|rel|public.Product_nameSearch_idx"
+      ],
+      "reads": [
+        "e|tbl|public.Product",
+        "n|sch|public",
+        "e|col|public.Product.nameSearch"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "locale"
+      ],
+      "writes": [
+        "s|col|public.Order.locale",
+        "n|col|public.Order.locale",
+        "e|col|public.Order.locale"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Attribute",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.Attribute.name",
+        "n|col|public.Attribute.name",
+        "e|col|public.Attribute.name"
+      ],
+      "reads": [
+        "n|tbl|public.Attribute",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "AttributeValue",
+        "value"
+      ],
+      "writes": [
+        "s|col|public.AttributeValue.value",
+        "n|col|public.AttributeValue.value",
+        "e|col|public.AttributeValue.value"
+      ],
+      "reads": [
+        "n|tbl|public.AttributeValue",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Category",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.Category.name",
+        "n|col|public.Category.name",
+        "e|col|public.Category.name"
+      ],
+      "reads": [
+        "n|tbl|public.Category",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Collection",
+        "handle"
+      ],
+      "writes": [
+        "s|col|public.Collection.handle",
+        "n|col|public.Collection.handle",
+        "e|col|public.Collection.handle"
+      ],
+      "reads": [
+        "n|tbl|public.Collection",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Collection",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.Collection.name",
+        "n|col|public.Collection.name",
+        "e|col|public.Collection.name"
+      ],
+      "reads": [
+        "n|tbl|public.Collection",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Product",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.Product.name",
+        "n|col|public.Product.name",
+        "e|col|public.Product.name"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Product",
+        "slug"
+      ],
+      "writes": [
+        "s|col|public.Product.slug",
+        "n|col|public.Product.slug",
+        "e|col|public.Product.slug"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Product",
+        "description"
+      ],
+      "writes": [
+        "s|col|public.Product.description",
+        "n|col|public.Product.description",
+        "e|col|public.Product.description"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Product",
+        "nameSearch"
+      ],
+      "writes": [
+        "s|col|public.Product.nameSearch",
+        "n|col|public.Product.nameSearch",
+        "e|col|public.Product.nameSearch"
+      ],
+      "reads": [
+        "n|tbl|public.Product",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Attribute",
+        "Attribute_id_categoryId_key"
+      ],
+      "writes": [
+        "s|idx|public.Attribute_id_categoryId_key",
+        "n|idx|public.Attribute_id_categoryId_key",
+        "e|idx|public.Attribute_id_categoryId_key",
+        "n|rel|public.Attribute_id_categoryId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Attribute",
+        "n|sch|public",
+        "n|col|public.Attribute.id",
+        "n|col|public.Attribute.categoryId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "AttributeTranslation",
+        "AttributeTranslation_categoryId_locale_name_key"
+      ],
+      "writes": [
+        "s|idx|public.AttributeTranslation_categoryId_locale_name_key",
+        "n|idx|public.AttributeTranslation_categoryId_locale_name_key",
+        "e|idx|public.AttributeTranslation_categoryId_locale_name_key",
+        "n|rel|public.AttributeTranslation_categoryId_locale_name_key"
+      ],
+      "reads": [
+        "n|tbl|public.AttributeTranslation",
+        "n|sch|public",
+        "n|col|public.AttributeTranslation.categoryId",
+        "n|col|public.AttributeTranslation.locale",
+        "n|col|public.AttributeTranslation.name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "AttributeValue",
+        "AttributeValue_id_attributeId_key"
+      ],
+      "writes": [
+        "s|idx|public.AttributeValue_id_attributeId_key",
+        "n|idx|public.AttributeValue_id_attributeId_key",
+        "e|idx|public.AttributeValue_id_attributeId_key",
+        "n|rel|public.AttributeValue_id_attributeId_key"
+      ],
+      "reads": [
+        "n|tbl|public.AttributeValue",
+        "n|sch|public",
+        "n|col|public.AttributeValue.id",
+        "n|col|public.AttributeValue.attributeId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "AttributeValueTranslation",
+        "AttributeValueTranslation_attributeId_locale_value_key"
+      ],
+      "writes": [
+        "s|idx|public.AttributeValueTranslation_attributeId_locale_value_key",
+        "n|idx|public.AttributeValueTranslation_attributeId_locale_value_key",
+        "e|idx|public.AttributeValueTranslation_attributeId_locale_value_key",
+        "n|rel|public.AttributeValueTranslation_attributeId_locale_value_key"
+      ],
+      "reads": [
+        "n|tbl|public.AttributeValueTranslation",
+        "n|sch|public",
+        "n|col|public.AttributeValueTranslation.attributeId",
+        "n|col|public.AttributeValueTranslation.locale",
+        "n|col|public.AttributeValueTranslation.value"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CategoryTranslation",
+        "CategoryTranslation_locale_name_key"
+      ],
+      "writes": [
+        "s|idx|public.CategoryTranslation_locale_name_key",
+        "n|idx|public.CategoryTranslation_locale_name_key",
+        "e|idx|public.CategoryTranslation_locale_name_key",
+        "n|rel|public.CategoryTranslation_locale_name_key"
+      ],
+      "reads": [
+        "n|tbl|public.CategoryTranslation",
+        "n|sch|public",
+        "n|col|public.CategoryTranslation.locale",
+        "n|col|public.CategoryTranslation.name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CollectionTranslation",
+        "CollectionTranslation_locale_handle_key"
+      ],
+      "writes": [
+        "s|idx|public.CollectionTranslation_locale_handle_key",
+        "n|idx|public.CollectionTranslation_locale_handle_key",
+        "e|idx|public.CollectionTranslation_locale_handle_key",
+        "n|rel|public.CollectionTranslation_locale_handle_key"
+      ],
+      "reads": [
+        "n|tbl|public.CollectionTranslation",
+        "n|sch|public",
+        "n|col|public.CollectionTranslation.locale",
+        "n|col|public.CollectionTranslation.handle"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Locale",
+        "Locale_code_searchConfig_key"
+      ],
+      "writes": [
+        "s|idx|public.Locale_code_searchConfig_key",
+        "n|idx|public.Locale_code_searchConfig_key",
+        "e|idx|public.Locale_code_searchConfig_key",
+        "n|rel|public.Locale_code_searchConfig_key"
+      ],
+      "reads": [
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.Locale.code",
+        "n|col|public.Locale.searchConfig"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Locale",
+        "Locale_isDefault_key"
+      ],
+      "writes": [
+        "s|idx|public.Locale_isDefault_key",
+        "n|idx|public.Locale_isDefault_key",
+        "e|idx|public.Locale_isDefault_key",
+        "n|rel|public.Locale_isDefault_key"
+      ],
+      "reads": [
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.Locale.isDefault"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ProductSlugRedirect",
+        "ProductSlugRedirect_productId_idx"
+      ],
+      "writes": [
+        "s|idx|public.ProductSlugRedirect_productId_idx",
+        "n|idx|public.ProductSlugRedirect_productId_idx",
+        "e|idx|public.ProductSlugRedirect_productId_idx",
+        "n|rel|public.ProductSlugRedirect_productId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ProductSlugRedirect",
+        "n|sch|public",
+        "n|col|public.ProductSlugRedirect.productId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ProductTranslation",
+        "ProductTranslation_locale_name_key"
+      ],
+      "writes": [
+        "s|idx|public.ProductTranslation_locale_name_key",
+        "n|idx|public.ProductTranslation_locale_name_key",
+        "e|idx|public.ProductTranslation_locale_name_key",
+        "n|rel|public.ProductTranslation_locale_name_key"
+      ],
+      "reads": [
+        "n|tbl|public.ProductTranslation",
+        "n|sch|public",
+        "n|col|public.ProductTranslation.locale",
+        "n|col|public.ProductTranslation.name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ProductTranslation",
+        "ProductTranslation_locale_slug_key"
+      ],
+      "writes": [
+        "s|idx|public.ProductTranslation_locale_slug_key",
+        "n|idx|public.ProductTranslation_locale_slug_key",
+        "e|idx|public.ProductTranslation_locale_slug_key",
+        "n|rel|public.ProductTranslation_locale_slug_key"
+      ],
+      "reads": [
+        "n|tbl|public.ProductTranslation",
+        "n|sch|public",
+        "n|col|public.ProductTranslation.locale",
+        "n|col|public.ProductTranslation.slug"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ProductTranslation",
+        "ProductTranslation_locale_search_idx"
+      ],
+      "writes": [
+        "s|idx|public.ProductTranslation_locale_search_idx",
+        "n|idx|public.ProductTranslation_locale_search_idx",
+        "e|idx|public.ProductTranslation_locale_search_idx",
+        "n|rel|public.ProductTranslation_locale_search_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ProductTranslation",
+        "n|sch|public",
+        "n|col|public.ProductTranslation.locale",
+        "n|col|public.ProductTranslation.searchVector"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ProductTranslation",
+        "ProductTranslation_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.ProductTranslation_name_trgm_idx",
+        "n|idx|public.ProductTranslation_name_trgm_idx",
+        "e|idx|public.ProductTranslation_name_trgm_idx",
+        "n|rel|public.ProductTranslation_name_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ProductTranslation",
+        "n|sch|public",
+        "n|col|public.ProductTranslation.name"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "AttributeTranslation"
+      ],
+      "writes": [
+        "s|fk|public.AttributeTranslation.AttributeTranslation_attributeId_fkey",
+        "n|fk|public.AttributeTranslation.AttributeTranslation_attributeId_fkey",
+        "e|fk|public.AttributeTranslation.AttributeTranslation_attributeId_fkey",
+        "n|con|public.AttributeTranslation.AttributeTranslation_attributeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.AttributeTranslation",
+        "n|sch|public",
+        "n|tbl|public.Attribute",
+        "n|sch|public",
+        "n|col|public.AttributeTranslation.attributeId",
+        "n|col|public.AttributeTranslation.categoryId",
+        "n|col|public.Attribute.id",
+        "n|col|public.Attribute.categoryId",
+        "e|uniqueness|public.Attribute.categoryId.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "AttributeTranslation"
+      ],
+      "writes": [
+        "s|fk|public.AttributeTranslation.AttributeTranslation_locale_fkey",
+        "n|fk|public.AttributeTranslation.AttributeTranslation_locale_fkey",
+        "e|fk|public.AttributeTranslation.AttributeTranslation_locale_fkey",
+        "n|con|public.AttributeTranslation.AttributeTranslation_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.AttributeTranslation",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.AttributeTranslation.locale",
+        "n|col|public.Locale.code",
+        "e|uniqueness|public.Locale.code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "AttributeValueTranslation"
+      ],
+      "writes": [
+        "s|fk|public.AttributeValueTranslation.AttributeValueTranslation_attributeValueId_fkey",
+        "n|fk|public.AttributeValueTranslation.AttributeValueTranslation_attributeValueId_fkey",
+        "e|fk|public.AttributeValueTranslation.AttributeValueTranslation_attributeValueId_fkey",
+        "n|con|public.AttributeValueTranslation.AttributeValueTranslation_attributeValueId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.AttributeValueTranslation",
+        "n|sch|public",
+        "n|tbl|public.AttributeValue",
+        "n|sch|public",
+        "n|col|public.AttributeValueTranslation.attributeValueId",
+        "n|col|public.AttributeValueTranslation.attributeId",
+        "n|col|public.AttributeValue.id",
+        "n|col|public.AttributeValue.attributeId",
+        "e|uniqueness|public.AttributeValue.attributeId.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "AttributeValueTranslation"
+      ],
+      "writes": [
+        "s|fk|public.AttributeValueTranslation.AttributeValueTranslation_locale_fkey",
+        "n|fk|public.AttributeValueTranslation.AttributeValueTranslation_locale_fkey",
+        "e|fk|public.AttributeValueTranslation.AttributeValueTranslation_locale_fkey",
+        "n|con|public.AttributeValueTranslation.AttributeValueTranslation_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.AttributeValueTranslation",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.AttributeValueTranslation.locale",
+        "n|col|public.Locale.code",
+        "e|uniqueness|public.Locale.code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CategoryTranslation"
+      ],
+      "writes": [
+        "s|fk|public.CategoryTranslation.CategoryTranslation_categoryId_fkey",
+        "n|fk|public.CategoryTranslation.CategoryTranslation_categoryId_fkey",
+        "e|fk|public.CategoryTranslation.CategoryTranslation_categoryId_fkey",
+        "n|con|public.CategoryTranslation.CategoryTranslation_categoryId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CategoryTranslation",
+        "n|sch|public",
+        "n|tbl|public.Category",
+        "n|sch|public",
+        "n|col|public.CategoryTranslation.categoryId",
+        "n|col|public.Category.id",
+        "e|uniqueness|public.Category.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CategoryTranslation"
+      ],
+      "writes": [
+        "s|fk|public.CategoryTranslation.CategoryTranslation_locale_fkey",
+        "n|fk|public.CategoryTranslation.CategoryTranslation_locale_fkey",
+        "e|fk|public.CategoryTranslation.CategoryTranslation_locale_fkey",
+        "n|con|public.CategoryTranslation.CategoryTranslation_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CategoryTranslation",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.CategoryTranslation.locale",
+        "n|col|public.Locale.code",
+        "e|uniqueness|public.Locale.code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CollectionTranslation"
+      ],
+      "writes": [
+        "s|fk|public.CollectionTranslation.CollectionTranslation_collectionId_fkey",
+        "n|fk|public.CollectionTranslation.CollectionTranslation_collectionId_fkey",
+        "e|fk|public.CollectionTranslation.CollectionTranslation_collectionId_fkey",
+        "n|con|public.CollectionTranslation.CollectionTranslation_collectionId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CollectionTranslation",
+        "n|sch|public",
+        "n|tbl|public.Collection",
+        "n|sch|public",
+        "n|col|public.CollectionTranslation.collectionId",
+        "n|col|public.Collection.id",
+        "e|uniqueness|public.Collection.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CollectionTranslation"
+      ],
+      "writes": [
+        "s|fk|public.CollectionTranslation.CollectionTranslation_locale_fkey",
+        "n|fk|public.CollectionTranslation.CollectionTranslation_locale_fkey",
+        "e|fk|public.CollectionTranslation.CollectionTranslation_locale_fkey",
+        "n|con|public.CollectionTranslation.CollectionTranslation_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CollectionTranslation",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.CollectionTranslation.locale",
+        "n|col|public.Locale.code",
+        "e|uniqueness|public.Locale.code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|fk|public.Order.Order_locale_fkey",
+        "n|fk|public.Order.Order_locale_fkey",
+        "e|fk|public.Order.Order_locale_fkey",
+        "n|con|public.Order.Order_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.Order.locale",
+        "n|col|public.Locale.code",
+        "e|uniqueness|public.Locale.code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ProductSlugRedirect"
+      ],
+      "writes": [
+        "s|fk|public.ProductSlugRedirect.ProductSlugRedirect_productId_fkey",
+        "n|fk|public.ProductSlugRedirect.ProductSlugRedirect_productId_fkey",
+        "e|fk|public.ProductSlugRedirect.ProductSlugRedirect_productId_fkey",
+        "n|con|public.ProductSlugRedirect.ProductSlugRedirect_productId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ProductSlugRedirect",
+        "n|sch|public",
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.ProductSlugRedirect.productId",
+        "n|col|public.Product.id",
+        "e|uniqueness|public.Product.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ProductSlugRedirect"
+      ],
+      "writes": [
+        "s|fk|public.ProductSlugRedirect.ProductSlugRedirect_locale_fkey",
+        "n|fk|public.ProductSlugRedirect.ProductSlugRedirect_locale_fkey",
+        "e|fk|public.ProductSlugRedirect.ProductSlugRedirect_locale_fkey",
+        "n|con|public.ProductSlugRedirect.ProductSlugRedirect_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ProductSlugRedirect",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.ProductSlugRedirect.locale",
+        "n|col|public.Locale.code",
+        "e|uniqueness|public.Locale.code"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ProductTranslation"
+      ],
+      "writes": [
+        "s|fk|public.ProductTranslation.ProductTranslation_productId_fkey",
+        "n|fk|public.ProductTranslation.ProductTranslation_productId_fkey",
+        "e|fk|public.ProductTranslation.ProductTranslation_productId_fkey",
+        "n|con|public.ProductTranslation.ProductTranslation_productId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ProductTranslation",
+        "n|sch|public",
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.ProductTranslation.productId",
+        "n|col|public.Product.id",
+        "e|uniqueness|public.Product.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ProductTranslation"
+      ],
+      "writes": [
+        "s|fk|public.ProductTranslation.ProductTranslation_locale_fkey",
+        "n|fk|public.ProductTranslation.ProductTranslation_locale_fkey",
+        "e|fk|public.ProductTranslation.ProductTranslation_locale_fkey",
+        "n|con|public.ProductTranslation.ProductTranslation_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ProductTranslation",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.ProductTranslation.locale",
+        "n|col|public.ProductTranslation.c_searchConfig",
+        "n|col|public.Locale.code",
+        "n|col|public.Locale.searchConfig",
+        "e|uniqueness|public.Locale.code.searchConfig"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "AttributeTranslation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "AttributeValueTranslation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "CategoryTranslation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "CollectionTranslation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "Locale",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ProductSlugRedirect",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ProductTranslation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeTranslation",
+        "name": "attributeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeTranslation",
+        "name": "categoryId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeTranslation",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeTranslation",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeValueTranslation",
+        "name": "attributeValueId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeValueTranslation",
+        "name": "attributeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeValueTranslation",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeValueTranslation",
+        "name": "value",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CategoryTranslation",
+        "name": "categoryId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CategoryTranslation",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CategoryTranslation",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CollectionTranslation",
+        "name": "collectionId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CollectionTranslation",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CollectionTranslation",
+        "name": "handle",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CollectionTranslation",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "code",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "searchConfig",
+        "type": "regconfig",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "enabled",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "isDefault",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "createdAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "updatedAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductSlugRedirect",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductSlugRedirect",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductSlugRedirect",
+        "name": "productId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductSlugRedirect",
+        "name": "createdAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "productId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "c_searchConfig",
+        "type": "regconfig",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "description",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "searchVector",
+        "type": "tsvector",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "setweight(to_tsvector(\"ProductTranslation\".\"c_searchConfig\", \"ProductTranslation\".\"name\"), 'A') || setweight(to_tsvector(\"ProductTranslation\".\"c_searchConfig\", \"ProductTranslation\".\"description\"), 'B')",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "createdAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "updatedAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Attribute",
+        "name": "Attribute_id_categoryId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "categoryId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeTranslation",
+        "name": "AttributeTranslation_categoryId_locale_name_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "categoryId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeValue",
+        "name": "AttributeValue_id_attributeId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "attributeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeValueTranslation",
+        "name": "AttributeValueTranslation_attributeId_locale_value_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "attributeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "value",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CategoryTranslation",
+        "name": "CategoryTranslation_locale_name_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CollectionTranslation",
+        "name": "CollectionTranslation_locale_handle_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "handle",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "Locale_code_searchConfig_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "searchConfig",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "Locale_isDefault_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "isDefault",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"isDefault\"",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductSlugRedirect",
+        "name": "ProductSlugRedirect_productId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "productId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "ProductTranslation_locale_name_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "ProductTranslation_locale_slug_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "slug",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "ProductTranslation_locale_search_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "searchVector",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "ProductTranslation_name_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeTranslation",
+        "name": "AttributeTranslation_attributeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "attributeId",
+          "categoryId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Attribute",
+        "columnsTo": [
+          "id",
+          "categoryId"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeTranslation",
+        "name": "AttributeTranslation_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locale"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "code"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeValueTranslation",
+        "name": "AttributeValueTranslation_attributeValueId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "attributeValueId",
+          "attributeId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "AttributeValue",
+        "columnsTo": [
+          "id",
+          "attributeId"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeValueTranslation",
+        "name": "AttributeValueTranslation_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locale"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "code"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CategoryTranslation",
+        "name": "CategoryTranslation_categoryId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "categoryId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Category",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CategoryTranslation",
+        "name": "CategoryTranslation_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locale"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "code"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CollectionTranslation",
+        "name": "CollectionTranslation_collectionId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "collectionId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Collection",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CollectionTranslation",
+        "name": "CollectionTranslation_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locale"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "code"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locale"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "code"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductSlugRedirect",
+        "name": "ProductSlugRedirect_productId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "productId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Product",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductSlugRedirect",
+        "name": "ProductSlugRedirect_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locale"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "code"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "ProductTranslation_productId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "productId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Product",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "ProductTranslation_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locale",
+          "c_searchConfig"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "code",
+          "searchConfig"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeTranslation",
+        "name": "AttributeTranslation_pkey",
+        "columns": [
+          "attributeId",
+          "locale"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "AttributeValueTranslation",
+        "name": "AttributeValueTranslation_pkey",
+        "columns": [
+          "attributeValueId",
+          "locale"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CategoryTranslation",
+        "name": "CategoryTranslation_pkey",
+        "columns": [
+          "categoryId",
+          "locale"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CollectionTranslation",
+        "name": "CollectionTranslation_pkey",
+        "columns": [
+          "collectionId",
+          "locale"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductSlugRedirect",
+        "name": "ProductSlugRedirect_pkey",
+        "columns": [
+          "locale",
+          "slug"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductTranslation",
+        "name": "ProductTranslation_pkey",
+        "columns": [
+          "productId",
+          "locale"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "Locale_pkey",
+        "columns": [
+          "code"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "Locale_default_enabled_check",
+        "value": "not \"isDefault\" or \"enabled\"",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Attribute\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"AttributeValue\",\"value\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Category\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Collection\",\"handle\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Collection\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Product\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Product\",\"slug\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Product\",\"description\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Product\",\"nameSearch\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Attribute_categoryId_name_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"AttributeValue_attributeId_value_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Category_name_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Collection_handle_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Product_name_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Product_slug_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Product_name_trgm_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Product_nameSearch_idx\"]"
+    }
+  ]
+}

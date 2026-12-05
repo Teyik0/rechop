@@ -11,13 +11,14 @@ import {
   uploadColumns,
   uploadFiles,
 } from "@spice-world/server/lib/images";
-import { EmptyFilter, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, or } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
   attributeTable,
   attributeValueTable,
   categoryTable,
+  categoryTranslationTable,
   imageTable,
 } from "../../../drizzle/schema";
 import {
@@ -26,8 +27,15 @@ import {
   AttributeValueLastValue,
   AttributeValueTaken,
 } from "../attributes/errors";
+import {
+  names,
+  writeAttributeNames,
+  writeAttributeValues,
+} from "../attributes/helpers/translations";
+import { availableLocale, lockLocales } from "../locales/helpers/queries";
+import { translationProblem } from "../locales/helpers/translations";
 import type { uuidGuard } from "../shared";
-import { uploadFileErrStatus } from "../shared";
+import { likePattern, uploadFileErrStatus } from "../shared";
 import {
   CategoryAttributeNotFound,
   CategoryAttributeValueNotFound,
@@ -35,98 +43,105 @@ import {
   CategoryNameTaken,
   CategoryNotFound,
 } from "./errors";
-import type * as CategoryModel from "./model";
+import { insertAttributes, insertValues } from "./helpers/attributes";
+import { findCategories, localize } from "./helpers/queries";
+import { defaultName, writeCategoryName } from "./helpers/translations";
+import * as CategoryModel from "./model";
 
 export const categoryService = {
-  findOptions: {
-    columns: {
-      imageId: false as const,
-    },
-    with: {
-      image: {
-        columns: {
-          productId: false as const,
-        },
-      },
-      attributes: {
-        columns: { categoryId: false as const },
-        orderBy: { id: "asc" as const },
-        with: {
-          values: {
-            columns: { attributeId: false as const },
-            orderBy: { id: "asc" as const },
-          },
-        },
-      },
-    },
-  },
-
-  async get({ skip, take, name }: CategoryModel.getQuery) {
-    const categories = await db.query.category.findMany({
-      offset: skip,
-      limit: take,
-      where: name
-        ? { name: { ilike: `%${name.replace(/[\\%_]/gu, "\\$&")}%` } }
-        : EmptyFilter,
-      orderBy: { name: "asc" }, // unique
-      ...this.findOptions,
+  async get({ locale, skip, take, name }: CategoryModel.getQuery) {
+    const unavailable = await availableLocale(locale);
+    if (unavailable) {
+      return unavailable;
+    }
+    const translation = categoryTranslationTable;
+    const page = await db
+      .select({ id: translation.categoryId })
+      .from(translation)
+      .where(
+        and(
+          eq(translation.locale, locale),
+          name ? ilike(translation.name, likePattern(name)) : undefined,
+        ),
+      )
+      .orderBy(asc(translation.name))
+      .limit(take ?? 25)
+      .offset(skip ?? 0);
+    const ids = page.map(({ id }) => id);
+    const rows = new Map(
+      (await findCategories(ids)).map((row) => [row.id, row]),
+    );
+    return ids.flatMap((id) => {
+      const row = rows.get(id);
+      return row
+        ? [
+            CategoryModel.resolveCategory(
+              localize(row) as CategoryModel.categoryResult,
+              locale,
+            ),
+          ]
+        : [];
     });
-
-    return categories;
   },
 
   async getById({ id }: uuidGuard, tx: Pick<typeof db, "query"> = db) {
-    const category = await tx.query.category.findFirst({
-      where: { id },
-      ...this.findOptions,
-    });
-
-    return category ?? new CategoryNotFound();
+    const [category] = await findCategories([id], tx);
+    return category
+      ? (localize(category) as CategoryModel.categoryResult)
+      : new CategoryNotFound();
   },
 
   async post({ name, file, attributes = [] }: CategoryModel.postBody) {
-    if (await db.$count(categoryTable, eq(categoryTable.name, name))) {
+    const { locale, name: label } = categoryTranslationTable;
+    if (
+      await db.$count(
+        categoryTranslationTable,
+        or(
+          ...Object.entries(name).map(([code, text]) =>
+            and(eq(locale, code), eq(label, text)),
+          ),
+        ),
+      )
+    ) {
       return new CategoryNameTaken();
     }
 
-    const { data: images, error: fileError } = await uploadFiles(name, file);
+    const { data: images, error: fileError } = await uploadFiles(
+      Object.values(name)[0] as string,
+      file,
+    );
     if (fileError || images?.length !== 1) {
       return uploadFileErrStatus(fileError);
     }
 
     const id = Bun.randomUUIDv7();
     const imageId = Bun.randomUUIDv7();
-    const newAttributes = attributes.map(({ name: attributeName, values }) => ({
-      id: Bun.randomUUIDv7(),
-      name: attributeName,
-      categoryId: id,
-      values,
-    }));
     const category = await catchConstraints(
-      [CategoryNameTaken],
+      [CategoryNameTaken, AttributeNameTaken, AttributeValueTaken],
       db.transaction(async (tx) => {
+        const locales = await lockLocales(tx);
+        const untranslated = translationProblem(locales, {
+          created: [
+            name,
+            ...attributes.flatMap((attribute) => [
+              attribute.name,
+              ...attribute.values,
+            ]),
+          ],
+        });
+        if (untranslated) {
+          return untranslated;
+        }
         await claimUploads(tx, images);
         await tx.insert(imageTable).values({
           ...uploadColumns(images[0] as MultiSizeUploadData),
           id: imageId,
-          altText: name,
+          altText: defaultName(name, locales),
           position: 0,
         });
-        await tx.insert(categoryTable).values({ id, name, imageId });
-        if (newAttributes.length) {
-          await tx
-            .insert(attributeTable)
-            .values(newAttributes.map(({ values, ...attribute }) => attribute));
-          await tx.insert(attributeValueTable).values(
-            newAttributes.flatMap(({ id: attributeId, values }) =>
-              values.map((value) => ({
-                id: Bun.randomUUIDv7(),
-                value,
-                attributeId,
-              })),
-            ),
-          );
-        }
+        await tx.insert(categoryTable).values({ id, imageId });
+        await writeCategoryName(tx, id, name);
+        await insertAttributes(tx, id, attributes);
         return await this.getById({ id }, tx);
       }),
     );
@@ -150,13 +165,17 @@ export const categoryService = {
     if (file) {
       const existing = await db.query.category.findFirst({
         where: { id },
-        columns: { name: true },
+        columns: { id: true },
+        with: { translations: names },
       });
       if (!existing) {
         return new CategoryNotFound();
       }
       const { data: images, error: fileError } = await uploadFiles(
-        name ?? existing.name,
+        [
+          ...Object.values(name ?? {}),
+          ...existing.translations.map((row) => row.name),
+        ].find(Boolean) as string,
         file,
       );
       if (fileError || images?.length !== 1) {
@@ -167,8 +186,24 @@ export const categoryService = {
 
     const imageUpdate = newFile && uploadColumns(newFile);
 
+    const created = attributes?.create ?? [];
     const updates = attributes?.update ?? [];
     const deleteIds = attributes?.delete ?? [];
+    const valueUpdates = updates.flatMap(
+      ({ id: attributeId, values: operations }) =>
+        operations?.update?.map(({ id: valueId, value }) => ({
+          id: valueId,
+          attributeId,
+          value,
+        })) ?? [],
+    );
+    const valueCreates = updates.flatMap(
+      ({ id: attributeId, values: operations }) =>
+        operations?.create?.map((value) => ({ attributeId, value })) ?? [],
+    );
+    const nameUpdates = updates.flatMap(({ id: attributeId, name: texts }) =>
+      texts ? [{ id: attributeId, name: texts }] : [],
+    );
     const outcome = await catchConstraints(
       [
         CategoryNameTaken,
@@ -179,6 +214,24 @@ export const categoryService = {
       db.transaction(
         // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Keep validation and ordered writes together in this atomic operation.
         async (tx) => {
+          const locales = await lockLocales(tx);
+          const untranslated = translationProblem(locales, {
+            created: [
+              ...created.flatMap((attribute) => [
+                attribute.name,
+                ...attribute.values,
+              ]),
+              ...valueCreates.map(({ value }) => value),
+            ],
+            edited: [
+              ...(name ? [name] : []),
+              ...nameUpdates.map((attribute) => attribute.name),
+              ...valueUpdates.map(({ value }) => value),
+            ],
+          });
+          if (untranslated) {
+            return untranslated;
+          }
           const [lockedCategory] = await tx
             .select({ id: categoryTable.id })
             .from(categoryTable)
@@ -194,12 +247,9 @@ export const categoryService = {
             .orderBy(attributeTable.id)
             .for("update");
 
-          const current = await tx.query.category.findFirst({
-            where: { id },
-            ...this.findOptions,
-          });
-          if (!current) {
-            return new CategoryNotFound();
+          const current = await this.getById({ id }, tx);
+          if (current instanceof Error) {
+            return current;
           }
 
           const currentAttributes = new Map(
@@ -214,7 +264,7 @@ export const categoryService = {
             }
           }
 
-          for (const { id: attributeId, values } of updates) {
+          for (const { id: attributeId, values: operations } of updates) {
             const attribute = currentAttributes.get(attributeId);
             if (!attribute) {
               return new CategoryAttributeNotFound();
@@ -223,24 +273,24 @@ export const categoryService = {
               attribute.values.map(({ id: valueId }) => valueId),
             );
             const valueIds = [
-              ...(values?.update?.map(({ id: valueId }) => valueId) ?? []),
-              ...(values?.delete ?? []),
+              ...(operations?.update?.map(({ id: valueId }) => valueId) ?? []),
+              ...(operations?.delete ?? []),
             ];
             if (valueIds.some((valueId) => !existingValueIds.has(valueId))) {
               return new CategoryAttributeValueNotFound();
             }
             const remainingValues =
               attribute.values.length -
-              new Set(values?.delete ?? []).size +
-              (values?.create?.length ?? 0);
-            if (values?.delete?.length && remainingValues < 1) {
+              new Set(operations?.delete ?? []).size +
+              (operations?.create?.length ?? 0);
+            if (operations?.delete?.length && remainingValues < 1) {
               return new AttributeValueLastValue();
             }
           }
 
           await tx
             .update(categoryTable)
-            .set({ name: name ?? current.name })
+            .set({ updatedAt: new Date() })
             .where(eq(categoryTable.id, id));
 
           if (imageUpdate) {
@@ -252,15 +302,16 @@ export const categoryService = {
                 current.image.keyMedium,
                 current.image.keyLarge,
               ],
-              MAX_CDN_AGE_MINUTES, // a cached copy may still show the image
+              MAX_CDN_AGE_MINUTES,
             );
           }
 
-          const renamed = name !== undefined && name !== current.name;
+          const altText = name && defaultName(name, locales);
+          const renamed = altText && altText !== current.image.altText;
           if (imageUpdate || renamed) {
             await tx
               .update(imageTable)
-              .set({ ...imageUpdate, ...(renamed && { altText: name }) })
+              .set({ ...imageUpdate, ...(renamed && { altText }) })
               .where(eq(imageTable.id, current.image.id));
           }
 
@@ -271,7 +322,7 @@ export const categoryService = {
           }
 
           const valueDeleteIds = updates.flatMap(
-            ({ values }) => values?.delete ?? [],
+            ({ values: operations }) => operations?.delete ?? [],
           );
           if (valueDeleteIds.length) {
             await tx
@@ -279,108 +330,38 @@ export const categoryService = {
               .where(inArray(attributeValueTable.id, valueDeleteIds));
           }
 
-          const attributeNameUpdates = updates.flatMap(
-            ({ id: attributeId, name: attributeName }) =>
-              attributeName === undefined
-                ? []
-                : [{ id: attributeId, name: attributeName }],
-          );
-          if (attributeNameUpdates.length) {
-            const cases = sql.join(
-              attributeNameUpdates.map(
-                ({ id: attributeId, name: attributeName }) =>
-                  sql`when ${attributeTable.id} = ${attributeId} then ${attributeName}`,
-              ),
-              sql` `,
-            );
-            const renamedIds = inArray(
-              attributeTable.id,
-              attributeNameUpdates.map(({ id: attributeId }) => attributeId),
-            );
-            // Unique indexes are checked row by row: free the names first, so they can be swapped.
-            await tx
-              .update(attributeTable)
-              .set({ name: sql`'~' || ${attributeTable.id}` })
-              .where(renamedIds);
-            await tx
-              .update(attributeTable)
-              .set({
-                name: sql`case ${cases} else ${attributeTable.name} end`,
-              })
-              .where(renamedIds);
+          if (name) {
+            await writeCategoryName(tx, id, name);
           }
-
-          const valueUpdates = updates.flatMap(
-            ({ id: attributeId, values }) =>
-              values?.update?.map(({ id: valueId, value }) => ({
-                id: valueId,
-                attributeId,
-                value,
-              })) ?? [],
-          );
+          const now = new Date();
+          if (nameUpdates.length) {
+            await tx
+              .update(attributeTable)
+              .set({ updatedAt: now })
+              .where(
+                inArray(
+                  attributeTable.id,
+                  nameUpdates.map((attribute) => attribute.id),
+                ),
+              );
+          }
           if (valueUpdates.length) {
-            const cases = sql.join(
-              valueUpdates.map(
-                ({ id: valueId, attributeId, value }) =>
-                  sql`when ${attributeValueTable.id} = ${valueId} and ${attributeValueTable.attributeId} = ${attributeId} then ${value}`,
-              ),
-              sql` `,
-            );
-            const renamedIds = inArray(
-              attributeValueTable.id,
-              valueUpdates.map(({ id: valueId }) => valueId),
-            );
             await tx
               .update(attributeValueTable)
-              .set({ value: sql`'~' || ${attributeValueTable.id}` })
-              .where(renamedIds);
-            await tx
-              .update(attributeValueTable)
-              .set({
-                value: sql`case ${cases} else ${attributeValueTable.value} end`,
-              })
-              .where(renamedIds);
+              .set({ updatedAt: now })
+              .where(
+                inArray(
+                  attributeValueTable.id,
+                  valueUpdates.map((value) => value.id),
+                ),
+              );
           }
+          await writeAttributeNames(tx, id, nameUpdates);
+          await writeAttributeValues(tx, valueUpdates);
+          await insertAttributes(tx, id, created);
+          await insertValues(tx, valueCreates);
 
-          const newAttributes = (attributes?.create ?? []).map((attribute) => ({
-            ...attribute,
-            id: Bun.randomUUIDv7(),
-          }));
-          if (newAttributes.length) {
-            await tx.insert(attributeTable).values(
-              newAttributes.map(({ id: attributeId, name: attrName }) => ({
-                id: attributeId,
-                name: attrName,
-                categoryId: id,
-              })),
-            );
-          }
-
-          const newValues = [
-            ...newAttributes.flatMap((attribute) =>
-              attribute.values.map((value) => ({
-                id: Bun.randomUUIDv7(),
-                attributeId: attribute.id,
-                value,
-              })),
-            ),
-            ...updates.flatMap(({ id: attributeId, values }) =>
-              (values?.create ?? []).map((value) => ({
-                id: Bun.randomUUIDv7(),
-                attributeId,
-                value,
-              })),
-            ),
-          ];
-          if (newValues.length) {
-            await tx.insert(attributeValueTable).values(newValues);
-          }
-
-          const updated = await tx.query.category.findFirst({
-            where: { id },
-            ...this.findOptions,
-          });
-          return updated ?? new CategoryNotFound();
+          return await this.getById({ id }, tx);
         },
         { isolationLevel: "read committed" },
       ),
@@ -388,9 +369,9 @@ export const categoryService = {
     return purgeOnSuccess(outcome, {
       stale: [
         tag.categories,
-        tag.attributes, // they embed their category
+        tag.attributes,
         tag.category(id),
-        ...(name === undefined ? [] : [tag.products]), // listings filter by category name
+        ...(name === undefined ? [] : [tag.products]),
       ],
       gone: deleteIds.map(tag.attribute),
     });
@@ -421,13 +402,12 @@ export const categoryService = {
             image.keyMedium,
             image.keyLarge,
           ]),
-          MAX_CDN_AGE_MINUTES, // a cached copy may still show the image
+          MAX_CDN_AGE_MINUTES,
         );
 
         return { deletedCategory };
       }),
     );
-    // its attributes are deleted with it; a category with products cannot be deleted
     return purgeOnSuccess(deleted, {
       stale: [tag.categories, tag.attributes],
       gone: [tag.category(id)],

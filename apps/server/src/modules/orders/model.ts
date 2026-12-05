@@ -2,6 +2,7 @@ import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
 import { discountCode } from "../discounts/model";
+import { localeCode } from "../locales/model";
 import { skip, take, uuid } from "../shared";
 import { MAX_QUANTITY } from "./constants";
 
@@ -76,6 +77,7 @@ export const checkoutBody = t.Object(
     shippingAddress,
     addressConfirmed: t.Optional(t.Boolean()),
     discountCode: t.Optional(discountCode),
+    locale: localeCode,
   },
   { additionalProperties: false },
 );
@@ -194,6 +196,7 @@ export const orderResult = t.Object(
     number: t.Integer(),
     status: OrderStatus,
     userId: t.String(),
+    locale: t.String(),
     user: t.Object(
       {
         id: t.String(),

@@ -24,7 +24,6 @@ import {
 } from "@spice-world/ui/components/card";
 import { FieldGroup } from "@spice-world/ui/components/field";
 import {
-  focusFirstError,
   SelectField,
   SubmitButton,
   submitOnce,
@@ -55,6 +54,12 @@ import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
+import {
+  LanguageSwitch,
+  textChanges,
+  useLocales,
+  useShownLanguage,
+} from "../../../../lib/locales";
 import { ON_DARK } from "./bulk-actions";
 import { CategoryActions, CategoryAttributes } from "./category-dialog";
 import type { ProductForm } from "./chat-form";
@@ -72,6 +77,8 @@ import {
   replacedText,
   StockLayoutMenu,
 } from "./product-variants";
+import type { Product } from "./product-view";
+import { productView } from "./product-view";
 import { STATUSES } from "./products-query";
 import { Price, STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
@@ -93,7 +100,7 @@ const STATUS_HINTS = {
   DRAFT: "Hidden from the store.",
   PUBLISHED: "Visible in the store.",
   ARCHIVED: "Hidden, kept for past orders.",
-} satisfies Record<ProductModel.productResult["status"], string>;
+} satisfies Record<Product["status"], string>;
 const AVAILABILITY = {
   in: ["text-success", "In stock"],
   low: ["text-warning", "Low stock"],
@@ -116,6 +123,7 @@ const editorBody = t.Object({
     "variants",
     "inventories",
   ]).properties,
+  translations: ProductModel.postBody.properties.translations,
   categoryId: t.String({ format: "uuid", error: "Pick a category." }),
   stock: stockDraft,
 });
@@ -142,10 +150,7 @@ const sentSchema: typeof editorSchema = {
   },
 };
 
-const categoryHint = (
-  product: ProductModel.productResult | undefined,
-  categoryId: string,
-) =>
+const categoryHint = (product: Product | undefined, categoryId: string) =>
   !product || categoryId === product.categoryId
     ? "Sets the attributes its variants can use."
     : "Its variants take values of this category: pick them below.";
@@ -161,9 +166,17 @@ const withPicks = (
   })),
 });
 
-const fieldsOf = (product?: ProductModel.productResult) => ({
-  name: product?.name ?? "",
-  description: product?.description ?? "",
+type Texts = Record<string, ProductModel.productTranslation>;
+
+const textsOf = (product?: Product): Texts =>
+  Object.fromEntries(
+    Object.entries(product?.translations ?? {}).map(
+      ([code, { name, description }]) => [code, { name, description }],
+    ),
+  );
+
+const fieldsOf = (translations: Texts, product?: Product) => ({
+  translations,
   status: product?.status ?? "DRAFT",
   categoryId: product?.categoryId ?? "",
   images: draftsOf(product?.images ?? []),
@@ -177,14 +190,15 @@ const sameIds = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
 
 function patchOf(
-  saved: ProductModel.productResult,
+  saved: Product,
   value: ReturnType<typeof fieldsOf>,
 ): ProductModel.patchBody {
-  const initial = fieldsOf(saved);
-  const { collectionIds, stock, ...fields } = value;
+  const initial = fieldsOf(textsOf(saved), saved);
+  const { collectionIds, stock, translations, ...fields } = value;
   return Object.fromEntries(
     Object.entries({
       ...fields,
+      translations: textChanges(textsOf(saved), translations),
       ...stockOperations(saved, stock),
       collectionIds: sameIds(collectionIds, saved.collectionIds)
         ? undefined
@@ -227,7 +241,7 @@ function ProductHeader({
   product,
 }: {
   categoryName: string;
-  product: ProductModel.productResult;
+  product: Product;
 }) {
   const [cover] = product.images;
   return (
@@ -262,7 +276,7 @@ function ProductHeader({
   );
 }
 
-function ListingSummary({ product }: { product: ProductModel.productResult }) {
+function ListingSummary({ product }: { product: Product }) {
   const { layout } = stockDraftOf(product);
   const [tone, availability] = AVAILABILITY[product.stockState];
   const soldOut = product.variants.filter((v) => v.stockState === "out").length;
@@ -319,10 +333,15 @@ function Readiness({
   product,
   values,
 }: {
-  product?: ProductModel.productResult;
+  product?: Product;
   values: ReturnType<typeof fieldsOf>;
 }) {
-  const { description, images, name, stock } = values;
+  const { locale } = useLocales();
+  const { images, stock } = values;
+  const { name, description } = values.translations[locale] ?? {
+    name: "",
+    description: "",
+  };
   const missingAlt = images.filter(({ altText }) => !altText).length;
   const checks = [
     {
@@ -416,27 +435,31 @@ export function ProductEditor({
   initialCollections,
   product,
 }: {
-  initialCategories: CategoryModel.categoryResult[];
+  initialCategories: CategoryModel.publicCategoryResult[];
   initialCollections: CollectionModel.collectionResult[];
-  product?: ProductModel.productResult;
+  product?: Product;
 }) {
   const navigate = useNavigate();
+  const { draftOf, locale, locales, withText } = useLocales();
+  const { shown, setShown, showFirstError } = useShownLanguage();
+  const fields = (current?: Product) =>
+    fieldsOf(draftOf({ name: "", description: "" }, textsOf(current)), current);
   const [saved, setSaved] = useState(product);
   const [categories, setCategories] = useState(initialCategories);
   const [collections, setCollections] = useState(initialCollections);
   const [confirming, setConfirming] = useState(false);
-  const [blank] = useState(() => fieldsOf());
+  const [blank] = useState(() => fields());
   const [discards, setDiscards] = useState(0);
   const confirmed = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   const form = useAppForm({
-    defaultValues: saved ? fieldsOf(saved) : blank,
+    defaultValues: saved ? fields(saved) : blank,
     validationLogic: validateOnSubmitThenChange,
     validators: {
       onDynamic: sentSchema,
     },
-    onSubmitInvalid: focusFirstError,
+    onSubmitInvalid: showFirstError,
     onSubmit: async ({ value, formApi }) => {
       if (replacedStocks(saved, value.stock).length && !confirmed.current) {
         setConfirming(true);
@@ -456,8 +479,9 @@ export function ProductEditor({
         return;
       }
 
-      setSaved(data);
-      formApi.reset(fieldsOf(data));
+      const view = productView(data, locale);
+      setSaved(view);
+      formApi.reset(fields(view));
       toast.success(saved ? "Product saved." : "Product created.");
 
       if (changed?.collectionIds) {
@@ -469,15 +493,51 @@ export function ProductEditor({
         }
       }
 
-      if (data.slug !== saved?.slug) {
+      if (view.slug !== saved?.slug) {
         await navigate({
           to: "/products/:slug",
-          params: { slug: data.slug },
+          params: { slug: view.slug },
           replace: true,
         });
       }
     },
   });
+  const productName = () =>
+    form.getFieldValue("translations")[locale]?.name ?? "";
+  const defaultText = (
+    code: string,
+    key: keyof ProductModel.productTranslation,
+  ) =>
+    code === locale
+      ? undefined
+      : form.getFieldValue("translations")[locale]?.[key];
+  const setText = (
+    code: string,
+    key: keyof ProductModel.productTranslation,
+    text: string,
+  ) => {
+    form.setFieldValue("translations", (texts) =>
+      withText(texts, code, {
+        name: "",
+        description: "",
+        ...texts[code],
+        [key]: text,
+      }),
+    );
+    if (code === locale && key === "name") {
+      form.setFieldValue("stock", (stock) =>
+        settle(
+          stock,
+          (
+            categories.find(
+              ({ id }) => id === form.getFieldValue("categoryId"),
+            ) ?? saved?.category
+          )?.attributes ?? [],
+          text,
+        ),
+      );
+    }
+  };
 
   const attributesOf = useCallback(
     (categoryId: string) =>
@@ -485,9 +545,14 @@ export function ProductEditor({
     [categories],
   );
   const toForm = useCallback(
-    async ({ stock, ...fields }: Partial<ProductForm>) => {
+    async ({ stock, translations, ...rest }: Partial<ProductForm>) => {
+      const texts = translations && {
+        ...form.getFieldValue("translations"),
+        ...translations,
+      };
+      const filled = texts ? { ...rest, translations: texts } : rest;
       if (!stock) {
-        return fields;
+        return filled;
       }
       const draft = form.getFieldValue("stock");
       const linked = await Promise.all(
@@ -506,17 +571,17 @@ export function ProductEditor({
         }),
       );
       return {
-        ...fields,
+        ...filled,
         stock: filledDraft(
           stock,
           draft,
           linked,
-          attributesOf(fields.categoryId ?? form.getFieldValue("categoryId")),
-          fields.name ?? form.getFieldValue("name"),
+          attributesOf(filled.categoryId ?? form.getFieldValue("categoryId")),
+          (texts ?? form.getFieldValue("translations"))[locale]?.name ?? "",
         ),
       };
     },
-    [form, attributesOf],
+    [form, attributesOf, locale],
   );
   const recap = useCallback(
     () =>
@@ -561,56 +626,77 @@ export function ProductEditor({
           <CardHeader>
             <CardTitle>Details</CardTitle>
             <CardDescription>What customers read in the store.</CardDescription>
+            <CardAction>
+              <form.Subscribe selector={(state) => state.fieldMeta}>
+                {(fieldMeta) => (
+                  <LanguageSwitch
+                    fieldMeta={fieldMeta}
+                    onChange={setShown}
+                    value={shown}
+                  />
+                )}
+              </form.Subscribe>
+            </CardAction>
           </CardHeader>
           <CardContent>
             <FieldGroup>
-              <form.AppField
-                listeners={{
-                  onChange: ({ value: name }) =>
-                    form.setFieldValue("stock", (stock) =>
-                      settle(
-                        stock,
-                        (
-                          categories.find(
-                            ({ id }) => id === form.getFieldValue("categoryId"),
-                          ) ?? saved?.category
-                        )?.attributes ?? [],
-                        name,
-                      ),
-                    ),
-                }}
-                name="name"
-              >
-                {(field) => (
-                  <field.TextField
-                    autoComplete="off"
-                    description="Lowercase. The product URL follows the name."
-                    label={
-                      <>
-                        Name
-                        <AiFilled when={aiFilled.has("name")} />
-                      </>
-                    }
-                    onChange={(e) =>
-                      field.handleChange(e.target.value.toLowerCase())
-                    }
-                    spellCheck={false}
-                  />
-                )}
-              </form.AppField>
-              <form.AppField name="description">
-                {(field) => (
-                  <field.TextareaField
-                    className="min-h-40"
-                    label={
-                      <>
-                        Description
-                        <AiFilled when={aiFilled.has("description")} />
-                      </>
-                    }
-                  />
-                )}
-              </form.AppField>
+              {locales.map((language) => (
+                <fieldset
+                  className="grid gap-4"
+                  hidden={language.code !== shown}
+                  key={language.code}
+                  lang={language.code}
+                >
+                  <form.AppField name={`translations.${language.code}.name`}>
+                    {(field) => (
+                      <field.TextField
+                        autoComplete="off"
+                        description={
+                          language.enabled
+                            ? "Lowercase. The product URL follows the name."
+                            : "Optional until this language goes live."
+                        }
+                        label={
+                          <>
+                            Name
+                            <AiFilled when={aiFilled.has("translations")} />
+                          </>
+                        }
+                        onChange={(e) =>
+                          setText(
+                            language.code,
+                            "name",
+                            e.target.value.toLowerCase(),
+                          )
+                        }
+                        placeholder={defaultText(language.code, "name")}
+                        spellCheck={false}
+                        value={field.state.value ?? ""}
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField
+                    name={`translations.${language.code}.description`}
+                  >
+                    {(field) => (
+                      <field.TextareaField
+                        className="min-h-40"
+                        label={
+                          <>
+                            Description
+                            <AiFilled when={aiFilled.has("translations")} />
+                          </>
+                        }
+                        onChange={(e) =>
+                          setText(language.code, "description", e.target.value)
+                        }
+                        placeholder={defaultText(language.code, "description")}
+                        value={field.state.value ?? ""}
+                      />
+                    )}
+                  </form.AppField>
+                </fieldset>
+              ))}
             </FieldGroup>
           </CardContent>
         </Card>
@@ -639,12 +725,12 @@ export function ProductEditor({
           selector={(state) =>
             [
               state.values.categoryId,
-              state.values.name,
+              state.values.translations[locale]?.name ?? "",
               state.submissionAttempts,
             ] as const
           }
         >
-          {([categoryId, productName, attempts]) => (
+          {([categoryId, name, attempts]) => (
             <form.Field name="stock">
               {(field) => (
                 <VariantsCard
@@ -655,7 +741,7 @@ export function ProductEditor({
                   filled={aiFilled.has("stock")}
                   onChange={field.handleChange}
                   product={saved}
-                  productName={productName}
+                  productName={name}
                   resetKey={`${saved?.version}:${discards}`}
                   showErrors={attempts > 0}
                   value={field.state.value}
@@ -701,10 +787,10 @@ export function ProductEditor({
                       saved,
                       picked,
                       attributes,
-                      form.getFieldValue("name"),
+                      productName(),
                       "VARIANT",
                     )
-                  : settle(picked, attributes, form.getFieldValue("name"));
+                  : settle(picked, attributes, productName());
               });
             },
           }}
@@ -861,7 +947,7 @@ function CategoryCard({
   savedId,
   value,
 }: Omit<ComponentProps<typeof CategoryActions>, "category"> & {
-  categories: CategoryModel.categoryResult[];
+  categories: CategoryModel.publicCategoryResult[];
   filled: boolean;
   hint: string;
   value: string;
@@ -888,6 +974,7 @@ function CategoryCard({
               savedId={savedId}
             />
           }
+          placeholder="Pick a category…"
         />
         {selected ? <CategoryAttributes category={selected} /> : null}
       </CardContent>
@@ -953,7 +1040,7 @@ function CollectionsCard({
   );
 }
 
-type Status = ProductModel.productResult["status"];
+type Status = Product["status"];
 
 function StatusCard({
   filled,
@@ -1004,11 +1091,7 @@ function StatusCard({
   );
 }
 
-function DeleteProductCard({
-  product,
-}: {
-  product: ProductModel.productResult;
-}) {
+function DeleteProductCard({ product }: { product: Product }) {
   const navigate = useNavigate();
   return (
     <Card className="ring-destructive/25">

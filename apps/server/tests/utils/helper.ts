@@ -17,9 +17,12 @@ import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
 
 import {
   attributeTable,
+  attributeTranslationTable,
   attributeValueTable,
   attributeValueToProductVariantTable,
+  attributeValueTranslationTable,
   categoryTable,
+  categoryTranslationTable,
   imageDeletionTable,
   imageTable,
   inventoryTable,
@@ -27,6 +30,7 @@ import {
   orderItemTable,
   orderTable,
   productTable,
+  productTranslationTable,
   productVariantTable,
   userTable,
   variantInventoryTable,
@@ -38,6 +42,52 @@ import {
   reservedDrift,
   usageDrift,
 } from "./drift";
+
+export const LOCALE = "fr";
+
+export const translated = (
+  name: string,
+  description = "Test product description",
+) => ({ [LOCALE]: { name, description } });
+
+export const insertProducts = async (
+  tx: Pick<TestDatabase["db"], "insert">,
+  rows: (typeof productTable.$inferInsert & {
+    id: string;
+    name: string;
+    description: string;
+  })[],
+) => {
+  const products = await tx
+    .insert(productTable)
+    .values(rows.map(({ name: _, description: __, ...row }) => row))
+    .returning();
+  const translations = await tx
+    .insert(productTranslationTable)
+    .values(
+      rows.map(({ id, name, description }) => ({
+        productId: id,
+        locale: LOCALE,
+        searchConfig: "french",
+        name,
+        slug: name.replaceAll(" ", "-"),
+        description,
+      })),
+    )
+    .returning();
+  return products.map((product, index) => {
+    const { name, slug, description } = translations[
+      index
+    ] as (typeof translations)[number];
+    return { ...product, name, slug, description };
+  });
+};
+
+export const inLocale = <T>(translations: Record<string, T>) => {
+  const text = translations[LOCALE];
+  expectDefined(text);
+  return text;
+};
 
 export function expectDefined<T>(value: T): asserts value is NonNullable<T> {
   expect(value).not.toBeUndefined();
@@ -451,11 +501,13 @@ export const createTestCategory = async ({
     const date = new Date();
     await tx.insert(categoryTable).values({
       id: categoryId,
-      name: categoryName,
       imageId,
       createdAt: date,
       updatedAt: date,
     });
+    await tx
+      .insert(categoryTranslationTable)
+      .values({ categoryId, locale: LOCALE, name: categoryName });
     const attributes = selectedAttributes.map((attrName) => ({
       id: Bun.randomUUIDv7(),
       name: attrName,
@@ -465,18 +517,38 @@ export const createTestCategory = async ({
         attributeValueCount ?? randomInt(2, ATTRIBUTE_VALUES[attrName].length),
       ),
     }));
+    const values = attributes.flatMap((attribute) =>
+      attribute.values.map((value) => ({
+        id: Bun.randomUUIDv7(),
+        attributeId: attribute.id,
+        value,
+      })),
+    );
     if (attributes.length) {
+      await tx.insert(attributeTable).values(
+        attributes.map(({ id, categoryId: owner }) => ({
+          id,
+          categoryId: owner,
+        })),
+      );
+      await tx.insert(attributeTranslationTable).values(
+        attributes.map((attribute) => ({
+          attributeId: attribute.id,
+          categoryId,
+          locale: LOCALE,
+          name: attribute.name,
+        })),
+      );
       await tx
-        .insert(attributeTable)
-        .values(attributes.map(({ values, ...attribute }) => attribute));
-      await tx.insert(attributeValueTable).values(
-        attributes.flatMap((attribute) =>
-          attribute.values.map((value) => ({
-            id: Bun.randomUUIDv7(),
-            attributeId: attribute.id,
-            value,
-          })),
-        ),
+        .insert(attributeValueTable)
+        .values(values.map(({ id, attributeId }) => ({ id, attributeId })));
+      await tx.insert(attributeValueTranslationTable).values(
+        values.map(({ id, attributeId, value }) => ({
+          attributeValueId: id,
+          attributeId,
+          locale: LOCALE,
+          value,
+        })),
       );
     }
     const category = await tx.query.category.findFirst({
@@ -484,7 +556,18 @@ export const createTestCategory = async ({
       with: { attributes: { with: { values: true } } },
     });
     expectDefined(category);
-    return category;
+    return {
+      ...category,
+      name: categoryName,
+      attributes: category.attributes.map((attribute) => ({
+        ...attribute,
+        name: attributes.find(({ id }) => id === attribute.id)?.name as string,
+        values: attribute.values.map((value) => ({
+          ...value,
+          value: values.find(({ id }) => id === value.id)?.value as string,
+        })),
+      })),
+    };
   });
 };
 
@@ -568,13 +651,14 @@ export const createProductUsingValues = async (
 ) => {
   const id = Bun.randomUUIDv7();
   await testDb.db.transaction(async (tx) => {
-    await tx.insert(productTable).values({
-      id,
-      name: `product ${randomLowerString()}`,
-      slug: id,
-      description: "uses attribute values",
-      categoryId,
-    });
+    await insertProducts(tx, [
+      {
+        id,
+        name: `product ${randomLowerString()}`,
+        description: "uses attribute values",
+        categoryId,
+      },
+    ]);
     const variant = await insertVariant(tx, { productId: id, price: 100 });
     await tx
       .insert(attributeValueToProductVariantTable)
@@ -591,23 +675,17 @@ export const createTestProducts = async (
 ) => {
   const category = await createTestCategory({ testDb });
   return await testDb.db.transaction(async (tx) => {
-    const products = await tx
-      .insert(productTable)
-      .values(
-        Array.from({ length: amount }, () => {
-          const testId = randomLowerString(8);
-          return {
-            id: Bun.randomUUIDv7(),
-            name: `test product ${testId}`,
-            slug: `test-product-${testId}`,
-            description: "Test product description",
-            status,
-            categoryId: category.id,
-            updatedAt: new Date(),
-          };
-        }),
-      )
-      .returning();
+    const products = await insertProducts(
+      tx,
+      Array.from({ length: amount }, () => ({
+        id: Bun.randomUUIDv7(),
+        name: `test product ${randomLowerString(8)}`,
+        description: "Test product description",
+        status,
+        categoryId: category.id,
+        updatedAt: new Date(),
+      })),
+    );
     await refreshListing(
       tx,
       products.map(({ id }) => id),
@@ -784,6 +862,7 @@ export const createTestOrder = async (
         id: Bun.randomUUIDv7(),
         userId,
         status,
+        locale: LOCALE,
         expiresAt: new Date(Date.now() + 35 * 60 * 1000),
         stripeSessionId: `cs_test_${crypto.randomUUID()}`,
         subtotalAmount: variant.price,
@@ -870,8 +949,7 @@ export const createSetupProduct =
     const productName = `test product ${testId} ${category.name}`;
 
     const { data, status } = await api.products.post({
-      name: productName,
-      description: "Test product description",
+      translations: translated(productName),
       status: "DRAFT",
       categoryId: category.id,
       ...ownStock(variants),

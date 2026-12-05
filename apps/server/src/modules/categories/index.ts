@@ -1,9 +1,14 @@
-import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
+import {
+  betterAuthPlugin,
+  isAdmin,
+} from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia, status, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { availableLocale } from "../locales/helpers/queries";
+import { localeQuery } from "../locales/model";
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
 import * as CategoryModel from "./model";
@@ -26,11 +31,11 @@ export const categoryRouter = new Elysia({
       access: "optional",
       cdn: "categories",
       query: CategoryModel.getQuery,
-      response: { 200: t.Array(CategoryModel.categoryResult) },
+      response: { 200: t.Array(CategoryModel.publicCategoryResult) },
       mcp: {
         name: "list_categories",
         description:
-          "List categories with their attributes and values. Filter by name.",
+          "List categories with their attributes and values in one language. Filter by name.",
       },
     },
     async ({ query }) => await categoryService.get(query),
@@ -62,8 +67,12 @@ export const categoryRouter = new Elysia({
     {
       access: "optional",
       cdn: "category",
+      query: localeQuery,
       response: {
-        200: CategoryModel.categoryResult,
+        200: t.Union([
+          CategoryModel.categoryResult,
+          CategoryModel.publicCategoryResult,
+        ]),
       },
       mcp: {
         name: "get_category",
@@ -71,7 +80,14 @@ export const categoryRouter = new Elysia({
           "Return one category with its attributes and values. Use an id from list_categories.",
       },
     },
-    async ({ params }) => await categoryService.getById(params),
+    async ({ params, query, user }) => {
+      const category =
+        (await availableLocale(query.locale)) ??
+        (await categoryService.getById(params));
+      return category instanceof Error || isAdmin(user)
+        ? category
+        : CategoryModel.resolveCategory(category, query.locale);
+    },
   )
   .delete(
     "/:id",

@@ -33,11 +33,14 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  inLocale,
+  LOCALE,
   mockUtapi,
   ownStock,
   randomLowerString,
   runBlocked,
   shippingAddress,
+  translated,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -70,8 +73,10 @@ const post = async (body: {
 }) => {
   const { id: categoryId, values } = await category();
   return await api.products.post({
-    name: `stock product ${randomLowerString(8)}`,
-    description: "stock test",
+    translations: translated(
+      `stock product ${randomLowerString(8)}`,
+      "stock test",
+    ),
     status: "PUBLISHED",
     categoryId,
     ...body,
@@ -120,7 +125,9 @@ const patch = (
     .patch(body, { headers: { "x-version": product.version } });
 
 const read = async (product: Product) => {
-  const { data } = await api.products({ id: product.id }).get();
+  const { data } = await api
+    .products({ id: product.id })
+    .get({ query: { locale: LOCALE } });
   expectDefined(data);
   return adminView(data);
 };
@@ -149,6 +156,7 @@ const orderOf = async (
       id: orderId,
       userId,
       status,
+      locale: LOCALE,
       expiresAt: new Date(Date.now() + 35 * 60 * 1000),
       stripeSessionId: `cs_test_${crypto.randomUUID()}`,
       subtotalAmount: variant.price,
@@ -160,7 +168,7 @@ const orderOf = async (
       id: orderItemId,
       orderId,
       productId: product.id,
-      productName: product.name,
+      productName: inLocale(product.translations).name,
       variantId: variant.id,
       unitPrice: variant.price,
       quantity: 1,
@@ -190,7 +198,11 @@ const orderOf = async (
 
 const listed = async (product: Product) => {
   const { data } = await api.products.get({
-    query: { name: product.name, take: 1 },
+    query: {
+      locale: LOCALE,
+      name: inLocale(product.translations).name,
+      take: 1,
+    },
   });
   return data?.[0];
 };
@@ -531,7 +543,7 @@ describe.concurrent("Product stock", () => {
       expectDefined(first);
       expectDefined(second);
       const { status, error } = await patch(product, {
-        name: `renamed ${randomLowerString(8)}`,
+        translations: { [LOCALE]: { name: `renamed ${randomLowerString(8)}` } },
         inventories: {
           update: [
             { id: first.id, adjust: 2 },
@@ -764,7 +776,7 @@ describe.concurrent("Product stock", () => {
     it("rejects a link to a stock that does not exist, and writes nothing", async () => {
       const product = await units();
       const { status, error } = await patch(product, {
-        name: `renamed ${randomLowerString(8)}`,
+        translations: { [LOCALE]: { name: `renamed ${randomLowerString(8)}` } },
         variants: {
           update: [
             {
@@ -852,7 +864,11 @@ describe.concurrent("Product stock", () => {
       });
       expect(await listingDrift(testDb)).not.toContain(bundle.id);
       const { data: out } = await api.products.get({
-        query: { name: bundle.name, stock: "out" },
+        query: {
+          locale: LOCALE,
+          name: inLocale(bundle.translations).name,
+          stock: "out",
+        },
       });
       expect(out?.map(({ id }) => id)).toEqual([bundle.id]);
     });
@@ -1260,9 +1276,17 @@ describe.concurrent("Product stock", () => {
     it("shows anyone the stock as a state, never as counts", async () => {
       const product = await sachets(200 * g);
       const [bySlug, byId, listing] = await Promise.all([
-        anyone.products.slug({ slug: product.slug }).get(),
-        anyone.products({ id: product.id }).get(),
-        anyone.products.get({ query: { name: product.name, take: 1 } }),
+        anyone.products
+          .slug({ slug: inLocale(product.translations).slug })
+          .get({ query: { locale: LOCALE } }),
+        anyone.products({ id: product.id }).get({ query: { locale: LOCALE } }),
+        anyone.products.get({
+          query: {
+            locale: LOCALE,
+            name: inLocale(product.translations).name,
+            take: 1,
+          },
+        }),
       ]);
       for (const view of [bySlug.data, byId.data]) {
         expect(view).toMatchObject({
@@ -1289,8 +1313,8 @@ describe.concurrent("Product stock", () => {
     it("shows admins the counts, in a response no shared cache keeps", async () => {
       const product = await sachets(200 * g);
       const { data, response } = await api.products
-        .slug({ slug: product.slug })
-        .get();
+        .slug({ slug: inLocale(product.translations).slug })
+        .get({ query: { locale: LOCALE } });
       expectDefined(data);
       expect(adminView(data)).toMatchObject({
         totalStock: 200 * g,

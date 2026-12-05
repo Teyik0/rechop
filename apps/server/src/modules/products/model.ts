@@ -10,18 +10,38 @@ import {
   stockResult,
   stockState,
 } from "../inventories/model";
-import { imageResult, onceEach, skip, take, uuid } from "../shared";
+import {
+  localeCode,
+  localized,
+  localizedEdit,
+  translated,
+} from "../locales/model";
+import { imageResult, onceEach, skip, take, uuid, WORD } from "../shared";
 
 export const MAX_IMAGES_PER_PRODUCT = 10;
 export const MAX_BULK_PRODUCTS = 100;
+const MAX_DESCRIPTION = 5000;
 
 const productName = t.String({
-  pattern: "^(?!new$)[a-zà-öø-ÿœ]+(?: [a-zà-öø-ÿœ]+)*$",
+  pattern: `^(?!new$)${WORD}(?: ${WORD})*$`,
   minLength: 3,
   maxLength: 100,
   error:
     "Use 3 to 100 lowercase letters, with single spaces between words. A product cannot be named new.",
 });
+
+export const productTranslation = t.Object(
+  {
+    name: productName,
+    description: t.String({
+      minLength: 1,
+      maxLength: MAX_DESCRIPTION,
+      error: `Use 1 to ${MAX_DESCRIPTION} characters.`,
+    }),
+  },
+  { additionalProperties: false },
+);
+export type productTranslation = UnwrapSchema<typeof productTranslation>;
 
 export const currency = t.Literal("EUR");
 export type currency = UnwrapSchema<typeof currency>;
@@ -124,11 +144,12 @@ export type productStatus = UnwrapSchema<typeof productStatus>;
 
 export const getQuery = t.Object(
   {
+    locale: localeCode,
     name: t.Optional(t.String({ maxLength: 100 })),
     skip,
     take: take(25),
     status: t.Optional(productStatus),
-    categories: t.Optional(t.Array(t.String())),
+    categories: t.Optional(t.Array(uuid)),
     collection: t.Optional(t.String()),
     stock: t.Optional(t.Union([t.Literal("low"), t.Literal("out")])),
     sortBy: t.Optional(
@@ -164,7 +185,7 @@ export const countQuery = t.Object(
 export type countQuery = UnwrapSchema<typeof countQuery>;
 export const facetsQuery = t.Pick(
   getQuery,
-  ["name", "categories", "status", "stock"],
+  ["locale", "name", "categories", "status", "stock"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -285,8 +306,7 @@ export const variantOperations = t.Refine(
 export type variantOperations = UnwrapSchema<typeof variantOperations>;
 
 const productCreate = {
-  name: productName,
-  description: t.String({ minLength: 1 }),
+  translations: localized(productTranslation),
   status: productStatus,
   categoryId: uuid,
   images: t.Refine(
@@ -331,8 +351,14 @@ const patchRefsProblem = ({
 export const patchBody = t.Refine(
   t.Object(
     {
-      name: t.Optional(productName),
-      description: t.Optional(t.String({ minLength: 1 })),
+      translations: t.Optional(
+        localizedEdit(
+          t.Partial(productTranslation, {
+            additionalProperties: false,
+            minProperties: 1,
+          }),
+        ),
+      ),
       status: t.Optional(productStatus),
       categoryId: t.Optional(uuid),
       inventories: t.Optional(inventoryOperations),
@@ -368,9 +394,6 @@ export const bulkPatchResult = t.Object(
 
 const productColumns = {
   id: uuid,
-  name: t.String(),
-  slug: t.String(),
-  description: t.String(),
   status: productStatus,
   stockState,
   stockDimension: t.Nullable(stockDimension),
@@ -388,6 +411,9 @@ const productColumns = {
 export const productListItem = t.Object(
   {
     ...productColumns,
+    name: t.String(),
+    slug: t.String(),
+    description: t.String(),
     lowestStock: t.Nullable(
       t.Object(
         {
@@ -424,7 +450,7 @@ const variantResult = t.Object(
     ),
     attributeValues: t.Array(
       t.Object(
-        { id: uuid, value: t.String(), attributeId: uuid },
+        { id: uuid, value: translated, attributeId: uuid },
         { additionalProperties: false },
       ),
     ),
@@ -435,18 +461,25 @@ const variantResult = t.Object(
 export const productResult = t.Object(
   {
     ...productColumns,
+    translations: t.Record(
+      t.String(),
+      t.Object(
+        { name: t.String(), slug: t.String(), description: t.String() },
+        { additionalProperties: false },
+      ),
+    ),
     category: t.Object(
       {
         id: uuid,
-        name: t.String(),
+        name: translated,
         attributes: t.Array(
           t.Object(
             {
               id: uuid,
-              name: t.String(),
+              name: translated,
               values: t.Array(
                 t.Object(
-                  { id: uuid, value: t.String() },
+                  { id: uuid, value: translated },
                   { additionalProperties: false },
                 ),
               ),
@@ -480,12 +513,52 @@ export const publicListItem = t.Omit(
 export type publicListItem = UnwrapSchema<typeof publicListItem>;
 export const publicProductResult = t.Object(
   {
-    ...t.Omit(productResult, [...STOCK_COUNTS, "inventories", "variants"])
-      .properties,
+    ...t.Omit(productResult, [
+      ...STOCK_COUNTS,
+      "translations",
+      "category",
+      "inventories",
+      "variants",
+    ]).properties,
+    name: t.String(),
+    slug: t.String(),
+    description: t.String(),
+    category: t.Object(
+      {
+        id: uuid,
+        name: t.String(),
+        attributes: t.Array(
+          t.Object(
+            {
+              id: uuid,
+              name: t.String(),
+              values: t.Array(
+                t.Object(
+                  { id: uuid, value: t.String() },
+                  { additionalProperties: false },
+                ),
+              ),
+            },
+            { additionalProperties: false },
+          ),
+        ),
+      },
+      { additionalProperties: false },
+    ),
     variants: t.Array(
-      t.Omit(variantResult, ["available", "stock"], {
-        additionalProperties: false,
-      }),
+      t.Object(
+        {
+          ...t.Omit(variantResult, ["available", "stock", "attributeValues"])
+            .properties,
+          attributeValues: t.Array(
+            t.Object(
+              { id: uuid, value: t.String(), attributeId: uuid },
+              { additionalProperties: false },
+            ),
+          ),
+        },
+        { additionalProperties: false },
+      ),
     ),
   },
   { additionalProperties: false },

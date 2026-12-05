@@ -13,6 +13,7 @@ export async function patchedItems(
   tx: Tx,
   userId: string,
   items: CartModel.patchBody["items"],
+  locale: string,
 ) {
   const changed = [...(items?.add ?? []), ...(items?.set ?? [])];
   const removed = new Set(items?.remove);
@@ -62,7 +63,7 @@ export async function patchedItems(
   if (!set.length) {
     return { next, set };
   }
-  const { lines, issues } = await checkItems(tx, next);
+  const { lines, issues } = await checkItems(tx, next, locale);
   const issue = set.map(({ variantId }) => issues.get(variantId)).find(Boolean);
   return (
     issue ??

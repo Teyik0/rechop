@@ -32,17 +32,19 @@ const tooMany = (available: number, held: number): Refusal => ({
 async function addToAccount(
   variantId: string,
   quantity: number,
+  locale: string,
 ): Promise<Refusal> {
-  const { error } = await api.account.cart.patch({
-    items: { add: [{ variantId, quantity }] },
-  });
+  const { error } = await api.account.cart.patch(
+    { items: { add: [{ variantId, quantity }] } },
+    { query: { locale } },
+  );
   if (!error) {
     window.dispatchEvent(new Event(CART_CHANGE));
     return;
   }
   const body: unknown = error.value;
   if (typeof body === "object" && body !== null && "available" in body) {
-    const { data: cart } = await api.account.cart.get();
+    const { data: cart } = await api.account.cart.get({ query: { locale } });
     return tooMany(
       Number(body.available),
       heldOf(cart?.lines ?? [], variantId),
@@ -54,11 +56,15 @@ async function addToAccount(
 async function addAsGuest(
   variantId: string,
   quantity: number,
+  locale: string,
 ): Promise<Refusal> {
   const guest = guestItems();
   const held = heldOf(guest, variantId);
   const items = withQuantity(guest, variantId, held + quantity);
-  const { data, error } = await api.cart.quote.post({ items });
+  const { data, error } = await api.cart.quote.post(
+    { items },
+    { query: { locale } },
+  );
   if (error) {
     return { error: cartError() };
   }
@@ -75,9 +81,11 @@ async function addAsGuest(
 }
 
 export function AddToCart({
+  locale,
   name,
   variant,
 }: {
+  locale: string;
   name: string;
   variant?: publicProductResult["variants"][number];
 }) {
@@ -88,13 +96,15 @@ export function AddToCart({
     if (!variant) {
       return;
     }
-    const { data: cart, error } = await api.account.cart.get();
+    const { data: cart, error } = await api.account.cart.get({
+      query: { locale },
+    });
     if (error && error.status !== 401) {
       return { error: cartError() };
     }
     const refusal = cart
-      ? await addToAccount(variant.id, quantity)
-      : await withGuestCart(() => addAsGuest(variant.id, quantity));
+      ? await addToAccount(variant.id, quantity, locale)
+      : await withGuestCart(() => addAsGuest(variant.id, quantity, locale));
     if (refusal?.room) {
       setQuantity(refusal.room);
     }

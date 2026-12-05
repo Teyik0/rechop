@@ -5,15 +5,21 @@ import { collectionRouter } from "@spice-world/server/modules/collections";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { eq, inArray } from "drizzle-orm";
 
-import { collectionTable, productTable } from "../drizzle/schema";
+import {
+  collectionTranslationTable,
+  localeTable,
+  productTable,
+} from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   createSessionCookie,
   createTestProducts,
   expectDefined,
   expectNoDrift,
+  LOCALE,
   mockUtapi,
   randomLowerString,
+  translated,
 } from "./utils/helper";
 
 await mockUtapi();
@@ -24,14 +30,17 @@ const productsApi = treaty(productsRouter, { headers });
 describe.concurrent("Collection routes test", () => {
   const missingId = "00000000-0000-4000-8000-000000000000";
   const handle = () => `test-${randomLowerString(10)}`;
+  const fields = (h: string, name: string) => ({
+    translations: { [LOCALE]: { handle: h, name } },
+  });
+  const query = { query: { locale: LOCALE } };
 
   test.each([
     ["anonymous", 401],
     ["user", 403],
   ] as const)("requests are refused to %s", async (role, expected) => {
     const { data } = await api.collections.post({
-      handle: handle(),
-      name: "Auth",
+      ...fields(handle(), "Auth"),
     });
     expectDefined(data);
     const client = treaty(collectionRouter, {
@@ -42,8 +51,10 @@ describe.concurrent("Collection routes test", () => {
     });
     const collection = client.collections({ id: data.id });
     const results = await Promise.all([
-      client.collections.post({ handle: handle(), name: "Nope" }),
-      collection.patch({ name: "Nope" }, { headers: { "x-version": 1 } }),
+      client.collections.post(fields(handle(), "Nope")),
+      collection.patch(fields(handle(), "Nope"), {
+        headers: { "x-version": 1 },
+      }),
       collection.delete(),
       client.collections.get(),
       collection.get(),
@@ -63,16 +74,14 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(c);
       const h = handle();
       const { data, status } = await api.collections.post({
-        handle: h,
-        name: "Featured",
+        ...fields(h, "Featured"),
         productIds: [c.id, a.id, b.id],
       });
       expect(status).toBe(201);
       expectDefined(data);
       expect(data).toEqual({
         id: data.id,
-        handle: h,
-        name: "Featured",
+        ...fields(h, "Featured"),
         productIds: [c.id, a.id, b.id],
         version: 1,
         createdAt: expect.any(Date),
@@ -84,8 +93,7 @@ describe.concurrent("Collection routes test", () => {
 
     test("rejects a NUL character", async () => {
       const { error } = await api.collections.post({
-        handle: handle(),
-        name: "a\u0000b",
+        ...fields(handle(), "a\u0000b"),
       });
       expect(error).toMatchObject({
         status: 400,
@@ -95,8 +103,7 @@ describe.concurrent("Collection routes test", () => {
 
     test("without products creates an empty collection", async () => {
       const { data, status } = await api.collections.post({
-        handle: handle(),
-        name: "Empty",
+        ...fields(handle(), "Empty"),
       });
       expect(status).toBe(201);
       expect(data?.productIds).toEqual([]);
@@ -105,8 +112,7 @@ describe.concurrent("Collection routes test", () => {
     test("with an unknown product creates nothing", async () => {
       const h = handle();
       const { error, status } = await api.collections.post({
-        handle: h,
-        name: "Atomic",
+        ...fields(h, "Atomic"),
         productIds: [missingId],
       });
       expect(status).toBe(400);
@@ -115,17 +121,16 @@ describe.concurrent("Collection routes test", () => {
       });
       const rows = await testDb.db
         .select()
-        .from(collectionTable)
-        .where(eq(collectionTable.handle, h));
+        .from(collectionTranslationTable)
+        .where(eq(collectionTranslationTable.handle, h));
       expect(rows).toHaveLength(0);
     });
 
     test("rejects a duplicate handle", async () => {
       const h = handle();
-      await api.collections.post({ handle: h, name: "First" });
+      await api.collections.post(fields(h, "First"));
       const { error, status } = await api.collections.post({
-        handle: h,
-        name: "Second",
+        ...fields(h, "Second"),
       });
       expect(status).toBe(409);
       expect(error?.value).toMatchObject({
@@ -137,8 +142,7 @@ describe.concurrent("Collection routes test", () => {
       "rejects the invalid handle %p",
       async (invalid) => {
         const { status } = await api.collections.post({
-          handle: invalid,
-          name: "Invalid",
+          ...fields(invalid, "Invalid"),
         });
         expect(status).toBe(422);
       },
@@ -148,11 +152,124 @@ describe.concurrent("Collection routes test", () => {
       const [a] = await createTestProducts(testDb, 1);
       expectDefined(a);
       const duplicate = await api.collections.post({
-        handle: handle(),
-        name: "Duplicate",
+        ...fields(handle(), "Duplicate"),
         productIds: [a.id, a.id],
       });
       expect(duplicate.status).toBe(422);
+    });
+  });
+
+  describe("collection translations", () => {
+    const disabledLocale = async (code: string) => {
+      await testDb.db
+        .insert(localeTable)
+        .values({ code, searchConfig: "simple" })
+        .onConflictDoNothing();
+      return code;
+    };
+
+    test("rejects an unknown language", async () => {
+      const { error, status } = await api.collections.post({
+        translations: {
+          [LOCALE]: { handle: handle(), name: "Known" },
+          zz: { handle: handle(), name: "Unknown" },
+        },
+      });
+      expect(status).toBe(404);
+      expect(error?.value).toMatchObject({ code: "LOCALE_NOT_FOUND" });
+    });
+
+    test("rejects a collection missing an enabled language", async () => {
+      const code = await disabledLocale("qa");
+      const { error, status } = await api.collections.post({
+        translations: { [code]: { handle: handle(), name: "Only draft" } },
+      });
+      expect(status).toBe(422);
+      expect(error?.value).toMatchObject({ code: "TRANSLATION_MISSING" });
+    });
+
+    test("keeps a handle unique per language only", async () => {
+      const code = await disabledLocale("qb");
+      const [h, other] = [handle(), handle()];
+      const first = await api.collections.post({
+        translations: {
+          [LOCALE]: { handle: h, name: "First" },
+          [code]: { handle: other, name: "Premier" },
+        },
+      });
+      expect(first.status).toBe(201);
+      const reused = await api.collections.post({
+        translations: {
+          [LOCALE]: { handle: other, name: "Second" },
+          [code]: { handle: h, name: "Second" },
+        },
+      });
+      expect(reused.status).toBe(201);
+      const taken = await api.collections.post({
+        translations: {
+          [LOCALE]: { handle: handle(), name: "Third" },
+          [code]: { handle: other, name: "Third" },
+        },
+      });
+      expect(taken.status).toBe(409);
+      expect(taken.error?.value).toMatchObject({
+        code: "COLLECTION_HANDLE_ALREADY_EXISTS",
+      });
+    });
+
+    test("edits one field of a language, never a new language with only one", async () => {
+      const code = await disabledLocale("qd");
+      const h = handle();
+      const created = await api.collections.post(fields(h, "Before"));
+      expectDefined(created.data);
+      const collection = api.collections({ id: created.data.id });
+      const incomplete = await collection.patch(
+        { translations: { [code]: { name: "Avant" } } },
+        { headers: { "x-version": created.data.version } },
+      );
+      expect(incomplete.error).toMatchObject({
+        status: 422,
+        value: { code: "TRANSLATION_INCOMPLETE" },
+      });
+      const { data, status } = await collection.patch(
+        { translations: { [LOCALE]: { name: "After" } } },
+        { headers: { "x-version": created.data.version } },
+      );
+      expect(status).toBe(200);
+      expect(data).toMatchObject({
+        ...fields(h, "After"),
+        version: created.data.version + 1,
+      });
+    });
+
+    test("removes a disabled language but never an enabled one", async () => {
+      const code = await disabledLocale("qc");
+      const created = await api.collections.post({
+        translations: {
+          [LOCALE]: { handle: handle(), name: "Both" },
+          [code]: { handle: handle(), name: "Les deux" },
+        },
+      });
+      expectDefined(created.data);
+      const collection = api.collections({ id: created.data.id });
+      const required = await collection.patch(
+        { translations: { [LOCALE]: null } },
+        { headers: { "x-version": created.data.version } },
+      );
+      expect(required.status).toBe(409);
+      expect(required.error?.value).toMatchObject({
+        code: "TRANSLATION_REQUIRED",
+      });
+      const { data, status } = await collection.patch(
+        { translations: { [code]: null } },
+        { headers: { "x-version": created.data.version } },
+      );
+      expect(status).toBe(200);
+      expect(data).toMatchObject({
+        translations: { [LOCALE]: created.data.translations[LOCALE] },
+        version: created.data.version + 1,
+      });
+      expect(Object.keys(data?.translations ?? {})).toEqual([LOCALE]);
     });
   });
 
@@ -168,8 +285,7 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(a);
       expectDefined(b);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Cascade",
+        ...fields(handle(), "Cascade"),
         productIds: [a.id, b.id],
       });
       expectDefined(created.data);
@@ -182,8 +298,7 @@ describe.concurrent("Collection routes test", () => {
       const [a] = await createTestProducts(testDb, 1);
       expectDefined(a);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Listed",
+        ...fields(handle(), "Listed"),
         productIds: [a.id],
       });
       expectDefined(created.data);
@@ -200,8 +315,7 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(b);
       expectDefined(c);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Home",
+        ...fields(handle(), "Home"),
         productIds: [a.id, b.id],
       });
       expectDefined(created.data);
@@ -209,14 +323,13 @@ describe.concurrent("Collection routes test", () => {
       const { data, status } = await api
         .collections({ id: created.data.id })
         .patch(
-          { handle: newHandle, productIds: [c.id, a.id] },
+          { ...fields(newHandle, "Home"), productIds: [c.id, a.id] },
           { headers: { "x-version": created.data.version } },
         );
       expect(status).toBe(200);
       expect(data).toEqual({
         id: created.data.id,
-        handle: newHandle,
-        name: "Home",
+        ...fields(newHandle, "Home"),
         productIds: [c.id, a.id],
         version: 2,
         createdAt: created.data.createdAt,
@@ -230,22 +343,25 @@ describe.concurrent("Collection routes test", () => {
       expect(byId.data).toEqual(data);
     });
 
-    test("with only a name keeps the products", async () => {
+    test("with only a translation keeps the products", async () => {
       const [a] = await createTestProducts(testDb, 1);
       expectDefined(a);
+      const h = handle();
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Before",
+        ...fields(h, "Before"),
         productIds: [a.id],
       });
       expectDefined(created.data);
       const { data } = await api
         .collections({ id: created.data.id })
-        .patch(
-          { name: "After" },
-          { headers: { "x-version": created.data.version } },
-        );
-      expect(data).toMatchObject({ name: "After", productIds: [a.id] });
+        .patch(fields(h, "After"), {
+          headers: { "x-version": created.data.version },
+        });
+      expect(data).toMatchObject({
+        ...fields(h, "After"),
+        productIds: [a.id],
+        version: 2,
+      });
     });
 
     test("only one of two concurrent patches on the same version succeeds", async () => {
@@ -253,8 +369,7 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(a);
       expectDefined(b);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Concurrent",
+        ...fields(handle(), "Concurrent"),
       });
       expectDefined(created.data);
       const collection = api.collections({ id: created.data.id });
@@ -262,11 +377,11 @@ describe.concurrent("Collection routes test", () => {
 
       const results = await Promise.all([
         collection.patch(
-          { name: "A", productIds: [a.id] },
+          { ...fields(handle(), "A"), productIds: [a.id] },
           { headers: { "x-version": version } },
         ),
         collection.patch(
-          { name: "B", productIds: [b.id] },
+          { ...fields(handle(), "B"), productIds: [b.id] },
           { headers: { "x-version": version } },
         ),
       ]);
@@ -281,17 +396,15 @@ describe.concurrent("Collection routes test", () => {
 
     test("rejects a duplicate handle without changing the version", async () => {
       const h = handle();
-      await api.collections.post({ handle: h, name: "Taken" });
+      await api.collections.post(fields(h, "Taken"));
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Other",
+        ...fields(handle(), "Other"),
       });
       expectDefined(created.data);
       const collection = api.collections({ id: created.data.id });
-      const { error, status } = await collection.patch(
-        { handle: h },
-        { headers: { "x-version": created.data.version } },
-      );
+      const { error, status } = await collection.patch(fields(h, "Other"), {
+        headers: { "x-version": created.data.version },
+      });
       expect(status).toBe(409);
       expect(error?.value).toMatchObject({
         code: "COLLECTION_HANDLE_ALREADY_EXISTS",
@@ -303,15 +416,14 @@ describe.concurrent("Collection routes test", () => {
       const [a] = await createTestProducts(testDb, 1);
       expectDefined(a);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Atomic",
+        ...fields(handle(), "Atomic"),
         productIds: [a.id],
       });
       expectDefined(created.data);
       const { error, status } = await api
         .collections({ id: created.data.id })
         .patch(
-          { name: "Renamed", productIds: [missingId] },
+          { ...fields(handle(), "Renamed"), productIds: [missingId] },
           { headers: { "x-version": created.data.version } },
         );
       expect(status).toBe(400);
@@ -326,7 +438,7 @@ describe.concurrent("Collection routes test", () => {
       "rejects the invalid x-version %p",
       async (invalid) => {
         const { status } = await api.collections({ id: missingId }).patch(
-          { name: "Invalid" },
+          fields(handle(), "Invalid"),
           // @ts-expect-error: x-version must be a number
           { headers: { "x-version": invalid } },
         );
@@ -336,7 +448,7 @@ describe.concurrent("Collection routes test", () => {
 
     test("rejects a missing x-version", async () => {
       const { status } = await api.collections({ id: missingId }).patch(
-        { name: "Missing" },
+        fields(handle(), "Missing"),
         // @ts-expect-error: x-version is required
         { headers: {} },
       );
@@ -345,8 +457,7 @@ describe.concurrent("Collection routes test", () => {
 
     test("rejects an empty patch", async () => {
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Empty patch",
+        ...fields(handle(), "Empty patch"),
       });
       expectDefined(created.data);
       const empty = await api
@@ -358,7 +469,7 @@ describe.concurrent("Collection routes test", () => {
     test("returns 404 for an unknown collection", async () => {
       const { status, error } = await api
         .collections({ id: missingId })
-        .patch({ name: "Nope" }, { headers: { "x-version": 1 } });
+        .patch(fields(handle(), "Nope"), { headers: { "x-version": 1 } });
       expect(status).toBe(404);
       expect(error?.value).toMatchObject({ code: "COLLECTION_NOT_FOUND" });
     });
@@ -377,8 +488,7 @@ describe.concurrent("Collection routes test", () => {
       const products = await createTestProducts(testDb, 2);
       const ids = products.map(({ id }) => id);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Gone",
+        ...fields(handle(), "Gone"),
         productIds: ids,
       });
       expectDefined(created.data);
@@ -414,13 +524,11 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(a);
       expectDefined(b);
       const kept = await api.collections.post({
-        handle: handle(),
-        name: "Kept",
+        ...fields(handle(), "Kept"),
         productIds: [b.id],
       });
       const left = await api.collections.post({
-        handle: handle(),
-        name: "Left",
+        ...fields(handle(), "Left"),
         productIds: [a.id, b.id],
       });
       expectDefined(kept.data);
@@ -433,7 +541,7 @@ describe.concurrent("Collection routes test", () => {
         collectionIds: [kept.data.id],
         version: a.version + 1,
       });
-      const byId = await productsApi.products({ id: a.id }).get();
+      const byId = await productsApi.products({ id: a.id }).get(query);
       expect(byId.data).toEqual(data);
 
       const [keptAfter, leftAfter] = await Promise.all([
@@ -454,8 +562,7 @@ describe.concurrent("Collection routes test", () => {
       const [a] = await createTestProducts(testDb, 1);
       expectDefined(a);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Same",
+        ...fields(handle(), "Same"),
         productIds: [a.id],
       });
       expectDefined(created.data);
@@ -470,13 +577,12 @@ describe.concurrent("Collection routes test", () => {
       const [a] = await createTestProducts(testDb, 1);
       expectDefined(a);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Atomic product",
+        ...fields(handle(), "Atomic product"),
       });
       expectDefined(created.data);
       const { error, status } = await productsApi.products({ id: a.id }).patch(
         {
-          name: `renamed ${randomLowerString(8)}`,
+          translations: translated(`renamed ${randomLowerString(8)}`),
           collectionIds: [created.data.id, missingId],
         },
         { headers: { "x-version": a.version } },
@@ -485,9 +591,9 @@ describe.concurrent("Collection routes test", () => {
       expect(error).toMatchObject({
         value: { code: "PRODUCT_COLLECTION_NOT_FOUND" },
       });
-      const after = await productsApi.products({ id: a.id }).get();
+      const after = await productsApi.products({ id: a.id }).get(query);
       expect(after.data).toMatchObject({
-        name: a.name,
+        translations: { [LOCALE]: { name: a.name } },
         version: a.version,
         collectionIds: [],
       });
@@ -506,8 +612,7 @@ describe.concurrent("Collection routes test", () => {
     test("concurrent products join the same collection in distinct positions", async () => {
       const products = await createTestProducts(testDb, 6);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Crowded",
+        ...fields(handle(), "Crowded"),
       });
       expectDefined(created.data);
       const collectionId = created.data.id;
@@ -528,8 +633,7 @@ describe.concurrent("Collection routes test", () => {
       const [joining, ...members] = await createTestProducts(testDb, 101);
       expectDefined(joining);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Full",
+        ...fields(handle(), "Full"),
         productIds: members.map(({ id }) => id),
       });
       expectDefined(created.data);
@@ -548,8 +652,7 @@ describe.concurrent("Collection routes test", () => {
       const members = products.slice(0, 99);
       const joining = products.slice(99);
       const created = await api.collections.post({
-        handle: handle(),
-        name: "Last place",
+        ...fields(handle(), "Last place"),
         productIds: members.map(({ id }) => id),
       });
       expectDefined(created.data);
@@ -584,30 +687,34 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(draft);
       const h = handle();
       await api.collections.post({
-        handle: h,
-        name: "Listing",
+        ...fields(h, "Listing"),
         productIds: [c.id, draft.id, a.id],
       });
 
       const curated = await productsApi.products.get({
-        query: { collection: h },
+        query: { locale: LOCALE, collection: h },
       });
       expect(curated.data?.map(({ id }) => id)).toEqual([c.id, draft.id, a.id]);
 
       const published = await productsApi.products.get({
-        query: { collection: h, status: "PUBLISHED", take: 1 },
+        query: { locale: LOCALE, collection: h, status: "PUBLISHED", take: 1 },
       });
       expect(published.data?.map(({ id }) => id)).toEqual([c.id]);
 
       const byName = await productsApi.products.get({
-        query: { collection: h, sortBy: "name", sortDir: "asc" },
+        query: {
+          locale: LOCALE,
+          collection: h,
+          sortBy: "name",
+          sortDir: "asc",
+        },
       });
       expect(byName.data?.map(({ name }) => name)).toEqual(
         [c, draft, a].map(({ name }) => name).sort(),
       );
 
       const unknown = await productsApi.products.get({
-        query: { collection: handle() },
+        query: { locale: LOCALE, collection: handle() },
       });
       expect(unknown.data).toEqual([]);
     });

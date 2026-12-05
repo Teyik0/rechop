@@ -9,13 +9,27 @@ import { btn } from "../lib/styles";
 import type { Label } from "../three/tin";
 
 export const route = defineRoute("/")
-  .config({ mode: "isr", revalidate: 600, tags: ["products", "categories"] })
+  .config({
+    mode: "isr",
+    revalidate: 600,
+    tags: ["products", "categories", "locales"],
+  })
   .loader(async () => {
+    const locales = await api.locales.get();
+    if (locales.error) {
+      throw locales.error;
+    }
+    const locale = locales.data.find(({ isDefault }) => isDefault)?.code ?? "";
     const [products, categories] = await Promise.all([
       api.products.get({
-        query: { collection: "featured", status: "PUBLISHED", take: 4 },
+        query: {
+          locale,
+          collection: "featured",
+          status: "PUBLISHED",
+          take: 4,
+        },
       }),
-      api.categories.get({ query: { take: 3 } }),
+      api.categories.get({ query: { locale, take: 3 } }),
     ]);
     if (products.error) {
       throw products.error;
@@ -111,7 +125,7 @@ export const route = defineRoute("/")
               <li key={category.id}>
                 <Link
                   className="fog flex aspect-video items-end bg-(image:--spot-cat) p-5 sm:aspect-square"
-                  search={{ categories: [category.name] }}
+                  search={{ categories: [category.id] }}
                   to="/collection"
                 >
                   <img

@@ -21,6 +21,7 @@ import {
   createTestCategory,
   createTestStock,
   expectDefined,
+  LOCALE,
 } from "../../server/tests/utils/helper";
 import {
   filledDraft,
@@ -80,7 +81,7 @@ const productForm = () => {
         draft,
         await Promise.all(linkedIds(fields.stock).map(inventory)),
         spices.attributes,
-        fields.name ?? "",
+        fields.translations?.[LOCALE]?.name ?? "",
       );
     }
     return {

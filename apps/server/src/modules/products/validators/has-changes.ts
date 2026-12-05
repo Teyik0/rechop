@@ -5,8 +5,7 @@ export function hasProductChanges({
   currentProduct,
 }: {
   newData: {
-    name?: string;
-    description?: string;
+    translations?: ProductModel.patchBody["translations"];
     requestedStatus?: string;
     categoryId?: string;
     stockOps?: ProductModel.inventoryOperations;
@@ -17,9 +16,7 @@ export function hasProductChanges({
   currentProduct: ProductModel.productResult;
 }): boolean {
   const hasProductFieldsChange =
-    (newData.name !== undefined && newData.name !== currentProduct.name) ||
-    (newData.description !== undefined &&
-      newData.description !== currentProduct.description) ||
+    hasTranslationChanges(newData.translations, currentProduct.translations) ||
     (newData.requestedStatus !== undefined &&
       newData.requestedStatus !== currentProduct.status) ||
     (newData.categoryId !== undefined &&
@@ -162,4 +159,18 @@ function hasStockChanges(
 
 function arraysEqual(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((v) => b.includes(v));
+}
+
+function hasTranslationChanges(
+  translations: ProductModel.patchBody["translations"],
+  current: ProductModel.productResult["translations"],
+) {
+  return Object.entries(translations ?? {}).some(([locale, text]) => {
+    const saved = current[locale];
+    return (
+      !(text && saved) ||
+      (text.name ?? saved.name) !== saved.name ||
+      (text.description ?? saved.description) !== saved.description
+    );
+  });
 }

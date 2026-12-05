@@ -1,0 +1,433 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { categoryRouter } from "@spice-world/server/modules/categories";
+import { localeRouter } from "@spice-world/server/modules/locales";
+import { productsRouter } from "@spice-world/server/modules/products";
+import { eq } from "drizzle-orm";
+
+import {
+  attributeTranslationTable,
+  attributeValueTranslationTable,
+  categoryTranslationTable,
+  localeTable,
+} from "../../drizzle/schema";
+import { testDb } from "../setup";
+import {
+  createSessionCookie,
+  createTestCategory,
+  expectDefined,
+  expectNoDrift,
+  file,
+  LOCALE,
+  mockUtapi,
+  ownStock,
+  randomLowerString,
+} from "../utils/helper";
+
+const ENABLED = "en";
+const MISSING_CATALOG = /\d+ products, \d+ categories/u;
+const DISABLED = "de";
+
+await mockUtapi();
+const headers = { cookie: await createSessionCookie(testDb) };
+const api = treaty(productsRouter, { headers });
+const anyone = treaty(productsRouter);
+const filePath = `${import.meta.dir}/../public/cumin.webp`;
+
+beforeAll(async () => {
+  await testDb.db.insert(localeTable).values([
+    { code: ENABLED, searchConfig: "english", enabled: true },
+    { code: DISABLED, searchConfig: "german" },
+  ]);
+});
+
+const bilingualCategory = async () => {
+  const category = await createTestCategory({
+    testDb,
+    attributeCount: 1,
+    attributeValueCount: 1,
+  });
+  await testDb.db.transaction(async (tx) => {
+    await tx.insert(categoryTranslationTable).values({
+      categoryId: category.id,
+      locale: ENABLED,
+      name: `english ${category.name}`,
+    });
+    await tx.insert(attributeTranslationTable).values(
+      category.attributes.map((attribute) => ({
+        attributeId: attribute.id,
+        categoryId: category.id,
+        locale: ENABLED,
+        name: `english ${attribute.name}`,
+      })),
+    );
+    await tx.insert(attributeValueTranslationTable).values(
+      category.attributes.flatMap((attribute) =>
+        attribute.values.map((value) => ({
+          attributeValueId: value.id,
+          attributeId: attribute.id,
+          locale: ENABLED,
+          value: `english ${value.value}`,
+        })),
+      ),
+    );
+  });
+  return category;
+};
+
+const words = () => ({
+  fr: `epice ${randomLowerString(8)}`,
+  en: `spice ${randomLowerString(8)}`,
+});
+
+const create = async (
+  translations: Record<string, { name: string; description: string }>,
+) => {
+  const category = await bilingualCategory();
+  return await api.products.post({
+    translations,
+    status: "PUBLISHED",
+    categoryId: category.id,
+    ...ownStock([
+      {
+        price: 1000,
+        inventory: { quantity: 5 },
+        attributeValueIds: [],
+      },
+    ]),
+    images: [{ position: 0, file: file(filePath) }],
+  });
+};
+
+const bilingual = async () => {
+  const names = words();
+  const { data } = await create({
+    [LOCALE]: { name: names.fr, description: "description française" },
+    [ENABLED]: { name: names.en, description: "english description" },
+  });
+  expectDefined(data);
+  return { product: data, names };
+};
+
+describe.concurrent("Product translations", () => {
+  it("stores every language and serves each one to the public", async () => {
+    const { product, names } = await bilingual();
+    expect(product.translations).toEqual({
+      [LOCALE]: {
+        name: names.fr,
+        slug: names.fr.replaceAll(" ", "-"),
+        description: "description française",
+      },
+      [ENABLED]: {
+        name: names.en,
+        slug: names.en.replaceAll(" ", "-"),
+        description: "english description",
+      },
+    });
+    expect(product.category.name[ENABLED]).toStartWith("english ");
+
+    const [english, french] = await Promise.all([
+      anyone.products({ id: product.id }).get({ query: { locale: ENABLED } }),
+      anyone.products
+        .slug({ slug: names.fr.replaceAll(" ", "-") })
+        .get({ query: { locale: LOCALE } }),
+    ]);
+    expect(english.data).toMatchObject({
+      name: names.en,
+      slug: names.en.replaceAll(" ", "-"),
+      description: "english description",
+      category: { name: product.category.name[ENABLED] },
+    });
+    expect(french.data).toMatchObject({ id: product.id, name: names.fr });
+  });
+
+  it("serves a category, its attributes and values in each language", async () => {
+    const category = await bilingualCategory();
+    const [attribute] = category.attributes;
+    expectDefined(attribute?.values[0]);
+    const [english, french] = await Promise.all(
+      [ENABLED, LOCALE].map(
+        async (locale) =>
+          await treaty(categoryRouter)
+            .categories({ id: category.id })
+            .get({ query: { locale } }),
+      ),
+    );
+    expect(english?.data).toMatchObject({
+      name: `english ${category.name}`,
+      attributes: [
+        {
+          name: `english ${attribute.name}`,
+          values: [{ value: `english ${attribute.values[0].value}` }],
+        },
+      ],
+    });
+    expect(french?.data).toMatchObject({
+      name: category.name,
+      attributes: [
+        {
+          name: attribute.name,
+          values: [{ value: attribute.values[0].value }],
+        },
+      ],
+    });
+  });
+
+  it("refuses to enable a language until the whole catalog is translated", async () => {
+    await bilingual();
+    const code = "it";
+    await testDb.db
+      .insert(localeTable)
+      .values({ code, searchConfig: "italian" });
+    const { error } = await treaty(localeRouter, { headers })
+      .locales({ code })
+      .patch({ enabled: true });
+    expect(error).toMatchObject({
+      status: 409,
+      value: {
+        code: "LOCALE_INCOMPLETE",
+        detail: expect.stringMatching(MISSING_CATALOG),
+      },
+    });
+    expect(
+      await testDb.db
+        .select({ enabled: localeTable.enabled })
+        .from(localeTable)
+        .where(eq(localeTable.code, code)),
+    ).toEqual([{ enabled: false }]);
+  });
+
+  it("rejects a product missing an enabled language", async () => {
+    const { error } = await create({
+      [LOCALE]: { name: words().fr, description: "seulement en français" },
+    });
+    expect(error).toMatchObject({
+      status: 422,
+      value: { code: "TRANSLATION_MISSING" },
+    });
+  });
+
+  it("rejects a language that does not exist", async () => {
+    const names = words();
+    const { error } = await create({
+      [LOCALE]: { name: names.fr, description: "français" },
+      [ENABLED]: { name: names.en, description: "english" },
+      zz: { name: `zz ${randomLowerString(8)}`, description: "unknown" },
+    });
+    expect(error).toMatchObject({
+      status: 404,
+      value: { code: "LOCALE_NOT_FOUND" },
+    });
+  });
+
+  it.each([
+    ["перец", 201],
+    ["黒胡椒", 201],
+    ["カレー", 201],
+    ["\u034F\u034F\u034F", 422],
+    ["मिर्च", 201],
+    ["Перец", 422],
+  ])(
+    "names a product %s in any script, lowercase only",
+    async (name, expected) => {
+      const names = words();
+      const { status } = await create({
+        [LOCALE]: { name: names.fr, description: "français" },
+        [ENABLED]: { name: names.en, description: "english" },
+        [DISABLED]: {
+          name: `${name} ${randomLowerString(8)}`,
+          description: "any script",
+        },
+      });
+      expect(status).toBe(expected);
+    },
+  );
+
+  it("rejects removing a language that does not exist", async () => {
+    const { product } = await bilingual();
+    const { error } = await api
+      .products({ id: product.id })
+      .patch(
+        { translations: { zz: null } },
+        { headers: { "x-version": product.version } },
+      );
+    expect(error).toMatchObject({
+      status: 404,
+      value: { code: "LOCALE_NOT_FOUND" },
+    });
+  });
+
+  it("keeps a disabled language optional and removable, never an enabled one", async () => {
+    const { product } = await bilingual();
+    const german = {
+      name: `gewurz ${randomLowerString(8)}`,
+      description: "deutsch",
+    };
+    const { data: added } = await api
+      .products({ id: product.id })
+      .patch(
+        { translations: { [DISABLED]: german } },
+        { headers: { "x-version": product.version } },
+      );
+    expectDefined(added);
+    expect(added.translations[DISABLED]).toMatchObject(german);
+
+    const { error } = await api
+      .products({ id: product.id })
+      .patch(
+        { translations: { [ENABLED]: null } },
+        { headers: { "x-version": added.version } },
+      );
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "TRANSLATION_REQUIRED" },
+    });
+
+    const { data: removed } = await api
+      .products({ id: product.id })
+      .patch(
+        { translations: { [DISABLED]: null } },
+        { headers: { "x-version": added.version } },
+      );
+    expectDefined(removed);
+    expect(Object.keys(removed.translations).sort()).toEqual(
+      [ENABLED, LOCALE].sort(),
+    );
+  });
+
+  it("edits one field of one language and keeps the others", async () => {
+    const { product, names } = await bilingual();
+    const { data } = await api
+      .products({ id: product.id })
+      .patch(
+        { translations: { [ENABLED]: { description: "a new description" } } },
+        { headers: { "x-version": product.version } },
+      );
+    expectDefined(data);
+    expect(data.translations).toEqual({
+      ...product.translations,
+      [ENABLED]: {
+        name: names.en,
+        slug: names.en.replaceAll(" ", "-"),
+        description: "a new description",
+      },
+    });
+  });
+
+  it("needs every field for a new language", async () => {
+    const { product } = await bilingual();
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        translations: { [DISABLED]: { name: `neu ${randomLowerString(8)}` } },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expect(error).toMatchObject({
+      status: 422,
+      value: { code: "TRANSLATION_INCOMPLETE" },
+    });
+  });
+
+  it("redirects an old slug to the renamed product, per language", async () => {
+    const { product, names } = await bilingual();
+    const renamed = `renomme ${randomLowerString(8)}`;
+    const { data } = await api
+      .products({ id: product.id })
+      .patch(
+        { translations: { [LOCALE]: { name: renamed } } },
+        { headers: { "x-version": product.version } },
+      );
+    expectDefined(data);
+    const oldSlug = names.fr.replaceAll(" ", "-");
+    const [moved, elsewhere] = await Promise.all([
+      anyone.products
+        .slug({ slug: oldSlug })
+        .get({ query: { locale: LOCALE } }),
+      anyone.products
+        .slug({ slug: oldSlug })
+        .get({ query: { locale: ENABLED } }),
+    ]);
+    expect(moved.data).toMatchObject({
+      id: product.id,
+      slug: renamed.replaceAll(" ", "-"),
+    });
+    expect(elsewhere.error).toMatchObject({ status: 404 });
+  });
+
+  it("gives an old slug back to a new product", async () => {
+    const { product, names } = await bilingual();
+    const { data: renamed } = await api.products({ id: product.id }).patch(
+      {
+        translations: {
+          [LOCALE]: { name: `renomme ${randomLowerString(8)}` },
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expectDefined(renamed);
+    const { data: reused } = await create({
+      [LOCALE]: { name: names.fr, description: "reprend le nom" },
+      [ENABLED]: { name: words().en, description: "takes the name back" },
+    });
+    expectDefined(reused);
+    const { data } = await anyone.products
+      .slug({ slug: names.fr.replaceAll(" ", "-") })
+      .get({ query: { locale: LOCALE } });
+    expect(data).toMatchObject({ id: reused.id });
+  });
+
+  it("keeps a name unique within one language only, even under concurrent writes", async () => {
+    const shared = `partage ${randomLowerString(8)}`;
+    const results = await Promise.all(
+      [0, 1].map(
+        async () =>
+          await create({
+            [LOCALE]: { name: shared, description: "même nom" },
+            [ENABLED]: { name: words().en, description: "same name" },
+          }),
+      ),
+    );
+    expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(results.find(({ error }) => error)?.error).toMatchObject({
+      value: { code: "PRODUCT_NAME_ALREADY_EXISTS" },
+    });
+
+    const crossed = await create({
+      [LOCALE]: { name: words().fr, description: "autre nom" },
+      [ENABLED]: { name: shared, description: "the french name, in english" },
+    });
+    expect(crossed.status).toBe(201);
+  });
+
+  it("searches the names of the requested language", async () => {
+    const { product, names } = await bilingual();
+    const englishWord = names.en.split(" ")[1] as string;
+    const [english, french] = await Promise.all([
+      anyone.products.get({ query: { locale: ENABLED, name: englishWord } }),
+      anyone.products.get({ query: { locale: LOCALE, name: englishWord } }),
+    ]);
+    expect(english.data?.map(({ id }) => id)).toEqual([product.id]);
+    expect(english.data?.[0]).toMatchObject({ name: names.en });
+    expect(french.data).toEqual([]);
+  });
+
+  it.each([DISABLED, "zz"])(
+    "refuses to serve the unavailable language %s",
+    async (locale) => {
+      const { product } = await bilingual();
+      const [list, byId] = await Promise.all([
+        anyone.products.get({ query: { locale } }),
+        anyone.products({ id: product.id }).get({ query: { locale } }),
+      ]);
+      for (const { error } of [list, byId]) {
+        expect(error).toMatchObject({
+          status: 404,
+          value: { code: "LOCALE_NOT_AVAILABLE" },
+        });
+      }
+    },
+  );
+});
+
+afterAll(() => expectNoDrift(testDb));

@@ -1,8 +1,10 @@
 import {
   categoryTable,
+  categoryTranslationTable,
   imageTable,
   inventoryTable,
   productTable,
+  productTranslationTable,
   productVariantTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
@@ -264,8 +266,31 @@ export async function createDummyProducts({ db }: Pick<TestDatabase, "db">) {
       .values(categories.map(({ image, imageId: id }) => ({ ...image, id })));
     await tx
       .insert(categoryTable)
-      .values(categories.map(({ image, ...category }) => category));
-    await tx.insert(productTable).values(products);
+      .values(categories.map(({ id, imageId }) => ({ id, imageId })));
+    await tx.insert(categoryTranslationTable).values(
+      categories.map(({ id, name }) => ({
+        categoryId: id,
+        locale: "fr",
+        name,
+      })),
+    );
+    await tx.insert(productTable).values(
+      products.map(({ id, status, categoryId }) => ({
+        id,
+        status,
+        categoryId,
+      })),
+    );
+    await tx.insert(productTranslationTable).values(
+      products.map(({ id, name, slug, description }) => ({
+        productId: id,
+        locale: "fr",
+        searchConfig: "french",
+        name,
+        slug,
+        description,
+      })),
+    );
     const variants = products.flatMap(({ id: productId, slug }) =>
       ["001", "002"].map((suffix) => ({
         id: Bun.randomUUIDv7(),

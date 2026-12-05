@@ -1,0 +1,26 @@
+diff --git a/dist/error.js b/dist/error.js
+index 3cd025ab393d02426a5eb0962dafe6d9841795c8..6711db3155e56938eba745a201ddf57954b97ec7 100644
+--- a/dist/error.js
++++ b/dist/error.js
+@@ -144,6 +144,8 @@ function walkComposition(schema, parts, seen = /* @__PURE__ */ new WeakSet()) {
+ 		}
+ 		const [head, ...rest] = parts;
+ 		if (schema.properties?.[head]) return walkComposition(schema.properties[head], rest, seen);
++		const pattern = schema.patternProperties && Object.entries(schema.patternProperties).find(([key]) => new RegExp(key).test(head));
++		if (pattern) return walkComposition(pattern[1], rest, seen);
+ 		if (schema.additionalProperties && typeof schema.additionalProperties === "object") return walkComposition(schema.additionalProperties, rest, seen);
+ 		if (schema.items) return walkComposition(schema.items, rest, seen);
+ 	} finally {
+diff --git a/dist/error.mjs b/dist/error.mjs
+index d7f900a44e50673105e51b9344469e540f2b7e50..bc73b8ad895b2380123b945b58a4bc2280b6cb21 100644
+--- a/dist/error.mjs
++++ b/dist/error.mjs
+@@ -144,6 +144,8 @@ function walkComposition(schema, parts, seen = /* @__PURE__ */ new WeakSet()) {
+ 		}
+ 		const [head, ...rest] = parts;
+ 		if (schema.properties?.[head]) return walkComposition(schema.properties[head], rest, seen);
++		const pattern = schema.patternProperties && Object.entries(schema.patternProperties).find(([key]) => new RegExp(key).test(head));
++		if (pattern) return walkComposition(pattern[1], rest, seen);
+ 		if (schema.additionalProperties && typeof schema.additionalProperties === "object") return walkComposition(schema.additionalProperties, rest, seen);
+ 		if (schema.items) return walkComposition(schema.items, rest, seen);
+ 	} finally {

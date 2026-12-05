@@ -33,27 +33,36 @@ import {
   FieldLabel,
 } from "@spice-world/ui/components/field";
 import {
-  focusFirstError,
   SubmitButton,
   submitOnce,
   useAppForm,
 } from "@spice-world/ui/components/form";
 import { Input } from "@spice-world/ui/components/input";
+import { Spinner } from "@spice-world/ui/components/spinner";
 import { standardSchema } from "@spice-world/ui/lib/schema";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { ImageIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { Dispatch, ReactElement, SetStateAction } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { label as capitalized } from "../../../../lib/format";
+import {
+  languageName,
+  LanguageSwitch,
+  textChanges,
+  useLocales,
+  useShownLanguage,
+} from "../../../../lib/locales";
 import { useObjectUrl } from "./product-images";
 
 type Category = CategoryModel.categoryResult;
+type Listed = CategoryModel.publicCategoryResult;
+type Texts = Record<string, string>;
 
 const draftBody = (file: typeof CategoryModel.postBody.properties.file) =>
   t.Object({
@@ -71,13 +80,15 @@ const draftBody = (file: typeof CategoryModel.postBody.properties.file) =>
 type Draft = UnwrapSchema<typeof CategoryModel.postAttribute> & {
   id?: string;
   key: string;
+  valueIds: (string | undefined)[];
 };
 const valueSchema = standardSchema(nameLowerPatternWithNumber)["~standard"];
 
-const emptyAttribute = (): Draft => ({
+const emptyAttribute = (name: Texts): Draft => ({
   key: crypto.randomUUID(),
-  name: "",
+  name,
   values: [],
+  valueIds: [],
 });
 const ROW =
   "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_2rem] items-start gap-2";
@@ -89,25 +100,29 @@ function attributeOperations(
   const create = drafts.flatMap(({ id, name, values }) =>
     id ? [] : [{ name, values }],
   );
-  const update = drafts.flatMap(({ id, name, values }) => {
+  const update = drafts.flatMap(({ id, name, values, valueIds }) => {
     const attribute = saved.find((a) => a.id === id);
     if (!attribute) {
       return [];
     }
-    const added = values.filter(
-      (value) => !attribute.values.some((v) => v.value === value),
-    );
-    const removed = attribute.values.filter((v) => !values.includes(v.value));
+    const added = values.filter((_, index) => !valueIds[index]);
+    const removed = attribute.values.filter((v) => !valueIds.includes(v.id));
+    const edited = values.flatMap((value, index) => {
+      const before = attribute.values.find((v) => v.id === valueIds[index]);
+      const changes = before && textChanges(before.value, value);
+      return before && changes ? [{ id: before.id, value: changes }] : [];
+    });
     const ops = {
       ...(added.length && { create: added }),
+      ...(edited.length && { update: edited }),
       ...(removed.length && { delete: removed.map((v) => v.id) }),
     };
-    const renamed = name !== attribute.name;
+    const renamed = textChanges(attribute.name, name);
     return renamed || Object.keys(ops).length
       ? [
           {
             id: attribute.id,
-            ...(renamed && { name }),
+            ...(renamed && { name: renamed }),
             ...(Object.keys(ops).length && { values: ops }),
           },
         ]
@@ -130,17 +145,18 @@ export function CategoryActions({
   onValues,
   savedId,
 }: {
-  category?: Category;
-  onCategories: Dispatch<SetStateAction<Category[]>>;
+  category?: Listed;
+  onCategories: Dispatch<SetStateAction<Listed[]>>;
   onSelect: (id: string) => void;
   onValues: (ids: Set<string>) => void;
   savedId: string;
 }) {
+  const { locale } = useLocales();
   return (
     <div className="ml-auto flex gap-1">
       {category ? (
         <CategoryDialog
-          category={category}
+          categoryId={category.id}
           onDeleted={
             category.id === savedId
               ? undefined
@@ -151,7 +167,11 @@ export function CategoryActions({
           }
           onSaved={(saved) => {
             onCategories((list) =>
-              list.map((c) => (c.id === saved.id ? saved : c)),
+              list.map((c) =>
+                c.id === saved.id
+                  ? CategoryModel.resolveCategory(saved, locale)
+                  : c,
+              ),
             );
             onValues(
               new Set(
@@ -171,7 +191,10 @@ export function CategoryActions({
       ) : null}
       <CategoryDialog
         onSaved={(created) => {
-          onCategories((list) => [...list, created]);
+          onCategories((list) => [
+            ...list,
+            CategoryModel.resolveCategory(created, locale),
+          ]);
           onSelect(created.id);
         }}
         trigger={
@@ -185,7 +208,11 @@ export function CategoryActions({
   );
 }
 
-export function CategoryAttributes({ category }: { category: Category }) {
+export function CategoryAttributes({
+  category,
+}: {
+  category: Pick<Listed, "attributes">;
+}) {
   return (
     <ul aria-label="Attributes" className="flex flex-wrap gap-1.5">
       {category.attributes.map(({ id, name, values }) => (
@@ -205,36 +232,69 @@ export function CategoryAttributes({ category }: { category: Category }) {
   );
 }
 
-export function CategoryDialog({
-  category,
+function CategoryDialog({
+  categoryId,
   onDeleted,
   onSaved,
   trigger,
 }: {
-  category?: Category;
+  categoryId?: string;
   onDeleted?: (id: string) => void;
   onSaved: (category: Category) => void;
   trigger: ReactElement;
 }) {
+  const { locale } = useLocales();
   const [open, setOpen] = useState(false);
+  const [category, setCategory] = useState<Category>();
+  const opening = useRef<object>(undefined);
+  const loading = categoryId !== undefined && category?.id !== categoryId;
   return (
-    <Dialog onOpenChange={setOpen} open={open}>
+    <Dialog
+      onOpenChange={async (next) => {
+        const current = {};
+        opening.current = current;
+        setOpen(next);
+        if (!(next && categoryId)) {
+          return;
+        }
+        setCategory(undefined);
+        const { data, error } = await api
+          .categories({ id: categoryId })
+          .get({ query: { locale } });
+        if (current !== opening.current) {
+          return;
+        }
+        if (error) {
+          toastProblem(error.value);
+          setOpen(false);
+          return;
+        }
+        setCategory(CategoryModel.adminCategory(data));
+      }}
+      open={open}
+    >
       <DialogTrigger render={trigger} />
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-        <CategoryForm
-          category={category}
-          onDeleted={
-            onDeleted &&
-            ((id) => {
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        {loading ? (
+          <div className="flex min-h-40 items-center justify-center">
+            <Spinner />
+          </div>
+        ) : (
+          <CategoryForm
+            category={categoryId ? category : undefined}
+            onDeleted={
+              onDeleted &&
+              ((id) => {
+                setOpen(false);
+                onDeleted(id);
+              })
+            }
+            onSaved={(saved) => {
               setOpen(false);
-              onDeleted(id);
-            })
-          }
-          onSaved={(saved) => {
-            setOpen(false);
-            onSaved(saved);
-          }}
-        />
+              onSaved(saved);
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -249,18 +309,21 @@ function CategoryForm({
   onDeleted?: (id: string) => void;
   onSaved: (category: Category) => void;
 }) {
+  const { draftOf, inDefault, locale, locales, withText } = useLocales();
+  const { shown, setShown, showFirstError } = useShownLanguage();
   const form = useAppForm({
     defaultValues: {
-      name: category?.name ?? "",
+      name: draftOf("", category?.name),
       file: undefined as File | undefined,
       attributes: category
-        ? category.attributes.map(({ id, name, values }) => ({
+        ? category.attributes.map(({ id, name, values }): Draft => ({
             id,
             key: id,
-            name,
-            values: values.map(({ value }) => value),
+            name: draftOf("", name),
+            values: values.map(({ value }) => draftOf("", value)),
+            valueIds: values.map((value) => value.id),
           }))
-        : [emptyAttribute()],
+        : [emptyAttribute(draftOf(""))],
     },
     validators: {
       onSubmit: category
@@ -269,15 +332,15 @@ function CategoryForm({
           )
         : standardSchema(draftBody(CategoryModel.postBody.properties.file)),
     },
-    onSubmitInvalid: focusFirstError,
+    onSubmitInvalid: showFirstError,
     onSubmit: async ({ value: { attributes, file, name } }) => {
       if (!category) {
         const { data, error } = await api.categories.post({
           name,
           file: file as File,
           ...(attributes.length && {
-            attributes: attributes.map(({ name: n, values }) => ({
-              name: n,
+            attributes: attributes.map(({ name: text, values }) => ({
+              name: text,
               values,
             })),
           }),
@@ -291,12 +354,13 @@ function CategoryForm({
         return;
       }
       const operations = attributeOperations(category.attributes, attributes);
-      if (!(name !== category.name || file || operations)) {
+      const renamed = textChanges(category.name, name);
+      if (!(renamed || file || operations)) {
         onSaved(category);
         return;
       }
       const { data, error } = await api.categories({ id: category.id }).patch({
-        ...(name !== category.name && { name }),
+        ...(renamed && { name: renamed }),
         ...(file && { file }),
         ...(operations && { attributes: operations }),
       });
@@ -313,24 +377,54 @@ function CategoryForm({
     <form action={submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
         <DialogTitle className="first-letter:uppercase">
-          {category ? category.name : "New Category"}
+          {category ? inDefault(category.name) : "New Category"}
         </DialogTitle>
         <DialogDescription>
           Its attributes give the product's variants their values.
         </DialogDescription>
       </DialogHeader>
+      <form.Subscribe selector={(state) => state.fieldMeta}>
+        {(fieldMeta) => (
+          <LanguageSwitch
+            fieldMeta={fieldMeta}
+            onChange={setShown}
+            value={shown}
+          />
+        )}
+      </form.Subscribe>
       <FieldGroup>
-        <form.AppField name="name">
-          {(field) => (
-            <field.TextField
-              autoComplete="off"
-              label="Name"
-              onChange={(e) => field.handleChange(e.target.value.toLowerCase())}
-              placeholder="ground spices…"
-              spellCheck={false}
-            />
-          )}
-        </form.AppField>
+        {locales.map((language) => (
+          <div
+            hidden={language.code !== shown}
+            key={language.code}
+            lang={language.code}
+          >
+            <form.AppField name={`name.${language.code}`}>
+              {(field) => (
+                <field.TextField
+                  autoComplete="off"
+                  label="Name"
+                  onChange={(e) =>
+                    form.setFieldValue("name", (texts) =>
+                      withText(
+                        texts,
+                        language.code,
+                        e.target.value.toLowerCase(),
+                      ),
+                    )
+                  }
+                  placeholder={
+                    language.code === locale
+                      ? "ground spices…"
+                      : form.getFieldValue("name")[locale]
+                  }
+                  spellCheck={false}
+                  value={field.state.value ?? ""}
+                />
+              )}
+            </form.AppField>
+          </div>
+        ))}
         <form.Field name="file">
           {(field) => (
             <CategoryImage
@@ -347,77 +441,136 @@ function CategoryForm({
               aria-labelledby="category-attributes"
               className="grid gap-2"
             >
-              <div className="mb-1 flex items-center justify-between">
-                <span className="text-sm font-medium" id="category-attributes">
-                  Attributes
-                </span>
-                <Button
-                  onClick={() => list.pushValue(emptyAttribute())}
-                  size="sm"
-                  type="button"
-                  variant="outline"
-                >
-                  <PlusIcon data-icon="inline-start" />
-                  Add Attribute
-                </Button>
-              </div>
-              {list.state.value.length ? (
-                <div
-                  aria-hidden="true"
-                  className={`${ROW} text-muted-foreground text-xs`}
-                >
-                  <span>Name</span>
-                  <span>Values</span>
-                </div>
-              ) : (
-                <p className="text-muted-foreground text-sm">
-                  None: products of this category have a single variant.
-                </p>
-              )}
+              <AttributesHeader
+                count={list.state.value.length}
+                onAdd={() => list.pushValue(emptyAttribute(draftOf("")))}
+              />
               {list.state.value.map((attribute, index) => (
                 <div className={ROW} key={attribute.key}>
-                  <form.Field name={`attributes[${index}].name`}>
-                    {(field) => {
-                      const invalid =
-                        field.state.meta.isTouched && !field.state.meta.isValid;
-                      return (
-                        <Field data-invalid={invalid}>
-                          <Input
-                            aria-invalid={invalid}
-                            aria-label={`Attribute ${index + 1} name`}
-                            autoComplete="off"
+                  <div className="grid gap-2">
+                    {locales.map((language) => (
+                      <form.Field
+                        key={language.code}
+                        name={`attributes[${index}].name.${language.code}`}
+                      >
+                        {(field) => (
+                          <TextCell
+                            errors={field.state.meta.errors}
+                            hidden={language.code !== shown}
                             id={field.name}
-                            onBlur={field.handleBlur}
-                            onChange={(e) =>
-                              field.handleChange(e.target.value.toLowerCase())
+                            invalid={
+                              field.state.meta.isTouched &&
+                              !field.state.meta.isValid
                             }
-                            placeholder="weight…"
-                            spellCheck={false}
-                            value={field.state.value}
+                            label={`Attribute ${index + 1} name in ${languageName(language.code)}`}
+                            lang={language.code}
+                            onBlur={field.handleBlur}
+                            onChange={(text) =>
+                              form.setFieldValue(
+                                `attributes[${index}].name`,
+                                (texts) => withText(texts, language.code, text),
+                              )
+                            }
+                            placeholder={
+                              language.code === locale
+                                ? "weight…"
+                                : (attribute.name[locale] ?? "")
+                            }
+                            value={field.state.value ?? ""}
                           />
-                          {invalid ? (
-                            <FieldError errors={field.state.meta.errors} />
-                          ) : null}
-                        </Field>
-                      );
-                    }}
-                  </form.Field>
+                        )}
+                      </form.Field>
+                    ))}
+                  </div>
                   <form.Field name={`attributes[${index}].values`}>
                     {(field) => {
                       const invalid =
                         field.state.meta.isTouched && !field.state.meta.isValid;
+                      const ids = attribute.valueIds;
                       return (
                         <Field data-invalid={invalid}>
                           <ValuesCombobox
+                            hidden={shown !== locale}
                             id={field.name}
                             invalid={invalid}
                             label={`Attribute ${index + 1} values`}
-                            onChange={field.handleChange}
-                            value={field.state.value}
+                            onChange={(texts) => {
+                              const kept = texts.map((text) =>
+                                field.state.value.findIndex(
+                                  (value) => value[locale] === text,
+                                ),
+                              );
+                              form.setFieldValue(
+                                `attributes[${index}].valueIds`,
+                                kept.map((at) => ids[at]),
+                              );
+                              field.handleChange(
+                                texts.map(
+                                  (text, at) =>
+                                    field.state.value[kept[at] ?? -1] ?? {
+                                      ...draftOf(""),
+                                      [locale]: text,
+                                    },
+                                ),
+                              );
+                            }}
+                            value={field.state.value.map(
+                              (value) => value[locale] ?? "",
+                            )}
                           />
-                          {invalid ? (
+                          {invalid && shown === locale ? (
                             <FieldError errors={field.state.meta.errors} />
                           ) : null}
+                          {locales
+                            .filter(({ code }) => code !== locale)
+                            .map((language) => (
+                              <ul
+                                aria-label={`Attribute ${index + 1} values in ${languageName(language.code)}`}
+                                className="grid gap-1.5"
+                                hidden={language.code !== shown}
+                                key={language.code}
+                              >
+                                {field.state.value.length ? null : (
+                                  <li className="text-muted-foreground py-1.5 text-sm">
+                                    Add values in {languageName(locale)}.
+                                  </li>
+                                )}
+                                {field.state.value.map((value, at) => (
+                                  <li key={ids[at] ?? value[locale]}>
+                                    <form.Field
+                                      name={`attributes[${index}].values[${at}].${language.code}`}
+                                    >
+                                      {(cell) => (
+                                        <TextCell
+                                          errors={cell.state.meta.errors}
+                                          id={cell.name}
+                                          invalid={
+                                            cell.state.meta.isTouched &&
+                                            !cell.state.meta.isValid
+                                          }
+                                          label={`${value[locale]} in ${languageName(language.code)}`}
+                                          lang={language.code}
+                                          onBlur={cell.handleBlur}
+                                          onChange={(text) =>
+                                            form.setFieldValue(
+                                              `attributes[${index}].values[${at}]`,
+                                              (texts) =>
+                                                withText(
+                                                  texts,
+                                                  language.code,
+                                                  text,
+                                                ),
+                                            )
+                                          }
+                                          prefix={value[locale]}
+                                          value={cell.state.value ?? ""}
+                                        />
+                                      )}
+                                    </form.Field>
+                                  </li>
+                                ))}
+                              </ul>
+                            ))}
                         </Field>
                       );
                     }}
@@ -443,23 +596,7 @@ function CategoryForm({
 
       <DialogFooter>
         {category && onDeleted ? (
-          <ConfirmDelete
-            className="sm:mr-auto"
-            description="Its attributes and values are deleted with it. This cannot be undone."
-            kind="Category"
-            name={category.name}
-            onConfirm={async () => {
-              const { error } = await api
-                .categories({ id: category.id })
-                .delete();
-              if (error) {
-                toastProblem(error.value);
-                return;
-              }
-              toast.success("Category deleted.");
-              onDeleted(category.id);
-            }}
-          />
+          <DeleteCategory category={category} onDeleted={onDeleted} />
         ) : null}
         <DialogClose render={<Button type="button" variant="outline" />}>
           Cancel
@@ -469,6 +606,122 @@ function CategoryForm({
         </SubmitButton>
       </DialogFooter>
     </form>
+  );
+}
+
+function AttributesHeader({
+  count,
+  onAdd,
+}: {
+  count: number;
+  onAdd: () => void;
+}) {
+  return (
+    <>
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-sm font-medium" id="category-attributes">
+          Attributes
+        </span>
+        <Button onClick={onAdd} size="sm" type="button" variant="outline">
+          <PlusIcon data-icon="inline-start" />
+          Add Attribute
+        </Button>
+      </div>
+      {count ? (
+        <div
+          aria-hidden="true"
+          className={`${ROW} text-muted-foreground text-xs`}
+        >
+          <span>Name</span>
+          <span>Values</span>
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-sm">
+          None: products of this category have a single variant.
+        </p>
+      )}
+    </>
+  );
+}
+
+function DeleteCategory({
+  category,
+  onDeleted,
+}: {
+  category: Category;
+  onDeleted: (id: string) => void;
+}) {
+  const { inDefault } = useLocales();
+  return (
+    <ConfirmDelete
+      className="sm:mr-auto"
+      description="Its attributes and values are deleted with it. This cannot be undone."
+      kind="Category"
+      name={inDefault(category.name)}
+      onConfirm={async () => {
+        const { error } = await api.categories({ id: category.id }).delete();
+        if (error) {
+          toastProblem(error.value);
+          return;
+        }
+        toast.success("Category deleted.");
+        onDeleted(category.id);
+      }}
+    />
+  );
+}
+
+function TextCell({
+  errors,
+  hidden,
+  id,
+  invalid,
+  label,
+  lang,
+  onBlur,
+  onChange,
+  placeholder,
+  prefix,
+  value,
+}: {
+  errors: ({ message?: string } | undefined)[];
+  hidden?: boolean;
+  id: string;
+  invalid: boolean;
+  label: string;
+  lang: string;
+  onBlur: () => void;
+  onChange: (text: string) => void;
+  placeholder?: string;
+  prefix?: string;
+  value: string;
+}) {
+  return (
+    <Field data-invalid={invalid} hidden={hidden}>
+      <div className="flex items-center gap-2">
+        {prefix ? (
+          <span
+            aria-hidden="true"
+            className="text-muted-foreground w-16 shrink-0 truncate text-xs"
+          >
+            {prefix}
+          </span>
+        ) : null}
+        <Input
+          aria-invalid={invalid}
+          aria-label={label}
+          autoComplete="off"
+          id={id}
+          lang={lang}
+          onBlur={onBlur}
+          onChange={(e) => onChange(e.target.value.toLowerCase())}
+          placeholder={placeholder}
+          spellCheck={false}
+          value={value}
+        />
+      </div>
+      {invalid ? <FieldError errors={errors} /> : null}
+    </Field>
   );
 }
 
@@ -540,12 +793,14 @@ function CategoryImage({
 }
 
 function ValuesCombobox({
+  hidden,
   id,
   invalid,
   label,
   onChange,
   value,
 }: {
+  hidden: boolean;
   id: string;
   invalid: boolean;
   label: string;
@@ -573,7 +828,7 @@ function ValuesCombobox({
       }}
       value={value}
     >
-      <ComboboxChips ref={anchor}>
+      <ComboboxChips hidden={hidden} ref={anchor}>
         {value.map((item) => (
           <ComboboxChip key={item}>{item}</ComboboxChip>
         ))}

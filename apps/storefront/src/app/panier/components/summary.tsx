@@ -62,10 +62,12 @@ export function CheckoutLink({
 
 export function Summary({
   cart,
+  locale,
   pending,
   signedIn,
 }: {
   cart: Cart;
+  locale: string;
   pending: boolean;
   signedIn: boolean;
 }) {
@@ -80,7 +82,11 @@ export function Summary({
       </h2>
       <Shipping cart={cart} />
       {signedIn ? (
-        <Discount discount={cart.discount} key={cart.discount?.code} />
+        <Discount
+          discount={cart.discount}
+          key={cart.discount?.code}
+          locale={locale}
+        />
       ) : (
         <p className="text-pebble text-[13px]">
           Les codes promo s’appliquent une fois connecté.
@@ -187,15 +193,22 @@ function Shipping({ cart }: { cart: Cart }) {
   );
 }
 
-function Discount({ discount }: { discount: Cart["discount"] }) {
+function Discount({
+  discount,
+  locale,
+}: {
+  discount: Cart["discount"];
+  locale: string;
+}) {
   const [state, submit, pending] = useActionState<
     { draft?: string; error?: string },
     FormData
   >(async (_, form) => {
     const draft = form.get("code");
-    const { error } = await api.account.cart.patch({
-      discountCode: typeof draft === "string" ? draft : null,
-    });
+    const { error } = await api.account.cart.patch(
+      { discountCode: typeof draft === "string" ? draft : null },
+      { query: { locale } },
+    );
     if (error) {
       return {
         draft: typeof draft === "string" ? draft : undefined,

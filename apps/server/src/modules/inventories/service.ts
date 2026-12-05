@@ -22,7 +22,7 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
-  productTable,
+  productTranslationTable,
   variantInventoryTable,
 } from "../../../drizzle/schema";
 import {
@@ -37,7 +37,7 @@ import { stockReserved, updateStock } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
 import { InventoryNotFound } from "./errors";
 import {
-  cover,
+  coverOf,
   find,
   inState,
   named,
@@ -46,6 +46,7 @@ import {
   productId,
   stocks,
   tally,
+  translationOf,
   urgency,
 } from "./helpers/queries";
 import { countStock, lockInventory } from "./helpers/stock";
@@ -114,7 +115,6 @@ export const inventoryService = {
           ),
         })
         .from(inventoryTable)
-        .leftJoin(productTable, eq(productTable.id, productId))
         .where(named(name)),
       db.$count(
         orderTable,
@@ -141,27 +141,30 @@ export const inventoryService = {
   },
 
   async products({ id, skip, take }: InventoryModel.productsQuery & uuidGuard) {
+    const consumer = variantInventoryTable.productId;
+    const cover = coverOf(consumer);
     const [found, products] = await Promise.all([
       db.$count(inventoryTable, eq(inventoryTable.id, id)),
       db
         .select({
-          productId: productTable.id,
-          productName: productTable.name,
-          productSlug: productTable.slug,
+          productId: consumer,
+          productName: productTranslationTable.name,
+          productSlug: productTranslationTable.slug,
           productImg: max(cover.urlThumb),
           variants: count(),
           minPerUnit: min(variantInventoryTable.quantityPerUnit),
           maxPerUnit: max(variantInventoryTable.quantityPerUnit),
         })
         .from(variantInventoryTable)
-        .innerJoin(
-          productTable,
-          eq(productTable.id, variantInventoryTable.productId),
-        )
+        .innerJoin(productTranslationTable, translationOf(consumer))
         .leftJoinLateral(cover, sql`true`)
         .where(eq(variantInventoryTable.inventoryId, id))
-        .groupBy(productTable.id)
-        .orderBy(asc(productTable.name), asc(productTable.id))
+        .groupBy(
+          consumer,
+          productTranslationTable.name,
+          productTranslationTable.slug,
+        )
+        .orderBy(asc(productTranslationTable.name), asc(consumer))
         .limit(take ?? 50)
         .offset(skip ?? 0),
     ]);

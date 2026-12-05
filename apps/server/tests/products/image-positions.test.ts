@@ -13,9 +13,11 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  LOCALE,
   mockUtapi,
   ownStock,
   randomLowerString,
+  translated,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -49,7 +51,9 @@ async function setup() {
 async function expectUnchanged(
   product: Pick<ProductModel.productResult, "id" | "version" | "images">,
 ) {
-  const { data } = await api.products({ id: product.id }).get();
+  const { data } = await api
+    .products({ id: product.id })
+    .get({ query: { locale: LOCALE } });
   expect(data).toMatchObject({
     version: product.version,
     images: product.images,
@@ -75,8 +79,7 @@ describe.concurrent("Image positions", () => {
       const { category } = await setup();
       const name = `invalid positions ${randomLowerString()}`;
       const { status, error } = await api.products.post({
-        name,
-        description: "Invalid positions",
+        translations: translated(name, "Invalid positions"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
@@ -93,7 +96,9 @@ describe.concurrent("Image positions", () => {
         property: "/images",
       });
       expect(
-        await testDb.db.query.product.findFirst({ where: { name } }),
+        await testDb.db.query.product.findFirst({
+          where: { translations: { name } },
+        }),
       ).toBeUndefined();
     },
   );
@@ -104,8 +109,7 @@ describe.concurrent("Image positions", () => {
     Reflect.deleteProperty(image, "position");
     const name = `missing position ${randomLowerString()}`;
     const { status, error } = await api.products.post({
-      name,
-      description: "Missing required image field",
+      translations: translated(name, "Missing required image field"),
       status: "DRAFT",
       categoryId: category.id,
       ...ownStock([
@@ -116,7 +120,9 @@ describe.concurrent("Image positions", () => {
     expect(status).toBe(422);
     expect(error?.value).toMatchObject({ type: "validation" });
     expect(
-      await testDb.db.query.product.findFirst({ where: { name } }),
+      await testDb.db.query.product.findFirst({
+        where: { translations: { name } },
+      }),
     ).toBeUndefined();
   });
 
@@ -124,7 +130,7 @@ describe.concurrent("Image positions", () => {
     const { product, first, second } = await setup();
     const { status, data } = await api.products({ id: product.id }).patch(
       {
-        description: "Updated description",
+        translations: { [LOCALE]: { description: "Updated description" } },
         images: {
           update: [
             { id: first.id, altText: "first updated" },
@@ -166,7 +172,7 @@ describe.concurrent("Image positions", () => {
     const { product, third } = await setup();
     const { status, error } = await api.products({ id: product.id }).patch(
       {
-        description: "Must not be saved",
+        translations: { [LOCALE]: { description: "Must not be saved" } },
         images: { update: [{ id: third.id, position: 0 }] },
       },
       { headers: { "x-version": product.version } },
@@ -327,7 +333,9 @@ describe.concurrent("Image positions", () => {
       [200, 409],
       [200, 422],
     ]);
-    const { data } = await api.products({ id: product.id }).get();
+    const { data } = await api
+      .products({ id: product.id })
+      .get({ query: { locale: LOCALE } });
     expectDefined(data);
     expect(adminView(data).version).toBe(product.version + 1);
     expect(data.images.map(({ position }) => position)).toEqual([0, 1, 2]);

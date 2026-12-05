@@ -10,16 +10,17 @@ Resets the catalog and orders (identities included), then seeds a fine-food spic
 
 **What it creates:**
 
-- 8 categories (poivres, épices, piments, vanilles, herbes, mélanges, sels, thés et infusions), 2 attributes each
-- 100,000 products named `base provenance gamme maison` (e.g. `paprika fumé de hongrie grand cru maison verdier`), 85% published, 10% draft, 5% archived, created over the last 400 days
+- 8 categories (peppers, spices, chillies, vanilla, herbs, blends, salts, teas and infusions), 2 attributes each
+- 100,000 products named `base origin range house` (e.g. `smoked paprika from hungary grand cru maison verdier`), 85% published, 10% draft, 5% archived, created over the last 400 days
 - 5 variants and 2 images per product; prices follow the weight for products sold by weight
 - Stocks named like the dashboard does (`product`, `product · value`, `product · values`), in every layout:
   - one COUNT stock per variant by default
-  - one shared MASS stock for products whose variants carry a `poids` value (`VariantInventory.quantityPerUnit` from the weight)
-  - one stock per `récolte` value for half the products of piments and vanilles
-  - kits (~5%): each variant also draws one unit from a shared, ownerless packaging stock (`sachet kraft`, `bocal en verre`, `coffret cadeau`)
+  - one shared MASS stock for products whose variants carry a `weight` value (`VariantInventory.quantityPerUnit` from the weight)
+  - one stock per `harvest` value for half the products of chillies and vanilla
+  - kits (~5%): each variant also draws one unit from a shared, ownerless packaging stock (`kraft pouch`, `glass jar`, `gift box`)
   - bundles (~2%): each variant draws from the stocks of two other products
   - untracked (~3%): variants without stock
+- two live languages: English (`en`, the default) and French (`fr`); every category, attribute, value and product is written in both, stocks and orders use English
 - 1 customer per product (100,000) and a dev admin (`admin@seed.spiceworld.test` / `spice-world-admin`, two-factor setup on first sign-in), all under `@seed.spiceworld.test` and recreated on each run; other users are kept
 - 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by one of the buyers (one customer in three, so two thirds of the accounts never order) and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. `onHand` is the stock left today, after the past sales; paid orders reserve their stock on top of it. No PENDING order: its fake Stripe session could never be cancelled or reconciled
 

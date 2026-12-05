@@ -13,9 +13,12 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  inLocale,
+  LOCALE,
   mockUtapi,
   ownStock,
   randomLowerString,
+  translated,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -37,8 +40,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { data, status } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "PUBLISHED",
         categoryId: category.id,
         ...ownStock([
@@ -54,8 +56,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
 
       expect(status).toBe(201);
       expectDefined(data);
-      expect(data.name).toBe(productName);
-      expect(data.description).toBe("Test product description");
+      expect(inLocale(data.translations)).toMatchObject({
+        name: productName,
+        description: "Test product description",
+      });
       expect(data.categoryId).toBe(category.id);
       expect(data.status).toBe("PUBLISHED");
       expect(data.variants).toHaveLength(1);
@@ -70,8 +74,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const testId = randomLowerString(8);
 
       const { data, status } = await api.products.post({
-        name: "épices spéciales",
-        description: "Product with accented characters",
+        translations: translated(
+          "épices spéciales",
+          "Product with accented characters",
+        ),
         status: "PUBLISHED",
         categoryId: category.id,
         ...ownStock([
@@ -87,8 +93,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
 
       expect(status).toBe(201);
       expectDefined(data);
-      expect(data.name).toBe("épices spéciales");
-      expect(data.slug).toBe("épices-spéciales");
+      expect(inLocale(data.translations)).toMatchObject({
+        name: "épices spéciales",
+        slug: "épices-spéciales",
+      });
     });
 
     it("should return an error if the product name already exists", async () => {
@@ -101,8 +109,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       // First create a product
       const { data: firstProduct, status: firstStatus } =
         await api.products.post({
-          name: duplicateName,
-          description: "First product for duplicate test",
+          translations: translated(
+            duplicateName,
+            "First product for duplicate test",
+          ),
           categoryId: category.id,
           status: "PUBLISHED",
           ...ownStock([
@@ -121,8 +131,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
 
       // Now try to create another with the same name
       const { error, status } = await api.products.post({
-        name: duplicateName,
-        description: "Duplicate product name",
+        translations: translated(duplicateName, "Duplicate product name"),
         categoryId: category.id,
         status: "PUBLISHED",
         ...ownStock([
@@ -144,8 +153,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const category = await createTestCategory({ testDb, attributeCount: 0 });
 
       const { error, status } = await api.products.post({
-        name: "new",
-        description: "A product whose slug would shadow the create page",
+        translations: translated(
+          "new",
+          "A product whose slug would shadow the create page",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
@@ -163,8 +174,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
     it("should reject an empty inventories list", async () => {
       const category = await createTestCategory({ testDb, attributeCount: 0 });
       const { error } = await api.products.post({
-        name: `no stock ${randomLowerString(8)}`,
-        description: "declares an empty list of stocks to create",
+        translations: translated(
+          `no stock ${randomLowerString(8)}`,
+          "declares an empty list of stocks to create",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         inventories: [],
@@ -180,8 +193,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
     it("should reject a price above what one payment can hold", async () => {
       const category = await createTestCategory({ testDb, attributeCount: 0 });
       const { status } = await api.products.post({
-        name: `too dear ${randomLowerString(8)}`,
-        description: "priced above a single Stripe payment",
+        translations: translated(
+          `too dear ${randomLowerString(8)}`,
+          "priced above a single Stripe payment",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
@@ -199,14 +214,20 @@ describe.concurrent("POST /products - Integration Tests", () => {
     it("should create a product in its collections, the same object as getById", async () => {
       const category = await createTestCategory({ testDb, attributeCount: 0 });
       const collection = await collectionsApi.collections.post({
-        handle: `test-${randomLowerString(10)}`,
-        name: "Created with product",
+        translations: {
+          [LOCALE]: {
+            handle: `test-${randomLowerString(10)}`,
+            name: "Created with product",
+          },
+        },
       });
       expectDefined(collection.data);
 
       const { data, status } = await api.products.post({
-        name: `collected product ${randomLowerString(8)}`,
-        description: "A product created inside a collection",
+        translations: translated(
+          `collected product ${randomLowerString(8)}`,
+          "A product created inside a collection",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
@@ -219,7 +240,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       expect(status).toBe(201);
       expectDefined(data);
       expect(data.collectionIds).toEqual([collection.data.id]);
-      expect((await api.products({ id: data.id }).get()).data).toEqual(data);
+      expect(
+        (await api.products({ id: data.id }).get({ query: { locale: LOCALE } }))
+          .data,
+      ).toEqual(data);
       expect(
         (await collectionsApi.collections({ id: collection.data.id }).get())
           .data,
@@ -234,8 +258,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const name = `orphan product ${randomLowerString(8)}`;
 
       const { error, status } = await api.products.post({
-        name,
-        description: "A product pointing at a missing collection",
+        translations: translated(
+          name,
+          "A product pointing at a missing collection",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
@@ -250,7 +276,8 @@ describe.concurrent("POST /products - Integration Tests", () => {
         value: { code: "PRODUCT_COLLECTION_NOT_FOUND" },
       });
       expect(
-        (await api.products.get({ query: { name } })).data?.length ?? 0,
+        (await api.products.get({ query: { locale: LOCALE, name } })).data
+          ?.length ?? 0,
       ).toBe(0);
     });
 
@@ -259,8 +286,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const testId = randomLowerString(8);
 
       const { error, status } = await api.products.post({
-        name: `invalid category product ${testId}`,
-        description: "Product with non-existent category",
+        translations: translated(
+          `invalid category product ${testId}`,
+          "Product with non-existent category",
+        ),
         categoryId: nonExistentCategoryId,
         status: "PUBLISHED",
         ...ownStock([
@@ -286,8 +315,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       expect(category.attributes.length).toBeGreaterThanOrEqual(2);
 
       const { data, status } = await api.products.post({
-        name: "multi variant product",
-        description: "Product with multiple variants",
+        translations: translated(
+          "multi variant product",
+          "Product with multiple variants",
+        ),
         categoryId: category.id,
         status: "PUBLISHED",
         ...ownStock([
@@ -346,8 +377,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { data, status } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "PUBLISHED",
         categoryId: category.id,
         ...ownStock([
@@ -386,8 +416,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const testId = randomLowerString(8);
 
       const { error } = await api.products.post({
-        name: `complex fail ${testId}`,
-        description: "Complex validation test",
+        translations: translated(
+          `complex fail ${testId}`,
+          "Complex validation test",
+        ),
         status: "PUBLISHED",
         categoryId: category.id,
         ...ownStock([
@@ -468,8 +500,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       }
 
       const { data, status } = await api.products.post({
-        name: `max limits ${testId}`,
-        description: "Maximum configuration test",
+        translations: translated(
+          `max limits ${testId}`,
+          "Maximum configuration test",
+        ),
         status: "PUBLISHED",
         categoryId: category.id,
         ...ownStock(variants),
@@ -504,8 +538,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
@@ -552,8 +585,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const filePath = `${import.meta.dir}/../public/cumin.webp`;
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
@@ -596,8 +628,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
@@ -639,8 +670,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       expectDefined(weight);
 
       const { data, status } = await api.products.post({
-        name: `subset product ${randomLowerString(8)}`,
-        description: "Every variant only uses the first attribute",
+        translations: translated(
+          `subset product ${randomLowerString(8)}`,
+          "Every variant only uses the first attribute",
+        ),
         status: "PUBLISHED",
         categoryId: category.id,
         ...ownStock(
@@ -671,8 +704,10 @@ describe.concurrent("POST /products - Integration Tests", () => {
       expectDefined(origin?.values[0]);
 
       const { error } = await api.products.post({
-        name: `mixed product ${randomLowerString(8)}`,
-        description: "One variant has an origin, the other does not",
+        translations: translated(
+          `mixed product ${randomLowerString(8)}`,
+          "One variant has an origin, the other does not",
+        ),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
@@ -733,8 +768,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       });
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock(variants),
@@ -768,8 +802,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
@@ -822,8 +855,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const attr2ValueId = category.attributes[1].values[0].id;
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
@@ -868,8 +900,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
@@ -937,8 +968,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       expect(variants).toHaveLength(maxCapacity);
 
       const { data, status } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "PUBLISHED",
         categoryId: category.id,
         ...ownStock(variants),
@@ -981,8 +1011,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       });
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock(variants),
@@ -1014,8 +1043,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
@@ -1059,8 +1087,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "PUBLISHED", // Force validation
         categoryId: category.id,
         ...ownStock([
@@ -1105,8 +1132,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const valueId = category.attributes[0].values[0].id;
 
       const { error } = await api.products.post({
-        name: productName,
-        description: "Test product description",
+        translations: translated(productName, "Test product description"),
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([

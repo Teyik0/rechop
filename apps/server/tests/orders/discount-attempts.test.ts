@@ -15,6 +15,7 @@ const { ordersRouter } = await import("@spice-world/server/modules/orders");
 const {
   createSession,
   createTestVariant,
+  LOCALE,
   randomLowerString,
   shippingAddress,
   shopOrigin,
@@ -44,6 +45,7 @@ describe.concurrent("Checkout code attempts", () => {
       orders.checkout.post({
         items: [{ variantId: variant.id, quantity: 1 }],
         shippingAddress,
+        locale: LOCALE,
         discountCode: `T${randomLowerString(12).toUpperCase()}`,
       });
     const outcomes = await Promise.all(

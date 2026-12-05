@@ -14,7 +14,15 @@ export function CartLink({ className }: { className: string }) {
 
   useEffect(() => {
     const sync = async () => {
-      const { data, error } = await api.account.cart.get();
+      const locales = await api.locales.get();
+      if (locales.error) {
+        setCount(0);
+        return;
+      }
+      const query = {
+        locale: locales.data.find(({ isDefault }) => isDefault)?.code ?? "",
+      };
+      const { data, error } = await api.account.cart.get({ query });
       if (error) {
         setCount(error.status === 401 ? countOf(guestItems()) : 0);
         return;
@@ -26,11 +34,11 @@ export function CartLink({ className }: { className: string }) {
           return data.lines;
         }
         if (!guest.length) {
-          const { data: fresh } = await api.account.cart.get();
+          const { data: fresh } = await api.account.cart.get({ query });
           return fresh?.lines ?? data.lines;
         }
         const { data: merged, error: refused } =
-          await api.account.cart.merge.post({ items: guest });
+          await api.account.cart.merge.post({ items: guest }, { query });
         if (refused) {
           return data.lines;
         }

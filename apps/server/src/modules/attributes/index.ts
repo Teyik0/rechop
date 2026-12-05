@@ -1,10 +1,15 @@
-import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
+import {
+  betterAuthPlugin,
+  isAdmin,
+} from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia, t } from "elysia";
 
+import { localeQuery } from "../locales/model";
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
+import { resolveAttribute } from "./helpers/queries";
 import * as AttributeModel from "./model";
 import { attributeService, attributeValueService } from "./service";
 import * as AttributeValueModel from "./value-model";
@@ -26,7 +31,7 @@ export const attributeRouter = new Elysia({
       cdn: "attributes",
       query: AttributeModel.getQuery,
       response: {
-        200: t.Array(AttributeModel.attributeResult),
+        200: t.Array(AttributeModel.publicAttributeResult),
       },
       mcp: {
         name: "list_attributes",
@@ -64,8 +69,12 @@ export const attributeRouter = new Elysia({
     {
       access: "optional",
       cdn: "attribute",
+      query: localeQuery,
       response: {
-        200: AttributeModel.attributeResult,
+        200: t.Union([
+          AttributeModel.attributeResult,
+          AttributeModel.publicAttributeResult,
+        ]),
       },
       mcp: {
         name: "get_attribute",
@@ -73,7 +82,15 @@ export const attributeRouter = new Elysia({
           "Return one attribute with its values. Use an id from list_attributes.",
       },
     },
-    async ({ params }) => await attributeService.getById(params),
+    async ({ params, query, user }) => {
+      const attribute = await attributeService.getById({
+        ...params,
+        ...query,
+      });
+      return attribute instanceof Error || isAdmin(user)
+        ? attribute
+        : resolveAttribute(attribute, query.locale);
+    },
   )
   .patch(
     "/:id",
@@ -106,7 +123,7 @@ export const attributeRouter = new Elysia({
     "/:id/values",
     {
       access: "admin",
-      body: AttributeValueModel.body,
+      body: AttributeValueModel.postBody,
       response: { 201: AttributeValueModel.attributeValueResult },
       mcp: {
         name: "create_attribute_value",
@@ -123,7 +140,7 @@ export const attributeRouter = new Elysia({
         "/:id",
         {
           access: "admin",
-          body: AttributeValueModel.body,
+          body: AttributeValueModel.patchBody,
           response: {
             200: AttributeValueModel.attributeValueResult,
           },

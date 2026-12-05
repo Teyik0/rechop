@@ -2,10 +2,11 @@ import * as ProductModel from "@spice-world/server/modules/products/model";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
+import type { Product } from "./product-view";
 import type { Stock, StockDraft } from "./stock";
 import { newRow, newStock, rowLabel, settle, shaped } from "./stock";
 
-type Attribute = ProductModel.productResult["category"]["attributes"][number];
+type Attribute = Product["category"]["attributes"][number];
 
 const stockPlan = t.Refine(
   t.Object(

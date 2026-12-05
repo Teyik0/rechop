@@ -6,24 +6,48 @@ import { attributeRouter } from "@spice-world/server/modules/attributes";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { eq } from "drizzle-orm";
 
-import type { categoryTable } from "../drizzle/schema";
 import {
   attributeTable,
+  attributeTranslationTable,
   attributeValueTable,
+  attributeValueTranslationTable,
   productTable,
 } from "../drizzle/schema";
+import type * as AttributeModel from "../src/modules/attributes/model";
 import { testDb } from "./setup";
 import {
   createProductUsingValues,
   createSessionCookie,
   createTestCategory,
   expectDefined,
+  LOCALE,
   runBlocked,
 } from "./utils/helper";
 
-const api = treaty(attributeRouter, {
-  headers: { cookie: await createSessionCookie(testDb) },
-});
+const cookie = await createSessionCookie(testDb);
+const api = treaty(attributeRouter, { headers: { cookie } });
+const publicApi = treaty(attributeRouter);
+const query = { locale: LOCALE };
+const fr = (text: string) => ({ [LOCALE]: text });
+
+const insertValues = async (
+  tx: Pick<typeof db, "insert">,
+  rows: { attributeId: string; value: string }[],
+) => {
+  const values = rows.map((row) => ({ ...row, id: Bun.randomUUIDv7() }));
+  await tx
+    .insert(attributeValueTable)
+    .values(values.map(({ id, attributeId }) => ({ id, attributeId })));
+  await tx.insert(attributeValueTranslationTable).values(
+    values.map(({ id, attributeId, value }) => ({
+      attributeValueId: id,
+      attributeId,
+      locale: LOCALE,
+      value,
+    })),
+  );
+  return values.map(({ id }) => id);
+};
 
 describe.concurrent("Attribute routes test", () => {
   test.each([
@@ -43,73 +67,49 @@ describe.concurrent("Attribute routes test", () => {
           ? { cookie: await createSessionCookie(testDb, "user") }
           : {},
     });
-    const before = await api.attributes({ id: attribute.id }).get();
+    const list = () =>
+      api.attributes.get({ query: { ...query, categoryId: category.id } });
+    const before = await list();
     const own = client.attributes({ id: attribute.id });
     const value = client.attributes.values({ id: attribute.values[0].id });
     const results = await Promise.all([
       client.attributes.post({
-        name: "forbidden",
+        name: fr("forbidden"),
         categoryId: category.id,
-        values: ["abc"],
+        values: [fr("abc")],
       }),
-      own.patch({ name: "forbidden" }),
+      own.patch({ name: fr("forbidden") }),
       own.delete(),
-      own.values.post({ name: "forbidden" }),
-      value.patch({ name: "forbidden" }),
+      own.values.post({ name: fr("forbidden") }),
+      value.patch({ name: fr("forbidden") }),
       value.delete(),
     ]);
     for (const { status } of results) {
       expect(status).toBe(expected);
     }
-    const after = await api.attributes.get({
-      query: { categoryId: category.id },
-    });
     expectDefined(before.data);
-    expect(after.data).toEqual([before.data]);
+    expect((await list()).data).toEqual(before.data);
   });
 
-  let testCategory: typeof categoryTable.$inferSelect;
-  let testAttributes: Awaited<ReturnType<typeof createAttribute>>[] = [];
-  let testAttributeValues: (typeof attributeValueTable.$inferSelect)[] = [];
+  let testCategory: Awaited<ReturnType<typeof createTestCategory>>;
+  let testAttributes: AttributeModel.attributeResult[] = [];
 
-  const createAttribute = (name: string, values: string[]) =>
-    db.transaction(async (tx) => {
-      const id = Bun.randomUUIDv7();
-      await tx
-        .insert(attributeTable)
-        .values({ id, name, categoryId: testCategory.id });
-      await tx.insert(attributeValueTable).values(
-        values.map((value) => ({
-          id: Bun.randomUUIDv7(),
-          attributeId: id,
-          value,
-        })),
-      );
-      const attribute = await tx.query.attribute.findFirst({
-        where: { id },
-        columns: { categoryId: false },
-        with: { values: true, category: true },
-      });
-      expectDefined(attribute);
-      return attribute;
+  const createAttribute = async (name: string, values: string[]) => {
+    const { data } = await api.attributes.post({
+      name: fr(name),
+      categoryId: testCategory.id,
+      values: values.map(fr),
     });
+    expectDefined(data);
+    return data;
+  };
 
-  // Setup - create test data
   beforeAll(async () => {
     testCategory = await createTestCategory({ testDb, name: "spice" });
-    const attribute1 = await createAttribute("heat level", [
-      "mild",
-      "medium",
-      "hot",
-    ]);
-    const attribute2 = await createAttribute("origin", [
-      "india",
-      "mexico",
-      "italy",
-    ]);
-
-    testAttributes = [attribute1, attribute2];
-    testAttributeValues = attribute1.values.concat(attribute2.values);
+    testAttributes = [
+      await createAttribute("heat level", ["mild", "medium", "hot"]),
+      await createAttribute("origin", ["india", "mexico", "italy"]),
+    ];
   });
 
   test("should refuse to delete values used by variants", async () => {
@@ -136,7 +136,6 @@ describe.concurrent("Attribute routes test", () => {
     const { status } = await api.attributes.values({ id: unused.id }).delete();
     expect(status).toBe(200);
 
-    // Deleting the product frees the values
     await testDb.db.delete(productTable).where(eq(productTable.id, productId));
     const freed = await api.attributes({ id: attribute.id }).delete();
     expect(freed.status).toBe(200);
@@ -149,9 +148,9 @@ describe.concurrent("Attribute routes test", () => {
         attributeCount: 2,
         attributeValueCount: 3,
       });
-      const before = await api.attributes.get({
-        query: { categoryId: category.id },
-      });
+      const list = () =>
+        api.attributes.get({ query: { ...query, categoryId: category.id } });
+      const before = await list();
       const [first] = before.data ?? [];
       expectDefined(first);
       expectDefined(first.values[0]);
@@ -162,14 +161,12 @@ describe.concurrent("Attribute routes test", () => {
 
       await api.attributes
         .values({ id: first.values[0].id })
-        .patch({ name: "renamed value" });
+        .patch({ name: fr("renamed value") });
       const attribute = api.attributes({ id: first.id });
-      const patched = await attribute.patch({ name: "renamed attribute" });
+      const patched = await attribute.patch({ name: fr("renamed attribute") });
       expect(patched.status).toBe(200);
-      const after = await api.attributes.get({
-        query: { categoryId: category.id },
-      });
-      const byId = await attribute.get();
+      const after = await list();
+      const byId = await attribute.get({ query });
 
       expect(after.data?.map(({ id }) => id)).toEqual(ids);
       for (const result of [patched.data, byId.data, after.data?.[0]]) {
@@ -177,29 +174,29 @@ describe.concurrent("Attribute routes test", () => {
       }
     });
 
-    test("should return all attributes", async () => {
-      const { data, status } = await api.attributes.get();
+    test("should return all attributes in the requested language", async () => {
+      const { data, status } = await api.attributes.get({ query });
       expect(status).toBe(200);
       expectDefined(data);
-      expect(Array.isArray(data)).toBe(true);
-      expect(data.length).toBeGreaterThanOrEqual(2);
-
-      // Verify our test attributes are in the response
-      const testAttributeIds = testAttributes.map((a) => a.id);
-      const returnedAttributeIds = data.map((a) => a.id) || [];
-
-      for (const id of testAttributeIds) {
-        expect(returnedAttributeIds).toContain(id);
+      const [heat] = testAttributes;
+      expectDefined(heat);
+      expect(data.find(({ id }) => id === heat.id)).toMatchObject({
+        name: "heat level",
+        category: { id: testCategory.id, name: testCategory.name },
+        values: ["mild", "medium", "hot"].map((value) => ({ value })),
+      });
+      for (const { id } of testAttributes) {
+        expect(data.map((attribute) => attribute.id)).toContain(id);
       }
     });
 
     test("should paginate attributes in a stable order", async () => {
       const category = await createTestCategory({ testDb, attributeCount: 3 });
-      const query = { categoryId: category.id };
+      const page = { ...query, categoryId: category.id };
       const [all, first, second] = await Promise.all([
-        api.attributes.get({ query }),
-        api.attributes.get({ query: { ...query, take: 2 } }),
-        api.attributes.get({ query: { ...query, take: 2, skip: 2 } }),
+        api.attributes.get({ query: page }),
+        api.attributes.get({ query: { ...page, take: 2 } }),
+        api.attributes.get({ query: { ...page, take: 2, skip: 2 } }),
       ]);
       expect(all.data).toHaveLength(3);
       expect(first.data).toEqual(all.data?.slice(0, 2) ?? null);
@@ -213,40 +210,57 @@ describe.concurrent("Attribute routes test", () => {
         name: `attr ${String.fromCharCode(97 + Math.floor(i / 26), 97 + (i % 26))}`,
         categoryId: category.id,
       }));
-      await db.insert(attributeTable).values(rows);
-      await db.insert(attributeValueTable).values(
-        rows.map(({ id }) => ({
-          id: Bun.randomUUIDv7(),
-          attributeId: id,
-          value: "abc",
-        })),
-      );
+      await db.transaction(async (tx) => {
+        await tx
+          .insert(attributeTable)
+          .values(rows.map(({ id, categoryId }) => ({ id, categoryId })));
+        await tx.insert(attributeTranslationTable).values(
+          rows.map(({ id, name, categoryId }) => ({
+            attributeId: id,
+            categoryId,
+            locale: LOCALE,
+            name,
+          })),
+        );
+        await insertValues(
+          tx,
+          rows.map(({ id }) => ({ attributeId: id, value: "abc" })),
+        );
+      });
       const { data } = await api.attributes.get({
-        query: { categoryId: category.id },
+        query: { ...query, categoryId: category.id },
       });
       expect(data).toHaveLength(100);
     });
 
-    test.each([{ take: 0 }, { take: 101 }, { take: 1.5 }, { skip: -1 }])(
-      "should reject out of bounds pagination %j",
-      async (query) => {
-        const { error } = await api.attributes.get({ query });
-        expect(error).toMatchObject({ status: 422 });
-      },
-    );
+    test.each([
+      { take: 0 },
+      { take: 101 },
+      { take: 1.5 },
+      { skip: -1 },
+      { locale: "FR" },
+    ])("should reject out of bounds query %j", async (bounds) => {
+      const { error } = await api.attributes.get({
+        query: { ...query, ...bounds },
+      });
+      expect(error).toMatchObject({ status: 422 });
+    });
+
+    test("should require a language", async () => {
+      const { status } = await attributeRouter.handle(
+        new Request("http://localhost/attributes"),
+      );
+      expect(status).toBe(422);
+    });
 
     test("should filter attributes by categoryId", async () => {
       const { data: attributes, status } = await api.attributes.get({
-        query: {
-          categoryId: testCategory.id,
-        },
+        query: { ...query, categoryId: testCategory.id },
       });
 
       expect(status).toBe(200);
       expectDefined(attributes);
-      expect(Array.isArray(attributes)).toBe(true);
-      expect(attributes.length).toBeGreaterThanOrEqual(2); // We created 2 attributes for this category, but other tests may have added more
-
+      expect(attributes.length).toBeGreaterThanOrEqual(2);
       for (const attr of attributes) {
         expect(attr.category.id).toBe(testCategory.id);
       }
@@ -254,196 +268,200 @@ describe.concurrent("Attribute routes test", () => {
   });
 
   describe("GET /attributes/:id", () => {
-    test("should return a specific attribute", async () => {
+    test("should return every translation to an admin", async () => {
       const [testAttr] = testAttributes;
       expectDefined(testAttr);
-      const { data, status } = await api.attributes({ id: testAttr.id }).get();
+      const { data, status } = await api
+        .attributes({ id: testAttr.id })
+        .get({ query });
 
       expect(status).toBe(200);
       expectDefined(data);
-      expect(data.id).toBe(testAttr.id);
-      expect(data.name).toBe(testAttr.name);
-      expect(data.category.id).toBe(testCategory.id);
-
-      // Verify it includes the values and category
-      expect(data.values).toBeDefined();
-      expect(Array.isArray(data.values)).toBe(true);
-      expect(data.values.length).toBeGreaterThanOrEqual(3); // We created 3 values, but other tests may have added more
-      expect(data.category).toBeDefined();
-      expect(data.category.id).toBe(testCategory.id);
+      expect(data).toMatchObject({
+        id: testAttr.id,
+        name: fr("heat level"),
+        category: { id: testCategory.id, name: fr(testCategory.name) },
+      });
+      expect(data.values.length).toBeGreaterThanOrEqual(3);
     });
 
-    test("should return 404 for non-existent attribute", async () => {
-      const { error, status } = await api
-        .attributes({
-          id: "00000000-0000-0000-0000-000000000000",
-        })
-        .get();
+    test("should resolve the public attribute in the requested language", async () => {
+      const [testAttr] = testAttributes;
+      expectDefined(testAttr);
+      const { data } = await publicApi
+        .attributes({ id: testAttr.id })
+        .get({ query });
+      expect(data).toMatchObject({
+        id: testAttr.id,
+        name: "heat level",
+        category: { id: testCategory.id, name: testCategory.name },
+        values: expect.arrayContaining([
+          expect.objectContaining({ value: "mild" }),
+        ]),
+      });
+    });
 
-      expect(status).toBe(404);
-      expect(error).toMatchObject({ status });
+    test.each(["zz", "en"])(
+      "should reject the unavailable language %p",
+      async (locale) => {
+        const [testAttr] = testAttributes;
+        expectDefined(testAttr);
+        const results = await Promise.all([
+          publicApi.attributes.get({ query: { locale } }),
+          publicApi.attributes({ id: testAttr.id }).get({ query: { locale } }),
+        ]);
+        for (const { error } of results) {
+          expect(error).toMatchObject({
+            status: 404,
+            value: { code: "LOCALE_NOT_AVAILABLE" },
+          });
+        }
+      },
+    );
+
+    test("should return 404 for non-existent attribute", async () => {
+      const { error } = await api
+        .attributes({ id: "00000000-0000-0000-0000-000000000000" })
+        .get({ query });
+
+      expect(error).toMatchObject({
+        status: 404,
+        value: { code: "ATTRIBUTE_NOT_FOUND" },
+      });
     });
 
     test("should validate uuid format", async () => {
-      const { error, status } = await api
-        .attributes({
-          id: "not-a-valid-uuid",
-        })
-        .get();
+      const { error } = await api
+        .attributes({ id: "not-a-valid-uuid" })
+        .get({ query });
 
-      expect(status).toBe(422);
-      expect(error).toMatchObject({ status });
+      expect(error).toMatchObject({ status: 422 });
     });
   });
 
   describe("POST /attributes", () => {
     test("should return the same JSON as getById", async () => {
       const category = await createTestCategory({ testDb });
-      const headers = {
-        "content-type": "application/json",
-        cookie: await createSessionCookie(testDb),
-      };
-      // raw responses: Eden would parse both date formats into the same Date
+      const headers = { "content-type": "application/json", cookie };
       const created = await attributeRouter.handle(
         new Request("http://localhost/attributes", {
           method: "POST",
           headers,
           body: JSON.stringify({
-            name: "origin",
+            name: fr("origin"),
             categoryId: category.id,
-            values: ["france", "india"],
+            values: [fr("france"), fr("india")],
           }),
         }),
       );
       expect(created.status).toBe(201);
       const body = (await created.json()) as { id: string };
       const url = `http://localhost/attributes/${body.id}`;
-      const stored = await attributeRouter.handle(new Request(url));
-      expect(await stored.json()).toEqual(body);
+      const get = () =>
+        attributeRouter.handle(
+          new Request(`${url}?locale=${LOCALE}`, { headers: { cookie } }),
+        );
+      expect(await (await get()).json()).toEqual(body);
       const patched = await attributeRouter.handle(
         new Request(url, {
           method: "PATCH",
           headers,
-          body: JSON.stringify({ name: "renamed" }),
+          body: JSON.stringify({ name: fr("renamed") }),
         }),
       );
-      const afterPatch = await attributeRouter.handle(new Request(url));
-      expect(await patched.json()).toEqual(await afterPatch.json());
+      expect(await patched.json()).toEqual(await (await get()).json());
     });
 
     test("should create a new attribute with values", async () => {
-      const newAttrData = {
-        name: "form",
+      const values = ["powder", "whole", "flakes"].map(fr);
+      const { data, status } = await api.attributes.post({
+        name: fr("form"),
         categoryId: testCategory.id,
-        values: ["powder", "whole", "flakes"],
-      };
-
-      const { data, status } = await api.attributes.post(newAttrData);
+        values,
+      });
 
       expect(status).toBe(201);
       expectDefined(data);
-      expect(data.name).toBe(newAttrData.name);
-      expect(data.category.id).toBe(newAttrData.categoryId);
-
-      // Verify values were created correctly
-      expect(data.values).toBeDefined();
-      expect(data.values.length).toBe(3);
-
-      const valueNames = data.values.map((v) => v.value);
-      for (const value of newAttrData.values) {
-        expect(valueNames).toContain(value);
-      }
-    });
-
-    test("should reject invalid attribute names", async () => {
-      const newAttrData = {
-        name: "Invalid Name", // Starts with uppercase and contains uppercase
-        categoryId: testCategory.id,
-        values: ["powder", "whole", "flakes"],
-      };
-
-      const { error, status } = await api.attributes.post(newAttrData);
-
-      expect(status).toBe(422);
-      expect(error).toMatchObject({ status });
-    });
-
-    test("should reject empty values array", async () => {
-      const newAttrData = {
-        name: "form",
-        categoryId: testCategory.id,
-        values: [], // Empty array should be rejected
-      };
-
-      const { error, status } = await api.attributes.post(newAttrData);
-
-      expect(status).toBe(422);
-      expect(error).toMatchObject({ status });
-    });
-
-    test("should reject invalid value names", async () => {
-      const newAttrData = {
-        name: "form",
-        categoryId: testCategory.id,
-        values: ["Valid", "Invalid Value", "123invalid"], // Invalid formats
-      };
-
-      const { error, status } = await api.attributes.post(newAttrData);
-
-      expect(status).toBe(422);
-      expect(error).toMatchObject({ status });
+      expect(data.name).toEqual(fr("form"));
+      expect(data.category).toMatchObject({
+        id: testCategory.id,
+        name: fr(testCategory.name),
+      });
+      expect(data.values.map(({ value }) => value)).toEqual(values);
     });
 
     test.each([
-      ["long name", { name: "a".repeat(101), values: ["abc"] }],
-      ["long value", { name: "form", values: ["a".repeat(101)] }],
+      ["invalid name", { name: fr("Invalid Name"), values: [fr("powder")] }],
+      ["empty values", { name: fr("form"), values: [] }],
+      [
+        "invalid values",
+        { name: fr("form"), values: ["Valid", "Invalid Value"].map(fr) },
+      ],
+      ["long name", { name: fr("a".repeat(101)), values: [fr("abc")] }],
+      ["long value", { name: fr("form"), values: [fr("a".repeat(101))] }],
       [
         "too many values",
         {
-          name: "form",
-          values: Array.from({ length: 101 }, (_, i) => `value ${i}`),
+          name: fr("form"),
+          values: Array.from({ length: 101 }, (_, i) => fr(`value ${i}`)),
         },
       ],
-      ["duplicate values", { name: "form", values: ["abc", "abc"] }],
-      ["trailing space", { name: "form", values: ["abc "] }],
-      ["double space", { name: "form", values: ["abc  def"] }],
-      ["division sign", { name: "÷÷÷", values: ["abc"] }],
-    ])("should reject out of bounds input: %s", async (_, body) => {
+      [
+        "duplicate values in one language",
+        { name: fr("form"), values: [fr("abc"), fr("abc")] },
+      ],
+      ["trailing space", { name: fr("form"), values: [fr("abc ")] }],
+      ["double space", { name: fr("form"), values: [fr("abc  def")] }],
+      ["division sign", { name: fr("÷÷÷"), values: [fr("abc")] }],
+      ["no language", { name: {}, values: [fr("abc")] }],
+      ["value without language", { name: fr("form"), values: [{}] }],
+    ] satisfies [string, Omit<AttributeModel.postBody, "categoryId">][])(
+      "should reject out of bounds input: %s",
+      async (_, body) => {
+        const { error } = await api.attributes.post({
+          ...body,
+          categoryId: testCategory.id,
+        });
+
+        expect(error).toMatchObject({ status: 422 });
+      },
+    );
+
+    test("should reject an unknown language", async () => {
       const { error } = await api.attributes.post({
-        ...body,
+        name: { ...fr("form"), zz: "form" },
         categoryId: testCategory.id,
+        values: [fr("abc")],
       });
 
-      expect(error).toMatchObject({ status: 422 });
+      expect(error).toMatchObject({
+        status: 404,
+        value: { code: "LOCALE_NOT_FOUND" },
+      });
     });
 
     test("should accept values at the bounds", async () => {
       const category = await createTestCategory({ testDb });
-      const values = Array.from({ length: 100 }, (_, i) => `cœur ${i}`);
+      const values = Array.from({ length: 100 }, (_, i) => fr(`cœur ${i}`));
       const { data, status } = await api.attributes.post({
-        name: "œ".repeat(100),
+        name: fr("œ".repeat(100)),
         categoryId: category.id,
         values,
       });
 
       expect(status).toBe(201);
-      expect(data?.values.map(({ value }) => value).sort()).toEqual(
-        values.sort(),
-      );
+      expect(data?.values.map(({ value }) => value)).toEqual(values);
     });
 
     test("should reject non-existent category ID", async () => {
-      const newAttrData = {
-        name: "form",
-        categoryId: "00000000-0000-0000-0000-000000000000", // Non-existent category
-        values: ["powder", "whole", "flakes"],
-      };
+      const { error } = await api.attributes.post({
+        name: fr("form"),
+        categoryId: "00000000-0000-0000-0000-000000000000",
+        values: [fr("powder")],
+      });
 
-      const { error, status } = await api.attributes.post(newAttrData);
-
-      expect(status).toBe(400);
       expect(error).toMatchObject({
-        status,
+        status: 400,
         value: { code: "ATTRIBUTE_CATEGORY_NOT_FOUND" },
       });
     });
@@ -461,21 +479,24 @@ describe.concurrent("Attribute routes test", () => {
 
     const [created, renamed] = await Promise.all([
       api.attributes.post({
-        name: taken.name,
+        name: fr(taken.name),
         categoryId: category.id,
-        values: ["sample"],
+        values: [fr("sample")],
       }),
-      api.attributes({ id: other.id }).patch({ name: taken.name }),
+      api.attributes({ id: other.id }).patch({ name: fr(taken.name) }),
     ]);
 
     expect(created.error).toMatchObject(conflict);
     expect(renamed.error).toMatchObject(conflict);
     expect(
-      await db.query.attribute.findMany({
-        where: { categoryId: category.id },
-        columns: { id: true, name: true },
-        orderBy: { id: "asc" },
-      }),
+      await db
+        .select({
+          id: attributeTranslationTable.attributeId,
+          name: attributeTranslationTable.name,
+        })
+        .from(attributeTranslationTable)
+        .where(eq(attributeTranslationTable.categoryId, category.id))
+        .orderBy(attributeTranslationTable.attributeId),
     ).toEqual(
       [taken, other]
         .map(({ id, name }) => ({ id, name }))
@@ -501,17 +522,13 @@ describe.concurrent("Attribute routes test", () => {
             .from(attributeTable)
             .where(eq(attributeTable.id, attribute.id))
             .for("update"),
-        () => route.patch({ name: "renamed" }),
+        () => route.patch({ name: fr("renamed") }),
         (tx) =>
-          tx.insert(attributeValueTable).values({
-            id: Bun.randomUUIDv7(),
-            attributeId: attribute.id,
-            value: "brand new",
-          }),
+          insertValues(tx, [{ attributeId: attribute.id, value: "brand new" }]),
       );
       expectDefined(data);
       expect(data.values).toHaveLength(2);
-      expect((await route.get()).data).toEqual(data);
+      expect((await route.get({ query })).data).toEqual(data);
     });
 
     test("should preserve category and values when renaming an attribute", async () => {
@@ -519,147 +536,139 @@ describe.concurrent("Attribute routes test", () => {
 
       const { data, status } = await api
         .attributes({ id: attribute.id })
-        .patch({
-          name: "fragrance",
-        });
+        .patch({ name: fr("fragrance") });
 
       expect(status).toBe(200);
       expectDefined(data);
-      expect(data).toMatchObject({
+      expect(data).toEqual({
         ...attribute,
-        name: "fragrance",
-        updatedAt: data.updatedAt,
+        name: fr("fragrance"),
+        updatedAt: expect.any(Date),
       });
       expect(
-        await db.query.attribute.findFirst({
-          where: { id: attribute.id },
-          columns: { categoryId: false },
-          with: { values: true, category: true },
-        }),
+        (await api.attributes({ id: attribute.id }).get({ query })).data,
       ).toEqual(data);
     });
 
-    test("should update an attribute name", async () => {
-      const testAttr = await createAttribute("color", ["red", "yellow"]);
-      const newName = "texture";
+    test("should refuse to remove the enabled language", async () => {
+      const attribute = await createAttribute("bitterness", ["low"]);
+      const { error } = await api
+        .attributes({ id: attribute.id })
+        .patch({ name: { [LOCALE]: null } });
 
-      const { data, status } = await api.attributes({ id: testAttr.id }).patch({
-        name: newName,
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "TRANSLATION_REQUIRED" },
       });
-
-      expect(status).toBe(200);
-      expectDefined(data);
-      expect(data.id).toBe(testAttr.id);
-      expect(data.name).toBe(newName);
-      expect(data.values.length).toBe(testAttr.values.length);
+      expect(
+        (await api.attributes({ id: attribute.id }).get({ query })).data,
+      ).toEqual(attribute);
     });
 
     test("should reject invalid attribute names", async () => {
       const [testAttr] = testAttributes;
       expectDefined(testAttr);
 
-      const { error, status } = await api
+      const { error } = await api
         .attributes({ id: testAttr.id })
-        .patch({
-          name: "Invalid Name", // Starts with uppercase and contains uppercase
-        });
+        .patch({ name: fr("Invalid Name") });
 
-      expect(status).toBe(422);
-      expect(error).toMatchObject({ status });
+      expect(error).toMatchObject({ status: 422 });
     });
 
     test("should return 404 for non-existent attribute", async () => {
-      const { error, status } = await api
-        .attributes({
-          id: "00000000-0000-0000-0000-000000000000",
-        })
-        .patch({
-          name: "texture",
-        });
+      const { error } = await api
+        .attributes({ id: "00000000-0000-0000-0000-000000000000" })
+        .patch({ name: fr("texture") });
 
-      expect(status).toBe(404);
-      expect(error).toMatchObject({ status });
+      expect(error).toMatchObject({
+        status: 404,
+        value: { code: "ATTRIBUTE_NOT_FOUND" },
+      });
     });
   });
 
   describe("DELETE /attributes/:id", () => {
-    test("should delete an attribute", async () => {
-      const tempAttr = await createAttribute("temporary", ["value1"]);
-      expectDefined(tempAttr);
+    test("should delete an attribute and its values", async () => {
+      const tempAttr = await createAttribute("temporary", ["value"]);
 
       const { data, status } = await api
         .attributes({ id: tempAttr.id })
         .delete();
 
       expect(status).toBe(200);
-      expectDefined(data);
       expect(data).toBe("OK");
-
-      // Verify it's actually deleted
-      const checkAttr = await db.query.attribute.findFirst({
-        where: { id: tempAttr.id },
-      });
-      expect(checkAttr).toBeUndefined();
-
-      // Verify the values are also deleted (database cascading delete)
-      const checkValues = await db.query.attributeValue.findMany({
-        where: { attributeId: tempAttr.id },
-      });
-      expect(checkValues.length).toBe(0);
+      expect(
+        await db.query.attribute.findFirst({ where: { id: tempAttr.id } }),
+      ).toBeUndefined();
+      expect(
+        await db.$count(
+          attributeValueTable,
+          eq(attributeValueTable.attributeId, tempAttr.id),
+        ),
+      ).toBe(0);
+      expect(
+        await db.$count(
+          attributeValueTranslationTable,
+          eq(attributeValueTranslationTable.attributeId, tempAttr.id),
+        ),
+      ).toBe(0);
     });
 
     test("should return 404 for non-existent attribute", async () => {
-      const { error, status } = await api
-        .attributes({
-          id: "00000000-0000-0000-0000-000000000000",
-        })
+      const { error } = await api
+        .attributes({ id: "00000000-0000-0000-0000-000000000000" })
         .delete();
 
-      expect(status).toBe(404);
-      expect(error).toMatchObject({ status });
+      expect(error).toMatchObject({ status: 404 });
     });
   });
 
   describe("POST /attributes/:id/values", () => {
     test("should create a new attribute value", async () => {
-      const [_, testAttr] = testAttributes; // Use the "origin" attribute
+      const [, testAttr] = testAttributes;
       expectDefined(testAttr);
-      const newValue = "france";
 
       const { data, status } = await api
         .attributes({ id: testAttr.id })
-        .values.post({
-          name: newValue,
-        });
+        .values.post({ name: fr("france") });
 
       expect(status).toBe(201);
-      expectDefined(data);
-      expect(data.value).toBe(newValue);
-      expect(data.attributeId).toBe(testAttr.id);
+      expect(data).toMatchObject({
+        value: fr("france"),
+        attributeId: testAttr.id,
+      });
+    });
+
+    test("should reject a value already used in its attribute", async () => {
+      const attribute = await createAttribute("grind", ["fine", "coarse"]);
+
+      const { error } = await api
+        .attributes({ id: attribute.id })
+        .values.post({ name: fr("fine") });
+
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "ATTRIBUTE_VALUE_ALREADY_EXISTS" },
+      });
     });
 
     test("should reject invalid value names", async () => {
-      const [_, testAttr] = testAttributes; // Use the "origin" attribute
+      const [, testAttr] = testAttributes;
       expectDefined(testAttr);
 
-      const { error, status } = await api
+      const { error } = await api
         .attributes({ id: testAttr.id })
-        .values.post({
-          name: "Invalid Value", // Invalid format
-        });
+        .values.post({ name: fr("Invalid Value") });
 
-      expect(status).toBe(422);
-      expect(error).toMatchObject({ status });
+      expect(error).toMatchObject({ status: 422 });
     });
 
     test("should return 400 for non-existent attribute", async () => {
-      const { error, status } = await api
+      const { error } = await api
         .attributes({ id: "00000000-0000-0000-0000-000000000000" })
-        .values.post({
-          name: "france",
-        });
+        .values.post({ name: fr("france") });
 
-      expect(status).toBe(400);
       expect(error).toMatchObject({
         status: 400,
         value: {
@@ -673,49 +682,82 @@ describe.concurrent("Attribute routes test", () => {
   describe("PATCH /attributes/values/:id", () => {
     test("should update an attribute value", async () => {
       const testAttr = await createAttribute("example", ["sample"]);
-      expectDefined(testAttr);
-
       const [testValue] = testAttr.values;
       expectDefined(testValue);
-      const newValueText = "extreme";
+
       const { data, status } = await api.attributes
         .values({ id: testValue.id })
-        .patch({
-          name: newValueText,
-        });
+        .patch({ name: fr("extreme") });
 
       expect(status).toBe(200);
-      expectDefined(data);
-      expect(data.id).toBe(testValue.id);
-      expect(data.value).toBe(newValueText);
-      expect(data.attributeId).toBe(testValue.attributeId);
+      expect(data).toEqual({
+        ...testValue,
+        value: fr("extreme"),
+        updatedAt: expect.any(Date),
+      });
+    });
+
+    test("should swap two values through a free label", async () => {
+      const attribute = await createAttribute("heat", ["warm", "cold"]);
+      const [warm, cold] = attribute.values;
+      expectDefined(warm);
+      expectDefined(cold);
+      const conflict = await api.attributes
+        .values({ id: warm.id })
+        .patch({ name: fr("cold") });
+      expect(conflict.error).toMatchObject({
+        status: 409,
+        value: { code: "ATTRIBUTE_VALUE_ALREADY_EXISTS" },
+      });
+      const rename = (id: string, name: string) =>
+        api.attributes.values({ id }).patch({ name: fr(name) });
+      expect((await rename(warm.id, "tepid")).status).toBe(200);
+      expect((await rename(cold.id, "warm")).status).toBe(200);
+      expect((await rename(warm.id, "cold")).status).toBe(200);
+      const { data } = await api
+        .attributes({ id: attribute.id })
+        .get({ query });
+      expect(data?.values.map(({ value }) => value)).toEqual([
+        fr("cold"),
+        fr("warm"),
+      ]);
+    });
+
+    test("should refuse to remove the enabled language", async () => {
+      const attribute = await createAttribute("sweetness", ["mellow"]);
+      const [value] = attribute.values;
+      expectDefined(value);
+      const { error } = await api.attributes
+        .values({ id: value.id })
+        .patch({ name: { [LOCALE]: null } });
+
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "TRANSLATION_REQUIRED" },
+      });
     });
 
     test("should reject invalid value names", async () => {
-      const [testValue] = testAttributeValues;
+      const [testAttr] = testAttributes;
+      const [testValue] = testAttr?.values ?? [];
       expectDefined(testValue);
 
-      const { error, status } = await api.attributes
+      const { error } = await api.attributes
         .values({ id: testValue.id })
-        .patch({
-          name: "Invalid Value", // Invalid format
-        });
+        .patch({ name: fr("Invalid Value") });
 
-      expect(status).toBe(422);
-      expect(error).toMatchObject({ status });
+      expect(error).toMatchObject({ status: 422 });
     });
 
     test("should return 404 for non-existent value", async () => {
-      const { error, status } = await api.attributes
-        .values({
-          id: "00000000-0000-0000-0000-000000000000",
-        })
-        .patch({
-          name: "extreme",
-        });
+      const { error } = await api.attributes
+        .values({ id: "00000000-0000-0000-0000-000000000000" })
+        .patch({ name: fr("extreme") });
 
-      expect(status).toBe(404);
-      expect(error).toMatchObject({ status });
+      expect(error).toMatchObject({
+        status: 404,
+        value: { code: "ATTRIBUTE_VALUE_NOT_FOUND" },
+      });
     });
   });
 
@@ -804,14 +846,11 @@ describe.concurrent("Attribute routes test", () => {
       expectDefined(first);
       expectDefined(second);
 
-      const categoriesApi = treaty(categoryRouter, {
-        headers: { cookie: await createSessionCookie(testDb) },
-      });
+      const categoriesApi = treaty(categoryRouter, { headers: { cookie } });
 
       const results = await Promise.all([
         api.attributes.values({ id: first.id }).delete(),
         categoriesApi.categories({ id: category.id }).patch({
-          name: category.name,
           attributes: {
             update: [{ id: attribute.id, values: { delete: [second.id] } }],
           },
@@ -832,42 +871,34 @@ describe.concurrent("Attribute routes test", () => {
       ).toBe(1);
     });
 
-    test("should delete an attribute value", async () => {
-      const [testAttr] = testAttributes;
+    test("should delete an attribute value and its translations", async () => {
+      const [, testAttr] = testAttributes;
       expectDefined(testAttr);
-      const [tempValue] = await db
-        .insert(attributeValueTable)
-        .values({
-          id: Bun.randomUUIDv7(),
-          value: "temporary",
-          attributeId: testAttr.id,
-        })
-        .returning();
-      expectDefined(tempValue);
+      const [id] = await db.transaction((tx) =>
+        insertValues(tx, [{ attributeId: testAttr.id, value: "temporary" }]),
+      );
+      expectDefined(id);
 
-      const { data, status } = await api.attributes
-        .values({ id: tempValue.id })
-        .delete();
+      const { status } = await api.attributes.values({ id }).delete();
 
       expect(status).toBe(200);
-      expectDefined(data);
-
-      // Verify it's actually deleted
-      const checkValue = await db.query.attributeValue.findFirst({
-        where: { id: tempValue.id },
-      });
-      expect(checkValue).toBeUndefined();
+      expect(
+        await db.query.attributeValue.findFirst({ where: { id } }),
+      ).toBeUndefined();
+      expect(
+        await db.$count(
+          attributeValueTranslationTable,
+          eq(attributeValueTranslationTable.attributeValueId, id),
+        ),
+      ).toBe(0);
     });
 
     test("should return 404 for non-existent value", async () => {
-      const { error, status } = await api.attributes
-        .values({
-          id: "00000000-0000-0000-0000-000000000000",
-        })
+      const { error } = await api.attributes
+        .values({ id: "00000000-0000-0000-0000-000000000000" })
         .delete();
 
-      expect(status).toBe(404);
-      expect(error).toMatchObject({ status });
+      expect(error).toMatchObject({ status: 404 });
     });
   });
 });

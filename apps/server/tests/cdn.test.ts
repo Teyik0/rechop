@@ -25,11 +25,13 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  LOCALE,
   mockStripe,
   mockUtapi,
   ownStock,
   randomLowerString,
   shippingAddress,
+  translated,
 } from "./utils/helper";
 import { recordPurges } from "./utils/vercel";
 
@@ -77,15 +79,18 @@ describe.concurrent("CDN cache", () => {
   describe("tags of the shared responses", () => {
     test("product listings only when restricted to published, and never an admin's view", async () => {
       const results = await Promise.all([
-        products.get({ query: { status: "PUBLISHED" }, ...visitor }),
+        products.get({
+          query: { locale: LOCALE, status: "PUBLISHED" },
+          ...visitor,
+        }),
         products.count.get({ query: { status: "PUBLISHED" }, ...visitor }),
-        products.get({ query: { status: "PUBLISHED" } }),
-        products.get({ query: {} }),
-        products.get({ query: { status: "DRAFT" } }),
+        products.get({ query: { locale: LOCALE, status: "PUBLISHED" } }),
+        products.get({ query: { locale: LOCALE } }),
+        products.get({ query: { locale: LOCALE, status: "DRAFT" } }),
         products.count.get({ query: {} }),
       ]);
       expect(results.map(tagOf)).toEqual([
-        "products",
+        `products,locale:${LOCALE}`,
         "products",
         null,
         null,
@@ -105,14 +110,20 @@ describe.concurrent("CDN cache", () => {
       expectDefined(published);
       expectDefined(draft);
       const results = await Promise.all([
-        products.slug({ slug: published.slug }).get(visitor),
-        products.slug({ slug: published.slug }).get(),
-        products.slug({ slug: draft.slug }).get(),
-        products.slug({ slug: draft.slug }).get(visitor),
+        products
+          .slug({ slug: published.slug })
+          .get({ query: { locale: LOCALE }, ...visitor }),
+        products
+          .slug({ slug: published.slug })
+          .get({ query: { locale: LOCALE } }),
+        products.slug({ slug: draft.slug }).get({ query: { locale: LOCALE } }),
+        products
+          .slug({ slug: draft.slug })
+          .get({ query: { locale: LOCALE }, ...visitor }),
       ]);
       expect(results.map(({ status }) => status)).toEqual([200, 200, 200, 404]);
       expect(results.map(tagOf)).toEqual([
-        `product:${published.id},category:${published.categoryId}`,
+        `product:${published.id},category:${published.categoryId},locale:${LOCALE}`,
         null,
         null,
         null,
@@ -123,33 +134,63 @@ describe.concurrent("CDN cache", () => {
       const { category, attribute } = await catalog();
       const missing = Bun.randomUUIDv7();
       const results = await Promise.all([
-        categories.get({ query: {}, ...visitor }),
+        categories.get({ query: { locale: LOCALE }, ...visitor }),
         categories.count.get(visitor),
-        categories({ id: category.id }).get(visitor),
-        categories({ id: missing }).get(visitor),
-        attributes.get({ query: {}, ...visitor }),
+        categories({ id: category.id }).get({
+          query: { locale: LOCALE },
+          ...visitor,
+        }),
+        categories({ id: missing }).get({
+          query: { locale: LOCALE },
+          ...visitor,
+        }),
+        attributes.get({ query: { locale: LOCALE }, ...visitor }),
         attributes.count.get(visitor),
-        attributes({ id: attribute.id }).get(visitor),
-        attributes({ id: missing }).get(visitor),
+        attributes({ id: attribute.id }).get({
+          query: { locale: LOCALE },
+          ...visitor,
+        }),
+        attributes({ id: missing }).get({
+          query: { locale: LOCALE },
+          ...visitor,
+        }),
+        categories({ id: category.id }).get({ query: { locale: LOCALE } }),
+        attributes({ id: attribute.id }).get({ query: { locale: LOCALE } }),
       ]);
       expect(results.map(tagOf)).toEqual([
+        `categories,locale:${LOCALE}`,
         "categories",
-        "categories",
-        `category:${category.id}`,
+        `category:${category.id},locale:${LOCALE}`,
         null,
+        `attributes,locale:${LOCALE}`,
         "attributes",
-        "attributes",
-        `attribute:${attribute.id},category:${category.id}`,
+        `attribute:${attribute.id},category:${category.id},locale:${LOCALE}`,
+        null,
+        null,
         null,
       ]);
+      expect(
+        results
+          .slice(-2)
+          .map(({ response }) => response.headers.get("cache-control")),
+      ).toEqual(["private, no-store", "private, no-store"]);
     });
 
     test("never with the bypass header, which the shared copies vary on", async () => {
       const { category } = await catalog();
       const [shared, ...bypassed] = await Promise.all([
-        categories({ id: category.id }).get(visitor),
-        categories({ id: category.id }).get(bypass),
-        products.get({ query: { status: "PUBLISHED" }, ...bypass }),
+        categories({ id: category.id }).get({
+          query: { locale: LOCALE },
+          ...visitor,
+        }),
+        categories({ id: category.id }).get({
+          query: { locale: LOCALE },
+          ...bypass,
+        }),
+        products.get({
+          query: { locale: LOCALE, status: "PUBLISHED" },
+          ...bypass,
+        }),
       ]);
       expect(shared.response.headers.get("vary")).toContain("x-cache-bypass");
       expect(shared.response.headers.get("cache-control")).toStartWith(
@@ -166,11 +207,13 @@ describe.concurrent("CDN cache", () => {
     test("with the CORS vary kept and no request header copied", async () => {
       const app = new Elysia().use(corsPlugin).use(categoryRouter);
       const response = await app.handle(
-        new Request("http://localhost/categories", {
+        new Request(`http://localhost/categories?locale=${LOCALE}`, {
           headers: { origin: String(origins[0]), "x-private-name": "1" },
         }),
       );
-      expect(response.headers.get("vercel-cache-tag")).toBe("categories");
+      expect(response.headers.get("vercel-cache-tag")).toBe(
+        `categories,locale:${LOCALE}`,
+      );
       expect(response.headers.get("vary")).toBe("Origin, x-cache-bypass");
       expect(response.headers.get("access-control-allow-origin")).toBe(
         String(origins[0]),
@@ -186,7 +229,7 @@ describe.concurrent("CDN cache", () => {
     expectDefined(product);
     const { result, stale, all } = await recordPurges(() =>
       products({ id: product.id }).patch(
-        { description: "repeated purge" },
+        { translations: { [LOCALE]: { description: "repeated purge" } } },
         { headers: { ...admin.headers, "x-version": product.version } },
       ),
     );
@@ -231,7 +274,7 @@ describe.concurrent("CDN cache", () => {
       expectDefined(product);
       const { result, stale, gone } = await recordPurges(() =>
         products({ id: product.id }).patch(
-          { description: "new description" },
+          { translations: { [LOCALE]: { description: "new description" } } },
           { headers: { ...admin.headers, "x-version": product.version } },
         ),
       );
@@ -241,7 +284,14 @@ describe.concurrent("CDN cache", () => {
     });
 
     test.each([
-      ["name", { name: `renamed ${randomLowerString(8)}` }],
+      [
+        "name",
+        {
+          translations: {
+            [LOCALE]: { name: `renamed ${randomLowerString(8)}` },
+          },
+        },
+      ],
       ["status", { status: "DRAFT" as const }],
     ])("a new %s drops the page", async (_, body) => {
       const [product] = await createTestProducts(testDb, 1);
@@ -261,7 +311,7 @@ describe.concurrent("CDN cache", () => {
       expectDefined(product);
       const { result, stale, gone } = await recordPurges(() =>
         products({ id: product.id }).patch(
-          { description: "stale version" },
+          { translations: { [LOCALE]: { description: "stale version" } } },
           { headers: { ...admin.headers, "x-version": product.version + 1 } },
         ),
       );
@@ -273,8 +323,7 @@ describe.concurrent("CDN cache", () => {
       const { category, attribute } = await catalog();
       const { result, stale, gone } = await recordPurges(() =>
         products.post({
-          name: `new product ${randomLowerString(8)}`,
-          description: "description",
+          translations: translated(`new product ${randomLowerString(8)}`),
           status: "DRAFT",
           categoryId: category.id,
           ...ownStock([
@@ -323,9 +372,11 @@ describe.concurrent("CDN cache", () => {
     test("a post refreshes the category and attribute listings", async () => {
       const { result, stale, gone } = await recordPurges(() =>
         categories.post({
-          name: `new category ${randomLowerString(8)}`,
+          name: { [LOCALE]: `new category ${randomLowerString(8)}` },
           file: image,
-          attributes: [{ name: "origin", values: ["france"] }],
+          attributes: [
+            { name: { [LOCALE]: "origin" }, values: [{ [LOCALE]: "france" }] },
+          ],
         }),
       );
       expect(result.status).toBe(201);
@@ -337,7 +388,7 @@ describe.concurrent("CDN cache", () => {
       const { category } = await catalog();
       const { result, stale } = await recordPurges(() =>
         categories({ id: category.id }).patch({
-          name: `renamed ${randomLowerString(8)}`,
+          name: { [LOCALE]: `renamed ${randomLowerString(8)}` },
         }),
       );
       expect(result.status).toBe(200);
@@ -355,7 +406,10 @@ describe.concurrent("CDN cache", () => {
         categories({ id: category.id }).patch({
           attributes: {
             create: [
-              { name: `origin ${randomLowerString(6)}`, values: ["inde"] },
+              {
+                name: { [LOCALE]: `origin ${randomLowerString(6)}` },
+                values: [{ [LOCALE]: "inde" }],
+              },
             ],
           },
         }),
@@ -409,21 +463,23 @@ describe.concurrent("CDN cache", () => {
         "post",
         ({ category }) =>
           attributes.post({
-            name: `size ${randomLowerString(6)}`,
+            name: { [LOCALE]: `size ${randomLowerString(6)}` },
             categoryId: category.id,
-            values: ["small"],
+            values: [{ [LOCALE]: "small" }],
           }),
       ],
       [
         "patch",
         ({ attribute }) =>
-          attributes({ id: attribute.id }).patch({ name: "renamed" }),
+          attributes({ id: attribute.id }).patch({
+            name: { [LOCALE]: "renamed" },
+          }),
       ],
       [
         "value post",
         ({ attribute }) =>
           attributes({ id: attribute.id }).values.post({
-            name: `value ${randomLowerString(8)}`,
+            name: { [LOCALE]: `value ${randomLowerString(8)}` },
           }),
       ],
       [
@@ -431,7 +487,7 @@ describe.concurrent("CDN cache", () => {
         ({ value }) =>
           attributes
             .values({ id: value.id })
-            .patch({ name: `value ${randomLowerString(8)}` }),
+            .patch({ name: { [LOCALE]: `value ${randomLowerString(8)}` } }),
       ],
       [
         "value delete",
@@ -464,13 +520,15 @@ describe.concurrent("CDN cache", () => {
   test("every collection write refreshes the product listings", async () => {
     const handle = `collection-${randomLowerString(8)}`;
     const created = await recordPurges(() =>
-      collections.post({ handle, name: "collection" }),
+      collections.post({
+        translations: { [LOCALE]: { handle, name: "collection" } },
+      }),
     );
     expectDefined(created.result.data);
     const { id, version } = created.result.data;
     const patched = await recordPurges(() =>
       collections({ id }).patch(
-        { name: "renamed" },
+        { translations: { [LOCALE]: { handle, name: "renamed" } } },
         { headers: { ...admin.headers, "x-version": version } },
       ),
     );
@@ -486,6 +544,7 @@ describe.concurrent("CDN cache", () => {
       shopper.orders.checkout.post({
         items: [{ variantId, quantity: 1 }],
         shippingAddress,
+        locale: LOCALE,
       });
 
     test("a checkout that leaves every public state as it was purges nothing", async () => {

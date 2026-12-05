@@ -118,7 +118,11 @@ export function SelectField({
   items,
   label,
   labelEnd,
-}: Labels & { items: { label: string; value: string }[] }) {
+  placeholder,
+}: Labels & {
+  items: { label: string; value: string }[];
+  placeholder?: string;
+}) {
   const field = useFieldContext<string>();
   return (
     <LabeledField description={description} label={label} labelEnd={labelEnd}>
@@ -134,7 +138,9 @@ export function SelectField({
             />
           }
         >
-          {items.find(({ value }) => value === field.state.value)?.label}
+          {items.find(({ value }) => value === field.state.value)?.label ?? (
+            <span className="text-muted-foreground">{placeholder}</span>
+          )}
           <ChevronDownIcon className="text-muted-foreground" />
         </DropdownMenuTrigger>
         <DropdownMenuContent className="max-h-80">

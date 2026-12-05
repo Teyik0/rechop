@@ -10,6 +10,7 @@ import {
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { discountRouter } from "@spice-world/server/modules/discounts";
+import { localeRouter } from "@spice-world/server/modules/locales";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { mcpPlugin, routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
@@ -33,6 +34,7 @@ import {
   createTestUser,
   createTestVariant,
   expectDefined,
+  LOCALE,
 } from "../utils/helper";
 
 const echoRouter = new Elysia().use(mcpPlugin).post(
@@ -49,6 +51,7 @@ const echoRouter = new Elysia().use(mcpPlugin).post(
 );
 
 const api = new Elysia()
+  .use(localeRouter)
   .use(categoryRouter)
   .use(productsRouter)
   .use(ordersRouter)
@@ -207,6 +210,7 @@ describe.concurrent("MCP", () => {
       "list_categories",
       "list_discount_codes",
       "list_discounts",
+      "list_languages",
       "list_orders",
       "list_product_comments",
       "list_products",
@@ -295,6 +299,7 @@ describe.concurrent("MCP", () => {
     expect(
       Object.fromEntries(shop.map(({ name, scope }) => [name, scope])),
     ).toEqual({
+      list_languages: "shop:read",
       list_products: "shop:read",
       get_product_by_slug: "shop:read",
       get_product: "shop:read",
@@ -344,7 +349,7 @@ describe.concurrent("MCP", () => {
     const { token } = await connect();
 
     const [byStock, byStatus, oneStatus] = await Promise.all([
-      callTool(token, "list_products", { sortBy: "stock" }),
+      callTool(token, "list_products", { locale: LOCALE, sortBy: "stock" }),
       callTool(token, "list_orders", { status: ["PAID", "PENDING"] }),
       callTool(token, "list_orders", { status: ["PAID"] }),
     ]);
@@ -364,9 +369,11 @@ describe.concurrent("MCP", () => {
     const order = await createTestOrder(testDb, userId, "FULFILLED");
     const { body: product } = await callTool(token, "get_product", {
       id: variant.productId,
+      locale: LOCALE,
     });
     const bySlug = await callTool(token, "get_product_by_slug", {
-      slug: product.slug,
+      slug: product.translations[LOCALE].slug,
+      locale: LOCALE,
     });
 
     const [renamed, missingTracking, shipped, recategorized] =
@@ -374,7 +381,7 @@ describe.concurrent("MCP", () => {
         callTool(token, "update_product", {
           id: variant.productId,
           x_version: product.version,
-          name: "renamed spice",
+          translations: { [LOCALE]: { name: "renamed spice" } },
         }),
         callTool(token, "update_order_shipping", {
           id: order.id,
@@ -387,19 +394,22 @@ describe.concurrent("MCP", () => {
         }),
         callTool(token, "update_category", {
           id: category.id,
-          name: "renamed category",
+          name: { [LOCALE]: "renamed category" },
         }),
       ]);
 
     const stale = await callTool(token, "update_product", {
       id: variant.productId,
       x_version: product.version,
-      name: "stale spice",
+      translations: { [LOCALE]: { name: "stale spice" } },
     });
 
     expect(renamed).toMatchObject({
       isError: false,
-      body: { name: "renamed spice", version: product.version + 1 },
+      body: {
+        translations: { [LOCALE]: { name: "renamed spice" } },
+        version: product.version + 1,
+      },
     });
     expect(stale).toMatchObject({ isError: true, body: { status: 409 } });
     expect(bySlug).toMatchObject({ isError: false, body: { id: product.id } });
@@ -413,7 +423,7 @@ describe.concurrent("MCP", () => {
     });
     expect(recategorized).toMatchObject({
       isError: false,
-      body: { name: "renamed category" },
+      body: { name: { [LOCALE]: "renamed category" } },
     });
   });
 
@@ -422,8 +432,11 @@ describe.concurrent("MCP", () => {
 
     const [invalid, missing, tooMany] = await Promise.all([
       callTool(token, "get_order", { id: "not-a-uuid" }),
-      callTool(token, "get_product", { id: crypto.randomUUID() }),
-      callTool(token, "list_products", { take: 1000 }),
+      callTool(token, "get_product", {
+        id: crypto.randomUUID(),
+        locale: LOCALE,
+      }),
+      callTool(token, "list_products", { locale: LOCALE, take: 1000 }),
     ]);
 
     expect(invalid).toMatchObject({ isError: true, body: { status: 422 } });

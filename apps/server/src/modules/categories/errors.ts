@@ -25,7 +25,7 @@ export class CategoryNameTaken extends HTTPError.id(
   "CATEGORY_NAME_ALREADY_EXISTS",
   "Conflict",
 ) {
-  static readonly constraints = ["23505:Category_name_key"];
+  static readonly constraints = ["23505:CategoryTranslation_locale_name_key"];
   override readonly detail = "A category with this name already exists";
 }
 

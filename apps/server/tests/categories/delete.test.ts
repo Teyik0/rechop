@@ -3,13 +3,14 @@ import { describe, expect, test } from "bun:test";
 import { db } from "@spice-world/server/lib/db";
 import { refreshListing } from "@spice-world/server/modules/products/helpers/listing";
 
-import { productTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createProductUsingValues,
   createTestCategory,
   expectDefined,
   file,
+  insertProducts,
+  LOCALE,
 } from "../utils/helper";
 import { api, expectDeleted, expectPreserved, filePath1 } from "./setup";
 
@@ -31,14 +32,15 @@ describe.concurrent("category DELETE", () => {
 
     const id = Bun.randomUUIDv7();
     await db.transaction(async (tx) => {
-      await tx.insert(productTable).values({
-        id,
-        name: id,
-        slug: id,
-        description: "test",
-        categoryId: category.id,
-        updatedAt: new Date(),
-      });
+      await insertProducts(tx, [
+        {
+          id,
+          name: id,
+          description: "test",
+          categoryId: category.id,
+          updatedAt: new Date(),
+        },
+      ]);
       await refreshListing(tx, [id]);
     });
     const result = await api.categories({ id: category.id }).delete();
@@ -89,14 +91,14 @@ describe.concurrent("category DELETE", () => {
 
   test("should post and delete category", async () => {
     const { data: oldCategory, status: oldStatus } = await api.categories.post({
-      name: "hello category",
+      name: { [LOCALE]: "hello category" },
       file: file(filePath1),
     });
 
     expect(oldStatus).toBe(201);
     expectDefined(oldCategory);
     expect(oldCategory).toHaveProperty("id");
-    expect(oldCategory).toHaveProperty("name", "hello category");
+    expect(oldCategory).toHaveProperty("name", { [LOCALE]: "hello category" });
     expect(oldCategory).toHaveProperty("image");
 
     const { data, status } = await api
@@ -112,7 +114,6 @@ describe.concurrent("category DELETE", () => {
       oldCategory.image.keyLarge,
     ]);
 
-    // Check image is well deleted
     const image = await db.query.image.findFirst({
       where: { id: oldCategory.image?.id },
     });

@@ -10,7 +10,8 @@ import { inArray, sql } from "drizzle-orm";
 import {
   collectionProductTable,
   collectionTable,
-  productTable,
+  collectionTranslationTable,
+  productTranslationTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { createDummyProducts } from "../utils/dummy-products";
@@ -22,6 +23,7 @@ import {
   expectDefined,
   expectNoDrift,
   insertVariant,
+  LOCALE,
   mockUtapi,
 } from "../utils/helper";
 
@@ -48,11 +50,11 @@ describe.concurrent("GET /products - Integration Tests", () => {
     it("refuses a fractional or too deep page, and a stock sort to non-admins", async () => {
       const user = treaty(productsRouter, { headers: { cookie: userCookie } });
       const [fractional, deepest, deep, admin, visitor] = await Promise.all([
-        api.products.get({ query: { skip: 1.5 } }),
-        api.products.get({ query: { skip: SKIP_MAX } }),
-        api.products.get({ query: { skip: SKIP_MAX + 1 } }),
-        api.products.get({ query: { sortBy: "stock" } }),
-        user.products.get({ query: { sortBy: "stock" } }),
+        api.products.get({ query: { locale: LOCALE, skip: 1.5 } }),
+        api.products.get({ query: { locale: LOCALE, skip: SKIP_MAX } }),
+        api.products.get({ query: { locale: LOCALE, skip: SKIP_MAX + 1 } }),
+        api.products.get({ query: { locale: LOCALE, sortBy: "stock" } }),
+        user.products.get({ query: { locale: LOCALE, sortBy: "stock" } }),
       ]);
       expect([
         fractional.status,
@@ -68,7 +70,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
 
     it("should return a list of products sorted by name", async () => {
       const { data, status } = await api.products.get({
-        query: { sortBy: "name", sortDir: "asc", take: 100 },
+        query: { locale: LOCALE, sortBy: "name", sortDir: "asc", take: 100 },
       });
 
       expect(status).toBe(200);
@@ -94,7 +96,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
 
     it("should return the thumb and medium urls of the first image", async () => {
       const { data, status } = await api.products.get({
-        query: { take: 100 },
+        query: { locale: LOCALE, take: 100 },
       });
 
       expect(status).toBe(200);
@@ -109,7 +111,12 @@ describe.concurrent("GET /products - Integration Tests", () => {
 
     it("should return a list of products sorted by price", async () => {
       const { data, status } = await api.products.get({
-        query: { sortBy: "priceMin", sortDir: "asc", take: 100 },
+        query: {
+          locale: LOCALE,
+          sortBy: "priceMin",
+          sortDir: "asc",
+          take: 100,
+        },
       });
 
       expect(status).toBe(200);
@@ -135,7 +142,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
       const [category] = testCategories;
       expectDefined(category);
       const { data, status } = await api.products.get({
-        query: { categories: [category.name] },
+        query: { locale: LOCALE, categories: [category.id] },
       });
 
       expect(status).toBe(200);
@@ -154,7 +161,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expect(category1.id).not.toBe(category2.id);
 
       const { data, status } = await api.products.get({
-        query: { categories: [category1.name, category2.name] },
+        query: { locale: LOCALE, categories: [category1.id, category2.id] },
       });
 
       expect(status).toBe(200);
@@ -178,7 +185,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
 
     it("should return a list of products filtered by status", async () => {
       const { data, status } = await api.products.get({
-        query: { status: "PUBLISHED" },
+        query: { locale: LOCALE, status: "PUBLISHED" },
       });
 
       expect(status).toBe(200);
@@ -208,13 +215,18 @@ describe.concurrent("GET /products - Integration Tests", () => {
       const [product] = testProducts;
       expectDefined(product);
 
-      const { data, status } = await api.products({ id: product.id }).get();
+      const { data, status } = await api
+        .products({ id: product.id })
+        .get({ query: { locale: LOCALE } });
 
       expect(status).toBe(200);
       expectDefined(data);
       expect(data.id).toBe(product.id);
-      expect(data.name).toBe(product.name);
-      expect(data.description).toBe(product.description);
+      expect(data).toMatchObject({
+        translations: {
+          [LOCALE]: { name: product.name, description: product.description },
+        },
+      });
     });
   });
 
@@ -239,14 +251,18 @@ describe.concurrent("GET /products - Integration Tests", () => {
             products: { id: { in: [published.id, draft.id, archived.id] } },
           },
         });
-        const names = categories.map(({ name }) => name);
+        const names = categories.map(({ id }) => id);
 
         const [all, drafts, adminDrafts] = await Promise.all([
-          visitor.products.get({ query: { categories: names } }),
           visitor.products.get({
-            query: { categories: names, status: "DRAFT" },
+            query: { locale: LOCALE, categories: names },
           }),
-          api.products.get({ query: { categories: names, status: "DRAFT" } }),
+          visitor.products.get({
+            query: { locale: LOCALE, categories: names, status: "DRAFT" },
+          }),
+          api.products.get({
+            query: { locale: LOCALE, categories: names, status: "DRAFT" },
+          }),
         ]);
         expect(all.data?.map(({ id }) => id)).toEqual([published.id]);
         expect(drafts.data?.map(({ id }) => id)).toEqual([published.id]);
@@ -254,8 +270,8 @@ describe.concurrent("GET /products - Integration Tests", () => {
 
         const hidden = await Promise.all(
           [draft, archived].flatMap(({ id, slug }) => [
-            visitor.products({ id }).get(),
-            visitor.products.slug({ slug }).get(),
+            visitor.products({ id }).get({ query: { locale: LOCALE } }),
+            visitor.products.slug({ slug }).get({ query: { locale: LOCALE } }),
             visitor.products({ id }).comments.get({ query: {} }),
           ]),
         );
@@ -264,10 +280,16 @@ describe.concurrent("GET /products - Integration Tests", () => {
         ]);
 
         const visible = await Promise.all([
-          visitor.products({ id: published.id }).get(),
-          visitor.products.slug({ slug: published.slug }).get(),
-          api.products({ id: draft.id }).get(),
-          api.products.slug({ slug: draft.slug }).get(),
+          visitor
+            .products({ id: published.id })
+            .get({ query: { locale: LOCALE } }),
+          visitor.products
+            .slug({ slug: published.slug })
+            .get({ query: { locale: LOCALE } }),
+          api.products({ id: draft.id }).get({ query: { locale: LOCALE } }),
+          api.products
+            .slug({ slug: draft.slug })
+            .get({ query: { locale: LOCALE } }),
           visitor.products({ id: published.id }).comments.get({ query: {} }),
           api.products({ id: draft.id }).comments.get({ query: {} }),
         ]);
@@ -295,7 +317,11 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expectDefined(category);
       return async () => {
         const { data } = await api.products.get({
-          query: { status: "PUBLISHED", categories: [category.name] },
+          query: {
+            locale: LOCALE,
+            status: "PUBLISHED",
+            categories: [category.id],
+          },
         });
         return data?.map((product) => product.id);
       };
@@ -346,7 +372,8 @@ describe.concurrent("GET /products - Integration Tests", () => {
       [0, 2, 4].map((skip) =>
         api.products.get({
           query: {
-            categories: [category.name],
+            locale: LOCALE,
+            categories: [category.id],
             sortBy: "priceMin",
             skip,
             take: 2,
@@ -361,8 +388,10 @@ describe.concurrent("GET /products - Integration Tests", () => {
 
   it("returns the typed not found problem", async () => {
     const results = await Promise.all([
-      api.products({ id: Bun.randomUUIDv7() }).get(),
-      api.products.slug({ slug: "missing" }).get(),
+      api
+        .products({ id: Bun.randomUUIDv7() })
+        .get({ query: { locale: LOCALE } }),
+      api.products.slug({ slug: "missing" }).get({ query: { locale: LOCALE } }),
       api.products({ id: Bun.randomUUIDv7() }).comments.get({ query: {} }),
     ]);
     for (const { error } of results) {
@@ -376,7 +405,9 @@ describe.concurrent("GET /products - Integration Tests", () => {
   it("finds products by full-text name", async () => {
     const [product] = await createTestProducts(testDb, 1);
     expectDefined(product);
-    const { data } = await api.products.get({ query: { name: product.name } });
+    const { data } = await api.products.get({
+      query: { locale: LOCALE, name: product.name },
+    });
     expect(data?.map(({ id }) => id)).toEqual([product.id]);
   });
 
@@ -385,9 +416,12 @@ describe.concurrent("GET /products - Integration Tests", () => {
     const curated = products.map(({ id }) => id).reverse();
     const collectionId = Bun.randomUUIDv7();
     const handle = collectionId;
-    await testDb.db
-      .insert(collectionTable)
-      .values({ id: collectionId, handle, name: handle });
+    await testDb.db.transaction(async (tx) => {
+      await tx.insert(collectionTable).values({ id: collectionId });
+      await tx
+        .insert(collectionTranslationTable)
+        .values({ collectionId, locale: LOCALE, handle, name: handle });
+    });
     await testDb.db.insert(collectionProductTable).values(
       curated.map((productId, position) => ({
         collectionId,
@@ -397,8 +431,10 @@ describe.concurrent("GET /products - Integration Tests", () => {
     );
 
     const [byPosition, byName] = await Promise.all([
-      api.products.get({ query: { collection: handle } }),
-      api.products.get({ query: { collection: handle, sortBy: "name" } }),
+      api.products.get({ query: { locale: LOCALE, collection: handle } }),
+      api.products.get({
+        query: { locale: LOCALE, collection: handle, sortBy: "name" },
+      }),
     ]);
     expect(byPosition.data?.map(({ id }) => id)).toEqual(curated);
     expect(byName.data?.map(({ name }) => name)).toEqual(
@@ -421,7 +457,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
       });
       // Same order as ids, so tests can tell which category holds which product.
       const categories = ids.map(
-        (id) => products.find((p) => p.id === id)?.category?.name ?? "",
+        (id) => products.find((p) => p.id === id)?.categoryId ?? "",
       );
       return { ids, categories };
     };
@@ -435,8 +471,12 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expectDefined(low);
       expectDefined(draftOut);
       const [outs, lows] = await Promise.all([
-        api.products.get({ query: { categories, stock: "out" } }),
-        api.products.get({ query: { categories, stock: "low" } }),
+        api.products.get({
+          query: { locale: LOCALE, categories, stock: "out" },
+        }),
+        api.products.get({
+          query: { locale: LOCALE, categories, stock: "low" },
+        }),
       ]);
       expect(outs.data?.map(({ id }) => id).toSorted()).toEqual(
         [out, draftOut].toSorted(),
@@ -476,14 +516,18 @@ describe.concurrent("GET /products - Integration Tests", () => {
         where: { id: { in: [own.productId, shared.productId] } },
         with: { category: true },
       });
-      const categories = products.map(({ category }) => category?.name ?? "");
+      const categories = products.map(({ categoryId }) => categoryId);
 
       const [admin, visitor, byLevel, visitorByLevel] = await Promise.all([
-        api.products.get({ query: { categories } }),
-        treaty(productsRouter).products.get({ query: { categories } }),
-        api.products.get({ query: { categories, sortBy: "level" } }),
+        api.products.get({ query: { locale: LOCALE, categories } }),
         treaty(productsRouter).products.get({
-          query: { categories, sortBy: "level" },
+          query: { locale: LOCALE, categories },
+        }),
+        api.products.get({
+          query: { locale: LOCALE, categories, sortBy: "level" },
+        }),
+        treaty(productsRouter).products.get({
+          query: { locale: LOCALE, categories, sortBy: "level" },
         }),
       ]);
       expect(visitorByLevel.error).toMatchObject({ status: 403 });
@@ -521,7 +565,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
       const [ascending, descending] = await Promise.all(
         (["asc", "desc"] as const).map((sortDir) =>
           api.products.get({
-            query: { categories, sortBy: "stock", sortDir },
+            query: { locale: LOCALE, categories, sortBy: "stock", sortDir },
           }),
         ),
       );
@@ -557,9 +601,13 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expectDefined(enough);
       expectDefined(draftOut);
       const [all, outOfStock, drafts] = await Promise.all([
-        api.products.facets.get({ query: { categories } }),
-        api.products.facets.get({ query: { categories, stock: "out" } }),
-        api.products.facets.get({ query: { categories, status: "DRAFT" } }),
+        api.products.facets.get({ query: { locale: LOCALE, categories } }),
+        api.products.facets.get({
+          query: { locale: LOCALE, categories, stock: "out" },
+        }),
+        api.products.facets.get({
+          query: { locale: LOCALE, categories, status: "DRAFT" },
+        }),
       ]);
       // The category facet ignores the category filter, so other tests' categories show up too.
       const ours = (category: Record<string, number> = {}) =>
@@ -599,11 +647,17 @@ describe.concurrent("GET /products - Integration Tests", () => {
       const { ids, categories } = await stocked();
       const word = crypto.randomUUID().replaceAll(/[^a-f]/gu, "");
       await testDb.db
-        .update(productTable)
-        .set({ name: sql`${word} || ' ' || ${productTable.name}` })
-        .where(inArray(productTable.id, ids));
+        .update(productTranslationTable)
+        .set({ name: sql`${word} || ' ' || ${productTranslationTable.name}` })
+        .where(inArray(productTranslationTable.productId, ids));
       const { data } = await api.products.facets.get({
-        query: { name: word, categories, status: "DRAFT", stock: "low" },
+        query: {
+          locale: LOCALE,
+          name: word,
+          categories,
+          status: "DRAFT",
+          stock: "low",
+        },
       });
       expect(data?.stats).toEqual({
         all: 4,
@@ -617,9 +671,9 @@ describe.concurrent("GET /products - Integration Tests", () => {
     it("rejects an unknown stock level", async () => {
       const [listing, facets] = await Promise.all([
         // @ts-expect-error an unknown stock level is rejected
-        api.products.get({ query: { stock: "none" } }),
+        api.products.get({ query: { locale: LOCALE, stock: "none" } }),
         // @ts-expect-error an unknown stock level is rejected
-        api.products.facets.get({ query: { stock: "none" } }),
+        api.products.facets.get({ query: { locale: LOCALE, stock: "none" } }),
       ]);
       expect(listing.error).toMatchObject({ status: 422 });
       expect(facets.error).toMatchObject({ status: 422 });
@@ -635,10 +689,12 @@ describe.concurrent("GET /products - Integration Tests", () => {
 
     it("keeps facets for admins", async () => {
       const [anonymous, user] = await Promise.all([
-        treaty(productsRouter).products.facets.get({ query: {} }),
+        treaty(productsRouter).products.facets.get({
+          query: { locale: LOCALE },
+        }),
         treaty(productsRouter, {
           headers: { cookie: userCookie },
-        }).products.facets.get({ query: {} }),
+        }).products.facets.get({ query: { locale: LOCALE } }),
       ]);
       expect(anonymous.error).toMatchObject({ status: 401 });
       expect(user.error).toMatchObject({ status: 403 });

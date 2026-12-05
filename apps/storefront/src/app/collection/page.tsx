@@ -23,9 +23,14 @@ export const route = defineRoute("/collection/")
     ),
   })
   .loader(async ({ query }) => {
+    const locales = await api.locales.get();
+    if (locales.error) {
+      throw locales.error;
+    }
+    const locale = locales.data.find(({ isDefault }) => isDefault)?.code ?? "";
     const [categories, first] = await Promise.all([
-      api.categories.get({ query: { take: 100 } }),
-      api.products.get({ query: listQuery(query, 0) }),
+      api.categories.get({ query: { locale, take: 100 } }),
+      api.products.get({ query: listQuery(query, locale, 0) }),
     ]);
     if (categories.error) {
       throw categories.error;
@@ -37,19 +42,26 @@ export const route = defineRoute("/collection/")
     if (first.data.length) {
       return {
         categories: categories.data,
+        locale,
         products: first.data,
         since,
         suggestions: [],
       };
     }
     const { data: suggestions, error } = await api.products.get({
-      query: { collection: "featured", status: "PUBLISHED", take: 3 },
+      query: {
+        locale,
+        collection: "featured",
+        status: "PUBLISHED",
+        take: 3,
+      },
     });
     if (error) {
       throw error;
     }
     return {
       categories: categories.data,
+      locale,
       products: first.data,
       since,
       suggestions,
@@ -65,7 +77,7 @@ export const route = defineRoute("/collection/")
       },
     ],
   }))
-  .page(({ categories, products, query, since, suggestions }) => {
+  .page(({ categories, locale, products, query, since, suggestions }) => {
     const family = query.categories?.[0];
     const sort = sortOf(query);
     const families = new Map(
@@ -99,11 +111,11 @@ export const route = defineRoute("/collection/")
             </Link>
             {categories.map((category) => (
               <Link
-                aria-current={family === category.name ? "page" : undefined}
+                aria-current={family === category.id ? "page" : undefined}
                 className={`${chip} shrink-0`}
                 key={category.id}
                 resetScroll={false}
-                search={{ ...query, categories: [category.name] }}
+                search={{ ...query, categories: [category.id] }}
                 to="/collection"
               >
                 {category.name}
@@ -140,7 +152,7 @@ export const route = defineRoute("/collection/")
           <p className="text-label mb-4 uppercase opacity-80">
             {query.name
               ? `Résultats pour « ${query.name} »`
-              : (family ?? "Toutes les épices")}
+              : ((family && families.get(family)) ?? "Toutes les épices")}
           </p>
           {products.length === 0 ? (
             <div className="grid justify-items-center gap-4 pt-[72px] pb-6 text-center">
@@ -174,7 +186,8 @@ export const route = defineRoute("/collection/")
             <Results
               families={families}
               first={products}
-              key={JSON.stringify(query)}
+              key={JSON.stringify([locale, query])}
+              locale={locale}
               query={query}
               since={since}
             />
@@ -204,8 +217,9 @@ const sortOf = ({ sortBy, sortDir }: CatalogQuery) =>
     ([, value]) => value.sortBy === sortBy && value.sortDir === sortDir,
   ) ?? SORTS[0];
 
-const listQuery = (query: CatalogQuery, index: number) => ({
+const listQuery = (query: CatalogQuery, locale: string, index: number) => ({
   ...sortOf(query)[1],
+  locale,
   categories: query.categories,
   name: query.name,
   status: "PUBLISHED" as const,
@@ -216,11 +230,13 @@ const listQuery = (query: CatalogQuery, index: number) => ({
 function Results({
   families,
   first,
+  locale,
   query,
   since,
 }: {
   families: Map<string, string>;
   first: publicListItem[];
+  locale: string;
   query: CatalogQuery;
   since: number;
 }) {
@@ -234,7 +250,7 @@ function Results({
     setLoading(true);
     try {
       const { data, error } = await api.products.get({
-        query: listQuery(query, pages.length),
+        query: listQuery(query, locale, pages.length),
       });
       setFailed(error !== null);
       if (data) {

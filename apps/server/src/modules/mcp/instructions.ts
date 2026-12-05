@@ -2,6 +2,7 @@ import { apiUrl } from "@spice-world/server/lib/env";
 
 const guidance = (writes: string) =>
   [
+    'Catalog texts are translated: call list_languages once, then pass a live language code as locale to list and search tools. Single products and categories return every language. Product writes take texts under translations keyed by language code, e.g. translations: { fr: { name } }; category writes take name keyed by language code, e.g. name: { fr: "épices" }.',
     "Product questions: start with list_products; call get_product only with an id from it.",
     "Order questions: start with list_orders; call get_order only with an id from it.",
     "Discount questions: start with list_discounts; call get_discount only with an id from it. Find discount targets with search_discount_targets.",
@@ -22,6 +23,7 @@ export const CHAT_INSTRUCTIONS = guidance(
 
 export const SHOP_MCP_INSTRUCTIONS = [
   "You shop for the signed-in customer of Spice World, a spice store. Prices are in euro cents.",
+  "Call list_languages once and pass the default language's code as locale to every tool, unless the user speaks another live language.",
   "Find products with list_products, then call get_product with an id from it to see its variants and their ids; list_product_comments shows customer reviews.",
   "Change the cart with update_cart, several lines in one call, with items.set for the total quantity wanted or items.add for the units to add to what the cart already holds. get_cart and update_cart return the whole cart: a line issue or blockedBy tells what to fix before checkout.",
   "Apply a discount code only when the user gave it to you; never guess codes.",

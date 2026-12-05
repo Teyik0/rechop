@@ -4,21 +4,19 @@ import { t } from "elysia";
 import type { UploadError } from "../lib/images";
 import { InvalidImage, UploadFailed } from "./errors";
 
-/*
-[a-zà-öø-ÿœ]+        : lowercase latin letters with accents (÷ is excluded)
-(?: [a-zà-öø-ÿœ]+)*  : words separated by single spaces, without trailing space
-maxLength            : keeps values under the Postgres btree index row limit
-*/
+export const WORD = "[\\p{Ll}\\p{Lo}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}]*";
+const WORD_OR_NUMBER =
+  "[\\p{Ll}\\p{Lo}\\p{Nd}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}\\p{Nd}]*";
+
 export const nameLowerPattern = t.String({
-  pattern: "^[a-zà-öø-ÿœ]+(?: [a-zà-öø-ÿœ]+)*$",
+  pattern: `^${WORD}(?: ${WORD})*$`,
   minLength: 3,
   maxLength: 100,
   error: "Use 3 to 100 lowercase letters, with single spaces between words.",
 });
 
-/** Same as nameLowerPattern, digits allowed. */
 export const nameLowerPatternWithNumber = t.String({
-  pattern: "^[a-zà-öø-ÿœ0-9]+(?: [a-zà-öø-ÿœ0-9]+)*$",
+  pattern: `^${WORD_OR_NUMBER}(?: ${WORD_OR_NUMBER})*$`,
   minLength: 3,
   maxLength: 100,
   error:

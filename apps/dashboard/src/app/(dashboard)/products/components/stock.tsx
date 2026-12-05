@@ -19,8 +19,8 @@ import { Value } from "typebox/value";
 
 import { unitsOf } from "../../../../lib/format";
 import { compact } from "./operations";
+import type { Product } from "./product-view";
 
-type Product = ProductModel.productResult;
 type Attribute = Product["category"]["attributes"][number];
 type Update = NonNullable<ProductModel.variantOperations["update"]>[number];
 

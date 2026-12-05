@@ -4,8 +4,8 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import {
-  attributeValueTable,
   attributeValueToProductVariantTable,
+  attributeValueTranslationTable,
   orderItemTable,
   orderTable,
   productVariantTable,
@@ -16,16 +16,23 @@ import type * as ProductModel from "../model";
 
 export type StockRefs = Map<string, string>;
 
-export const variantLabel = sql<string | null>`${db
-  .select({
-    label: sql`string_agg(${attributeValueTable.value}, ' · ' order by ${attributeValueTable.id})`,
-  })
-  .from(attributeValueToProductVariantTable)
-  .innerJoin(
-    attributeValueTable,
-    eq(attributeValueTable.id, attributeValueToProductVariantTable.a),
-  )
-  .where(eq(attributeValueToProductVariantTable.b, productVariantTable.id))}`;
+export const variantLabel = (locale: string | SQL) =>
+  sql<string | null>`${db
+    .select({
+      label: sql`string_agg(${attributeValueTranslationTable.value}, ' · ' order by ${attributeValueTranslationTable.attributeValueId})`,
+    })
+    .from(attributeValueToProductVariantTable)
+    .innerJoin(
+      attributeValueTranslationTable,
+      and(
+        eq(
+          attributeValueTranslationTable.attributeValueId,
+          attributeValueToProductVariantTable.a,
+        ),
+        eq(attributeValueTranslationTable.locale, locale),
+      ),
+    )
+    .where(eq(attributeValueToProductVariantTable.b, productVariantTable.id))}`;
 
 export async function linkAttributeValues(
   tx: Tx,

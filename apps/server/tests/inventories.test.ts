@@ -29,10 +29,12 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  LOCALE,
   mockStripe,
   mockUtapi,
   randomLowerString,
   shippingAddress,
+  translated,
 } from "./utils/helper";
 import { recordPurges } from "./utils/vercel";
 
@@ -67,8 +69,10 @@ describe.concurrent("Inventory routes", () => {
     });
     const values = category.attributes[0]?.values ?? [];
     const { data } = await productsApi.products.post({
-      name: `kit ${randomLowerString()}`,
-      description: "draws from a stock no product owns",
+      translations: translated(
+        `kit ${randomLowerString()}`,
+        "draws from a stock no product owns",
+      ),
       status: "PUBLISHED",
       categoryId: category.id,
       variants: perUnit.map((quantityPerUnit, i) => ({
@@ -83,9 +87,23 @@ describe.concurrent("Inventory routes", () => {
   };
 
   const read = async (productId: string) => {
-    const { data } = await productsApi.products({ id: productId }).get();
+    const { data } = await productsApi
+      .products({ id: productId })
+      .get({ query: { locale: LOCALE } });
     expectDefined(data);
-    return adminView(data);
+    const product = adminView(data);
+    const text = product.translations[LOCALE];
+    expectDefined(text);
+    return { ...product, ...text };
+  };
+  const textOf = ({
+    translations,
+  }: {
+    translations: Record<string, { name: string; slug: string }>;
+  }) => {
+    const text = translations[LOCALE];
+    expectDefined(text);
+    return text;
   };
 
   test.each([
@@ -333,8 +351,8 @@ describe.concurrent("Inventory routes", () => {
     const expected = [
       {
         productId: pair.id,
-        productName: pair.name,
-        productSlug: pair.slug,
+        productName: textOf(pair).name,
+        productSlug: textOf(pair).slug,
         productImg: coverOf(pairCover),
         variants: 2,
         minPerUnit: 1,
@@ -342,8 +360,8 @@ describe.concurrent("Inventory routes", () => {
       },
       {
         productId: single.id,
-        productName: single.name,
-        productSlug: single.slug,
+        productName: textOf(single).name,
+        productSlug: textOf(single).slug,
         productImg: coverOf(singleCover),
         variants: 1,
         minPerUnit: 2,
@@ -585,6 +603,7 @@ describe.concurrent("Inventory routes", () => {
     const checkout = await orders.checkout.post({
       items: [{ variantId: product.variants[0]?.id ?? "", quantity: 2 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expect(checkout.status).toBe(201);
     const [shared, owned] = await Promise.all([
@@ -734,6 +753,7 @@ describe.concurrent("Inventory routes", () => {
     const { data: checkout } = await orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expectDefined(checkout);
     const one = api.inventories({ id: stock.id });
@@ -758,6 +778,7 @@ describe.concurrent("Inventory routes", () => {
     const { data: checkout } = await orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expectDefined(checkout);
     const { order } = checkout;

@@ -11,8 +11,10 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  LOCALE,
   mockUtapi,
   ownStock,
+  translated,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -61,8 +63,10 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
       .slice(2, 8)
       .replace(/[0-9]/gu, "x");
     const { data: product1, status: s1 } = await api.products.post({
-      name: `bulk status test ${randomSuffix}`,
-      description: "Test product 1",
+      translations: translated(
+        `bulk status test ${randomSuffix}`,
+        "Test product 1",
+      ),
       categoryId: category.id,
       status: "DRAFT",
       ...ownStock([
@@ -87,7 +91,9 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
     expect(status).toBe(200);
     expectDefined(data);
 
-    const { data: updated } = await api.products({ id: product1.id }).get();
+    const { data: updated } = await api
+      .products({ id: product1.id })
+      .get({ query: { locale: LOCALE } });
     expectDefined(updated);
     expect(updated.status).toBe("PUBLISHED");
     expect(updated.variants[0]?.attributeValues.length).toBeGreaterThan(0);

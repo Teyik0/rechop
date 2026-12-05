@@ -21,8 +21,8 @@ export class ProductNameTaken extends HTTPError.id(
   "Conflict",
 ) {
   static readonly constraints = [
-    "23505:Product_name_key",
-    "23505:Product_slug_key",
+    "23505:ProductTranslation_locale_name_key",
+    "23505:ProductTranslation_locale_slug_key",
   ];
   override readonly detail = "A product with this name already exists";
 }

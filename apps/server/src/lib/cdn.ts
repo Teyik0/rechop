@@ -13,9 +13,11 @@ export const tag = {
   products: "products",
   categories: "categories",
   attributes: "attributes",
+  locales: "locales",
   product: (id: string) => `product:${id}`,
   category: (id: string) => `category:${id}`,
   attribute: (id: string) => `attribute:${id}`,
+  locale: (code: string) => `locale:${code}`,
 };
 
 /** A request with this header always reaches the server, for read-your-writes (admin). */

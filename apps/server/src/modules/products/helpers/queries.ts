@@ -3,36 +3,45 @@ import { db } from "@spice-world/server/lib/db";
 import { and, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
 
 import {
-  categoryTable,
+  localeTable,
   productListingTable,
   productTable,
+  productTranslationTable,
 } from "../../../../drizzle/schema";
 import type * as InventoryModel from "../../inventories/model";
+import { inDefaultLocale } from "../../locales/helpers/queries";
+import { textByLocale } from "../../locales/helpers/translations";
 import type * as ProductModel from "../model";
 
-type ProductKey = { id: string } | { slug: string };
+type ProductKey = { id: string } | { slug: string; locale: string };
 
 export const listedProduct = eq(productListingTable.productId, productTable.id);
+export const translatedIn = (locale: string) =>
+  and(
+    eq(productTranslationTable.productId, productTable.id),
+    eq(productTranslationTable.locale, locale),
+  );
 
 export const listingFilters = ({
+  locale,
   name,
   status: productStatus,
   categories,
   stock,
-}: Pick<ProductModel.getQuery, "name" | "status" | "categories" | "stock">) =>
+}: Pick<
+  ProductModel.getQuery,
+  "locale" | "name" | "status" | "categories" | "stock"
+>) =>
   and(
     productStatus && eq(productTable.status, productStatus),
     name
-      ? sql`${productTable.nameSearch} @@ plainto_tsquery('french', ${name})`
+      ? sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${db
+          .select({ searchConfig: localeTable.searchConfig })
+          .from(localeTable)
+          .where(eq(localeTable.code, locale))}, ${name})`
       : undefined,
     categories?.length
-      ? inArray(
-          productTable.categoryId,
-          db
-            .select({ id: categoryTable.id })
-            .from(categoryTable)
-            .where(inArray(categoryTable.name, categories)),
-        )
+      ? inArray(productTable.categoryId, categories)
       : undefined,
     stock && eq(productListingTable.stockState, stock),
   );
@@ -45,19 +54,41 @@ export async function find(
   tx: Tx | typeof db = db,
 ) {
   const product = await tx.query.product.findFirst({
-    where: { ...key, status: productStatus ?? EmptyFilter },
-    columns: { nameSearch: false },
+    where: {
+      ...("id" in key
+        ? { id: key.id }
+        : { translations: { slug: key.slug, locale: key.locale } }),
+      status: productStatus ?? EmptyFilter,
+    },
     with: {
+      translations: {
+        columns: { locale: true, name: true, slug: true, description: true },
+        orderBy: { locale: "asc" },
+      },
       category: {
-        columns: { id: true, name: true },
+        columns: { id: true },
         with: {
+          translations: {
+            columns: { locale: true, name: true },
+            orderBy: { locale: "asc" },
+          },
           attributes: {
-            columns: { id: true, name: true },
+            columns: { id: true },
             orderBy: { id: "asc" },
             with: {
+              translations: {
+                columns: { locale: true, name: true },
+                orderBy: { locale: "asc" },
+              },
               values: {
-                columns: { id: true, value: true },
+                columns: { id: true },
                 orderBy: { id: "asc" },
+                with: {
+                  translations: {
+                    columns: { locale: true, value: true },
+                    orderBy: { locale: "asc" },
+                  },
+                },
               },
             },
           },
@@ -87,13 +118,31 @@ export async function find(
                   reserved: true,
                   lowStockAt: true,
                 },
-                with: { product: { columns: { name: true } } },
+                with: {
+                  product: {
+                    columns: { id: true },
+                    with: {
+                      translations: {
+                        columns: { name: true },
+                        where: {
+                          RAW: inDefaultLocale,
+                        },
+                      },
+                    },
+                  },
+                },
               },
             },
           },
           attributeValues: {
-            columns: { id: true, value: true, attributeId: true },
+            columns: { id: true, attributeId: true },
             orderBy: { id: "asc" },
+            with: {
+              translations: {
+                columns: { locale: true, value: true },
+                orderBy: { locale: "asc" },
+              },
+            },
           },
         },
       },
@@ -107,7 +156,7 @@ export async function find(
   if (!product) {
     return;
   }
-  const { collections, listing, ...columns } = product;
+  const { collections, listing, translations, category, ...columns } = product;
   const inventories = new Map(
     product.variants.flatMap(({ stock }) =>
       stock.map(
@@ -118,7 +167,7 @@ export async function find(
               ...inventory,
               quantity: onHand - reserved,
               reserved,
-              productName: owner?.name ?? null,
+              productName: owner?.translations[0]?.name ?? null,
             },
           ] as const,
       ),
@@ -127,11 +176,26 @@ export async function find(
   return {
     ...columns,
     ...listing,
+    translations: Object.fromEntries(
+      translations.map(({ locale, ...text }) => [locale, text]),
+    ),
+    category: {
+      id: category.id,
+      name: textByLocale(category.translations, "name"),
+      attributes: category.attributes.map((attribute) => ({
+        id: attribute.id,
+        name: textByLocale(attribute.translations, "name"),
+        values: attribute.values.map((value) => ({
+          id: value.id,
+          value: textByLocale(value.translations, "value"),
+        })),
+      })),
+    },
     collectionIds: collections.map((c) => c.collectionId),
     inventories: [...inventories.values()].toSorted((a, b) =>
       a.id.localeCompare(b.id),
     ),
-    variants: product.variants.map(({ stock, ...variant }) => {
+    variants: product.variants.map(({ stock, attributeValues, ...variant }) => {
       const drawn = stock.map(({ quantityPerUnit, inventory }) => ({
         quantityPerUnit,
         productId: inventory.productId,
@@ -147,6 +211,12 @@ export async function find(
         : null;
       return {
         ...variant,
+        attributeValues: attributeValues.map(
+          ({ translations: values, ...value }) => ({
+            ...value,
+            value: textByLocale(values, "value"),
+          }),
+        ),
         stock: stock.length
           ? stock.map(({ inventoryId, quantityPerUnit }) => ({
               inventoryId,

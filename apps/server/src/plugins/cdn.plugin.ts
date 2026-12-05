@@ -32,6 +32,7 @@ const kinds = {
     typeof category.id === "string"
       ? [tag.attribute(id), tag.category(category.id)]
       : undefined,
+  locales: () => [tag.locales],
 } satisfies Record<string, Tags>;
 
 /** `cdn` lets the shared CDN keep a successful response, tagged for `purgeOnSuccess`. */
@@ -51,6 +52,9 @@ export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
       );
       if (!tags) {
         return;
+      }
+      if (typeof query.locale === "string") {
+        tags.push(tag.locale(query.locale));
       }
       set.headers["cache-control"] = CACHE_CONTROL;
       set.headers["vercel-cache-tag"] = tags.join(",");

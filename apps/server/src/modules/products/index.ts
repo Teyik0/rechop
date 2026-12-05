@@ -9,6 +9,7 @@ import { furinInvalidate } from "@teyik0/furin";
 import { Elysia, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { localeQuery } from "../locales/model";
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard, versionHeaders } from "../shared";
 import { StockSortForbidden } from "./errors";
@@ -27,18 +28,49 @@ const publicItem = ({
   ...item
 }: ProductModel.productListItem): ProductModel.publicListItem => item;
 
-const publicProduct = ({
-  totalStock: _,
-  stockCount: _count,
-  stockDimension: _dimension,
-  version: _version,
-  inventories: _inventories,
-  variants,
-  ...product
-}: ProductModel.productResult): ProductModel.publicProductResult => ({
+const publicProduct = (
+  {
+    totalStock: _,
+    stockCount: _count,
+    stockDimension: _dimension,
+    version: _version,
+    inventories: _inventories,
+    translations,
+    category,
+    variants,
+    ...product
+  }: ProductModel.productResult,
+  locale: string,
+): ProductModel.publicProductResult => ({
   ...product,
+  ...(translations[
+    locale
+  ] as ProductModel.productResult["translations"][string]),
+  category: {
+    id: category.id,
+    name: category.name[locale] as string,
+    attributes: category.attributes.map((attribute) => ({
+      id: attribute.id,
+      name: attribute.name[locale] as string,
+      values: attribute.values.map((value) => ({
+        id: value.id,
+        value: value.value[locale] as string,
+      })),
+    })),
+  },
   variants: variants.map(
-    ({ available: _available, stock: _stock, ...variant }) => variant,
+    ({
+      available: _available,
+      stock: _stock,
+      attributeValues,
+      ...variant
+    }) => ({
+      ...variant,
+      attributeValues: attributeValues.map((value) => ({
+        ...value,
+        value: value.value[locale] as string,
+      })),
+    }),
   ),
 });
 
@@ -69,7 +101,7 @@ export const productsRouter = new Elysia({
         name: "list_products",
         audience: ["admin", "shop"],
         description:
-          "List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. Example: { take: 5 }.",
+          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. Example: { locale: "fr", take: 5 }.',
       },
     },
     async ({ query, user }) => {
@@ -83,7 +115,9 @@ export const productsRouter = new Elysia({
         ...query,
         ...(isAdmin(user) ? {} : { status: "PUBLISHED" }),
       });
-      return isAdmin(user) ? products : products.map(publicItem);
+      return products instanceof Error || isAdmin(user)
+        ? products
+        : products.map(publicItem);
     },
   )
   .get(
@@ -162,6 +196,7 @@ export const productsRouter = new Elysia({
       access: "optional",
       params: t.Object({ slug: t.String({ minLength: 1 }) }),
       cdn: "product",
+      query: localeQuery,
       response: {
         200: t.Union([
           ProductModel.productResult,
@@ -174,14 +209,15 @@ export const productsRouter = new Elysia({
         description: "Return one product by its URL slug.",
       },
     },
-    async ({ params, user }) => {
+    async ({ params, query, user }) => {
       const product = await productService.getBySlug({
         ...params,
+        ...query,
         ...visibility(user),
       });
       return product instanceof Error || isAdmin(user)
         ? product
-        : publicProduct(product);
+        : publicProduct(product, query.locale);
     },
   )
   .guard({ schema: "merge", params: uuidGuard })
@@ -189,6 +225,7 @@ export const productsRouter = new Elysia({
     "/:id",
     {
       access: "optional",
+      query: localeQuery,
       response: {
         200: t.Union([
           ProductModel.productResult,
@@ -201,14 +238,15 @@ export const productsRouter = new Elysia({
         description: "Return one product by id. Use after list_products.",
       },
     },
-    async ({ params, user }) => {
+    async ({ params, query, user }) => {
       const product = await productService.getById({
         ...params,
+        ...query,
         ...visibility(user),
       });
       return product instanceof Error || isAdmin(user)
         ? product
-        : publicProduct(product);
+        : publicProduct(product, query.locale);
     },
   )
   .get(

@@ -13,10 +13,13 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  inLocale,
   inventoryOf,
+  LOCALE,
   mockUtapi,
   ownStock,
   randomLowerString,
+  translated,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -35,8 +38,12 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         .products({ id: crypto.randomUUID() })
         .patch(
           {
-            name: "non existent product",
-            description: "this product does not exist",
+            translations: {
+              [LOCALE]: {
+                name: "non existent product",
+                description: "this product does not exist",
+              },
+            },
             status: "DRAFT" as const,
           },
           { headers: { "x-version": 1 } },
@@ -84,8 +91,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { data: product1 } = await api.products.post({
-        name: productName,
-        description: "First product for name conflict test",
+        translations: translated(
+          productName,
+          "First product for name conflict test",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
@@ -103,8 +112,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const productName2 = `test product ${testId2}`;
 
       const { data: product2 } = await api.products.post({
-        name: productName2,
-        description: "Second product for name conflict test",
+        translations: translated(
+          productName2,
+          "Second product for name conflict test",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
@@ -123,7 +134,9 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { status, error } = await api.products({ id: product1.id }).patch(
         {
-          name: product2.name,
+          translations: {
+            [LOCALE]: { name: inLocale(product2.translations).name },
+          },
           status: "DRAFT",
         },
         { headers: { "x-version": product1.version } },
@@ -255,7 +268,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { error, status } = await api
         .products({ id: product.id })
-        .patch({ name: "new" }, { headers: { "x-version": product.version } });
+        .patch(
+          { translations: { [LOCALE]: { name: "new" } } },
+          { headers: { "x-version": product.version } },
+        );
 
       expect(status).toBe(422);
       expect(error).toMatchObject({
@@ -280,7 +296,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { status } = await api.products({ id: product.id }).patch(
         {
-          name: "should fail version check",
+          translations: { [LOCALE]: { name: "should fail version check" } },
         },
         { headers: { "x-version": 999 } },
       );
@@ -298,7 +314,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
           api
             .products({ id: product.id })
             .patch(
-              { description },
+              { translations: { [LOCALE]: { description } } },
               { headers: { "x-version": product.version } },
             ),
         ),
@@ -334,8 +350,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { data: createdProduct, status: createStatus } =
         await api.products.post({
-          name: "product to test attribute error",
-          description: "Testing attribute validation",
+          translations: translated(
+            "product to test attribute error",
+            "Testing attribute validation",
+          ),
           categoryId: spicesCategory.id,
           status: "DRAFT",
           ...ownStock([
@@ -402,8 +420,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { data: createdProduct, status: createStatus } =
         await api.products.post({
-          name: "product to test update attribute error",
-          description: "Testing attribute validation on update",
+          translations: translated(
+            "product to test update attribute error",
+            "Testing attribute validation on update",
+          ),
           categoryId: spicesCategory.id,
           status: "DRAFT",
           ...ownStock([
@@ -469,8 +489,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const values = spicesCategory.attributes[0]?.values ?? [];
 
       const { data: createdProduct } = await api.products.post({
-        name: "product for duplicate category change test",
-        description: "Two variants that would both lose their values",
+        translations: translated(
+          "product for duplicate category change test",
+          "Two variants that would both lose their values",
+        ),
         categoryId: spicesCategory.id,
         status: "DRAFT",
         ...ownStock(
@@ -505,7 +527,11 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         },
       });
       expect(
-        (await api.products({ id: createdProduct.id }).get()).data,
+        (
+          await api
+            .products({ id: createdProduct.id })
+            .get({ query: { locale: LOCALE } })
+        ).data,
       ).toEqual(createdProduct);
     });
 
@@ -525,8 +551,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const herbValues = herbsCategory.attributes[0]?.values ?? [];
 
       const { data: createdProduct } = await api.products.post({
-        name: "product for category change with reassigned values",
-        description: "Two variants moved to another category",
+        translations: translated(
+          "product for category change with reassigned values",
+          "Two variants moved to another category",
+        ),
         categoryId: spicesCategory.id,
         status: "DRAFT",
         ...ownStock(
@@ -564,7 +592,11 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         ),
       ).toEqual(expect.arrayContaining(herbValues.map(({ id }) => [id])));
       expect(
-        (await api.products({ id: createdProduct.id }).get()).data,
+        (
+          await api
+            .products({ id: createdProduct.id })
+            .get({ query: { locale: LOCALE } })
+        ).data,
       ).toEqual(data);
     });
 
@@ -585,8 +617,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { data: createdProduct, status: createStatus } =
         await api.products.post({
-          name: "product for category change atomic",
-          description: "Testing atomic category change",
+          translations: translated(
+            "product for category change atomic",
+            "Testing atomic category change",
+          ),
           categoryId: spicesCategory.id,
           status: "DRAFT",
           ...ownStock([
@@ -715,8 +749,12 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { data, status } = await api.products({ id: product.id }).patch(
         {
-          name: "updated spice",
-          description: "an updated description",
+          translations: {
+            [LOCALE]: {
+              name: "updated spice",
+              description: "an updated description",
+            },
+          },
           status: "DRAFT",
           inventories: {
             update: [
@@ -730,9 +768,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       expect(status).toBe(200);
       expectDefined(data);
-      expectDefined(data);
-      expect(data.name).toBe("updated spice");
-      expect(data.description).toBe("an updated description");
+      expect(inLocale(data.translations)).toMatchObject({
+        name: "updated spice",
+        description: "an updated description",
+      });
       expect(data.status).toBe("DRAFT");
       expect(data.variants.length).toBeGreaterThanOrEqual(1);
 
@@ -1026,8 +1065,12 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         .products({ id: product.id })
         .patch(
           {
-            name: product.name,
-            description: product.description,
+            translations: {
+              [LOCALE]: {
+                name: inLocale(product.translations).name,
+                description: inLocale(product.translations).description,
+              },
+            },
           },
           { headers: { "x-version": product.version } },
         );
@@ -1037,8 +1080,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       expectDefined(patched.category);
       expect(patched.category).toHaveProperty("id");
       expect(patched.category).toHaveProperty("name");
-      expect(patched.category.name).toBe(category.name);
-      expect(patched.category.name).not.toBe("");
+      expect(inLocale(patched.category.name)).toBe(category.name);
     });
   });
 });

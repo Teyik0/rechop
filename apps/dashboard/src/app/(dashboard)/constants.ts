@@ -8,7 +8,7 @@ export const LOW_STOCK = {
   sortBy: "level",
   sortDir: "asc",
   take: 5,
-} satisfies ProductModel.getQuery;
+} satisfies Omit<ProductModel.getQuery, "locale">;
 
 export const hourIn = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",

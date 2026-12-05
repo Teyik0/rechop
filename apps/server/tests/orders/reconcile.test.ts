@@ -12,6 +12,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  LOCALE,
   mockStripe,
   shippingAddress,
   stockOf,
@@ -34,6 +35,7 @@ describe("Expired checkout reconciliation", () => {
     const { data } = await shopper.orders.checkout.post({
       items: [{ variantId, quantity: 1 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expectDefined(data);
     return data.order;

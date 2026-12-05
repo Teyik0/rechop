@@ -26,6 +26,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  LOCALE,
   mockStripe,
   shippingAddress,
   shopOrigin,
@@ -57,6 +58,7 @@ describe.concurrent("orders routes", () => {
     const { data, status } = await user.orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expect(status).toBe(201);
     expectDefined(data);
@@ -187,6 +189,7 @@ describe.concurrent("orders routes", () => {
       const { data } = await user.orders.checkout.post({
         items: [{ variantId, quantity: 1 }],
         shippingAddress,
+        locale: LOCALE,
       });
       expectDefined(data);
       return data.order;
@@ -264,6 +267,7 @@ describe.concurrent("orders routes", () => {
     const { error } = await user.orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expect(error).toMatchObject({
       status: 409,
@@ -283,7 +287,9 @@ describe.concurrent("orders routes", () => {
           { variantId, quantity: 1 },
           { variantId, quantity: 2 },
         ],
-      ].map((items) => user.orders.checkout.post({ items, shippingAddress })),
+      ].map((items) =>
+        user.orders.checkout.post({ items, shippingAddress, locale: LOCALE }),
+      ),
     );
     expect(results.map(({ status }) => status)).toEqual([
       422, 422, 422, 422, 422,
@@ -306,6 +312,7 @@ describe.concurrent("orders routes", () => {
         user.orders.checkout.post({
           items,
           shippingAddress: { ...shippingAddress, ...field },
+          locale: LOCALE,
         }),
       ),
     );
@@ -365,6 +372,7 @@ describe.concurrent("orders routes", () => {
     const { error } = await user.orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expect(error).toBeNull();
     expect(stripe.create).toHaveBeenCalledWith(
@@ -388,13 +396,15 @@ describe.concurrent("orders routes", () => {
       where: { orderId: order.id },
     });
     expectDefined(item?.productId);
-    const product = await testDb.db.query.product.findFirst({
-      where: { id: item.productId },
+    const product = await testDb.db.query.productTranslation.findFirst({
+      where: { productId: item.productId, locale: LOCALE },
     });
     expectDefined(product);
     const before = await admin.orders({ id: order.id }).get();
     expect(before.data?.items).toMatchObject([{ productSlug: product.slug }]);
-    await testDb.db.delete(productTable).where(eq(productTable.id, product.id));
+    await testDb.db
+      .delete(productTable)
+      .where(eq(productTable.id, product.productId));
     const after = await admin.orders({ id: order.id }).get();
     expect(after.data?.items).toMatchObject([
       { productId: null, productSlug: null },
@@ -774,6 +784,7 @@ describe.concurrent("orders routes", () => {
         user.orders.checkout.post({
           items: [{ variantId, quantity: 1 }],
           shippingAddress: { ...shippingAddress, country: country as "FR" },
+          locale: LOCALE,
         }),
       ),
     );
@@ -786,6 +797,7 @@ describe.concurrent("orders routes", () => {
       user.orders.checkout.post({
         items: [{ variantId, quantity: 1 }],
         shippingAddress: { ...shippingAddress, line1 },
+        locale: LOCALE,
         ...(addressConfirmed === undefined ? {} : { addressConfirmed }),
       });
     const [unknown, unknownConfirmed, doubtful, outage] = await Promise.all([

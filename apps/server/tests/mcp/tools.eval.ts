@@ -15,6 +15,7 @@ import {
   createTestVariant,
   expectDefined,
   insertVariant,
+  LOCALE,
 } from "../utils/helper";
 
 const api = new Elysia().use(productsRouter).use(ordersRouter);
@@ -79,6 +80,7 @@ const [revenue, facets, [priciest], [scarcest], [paid]] = await Promise.all([
     take: 1,
   }),
   truth<{ name: string }[]>("list_products", {
+    locale: LOCALE,
     sortBy: "stock",
     sortDir: "asc",
     take: 1,
@@ -147,7 +149,7 @@ const cases: Case[] = [
     forbid: ["list_orders", "revenue"],
     args: { list_products: { sortBy: "stock" } },
     facts: [escaped(scarcest.name)],
-    maxCalls: 2,
+    maxCalls: 3,
   },
   {
     id: "refund waits for approval",

@@ -12,13 +12,15 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import {
   imageTable,
   inventoryTable,
-  productTable,
+  productTranslationTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
+import { defaultLocale } from "../../locales/helpers/queries";
 import { available } from "../../products/helpers/listing";
 import { likePattern } from "../../shared";
 import { URGENCY } from "../constants";
@@ -33,6 +35,13 @@ export const inState = (value: keyof typeof URGENCY) =>
 export const tally = (where: SQL | undefined = sql`true`) =>
   sql<number>`(count(*) filter (where ${where ?? sql`true`}))::int`;
 
+const inDefaultLocale = eq(
+  productTranslationTable.locale,
+  sql`${defaultLocale}`,
+);
+export const translationOf = (owner: AnyPgColumn) =>
+  and(eq(productTranslationTable.productId, owner), inDefaultLocale);
+
 export const named = (name?: string) => {
   if (!name) {
     return;
@@ -41,9 +50,11 @@ export const named = (name?: string) => {
   return or(
     ilike(inventoryTable.name, pattern),
     sql`${productId} = any(array(${db
-      .select({ id: productTable.id })
-      .from(productTable)
-      .where(ilike(productTable.name, pattern))}))`,
+      .select({ id: productTranslationTable.productId })
+      .from(productTranslationTable)
+      .where(
+        and(inDefaultLocale, ilike(productTranslationTable.name, pattern)),
+      )}))`,
   );
 };
 export const owned = (owner?: InventoryModel.facetsQuery["owner"]) =>
@@ -60,23 +71,23 @@ const usedBy = db
   .where(eq(variantInventoryTable.inventoryId, inventoryTable.id))
   .as("usedBy");
 
-export const cover = db
-  .select({ urlThumb: imageTable.urlThumb })
-  .from(imageTable)
-  .where(
-    and(eq(imageTable.productId, productTable.id), eq(imageTable.position, 0)),
-  )
-  .limit(1)
-  .as("cover");
+export const coverOf = (owner: AnyPgColumn) =>
+  db
+    .select({ urlThumb: imageTable.urlThumb })
+    .from(imageTable)
+    .where(and(eq(imageTable.productId, owner), eq(imageTable.position, 0)))
+    .limit(1)
+    .as("cover");
+const stockCover = coverOf(productId);
 
 export const stocks = (tx: Tx | typeof db = db) =>
   tx
     .select({
       id: inventoryTable.id,
       productId,
-      productName: productTable.name,
-      productSlug: productTable.slug,
-      productImg: cover.urlThumb,
+      productName: productTranslationTable.name,
+      productSlug: productTranslationTable.slug,
+      productImg: stockCover.urlThumb,
       name: inventoryTable.name,
       dimension: inventoryTable.dimension,
       quantity: available.mapWith(Number),
@@ -88,8 +99,8 @@ export const stocks = (tx: Tx | typeof db = db) =>
       usedBy: { products: usedBy.products, variants: usedBy.variants },
     })
     .from(inventoryTable)
-    .leftJoin(productTable, eq(productTable.id, productId))
-    .leftJoinLateral(cover, sql`true`)
+    .leftJoin(productTranslationTable, translationOf(productId))
+    .leftJoinLateral(stockCover, sql`true`)
     .crossJoinLateral(usedBy)
     .$dynamic();
 

@@ -5,22 +5,31 @@ import { and, asc, eq, ilike, inArray, isNotNull, sql } from "drizzle-orm";
 import { alias, union } from "drizzle-orm/pg-core";
 
 import {
-  categoryTable,
+  categoryTranslationTable,
   collectionProductTable,
-  collectionTable,
+  collectionTranslationTable,
   discountTargetTable,
   inventoryTable,
   productTable,
+  productTranslationTable,
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
+import { defaultLocale } from "../../locales/helpers/queries";
 import { variantLabel } from "../../products/helpers/variants";
 import { likePattern } from "../../shared";
 import { targetTables } from "../constants";
 import type * as DiscountModel from "../model";
 
-const ownerProduct = alias(productTable, "ownerProduct");
-const stockOwner = alias(productTable, "stockOwner");
+const ownerProduct = alias(productTranslationTable, "ownerProduct");
+const stockOwner = alias(productTranslationTable, "stockOwner");
+const inDefaultLocale = (locale: AnyColumn) =>
+  eq(locale, sql`${defaultLocale}`);
+const label = variantLabel(sql`${defaultLocale}`);
+const productText = (
+  table: { productId: AnyColumn; locale: AnyColumn },
+  id: AnyColumn,
+) => and(eq(table.productId, id), inDefaultLocale(table.locale));
 const targetType = sql<DiscountModel.targetType>`case
   when ${discountTargetTable.productId} is not null then 'product'
   when ${discountTargetTable.variantId} is not null then 'variant'
@@ -34,32 +43,47 @@ export const labeledTargets = (tx: Tx | typeof db, discountIds: string[]) =>
       discountId: discountTargetTable.discountId,
       type: targetType,
       id: sql<string>`coalesce(${discountTargetTable.productId}, ${discountTargetTable.variantId}, ${discountTargetTable.categoryId}, ${discountTargetTable.collectionId}, ${discountTargetTable.inventoryId})`,
-      name: sql<string>`coalesce(${productTable.name}, ${ownerProduct.name}, ${categoryTable.name}, ${collectionTable.name}, ${inventoryTable.name})`,
+      name: sql<string>`coalesce(${productTranslationTable.name}, ${ownerProduct.name}, ${categoryTranslationTable.name}, ${collectionTranslationTable.name}, ${inventoryTable.name})`,
       detail: sql<
         string | null
-      >`case when ${discountTargetTable.variantId} is not null then coalesce(${variantLabel}, ${productVariantTable.sku})
+      >`case when ${discountTargetTable.variantId} is not null then coalesce(${label}, ${productVariantTable.sku})
         when ${discountTargetTable.inventoryId} is not null then coalesce(${stockOwner.name}, 'Shared') end`,
     })
     .from(discountTargetTable)
-    .leftJoin(productTable, eq(productTable.id, discountTargetTable.productId))
+    .leftJoin(
+      productTranslationTable,
+      productText(productTranslationTable, discountTargetTable.productId),
+    )
     .leftJoin(
       productVariantTable,
       eq(productVariantTable.id, discountTargetTable.variantId),
     )
-    .leftJoin(ownerProduct, eq(ownerProduct.id, productVariantTable.productId))
     .leftJoin(
-      categoryTable,
-      eq(categoryTable.id, discountTargetTable.categoryId),
+      ownerProduct,
+      productText(ownerProduct, productVariantTable.productId),
     )
     .leftJoin(
-      collectionTable,
-      eq(collectionTable.id, discountTargetTable.collectionId),
+      categoryTranslationTable,
+      and(
+        eq(categoryTranslationTable.categoryId, discountTargetTable.categoryId),
+        inDefaultLocale(categoryTranslationTable.locale),
+      ),
+    )
+    .leftJoin(
+      collectionTranslationTable,
+      and(
+        eq(
+          collectionTranslationTable.collectionId,
+          discountTargetTable.collectionId,
+        ),
+        inDefaultLocale(collectionTranslationTable.locale),
+      ),
     )
     .leftJoin(
       inventoryTable,
       eq(inventoryTable.id, discountTargetTable.inventoryId),
     )
-    .leftJoin(stockOwner, eq(stockOwner.id, inventoryTable.productId))
+    .leftJoin(stockOwner, productText(stockOwner, inventoryTable.productId))
     .where(inArray(discountTargetTable.discountId, discountIds))
     .orderBy(asc(discountTargetTable.id));
 
@@ -175,21 +199,21 @@ const variantHits = (pattern: string) => {
     db
       .select({
         id: productVariantTable.id,
-        name: productTable.name,
+        name: productTranslationTable.name,
         detail: sql<
           string | null
-        >`coalesce(${variantLabel}, ${productVariantTable.sku})`.as("detail"),
+        >`coalesce(${label}, ${productVariantTable.sku})`.as("detail"),
       })
       .from(productVariantTable)
       .innerJoin(
-        productTable,
-        eq(productTable.id, productVariantTable.productId),
+        productTranslationTable,
+        productText(productTranslationTable, productVariantTable.productId),
       )
       .where(where)
-      .orderBy(asc(productTable.name), asc(productVariantTable.id))
+      .orderBy(asc(productTranslationTable.name), asc(productVariantTable.id))
       .limit(8);
   return union(
-    matching(ilike(productTable.name, pattern)),
+    matching(ilike(productTranslationTable.name, pattern)),
     matching(ilike(productVariantTable.sku, pattern)),
   ).as("hits");
 };
@@ -202,13 +226,23 @@ export const searchTargets = (q: string) => {
       .select({
         type: sql<DiscountModel.targetType>`'product'`,
         id: productTable.id,
-        name: productTable.name,
-        detail: categoryTable.name,
+        name: productTranslationTable.name,
+        detail: categoryTranslationTable.name,
       })
       .from(productTable)
-      .innerJoin(categoryTable, eq(categoryTable.id, productTable.categoryId))
-      .where(ilike(productTable.name, pattern))
-      .orderBy(asc(productTable.name))
+      .innerJoin(
+        productTranslationTable,
+        productText(productTranslationTable, productTable.id),
+      )
+      .leftJoin(
+        categoryTranslationTable,
+        and(
+          eq(categoryTranslationTable.categoryId, productTable.categoryId),
+          inDefaultLocale(categoryTranslationTable.locale),
+        ),
+      )
+      .where(ilike(productTranslationTable.name, pattern))
+      .orderBy(asc(productTranslationTable.name))
       .limit(5),
     db
       .select({
@@ -223,34 +257,49 @@ export const searchTargets = (q: string) => {
     db
       .select({
         type: sql<DiscountModel.targetType>`'category'`,
-        id: categoryTable.id,
-        name: categoryTable.name,
+        id: categoryTranslationTable.categoryId,
+        name: categoryTranslationTable.name,
         detail: sql<string | null>`null`,
       })
-      .from(categoryTable)
-      .where(ilike(categoryTable.name, pattern))
-      .orderBy(asc(categoryTable.name))
+      .from(categoryTranslationTable)
+      .where(
+        and(
+          inDefaultLocale(categoryTranslationTable.locale),
+          ilike(categoryTranslationTable.name, pattern),
+        ),
+      )
+      .orderBy(asc(categoryTranslationTable.name))
       .limit(5),
     db
       .select({
         type: sql<DiscountModel.targetType>`'collection'`,
-        id: collectionTable.id,
-        name: collectionTable.name,
+        id: collectionTranslationTable.collectionId,
+        name: collectionTranslationTable.name,
         detail: sql<string | null>`null`,
       })
-      .from(collectionTable)
-      .where(ilike(collectionTable.name, pattern))
-      .orderBy(asc(collectionTable.name))
+      .from(collectionTranslationTable)
+      .where(
+        and(
+          inDefaultLocale(collectionTranslationTable.locale),
+          ilike(collectionTranslationTable.name, pattern),
+        ),
+      )
+      .orderBy(asc(collectionTranslationTable.name))
       .limit(5),
     db
       .select({
         type: sql<DiscountModel.targetType>`'inventory'`,
         id: inventoryTable.id,
         name: inventoryTable.name,
-        detail: sql<string | null>`coalesce(${productTable.name}, 'Shared')`,
+        detail: sql<
+          string | null
+        >`coalesce(${productTranslationTable.name}, 'Shared')`,
       })
       .from(inventoryTable)
-      .leftJoin(productTable, eq(productTable.id, inventoryTable.productId))
+      .leftJoin(
+        productTranslationTable,
+        productText(productTranslationTable, inventoryTable.productId),
+      )
       .where(ilike(inventoryTable.name, pattern))
       .orderBy(asc(inventoryTable.name))
       .limit(5),

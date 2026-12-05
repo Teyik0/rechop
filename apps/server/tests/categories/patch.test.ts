@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { db } from "@spice-world/server/lib/db";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import {
   attributeValueTable,
+  attributeValueTranslationTable,
   imageDeletionTable,
   imageTable,
 } from "../../drizzle/schema";
@@ -15,6 +16,7 @@ import {
   createTestCategory,
   expectDefined,
   file,
+  LOCALE,
   runBlocked,
 } from "../utils/helper";
 import {
@@ -25,6 +27,34 @@ import {
   queuedImages,
   uploads,
 } from "./setup";
+
+const fr = (text: string) => ({ [LOCALE]: text });
+
+const categoryName = async (id: string) =>
+  (
+    await db.query.categoryTranslation.findFirst({
+      where: { categoryId: id, locale: LOCALE },
+    })
+  )?.name;
+
+const attributeName = async (id: string) =>
+  (
+    await db.query.attributeTranslation.findFirst({
+      where: { attributeId: id, locale: LOCALE },
+    })
+  )?.name;
+
+const storedValues = async (attributeId: string) =>
+  (
+    await db.query.attributeValue.findMany({
+      where: { attributeId },
+      orderBy: { id: "asc" },
+      with: { translations: { columns: { value: true } } },
+    })
+  ).map(({ translations, ...value }) => ({
+    ...value,
+    value: translations[0]?.value,
+  }));
 
 describe.concurrent("category PATCH", () => {
   test("should return a value renamed while the patch is running", async () => {
@@ -44,16 +74,89 @@ describe.concurrent("category PATCH", () => {
           .from(imageTable)
           .where(eq(imageTable.id, category.imageId))
           .for("update"),
-      () => route.patch({ name: "renamed while running" }),
+      () => route.patch({ name: fr("renamed while running") }),
       () =>
         db
-          .update(attributeValueTable)
+          .update(attributeValueTranslationTable)
           .set({ value: "renamed" })
-          .where(eq(attributeValueTable.id, value.id)),
+          .where(
+            and(
+              eq(attributeValueTranslationTable.attributeValueId, value.id),
+              eq(attributeValueTranslationTable.locale, LOCALE),
+            ),
+          ),
     );
     expectDefined(data);
-    expect(data.attributes[0]?.values[0]?.value).toBe("renamed");
-    expect((await route.get()).data).toEqual(data);
+    expect(data.attributes[0]?.values[0]?.value).toEqual(fr("renamed"));
+    expect((await route.get({ query: { locale: LOCALE } })).data).toEqual(data);
+  });
+
+  test.each(["category", "attribute", "value"] as const)(
+    "should refuse to remove the enabled language from a %s",
+    async (target) => {
+      const category = await createTestCategory({
+        testDb,
+        attributeCount: 1,
+        attributeValueCount: 1,
+      });
+      const [attribute] = category.attributes;
+      const [value] = attribute?.values ?? [];
+      expectDefined(attribute);
+      expectDefined(value);
+      const removed = { [LOCALE]: null };
+      const route = api.categories({ id: category.id });
+      const before = await route.get({ query: { locale: LOCALE } });
+      const { error } = await route.patch(
+        target === "category"
+          ? { name: removed }
+          : {
+              attributes: {
+                update: [
+                  target === "attribute"
+                    ? { id: attribute.id, name: removed }
+                    : {
+                        id: attribute.id,
+                        values: { update: [{ id: value.id, value: removed }] },
+                      },
+                ],
+              },
+            },
+      );
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "TRANSLATION_REQUIRED" },
+      });
+      expect((await route.get({ query: { locale: LOCALE } })).data).toEqual(
+        before.data,
+      );
+    },
+  );
+
+  test("should reject an unknown language", async () => {
+    const category = await createTestCategory({ testDb });
+    const { error } = await api
+      .categories({ id: category.id })
+      .patch({ name: { zz: "unknown language" } });
+    expect(error).toMatchObject({
+      status: 404,
+      value: { code: "LOCALE_NOT_FOUND" },
+    });
+    expect(await categoryName(category.id)).toBe(category.name);
+  });
+
+  test("should reject the name of another category in the same language", async () => {
+    const [first, second] = await Promise.all([
+      createTestCategory({ testDb }),
+      createTestCategory({ testDb }),
+    ]);
+    const { error } = await api
+      .categories({ id: first.id })
+      .patch({ name: fr(second.name) });
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "CATEGORY_NAME_ALREADY_EXISTS" },
+    });
+    expect(await categoryName(first.id)).toBe(first.name);
   });
 
   test("should swap attribute names and value labels", async () => {
@@ -72,26 +175,28 @@ describe.concurrent("category PATCH", () => {
         update: [
           {
             id: a.id,
-            name: b.name,
+            name: fr(b.name),
             values: {
               update: [
-                { id: first.id, value: second.value },
-                { id: second.id, value: first.value },
+                { id: first.id, value: fr(second.value) },
+                { id: second.id, value: fr(first.value) },
               ],
             },
           },
-          { id: b.id, name: a.name },
+          { id: b.id, name: fr(a.name) },
         ],
       },
     });
     expect(error).toBeNull();
     const swapped = data?.attributes.find(({ id }) => id === a.id);
-    expect(data?.attributes.find(({ id }) => id === b.id)?.name).toBe(a.name);
+    expect(data?.attributes.find(({ id }) => id === b.id)?.name).toEqual(
+      fr(a.name),
+    );
     expect(swapped).toMatchObject({
-      name: b.name,
+      name: fr(b.name),
       values: expect.arrayContaining([
-        expect.objectContaining({ id: first.id, value: second.value }),
-        expect.objectContaining({ id: second.id, value: first.value }),
+        expect.objectContaining({ id: first.id, value: fr(second.value) }),
+        expect.objectContaining({ id: second.id, value: fr(first.value) }),
       ]),
     });
   });
@@ -109,17 +214,19 @@ describe.concurrent("category PATCH", () => {
       expectDefined(other);
       const [foreign] = other.values;
       expectDefined(foreign);
-      const before = await api.categories({ id: category.id }).get();
+      const before = await api
+        .categories({ id: category.id })
+        .get({ query: { locale: LOCALE } });
       expectDefined(before.data);
       const result = await api.categories({ id: category.id }).patch({
-        name: `${category.name} renamed`,
+        name: fr(`${category.name} renamed`),
         attributes: {
           update: [
             {
               id: target.id,
               values:
                 operation === "update"
-                  ? { update: [{ id: foreign.id, value: "changed" }] }
+                  ? { update: [{ id: foreign.id, value: fr("changed") }] }
                   : { delete: [foreign.id] },
             },
           ],
@@ -129,9 +236,13 @@ describe.concurrent("category PATCH", () => {
         status: 404,
         value: { code: "CATEGORY_ATTRIBUTE_VALUE_NOT_FOUND" },
       });
-      expect((await api.categories({ id: category.id }).get()).data).toEqual(
-        before.data,
-      );
+      expect(
+        (
+          await api
+            .categories({ id: category.id })
+            .get({ query: { locale: LOCALE } })
+        ).data,
+      ).toEqual(before.data);
     },
   );
 
@@ -163,7 +274,7 @@ describe.concurrent("category PATCH", () => {
             {
               id: attribute.id,
               values: {
-                update: [{ id: value.id, value: "changed" }],
+                update: [{ id: value.id, value: fr("changed") }],
                 delete: [value.id],
               },
             },
@@ -175,8 +286,8 @@ describe.concurrent("category PATCH", () => {
               id: attribute.id,
               values: {
                 update: [
-                  { id: value.id, value: "first" },
-                  { id: value.id, value: "second" },
+                  { id: value.id, value: fr("first") },
+                  { id: value.id, value: fr("second") },
                 ],
               },
             },
@@ -187,38 +298,47 @@ describe.concurrent("category PATCH", () => {
             {
               id: attribute.id,
               values: {
-                create: ["changed"],
-                update: [{ id: value.id, value: "changed" }],
+                create: ["changed"].map(fr),
+                update: [{ id: value.id, value: fr("changed") }],
               },
             },
           ],
         },
         "duplicate attribute name": {
-          create: [{ name: "changed", values: ["sample"] }],
-          update: [{ id: attribute.id, name: "changed" }],
+          create: [{ name: fr("changed"), values: ["sample"].map(fr) }],
+          update: [{ id: attribute.id, name: fr("changed") }],
         },
       } satisfies Record<typeof scenario, CategoryModel.attributeOperations>;
-      const before = await api.categories({ id: category.id }).get();
+      const before = await api
+        .categories({ id: category.id })
+        .get({ query: { locale: LOCALE } });
       expectDefined(before.data);
       const result = await api.categories({ id: category.id }).patch({
-        name: `${category.name} renamed`,
+        name: fr(`${category.name} renamed`),
         attributes: operations[scenario],
       });
       expect(result.error).toMatchObject({ status: 422 });
-      expect((await api.categories({ id: category.id }).get()).data).toEqual(
-        before.data,
-      );
+      expect(
+        (
+          await api
+            .categories({ id: category.id })
+            .get({ query: { locale: LOCALE } })
+        ).data,
+      ).toEqual(before.data);
     },
   );
 
   test.each([
-    ["create", { create: Array.from({ length: 101 }, (_, i) => `value ${i}`) }],
+    [
+      "create",
+      { create: Array.from({ length: 101 }, (_, i) => fr(`value ${i}`)) },
+    ],
     [
       "update",
       {
         update: Array.from({ length: 101 }, (_, i) => ({
           id: Bun.randomUUIDv7(),
-          value: `value ${i}`,
+          value: fr(`value ${i}`),
         })),
       },
     ],
@@ -251,10 +371,12 @@ describe.concurrent("category PATCH", () => {
       expectDefined(attribute);
       expectDefined(value);
       await createProductUsingValues(testDb, category.id, [value.id]);
-      const before = await api.categories({ id: category.id }).get();
+      const before = await api
+        .categories({ id: category.id })
+        .get({ query: { locale: LOCALE } });
 
       const { error } = await api.categories({ id: category.id }).patch({
-        name: `${category.name} renamed`,
+        name: fr(`${category.name} renamed`),
         attributes:
           target === "attribute"
             ? { delete: [attribute.id] }
@@ -267,7 +389,9 @@ describe.concurrent("category PATCH", () => {
         status: 409,
         value: { code: "ATTRIBUTE_VALUE_IN_USE" },
       });
-      const after = await api.categories({ id: category.id }).get();
+      const after = await api
+        .categories({ id: category.id })
+        .get({ query: { locale: LOCALE } });
       expect(after.data).toEqual(before.data);
     },
   );
@@ -278,7 +402,9 @@ describe.concurrent("category PATCH", () => {
       const category = await createTestCategory({ testDb, attributeCount: 1 });
       const [attribute] = category.attributes;
       expectDefined(attribute);
-      const before = await api.categories({ id: category.id }).get();
+      const before = await api
+        .categories({ id: category.id })
+        .get({ query: { locale: LOCALE } });
       expectDefined(before.data);
       const name = `${category.name} renamed`;
       const result = await api
@@ -287,11 +413,13 @@ describe.concurrent("category PATCH", () => {
             scenario === "missing category" ? Bun.randomUUIDv7() : category.id,
         })
         .patch({
-          name,
+          name: fr(name),
           file: file(filePath2),
           ...(scenario === "sql conflict" && {
             attributes: {
-              create: [{ name: attribute.name, values: ["sample"] }],
+              create: [
+                { name: fr(attribute.name), values: ["sample"].map(fr) },
+              ],
             },
           }),
           ...(scenario === "invalid attribute" && {
@@ -301,9 +429,13 @@ describe.concurrent("category PATCH", () => {
       expect(result.error).toMatchObject({
         status: scenario === "sql conflict" ? 409 : 404,
       });
-      expect((await api.categories({ id: category.id }).get()).data).toEqual(
-        before.data,
-      );
+      expect(
+        (
+          await api
+            .categories({ id: category.id })
+            .get({ query: { locale: LOCALE } })
+        ).data,
+      ).toEqual(before.data);
       const keys = uploads.uploadedFiles
         .filter((uploaded) =>
           uploaded.name.startsWith(`${name.replaceAll(" ", "-")}-`),
@@ -346,20 +478,28 @@ describe.concurrent("category PATCH", () => {
     "should delete old upload keys after replacement with attributes: %s",
     async (withAttributes) => {
       const category = await createTestCategory({ testDb });
-      const before = await api.categories({ id: category.id }).get();
+      const before = await api
+        .categories({ id: category.id })
+        .get({ query: { locale: LOCALE } });
       expectDefined(before.data);
       const result = await api.categories({ id: category.id }).patch({
-        name: category.name,
+        name: fr(category.name),
         file: file(filePath2),
         ...(withAttributes && {
-          attributes: { create: [{ name: "origin", values: ["france"] }] },
+          attributes: {
+            create: [{ name: fr("origin"), values: ["france"].map(fr) }],
+          },
         }),
       });
       expect(result.status).toBe(200);
       expectDefined(result.data);
-      expect((await api.categories({ id: category.id }).get()).data).toEqual(
-        result.data,
-      );
+      expect(
+        (
+          await api
+            .categories({ id: category.id })
+            .get({ query: { locale: LOCALE } })
+        ).data,
+      ).toEqual(result.data);
       const keys = [
         before.data.image.keyThumb,
         before.data.image.keyMedium,
@@ -405,7 +545,7 @@ describe.concurrent("category PATCH", () => {
     const runPatch = () =>
       categoryService.patch({
         id: category.id,
-        name,
+        name: fr(name),
         attributes: {
           update: [
             {
@@ -417,7 +557,7 @@ describe.concurrent("category PATCH", () => {
                     .map(({ id }) => id),
                 }),
                 ...(scenario.created.length > 0 && {
-                  create: [...scenario.created],
+                  create: scenario.created.map(fr),
                 }),
               },
             },
@@ -428,7 +568,7 @@ describe.concurrent("category PATCH", () => {
     if (scenario.valid) {
       expect(await operation).toMatchObject({
         id: category.id,
-        name,
+        name: fr(name),
       });
     } else {
       expect(await operation).toMatchObject({
@@ -436,13 +576,9 @@ describe.concurrent("category PATCH", () => {
         code: "ATTRIBUTE_VALUE_LAST_VALUE",
       });
     }
-    expect(
-      await db.query.category.findFirst({
-        where: { id: category.id },
-      }),
-    ).toMatchObject({
-      name: scenario.valid ? name : category.name,
-    });
+    expect(await categoryName(category.id)).toBe(
+      scenario.valid ? name : category.name,
+    );
   });
 
   test("should gate attribute deletion and cascade values", async () => {
@@ -460,16 +596,14 @@ describe.concurrent("category PATCH", () => {
 
     const rejected = await categoryService.patch({
       id: category.id,
-      name: `${category.name} renamed`,
+      name: fr(`${category.name} renamed`),
       attributes: { delete: [attribute.id, otherAttribute.id] },
     });
     expect(rejected).toMatchObject({
       status: 404,
       code: "CATEGORY_ATTRIBUTE_NOT_FOUND",
     });
-    expect(
-      await db.query.category.findFirst({ where: { id: category.id } }),
-    ).toMatchObject({ name: category.name });
+    expect(await categoryName(category.id)).toBe(category.name);
     expect(
       await db.query.attribute.findFirst({ where: { id: attribute.id } }),
     ).toBeDefined();
@@ -479,7 +613,7 @@ describe.concurrent("category PATCH", () => {
 
     const result = await categoryService.patch({
       id: category.id,
-      name: category.name,
+      name: fr(category.name),
       attributes: { delete: [attribute.id] },
     });
     expect(result).toMatchObject({ id: category.id });
@@ -505,57 +639,40 @@ describe.concurrent("category PATCH", () => {
     expectDefined(untouched);
     const { categoryService } =
       await import("@spice-world/server/modules/categories/service");
-    const categoryName = `${category.name} renamed`;
+    const renamedCategory = `${category.name} renamed`;
     await categoryService.patch({
       id: category.id,
-      name: categoryName,
+      name: fr(renamedCategory),
       attributes: {
         update: [
-          { id: first.id, name: "renamed first" },
-          { id: second.id, name: "renamed second" },
+          { id: first.id, name: fr("renamed first") },
+          { id: second.id, name: fr("renamed second") },
           { id: untouched.id },
         ],
       },
     });
-    expect(
-      await db.query.attribute.findFirst({
-        where: { id: first.id },
-        with: { values: true },
-      }),
-    ).toEqual({
-      ...first,
-      name: "renamed first",
-      updatedAt: expect.any(Date),
-      values: expect.arrayContaining(first.values),
-    });
-    expect(
-      await db.query.attribute.findFirst({ where: { id: second.id } }),
-    ).toMatchObject({ name: "renamed second" });
-    expect(
-      await db.query.attribute.findFirst({ where: { id: untouched.id } }),
-    ).toMatchObject({ name: untouched.name });
+    expect(await attributeName(first.id)).toBe("renamed first");
+    expect(await storedValues(first.id)).toEqual(
+      expect.arrayContaining(first.values),
+    );
+    expect(await attributeName(second.id)).toBe("renamed second");
+    expect(await attributeName(untouched.id)).toBe(untouched.name);
 
     expect(
       await categoryService.patch({
         id: category.id,
-        name: `${category.name} conflict`,
+        name: fr(`${category.name} conflict`),
         attributes: {
           update: [
-            { id: first.id, name: "rollback name" },
-            { id: second.id, name: untouched.name },
+            { id: first.id, name: fr("rollback name") },
+            { id: second.id, name: fr(untouched.name) },
           ],
         },
       }),
     ).toMatchObject({ status: 409, code: "ATTRIBUTE_NAME_ALREADY_EXISTS" });
-    expect(
-      await db.query.category.findFirst({ where: { id: category.id } }),
-    ).toMatchObject({ name: categoryName });
-    expect(
-      await db.query.attribute.findFirst({ where: { id: first.id } }),
-    ).toMatchObject({ name: "renamed first" });
-    expect(
-      await db.query.attribute.findFirst({ where: { id: second.id } }),
-    ).toMatchObject({ name: "renamed second" });
+    expect(await categoryName(category.id)).toBe(renamedCategory);
+    expect(await attributeName(first.id)).toBe("renamed first");
+    expect(await attributeName(second.id)).toBe("renamed second");
   });
 
   test("should create attributes and values atomically behind validation", async () => {
@@ -564,36 +681,37 @@ describe.concurrent("category PATCH", () => {
       await import("@spice-world/server/modules/categories/service");
     const name = `${category.name} updated`;
     const input = [
-      { name: "origin", values: ["france", "italy"] },
-      { name: "form", values: ["powder"] },
+      { name: fr("origin"), values: ["france", "italy"].map(fr) },
+      { name: fr("form"), values: ["powder"].map(fr) },
     ];
     const result = await categoryService.patch({
       id: category.id,
-      name,
+      name: fr(name),
       attributes: { create: input },
     });
-    expect(result).toMatchObject({ id: category.id, name });
+    expect(result).toMatchObject({ id: category.id, name: fr(name) });
     const stored = await db.query.attribute.findMany({
       where: { categoryId: category.id },
-      with: { values: true },
+      columns: { id: true },
     });
     expect(stored).toHaveLength(input.length);
-    for (const expected of input) {
-      const attribute = stored.find((item) => item.name === expected.name);
-      expectDefined(attribute);
-      expect(attribute.values.map(({ value }) => value).sort()).toEqual(
-        [...expected.values].sort(),
-      );
-      for (const value of attribute.values) {
-        expect(value.attributeId).toBe(attribute.id);
-      }
-    }
+    expect(
+      await Promise.all(
+        stored.map(async ({ id }) => ({
+          name: fr((await attributeName(id)) as string),
+          values: (await storedValues(id)).map((value) => {
+            expect(value.attributeId).toBe(id);
+            return fr(value.value as string);
+          }),
+        })),
+      ),
+    ).toEqual(expect.arrayContaining(input));
 
     const rejected = await categoryService.patch({
       id: category.id,
-      name: `${category.name} rejected`,
+      name: fr(`${category.name} rejected`),
       attributes: {
-        create: [{ name: "blocked", values: ["sample"] }],
+        create: [{ name: fr("blocked"), values: ["sample"].map(fr) }],
         delete: [Bun.randomUUIDv7()],
       },
     });
@@ -608,18 +726,21 @@ describe.concurrent("category PATCH", () => {
     expect(
       await categoryService.patch({
         id: category.id,
-        name: `${category.name} conflict`,
+        name: fr(`${category.name} conflict`),
         attributes: {
-          create: [{ name: "rollback", values: ["duplicate", "duplicate"] }],
+          create: [
+            {
+              name: fr("rollback"),
+              values: ["duplicate", "duplicate"].map(fr),
+            },
+          ],
         },
       }),
     ).toMatchObject({ status: 409, code: "ATTRIBUTE_VALUE_ALREADY_EXISTS" });
     expect(
       await db.query.attribute.findMany({ where: { categoryId: category.id } }),
     ).toHaveLength(input.length);
-    expect(
-      await db.query.category.findFirst({ where: { id: category.id } }),
-    ).toMatchObject({ name });
+    expect(await categoryName(category.id)).toBe(name);
   });
 
   test("should mutate existing attribute values atomically", async () => {
@@ -639,24 +760,22 @@ describe.concurrent("category PATCH", () => {
     const name = `${category.name} updated`;
     const result = await categoryService.patch({
       id: category.id,
-      name,
+      name: fr(name),
       attributes: {
         update: [
           {
             id: attribute.id,
             values: {
-              create: ["added"],
-              update: [{ id: renamed.id, value: "renamed" }],
+              create: ["added"].map(fr),
+              update: [{ id: renamed.id, value: fr("renamed") }],
               delete: [deleted.id],
             },
           },
         ],
       },
     });
-    expect(result).toMatchObject({ id: category.id, name });
-    const stored = await db.query.attributeValue.findMany({
-      where: { attributeId: attribute.id },
-    });
+    expect(result).toMatchObject({ id: category.id, name: fr(name) });
+    const stored = await storedValues(attribute.id);
     expect(stored).toHaveLength(3);
     expect(stored).toEqual(
       expect.arrayContaining([
@@ -674,29 +793,22 @@ describe.concurrent("category PATCH", () => {
     expect(
       await categoryService.patch({
         id: category.id,
-        name: `${category.name} conflict`,
+        name: fr(`${category.name} conflict`),
         attributes: {
           update: [
             {
               id: attribute.id,
               values: {
-                create: ["rollback"],
-                update: [{ id: renamed.id, value: retained.value }],
+                create: ["rollback"].map(fr),
+                update: [{ id: renamed.id, value: fr(retained.value) }],
               },
             },
           ],
         },
       }),
     ).toMatchObject({ status: 409, code: "ATTRIBUTE_VALUE_ALREADY_EXISTS" });
-    expect(
-      await db.query.attributeValue.findMany({
-        where: { attributeId: attribute.id },
-        orderBy: { id: "asc" },
-      }),
-    ).toEqual([...stored].sort((a, b) => a.id.localeCompare(b.id)));
-    expect(
-      await db.query.category.findFirst({ where: { id: category.id } }),
-    ).toMatchObject({ name });
+    expect(await storedValues(attribute.id)).toEqual(stored);
+    expect(await categoryName(category.id)).toBe(name);
   });
 
   test("should replace category image atomically and only on replacement", async () => {
@@ -709,7 +821,7 @@ describe.concurrent("category PATCH", () => {
       await import("@spice-world/server/modules/categories/service");
     const unchanged = await categoryService.patch({
       id: category.id,
-      name: category.name,
+      name: fr(category.name),
     });
     expect(unchanged).toMatchObject({ id: category.id });
     expect(
@@ -730,7 +842,7 @@ describe.concurrent("category PATCH", () => {
 
     const replaced = await categoryService.patch({
       id: category.id,
-      name: category.name,
+      name: fr(category.name),
       file: file(filePath2),
     });
     expect(replaced).toMatchObject({
@@ -751,7 +863,7 @@ describe.concurrent("category PATCH", () => {
     }
     const rejected = await categoryService.patch({
       id: category.id,
-      name: category.name,
+      name: fr(category.name),
       file: file(filePath1),
       attributes: { delete: [Bun.randomUUIDv7()] },
     });
@@ -776,16 +888,18 @@ describe.concurrent("category PATCH", () => {
     const { data: result, status } = await api
       .categories({ id: category.id })
       .patch({
-        name: `${category.name} updated`,
+        name: fr(`${category.name} updated`),
         attributes: {
-          create: [{ name: "new attribute", values: ["new value"] }],
+          create: [
+            { name: fr("new attribute"), values: ["new value"].map(fr) },
+          ],
           update: [
             {
               id: changed.id,
-              name: "updated attribute",
+              name: fr("updated attribute"),
               values: {
-                create: ["added value"],
-                update: [{ id: renamedValue.id, value: "renamed value" }],
+                create: ["added value"].map(fr),
+                update: [{ id: renamedValue.id, value: fr("renamed value") }],
                 delete: [deletedValue.id],
               },
             },
@@ -795,9 +909,15 @@ describe.concurrent("category PATCH", () => {
       });
     expect(status).toBe(200);
     expectDefined(result);
-    const { data: stored } = await api.categories({ id: category.id }).get();
+    const { data: stored } = await api
+      .categories({ id: category.id })
+      .get({ query: { locale: LOCALE } });
     expectDefined(stored);
-    const normalize = (value: CategoryModel.categoryResult) => ({
+    const normalize = <
+      T extends { attributes: { id: string; values: { id: string }[] }[] },
+    >(
+      value: T,
+    ) => ({
       ...value,
       attributes: value.attributes
         .map((attribute) => ({
@@ -808,7 +928,7 @@ describe.concurrent("category PATCH", () => {
         }))
         .sort((a, b) => a.id.localeCompare(b.id)),
     });
-    expect(normalize(result)).toEqual(normalize(stored));
+    expect(normalize(stored)).toEqual(normalize(result));
     const updated = result.attributes.find(({ id }) => id === changed.id);
     expectDefined(updated);
     // DB default (createdAt) and JS clock (updatedAt) must share a time zone
@@ -840,7 +960,7 @@ describe.concurrent("category PATCH", () => {
     const results = await Promise.all(
       attribute.values.map(({ id }) =>
         api.categories({ id: category.id }).patch({
-          name: category.name,
+          name: fr(category.name),
           attributes: {
             update: [{ id: attribute.id, values: { delete: [id] } }],
           },
@@ -869,7 +989,7 @@ describe.concurrent("category PATCH", () => {
     const [attribute] = category.attributes;
     expectDefined(attribute);
     const result = await api.categories({ id: category.id }).patch({
-      name: category.name,
+      name: fr(category.name),
       attributes: {
         update: attribute.values.map((value) => ({
           id: attribute.id,
@@ -897,14 +1017,14 @@ describe.concurrent("category PATCH", () => {
     const [attribute] = category.attributes;
     expectDefined(attribute);
     const result = await api.categories({ id: category.id }).patch({
-      name: category.name,
+      name: fr(category.name),
       attributes: {
         update: [
           {
             id: attribute.id,
             values: {
               delete: attribute.values.map((value) => value.id),
-              create: ["replacement"],
+              create: ["replacement"].map(fr),
             },
           },
         ],
@@ -912,24 +1032,23 @@ describe.concurrent("category PATCH", () => {
     });
     expect(result.status).toBe(200);
     expect(
-      await db.query.attributeValue.findMany({
-        where: { attributeId: attribute.id },
-        columns: { value: true },
-      }),
-    ).toEqual([{ value: "replacement" }]);
+      (await storedValues(attribute.id)).map(({ value }) => value),
+    ).toEqual(["replacement"]);
   });
 
   test("should update the image alt text when renamed without a file", async () => {
     const category = await createTestCategory({ testDb });
     const name = `${category.name} renamed`;
-    const { data } = await api.categories({ id: category.id }).patch({ name });
+    const { data } = await api
+      .categories({ id: category.id })
+      .patch({ name: fr(name) });
     expectDefined(data);
     expect(data.image.altText).toBe(name);
   });
 
   test("should update category with new name only", async () => {
     const category = await api.categories.post({
-      name: "initial category",
+      name: fr("initial category"),
       file: file(filePath1),
     });
     expectDefined(category.data);
@@ -937,18 +1056,18 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: "updated category",
+        name: fr("updated category"),
       });
 
     expect(status).toBe(200);
     expectDefined(data);
     expect(data).toHaveProperty("id");
-    expect(data).toHaveProperty("name", "updated category");
+    expect(data).toHaveProperty("name", fr("updated category"));
   });
 
   test("should update category with new file only", async () => {
     const category = await api.categories.post({
-      name: "categoryuno",
+      name: fr("categoryuno"),
       file: file(filePath1),
     });
     expectDefined(category.data);
@@ -963,13 +1082,13 @@ describe.concurrent("category PATCH", () => {
     expect(status).toBe(200);
     expectDefined(data);
     expect(data).toHaveProperty("id");
-    expect(data.name).toBe(category.data.name);
+    expect(data.name).toEqual(category.data.name);
     expect(data.image).not.toBe(category.data.image);
   });
 
   test("should update category with new file and new name", async () => {
     const category = await api.categories.post({
-      name: "categorydos",
+      name: fr("categorydos"),
       file: file(filePath1),
     });
     expectDefined(category.data);
@@ -977,20 +1096,20 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: "new category",
+        name: fr("new category"),
         file: file(filePath1),
       });
 
     expect(status).toBe(200);
     expectDefined(data);
     expect(data).toHaveProperty("id");
-    expect(data).toHaveProperty("name", "new category");
+    expect(data).toHaveProperty("name", fr("new category"));
     expect(data.image).not.toBe(category.data.image);
   });
 
   test("should update category with new attribute", async () => {
     const category = await api.categories.post({
-      name: "category for attribute",
+      name: fr("category for attribute"),
       file: file(filePath1),
     });
     expectDefined(category.data);
@@ -1003,8 +1122,8 @@ describe.concurrent("category PATCH", () => {
         attributes: {
           create: [
             {
-              name: "couleur",
-              values: ["noir", "blanc"],
+              name: fr("couleur"),
+              values: ["noir", "blanc"].map(fr),
             },
           ],
         },
@@ -1013,28 +1132,28 @@ describe.concurrent("category PATCH", () => {
     expect(status).toBe(200);
     expectDefined(data);
     expect(data.attributes).toHaveLength(1);
-    expect(data.attributes[0]).toHaveProperty("name", "couleur");
+    expect(data.attributes[0]).toHaveProperty("name", fr("couleur"));
     expect(data.attributes[0]?.values).toHaveLength(2);
-    expect(data.attributes[0]?.values[0]).toHaveProperty("value", "noir");
-    expect(data.attributes[0]?.values[1]).toHaveProperty("value", "blanc");
+    expect(data.attributes[0]?.values[0]).toHaveProperty("value", fr("noir"));
+    expect(data.attributes[0]?.values[1]).toHaveProperty("value", fr("blanc"));
   });
 
   test("should update category with multiple attribute operations", async () => {
     const category = await api.categories.post({
-      name: "multi ops category",
+      name: fr("multi ops category"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir"],
+          name: fr("couleur"),
+          values: ["noir"].map(fr),
         },
         {
-          name: "taille",
-          values: ["small"],
+          name: fr("taille"),
+          values: ["small"].map(fr),
         },
         {
-          name: "poids",
-          values: ["cent grammes"],
+          name: fr("poids"),
+          values: ["cent grammes"].map(fr),
         },
       ],
     });
@@ -1043,10 +1162,10 @@ describe.concurrent("category PATCH", () => {
     expect(category.data.attributes).toHaveLength(3);
 
     const attributeToUpdate = category.data.attributes.find(
-      (a) => a.name === "couleur",
+      (a) => a.name[LOCALE] === "couleur",
     );
     const attributeToDelete = category.data.attributes.find(
-      (a) => a.name === "poids",
+      (a) => a.name[LOCALE] === "poids",
     );
     expectDefined(attributeToUpdate);
     expectDefined(attributeToDelete);
@@ -1058,14 +1177,14 @@ describe.concurrent("category PATCH", () => {
         attributes: {
           create: [
             {
-              name: "origine",
-              values: ["france", "inde"],
+              name: fr("origine"),
+              values: ["france", "inde"].map(fr),
             },
           ],
           update: [
             {
               id: attributeToUpdate.id,
-              name: "color",
+              name: fr("color"),
             },
           ],
           delete: [attributeToDelete.id],
@@ -1080,14 +1199,14 @@ describe.concurrent("category PATCH", () => {
       (a: { id: string }) => a.id === attributeToUpdate.id,
     );
     const createdAttr = data.attributes.find(
-      (a: { name: string }) => a.name === "origine",
+      (a) => a.name[LOCALE] === "origine",
     );
     const deletedAttr = data.attributes.find(
       (a: { id: string }) => a.id === attributeToDelete.id,
     );
 
     expectDefined(updatedAttr);
-    expect(updatedAttr.name).toBe("color");
+    expect(updatedAttr.name).toEqual(fr("color"));
     expectDefined(createdAttr);
     expect(createdAttr.values).toHaveLength(2);
     expect(deletedAttr).toBeUndefined();
@@ -1095,12 +1214,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should update attribute name only", async () => {
     const category = await api.categories.post({
-      name: "update name category",
+      name: fr("update name category"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir", "blanc", "rouge"],
+          name: fr("couleur"),
+          values: ["noir", "blanc", "rouge"].map(fr),
         },
       ],
     });
@@ -1117,7 +1236,7 @@ describe.concurrent("category PATCH", () => {
           update: [
             {
               id: attributeId,
-              name: "color",
+              name: fr("color"),
             },
           ],
         },
@@ -1126,22 +1245,22 @@ describe.concurrent("category PATCH", () => {
     expect(status).toBe(200);
     expectDefined(data);
     expect(data.attributes).toHaveLength(1);
-    expect(data.attributes[0]).toHaveProperty("name", "color");
+    expect(data.attributes[0]).toHaveProperty("name", fr("color"));
     expect(data.attributes[0]?.values).toHaveLength(3);
   });
 
   test("should delete attribute and cascade delete values", async () => {
     const category = await api.categories.post({
-      name: "delete attr category",
+      name: fr("delete attr category"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir", "blanc"],
+          name: fr("couleur"),
+          values: ["noir", "blanc"].map(fr),
         },
         {
-          name: "taille",
-          values: ["small", "medium"],
+          name: fr("taille"),
+          values: ["small", "medium"].map(fr),
         },
       ],
     });
@@ -1172,12 +1291,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should error if creating attribute with duplicate name", async () => {
     const category = await api.categories.post({
-      name: "duplicate create category",
+      name: fr("duplicate create category"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir"],
+          name: fr("couleur"),
+          values: ["noir"].map(fr),
         },
       ],
     });
@@ -1191,8 +1310,8 @@ describe.concurrent("category PATCH", () => {
         attributes: {
           create: [
             {
-              name: "couleur",
-              values: ["blanc"],
+              name: fr("couleur"),
+              values: ["blanc"].map(fr),
             },
           ],
         },
@@ -1204,23 +1323,23 @@ describe.concurrent("category PATCH", () => {
 
   test("should error if updating attribute to duplicate name", async () => {
     const category = await api.categories.post({
-      name: "duplicate update category",
+      name: fr("duplicate update category"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir"],
+          name: fr("couleur"),
+          values: ["noir"].map(fr),
         },
         {
-          name: "taille",
-          values: ["small"],
+          name: fr("taille"),
+          values: ["small"].map(fr),
         },
       ],
     });
 
     expectDefined(category.data);
     const tailleAttribute = category.data.attributes.find(
-      (a) => a.name === "taille",
+      (a) => a.name[LOCALE] === "taille",
     );
     expectDefined(tailleAttribute);
 
@@ -1232,7 +1351,7 @@ describe.concurrent("category PATCH", () => {
           update: [
             {
               id: tailleAttribute.id,
-              name: "couleur",
+              name: fr("couleur"),
             },
           ],
         },
@@ -1244,12 +1363,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should update category name and attributes together", async () => {
     const category = await api.categories.post({
-      name: "combined update category",
+      name: fr("combined update category"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir"],
+          name: fr("couleur"),
+          values: ["noir"].map(fr),
         },
       ],
     });
@@ -1259,12 +1378,12 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: "renamed category",
+        name: fr("renamed category"),
         attributes: {
           create: [
             {
-              name: "taille",
-              values: ["small", "large"],
+              name: fr("taille"),
+              values: ["small", "large"].map(fr),
             },
           ],
         },
@@ -1272,18 +1391,18 @@ describe.concurrent("category PATCH", () => {
 
     expect(status).toBe(200);
     expectDefined(data);
-    expect(data.name).toBe("renamed category");
+    expect(data.name).toEqual(fr("renamed category"));
     expect(data.attributes).toHaveLength(2);
   });
 
   test("should create new attribute values", async () => {
     const category = await api.categories.post({
-      name: "category with values",
+      name: fr("category with values"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir", "blanc"],
+          name: fr("couleur"),
+          values: ["noir", "blanc"].map(fr),
         },
       ],
     });
@@ -1301,7 +1420,7 @@ describe.concurrent("category PATCH", () => {
             {
               id: attributeId,
               values: {
-                create: ["rouge", "vert"],
+                create: ["rouge", "vert"].map(fr),
               },
             },
           ],
@@ -1312,22 +1431,19 @@ describe.concurrent("category PATCH", () => {
     expectDefined(data);
     expect(data.attributes).toHaveLength(1);
     expect(data.attributes[0]?.values).toHaveLength(4);
-    expect(data.attributes[0]?.values.map((v) => v.value).sort()).toEqual([
-      "blanc",
-      "noir",
-      "rouge",
-      "vert",
-    ]);
+    expect(
+      data.attributes[0]?.values.map((v) => v.value[LOCALE]).sort(),
+    ).toEqual(["blanc", "noir", "rouge", "vert"]);
   });
 
   test("should delete attribute values", async () => {
     const category = await api.categories.post({
-      name: "category for deletion",
+      name: fr("category for deletion"),
       file: file(filePath1),
       attributes: [
         {
-          name: "taille",
-          values: ["small", "medium", "large"],
+          name: fr("taille"),
+          values: ["small", "medium", "large"].map(fr),
         },
       ],
     });
@@ -1335,7 +1451,9 @@ describe.concurrent("category PATCH", () => {
     expectDefined(category.data);
     const [attribute] = category.data.attributes;
     expectDefined(attribute);
-    const valueToDelete = attribute.values.find((v) => v.value === "medium");
+    const valueToDelete = attribute.values.find(
+      (v) => v.value[LOCALE] === "medium",
+    );
     expectDefined(valueToDelete);
 
     const { data, status } = await api
@@ -1357,20 +1475,19 @@ describe.concurrent("category PATCH", () => {
     expect(status).toBe(200);
     expectDefined(data);
     expect(data.attributes[0]?.values).toHaveLength(2);
-    expect(data.attributes[0]?.values.map((v) => v.value).sort()).toEqual([
-      "large",
-      "small",
-    ]);
+    expect(
+      data.attributes[0]?.values.map((v) => v.value[LOCALE]).sort(),
+    ).toEqual(["large", "small"]);
   });
 
   test("should create and delete values in same operation", async () => {
     const category = await api.categories.post({
-      name: "category for combined ops",
+      name: fr("category for combined ops"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir", "blanc", "gris"],
+          name: fr("couleur"),
+          values: ["noir", "blanc", "gris"].map(fr),
         },
       ],
     });
@@ -1378,7 +1495,9 @@ describe.concurrent("category PATCH", () => {
     expectDefined(category.data);
     const [attribute] = category.data.attributes;
     expectDefined(attribute);
-    const valueToDelete = attribute.values.find((v) => v.value === "gris");
+    const valueToDelete = attribute.values.find(
+      (v) => v.value[LOCALE] === "gris",
+    );
     expectDefined(valueToDelete);
 
     const { data, status } = await api
@@ -1390,7 +1509,7 @@ describe.concurrent("category PATCH", () => {
             {
               id: attribute.id,
               values: {
-                create: ["rouge", "bleu"],
+                create: ["rouge", "bleu"].map(fr),
                 delete: [valueToDelete.id],
               },
             },
@@ -1401,22 +1520,19 @@ describe.concurrent("category PATCH", () => {
     expect(status).toBe(200);
     expectDefined(data);
     expect(data.attributes[0]?.values).toHaveLength(4);
-    expect(data.attributes[0]?.values.map((v) => v.value).sort()).toEqual([
-      "blanc",
-      "bleu",
-      "noir",
-      "rouge",
-    ]);
+    expect(
+      data.attributes[0]?.values.map((v) => v.value[LOCALE]).sort(),
+    ).toEqual(["blanc", "bleu", "noir", "rouge"]);
   });
 
   test("should fail when creating duplicate value", async () => {
     const category = await api.categories.post({
-      name: "category duplicate test",
+      name: fr("category duplicate test"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir", "blanc"],
+          name: fr("couleur"),
+          values: ["noir", "blanc"].map(fr),
         },
       ],
     });
@@ -1434,7 +1550,7 @@ describe.concurrent("category PATCH", () => {
             {
               id: attributeId,
               values: {
-                create: ["noir"], // Already exists
+                create: ["noir"].map(fr), // Already exists
               },
             },
           ],
@@ -1451,12 +1567,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should fail when deleting non-existent value ID", async () => {
     const category = await api.categories.post({
-      name: "category invalid id test",
+      name: fr("category invalid id test"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir"],
+          name: fr("couleur"),
+          values: ["noir"].map(fr),
         },
       ],
     });
@@ -1491,12 +1607,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should update attribute name and values together", async () => {
     const category = await api.categories.post({
-      name: "category combined update",
+      name: fr("category combined update"),
       file: file(filePath1),
       attributes: [
         {
-          name: "couleur",
-          values: ["noir", "blanc"],
+          name: fr("couleur"),
+          values: ["noir", "blanc"].map(fr),
         },
       ],
     });
@@ -1513,9 +1629,9 @@ describe.concurrent("category PATCH", () => {
           update: [
             {
               id: attribute.id,
-              name: "color",
+              name: fr("color"),
               values: {
-                create: ["rouge"],
+                create: ["rouge"].map(fr),
               },
             },
           ],
@@ -1524,23 +1640,21 @@ describe.concurrent("category PATCH", () => {
 
     expect(status).toBe(200);
     expectDefined(data);
-    expect(data.attributes[0]?.name).toBe("color");
+    expect(data.attributes[0]?.name).toEqual(fr("color"));
     expect(data.attributes[0]?.values).toHaveLength(3);
-    expect(data.attributes[0]?.values.map((v) => v.value).sort()).toEqual([
-      "blanc",
-      "noir",
-      "rouge",
-    ]);
+    expect(
+      data.attributes[0]?.values.map((v) => v.value[LOCALE]).sort(),
+    ).toEqual(["blanc", "noir", "rouge"]);
   });
 
   test("should update only values without changing name", async () => {
     const category = await api.categories.post({
-      name: "category values only",
+      name: fr("category values only"),
       file: file(filePath1),
       attributes: [
         {
-          name: "taille",
-          values: ["small"],
+          name: fr("taille"),
+          values: ["small"].map(fr),
         },
       ],
     });
@@ -1558,7 +1672,7 @@ describe.concurrent("category PATCH", () => {
             {
               id: attributeId,
               values: {
-                create: ["large", "medium"],
+                create: ["large", "medium"].map(fr),
               },
             },
           ],
@@ -1567,7 +1681,7 @@ describe.concurrent("category PATCH", () => {
 
     expect(status).toBe(200);
     expectDefined(data);
-    expect(data.attributes[0]?.name).toBe("taille");
+    expect(data.attributes[0]?.name).toEqual(fr("taille"));
     expect(data.attributes[0]?.values).toHaveLength(3);
   });
 });

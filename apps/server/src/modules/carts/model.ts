@@ -56,7 +56,7 @@ export type itemsBody = UnwrapSchema<typeof itemsBody>;
 
 export const checkoutBody = t.Pick(
   orderCheckoutBody,
-  ["shippingAddress", "addressConfirmed"],
+  ["shippingAddress", "addressConfirmed", "locale"],
   { additionalProperties: false },
 );
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
