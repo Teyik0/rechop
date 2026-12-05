@@ -94,16 +94,22 @@ function Issue({
   onQuantity: (quantity: number) => void;
   pending: boolean;
 }) {
-  if (line.issue === "UNAVAILABLE" || line.available === 0) {
+  if (line.issue === "UNAVAILABLE") {
     return (
       <p className={`${dot} before:bg-ember`}>
         <span>
-          <b className="font-medium">
-            {line.issue === "UNAVAILABLE"
-              ? "N’est plus disponible."
-              : "N’est plus en stock."}
-          </b>{" "}
-          Retirez-le pour continuer.
+          <b className="font-medium">N’est plus disponible.</b> Retirez-le pour
+          continuer.
+        </span>
+      </p>
+    );
+  }
+  if (line.available === 0) {
+    return (
+      <p className={`${dot} before:bg-ember`}>
+        <span>
+          <b className="font-medium">Stock insuffisant.</b> Retirez-le ou
+          réduisez vos autres articles.
         </span>
       </p>
     );

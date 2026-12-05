@@ -70,7 +70,7 @@ export const stockError = (available: number, held: number) => {
   if (available <= held) {
     return held
       ? "Votre panier contient déjà tout le stock disponible."
-      : "Cet article n’est plus en stock.";
+      : "Le stock restant ne permet pas d’en ajouter.";
   }
   return held
     ? `Il n’en reste que ${available}, dont ${held} déjà dans votre panier.`
