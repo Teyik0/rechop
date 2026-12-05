@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
+import { localeRouter } from "@spice-world/server/modules/locales";
 import { routeTools } from "@spice-world/server/modules/mcp/tools";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { standardSchema } from "@spice-world/ui/lib/schema";
@@ -35,6 +36,7 @@ import {
 } from "../src/app/(dashboard)/products/components/stock";
 
 const api = new Elysia()
+  .use(localeRouter)
   .use(productsRouter)
   .use(categoryRouter)
   .use(inventoryRouter);
@@ -231,7 +233,7 @@ const cases: Case[] = [
       'one 250g variant at 24.90 € that takes one jar from our existing "cumin jars" stock and one from our existing "paprika jars" stock',
     values: ["250g"],
     expected: ["list_inventories"],
-    maxCalls: 4,
+    maxCalls: 5,
     check: ({ layout, stocks, variants }) => {
       expect(layout).toBe("CUSTOM");
       expect(stocks.map(({ name }) => name).toSorted()).toEqual([
@@ -266,7 +268,7 @@ describe.concurrent(
   () => {
     test.each(cases)(
       "$id",
-      async ({ check, expected = [], maxCalls = 3, name, request, values }) => {
+      async ({ check, expected = [], maxCalls = 4, name, request, values }) => {
         const runs = await Promise.all(
           Array.from({ length: trials }, () =>
             ask(

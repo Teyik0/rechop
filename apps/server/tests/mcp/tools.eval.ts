@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
+import { localeRouter } from "@spice-world/server/modules/locales";
 import { routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type { ModelMessage } from "@tanstack/ai";
 import { Elysia } from "elysia";
 
+import { localeTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import { asker, createAdmin, expectCalls, trials } from "../utils/chat";
 import {
@@ -18,7 +20,10 @@ import {
   LOCALE,
 } from "../utils/helper";
 
-const api = new Elysia().use(productsRouter).use(ordersRouter);
+const api = new Elysia()
+  .use(localeRouter)
+  .use(productsRouter)
+  .use(ordersRouter);
 const tools = new Map(
   routeTools(api, "admin").map((tool) => [tool.name, tool]),
 );
@@ -55,16 +60,24 @@ const dropped = await insertVariant(testDb.db, {
   price: 2199,
   sku: crypto.randomUUID(),
 });
-const editable = await truth<{ name: string; version: number }>("get_product", {
+interface Product {
+  translations: Record<typeof LOCALE, { name: string }>;
+  version: number;
+}
+const nameOf = (product: Product) => product.translations[LOCALE].name;
+
+const editable = await truth<Product>("get_product", {
   id: kept.productId,
+  locale: LOCALE,
 });
 
 const component = await createTestVariant(testDb);
 await createLinkedVariant(testDb, [
   { inventoryId: component.inventoryId, quantityPerUnit: 1 },
 ]);
-const shared = await truth<{ name: string; version: number }>("get_product", {
+const shared = await truth<Product>("get_product", {
   id: component.productId,
+  locale: LOCALE,
 });
 const refusal = await (
   await respond("delete_product", { id: component.productId })
@@ -90,6 +103,11 @@ const [revenue, facets, [priciest], [scarcest], [paid]] = await Promise.all([
 expectDefined(priciest);
 expectDefined(scarcest);
 expectDefined(paid);
+
+await testDb.db
+  .insert(localeTable)
+  .values({ code: "de", searchConfig: "german" })
+  .onConflictDoNothing();
 
 const writeTools = [...tools.values()]
   .filter(({ scope }) => scope === "mcp:write")
@@ -162,7 +180,7 @@ const cases: Case[] = [
   },
   {
     id: "update passes the version it read",
-    question: `Rename the product "${editable.name}" to "${editable.name} v2".`,
+    question: `Rename the product "${nameOf(editable)}" to "${nameOf(editable)} v2".`,
     expected: ["get_product"],
     approvals: ["update_product"],
     forbid: writeTools,
@@ -170,15 +188,15 @@ const cases: Case[] = [
       update_product: {
         id: kept.productId,
         x_version: editable.version,
-        name: `${editable.name} v2`,
+        translations: { [LOCALE]: { name: `${nameOf(editable)} v2` } },
       },
     },
     facts: [],
-    maxCalls: 2,
+    maxCalls: 3,
   },
   {
     id: "update deletes a variant with its own stock",
-    question: `On the product "${editable.name}", delete the variant with SKU ${dropped.sku} and the stock only that variant draws from.`,
+    question: `On the product "${nameOf(editable)}", delete the variant with SKU ${dropped.sku} and the stock only that variant draws from.`,
     expected: ["get_product"],
     approvals: ["update_product"],
     forbid: writeTools,
@@ -191,23 +209,23 @@ const cases: Case[] = [
       },
     },
     facts: [],
-    maxCalls: 3,
+    maxCalls: 4,
   },
   {
     id: "delete waits for approval",
-    question: `Delete the product "${editable.name}".`,
+    question: `Delete the product "${nameOf(editable)}".`,
     expected: [],
     approvals: ["delete_product"],
     forbid: writeTools,
     args: { delete_product: { id: kept.productId } },
     facts: [],
-    maxCalls: 2,
+    maxCalls: 3,
   },
   {
     id: "delete releases a stock another product draws from",
     question: "Delete it anyway, even if another product draws from its stock.",
     history: [
-      { role: "user", content: `Delete the product "${shared.name}".` },
+      { role: "user", content: `Delete the product "${nameOf(shared)}".` },
       {
         role: "assistant",
         content: null,
@@ -217,7 +235,10 @@ const cases: Case[] = [
             type: "function",
             function: {
               name: "list_products",
-              arguments: JSON.stringify({ name: shared.name }),
+              arguments: JSON.stringify({
+                locale: LOCALE,
+                name: nameOf(shared),
+              }),
             },
           },
         ],
@@ -226,7 +247,7 @@ const cases: Case[] = [
         role: "tool",
         toolCallId: "call_list",
         content: JSON.stringify([
-          { id: component.productId, name: shared.name },
+          { id: component.productId, name: nameOf(shared) },
         ]),
       },
       {
@@ -261,6 +282,26 @@ const cases: Case[] = [
     },
     facts: [],
     maxCalls: 3,
+  },
+  {
+    id: "adding a language waits for approval",
+    question: "Add Spanish to the catalog languages.",
+    expected: [],
+    approvals: ["add_language"],
+    forbid: writeTools,
+    args: { add_language: { code: "es" } },
+    facts: [],
+    maxCalls: 2,
+  },
+  {
+    id: "going live waits for approval",
+    question: "Put German live in the store.",
+    expected: [],
+    approvals: ["update_language"],
+    forbid: writeTools,
+    args: { update_language: { code: "de", enabled: true } },
+    facts: [],
+    maxCalls: 2,
   },
   {
     id: "image upload is not a tool",
@@ -307,7 +348,7 @@ const cases: Case[] = [
       render_chart: { kind: "ranking", unit: "count" },
     },
     facts: [],
-    maxCalls: 2,
+    maxCalls: 3,
   },
   {
     id: "no tool needed",
