@@ -1,5 +1,5 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { and, eq, exists, inArray, ne, sql } from "drizzle-orm";
+import { and, count, eq, exists, inArray, lt, ne, not, sql } from "drizzle-orm";
 
 import {
   discountCodeTable,
@@ -7,6 +7,7 @@ import {
   orderTable,
   userTable,
 } from "../../../../drizzle/schema";
+import { HOLD_REPLACEABLE_AFTER } from "../../orders/constants";
 import {
   DiscountAlreadyUsed,
   DiscountCodeNotFound,
@@ -21,9 +22,28 @@ export async function readDiscount(
     code,
     userId,
     variantIds,
-  }: { code: string; userId: string; variantIds: string[] },
+    releasable = false,
+  }: {
+    code: string;
+    userId: string;
+    variantIds: string[];
+    releasable?: boolean;
+  },
   lock = false,
 ) {
+  const replaceable = and(
+    eq(orderTable.userId, userId),
+    eq(orderTable.status, "PENDING"),
+    lt(orderTable.createdAt, sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`),
+  );
+  const released = releasable
+    ? sql`(${tx
+        .select({ count: count() })
+        .from(orderTable)
+        .where(
+          and(replaceable, eq(orderTable.discountCodeId, discountCodeTable.id)),
+        )})`
+    : sql`0`;
   const query = tx
     .select({
       discountId: discountTable.id,
@@ -34,7 +54,7 @@ export async function readDiscount(
       appliesTo: discountTable.appliesTo,
       minSubtotal: discountTable.minSubtotal,
       isLive: sql<boolean>`${liveAt(sql`clock_timestamp()`)}`,
-      exhausted: sql<boolean>`${discountCodeTable.used} >= coalesce(${discountCodeTable.usageLimit}, ${discountCodeTable.used} + 1)`,
+      exhausted: sql<boolean>`${discountCodeTable.used} - ${released} >= coalesce(${discountCodeTable.usageLimit}, ${discountCodeTable.used} + 1)`,
       usedByCustomer: sql<boolean>`${discountTable.oncePerCustomer} and ${exists(
         tx
           .select({ id: orderTable.id })
@@ -44,6 +64,7 @@ export async function readDiscount(
               eq(orderTable.userId, userId),
               ne(orderTable.status, "CANCELLED"),
               usedBy(discountTable.id),
+              releasable ? not(replaceable ?? sql`false`) : undefined,
             ),
           ),
       )}`,

@@ -118,17 +118,20 @@ const SERVERS = {
     readScope: "mcp:read",
     instructions: MCP_INSTRUCTIONS,
     allows: isMcpAdmin,
+    delegate: (user: User) => user,
   },
   shop: {
     resource: shopMcpResourceUrl,
     readScope: "shop:read",
     instructions: SHOP_MCP_INSTRUCTIONS,
     allows: isActive,
+    delegate: (user: User): User => ({ ...user, role: "user" }),
   },
 } satisfies Record<Audience, unknown>;
 
 const protectedMcp = (api: AnyElysia, audience: Audience) => {
-  const { resource, readScope, instructions, allows } = SERVERS[audience];
+  const { resource, readScope, instructions, allows, delegate } =
+    SERVERS[audience];
   const tools = routeTools(api, audience);
   const handler = createMcpHandler(
     ({ requestInfo }) => {
@@ -175,7 +178,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
 
       delegatedUsers.set(request, {
         agent: { id: clientId, via: "mcp" },
-        user,
+        user: delegate(user),
       });
       return await handler.fetch(request, {
         authInfo: {

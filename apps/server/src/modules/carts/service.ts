@@ -9,12 +9,11 @@ import {
 } from "../../../drizzle/schema";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readDiscount } from "../discounts/helpers/redeem";
-import { VariantNotAvailable } from "../orders/errors";
-import { refusal, sumLines } from "../orders/helpers/cart";
 import { orderService } from "../orders/service";
 import { CartEmpty, CartFull } from "./errors";
+import { patchedItems } from "./helpers/patch";
 import {
-  checkItems,
+  lockCart,
   readCode,
   readItems,
   readPricedCart,
@@ -46,67 +45,29 @@ export const cartService = {
     return await catchConstraints(
       [CartFull],
       db.transaction(async (tx) => {
+        const next = await patchedItems(tx, userId, items);
+        if (next instanceof Error) {
+          return next;
+        }
         const set = items?.set ?? [];
-        const removed = new Set(items?.remove);
-        const locked = set.length
-          ? await tx
-              .select({ id: productVariantTable.id })
-              .from(productVariantTable)
-              .where(
-                inArray(
-                  productVariantTable.id,
-                  set.map(({ variantId }) => variantId),
-                ),
-              )
-              .orderBy(asc(productVariantTable.id))
-              .for("key share")
-          : [];
-        const lockedIds = new Set(locked.map(({ id }) => id));
-        const missing = set.find(({ variantId }) => !lockedIds.has(variantId));
-        if (missing) {
-          return new VariantNotAvailable(
-            `Variant ${missing.variantId} is not available for purchase`,
-          );
-        }
-        const setIds = new Set(set.map(({ variantId }) => variantId));
-        const next = [
-          ...(await readItems(tx, userId)).filter(
-            ({ variantId }) =>
-              !(removed.has(variantId) || setIds.has(variantId)),
-          ),
-          ...set,
-        ];
-        const { lines, issues } = await checkItems(tx, next);
-        const issue = set
-          .map(({ variantId }) => issues.get(variantId))
-          .find(Boolean);
-        if (issue) {
-          return issue;
-        }
-        const refused = refusal(
-          sumLines(lines.filter((line) => !issues.has(line.variantId))),
-        );
-        if (refused) {
-          return refused;
-        }
         const discount = discountCode
           ? await readDiscount(tx, {
               code: discountCode,
               userId,
               variantIds: next.map(({ variantId }) => variantId),
+              releasable: true,
             })
           : undefined;
         if (discount instanceof Error) {
           return discount;
         }
-        await tx.insert(cartTable).values({ userId }).onConflictDoNothing();
-        if (removed.size) {
+        if (items?.remove) {
           await tx
             .delete(cartItemTable)
             .where(
               and(
                 eq(cartItemTable.userId, userId),
-                inArray(cartItemTable.variantId, [...removed]),
+                inArray(cartItemTable.variantId, items.remove),
               ),
             );
         }
@@ -157,7 +118,7 @@ export const cartService = {
           .for("key share", { of: productVariantTable });
         const liveIds = new Set(live.map(({ id }) => id));
         const kept = items.filter(({ variantId }) => liveIds.has(variantId));
-        await tx.insert(cartTable).values({ userId }).onConflictDoNothing();
+        await lockCart(tx, userId);
         if (kept.length) {
           await tx
             .insert(cartItemTable)

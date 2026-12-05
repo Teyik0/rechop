@@ -6,9 +6,9 @@ import type * as DiscountModel from "@spice-world/server/modules/discounts/model
 import { discountService } from "@spice-world/server/modules/discounts/service";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productService } from "@spice-world/server/modules/products/service";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
-import { productTable } from "../drizzle/schema";
+import { orderTable, productTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   createSessionCookie,
@@ -122,6 +122,16 @@ describe.concurrent("cart", () => {
         detail: `Insufficient stock for variant ${scarce.id}`,
       },
     });
+    const unchanged = await api.account.cart.get();
+    expect(
+      unchanged.data?.lines.map(({ variantId, quantity }) => ({
+        variantId,
+        quantity,
+      })),
+    ).toEqual([
+      { variantId: cumin.id, quantity: 1 },
+      { variantId: paprika.id, quantity: 2 },
+    ]);
     const { data } = await api.account.cart.patch({
       items: {
         set: [{ variantId: cumin.id, quantity: 4 }],
@@ -336,6 +346,66 @@ describe.concurrent("cart", () => {
       items: { set: [{ variantId: last.id, quantity: 1 }] },
     });
     expect(error).toMatchObject({ status: 409, value: { code: "CART_FULL" } });
+  });
+
+  test("serializes concurrent patches of one cart", async () => {
+    const api = await shopper();
+    const [cumin, paprika] = await Promise.all([
+      createTestVariant(testDb),
+      createTestVariant(testDb),
+    ]);
+    const patches = await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        api.account.cart.patch({
+          items: {
+            set: (index % 2 ? [cumin, paprika] : [paprika, cumin]).map(
+              ({ id }) => ({ variantId: id, quantity: index + 1 }),
+            ),
+          },
+        }),
+      ),
+    );
+    expect(patches.map(({ error }) => error)).toEqual(
+      Array.from({ length: 6 }, () => null),
+    );
+  });
+
+  test("treats the shopper's own abandoned checkout as releasable", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb, { price: 2000 });
+    const code = await createDiscount({
+      kind: "AMOUNT",
+      value: 500,
+      appliesTo: "ORDER",
+      oncePerCustomer: true,
+    });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+      discountCode: code,
+    });
+    const first = await api.account.cart.checkout.post({ shippingAddress });
+    expectDefined(first.data);
+    const { data: held } = await api.account.cart.get();
+    expect(held?.discount?.problem).toBeString();
+
+    await testDb.db
+      .update(orderTable)
+      .set({ createdAt: sql`now() - interval '1 minute'` })
+      .where(eq(orderTable.id, first.data.order.id));
+    const { data: released } = await api.account.cart.get();
+    expect(released).toMatchObject({
+      discount: { code, problem: null },
+      discountAmount: 500,
+      blockedBy: null,
+    });
+    const reapplied = await api.account.cart.patch({ discountCode: code });
+    expect(reapplied.error).toBeNull();
+    const second = await api.account.cart.checkout.post({ shippingAddress });
+    expect(second.error).toBeNull();
+    expect(second.data?.order).toMatchObject({
+      discountCode: code,
+      discountAmount: 500,
+    });
   });
 
   test("checks out the cart and removes what was paid", async () => {

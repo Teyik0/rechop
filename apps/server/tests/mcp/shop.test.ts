@@ -137,8 +137,11 @@ const exchange = async (
   return token;
 };
 
-const connectCustomer = async (scope = "shop:read shop:write") => {
-  const cookie = await createSessionCookie(testDb, "user");
+const connectCustomer = async (
+  scope = "shop:read shop:write",
+  role: "user" | "admin" = "user",
+) => {
+  const cookie = await createSessionCookie(testDb, role);
   const clientId = await registerClient();
   const { oauthQuery, verifier } = await authorize(cookie, clientId, {
     scope,
@@ -240,6 +243,19 @@ describe.concurrent("shop MCP", () => {
     const { token } = await connectCustomer();
     const admin = await rpc(mcpResourceUrl, token, "tools/list");
     expect(admin.status).toBe(401);
+  });
+
+  test("delegates an admin as a customer on the shop server", async () => {
+    const { token } = await connectCustomer("shop:read", "admin");
+    const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
+      name: "list_products",
+      arguments: { sortBy: "stock" },
+    });
+    const called = (await call.json()) as {
+      result: { isError: boolean; content: [{ text: string }] };
+    };
+    expect(called.result.isError).toBe(true);
+    expect(called.result.content[0].text).toContain("STOCK_SORT_FORBIDDEN");
   });
 
   test("refuses a customer the admin resource at consent", async () => {

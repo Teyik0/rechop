@@ -1,5 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { and, asc, eq, exists, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, exists, gt, gte, sql } from "drizzle-orm";
 
 import {
   cartItemTable,
@@ -24,19 +24,10 @@ export async function removeOrdered(
     .where(eq(orderItemTable.orderId, orderId))
     .as("ordered");
   await tx
-    .select({ variantId: cartItemTable.variantId })
-    .from(cartItemTable)
-    .where(
-      and(
-        eq(cartItemTable.userId, userId),
-        inArray(
-          cartItemTable.variantId,
-          tx.select({ variantId: ordered.variantId }).from(ordered),
-        ),
-      ),
-    )
-    .orderBy(asc(cartItemTable.variantId))
-    .for("update");
+    .select({ userId: cartTable.userId })
+    .from(cartTable)
+    .where(eq(cartTable.userId, userId))
+    .for("no key update");
   await tx.delete(cartItemTable).where(
     and(
       eq(cartItemTable.userId, userId),
@@ -62,6 +53,7 @@ export async function removeOrdered(
       and(
         eq(cartItemTable.userId, userId),
         eq(cartItemTable.variantId, ordered.variantId),
+        gt(cartItemTable.quantity, ordered.quantity),
       ),
     );
   if (discountCodeId) {

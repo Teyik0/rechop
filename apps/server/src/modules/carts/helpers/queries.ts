@@ -33,6 +33,15 @@ export const readItems = (tx: Tx | typeof db, userId: string) =>
     .where(eq(cartItemTable.userId, userId))
     .orderBy(asc(cartItemTable.createdAt), asc(cartItemTable.variantId));
 
+export async function lockCart(tx: Tx, userId: string) {
+  await tx.insert(cartTable).values({ userId }).onConflictDoNothing();
+  await tx
+    .select({ userId: cartTable.userId })
+    .from(cartTable)
+    .where(eq(cartTable.userId, userId))
+    .for("no key update");
+}
+
 export const readCode = async (tx: Tx | typeof db, userId: string) => {
   const [cart] = await tx
     .select({ code: discountCodeTable.code })
@@ -100,6 +109,7 @@ async function quoteCode(
     code,
     userId,
     variantIds: lines.map(({ variantId }) => variantId),
+    releasable: true,
   });
   if (discount instanceof Error) {
     return discount;
