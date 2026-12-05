@@ -12,23 +12,30 @@ export async function setCollections(
   collectionIds: string[],
 ) {
   const { collectionId, position } = collectionProductTable;
-  const memberships = await tx
-    .select({ collectionId })
-    .from(collectionProductTable)
-    .where(eq(collectionProductTable.productId, productId));
-  const current = memberships.map((m) => m.collectionId);
+  const memberships = async () => {
+    const rows = await tx
+      .select({ collectionId })
+      .from(collectionProductTable)
+      .where(eq(collectionProductTable.productId, productId));
+    return rows.map((row) => row.collectionId);
+  };
+  const involved = new Set([...collectionIds, ...(await memberships())]);
+  if (!involved.size) {
+    return;
+  }
+  await tx
+    .select({ id: collectionTable.id })
+    .from(collectionTable)
+    .where(inArray(collectionTable.id, [...involved]))
+    .orderBy(asc(collectionTable.id))
+    .for("update");
+  const current = await memberships();
   const added = collectionIds.filter((id) => !current.includes(id));
   const removed = current.filter((id) => !collectionIds.includes(id));
   const changed = [...added, ...removed];
   if (!changed.length) {
     return;
   }
-  await tx
-    .select({ id: collectionTable.id })
-    .from(collectionTable)
-    .where(inArray(collectionTable.id, changed))
-    .orderBy(asc(collectionTable.id))
-    .for("update");
   await tx
     .update(collectionTable)
     .set({ version: sql`${collectionTable.version} + 1` })

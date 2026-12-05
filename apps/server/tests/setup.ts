@@ -25,19 +25,16 @@ export const testDb = await createTestDatabase(
 );
 
 afterAll(async () => {
-  const drift = {
-    listing: await listingDrift(testDb),
-    usage: await usageDrift(testDb),
-    reserved: await reservedDrift(testDb),
-    discountUsed: await discountUsedDrift(testDb),
-  };
   const { db } = await import("@spice-world/server/lib/db"); // Must stay dynamic: lib/db reads DATABASE_URL when it is loaded.
-  await db.$client.close();
-  await testDb.destroy();
-  expect(drift).toEqual({
-    listing: [],
-    usage: [],
-    reserved: [],
-    discountUsed: [],
-  });
+  try {
+    expect({
+      listing: await listingDrift(testDb),
+      usage: await usageDrift(testDb),
+      reserved: await reservedDrift(testDb),
+      discountUsed: await discountUsedDrift(testDb),
+    }).toEqual({ listing: [], usage: [], reserved: [], discountUsed: [] });
+  } finally {
+    await db.$client.close();
+    await testDb.destroy();
+  }
 });

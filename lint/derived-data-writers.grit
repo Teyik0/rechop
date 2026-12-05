@@ -6,9 +6,13 @@ or {
     $call <: not within JsFunctionDeclaration(id = `refreshListing`),
     register_diagnostic(span=$call, message="ProductListing is derived: only refreshListing writes it")
   },
-  `$db.$write(inventoryTable).$fill($payload)` as $call where {
-    $write <: or { `insert`, `update` },
-    $fill <: or { `set`, `values` },
+  or {
+    `$db.$write(inventoryTable).$fill($payload)` where {
+      $write <: or { `insert`, `update` },
+      $fill <: or { `set`, `values` }
+    },
+    `$db.insert(inventoryTable).values($_).onConflictDoUpdate($payload)`
+  } as $call where {
     $payload <: contains or {
       JsPropertyObjectMember(name = r"minPerUnit|maxPerUnit|selling"),
       JsShorthandPropertyObjectMember(name = r"minPerUnit|maxPerUnit|selling")
@@ -16,12 +20,32 @@ or {
     $call <: not within JsFunctionDeclaration(id = `refreshPerUnit`),
     register_diagnostic(span=$call, message="Inventory c_ columns are derived: only refreshPerUnit writes them")
   },
-  `$db.update(inventoryTable).set($payload)` as $call where {
+  or {
+    `$db.$write(inventoryTable).$fill($payload)` where {
+      $write <: or { `insert`, `update` },
+      $fill <: or { `set`, `values` }
+    },
+    `$db.insert(inventoryTable).values($_).onConflictDoUpdate($payload)`
+  } as $call where {
     $payload <: contains or {
       JsPropertyObjectMember(name = `reserved`),
       JsShorthandPropertyObjectMember(name = `reserved`)
     },
     $call <: not within JsFunctionDeclaration(id = `moveStock`),
     register_diagnostic(span=$call, message="Inventory.reserved is derived: only moveStock writes it")
+  },
+  or {
+    `$db.$write(discountCodeTable).$fill($payload)` where {
+      $write <: or { `insert`, `update` },
+      $fill <: or { `set`, `values` }
+    },
+    `$db.insert(discountCodeTable).values($_).onConflictDoUpdate($payload)`
+  } as $call where {
+    $payload <: contains or {
+      JsPropertyObjectMember(name = `used`),
+      JsShorthandPropertyObjectMember(name = `used`)
+    },
+    $call <: not within JsFunctionDeclaration(id = `moveUses`),
+    register_diagnostic(span=$call, message="DiscountCode.used is derived: only moveUses writes it")
   }
 }
