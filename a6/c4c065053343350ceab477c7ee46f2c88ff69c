@@ -1,0 +1,49 @@
+apps/storefront/src/app/commande/components/address-form.tsx
+  s_ad1b8062f8724a::t_7fdf75d86a0f92 1-153
+apps/storefront/tsconfig.json
+  s_ad1b8062f8724a::t_99796006dbdf4c 7
+apps/storefront/src/app/commande/page.tsx
+  s_ad1b8062f8724a::t_4f554d74be73cb 6,40
+  s_ad1b8062f8724a::t_7fdf75d86a0f92 49,67
+  s_ad1b8062f8724a::t_ad5edaa7310792 4,7,10
+apps/storefront/src/app/globals.css
+  s_ad1b8062f8724a::t_e849bdf8b19128 5,105-108
+apps/storefront/package.json
+  s_ad1b8062f8724a::t_32eac5d5f5a173 14,29
+.github/workflows/preview.yaml
+  s_ad1b8062f8724a::t_07f941b3df15d7 23
+apps/storefront/src/lib/env.ts
+  s_ad1b8062f8724a::t_3c10bb5de8d9bb 10,16
+apps/storefront/.env.example
+  s_ad1b8062f8724a::t_07f941b3df15d7 3-4
+sst.config.ts
+  s_ad1b8062f8724a::t_07f941b3df15d7 81-83,139,209-213
+  s_ad1b8062f8724a::t_8c14715d8b5461 214
+apps/server/src/modules/orders/model.ts
+  s_ad1b8062f8724a::t_b29cfba9b6020c 44
+apps/storefront/src/app/commande/components/street.tsx
+  s_ad1b8062f8724a::t_12c9bbb36ebe4c 1-16,18-20,23-53,56-116,118-166
+  s_ad1b8062f8724a::t_4f554d74be73cb 17,21-22,54-55
+  s_ad1b8062f8724a::t_e849bdf8b19128 117
+apps/storefront/src/lib/maps.ts
+  s_ad1b8062f8724a::t_12c9bbb36ebe4c 1-5,7-11,21-23,25-42
+  s_ad1b8062f8724a::t_4f554d74be73cb 6,12-20,24
+bun.lock
+  s_ad1b8062f8724a::t_7e0a6dd1cc7188 98,113,481-482,885-886
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a6c4c065053343350ceab477c7ee46f2c88ff69c",
+  "prompts": {},
+  "sessions": {
+    "s_ad1b8062f8724a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b332afc-f1ae-4c2b-8f00-48747be7a034",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
