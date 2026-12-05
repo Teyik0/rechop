@@ -9,17 +9,13 @@ import {
   desc,
   eq,
   gt,
-  ilike,
   inArray,
   isNull,
-  max,
   not,
   or,
   sql,
-  sum,
 } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
-import type { SelectedFields } from "drizzle-orm/pg-core";
+import type { SQLWrapper } from "drizzle-orm";
 
 import {
   accountTable,
@@ -28,117 +24,25 @@ import {
   oauthClientTable,
   oauthConsentTable,
   oauthRefreshTokenTable,
-  orderTable,
   passkeyTable,
   sessionTable,
   userTable,
 } from "../../../drizzle/schema";
-import { likePattern } from "../shared";
 import {
   ApiKeyNotFound,
   AppNotFound,
   SessionNotFound,
   UserNotFound,
 } from "./errors";
-import type * as UserModel from "./model";
-
-const banned = sql<boolean>`(coalesce(${userTable.banned}, false) and (${userTable.banExpires} is null or ${userTable.banExpires} > now()))`;
-
-const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
-  db
-    .select(selection)
-    .from(orderTable)
-    .where(
-      and(
-        eq(orderTable.userId, userTable.id),
-        inArray(orderTable.status, ["PAID", "FULFILLED"]),
-      ),
-    );
-
-const listColumns = {
-  id: userTable.id,
-  name: userTable.name,
-  email: userTable.email,
-  emailVerified: userTable.emailVerified,
-  image: userTable.image,
-  role: userTable.role,
+import { activity, listColumns, paidStats, sortKeys } from "./helpers/listing";
+import {
   banned,
-  banReason: userTable.banReason,
-  banExpires: userTable.banExpires,
-  ordersCount: sql`${paidOrders({ value: count() })}`.mapWith(Number),
-  totalSpent: sql<number>`coalesce(${paidOrders({ value: sum(orderTable.totalAmount) })}, 0)::int`,
-  lastOrderAt: sql<Date | null>`${paidOrders({
-    value: max(orderTable.createdAt),
-  })}`.mapWith(orderTable.createdAt),
-  lastActiveAt: sql<Date | null>`${db
-    .select({ value: max(sessionTable.updatedAt) })
-    .from(sessionTable)
-    .where(eq(sessionTable.userId, userTable.id))}`.mapWith(
-    sessionTable.updatedAt,
-  ),
-  createdAt: userTable.createdAt,
-};
-
-const paidStats = db
-  .select({
-    userId: orderTable.userId,
-    ordersCount: count().as("ordersCount"),
-    totalSpent: sum(orderTable.totalAmount).as("totalSpent"),
-    lastOrderAt: max(orderTable.createdAt).as("lastOrderAt"),
-  })
-  .from(orderTable)
-  .where(inArray(orderTable.status, ["PAID", "FULFILLED"]))
-  .groupBy(orderTable.userId)
-  .as("paidStats");
-
-const activity = db
-  .select({
-    userId: sessionTable.userId,
-    lastActiveAt: max(sessionTable.updatedAt).as("lastActiveAt"),
-  })
-  .from(sessionTable)
-  .groupBy(sessionTable.userId)
-  .as("activity");
-
-const sortKeys = {
-  createdAt: userTable.createdAt,
-  name: userTable.name,
-  ordersCount: sql`coalesce(${paidStats.ordersCount}, 0)`,
-  totalSpent: sql`coalesce(${paidStats.totalSpent}, 0)`,
-  lastOrderAt: paidStats.lastOrderAt,
-  lastActiveAt: activity.lastActiveAt,
-};
-
-const hasOrders = inArray(
-  userTable.id,
-  db
-    .select({ id: orderTable.userId })
-    .from(orderTable)
-    .where(inArray(orderTable.status, ["PAID", "FULFILLED"])),
-);
-
-const joinedRecently = gt(userTable.createdAt, sql`now() - interval '30 days'`);
-
-const listConditions = ({
-  search,
-  filter,
-  orders,
-  joined,
-}: Partial<UserModel.getQuery>) => {
-  const pattern = search && likePattern(search);
-  return {
-    search: pattern
-      ? or(ilike(userTable.name, pattern), ilike(userTable.email, pattern))
-      : undefined,
-    filter:
-      filter && (filter === "banned" ? banned : eq(userTable.role, filter)),
-    orders: orders && (orders === "with" ? hasOrders : not(hasOrders)),
-    joined: joined && joinedRecently,
-  };
-};
-
-const counted = (...where: (SQL | undefined)[]) =>
-  sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
+  counted,
+  hasOrders,
+  joinedRecently,
+  listConditions,
+} from "./helpers/queries";
+import type * as UserModel from "./model";
 
 export const userService = {
   async get({

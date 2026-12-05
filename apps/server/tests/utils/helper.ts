@@ -4,11 +4,11 @@ import { basename } from "node:path";
 import type { treaty } from "@elysia/eden";
 import type * as OrderModel from "@spice-world/server/modules/orders/model";
 import type { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   refreshListing,
   refreshPerUnit,
-} from "@spice-world/server/modules/products/service";
+} from "@spice-world/server/modules/products/helpers/listing";
+import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { eq, inArray, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";

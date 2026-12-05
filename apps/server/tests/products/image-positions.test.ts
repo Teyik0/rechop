@@ -59,7 +59,7 @@ async function expectUnchanged(
 const order = (images: { altText: string | null; position: number }[]) =>
   images.map(({ altText, position }) => `${position}:${altText}`);
 
-describe("Image positions", () => {
+describe.concurrent("Image positions", () => {
   it("creates images in the requested order, cover first", async () => {
     const { product } = await setup();
     expect(order(product.images)).toEqual(["0:first", "1:second", "2:third"]);

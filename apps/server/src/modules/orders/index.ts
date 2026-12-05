@@ -17,6 +17,7 @@ import { orderService } from "./service";
 const visibility = (user: User) => (isAdmin(user) ? {} : { userId: user.id });
 
 export const ordersRouter = new Elysia({
+  normalize: false,
   name: "orders",
   prefix: "/orders",
   tags: ["Orders"],

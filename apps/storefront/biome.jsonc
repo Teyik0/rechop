@@ -1,6 +1,12 @@
 {
   "root": false,
-  "extends": ["../../biome.jsonc", "ultracite/biome/react"],
+  "extends": "//",
+  "overrides": [
+    {
+      "includes": ["src/app/**/page.tsx", "src/app/**/layout.tsx"],
+      "plugins": ["../../lint/route-definition-first.grit"],
+    },
+  ],
   "linter": {
     "rules": {
       "performance": { "noJsxPropsBind": "off" },

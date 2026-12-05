@@ -4,12 +4,12 @@ import { treaty } from "@elysia/eden";
 import { MAX_STOCK } from "@spice-world/server/modules/inventories/model";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
 import {
   refreshListing,
   refreshPerUnit,
-} from "@spice-world/server/modules/products/service";
+} from "@spice-world/server/modules/products/helpers/listing";
+import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { adminView } from "@spice-world/server/modules/products/model";
 import { eq, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 

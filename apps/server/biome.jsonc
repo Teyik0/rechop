@@ -1,6 +1,6 @@
 {
   "root": false,
-  "extends": ["../../biome.jsonc"],
+  "extends": "//",
   "linter": {
     "rules": {
       "performance": {
@@ -9,6 +9,22 @@
     },
   },
   "overrides": [
+    {
+      "includes": ["src/**"],
+      "plugins": [
+        "../../lint/derived-data-writers.grit",
+        "../../lint/drizzle-builder.grit",
+        "../../lint/elysia-strict-input.grit",
+      ],
+    },
+    {
+      "includes": ["src/modules/*/service.ts"],
+      "plugins": ["../../lint/service-only.grit"],
+    },
+    {
+      "includes": ["tests/**"],
+      "plugins": ["../../lint/api-error-assertions.grit"],
+    },
     {
       "includes": ["src/modules/**/errors.ts"],
       "linter": {

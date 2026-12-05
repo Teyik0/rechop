@@ -38,28 +38,30 @@ export const openApiConfig = openapi({
   scalar: { authentication: { preferredSecurityScheme: "google" } },
 });
 
-export const openApiLogin = new Elysia().use(betterAuthPlugin).get(
-  "/openapi/login",
-  {
-    access: "optional",
-    detail: { hide: true },
-    query: t.Object({ state: t.String() }),
-  },
-  async ({ query, request: { headers }, redirect, set, user }) => {
-    const state = encodeURIComponent(query.state);
-    if (user) {
-      return redirect(`/openapi#access_token=cookie&state=${state}`);
-    }
-    const { headers: authHeaders, response } = await auth.api.signInSocial({
-      body: {
-        provider: "google",
-        callbackURL: `/openapi/login?state=${state}`,
-        errorCallbackURL: "/openapi",
-      },
-      headers,
-      returnHeaders: true,
-    });
-    set.headers["set-cookie"] = authHeaders.getSetCookie();
-    return redirect(response.url as string);
-  },
-);
+export const openApiLogin = new Elysia({ normalize: false })
+  .use(betterAuthPlugin)
+  .get(
+    "/openapi/login",
+    {
+      access: "optional",
+      detail: { hide: true },
+      query: t.Object({ state: t.String() }),
+    },
+    async ({ query, request: { headers }, redirect, set, user }) => {
+      const state = encodeURIComponent(query.state);
+      if (user) {
+        return redirect(`/openapi#access_token=cookie&state=${state}`);
+      }
+      const { headers: authHeaders, response } = await auth.api.signInSocial({
+        body: {
+          provider: "google",
+          callbackURL: `/openapi/login?state=${state}`,
+          errorCallbackURL: "/openapi",
+        },
+        headers,
+        returnHeaders: true,
+      });
+      set.headers["set-cookie"] = authHeaders.getSetCookie();
+      return redirect(response.url as string);
+    },
+  );

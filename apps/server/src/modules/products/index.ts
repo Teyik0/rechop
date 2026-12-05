@@ -43,6 +43,7 @@ const publicProduct = ({
 });
 
 export const productsRouter = new Elysia({
+  normalize: false,
   name: "products",
   prefix: "/products",
   tags: ["Products"],

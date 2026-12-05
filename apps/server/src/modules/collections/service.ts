@@ -1,59 +1,19 @@
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { status } from "elysia";
 
-import {
-  collectionProductTable,
-  collectionTable,
-  productTable,
-} from "../../../drizzle/schema";
+import { collectionTable } from "../../../drizzle/schema";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import {
+  CollectionFull,
   CollectionHandleTaken,
   CollectionNotFound,
   CollectionProductNotFound,
   CollectionVersionConflict,
 } from "./errors";
+import { find, setProducts } from "./helpers/queries";
 import type * as CollectionModel from "./model";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-async function find(id: string, tx: Tx | typeof db = db) {
-  const row = await tx.query.collection.findFirst({
-    where: { id },
-    with: {
-      items: { columns: { productId: true }, orderBy: { position: "asc" } },
-    },
-  });
-  if (!row) {
-    return;
-  }
-  const { items, ...collection } = row;
-  return { ...collection, productIds: items.map((i) => i.productId) };
-}
-
-/** Replaces the whole ordered selection: array index = position. */
-async function setProducts(tx: Tx, collectionId: string, productIds: string[]) {
-  await tx
-    .select({ id: productTable.id })
-    .from(productTable)
-    .where(inArray(productTable.id, productIds))
-    .orderBy(productTable.id)
-    .for("key share");
-  await tx
-    .delete(collectionProductTable)
-    .where(eq(collectionProductTable.collectionId, collectionId));
-  if (productIds.length) {
-    await tx.insert(collectionProductTable).values(
-      productIds.map((productId, position) => ({
-        collectionId,
-        productId,
-        position,
-      })),
-    );
-  }
-}
 
 export const collectionService = {
   async get() {
@@ -76,7 +36,7 @@ export const collectionService = {
   async post({ productIds = [], ...data }: CollectionModel.postBody) {
     const id = Bun.randomUUIDv7();
     const collection = await catchConstraints(
-      [CollectionHandleTaken, CollectionProductNotFound],
+      [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
       db.transaction(async (tx) => {
         await tx.insert(collectionTable).values({ id, ...data });
         await setProducts(tx, id, productIds);
@@ -100,7 +60,7 @@ export const collectionService = {
     ...data
   }: uuidGuard & CollectionModel.patchBody & ExpectedVersion) {
     const result = await catchConstraints(
-      [CollectionHandleTaken, CollectionProductNotFound],
+      [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
       db.transaction(async (tx) => {
         const [row] = await tx
           .update(collectionTable)

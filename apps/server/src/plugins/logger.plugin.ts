@@ -16,7 +16,7 @@ const createLog = ({ method, url }: Request) =>
 
 const storage = new AsyncLocalStorage<ReturnType<typeof createLog>>();
 
-export const loggerPlugin = new Elysia({ name: "logger" })
+export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
   .wrap(
     (fetch) =>
       (request, ...rest) =>

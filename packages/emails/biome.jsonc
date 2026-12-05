@@ -1,4 +1,0 @@
-{
-  "root": false,
-  "extends": ["../../biome.jsonc", "ultracite/biome/react"],
-}

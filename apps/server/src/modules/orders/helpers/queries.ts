@@ -1,0 +1,138 @@
+import type { Tx } from "@spice-world/server/lib/db";
+import { db } from "@spice-world/server/lib/db";
+import { and, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
+
+import {
+  discountCodeTable,
+  imageTable,
+  orderItemInventoryTable,
+  orderItemTable,
+  orderTable,
+  productTable,
+  userTable,
+} from "../../../../drizzle/schema";
+import { likePattern } from "../../shared";
+import {
+  MAX_ORDER_NUMBER,
+  ORDER_NUMBER,
+  PAID_STATUSES,
+  PERIODS,
+} from "../constants";
+import * as OrderModel from "../model";
+
+export const now = sql`CURRENT_TIMESTAMP`;
+
+export const zone = OrderModel.SHOP_TIME_ZONE;
+export const shopToday = sql`(now() at time zone ${zone})::date`;
+export const shopDay = (daysAgo: number) =>
+  sql`(${shopToday} - ${daysAgo}::int)`;
+export const sinceShopDay = (daysAgo: number) =>
+  sql`${shopDay(daysAgo)}::timestamp at time zone ${zone}`;
+export const paidStatus = inArray(orderTable.status, PAID_STATUSES);
+
+export const findOptions = {
+  columns: { stripeCouponId: false as const },
+  with: {
+    user: {
+      columns: {
+        id: true as const,
+        name: true as const,
+        email: true as const,
+      },
+    },
+    items: {
+      extras: {
+        productSlug: (item: typeof orderItemTable) =>
+          sql<string | null>`${db
+            .select({ slug: productTable.slug })
+            .from(productTable)
+            .where(eq(productTable.id, item.productId))
+            .limit(1)}`,
+        productImage: (item: typeof orderItemTable) =>
+          sql<string | null>`${db
+            .select({ urlThumb: imageTable.urlThumb })
+            .from(imageTable)
+            .where(eq(imageTable.productId, item.productId))
+            .orderBy(imageTable.position)
+            .limit(1)}`,
+      },
+      orderBy: { id: "asc" as const },
+    },
+  },
+};
+
+export async function find(
+  where: { id: string; stripeSessionId?: string; userId?: string },
+  tx: Tx | typeof db = db,
+) {
+  return await tx.query.order.findFirst({
+    where,
+    ...findOptions,
+  });
+}
+
+export const shippable = (order = orderTable) =>
+  inArray(order.status, PAID_STATUSES);
+
+export const listConditions = (
+  {
+    userId,
+    status: orderStatus,
+    shipping,
+    period,
+    inventoryId,
+    discountId,
+    q,
+  }: OrderModel.facetsQuery & { userId?: string },
+  order = orderTable,
+) => ({
+  inventoryId: inventoryId
+    ? inArray(
+        order.id,
+        db
+          .select({ id: orderItemTable.orderId })
+          .from(orderItemInventoryTable)
+          .innerJoin(
+            orderItemTable,
+            eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
+          )
+          .where(eq(orderItemInventoryTable.inventoryId, inventoryId)),
+      )
+    : undefined,
+  discountId: discountId
+    ? inArray(
+        order.discountCodeId,
+        db
+          .select({ id: discountCodeTable.id })
+          .from(discountCodeTable)
+          .where(eq(discountCodeTable.discountId, discountId)),
+      )
+    : undefined,
+  userId: userId ? eq(order.userId, userId) : undefined,
+  status: orderStatus && inArray(order.status, orderStatus),
+  shipping:
+    shipping && and(shippable(order), inArray(order.shippingStatus, shipping)),
+  period:
+    period && gt(order.createdAt, sql`now() - ${PERIODS[period]}::interval`),
+  q: q
+    ? or(
+        ORDER_NUMBER.test(q) && Number(q) <= MAX_ORDER_NUMBER
+          ? eq(order.number, Number(q))
+          : undefined,
+        sql`${order.userId} = any(array(${db
+          .select({ id: userTable.id })
+          .from(userTable)
+          .where(
+            or(
+              ilike(userTable.email, likePattern(q)),
+              ilike(userTable.name, likePattern(q)),
+            ),
+          )}))`,
+      )
+    : undefined,
+});
+
+export const listFilter = (
+  query: Parameters<typeof listConditions>[0],
+  order = orderTable,
+) => and(...Object.values(listConditions(query, order)));

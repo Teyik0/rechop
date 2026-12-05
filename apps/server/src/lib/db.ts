@@ -15,6 +15,8 @@ export const db = drizzle({
   relations,
 });
 
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export const rowColumn = <TColumn extends AnyColumn>(
   row: "old" | "new" | "excluded",
   column: TColumn,

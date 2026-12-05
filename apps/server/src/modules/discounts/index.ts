@@ -9,6 +9,7 @@ import * as DiscountModel from "./model";
 import { discountService } from "./service";
 
 export const discountRouter = new Elysia({
+  normalize: false,
   name: "discounts",
   prefix: "/discounts",
   tags: ["Discounts"],

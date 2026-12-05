@@ -35,7 +35,7 @@ const kinds = {
 } satisfies Record<string, Tags>;
 
 /** `cdn` lets the shared CDN keep a successful response, tagged for `purgeOnSuccess`. */
-export const cdnPlugin = new Elysia({ name: "cdn" }).macro({
+export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
   cdn: (kind: keyof typeof kinds) => ({
     afterHandle({ query, request, responseValue, set }) {
       if (

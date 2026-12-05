@@ -5,8 +5,8 @@ import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { refreshListing } from "@spice-world/server/modules/products/helpers/listing";
 import { adminView } from "@spice-world/server/modules/products/model";
-import { refreshListing } from "@spice-world/server/modules/products/service";
 import { eq, inArray } from "drizzle-orm";
 
 import {

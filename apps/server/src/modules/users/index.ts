@@ -7,6 +7,7 @@ import * as UserModel from "./model";
 import { userService } from "./service";
 
 export const userRouter = new Elysia({
+  normalize: false,
   name: "users",
   prefix: "/users",
   tags: ["Users"],
@@ -57,6 +58,7 @@ export const userRouter = new Elysia({
   );
 
 export const accountRouter = new Elysia({
+  normalize: false,
   name: "account",
   prefix: "/account",
   tags: ["Account"],

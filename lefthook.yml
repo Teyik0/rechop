@@ -17,6 +17,10 @@ pre-commit:
       run: bun run ultracite check
       glob: "*.{js,jsx,ts,tsx,json,jsonc,css,svg}"
 
+    - name: no new comments
+      run: bun run lint:comments
+      glob: "*.{ts,tsx}"
+
     - name: unused code (knip)
       run: bun run knip
       glob: "*.{js,jsx,ts,tsx,json,jsonc}"

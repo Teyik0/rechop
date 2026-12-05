@@ -42,12 +42,16 @@ import {
   verificationTokenTable,
 } from "../drizzle/schema";
 import { env } from "../src/lib/env";
-import { priceCart, readCart, readStock } from "../src/modules/orders/service";
+import {
+  priceCart,
+  readCart,
+  readStock,
+} from "../src/modules/orders/helpers/cart";
 import {
   refreshListing,
   refreshPerUnit,
-  slugOf,
-} from "../src/modules/products/service";
+} from "../src/modules/products/helpers/listing";
+import { slugOf } from "../src/modules/products/helpers/slug";
 import { listingDrift, reservedDrift, usageDrift } from "../tests/utils/drift";
 
 const db = drizzle({ client: new SQL(env.DATABASE_URL), relations });

@@ -8,8 +8,7 @@ import { useEffect, useState, useTransition } from "react";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
-
-const COOLDOWN = 60;
+import { COOLDOWN } from "./constants";
 
 export const route = defineRoute("/(auth)/inscription/verification/")
   .config({ mode: "ssr", query: t.Object({ email: t.Optional(t.String()) }) })

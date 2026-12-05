@@ -172,7 +172,7 @@ export const aiRouter = (api: AnyElysia) => {
     },
   );
 
-  return new Elysia({ name: "ai" })
+  return new Elysia({ normalize: false, name: "ai" })
     .use(betterAuthPlugin)
     .post("/mcp", { parse: "none", detail: { hide: true } }, ({ request }) =>
       fetchMcp(request),

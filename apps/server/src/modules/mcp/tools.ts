@@ -14,7 +14,10 @@ export const isScopeSatisfied = (
   granted.has(required) ||
   (required === "mcp:read" && granted.has("mcp:write"));
 
-export const mcpPlugin = new Elysia({ name: "mcp-tools" }).macro({
+export const mcpPlugin = new Elysia({
+  normalize: false,
+  name: "mcp-tools",
+}).macro({
   mcp: (tool: { name: string; description: string; destructive?: true }) => ({
     detail: {
       operationId: tool.name,

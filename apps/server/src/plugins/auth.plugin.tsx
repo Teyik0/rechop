@@ -404,6 +404,7 @@ export interface AccessContext extends MacroTypeLambda {
 }
 
 export const betterAuthPlugin = new Elysia({
+  normalize: false,
   name: "better-auth",
   tags: ["Auth"],
 })
