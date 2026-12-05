@@ -145,7 +145,13 @@ export const cartService = {
     ip,
     shippingAddress,
   }: CartModel.checkoutBody & { userId: string; ip?: string | null }) {
-    const items = await readItems(db, userId);
+    const { items, discountCode } = await db.transaction(
+      async (tx) => ({
+        items: await readItems(tx, userId),
+        discountCode: await readCode(tx, userId),
+      }),
+      { isolationLevel: "repeatable read", accessMode: "read only" },
+    );
     if (!items.length) {
       return new CartEmpty();
     }
@@ -154,7 +160,7 @@ export const cartService = {
       ip,
       shippingAddress,
       items: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
-      discountCode: await readCode(db, userId),
+      discountCode,
     });
   },
 };

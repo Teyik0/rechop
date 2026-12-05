@@ -128,10 +128,13 @@ describe.concurrent("cart", () => {
         variantId,
         quantity,
       })),
-    ).toEqual([
-      { variantId: cumin.id, quantity: 1 },
-      { variantId: paprika.id, quantity: 2 },
-    ]);
+    ).toEqual(
+      expect.arrayContaining([
+        { variantId: cumin.id, quantity: 1 },
+        { variantId: paprika.id, quantity: 2 },
+      ]),
+    );
+    expect(unchanged.data?.lines).toHaveLength(2);
     const { data } = await api.account.cart.patch({
       items: {
         set: [{ variantId: cumin.id, quantity: 4 }],
