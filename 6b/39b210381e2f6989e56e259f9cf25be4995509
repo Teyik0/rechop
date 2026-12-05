@@ -1,0 +1,25 @@
+apps/storefront/src/app/layout.tsx
+  s_ad1b8062f8724a::t_9a71841791afa8 42-45
+  s_ad1b8062f8724a::t_4f532dfb31c5fc 40
+  s_ad1b8062f8724a::t_07c3a12da0f5cb 46,49,51,76
+apps/server/src/modules/orders/stripe.ts
+  s_ad1b8062f8724a::t_07c40068492709 46
+apps/storefront/src/app/commande/page.tsx
+  s_ad1b8062f8724a::t_67c9a7b64463fb 103-107,127,130-131,165-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6b39b210381e2f6989e56e259f9cf25be4995509",
+  "prompts": {},
+  "sessions": {
+    "s_ad1b8062f8724a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b332afc-f1ae-4c2b-8f00-48747be7a034",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
