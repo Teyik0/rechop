@@ -9,6 +9,14 @@ export const PUBLIC_ORIGIN_HEADER = "x-public-origin";
 export const SHOPPER_IP_HEADER = "x-shopper-ip";
 export const PROXY_SECRET_HEADER = "x-proxy-secret";
 
+export interface IpServer {
+  requestIP: (request: Request) => { address: string } | null;
+}
+
+export const callerIp = (request: Request, server?: IpServer | null) =>
+  request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+  server?.requestIP(request)?.address;
+
 export const apiProxy =
   (apiUrl: string, proxySecret?: string) =>
   ({
@@ -16,10 +24,9 @@ export const apiProxy =
     server,
   }: {
     request: Request;
-    server?: {
-      timeout: (request: Request, seconds: number) => void;
-      requestIP: (request: Request) => { address: string } | null;
-    } | null;
+    server?:
+      | (IpServer & { timeout: (request: Request, seconds: number) => void })
+      | null;
   }) => {
     server?.timeout(request, 255);
     const { origin, pathname, search } = new URL(request.url);
@@ -32,9 +39,7 @@ export const apiProxy =
     proxied.headers.delete(SHOPPER_IP_HEADER);
     proxied.headers.delete(PROXY_SECRET_HEADER);
     proxied.headers.set(PUBLIC_ORIGIN_HEADER, origin);
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      server?.requestIP(request)?.address;
+    const ip = callerIp(request, server);
     if (proxySecret && ip) {
       proxied.headers.set(SHOPPER_IP_HEADER, ip);
       proxied.headers.set(PROXY_SECRET_HEADER, proxySecret);

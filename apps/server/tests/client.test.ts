@@ -14,8 +14,8 @@ const upstream = Bun.serve({
     Response.json({
       url: request.url,
       origin: request.headers.get(PUBLIC_ORIGIN_HEADER),
-      ip: shopperIp(request.headers, secret) ?? null,
-      sent: request.headers.get(SHOPPER_IP_HEADER),
+      shopper: request.headers.get(SHOPPER_IP_HEADER),
+      secret: request.headers.get(PROXY_SECRET_HEADER),
     }),
 });
 const secret = crypto.randomUUID().repeat(2);
@@ -56,7 +56,7 @@ describe.concurrent("api proxy", () => {
         { "x-forwarded-for": "203.0.113.7, 10.0.0.1" },
         apiProxy(upstream.url.origin, secret),
       ),
-    ).toMatchObject({ ip: "203.0.113.7" });
+    ).toMatchObject({ shopper: "203.0.113.7", secret });
   });
 
   test("drops a shopper address the client sends itself", async () => {
@@ -65,16 +65,19 @@ describe.concurrent("api proxy", () => {
         [SHOPPER_IP_HEADER]: "198.51.100.1",
         [PROXY_SECRET_HEADER]: secret,
       }),
-    ).toMatchObject({ ip: null, sent: null });
+    ).toMatchObject({ shopper: null, secret: null });
   });
 
-  test("trusts a shopper address only under the configured secret", () => {
-    const headers = new Headers({
-      [SHOPPER_IP_HEADER]: "198.51.100.1",
-      [PROXY_SECRET_HEADER]: secret,
+  test("trusts a shopper address only under the secret, else keys on the caller", () => {
+    const request = new Request("http://localhost:3001/orders/checkout", {
+      headers: {
+        "x-forwarded-for": "192.0.2.9",
+        [SHOPPER_IP_HEADER]: "198.51.100.1",
+        [PROXY_SECRET_HEADER]: secret,
+      },
     });
-    expect(shopperIp(headers, secret)).toBe("198.51.100.1");
-    expect(shopperIp(headers, `${secret}x`)).toBeUndefined();
-    expect(shopperIp(headers, undefined)).toBeUndefined();
+    expect(shopperIp(request, null, secret)).toBe("198.51.100.1");
+    expect(shopperIp(request, null, `${secret}x`)).toBe("192.0.2.9");
+    expect(shopperIp(request, null, undefined)).toBe("192.0.2.9");
   });
 });

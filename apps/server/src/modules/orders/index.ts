@@ -34,11 +34,11 @@ export const ordersRouter = new Elysia({
         201: OrderModel.checkoutResult,
       },
     },
-    async ({ body, user, request }) =>
+    async ({ body, user, request, server }) =>
       await orderService.createCheckout({
         ...body,
         userId: user.id,
-        ip: shopperIp(request.headers, env.PROXY_SECRET),
+        ip: shopperIp(request, server, env.PROXY_SECRET),
       }),
   )
   .get(
