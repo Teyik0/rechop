@@ -53,23 +53,25 @@ const shippingAddress = t.Object(
   { additionalProperties: false },
 );
 
+export const checkoutItems = t.Refine(
+  t.Array(
+    t.Object(
+      {
+        variantId: uuid,
+        quantity: t.Integer({ minimum: 1, maximum: 10_000 }),
+      },
+      { additionalProperties: false },
+    ),
+    { minItems: 1, maxItems: 100 },
+  ),
+  (items) =>
+    new Set(items.map(({ variantId }) => variantId)).size === items.length,
+  () => "A variant can only appear once per checkout",
+);
+
 export const checkoutBody = t.Object(
   {
-    items: t.Refine(
-      t.Array(
-        t.Object(
-          {
-            variantId: uuid,
-            quantity: t.Integer({ minimum: 1, maximum: 10_000 }),
-          },
-          { additionalProperties: false },
-        ),
-        { minItems: 1, maxItems: 100 },
-      ),
-      (items) =>
-        new Set(items.map(({ variantId }) => variantId)).size === items.length,
-      () => "A variant can only appear once per checkout",
-    ),
+    items: checkoutItems,
     shippingAddress,
     discountCode: t.Optional(discountCode),
   },

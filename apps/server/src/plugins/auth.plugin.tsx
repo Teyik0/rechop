@@ -14,7 +14,13 @@ import ResetPassword from "@spice-world/emails/src/reset-password";
 import VerifyEmail from "@spice-world/emails/src/spiceworld-welcome";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { db } from "@spice-world/server/lib/db";
-import { env, mcpResourceUrl, origins } from "@spice-world/server/lib/env";
+import {
+  env,
+  mcpResourceUrl,
+  origins,
+  SHOP_SCOPES,
+  shopMcpResourceUrl,
+} from "@spice-world/server/lib/env";
 import { stripeClient } from "@spice-world/server/lib/stripe";
 import {
   APIError,
@@ -64,6 +70,21 @@ const from = "Spice World <noreply@teyik0.dev>";
 
 export const API_KEY_PREFIX = "sw_";
 
+const IDENTITY_SCOPES = ["openid", "profile", "email", "offline_access"];
+
+const grantsShopOnly = (body?: { oauth_query?: string; scope?: string }) => {
+  const query = new URLSearchParams(body?.oauth_query ?? "");
+  const resources = query.getAll("resource");
+  const scopes = (body?.scope ?? query.get("scope") ?? "")
+    .split(" ")
+    .filter(Boolean);
+  return (
+    resources.length > 0 &&
+    resources.every((resource) => resource === shopMcpResourceUrl) &&
+    scopes.every((scope) => !scope.startsWith("mcp:"))
+  );
+};
+
 export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: "pg" }),
   disabledPaths: ["/token"],
@@ -74,7 +95,11 @@ export const auth = betterAuth({
         const session = await getSessionFromCtx<UserRow>(ctx, {
           disableCookieCache: true,
         });
-        if (session && !isMcpAdmin(session.user)) {
+        if (
+          session &&
+          !isMcpAdmin(session.user) &&
+          !(ctx.path === "/oauth2/consent" && grantsShopOnly(ctx.body))
+        ) {
           throw new APIError("FORBIDDEN", {
             code: "MCP_ADMIN_REQUIRED",
             message:
@@ -208,22 +233,23 @@ export const auth = betterAuth({
       loginPage: `${env.DASHBOARD_URL}/signin`,
       consentPage: `${env.DASHBOARD_URL}/consent`,
       resource: mcpResourceUrl,
-      scopes: [
-        "openid",
-        "profile",
-        "email",
-        "offline_access",
-        "mcp:read",
-        "mcp:write",
+      resources: [
+        {
+          identifier: shopMcpResourceUrl,
+          allowedScopes: [...IDENTITY_SCOPES, ...SHOP_SCOPES],
+        },
       ],
+      clientRegistrationDefaultResources: [shopMcpResourceUrl],
+      scopes: [...IDENTITY_SCOPES, "mcp:read", "mcp:write", ...SHOP_SCOPES],
       refreshTokenReuseInterval: 0,
       clientRegistrationDefaultScopes: [
         "openid",
         "profile",
         "offline_access",
         "mcp:read",
+        "shop:read",
       ],
-      clientRegistrationAllowedScopes: ["mcp:write"],
+      clientRegistrationAllowedScopes: ["mcp:write", "shop:write"],
     }),
     cimd({
       fetchClientMetadataResource,
@@ -364,12 +390,12 @@ export const isAdmin = (user: User | null) => user?.role === "admin";
 
 type UserRow = typeof userTable.$inferSelect;
 
+export const isActive = (user: Pick<UserRow, "banExpires" | "banned">) =>
+  !(user.banned && (!user.banExpires || user.banExpires > new Date()));
+
 export const isMcpAdmin = (
   user: Pick<UserRow, "banExpires" | "banned" | "role" | "twoFactorEnabled">,
-) =>
-  user.role === "admin" &&
-  user.twoFactorEnabled &&
-  !(user.banned && (!user.banExpires || user.banExpires > new Date()));
+) => user.role === "admin" && user.twoFactorEnabled && isActive(user);
 
 export interface Delegation {
   agent: { id: string; via: "api-key" | "chat" | "mcp" };

@@ -1,14 +1,17 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type { Delegation } from "@spice-world/server/plugins/auth.plugin";
 
-import { MCP_INSTRUCTIONS } from "./instructions";
 import type { RouteTool } from "./tools";
 import { isScopeSatisfied } from "./tools";
 
-export const createMcpServer = (tools: RouteTool[], delegation: Delegation) => {
+export const createMcpServer = (
+  tools: RouteTool[],
+  delegation: Delegation,
+  instructions: string,
+) => {
   const server = new McpServer(
     { name: "spice-world", version: "1.0.0" },
-    { instructions: MCP_INSTRUCTIONS },
+    { instructions },
   );
 
   for (const tool of tools) {

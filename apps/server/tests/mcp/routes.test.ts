@@ -2,10 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { apiUrl, mcpResourceUrl } from "@spice-world/server/lib/env";
+import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { discountRouter } from "@spice-world/server/modules/discounts";
 import { aiRouter } from "@spice-world/server/modules/mcp";
-import { mcpPlugin } from "@spice-world/server/modules/mcp/tools";
+import { mcpPlugin, routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { accountRouter } from "@spice-world/server/modules/users";
@@ -41,14 +42,14 @@ const echoRouter = new Elysia().use(mcpPlugin).post(
   ({ params, body }) => ({ ...params, ...body }),
 );
 
-const app = aiRouter(
-  new Elysia()
-    .use(categoryRouter)
-    .use(productsRouter)
-    .use(ordersRouter)
-    .use(discountRouter)
-    .use(echoRouter),
-);
+const api = new Elysia()
+  .use(categoryRouter)
+  .use(productsRouter)
+  .use(ordersRouter)
+  .use(discountRouter)
+  .use(cartRouter)
+  .use(echoRouter);
+const app = aiRouter(api);
 
 await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });
 
@@ -270,6 +271,23 @@ describe.concurrent("MCP", () => {
         properties: { id: { type: "string" }, text: { minLength: 1 } },
         required: ["id", "text"],
       },
+    });
+  });
+
+  test("keeps the shop tools out of the admin server, with shop scopes", () => {
+    const shop = routeTools(api, "shop");
+    expect(
+      Object.fromEntries(shop.map(({ name, scope }) => [name, scope])),
+    ).toEqual({
+      list_products: "shop:read",
+      get_product_by_slug: "shop:read",
+      get_product: "shop:read",
+      list_product_comments: "shop:read",
+      get_cart: "shop:read",
+      set_cart_item: "shop:write",
+      remove_cart_item: "shop:write",
+      apply_discount_code: "shop:write",
+      remove_discount_code: "shop:write",
     });
   });
 

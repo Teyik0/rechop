@@ -37,7 +37,7 @@ const api = new Elysia()
   .use(productsRouter)
   .use(categoryRouter)
   .use(inventoryRouter);
-const getInventory = routeTools(api).find(
+const getInventory = routeTools(api, "admin").find(
   ({ name }) => name === "get_inventory",
 );
 expectDefined(getInventory);
@@ -276,7 +276,7 @@ describe.concurrent(
         for (const { calls } of runs) {
           expectCalls(calls, {
             expected: ["list_categories", ...expected, productFormTool.name],
-            forbid: routeTools(api)
+            forbid: routeTools(api, "admin")
               .filter(({ scope }) => scope === "mcp:write")
               .map((tool) => tool.name),
             maxCalls,

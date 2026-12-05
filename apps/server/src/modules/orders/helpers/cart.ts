@@ -20,8 +20,10 @@ import type * as OrderModel from "../model";
 
 export type CartLine = Omit<
   typeof orderItemTable.$inferInsert,
-  "id" | "orderId"
+  "id" | "orderId" | "productId" | "variantId"
 > & {
+  productId: string;
+  variantId: string;
   currency: (typeof productVariantTable.$inferSelect)["currency"];
   stock: { inventoryId: string; quantityPerUnit: number }[];
 };
@@ -57,14 +59,17 @@ export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
     )
     .where(inArray(variantInventoryTable.variantId, variantIds));
 
-type CartDiscount = Exclude<Awaited<ReturnType<typeof readDiscount>>, Error>;
+export type CartDiscount = Exclude<
+  Awaited<ReturnType<typeof readDiscount>>,
+  Error
+>;
 
 function discountLines(
   lines: CartLine[],
   { kind, value, minSubtotal, eligible }: CartDiscount,
 ) {
   const targeted = lines.filter(({ variantId }) =>
-    eligible.includes(variantId as string),
+    eligible.includes(variantId),
   );
   const base = targeted.reduce((sum, { totalPrice }) => sum + totalPrice, 0);
   if (!targeted.length) {
@@ -94,37 +99,28 @@ function discountLines(
   });
 }
 
-export function priceCart(
+export function checkLines(
   items: OrderModel.checkoutBody["items"],
   rows: Awaited<ReturnType<typeof readCart>>,
   links: Awaited<ReturnType<typeof readStock>>,
   lockedIds?: Set<string>,
-  discount?: CartDiscount,
 ) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const stockOf = Map.groupBy(links, (link) => link.variantId);
   const demand = new Map<string, number>();
   const lines: CartLine[] = [];
+  const issues = new Map<string, VariantNotAvailable | InsufficientStock>();
   for (const { variantId, quantity } of items) {
     const variant = byId.get(variantId);
     const stock = stockOf.get(variantId) ?? [];
-    if (
-      variant?.productStatus !== "PUBLISHED" ||
-      (lockedIds && stock.some((link) => !lockedIds.has(link.inventoryId)))
-    ) {
-      return new VariantNotAvailable(
-        `Variant ${variantId} is not available for purchase`,
+    if (!variant) {
+      issues.set(
+        variantId,
+        new VariantNotAvailable(
+          `Variant ${variantId} is not available for purchase`,
+        ),
       );
-    }
-    for (const { inventoryId, quantityPerUnit, left } of stock) {
-      const needed =
-        (demand.get(inventoryId) ?? 0) + quantity * quantityPerUnit;
-      if (left < needed) {
-        return new InsufficientStock(
-          `Insufficient stock for variant ${variantId}`,
-        );
-      }
-      demand.set(inventoryId, needed);
+      continue;
     }
     lines.push({
       productId: variant.productId,
@@ -142,21 +138,68 @@ export function priceCart(
       totalPrice: variant.price * quantity,
       discountAmount: 0,
     });
+    if (
+      variant.productStatus !== "PUBLISHED" ||
+      (lockedIds && stock.some((link) => !lockedIds.has(link.inventoryId)))
+    ) {
+      issues.set(
+        variantId,
+        new VariantNotAvailable(
+          `Variant ${variantId} is not available for purchase`,
+        ),
+      );
+      continue;
+    }
+    const needs = stock.map(({ inventoryId, quantityPerUnit, left }) => ({
+      inventoryId,
+      left,
+      needed: (demand.get(inventoryId) ?? 0) + quantity * quantityPerUnit,
+    }));
+    if (needs.some(({ left, needed }) => left < needed)) {
+      issues.set(
+        variantId,
+        new InsufficientStock(`Insufficient stock for variant ${variantId}`),
+      );
+      continue;
+    }
+    for (const { inventoryId, needed } of needs) {
+      demand.set(inventoryId, needed);
+    }
   }
+  return { lines, issues };
+}
+
+const shipping = (amount: number) => (amount > 5000 ? 0 : 500);
+
+export function sumLines(lines: CartLine[], freeShipping = false) {
+  const total = (key: "totalPrice" | "discountAmount") =>
+    lines.reduce((sum, line) => sum + (line[key] ?? 0), 0);
+  const subtotalAmount = total("totalPrice");
+  const discountAmount = total("discountAmount");
+  const shippingAmount = freeShipping
+    ? 0
+    : shipping(subtotalAmount - discountAmount);
+  return {
+    lines,
+    subtotalAmount,
+    discountAmount,
+    shippingAmount,
+    totalAmount: subtotalAmount - discountAmount + shippingAmount,
+  };
+}
+
+export function priceLines(lines: CartLine[], discount?: CartDiscount) {
   const priced = discount ? discountLines(lines, discount) : lines;
   if (priced instanceof Error) {
     return priced;
   }
-  const total = (key: "totalPrice" | "discountAmount") =>
-    priced.reduce((sum, line) => sum + (line[key] ?? 0), 0);
-  const subtotalAmount = total("totalPrice");
-  const discountAmount = total("discountAmount");
-  const shipping = (amount: number) => (amount > 5000 ? 0 : 500);
-  const shippingAmount =
-    discount?.kind === "FREE_SHIPPING"
-      ? 0
-      : shipping(subtotalAmount - discountAmount);
-  const totalAmount = subtotalAmount - discountAmount + shippingAmount;
+  return sumLines(priced, discount?.kind === "FREE_SHIPPING");
+}
+
+export function refusal(
+  { subtotalAmount, shippingAmount, totalAmount }: ReturnType<typeof sumLines>,
+  discount?: CartDiscount,
+) {
   if (subtotalAmount + shippingAmount > MAX_PRICE) {
     return new OrderAmountTooLarge();
   }
@@ -168,11 +211,23 @@ export function priceCart(
       "This code brings the total under the 0.50 card payment minimum",
     );
   }
-  return {
-    lines: priced,
-    subtotalAmount,
-    discountAmount,
-    shippingAmount,
-    totalAmount,
-  };
+}
+
+export function priceCart(
+  items: OrderModel.checkoutBody["items"],
+  rows: Awaited<ReturnType<typeof readCart>>,
+  links: Awaited<ReturnType<typeof readStock>>,
+  lockedIds?: Set<string>,
+  discount?: CartDiscount,
+) {
+  const { lines, issues } = checkLines(items, rows, links, lockedIds);
+  const [issue] = issues.values();
+  if (issue) {
+    return issue;
+  }
+  const cart = priceLines(lines, discount);
+  if (cart instanceof Error) {
+    return cart;
+  }
+  return refusal(cart, discount) ?? cart;
 }

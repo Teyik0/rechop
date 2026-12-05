@@ -28,6 +28,7 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../drizzle/schema";
+import { removeOrdered } from "../carts/helpers/ordered";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readDiscount } from "../discounts/helpers/redeem";
@@ -360,18 +361,28 @@ export const orderService = {
     if (amountTotal === null) {
       return new PaymentAmountMissing();
     }
-    const [paid] = await db
-      .update(orderTable)
-      .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
-      .where(
-        and(
-          eq(orderTable.id, id),
-          eq(orderTable.stripeSessionId, stripeSessionId),
-          eq(orderTable.status, "PENDING"),
-          eq(orderTable.totalAmount, amountTotal),
-        ),
-      )
-      .returning({ couponId: orderTable.stripeCouponId });
+    const paid = await db.transaction(async (tx) => {
+      const [order] = await tx
+        .update(orderTable)
+        .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
+        .where(
+          and(
+            eq(orderTable.id, id),
+            eq(orderTable.stripeSessionId, stripeSessionId),
+            eq(orderTable.status, "PENDING"),
+            eq(orderTable.totalAmount, amountTotal),
+          ),
+        )
+        .returning({
+          couponId: orderTable.stripeCouponId,
+          userId: orderTable.userId,
+          discountCodeId: orderTable.discountCodeId,
+        });
+      if (order) {
+        await removeOrdered(tx, { ...order, orderId: id });
+      }
+      return order;
+    });
     if (paid?.couponId) {
       await deleteStripeCoupon(paid.couponId);
     }
