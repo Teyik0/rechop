@@ -23,7 +23,7 @@ export function Assistants({ apps }: { apps: appItem[] }) {
                 {apps.map((app) => (
                   <Item
                     action={<Revoke clientId={app.clientId} />}
-                    detail={`Autorisé le ${formatDate(app.createdAt)}`}
+                    detail={`Autorisé le ${formatDate(app.createdAt)} · ${app.scopes.some((scope) => scope.endsWith(":write")) ? "Lecture et modifications" : "Lecture seule"}`}
                     key={app.clientId}
                     name={app.name ?? "Assistant"}
                   />
@@ -40,9 +40,12 @@ export function Assistants({ apps }: { apps: appItem[] }) {
 }
 
 function Revoke({ clientId }: { clientId: string }) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<boolean>();
   return confirming ? (
-    <span className="flex items-start gap-4">
+    <span
+      className="flex items-start gap-4"
+      ref={(span) => span?.querySelector("button")?.focus()}
+    >
       <Action
         className={textLink}
         run={async () => {
@@ -55,7 +58,6 @@ function Revoke({ clientId }: { clientId: string }) {
       <button
         className={textLink}
         onClick={() => setConfirming(false)}
-        ref={(button) => button?.focus()}
         type="button"
       >
         Annuler
@@ -65,6 +67,11 @@ function Revoke({ clientId }: { clientId: string }) {
     <button
       className={textLink}
       onClick={() => setConfirming(true)}
+      ref={(button) => {
+        if (confirming === false) {
+          button?.focus();
+        }
+      }}
       type="button"
     >
       Retirer l’accès

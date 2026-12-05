@@ -122,7 +122,9 @@ function Consent({
         accept,
       });
       if (failure) {
-        setError(failure.message ?? "L’autorisation a échoué. Réessayez.");
+        setError(
+          "L’autorisation a échoué. Relancez la connexion depuis votre assistant.",
+        );
         return;
       }
       window.location.assign(data.url);

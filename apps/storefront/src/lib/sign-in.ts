@@ -20,6 +20,15 @@ export const afterSignInURL = () =>
     ? `${window.location.origin}/autorisation${window.location.search}`
     : `${window.location.origin}/compte`;
 
+export const toVerification = async (
+  navigate: Router["navigate"],
+  email: string,
+) => {
+  const search = new URLSearchParams(window.location.search);
+  search.set("email", email);
+  await navigate(`/inscription/verification?${search.toString()}`);
+};
+
 export const finishSignIn = async (
   navigate: Router["navigate"],
   data: object,

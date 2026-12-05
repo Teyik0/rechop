@@ -6,7 +6,11 @@ import { useRouter } from "@teyik0/furin/link";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { afterSignInURL, signInWithGoogle } from "../../../lib/sign-in";
+import {
+  afterSignInURL,
+  signInWithGoogle,
+  toVerification,
+} from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/inscription/")
   .config({ mode: "isr", revalidate: 3600 })
@@ -30,9 +34,7 @@ function SignUp() {
           if (error) {
             return error.message;
           }
-          const search = new URLSearchParams(window.location.search);
-          search.set("email", email);
-          await navigate(`/inscription/verification?${search.toString()}`);
+          await toVerification(navigate, email);
         }}
         locale="fr"
       />

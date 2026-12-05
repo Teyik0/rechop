@@ -9,6 +9,6 @@ export const SCOPES: Record<string, string> = {
 
 export const AGENT_PERKS = [
   "Cherche dans le catalogue",
-  "Prépare votre panier",
+  "Accès révocable à tout moment",
   "Ne paie jamais à votre place",
 ] as const;

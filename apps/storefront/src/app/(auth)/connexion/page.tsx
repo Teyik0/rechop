@@ -11,8 +11,10 @@ import { useActionState } from "react";
 import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
 import {
+  afterSignInURL,
   finishSignIn,
   signInWithGoogle,
+  toVerification,
   useSearch,
 } from "../../../lib/sign-in";
 
@@ -46,13 +48,10 @@ function SignIn({ failure }: { failure?: string }) {
             email,
             password,
             rememberMe,
-            callbackURL: `${window.location.origin}/compte`,
+            callbackURL: afterSignInURL(),
           });
           if (error?.code === "EMAIL_NOT_VERIFIED") {
-            await navigate({
-              to: "/inscription/verification",
-              search: { email },
-            });
+            await toVerification(navigate, email);
             return;
           }
           if (error) {

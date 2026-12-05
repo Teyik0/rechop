@@ -276,6 +276,18 @@ describe.concurrent("shop MCP", () => {
     expect(other.status).toBe(401);
   });
 
+  test("keeps a token issued by the other shop to that shop", async () => {
+    const { token } = await connectCustomer(
+      "shop:read",
+      "user",
+      otherShopMcpResourceUrl,
+    );
+    const own = await rpc(otherShopMcpResourceUrl, token, "tools/list");
+    expect(own.status).toBe(200);
+    const first = await rpc(shopMcpResourceUrl, token, "tools/list");
+    expect(first.status).toBe(401);
+  });
+
   test("signs in and asks consent on the host the agent connects through", async () => {
     const clientId = await registerClient();
     const { pageUrl } = await authorize("", clientId, {
