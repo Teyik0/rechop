@@ -1,0 +1,283 @@
+import { catchConstraints, db } from "@spice-world/server/lib/db";
+import type { SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  sql,
+  sum,
+} from "drizzle-orm";
+import { status } from "elysia";
+
+import {
+  discountCodeTable,
+  discountTable,
+  orderTable,
+} from "../../../drizzle/schema";
+import type { ExpectedVersion, uuidGuard } from "../shared";
+import { PAID, writeFailures } from "./constants";
+import {
+  DiscountCodeNotFound,
+  DiscountCodeTaken,
+  DiscountInUse,
+  DiscountNotFound,
+  DiscountVersionConflict,
+} from "./errors";
+import { addCodes } from "./helpers/codes";
+import {
+  codesOf,
+  discountColumns,
+  find,
+  searched,
+  state,
+} from "./helpers/queries";
+import {
+  labeledTargets,
+  lockTargets,
+  searchTargets,
+  setTargets,
+} from "./helpers/targets";
+import type * as DiscountModel from "./model";
+
+export const discountService = {
+  async get({ q, state: wanted, skip, take }: DiscountModel.getQuery) {
+    const codes = db
+      .select({
+        count: count().as("count"),
+        first: sql<string | null>`min(${discountCodeTable.code})`.as("first"),
+        used: sql<number>`coalesce(sum(${discountCodeTable.used}), 0)`
+          .mapWith(Number)
+          .as("used"),
+        limit: sql<
+          number | null
+        >`case when bool_or(${discountCodeTable.usageLimit} is null) then null else sum(${discountCodeTable.usageLimit}) end`
+          .mapWith(Number)
+          .as("limit"),
+      })
+      .from(discountCodeTable)
+      .where(eq(discountCodeTable.discountId, discountTable.id))
+      .as("codes");
+    const rows = await db
+      .select({
+        ...discountColumns,
+        codes: {
+          count: codes.count,
+          first: codes.first,
+          used: codes.used,
+          limit: codes.limit,
+        },
+      })
+      .from(discountTable)
+      .crossJoinLateral(codes)
+      .where(and(searched(q), wanted && eq(state, wanted)))
+      .orderBy(desc(discountTable.createdAt), desc(discountTable.id))
+      .limit(take ?? 25)
+      .offset(skip ?? 0);
+    const targets = Map.groupBy(
+      await labeledTargets(
+        db,
+        rows.map(({ id }) => id),
+      ),
+      ({ discountId }) => discountId,
+    );
+    return rows.map((row) => ({
+      ...row,
+      targets: [
+        ...Map.groupBy(targets.get(row.id) ?? [], ({ type }) => type),
+      ].map(([type, group]) => ({
+        type,
+        count: group.length,
+        name: group[0]?.name ?? "",
+      })),
+    })) as DiscountModel.discountRow[];
+  },
+
+  async facets({ q }: DiscountModel.facetsQuery) {
+    const tally = (where?: SQL) =>
+      sql<number>`(count(*) filter (where ${where ?? sql`true`}))::int`;
+    const is = (wanted: DiscountModel.discountState) => eq(state, wanted);
+    const recent = and(
+      inArray(orderTable.status, PAID),
+      gt(orderTable.createdAt, sql`now() - interval '30 days'`),
+    );
+    const [[counts], [orders]] = await Promise.all([
+      db
+        .select({
+          all: tally(),
+          live: tally(is("live")),
+          scheduled: tally(is("scheduled")),
+          ended: tally(is("ended")),
+          used_up: tally(is("used_up")),
+          disabled: tally(is("disabled")),
+          endingSoon: tally(
+            and(
+              is("live"),
+              sql`${discountTable.endsAt} < now() + interval '7 days'`,
+            ),
+          ),
+        })
+        .from(discountTable)
+        .where(searched(q)),
+      db
+        .select({
+          redemptions: tally(isNotNull(orderTable.discountCodeId)),
+          discountGiven:
+            sql<number>`coalesce(${sum(orderTable.discountAmount)}, 0)`.mapWith(
+              Number,
+            ),
+          revenue:
+            sql<number>`coalesce(${sum(orderTable.totalAmount)}, 0)`.mapWith(
+              Number,
+            ),
+        })
+        .from(orderTable)
+        .where(recent),
+    ]);
+    const { endingSoon = 0, ...stateCounts } = counts ?? {};
+    return {
+      state: {
+        all: 0,
+        live: 0,
+        scheduled: 0,
+        ended: 0,
+        used_up: 0,
+        disabled: 0,
+        ...stateCounts,
+      },
+      redemptions: orders?.redemptions ?? 0,
+      discountGiven: orders?.discountGiven ?? 0,
+      revenue: orders?.revenue ?? 0,
+      endingSoon,
+    };
+  },
+
+  async targets({ q }: DiscountModel.targetsQuery) {
+    return (
+      await Promise.all(searchTargets(q))
+    ).flat() as DiscountModel.targetResult[];
+  },
+
+  async getById({ id }: uuidGuard) {
+    return (await find(id)) ?? new DiscountNotFound();
+  },
+
+  async codes(query: DiscountModel.codesQuery & uuidGuard) {
+    const [codes, [discount]] = await Promise.all([
+      codesOf(db, query),
+      db
+        .select({ id: discountTable.id })
+        .from(discountTable)
+        .where(eq(discountTable.id, query.id)),
+    ]);
+    return discount ? codes : new DiscountNotFound();
+  },
+
+  async post({ codes, targets = [], ...discount }: DiscountModel.postBody) {
+    const id = Bun.randomUUIDv7();
+    const created = await catchConstraints(
+      writeFailures,
+      db.transaction(async (tx) => {
+        await tx.insert(discountTable).values({ ...discount, id });
+        await setTargets(tx, id, targets);
+        await addCodes(tx, id, codes);
+        return (await find(id, tx)) as DiscountModel.discountResult;
+      }),
+    );
+    if (created instanceof Error) {
+      return created;
+    }
+    return status("Created", created);
+  },
+
+  async patch({
+    id,
+    expectedVersion,
+    targets = [],
+    value,
+    ...discount
+  }: DiscountModel.patchBody & uuidGuard & ExpectedVersion) {
+    return await catchConstraints(
+      writeFailures,
+      db.transaction(async (tx) => {
+        await lockTargets(tx, targets);
+        const [updated] = await tx
+          .update(discountTable)
+          .set({
+            ...discount,
+            value: value ?? null,
+            version: sql`${discountTable.version} + 1`,
+          })
+          .where(
+            and(
+              eq(discountTable.id, id),
+              eq(discountTable.version, expectedVersion),
+            ),
+          )
+          .returning({ id: discountTable.id });
+        if (!updated) {
+          return (await find(id, tx))
+            ? new DiscountVersionConflict()
+            : new DiscountNotFound();
+        }
+        await setTargets(tx, id, targets);
+        return (await find(id, tx)) as DiscountModel.discountResult;
+      }),
+    );
+  },
+
+  async delete({ id }: uuidGuard) {
+    return await catchConstraints(
+      [DiscountInUse],
+      db.transaction(async (tx) => {
+        const [deleted] = await tx
+          .delete(discountTable)
+          .where(eq(discountTable.id, id))
+          .returning({ id: discountTable.id });
+        return deleted ? status("OK") : new DiscountNotFound();
+      }),
+    );
+  },
+
+  async addCodes({ id, ...codes }: DiscountModel.codesBody & uuidGuard) {
+    return await catchConstraints(
+      [DiscountCodeTaken],
+      db.transaction(async (tx) => {
+        const [discount] = await tx
+          .select({ id: discountTable.id })
+          .from(discountTable)
+          .where(eq(discountTable.id, id))
+          .for("update");
+        if (!discount) {
+          return new DiscountNotFound();
+        }
+        await addCodes(tx, id, codes as DiscountModel.codesBody);
+        return (await find(id, tx)) as DiscountModel.discountResult;
+      }),
+    );
+  },
+
+  async deleteCode({ id, codeId }: DiscountModel.codeParams) {
+    return await catchConstraints(
+      [DiscountInUse],
+      db.transaction(async (tx) => {
+        const [deleted] = await tx
+          .delete(discountCodeTable)
+          .where(
+            and(
+              eq(discountCodeTable.id, codeId),
+              eq(discountCodeTable.discountId, id),
+            ),
+          )
+          .returning({ id: discountCodeTable.id });
+        if (!deleted) {
+          return new DiscountCodeNotFound();
+        }
+        return (await find(id, tx)) as DiscountModel.discountResult;
+      }),
+    );
+  },
+};

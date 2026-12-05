@@ -121,6 +121,15 @@ export class StockInUse extends HTTPError.id("STOCK_IN_USE", "Conflict") {
     "Variants draw from this stock: unlink them before deleting it";
 }
 
+export class ProductStockShared extends HTTPError.id(
+  "PRODUCT_STOCK_SHARED",
+  "Conflict",
+) {
+  static readonly constraints = StockInUse.constraints;
+  override readonly detail =
+    "Another product draws from a stock this product owns: release it (inventories.release) before deleting this product";
+}
+
 export class StockNameTaken extends HTTPError.id(
   "STOCK_NAME_ALREADY_EXISTS",
   "Conflict",

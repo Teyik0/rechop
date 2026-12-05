@@ -1,4 +1,5 @@
 import { Button } from "@spice-world/ui/components/button";
+import { device } from "@spice-world/ui/lib/device";
 import { useRouter } from "@teyik0/furin/link";
 import { KeyRoundIcon, PlusIcon } from "lucide-react";
 import { useTransition } from "react";
@@ -7,7 +8,6 @@ import { toast } from "sonner";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { SettingsCard } from "../../../../components/settings-card";
 import { authClient } from "../../../../lib/api";
-import { device } from "../../../../lib/device";
 import { formatDate } from "../../../../lib/format";
 
 export type Passkey = NonNullable<
@@ -42,7 +42,7 @@ export function PasskeysCard({ passkeys }: { passkeys: Passkey[] }) {
           Add Passkey
         </Button>
       }
-      className="lg:col-span-2"
+      className="@3xl/main:col-span-2"
       description="Face ID, Touch ID, Windows Hello or a security key. No password, no code."
       title="Passkeys"
     >

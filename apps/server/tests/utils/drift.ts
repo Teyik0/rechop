@@ -2,6 +2,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import { count, eq, inArray, isNull, max, min, ne, or, sql } from "drizzle-orm";
 
 import {
+  discountCodeTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -162,5 +163,20 @@ export const reservedDrift = async ({ db }: Reader) => {
     .from(inventoryTable)
     .leftJoin(held, eq(held.inventoryId, inventoryTable.id))
     .where(ne(inventoryTable.reserved, sql`coalesce(${held.total}, 0)`));
+  return rows.map(({ id }) => id);
+};
+
+export const discountUsedDrift = async ({ db }: Reader) => {
+  const redeemed = db
+    .select({ codeId: orderTable.discountCodeId, total: count().as("total") })
+    .from(orderTable)
+    .where(ne(orderTable.status, "CANCELLED"))
+    .groupBy(orderTable.discountCodeId)
+    .as("redeemed");
+  const rows = await db
+    .select({ id: discountCodeTable.id })
+    .from(discountCodeTable)
+    .leftJoin(redeemed, eq(redeemed.codeId, discountCodeTable.id))
+    .where(ne(discountCodeTable.used, sql`coalesce(${redeemed.total}, 0)`));
   return rows.map(({ id }) => id);
 };

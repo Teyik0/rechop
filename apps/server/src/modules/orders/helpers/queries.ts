@@ -3,6 +3,7 @@ import { db } from "@spice-world/server/lib/db";
 import { and, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
 
 import {
+  discountCodeTable,
   imageTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -25,6 +26,7 @@ export const sinceShopDay = (daysAgo: number) =>
 export const paidStatus = inArray(orderTable.status, ["PAID", "FULFILLED"]);
 
 export const findOptions = {
+  columns: { stripeCouponId: false as const },
   with: {
     user: {
       columns: {
@@ -74,6 +76,7 @@ export const listConditions = (
     shipping,
     period,
     inventoryId,
+    discountId,
     q,
   }: OrderModel.facetsQuery & { userId?: string },
   order = orderTable,
@@ -89,6 +92,15 @@ export const listConditions = (
             eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
           )
           .where(eq(orderItemInventoryTable.inventoryId, inventoryId)),
+      )
+    : undefined,
+  discountId: discountId
+    ? inArray(
+        order.discountCodeId,
+        db
+          .select({ id: discountCodeTable.id })
+          .from(discountCodeTable)
+          .where(eq(discountCodeTable.discountId, discountId)),
       )
     : undefined,
   userId: userId ? eq(order.userId, userId) : undefined,

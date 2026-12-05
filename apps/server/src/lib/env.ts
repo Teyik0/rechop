@@ -26,7 +26,7 @@ const envSchema = t.Object({
   WEB_ORIGINS: t.String({
     pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
     default:
-      "http://localhost:3000,http://localhost:3001,http://localhost:5174",
+      "http://localhost:3000,http://localhost:3001,http://localhost:4172,http://localhost:5174",
   }),
   STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
   STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),
@@ -44,6 +44,8 @@ const envSchema = t.Object({
     default: "http://localhost:5174",
   }),
   AI_API_KEY: t.Optional(t.String({ minLength: 1 })),
+  PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
+  BEHIND_EDGE: t.Optional(t.Literal("1")),
 
   // CDN purge through the Vercel REST API: required when deployed (lib/cdn.ts)
   VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
@@ -72,6 +74,8 @@ function validateEnv(): EnvSchema {
       AXIOM_TOKEN: process.env.AXIOM_TOKEN,
       DASHBOARD_URL: process.env.DASHBOARD_URL,
       AI_API_KEY: process.env.AI_API_KEY,
+      PROXY_SECRET: process.env.PROXY_SECRET,
+      BEHIND_EDGE: process.env.BEHIND_EDGE,
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
       STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,

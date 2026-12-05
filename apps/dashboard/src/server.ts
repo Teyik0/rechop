@@ -1,18 +1,10 @@
+import { apiProxy } from "@spice-world/server/client";
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { env } from "./lib/env";
 
-const proxy = ({ request }: { request: Request }) => {
-  const { pathname, search } = new URL(request.url);
-  const path =
-    pathname.startsWith("/api/") && !pathname.startsWith("/api/auth/")
-      ? pathname.slice(4)
-      : pathname;
-  const proxied = new Request(`${env.API_URL}${path}${search}`, request);
-  proxied.headers.delete("host");
-  return fetch(proxied, { decompress: false, redirect: "manual" });
-};
+const proxy = apiProxy(env.API_URL, env.PROXY_SECRET, env.BEHIND_EDGE === "1");
 
 const app = new Elysia()
   .all("/api/*", proxy)

@@ -862,7 +862,9 @@ describe.concurrent("Product stock", () => {
       const bundle = await bundleOf(component, 1);
       const refused = await api.products({ id: component.id }).delete();
       expect(refused.status).toBe(409);
-      expect(refused.error?.value).toMatchObject({ code: "STOCK_IN_USE" });
+      expect(refused.error?.value).toMatchObject({
+        code: "PRODUCT_STOCK_SHARED",
+      });
       expect(await read(component)).toEqual(component);
 
       expect((await api.products({ id: bundle.id }).delete()).status).toBe(200);
@@ -899,6 +901,24 @@ describe.concurrent("Product stock", () => {
         inventories: [{ ref: "own", name, dimension: "COUNT", quantity: 5 }],
         variants: [{ stock: [{ ref: "own", quantityPerUnit: 1 }] }],
       });
+
+    it("deletes a product once it releases the stock another product draws from", async () => {
+      const component = await releasable();
+      const [released] = component.inventories;
+      expectDefined(released);
+      const bundle = await bundleOf(component, 1);
+      expect(
+        (await patch(component, { inventories: { release: [released.id] } }))
+          .status,
+      ).toBe(200);
+
+      expect((await api.products({ id: component.id }).delete()).status).toBe(
+        200,
+      );
+      expect(await read(bundle)).toMatchObject({
+        inventories: [{ id: released.id, productId: null }],
+      });
+    });
 
     it("releases a stock another product draws from as a shared stock, and draws from a new one", async () => {
       const component = await releasable();

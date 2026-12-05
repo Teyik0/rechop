@@ -22,13 +22,25 @@ export async function createStripeCheckout({
   metadata,
   expiresAt,
   customerEmail,
+  discount,
 }: {
   items: CheckoutItem[];
   metadata: Record<string, string>;
   expiresAt: Date;
   customerEmail?: string;
+  discount?: { code: string; amount: number };
 }) {
+  let coupon: Stripe.Coupon | undefined;
   try {
+    coupon =
+      discount &&
+      (await stripeClient.coupons.create({
+        amount_off: discount.amount,
+        currency: items[0]?.currency.toLowerCase() ?? "eur",
+        duration: "once",
+        max_redemptions: 1,
+        name: discount.code,
+      }));
     const session = await stripeClient.checkout.sessions.create({
       allowed_payment_method_types: ["card"],
       line_items: items.map((item) => ({
@@ -48,12 +60,29 @@ export async function createStripeCheckout({
       success_url: env.STRIPE_SUCCESS_URL,
       cancel_url: env.STRIPE_CANCEL_URL,
       metadata,
+      ...(coupon && { discounts: [{ coupon: coupon.id }] }),
       ...(customerEmail && { customer_email: customerEmail }),
     });
-    return { id: session.id, url: session.url, status: session.status };
+    return {
+      id: session.id,
+      url: session.url,
+      status: session.status,
+      couponId: coupon?.id,
+    };
   } catch (error) {
     log.error({ message: "Stripe checkout failed", error });
+    if (coupon) {
+      await deleteStripeCoupon(coupon.id);
+    }
     return null;
+  }
+}
+
+export async function deleteStripeCoupon(couponId: string) {
+  try {
+    await stripeClient.coupons.del(couponId);
+  } catch (error) {
+    log.warn({ message: "Unused Stripe coupon not deleted", couponId, error });
   }
 }
 

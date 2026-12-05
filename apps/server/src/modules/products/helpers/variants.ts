@@ -1,8 +1,10 @@
+import { db } from "@spice-world/server/lib/db";
 import type { Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import {
+  attributeValueTable,
   attributeValueToProductVariantTable,
   orderItemTable,
   orderTable,
@@ -13,6 +15,17 @@ import { VariantReserved } from "../errors";
 import type * as ProductModel from "../model";
 
 export type StockRefs = Map<string, string>;
+
+export const variantLabel = sql<string | null>`${db
+  .select({
+    label: sql`string_agg(${attributeValueTable.value}, ' · ' order by ${attributeValueTable.id})`,
+  })
+  .from(attributeValueToProductVariantTable)
+  .innerJoin(
+    attributeValueTable,
+    eq(attributeValueTable.id, attributeValueToProductVariantTable.a),
+  )
+  .where(eq(attributeValueToProductVariantTable.b, productVariantTable.id))}`;
 
 export async function linkAttributeValues(
   tx: Tx,

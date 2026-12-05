@@ -18,8 +18,11 @@ const SYSTEMS = [
 
 export const MOBILE = /iPhone|iPad|Android/u;
 
-export const device = (agent: string | null | undefined) =>
+export const device = (
+  agent: string | null | undefined,
+  unknown = "Unknown device",
+) =>
   [BROWSERS, SYSTEMS]
     .map((list) => list.find(([needle]) => agent?.includes(needle))?.[1])
     .filter(Boolean)
-    .join(" · ") || "Unknown device";
+    .join(" · ") || unknown;

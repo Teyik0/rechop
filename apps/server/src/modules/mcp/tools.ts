@@ -113,6 +113,8 @@ const inputsOf = (route: Route) => {
       if (variants.some((variant) => !variant.properties)) {
         throw new Error(`MCP ${route.path}: ${key} must be an object schema`);
       }
+      const argument = (name: string) =>
+        key === "headers" ? name.replaceAll("-", "_") : name;
       const names = [
         ...new Set(
           variants.flatMap(({ properties = {} }) =>
@@ -136,14 +138,16 @@ const inputsOf = (route: Route) => {
                 properties?.[name] ? [properties[name]] : [],
               );
               return [
-                name,
+                argument(name),
                 options.length === 1 ? options[0] : { anyOf: options },
               ];
             }),
           ),
-          required: names.filter((name) =>
-            variants.every(({ required = [] }) => required.includes(name)),
-          ),
+          required: names
+            .filter((name) =>
+              variants.every(({ required = [] }) => required.includes(name)),
+            )
+            .map(argument),
         },
       ];
     }),
@@ -183,7 +187,7 @@ const requestOf = (
   const headers = new Headers(
     fields
       .filter(([name, key]) => key === "headers" && input[name] !== undefined)
-      .map(([name]) => [name, String(input[name])]),
+      .map(([name]) => [name.replaceAll("_", "-"), String(input[name])]),
   );
   const body = fields.filter(([, key]) => key === "body");
   if (body.length > 0) {

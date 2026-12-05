@@ -108,7 +108,7 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
 
   return (
     <SettingsCard
-      className="lg:col-span-2"
+      className="@3xl/main:col-span-2"
       description="Lets an agent with a shell, such as Claude Code, upload images and create products or categories over the API. Each key acts as you and expires after 30 days."
       footer={
         <>

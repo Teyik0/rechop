@@ -38,10 +38,10 @@ export const route = defineRootRoute()
             <a className={logo} href="/" translate="no">
               Spice World
             </a>
-            <span className="text-label hidden gap-7 uppercase sm:flex">
+            <span className="text-label flex gap-7 uppercase">
               {LINKS.map(([href, label]) => (
                 <a
-                  className="py-2 underline-offset-4 hover:underline"
+                  className={`py-2 underline-offset-4 hover:underline ${href === "/compte" ? "" : "max-sm:hidden"}`}
                   href={href}
                   key={href}
                 >
@@ -71,6 +71,7 @@ const LINKS = [
   ["/collection", "Collection"],
   ["/#coffret", "Coffrets"],
   ["/#familles", "Familles"],
+  ["/compte", "Compte"],
 ] as const;
 
 const logo = "font-medium text-xl/none tracking-[-0.02em]";

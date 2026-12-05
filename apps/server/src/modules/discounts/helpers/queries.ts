@@ -1,0 +1,195 @@
+import { db } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
+import type { AnyColumn, SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  exists,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
+
+import {
+  discountCodeTable,
+  discountTable,
+  discountTargetTable,
+  orderTable,
+} from "../../../../drizzle/schema";
+import type { uuidGuard } from "../../shared";
+import { likePattern } from "../../shared";
+import { PAID } from "../constants";
+import type * as DiscountModel from "../model";
+import { CODES_SHOWN, REACH_CAP } from "../model";
+import { eligibleVariants, labeledTargets } from "./targets";
+
+const clock = sql`CURRENT_TIMESTAMP(3)`;
+export const liveAt = (at: SQL) =>
+  and(
+    eq(discountTable.active, true),
+    lte(discountTable.startsAt, at),
+    or(isNull(discountTable.endsAt), gt(discountTable.endsAt, at)),
+  );
+const redeemable = exists(
+  db
+    .select({ id: discountCodeTable.id })
+    .from(discountCodeTable)
+    .where(
+      and(
+        eq(discountCodeTable.discountId, discountTable.id),
+        or(
+          isNull(discountCodeTable.usageLimit),
+          lt(discountCodeTable.used, discountCodeTable.usageLimit),
+        ),
+      ),
+    ),
+);
+const untargeted = and(
+  eq(discountTable.appliesTo, "ITEMS"),
+  notExists(
+    db
+      .select({ id: discountTargetTable.id })
+      .from(discountTargetTable)
+      .where(eq(discountTargetTable.discountId, discountTable.id)),
+  ),
+);
+export const state = sql<DiscountModel.discountState>`case
+  when not ${discountTable.active} then 'disabled'
+  when ${untargeted} then 'ended'
+  when ${discountTable.startsAt} > ${clock} then 'scheduled'
+  when ${discountTable.endsAt} <= ${clock} then 'ended'
+  when not ${redeemable} then 'used_up'
+  else 'live' end`;
+
+export const discountColumns = {
+  id: discountTable.id,
+  name: discountTable.name,
+  kind: discountTable.kind,
+  value: discountTable.value,
+  appliesTo: discountTable.appliesTo,
+  minSubtotal: discountTable.minSubtotal,
+  oncePerCustomer: discountTable.oncePerCustomer,
+  active: discountTable.active,
+  startsAt: discountTable.startsAt,
+  endsAt: discountTable.endsAt,
+  state,
+};
+
+export const searched = (q?: string) =>
+  q
+    ? or(
+        ilike(discountTable.name, likePattern(q)),
+        exists(
+          db
+            .select({ id: discountCodeTable.id })
+            .from(discountCodeTable)
+            .where(
+              and(
+                eq(discountCodeTable.discountId, discountTable.id),
+                ilike(discountCodeTable.code, likePattern(q)),
+              ),
+            ),
+        ),
+      )
+    : undefined;
+
+export const usedBy = (discountId: SQL | AnyColumn) =>
+  inArray(
+    orderTable.discountCodeId,
+    db
+      .select({ id: discountCodeTable.id })
+      .from(discountCodeTable)
+      .where(eq(discountCodeTable.discountId, discountId)),
+  );
+
+const codeColumns = {
+  id: discountCodeTable.id,
+  code: discountCodeTable.code,
+  usageLimit: discountCodeTable.usageLimit,
+  used: discountCodeTable.used,
+};
+
+export const codesOf = (
+  tx: Tx | typeof db,
+  { id, after, take }: DiscountModel.codesQuery & uuidGuard,
+) =>
+  tx
+    .select(codeColumns)
+    .from(discountCodeTable)
+    .where(
+      and(
+        eq(discountCodeTable.discountId, id),
+        after ? lt(discountCodeTable.id, after) : undefined,
+      ),
+    )
+    .orderBy(desc(discountCodeTable.id))
+    .limit(take ?? CODES_SHOWN);
+
+export async function find(id: string, tx: Tx | typeof db = db) {
+  const [discount] = await tx
+    .select({
+      ...discountColumns,
+      version: discountTable.version,
+      createdAt: discountTable.createdAt,
+      updatedAt: discountTable.updatedAt,
+    })
+    .from(discountTable)
+    .where(eq(discountTable.id, id));
+  if (!discount) {
+    return;
+  }
+  const reached = tx
+    .select()
+    .from(eligibleVariants(tx, id))
+    .limit(REACH_CAP + 1)
+    .as("reached");
+  const paid = inArray(orderTable.status, PAID);
+  const [targets, codes, codeCount, [reach], [stats]] = await Promise.all([
+    labeledTargets(tx, [id]),
+    codesOf(tx, { id }),
+    tx.$count(discountCodeTable, eq(discountCodeTable.discountId, id)),
+    discount.appliesTo === "ITEMS"
+      ? tx
+          .select({
+            products: sql<
+              number | null
+            >`(case when ${count()} > ${REACH_CAP} then null else ${countDistinct(reached.productId)} end)::int`,
+            variants: count(),
+          })
+          .from(reached)
+      : [{ products: 0, variants: 0 }],
+    tx
+      .select({
+        orders: sql<number>`(count(*) filter (where ${ne(orderTable.status, "CANCELLED")}))::int`,
+        pending: sql<number>`(count(*) filter (where ${eq(orderTable.status, "PENDING")}))::int`,
+        discountGiven:
+          sql<number>`coalesce(sum(${orderTable.discountAmount}) filter (where ${paid}), 0)`.mapWith(
+            Number,
+          ),
+        revenue:
+          sql<number>`coalesce(sum(${orderTable.totalAmount}) filter (where ${paid}), 0)`.mapWith(
+            Number,
+          ),
+      })
+      .from(orderTable)
+      .where(usedBy(sql`${id}::uuid`)),
+  ]);
+  return {
+    ...discount,
+    targets: targets.map(({ discountId, ...target }) => target),
+    codes,
+    codeCount,
+    reach: reach ?? { products: 0, variants: 0 },
+    stats: stats ?? { orders: 0, pending: 0, discountGiven: 0, revenue: 0 },
+  } as DiscountModel.discountResult;
+}

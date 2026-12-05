@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
+import { discountCode } from "../discounts/model";
 import { skip, take, uuid } from "../shared";
 
 export const OrderStatus = t.Union(
@@ -38,13 +39,15 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   REFUNDED: [],
 };
 
+const addressLine = t.String({ minLength: 1, maxLength: 200 });
+
 const shippingAddress = t.Object(
   {
-    name: t.String(),
-    line1: t.String(),
-    line2: t.Optional(t.String()),
-    city: t.String(),
-    postalCode: t.String(),
+    name: addressLine,
+    line1: addressLine,
+    line2: t.Optional(addressLine),
+    city: addressLine,
+    postalCode: t.String({ minLength: 1, maxLength: 20 }),
     country: t.String({ pattern: "^[A-Z]{2}$" }),
   },
   { additionalProperties: false },
@@ -68,6 +71,7 @@ export const checkoutBody = t.Object(
       () => "A variant can only appear once per checkout",
     ),
     shippingAddress,
+    discountCode: t.Optional(discountCode),
   },
   { additionalProperties: false },
 );
@@ -90,6 +94,7 @@ export const getQuery = t.Object(
     sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
     userId: t.Optional(t.String({ minLength: 1 })),
     inventoryId: t.Optional(uuid),
+    discountId: t.Optional(uuid),
     q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
   },
   { additionalProperties: false },
@@ -98,7 +103,7 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const facetsQuery = t.Pick(
   getQuery,
-  ["q", "status", "shipping", "period", "userId", "inventoryId"],
+  ["q", "status", "shipping", "period", "userId", "inventoryId", "discountId"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -208,6 +213,7 @@ export const orderResult = t.Object(
           unitPrice: t.Integer(),
           quantity: t.Integer(),
           totalPrice: t.Integer(),
+          discountAmount: t.Integer(),
           createdAt: t.Date(),
           updatedAt: t.Date(),
         },
@@ -219,7 +225,14 @@ export const orderResult = t.Object(
     stripePaymentIntentId: t.Nullable(t.String()),
     shippingAddress: t.Nullable(
       t.Object(
-        { ...shippingAddress.properties, country: t.String() },
+        {
+          name: t.String(),
+          line1: t.String(),
+          line2: t.Optional(t.String()),
+          city: t.String(),
+          postalCode: t.String(),
+          country: t.String(),
+        },
         { additionalProperties: false },
       ),
     ),
@@ -228,6 +241,9 @@ export const orderResult = t.Object(
     subtotalAmount: t.Integer(),
     taxAmount: t.Integer(),
     totalAmount: t.Integer(),
+    discountCodeId: t.Nullable(uuid),
+    discountCode: t.Nullable(t.String()),
+    discountAmount: t.Integer(),
     trackingNumber: t.Nullable(t.String()),
     expiresAt: t.Date(),
     createdAt: t.Date(),

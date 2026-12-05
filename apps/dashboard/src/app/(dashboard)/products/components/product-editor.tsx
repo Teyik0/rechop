@@ -197,7 +197,7 @@ function patchOf(
   );
 }
 
-const problemMessage = (
+export const problemMessage = (
   problem:
     | string
     | { detail?: string; title: string }
@@ -231,7 +231,7 @@ function ProductHeader({
 }) {
   const [cover] = product.images;
   return (
-    <div className="flex items-center gap-4 lg:col-span-2">
+    <div className="flex items-center gap-4 @3xl/main:col-span-2">
       {cover ? (
         <img
           alt=""
@@ -304,7 +304,7 @@ function ListingSummary({ product }: { product: ProductModel.productResult }) {
     ["Variants", `${product.variants.length} · ${STOCK_LAYOUT[layout]}`],
   ] as const;
   return (
-    <dl className="bg-card ring-foreground/10 grid grid-cols-2 gap-px overflow-hidden rounded-xl ring-1 md:grid-cols-4 lg:col-span-2">
+    <dl className="bg-card ring-foreground/10 grid grid-cols-2 gap-px overflow-hidden rounded-xl ring-1 @lg/main:grid-cols-4 @3xl/main:col-span-2">
       {stats.map(([term, value]) => (
         <div className="bg-card flex flex-col gap-1 px-5 py-4" key={term}>
           <dt className="text-muted-foreground text-xs">{term}</dt>
@@ -535,7 +535,7 @@ export function ProductEditor({
   return (
     <form
       action={submitOnce(form)}
-      className="mx-auto grid w-full max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
+      className="mx-auto grid w-full max-w-6xl items-start gap-6 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]"
       noValidate
       ref={formRef}
     >
@@ -551,7 +551,7 @@ export function ProductEditor({
           <ListingSummary product={saved} />
         </>
       ) : (
-        <h1 className="text-2xl font-semibold tracking-tight lg:col-span-2">
+        <h1 className="text-2xl font-semibold tracking-tight @3xl/main:col-span-2">
           New Product
         </h1>
       )}
@@ -666,7 +666,7 @@ export function ProductEditor({
         </form.Subscribe>
       </div>
 
-      <aside className="grid gap-6 lg:sticky lg:top-16">
+      <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
         <form.Field name="status">
           {(field) => (
             <StatusCard
@@ -780,6 +780,7 @@ export function ProductEditor({
           saved && isDefault ? null : (
             <UnsavedBar
               creating={!saved}
+              noun="Product"
               onDiscard={
                 isDefault
                   ? undefined
@@ -1038,14 +1039,16 @@ function DeleteProductCard({
   );
 }
 
-function UnsavedBar({
+export function UnsavedBar({
   creating,
+  noun,
   onDiscard,
 }: {
   creating: boolean;
+  noun: string;
   onDiscard?: () => void;
 }) {
-  const text = creating ? "New product" : "Unsaved changes";
+  const text = creating ? `New ${noun.toLowerCase()}` : "Unsaved changes";
   return (
     <div
       aria-label={text}
@@ -1068,7 +1071,7 @@ function UnsavedBar({
         className="bg-background text-foreground hover:bg-background/90"
         size="sm"
       >
-        {creating ? "Create Product" : "Save"}
+        {creating ? `Create ${noun}` : "Save"}
       </SubmitButton>
     </div>
   );

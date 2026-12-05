@@ -49,6 +49,7 @@ import {
   ProductNameTaken,
   ProductNotFound,
   ProductReserved,
+  ProductStockShared,
   ProductVersionConflict,
   StockInUse,
   StockLimitExceeded,
@@ -661,7 +662,7 @@ export const productService = {
   async delete({ id }: uuidGuard) {
     const attempt = () =>
       catchConstraints(
-        [ProductHasComments, StockInUse],
+        [ProductHasComments, ProductStockShared],
         db.transaction(async (tx) => {
           const stocks = await lockProductStock(tx, [id]);
           await lockVariants(tx, eq(productVariantTable.productId, id));

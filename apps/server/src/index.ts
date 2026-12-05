@@ -6,6 +6,7 @@ import { env } from "@spice-world/server/lib/env";
 import { attributeRouter } from "@spice-world/server/modules/attributes";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { collectionRouter } from "@spice-world/server/modules/collections";
+import { discountRouter } from "@spice-world/server/modules/discounts";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { ordersRouter } from "@spice-world/server/modules/orders";
@@ -15,7 +16,7 @@ import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
-import { auth } from "./plugins/auth.plugin.tsx";
+import { authHandler } from "./plugins/auth.plugin.tsx";
 import { loggerPlugin } from "./plugins/logger.plugin";
 import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
 
@@ -27,6 +28,7 @@ const api = new Elysia({ normalize: false })
   .use(attributeRouter)
   .use(productsRouter)
   .use(inventoryRouter)
+  .use(discountRouter)
   .use(ordersRouter)
   .use(userRouter)
   .use(accountRouter);
@@ -49,7 +51,7 @@ const app = new Elysia({ normalize: false })
   )
   .use(loggerPlugin)
   .use(corsPlugin)
-  .mount(auth.handler)
+  .mount(authHandler)
   .use(openApiConfig)
   .use(openApiLogin)
   .use(aiRouter(api))

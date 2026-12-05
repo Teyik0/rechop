@@ -1,0 +1,1518 @@
+import * as DiscountModel from "@spice-world/server/modules/discounts/model";
+import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
+import { MAX_PRICE } from "@spice-world/server/modules/products/model";
+import { Button } from "@spice-world/ui/components/button";
+import { Calendar } from "@spice-world/ui/components/calendar";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@spice-world/ui/components/card";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@spice-world/ui/components/combobox";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@spice-world/ui/components/dialog";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@spice-world/ui/components/field";
+import {
+  focusFirstError,
+  submitOnce,
+  useAppForm,
+} from "@spice-world/ui/components/form";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from "@spice-world/ui/components/input-group";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@spice-world/ui/components/popover";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@spice-world/ui/components/table";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@spice-world/ui/components/toggle-group";
+import { Link, useNavigate } from "@teyik0/furin/link";
+import { t } from "elysia";
+import {
+  CalendarIcon,
+  CopyIcon,
+  DownloadIcon,
+  PlusIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+
+import { AiFilled, useChatForm } from "../../../../components/chat";
+import { ConfirmDelete } from "../../../../components/confirm-delete";
+import { toastProblem } from "../../../../components/toaster";
+import { api } from "../../../../lib/api";
+import {
+  formatCount,
+  formatDateTime,
+  formatPrice,
+  fromShopInput,
+  toShopInput,
+} from "../../../../lib/format";
+import {
+  problemMessage,
+  UnsavedBar,
+} from "../../products/components/product-editor";
+import {
+  StateBadge,
+  targetCount,
+  UsageMeter,
+  valueText,
+} from "./discounts-table";
+
+type Discount = DiscountModel.discountResult;
+type Target = DiscountModel.targetResult;
+type Codes = DiscountModel.codesBody;
+
+const KINDS = [
+  ["PERCENT", "Percentage", "−x % on eligible items"],
+  ["AMOUNT", "Fixed amount", "−x € split across items"],
+  ["FREE_SHIPPING", "Free shipping", "shipping set to 0"],
+] as const;
+
+const TARGET_TYPES = [
+  ["product", "Products", "productId"],
+  ["variant", "Variants", "variantId"],
+  ["category", "Categories", "categoryId"],
+  ["collection", "Collections", "collectionId"],
+  ["inventory", "Stocks", "inventoryId"],
+] as const;
+
+const UNITS = {
+  PERCENT: {
+    scale: 1,
+    max: 100,
+    suffix: "%",
+    placeholder: "10",
+    error: "From 1 to 100 %",
+  },
+  AMOUNT: {
+    scale: 100,
+    max: MAX_PRICE,
+    suffix: "€",
+    placeholder: "5.00",
+    error: "At least 0,01 €",
+  },
+} as const;
+
+const shopDayAfter = (days: number) => {
+  const day = new Date(`${toShopInput(new Date()).slice(0, 10)}T00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+};
+
+const DATES = [
+  [
+    "startsAt",
+    "Starts",
+    "Empty: starts once created.",
+    "00:00",
+    [
+      ["Now", () => toShopInput(new Date())],
+      ["Tomorrow", () => `${shopDayAfter(1)}T00:00`],
+      ["In a week", () => `${shopDayAfter(7)}T00:00`],
+    ],
+  ],
+  [
+    "endsAt",
+    "Ends",
+    "Empty: no end date.",
+    "23:59",
+    [
+      ["In a week", () => `${shopDayAfter(7)}T23:59`],
+      ["In 30 days", () => `${shopDayAfter(30)}T23:59`],
+    ],
+  ],
+] as const;
+
+const shopTime = t.String({
+  pattern: "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2})?$",
+  description: "Paris time as YYYY-MM-DDTHH:mm, or an empty string for none.",
+});
+const savedFields = t.Object({
+  ...t.Omit(t.Object(DiscountModel.ruleFields), ["targets"]).properties,
+  targets: t.Array(DiscountModel.targetResult, {
+    description: "Copy each target as search_discount_targets returns it.",
+  }),
+  startsAt: shopTime,
+  endsAt: shopTime,
+});
+const newFields = t.Object({
+  ...savedFields.properties,
+  codes: DiscountModel.codesBody,
+});
+
+const CODE_PATTERN = /^[A-Z0-9_-]{3,32}$/u;
+const PREFIX_PATTERN = /^[A-Z0-9_-]{0,16}$/u;
+const codeText = (text: string) => text.toUpperCase().replace(/\s/gu, "");
+
+const fieldsOf = (discount?: Discount) => ({
+  name: discount?.name ?? "",
+  kind: discount?.kind ?? ("PERCENT" as DiscountModel.discountKind),
+  value: discount?.value ?? (null as number | null),
+  appliesTo: discount?.appliesTo ?? ("ORDER" as DiscountModel.discountScope),
+  targets: discount?.targets ?? ([] as Target[]),
+  minSubtotal: discount?.minSubtotal ?? 0,
+  oncePerCustomer: discount?.oncePerCustomer ?? false,
+  active: discount?.active ?? true,
+  startsAt: discount ? toShopInput(discount.startsAt) : "",
+  endsAt: discount?.endsAt ? toShopInput(discount.endsAt) : "",
+  codes: { code: "" } as Codes,
+});
+type Fields = ReturnType<typeof fieldsOf>;
+
+function ruleOf(value: Fields, saved?: Discount) {
+  const kept = (field: "startsAt" | "endsAt") =>
+    saved?.[field] && value[field] === toShopInput(saved[field])
+      ? saved[field]
+      : undefined;
+  return {
+    name: value.name.trim(),
+    kind: value.kind,
+    ...(value.kind === "FREE_SHIPPING" ? {} : { value: value.value ?? 0 }),
+    appliesTo: value.appliesTo,
+    targets:
+      value.appliesTo === "ITEMS"
+        ? value.targets.map(
+            ({ type, id }) =>
+              ({
+                [TARGET_TYPES.find(([key]) => key === type)?.[2] ??
+                "productId"]: id,
+              }) as DiscountModel.target,
+          )
+        : [],
+    minSubtotal: value.minSubtotal,
+    oncePerCustomer: value.oncePerCustomer,
+    active: value.active,
+    startsAt:
+      kept("startsAt") ??
+      (value.startsAt ? fromShopInput(value.startsAt) : new Date()),
+    endsAt:
+      kept("endsAt") ?? (value.endsAt ? fromShopInput(value.endsAt) : null),
+  };
+}
+
+const reachText = (saved: Discount, targets: Target[]) => {
+  if (!sameTargets(saved.targets, targets)) {
+    return "Save to update the eligible variants.";
+  }
+  const { variants, products } = saved.reach;
+  return products === null
+    ? `Eligible now: more than ${targetCount("variant", DiscountModel.REACH_CAP)}.`
+    : `Eligible now: ${targetCount("variant", variants)} across ${targetCount("product", products)}.`;
+};
+
+const sameTargets = (a: Target[], b: Target[]) =>
+  a.length === b.length &&
+  a.every(({ type, id }, i) => b[i]?.type === type && b[i]?.id === id);
+
+const scopeText = ({ appliesTo, targets }: Fields) => {
+  if (appliesTo === "ORDER") {
+    return "the whole order";
+  }
+  const counts = TARGET_TYPES.map(([type]) => ({
+    type,
+    count: targets.filter((target) => target.type === type).length,
+  })).filter(({ count }) => count);
+  return counts.length
+    ? counts.map(({ type, count }) => targetCount(type, count)).join(", ")
+    : "no item yet";
+};
+
+function summaryOf(value: Fields) {
+  const amount =
+    value.kind === "FREE_SHIPPING" || value.value
+      ? valueText({ kind: value.kind, value: value.value })
+      : "A discount";
+  return [
+    `${amount} on ${scopeText(value)}`,
+    value.minSubtotal
+      ? `from ${formatPrice(value.minSubtotal)} of eligible items`
+      : "no minimum",
+    value.oncePerCustomer ? "once per customer" : undefined,
+    value.endsAt ? `until ${value.endsAt.replace("T", " ")}` : "no end date",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function downloadCodes(name: string, codes: Discount["codes"]) {
+  const csv = [
+    "code,used,usageLimit",
+    ...codes.map(({ code, used, usageLimit }) =>
+      [code, used, usageLimit ?? ""].join(","),
+    ),
+  ].join("\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${name.replace(/[^\w-]+/gu, "-").toLowerCase()}-codes.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+const CHAT_CLEARS = { kind: ["value"] };
+
+const SEARCH_EMPTY = {
+  searching: "Searching…",
+  failed: "Search failed. Edit the name to retry.",
+  done: "Nothing matches this name.",
+};
+
+const codesError = (codes: Codes) => {
+  if (
+    codes.usageLimit !== undefined &&
+    !(Number.isInteger(codes.usageLimit) && codes.usageLimit >= 1)
+  ) {
+    return "Each code takes at least 1 use, or leave it empty for unlimited";
+  }
+  if ("code" in codes) {
+    return CODE_PATTERN.test(codes.code)
+      ? undefined
+      : "Use 3 to 32 uppercase letters, digits, - or _";
+  }
+  if (!(
+    Number.isInteger(codes.count) &&
+    codes.count >= 1 &&
+    codes.count <= 500
+  )) {
+    return "Generate 1 to 500 codes";
+  }
+  if (!(
+    Number.isInteger(codes.length) &&
+    codes.length >= 6 &&
+    codes.length <= 16
+  )) {
+    return "The random part takes 6 to 16 characters";
+  }
+  return PREFIX_PATTERN.test(codes.prefix)
+    ? undefined
+    : "The prefix takes up to 16 uppercase letters, digits, - or _";
+};
+
+function NumberInput({
+  id,
+  onChange,
+  suffix,
+  value,
+  ...props
+}: {
+  id: string;
+  invalid?: boolean;
+  max?: number;
+  min?: number;
+  onChange: (value: number | null) => void;
+  placeholder?: string;
+  step?: number;
+  suffix: string;
+  value: number | null;
+}) {
+  return (
+    <InputGroup>
+      <InputGroupInput
+        aria-invalid={props.invalid}
+        autoComplete="off"
+        className="tabular-nums"
+        id={id}
+        inputMode="decimal"
+        max={props.max}
+        min={props.min ?? 0}
+        name={id}
+        onChange={(e) =>
+          onChange(
+            Number.isNaN(e.target.valueAsNumber)
+              ? null
+              : e.target.valueAsNumber,
+          )
+        }
+        placeholder={props.placeholder}
+        step={props.step ?? 1}
+        type="number"
+        value={value ?? ""}
+      />
+      <InputGroupAddon align="inline-end">
+        <InputGroupText>{suffix}</InputGroupText>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+function ShopDateTime({
+  defaultTime,
+  id,
+  invalid,
+  onChange,
+  presets,
+  value,
+}: {
+  defaultTime: string;
+  id: string;
+  invalid: boolean;
+  onChange: (value: string) => void;
+  presets: (typeof DATES)[number][4];
+  value: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [day = "", time = defaultTime] = value.split("T");
+  const pick = (next: string) => {
+    onChange(next);
+    setOpen(false);
+  };
+  return (
+    <Popover onOpenChange={setOpen} open={open}>
+      <PopoverTrigger
+        render={
+          <Button
+            aria-invalid={invalid}
+            className="w-full justify-start font-normal tabular-nums"
+            id={id}
+            type="button"
+            variant="outline"
+          />
+        }
+      >
+        <CalendarIcon data-icon="inline-start" />
+        {value ? (
+          formatDateTime(fromShopInput(value))
+        ) : (
+          <span className="text-muted-foreground">Pick a date</span>
+        )}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto flex-row gap-0 p-0">
+        <div className="grid min-w-32 content-start gap-0.5 border-e p-2">
+          {presets.map(([name, at]) => (
+            <Button
+              className="justify-start"
+              key={name}
+              onClick={() => pick(at())}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
+        <div className="grid gap-3 p-3">
+          <Calendar
+            className="[--cell-size:--spacing(8)] p-0"
+            defaultMonth={value ? fromShopInput(value) : undefined}
+            mode="single"
+            onSelect={(date) =>
+              date && onChange(`${toShopInput(date).slice(0, 10)}T${time}`)
+            }
+            selected={value ? fromShopInput(value) : undefined}
+            timeZone={SHOP_TIME_ZONE}
+            weekStartsOn={1}
+          />
+          <InputGroup>
+            <InputGroupAddon>
+              <InputGroupText>Time</InputGroupText>
+            </InputGroupAddon>
+            <InputGroupInput
+              aria-label="Time"
+              className="tabular-nums dark:scheme-dark [&::-webkit-calendar-picker-indicator]:hidden"
+              disabled={!day}
+              onChange={(e) =>
+                e.target.value && onChange(`${day}T${e.target.value}`)
+              }
+              type="time"
+              value={time}
+            />
+            <InputGroupAddon align="inline-end">
+              <InputGroupText>Paris</InputGroupText>
+            </InputGroupAddon>
+          </InputGroup>
+          <div className="flex justify-between">
+            <Button
+              disabled={!value}
+              onClick={() => pick("")}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              Clear
+            </Button>
+            <Button onClick={() => setOpen(false)} size="sm" type="button">
+              Done
+            </Button>
+          </div>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function CodesFields({
+  onChange,
+  value,
+}: {
+  onChange: (codes: Codes) => void;
+  value: Codes;
+}) {
+  const many = !("code" in value);
+  return (
+    <FieldGroup>
+      <ToggleGroup
+        aria-label="Codes"
+        className="bg-muted grid w-full grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] p-0.5"
+        onValueChange={([next]) => {
+          if (next === "one" && many) {
+            onChange({ code: "", usageLimit: value.usageLimit });
+          }
+          if (next === "many" && !many) {
+            onChange({
+              count: 50,
+              prefix: "",
+              length: 8,
+              usageLimit: value.usageLimit ?? 1,
+            });
+          }
+        }}
+        spacing={0.5}
+        value={[many ? "many" : "one"]}
+      >
+        {[
+          ["one", "One Code"],
+          ["many", "Generate Unique Codes"],
+        ].map(([key, text]) => (
+          <ToggleGroupItem
+            className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
+            key={key}
+            value={key}
+          >
+            {text}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      {many ? (
+        <>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
+            <Field>
+              <FieldLabel htmlFor="codes-count">How Many</FieldLabel>
+              <NumberInput
+                id="codes-count"
+                max={500}
+                min={1}
+                onChange={(count) => onChange({ ...value, count: count ?? 0 })}
+                suffix="codes"
+                value={value.count}
+              />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="codes-prefix">Prefix</FieldLabel>
+              <InputGroup>
+                <InputGroupInput
+                  autoComplete="off"
+                  className="font-mono uppercase"
+                  id="codes-prefix"
+                  maxLength={16}
+                  name="codes-prefix"
+                  onChange={(e) =>
+                    onChange({ ...value, prefix: codeText(e.target.value) })
+                  }
+                  placeholder="INFLU-"
+                  spellCheck={false}
+                  value={value.prefix}
+                />
+              </InputGroup>
+            </Field>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
+            <Field>
+              <FieldLabel htmlFor="codes-length">Random Part</FieldLabel>
+              <NumberInput
+                id="codes-length"
+                max={16}
+                min={6}
+                onChange={(length) =>
+                  onChange({ ...value, length: length ?? 0 })
+                }
+                suffix="chars"
+                value={value.length}
+              />
+            </Field>
+            <UsesField
+              onChange={(usageLimit) => onChange({ ...value, usageLimit })}
+              value={value.usageLimit}
+            />
+          </div>
+          <FieldDescription>
+            Preview:{" "}
+            <code className="bg-muted rounded px-1 font-mono">
+              {value.prefix}
+              {"7Q2K9MXB".padEnd(16, "4").slice(0, value.length || 0)}
+            </code>
+          </FieldDescription>
+        </>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-4">
+          <Field>
+            <FieldLabel htmlFor="codes-code">Code</FieldLabel>
+            <InputGroup>
+              <InputGroupInput
+                autoComplete="off"
+                className="font-mono uppercase"
+                id="codes-code"
+                maxLength={32}
+                name="codes-code"
+                onChange={(e) =>
+                  onChange({ ...value, code: codeText(e.target.value) })
+                }
+                placeholder="NOEL10"
+                spellCheck={false}
+                value={value.code}
+              />
+            </InputGroup>
+          </Field>
+          <UsesField
+            onChange={(usageLimit) => onChange({ ...value, usageLimit })}
+            value={value.usageLimit}
+          />
+        </div>
+      )}
+    </FieldGroup>
+  );
+}
+
+function UsesField({
+  onChange,
+  value,
+}: {
+  onChange: (usageLimit: number | undefined) => void;
+  value: number | undefined;
+}) {
+  return (
+    <Field>
+      <FieldLabel htmlFor="codes-uses">Uses per Code</FieldLabel>
+      <NumberInput
+        id="codes-uses"
+        min={1}
+        onChange={(uses) => onChange(uses ?? undefined)}
+        placeholder="Unlimited"
+        suffix="uses"
+        value={value ?? null}
+      />
+    </Field>
+  );
+}
+
+function AddCodesDialog({
+  discount,
+  onSaved,
+}: {
+  discount: Discount;
+  onSaved: (discount: Discount) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [codes, setCodes] = useState<Codes>({ code: "" });
+  const [pending, setPending] = useState(false);
+  const submit = async () => {
+    const invalid = codesError(codes);
+    if (invalid) {
+      toast.error(invalid);
+      return;
+    }
+    setPending(true);
+    try {
+      const { data, error } = await api
+        .discounts({ id: discount.id })
+        .codes.post(codes);
+      if (error) {
+        toastProblem(error.value);
+        return;
+      }
+      onSaved(data);
+      toast.success(
+        "code" in codes
+          ? `Code ${codes.code} added.`
+          : `${formatCount(codes.count)} codes generated.`,
+      );
+      if (!("code" in codes)) {
+        const known = new Set(discount.codes.map(({ id }) => id));
+        downloadCodes(
+          discount.name,
+          data.codes.filter(({ id }) => !known.has(id)),
+        );
+      }
+      setCodes({ code: "" });
+      setOpen(false);
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <Dialog onOpenChange={setOpen} open={open}>
+      <DialogTrigger
+        render={<Button size="sm" type="button" variant="outline" />}
+      >
+        <PlusIcon data-icon="inline-start" />
+        Add Codes
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Add Codes</DialogTitle>
+          <DialogDescription>
+            One shared code, or unique random codes for influencers and customer
+            service, downloaded as CSV once created.
+          </DialogDescription>
+        </DialogHeader>
+        <CodesFields onChange={setCodes} value={codes} />
+        <DialogFooter>
+          <DialogClose render={<Button type="button" variant="outline" />}>
+            Cancel
+          </DialogClose>
+          <Button disabled={pending} onClick={submit} type="button">
+            {"code" in codes
+              ? "Add Code"
+              : `Generate ${formatCount(codes.count || 0)}`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CodesCard({
+  discount,
+  onSaved,
+}: {
+  discount: Discount;
+  onSaved: (discount: Discount) => void;
+}) {
+  const [deleting, setDeleting] = useState(false);
+  const exportCodes = async () => {
+    const codes = [...discount.codes];
+    while (codes.length < discount.codeCount) {
+      // biome-ignore lint/performance/noAwaitInLoops: each page starts after the last code of the previous one
+      const { data, error } = await api
+        .discounts({ id: discount.id })
+        .codes.get({ query: { after: codes.at(-1)?.id } });
+      if (error) {
+        toastProblem(error.value);
+        return;
+      }
+      if (!data.length) {
+        break;
+      }
+      codes.push(...data);
+    }
+    downloadCodes(discount.name, codes);
+  };
+  const remove = async (codeId: string, code: string) => {
+    setDeleting(true);
+    try {
+      const { data, error } = await api
+        .discounts({ id: discount.id })
+        .codes({ codeId })
+        .delete();
+      if (error) {
+        toastProblem(error.value);
+        return;
+      }
+      onSaved(data);
+      toast.success(`Code ${code} deleted.`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Codes</CardTitle>
+        <CardDescription>
+          Each code has its own usage limit. A code an order used cannot be
+          deleted.
+        </CardDescription>
+        <CardAction className="flex gap-1">
+          {discount.codeCount > 1 ? (
+            <Button
+              onClick={exportCodes}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              <DownloadIcon data-icon="inline-start" />
+              CSV
+            </Button>
+          ) : null}
+          <AddCodesDialog discount={discount} onSaved={onSaved} />
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        {discount.codes.length ? (
+          <div className="max-h-96 overflow-y-auto rounded-lg border">
+            <Table>
+              <TableHeader className="bg-card sticky top-0">
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-3">Code</TableHead>
+                  <TableHead>Usage</TableHead>
+                  <TableHead className="pr-3 text-right">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {discount.codes.map(({ id, code, used, usageLimit }) => (
+                  <TableRow key={id}>
+                    <TableCell className="pl-3">
+                      <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">
+                        {code}
+                      </code>
+                    </TableCell>
+                    <TableCell>
+                      <UsageMeter
+                        label={`${code} usage`}
+                        limit={usageLimit}
+                        used={used}
+                      />
+                    </TableCell>
+                    <TableCell className="pr-3">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          aria-label={`Copy ${code}`}
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(code);
+                            toast.success(`${code} copied.`);
+                          }}
+                          size="icon-sm"
+                          title="Copy"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <CopyIcon />
+                        </Button>
+                        <Button
+                          aria-label={`Delete ${code}`}
+                          className="text-muted-foreground hover:text-destructive"
+                          disabled={used > 0 || deleting}
+                          onClick={() => remove(id, code)}
+                          size="icon-sm"
+                          title={used ? "Used by orders" : "Delete"}
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Trash2Icon />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {discount.codes.length < discount.codeCount ? (
+              <p className="text-muted-foreground border-t px-3 py-2 text-xs">
+                Newest {formatCount(discount.codes.length)} of{" "}
+                {formatCount(discount.codeCount)} codes shown. The CSV has them
+                all.
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            No code: customers cannot use this discount until you add one.
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function TargetPicker({
+  onPick,
+  picked,
+}: {
+  onPick: (target: Target) => void;
+  picked: Target[];
+}) {
+  const [text, setText] = useState("");
+  const [found, setFound] = useState<{
+    q: string;
+    items: Target[];
+    status: keyof typeof SEARCH_EMPTY;
+  }>({ q: "", items: [], status: "done" });
+  const request = useRef(0);
+  const search = async (next: string) => {
+    setText(next);
+    request.current += 1;
+    const id = request.current;
+    const q = next.trim();
+    if (!q) {
+      setFound({ q: "", items: [], status: "done" });
+      return;
+    }
+    setFound({ q: next, items: [], status: "searching" });
+    const { data, error } = await api.discounts.targets.get({ query: { q } });
+    if (id !== request.current) {
+      return;
+    }
+    if (error) {
+      toastProblem(error.value);
+      setFound((current) => ({ ...current, status: "failed" }));
+      return;
+    }
+    setFound({ q: next, items: data, status: "done" });
+  };
+  const emptyMessage = text.trim()
+    ? SEARCH_EMPTY[found.status]
+    : "Type a name to search.";
+  const items = found.items.filter(
+    (item) =>
+      !picked.some(({ type, id }) => type === item.type && id === item.id),
+  );
+  return (
+    <Combobox
+      filter={null}
+      inputValue={text}
+      items={found.q === text ? items : []}
+      itemToStringLabel={(target: Target) => target.name}
+      onInputValueChange={search}
+      onValueChange={(target: Target | null) => {
+        if (target) {
+          onPick(target);
+          setText("");
+          setFound({ q: "", items: [], status: "done" });
+        }
+      }}
+      value={null}
+    >
+      <ComboboxInput
+        aria-label="Add a target"
+        placeholder="Search products, variants, categories, collections, stocks…"
+      />
+      <ComboboxContent>
+        <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
+        <ComboboxList>
+          {(target: Target) => (
+            <ComboboxItem key={`${target.type}:${target.id}`} value={target}>
+              <span className="grid min-w-0">
+                <span className="truncate first-letter:uppercase">
+                  {target.name}
+                </span>
+                <span className="text-muted-foreground truncate text-xs">
+                  {TARGET_TYPES.find(([type]) => type === target.type)?.[1]}
+                  {target.detail ? ` · ${target.detail}` : ""}
+                </span>
+              </span>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+function TargetChips({
+  onChange,
+  value,
+}: {
+  onChange: (targets: Target[]) => void;
+  value: Target[];
+}) {
+  return (
+    <div className="grid gap-3">
+      {TARGET_TYPES.map(([type, title]) => {
+        const group = value.filter((target) => target.type === type);
+        return group.length ? (
+          <div className="grid gap-1.5" key={type}>
+            <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+              {title}
+            </p>
+            <ul aria-label={title} className="flex flex-wrap gap-1.5">
+              {group.map((target) => (
+                <li
+                  className="bg-card inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-0.5 pl-2.5 text-sm"
+                  key={target.id}
+                >
+                  <span className="truncate first-letter:uppercase">
+                    {target.name}
+                  </span>
+                  {target.detail ? (
+                    <span className="text-muted-foreground truncate text-xs">
+                      {target.detail}
+                    </span>
+                  ) : null}
+                  <Button
+                    aria-label={`Remove ${target.name}`}
+                    className="text-muted-foreground hover:text-destructive size-6 rounded-full"
+                    onClick={() =>
+                      onChange(
+                        value.filter(
+                          (other) =>
+                            !(other.type === type && other.id === target.id),
+                        ),
+                      )
+                    }
+                    size="icon-sm"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <XIcon />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null;
+      })}
+    </div>
+  );
+}
+
+function ChoiceGroup<Key extends string>({
+  label,
+  onChange,
+  options,
+  value,
+}: {
+  label: string;
+  onChange: (value: Key) => void;
+  options: readonly (readonly [Key, string, string?])[];
+  value: Key;
+}) {
+  return (
+    <ToggleGroup
+      aria-label={label}
+      className="grid w-full grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]"
+      onValueChange={([next]) => {
+        const picked = options.find(([key]) => key === next);
+        if (picked) {
+          onChange(picked[0]);
+        }
+      }}
+      spacing={1.5}
+      value={[value]}
+    >
+      {options.map(([key, text, hint]) => (
+        <ToggleGroupItem
+          className="data-pressed:ring-primary ring-border h-auto flex-col items-start gap-0 rounded-lg! px-3 py-2 text-left whitespace-normal ring-1 data-pressed:bg-transparent data-pressed:ring-2"
+          key={key}
+          value={key}
+        >
+          <span className="font-medium">{text}</span>
+          {hint ? (
+            <span className="text-muted-foreground text-xs font-normal">
+              {hint}
+            </span>
+          ) : null}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+function PerformanceCard({ discount }: { discount: Discount }) {
+  const { stats } = discount;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Performance</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-sm tabular-nums">
+          <dt className="text-muted-foreground">Orders</dt>
+          <dd className="text-right">{formatCount(stats.orders)}</dd>
+          <dt className="text-muted-foreground">Pending checkouts</dt>
+          <dd className="text-right">{formatCount(stats.pending)}</dd>
+          <dt className="text-muted-foreground">Discount given</dt>
+          <dd className="text-right">{formatPrice(stats.discountGiven)}</dd>
+          <dt className="text-muted-foreground">Revenue</dt>
+          <dd className="text-right">{formatPrice(stats.revenue)}</dd>
+        </dl>
+        <Link
+          className="text-sm font-medium underline-offset-2 hover:underline"
+          search={{ discountId: discount.id }}
+          to="/orders"
+        >
+          View orders →
+        </Link>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DeleteCard({ discount }: { discount: Discount }) {
+  const navigate = useNavigate();
+  return (
+    <Card className="ring-destructive/25">
+      <CardHeader>
+        <CardTitle>Delete Discount</CardTitle>
+        <CardDescription>
+          Possible until an order uses it. Deactivate it afterwards.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ConfirmDelete
+          description="Its codes go with it. Refused once an order used one of them. This cannot be undone."
+          kind="Discount"
+          name={discount.name}
+          onConfirm={async () => {
+            const { error } = await api.discounts({ id: discount.id }).delete();
+            if (error) {
+              toastProblem(error.value);
+              return;
+            }
+            toast.success("Discount deleted.");
+            await navigate({ to: "/discounts", replace: true });
+          }}
+          size="sm"
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
+export function DiscountEditor({ discount }: { discount?: Discount }) {
+  const navigate = useNavigate();
+  const [saved, setSaved] = useState(discount);
+  const [base, setBase] = useState(discount);
+  const [blank] = useState(() => fieldsOf());
+
+  const form = useAppForm({
+    defaultValues: saved ? fieldsOf(saved) : blank,
+    onSubmitInvalid: focusFirstError,
+    onSubmit: async ({ value, formApi }) => {
+      const rule = ruleOf(value, base);
+      if (base) {
+        const { data, error } = await api
+          .discounts({ id: base.id })
+          .patch(rule, { headers: { "x-version": base.version } });
+        if (error) {
+          toast.error(problemMessage(error.value));
+          return;
+        }
+        setSaved(data);
+        setBase(data);
+        const current = formApi.state.values;
+        formApi.reset(fieldsOf(data));
+        for (const field of Object.keys(value) as (keyof Fields)[]) {
+          if (current[field] !== value[field]) {
+            formApi.setFieldValue(field, current[field]);
+          }
+        }
+        toast.success("Discount saved.");
+        return;
+      }
+      const { startsAt, ...created } = rule;
+      const { data, error } = await api.discounts.post({
+        ...created,
+        ...(value.startsAt ? { startsAt } : {}),
+        codes: value.codes,
+      });
+      if (error) {
+        toast.error(problemMessage(error.value));
+        return;
+      }
+      toast.success("Discount created.");
+      if ("count" in value.codes) {
+        downloadCodes(data.name, data.codes);
+      }
+      await navigate({
+        to: "/discounts/:id",
+        params: { id: data.id },
+        replace: true,
+      });
+    },
+  });
+
+  const aiFilled = useChatForm(form, {
+    name: "fill_discount_form",
+    description:
+      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. value: PERCENT 1 to 100, AMOUNT in euro cents, null for FREE_SHIPPING. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS. codes exists only on a new discount.",
+    schema: saved ? savedFields : newFields,
+    clears: CHAT_CLEARS,
+  });
+  const label = (text: string, ...fields: (keyof Fields)[]) => (
+    <>
+      {text}
+      <AiFilled when={fields.some((field) => aiFilled.has(field))} />
+    </>
+  );
+
+  return (
+    <form
+      action={submitOnce(form)}
+      className="mx-auto grid w-full max-w-6xl items-start gap-6 pb-20 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]"
+      noValidate
+    >
+      <div className="flex flex-wrap items-center gap-3 @3xl/main:col-span-2">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {saved ? saved.name : "New Discount"}
+        </h1>
+        {saved ? <StateBadge state={saved.state} /> : null}
+      </div>
+
+      <div className="grid gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Details</CardTitle>
+            <CardDescription>
+              The name stays internal: customers only see the code.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <form.AppField
+                name="name"
+                validators={{
+                  onSubmit: ({ value }) =>
+                    value.trim() ? undefined : "Name the discount",
+                }}
+              >
+                {(field) => (
+                  <field.TextField
+                    autoComplete="off"
+                    label={label("Name", "name")}
+                    maxLength={100}
+                    placeholder="Christmas 2026…"
+                  />
+                )}
+              </form.AppField>
+              <form.Field name="kind">
+                {(field) => (
+                  <Field>
+                    <FieldLabel>{label("Type", "kind")}</FieldLabel>
+                    <ChoiceGroup
+                      label="Type"
+                      onChange={(kind) => {
+                        field.handleChange(kind);
+                        form.setFieldValue("value", null);
+                      }}
+                      options={KINDS}
+                      value={field.state.value}
+                    />
+                  </Field>
+                )}
+              </form.Field>
+              <form.Subscribe selector={(state) => state.values.kind}>
+                {(kind) => (
+                  <div className="grid gap-4 @md/field-group:grid-cols-2">
+                    {kind === "FREE_SHIPPING" ? null : (
+                      <form.Field
+                        name="value"
+                        validators={{
+                          onSubmit: ({ value }) =>
+                            value !== null &&
+                            value >= 1 &&
+                            value <= UNITS[kind].max
+                              ? undefined
+                              : UNITS[kind].error,
+                        }}
+                      >
+                        {(field) => (
+                          <Field data-invalid={!field.state.meta.isValid}>
+                            <FieldLabel htmlFor="value">
+                              {label("Value", "value")}
+                            </FieldLabel>
+                            <NumberInput
+                              id="value"
+                              invalid={!field.state.meta.isValid}
+                              max={UNITS[kind].max / UNITS[kind].scale}
+                              min={1 / UNITS[kind].scale}
+                              onChange={(next) =>
+                                field.handleChange(
+                                  next === null
+                                    ? null
+                                    : Math.round(next * UNITS[kind].scale),
+                                )
+                              }
+                              placeholder={UNITS[kind].placeholder}
+                              step={1 / UNITS[kind].scale}
+                              suffix={UNITS[kind].suffix}
+                              value={
+                                field.state.value === null
+                                  ? null
+                                  : field.state.value / UNITS[kind].scale
+                              }
+                            />
+                            {field.state.meta.isValid ? null : (
+                              <FieldDescription className="text-destructive">
+                                {field.state.meta.errors.join(", ")}
+                              </FieldDescription>
+                            )}
+                          </Field>
+                        )}
+                      </form.Field>
+                    )}
+                    <form.Field
+                      name="minSubtotal"
+                      validators={{
+                        onSubmit: ({ value }) =>
+                          value >= 0 && value <= MAX_PRICE
+                            ? undefined
+                            : `Enter 0 to ${formatPrice(MAX_PRICE)}`,
+                      }}
+                    >
+                      {(field) => (
+                        <Field data-invalid={!field.state.meta.isValid}>
+                          <FieldLabel htmlFor="minSubtotal">
+                            {label("Minimum Eligible Subtotal", "minSubtotal")}
+                          </FieldLabel>
+                          <NumberInput
+                            id="minSubtotal"
+                            onChange={(next) =>
+                              field.handleChange(Math.round((next ?? 0) * 100))
+                            }
+                            step={0.01}
+                            suffix="€"
+                            value={field.state.value / 100}
+                          />
+                          {field.state.meta.isValid ? null : (
+                            <FieldDescription className="text-destructive">
+                              {field.state.meta.errors.join(", ")}
+                            </FieldDescription>
+                          )}
+                        </Field>
+                      )}
+                    </form.Field>
+                  </div>
+                )}
+              </form.Subscribe>
+              <form.AppField name="oncePerCustomer">
+                {(field) => (
+                  <field.CheckboxField
+                    label={label(
+                      "Once per customer, across every code of this discount",
+                      "oncePerCustomer",
+                    )}
+                  />
+                )}
+              </form.AppField>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center">
+              {label("Applies To", "appliesTo", "targets")}
+            </CardTitle>
+            <CardDescription>
+              An item is eligible when it matches any target. A stock reaches
+              every variant that draws from it.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <form.Field name="appliesTo">
+                {(field) => (
+                  <ChoiceGroup
+                    label="Applies to"
+                    onChange={field.handleChange}
+                    options={[
+                      ["ORDER", "Whole order"],
+                      ["ITEMS", "Specific items"],
+                    ]}
+                    value={field.state.value}
+                  />
+                )}
+              </form.Field>
+              <form.Subscribe selector={(state) => state.values.appliesTo}>
+                {(appliesTo) =>
+                  appliesTo === "ITEMS" ? (
+                    <form.Field
+                      name="targets"
+                      validators={{
+                        onSubmit: ({ value }) =>
+                          value.length ? undefined : "Add at least one target",
+                      }}
+                    >
+                      {(field) => (
+                        <Field data-invalid={!field.state.meta.isValid}>
+                          <TargetPicker
+                            onPick={(target) =>
+                              field.handleChange([...field.state.value, target])
+                            }
+                            picked={field.state.value}
+                          />
+                          <TargetChips
+                            onChange={field.handleChange}
+                            value={field.state.value}
+                          />
+                          {field.state.meta.isValid ? null : (
+                            <FieldDescription className="text-destructive">
+                              {field.state.meta.errors.join(", ")}
+                            </FieldDescription>
+                          )}
+                          {saved?.appliesTo === "ITEMS" ? (
+                            <FieldDescription className="border-t border-dashed pt-3 tabular-nums">
+                              {reachText(saved, field.state.value)}
+                            </FieldDescription>
+                          ) : null}
+                        </Field>
+                      )}
+                    </form.Field>
+                  ) : null
+                }
+              </form.Subscribe>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+
+        {saved ? (
+          <CodesCard discount={saved} onSaved={setSaved} />
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                {label("Codes", "codes")}
+              </CardTitle>
+              <CardDescription>
+                What customers type at checkout. Add more codes once the
+                discount exists.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form.Field
+                name="codes"
+                validators={{ onSubmit: ({ value }) => codesError(value) }}
+              >
+                {(field) => (
+                  <Field data-invalid={!field.state.meta.isValid}>
+                    <CodesFields
+                      onChange={field.handleChange}
+                      value={field.state.value}
+                    />
+                    {field.state.meta.isValid ? null : (
+                      <FieldDescription className="text-destructive">
+                        {field.state.meta.errors.join(", ")}
+                      </FieldDescription>
+                    )}
+                  </Field>
+                )}
+              </form.Field>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
+        <Card>
+          <CardHeader>
+            <CardTitle>Status</CardTitle>
+            <CardDescription>Dates are in Paris time.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <form.AppField name="active">
+                {(field) => (
+                  <field.CheckboxField label={label("Active", "active")} />
+                )}
+              </form.AppField>
+              {DATES.map(([key, title, empty, defaultTime, presets]) => (
+                <form.Field
+                  key={key}
+                  name={key}
+                  validators={{
+                    onSubmit: ({ value }) => {
+                      if (!value) {
+                        return;
+                      }
+                      if (Number.isNaN(Date.parse(`${value}Z`))) {
+                        return "Enter a valid date and time";
+                      }
+                      return toShopInput(fromShopInput(value)) === value
+                        ? undefined
+                        : "This time does not exist in Paris (clocks go forward)";
+                    },
+                  }}
+                >
+                  {(field) => (
+                    <Field data-invalid={!field.state.meta.isValid}>
+                      <FieldLabel htmlFor={key}>{label(title, key)}</FieldLabel>
+                      <ShopDateTime
+                        defaultTime={defaultTime}
+                        id={key}
+                        invalid={!field.state.meta.isValid}
+                        onChange={field.handleChange}
+                        presets={presets}
+                        value={field.state.value}
+                      />
+                      {field.state.value ? null : (
+                        <FieldDescription>{empty}</FieldDescription>
+                      )}
+                      {field.state.meta.isValid ? null : (
+                        <FieldDescription className="text-destructive">
+                          {field.state.meta.errors.join(", ")}
+                        </FieldDescription>
+                      )}
+                    </Field>
+                  )}
+                </form.Field>
+              ))}
+            </FieldGroup>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Summary</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form.Subscribe selector={(state) => state.values}>
+              {(values) => (
+                <p className="text-sm leading-relaxed first-letter:uppercase">
+                  {summaryOf(values)}.
+                </p>
+              )}
+            </form.Subscribe>
+          </CardContent>
+        </Card>
+
+        {saved ? <PerformanceCard discount={saved} /> : null}
+
+        {saved ? <DeleteCard discount={saved} /> : null}
+      </aside>
+
+      <form.Subscribe selector={(state) => state.isDefaultValue}>
+        {(isDefault) =>
+          saved && isDefault ? null : (
+            <UnsavedBar
+              creating={!saved}
+              noun="Discount"
+              onDiscard={isDefault ? undefined : () => form.reset()}
+            />
+          )
+        }
+      </form.Subscribe>
+    </form>
+  );
+}

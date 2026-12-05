@@ -53,6 +53,7 @@ describe.concurrent("order refunds", () => {
       order.stripeSessionId,
       order.id,
       paymentIntentId,
+      order.totalAmount,
     );
     return { order, paymentIntentId, variant };
   };

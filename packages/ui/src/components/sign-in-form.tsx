@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import type { Static } from "typebox";
 import { Type } from "typebox";
 
+import type { AuthMessages, Locale } from "../lib/auth-messages";
+import { authMessages, byLocale } from "../lib/auth-messages";
 import { standardSchema } from "../lib/schema";
 import { FieldError, FieldGroup } from "./field";
 import {
@@ -12,31 +14,34 @@ import {
   useAppForm,
 } from "./form";
 
-const signInBody = Type.Object({
-  email: Type.String({
-    format: "email",
-    error: "Enter a valid email address.",
-  }),
-  password: Type.String({ minLength: 1, error: "Enter your password." }),
-  rememberMe: Type.Boolean(),
-});
-const validator = standardSchema(signInBody);
+const signInBody = (m: AuthMessages) =>
+  Type.Object({
+    email: Type.String({ format: "email", error: m.emailInvalid }),
+    password: Type.String({ minLength: 1, error: m.passwordMissing }),
+    rememberMe: Type.Boolean(),
+  });
+const validators = byLocale((m) => standardSchema(signInBody(m)));
 
 interface SignInFormProps {
-  action: (values: Static<typeof signInBody>) => Promise<string | undefined>;
+  action: (
+    values: Static<ReturnType<typeof signInBody>>,
+  ) => Promise<string | undefined>;
   defaultEmail?: string;
   forgotPassword?: ReactNode;
+  locale?: Locale;
 }
 
 export function SignInForm({
   action,
   defaultEmail = "",
   forgotPassword,
+  locale = "en",
 }: SignInFormProps) {
+  const m = authMessages[locale];
   const [{ error }, onSubmit] = useActionResult(action);
   const form = useAppForm({
     defaultValues: { email: defaultEmail, password: "", rememberMe: true },
-    validators: { onSubmit: validator },
+    validators: { onSubmit: validators[locale] },
     onSubmit,
     onSubmitInvalid: focusFirstError,
   });
@@ -48,8 +53,8 @@ export function SignInForm({
           {(field) => (
             <field.TextField
               autoComplete="email"
-              label="Email"
-              placeholder="you@example.com"
+              label={m.email}
+              placeholder={m.emailPlaceholder}
               spellCheck={false}
               type="email"
             />
@@ -59,17 +64,17 @@ export function SignInForm({
           {(field) => (
             <field.TextField
               autoComplete="current-password"
-              label="Password"
+              label={m.password}
               labelEnd={forgotPassword}
               type="password"
             />
           )}
         </form.AppField>
         <form.AppField name="rememberMe">
-          {(field) => <field.CheckboxField label="Remember me" />}
+          {(field) => <field.CheckboxField label={m.rememberMe} />}
         </form.AppField>
         {error ? <FieldError>{error}</FieldError> : null}
-        <SubmitButton>Sign In</SubmitButton>
+        <SubmitButton>{m.signIn}</SubmitButton>
       </FieldGroup>
     </form>
   );

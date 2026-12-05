@@ -1,7 +1,9 @@
 import type * as OrderModel from "./model";
 
 export const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
+export const HOLD_REPLACEABLE_AFTER = "30 seconds";
 export const STALE_BATCH = 20;
+export const CARD_MINIMUM = 50;
 
 export const PERIODS = {
   "1d": "1 day",

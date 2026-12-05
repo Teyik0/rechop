@@ -1,6 +1,8 @@
 @import "tailwindcss";
+@import "@spice-world/ui/theme.css";
 
 @source "../";
+@source "../../../../packages/ui/src/components/{*-form,button,checkbox,field,form,input,label,separator,spinner,textarea}.tsx";
 
 @theme {
   --font-sans: "Hanken Grotesk", system-ui, sans-serif;
@@ -88,6 +90,19 @@
 }
 
 @layer base {
+  :root {
+    --background: var(--color-soft);
+    --foreground: var(--color-ink);
+    --primary: var(--color-ink);
+    --primary-foreground: var(--color-soft);
+    --muted: rgb(21 21 21 / 0.06);
+    --muted-foreground: var(--color-mute);
+    --border: var(--color-line);
+    --input: rgb(21 21 21 / 0.24);
+    --ring: var(--color-ink);
+    --destructive: var(--color-ember);
+  }
+
   :focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 3px;

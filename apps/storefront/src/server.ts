@@ -1,13 +1,13 @@
+import { apiProxy } from "@spice-world/server/client";
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { env } from "./lib/env";
 
 const app = new Elysia()
-  .get("/api/products", ({ request }) =>
-    fetch(`${env.API_URL}/products${new URL(request.url).search}`, {
-      decompress: false,
-    }),
+  .all(
+    "/api/*",
+    apiProxy(env.API_URL, env.PROXY_SECRET, env.BEHIND_EDGE === "1"),
   )
   .use(await furin({ style: "nextjs" }));
 

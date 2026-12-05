@@ -1,12 +1,26 @@
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
-import { db, rowColumn } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
+import { catchConstraints, db, rowColumn } from "@spice-world/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import { status } from "elysia";
 import { log } from "evlog";
 
 import {
+  discountCodeTable,
+  discountTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -14,21 +28,31 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../drizzle/schema";
+import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
+import { limitAttempts } from "../discounts/helpers/attempts";
+import { readDiscount } from "../discounts/helpers/redeem";
 import { InsufficientStock } from "../products/errors";
 import type { uuidGuard } from "../shared";
-import { CHECKOUT_HOLD_MS, STALE_BATCH } from "./constants";
+import {
+  CHECKOUT_HOLD_MS,
+  HOLD_REPLACEABLE_AFTER,
+  STALE_BATCH,
+} from "./constants";
 import {
   InvalidShippingTransition,
   NoPaymentToRefund,
   OrderAlreadyPaid,
   OrderNotFound,
   OrderStatusChanged,
+  PaymentAmountMismatch,
+  PaymentAmountMissing,
   PriceChanged,
   RefundFailed,
   RefundPending,
   StripeUnavailable,
 } from "./errors";
 import { priceCart, readCart, readStock } from "./helpers/cart";
+import { moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
 import {
   find,
@@ -50,6 +74,7 @@ import {
   checkoutSession,
   closeStripeCheckout,
   createStripeCheckout,
+  deleteStripeCoupon,
   expireUnused,
   refundStripePayment,
   stripeItems,
@@ -60,19 +85,48 @@ export const orderService = {
 
   async createCheckout({
     userId,
+    ip,
     items,
     shippingAddress,
-  }: OrderModel.checkoutBody & { userId: string }) {
+    discountCode,
+  }: OrderModel.checkoutBody & { userId: string; ip?: string | null }) {
     const variantIds = items.map(({ variantId }) => variantId);
-    const quoteCart = async () =>
-      priceCart(
+    const readCode = async (tx: Tx | typeof db, lock = false) =>
+      discountCode
+        ? await readDiscount(
+            tx,
+            { code: discountCode, userId, variantIds },
+            lock,
+          )
+        : undefined;
+    const quoteCart = async () => {
+      const discount = await readCode(db);
+      if (discount instanceof Error) {
+        return discount;
+      }
+      return priceCart(
         items,
         await readCart(db, variantIds),
         await readStock(db, variantIds),
+        undefined,
+        discount,
       );
+    };
+    if (discountCode) {
+      const limited = await limitAttempts(userId, ip);
+      if (limited) {
+        return limited;
+      }
+      await this.releaseHolds(userId, discountCode);
+    }
     let quote = await quoteCart();
-    if (quote instanceof InsufficientStock) {
-      await this.reconcileExpired();
+    if (
+      quote instanceof InsufficientStock ||
+      quote instanceof DiscountExhausted
+    ) {
+      await this.reconcileExpired(
+        quote instanceof DiscountExhausted ? discountCode : undefined,
+      );
       quote = await quoteCart();
     }
     if (quote instanceof Error) {
@@ -84,6 +138,10 @@ export const orderService = {
       items: stripeItems(quote),
       metadata: { orderId },
       expiresAt,
+      discount:
+        discountCode && quote.discountAmount
+          ? { code: discountCode, amount: quote.discountAmount }
+          : undefined,
     });
     if (!checkout) {
       return new StripeUnavailable();
@@ -92,88 +150,159 @@ export const orderService = {
     let restocked: Purge = {};
     let placed = false;
     try {
-      const result = await db.transaction(async (tx) => {
-        const locked = await tx
-          .select({ id: inventoryTable.id })
-          .from(inventoryTable)
-          .where(
-            inArray(
-              inventoryTable.id,
-              tx
-                .select({ id: variantInventoryTable.inventoryId })
-                .from(variantInventoryTable)
-                .where(inArray(variantInventoryTable.variantId, variantIds)),
-            ),
-          )
-          .orderBy(asc(inventoryTable.id))
-          .for("update");
-        await tx
-          .select({ id: productVariantTable.id })
-          .from(productVariantTable)
-          .where(inArray(productVariantTable.id, variantIds))
-          .orderBy(asc(productVariantTable.id))
-          .for("key share");
-        const cart = priceCart(
-          items,
-          await readCart(tx, variantIds),
-          await readStock(tx, variantIds),
-          new Set(locked.map(({ id }) => id)),
-        );
-        // Nothing written yet: safe to return.
-        if (cart instanceof Error) {
-          return cart;
-        }
-        if (
-          cart.lines.some(
-            (line, i) => line.unitPrice !== quote.lines[i]?.unitPrice,
-          )
-        ) {
-          return new PriceChanged();
-        }
-        await tx.insert(orderTable).values({
-          id: orderId,
-          userId,
-          stripeSessionId: checkout.id,
-          expiresAt,
-          subtotalAmount: cart.subtotalAmount,
-          shippingAmount: cart.shippingAmount,
-          totalAmount: cart.subtotalAmount + cart.shippingAmount,
-          shippingAddress,
-        });
-        const lines = cart.lines.map((line) => ({
-          ...line,
-          id: Bun.randomUUIDv7(),
-          orderId,
-        }));
-        await tx
-          .insert(orderItemTable)
-          .values(lines.map(({ stock, currency, ...line }) => line));
-        const reserved = lines.flatMap(({ id, stock }) =>
-          stock.map((link) => ({
-            ...link,
+      const result = await catchConstraints(
+        [DiscountExhausted, DiscountHeld],
+        db.transaction(async (tx) => {
+          const locked = await tx
+            .select({ id: inventoryTable.id })
+            .from(inventoryTable)
+            .where(
+              inArray(
+                inventoryTable.id,
+                tx
+                  .select({ id: variantInventoryTable.inventoryId })
+                  .from(variantInventoryTable)
+                  .where(inArray(variantInventoryTable.variantId, variantIds)),
+              ),
+            )
+            .orderBy(asc(inventoryTable.id))
+            .for("update");
+          await tx
+            .select({ id: productVariantTable.id })
+            .from(productVariantTable)
+            .where(inArray(productVariantTable.id, variantIds))
+            .orderBy(asc(productVariantTable.id))
+            .for("key share");
+          const discount = await readCode(tx, true);
+          if (discount instanceof Error) {
+            return discount;
+          }
+          const cart = priceCart(
+            items,
+            await readCart(tx, variantIds),
+            await readStock(tx, variantIds),
+            new Set(locked.map(({ id }) => id)),
+            discount,
+          );
+          if (cart instanceof Error) {
+            return cart;
+          }
+          if (
+            cart.totalAmount !== quote.totalAmount ||
+            cart.discountAmount !== quote.discountAmount ||
+            cart.lines.some(
+              (line, i) =>
+                line.unitPrice !== quote.lines[i]?.unitPrice ||
+                line.discountAmount !== quote.lines[i]?.discountAmount,
+            )
+          ) {
+            return new PriceChanged();
+          }
+          await tx.insert(orderTable).values({
+            id: orderId,
+            userId,
+            stripeSessionId: checkout.id,
+            expiresAt,
+            subtotalAmount: cart.subtotalAmount,
+            shippingAmount: cart.shippingAmount,
+            discountAmount: cart.discountAmount,
+            discountCodeId: discount?.codeId,
+            discountCode: discount?.code,
+            stripeCouponId: checkout.couponId,
+            totalAmount: cart.totalAmount,
+            shippingAddress,
+          });
+          const lines = cart.lines.map((line) => ({
+            ...line,
             id: Bun.randomUUIDv7(),
-            orderItemId: id,
-          })),
-        );
-        if (reserved.length) {
-          await tx.insert(orderItemInventoryTable).values(reserved);
-        }
-        restocked = await moveStock(tx, orderId, "reserve");
-        return status("Created", {
-          order: (await find({ id: orderId }, tx)) as OrderModel.orderResult,
-          checkoutUrl: checkout.url,
-        });
-      });
+            orderId,
+          }));
+          await tx
+            .insert(orderItemTable)
+            .values(lines.map(({ stock, currency, ...line }) => line));
+          const reserved = lines.flatMap(({ id, stock }) =>
+            stock.map((link) => ({
+              ...link,
+              id: Bun.randomUUIDv7(),
+              orderItemId: id,
+            })),
+          );
+          if (reserved.length) {
+            await tx.insert(orderItemInventoryTable).values(reserved);
+          }
+          restocked = await moveStock(tx, orderId, "reserve");
+          await moveUses(tx, orderId, 1);
+          return status("Created", {
+            order: (await find({ id: orderId }, tx)) as OrderModel.orderResult,
+            checkoutUrl: checkout.url,
+          });
+        }),
+      );
       placed = !(result instanceof Error);
       return await purgeOnSuccess(result, restocked);
     } finally {
       if (!placed) {
         await expireUnused(checkout.id);
+        if (checkout.couponId) {
+          await deleteStripeCoupon(checkout.couponId);
+        }
       }
     }
   },
 
-  async reconcileExpired() {
+  async releaseHolds(userId: string, discountCode: string) {
+    const held = await db
+      .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
+      .from(orderTable)
+      .where(
+        and(
+          eq(orderTable.userId, userId),
+          eq(orderTable.status, "PENDING"),
+          lt(
+            orderTable.createdAt,
+            sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`,
+          ),
+          inArray(
+            orderTable.discountCodeId,
+            db
+              .select({ id: discountCodeTable.id })
+              .from(discountCodeTable)
+              .innerJoin(
+                discountTable,
+                eq(discountTable.id, discountCodeTable.discountId),
+              )
+              .where(
+                or(
+                  eq(discountCodeTable.code, discountCode),
+                  and(
+                    eq(discountTable.oncePerCustomer, true),
+                    inArray(
+                      discountCodeTable.discountId,
+                      db
+                        .select({ id: discountCodeTable.discountId })
+                        .from(discountCodeTable)
+                        .where(eq(discountCodeTable.code, discountCode)),
+                    ),
+                  ),
+                ),
+              ),
+          ),
+        ),
+      );
+    await Promise.all(
+      held.map(async ({ id, sessionId }) => {
+        try {
+          if (await closeStripeCheckout(sessionId)) {
+            await this.cancelPending(sessionId, id);
+          }
+        } catch (error) {
+          log.warn({ message: "Held order not released", id, error });
+        }
+      }),
+    );
+  },
+
+  async reconcileExpired(discountCode?: string) {
     const stale = await db
       .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
       .from(orderTable)
@@ -181,6 +310,15 @@ export const orderService = {
         and(
           eq(orderTable.status, "PENDING"),
           lt(orderTable.expiresAt, sql`now()`),
+          discountCode
+            ? inArray(
+                orderTable.discountCodeId,
+                db
+                  .select({ id: discountCodeTable.id })
+                  .from(discountCodeTable)
+                  .where(eq(discountCodeTable.code, discountCode)),
+              )
+            : undefined,
         ),
       )
       .orderBy(sql`random()`)
@@ -199,6 +337,7 @@ export const orderService = {
               typeof session.payment_intent === "string"
                 ? session.payment_intent
                 : null,
+              session.amount_total,
             );
           }
           if (session.status === "expired") {
@@ -211,14 +350,16 @@ export const orderService = {
     );
   },
 
-  /** Stock is already reserved by createCheckout. */
   async handleOrderPaid(
     stripeSessionId: string,
     id: string,
     stripePaymentIntentId: string | null,
+    amountTotal: number | null,
   ) {
-    // Stripe may deliver an event more than once: only PENDING can become PAID
-    await db
+    if (amountTotal === null) {
+      return new PaymentAmountMissing();
+    }
+    const [paid] = await db
       .update(orderTable)
       .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
       .where(
@@ -226,13 +367,32 @@ export const orderService = {
           eq(orderTable.id, id),
           eq(orderTable.stripeSessionId, stripeSessionId),
           eq(orderTable.status, "PENDING"),
+          eq(orderTable.totalAmount, amountTotal),
         ),
-      );
-    return (await find({ id, stripeSessionId })) ?? new OrderNotFound();
+      )
+      .returning({ couponId: orderTable.stripeCouponId });
+    if (paid?.couponId) {
+      await deleteStripeCoupon(paid.couponId);
+    }
+    const order = await find({ id, stripeSessionId });
+    if (!order) {
+      return new OrderNotFound();
+    }
+    if (order.status === "PENDING" && order.totalAmount !== amountTotal) {
+      log.error({ message: "Paid amount differs from the order total", id });
+      if (
+        !stripePaymentIntentId ||
+        (await refundStripePayment(stripePaymentIntentId)) === "succeeded"
+      ) {
+        await this.cancelPending(stripeSessionId, id);
+      }
+      return new PaymentAmountMismatch();
+    }
+    return order;
   },
 
   async cancelPending(stripeSessionId: string, id: string) {
-    const restocked = await db.transaction(async (tx) => {
+    const { restocked, couponId } = await db.transaction(async (tx) => {
       const [cancelled] = await tx
         .update(orderTable)
         .set({ status: "CANCELLED", closedAt: now })
@@ -243,14 +403,19 @@ export const orderService = {
             eq(orderTable.status, "PENDING"),
           ),
         )
-        .returning({ id: orderTable.id });
+        .returning({ couponId: orderTable.stripeCouponId });
       if (!cancelled) {
-        return {};
+        return { restocked: {}, couponId: null };
       }
       await lockOrderStock(tx, id);
-      return await moveStock(tx, id, "release");
+      const released = await moveStock(tx, id, "release");
+      await moveUses(tx, id, -1);
+      return { restocked: released, couponId: cancelled.couponId };
     });
     await purge(restocked);
+    if (couponId) {
+      await deleteStripeCoupon(couponId);
+    }
   },
 
   async get({
@@ -278,7 +443,13 @@ export const orderService = {
     return ids.flatMap((id) => byId.get(id) ?? []);
   },
 
-  async facets({ q, userId, inventoryId, ...filters }: OrderModel.facetsQuery) {
+  async facets({
+    q,
+    userId,
+    inventoryId,
+    discountId,
+    ...filters
+  }: OrderModel.facetsQuery) {
     const { shippingStatus, totalAmount, createdAt } = orderTable;
     const {
       status: byStatus,
@@ -326,7 +497,7 @@ export const orderService = {
         inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
       })
       .from(orderTable)
-      .where(listFilter({ q, userId, inventoryId }));
+      .where(listFilter({ q, userId, inventoryId, discountId }));
     return row as NonNullable<typeof row>;
   },
 

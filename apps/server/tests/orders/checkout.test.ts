@@ -128,6 +128,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       order.stripeSessionId,
       order.id,
       `pi_${order.id}`,
+      order.totalAmount,
     );
     await orderService.cancelPending(order.stripeSessionId, order.id);
     expect(await stockOf(variant.id)).toBe(7);
@@ -209,7 +210,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const { order } = await checkout([
         { variantId: variant.id, quantity: 3 },
       ]);
-      await orderService.handleOrderPaid(order.stripeSessionId, order.id, null);
+      await orderService.handleOrderPaid(
+        order.stripeSessionId,
+        order.id,
+        null,
+        order.totalAmount,
+      );
       if (status === "FULFILLED") {
         await orderService.updateStatus({ id: order.id, status });
       }
@@ -358,13 +364,19 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 2 }]);
     expect(
-      await orderService.handleOrderPaid("cs_other", order.id, null),
+      await orderService.handleOrderPaid(
+        "cs_other",
+        order.id,
+        null,
+        order.totalAmount,
+      ),
     ).toMatchObject({ status: 404, code: "ORDER_NOT_FOUND" });
     expect(
       await orderService.handleOrderPaid(
         order.stripeSessionId,
         order.id,
         "pi_paid",
+        order.totalAmount,
       ),
     ).toMatchObject({ status: "PAID", stripePaymentIntentId: "pi_paid" });
     expect(await stockOf(variant.id)).toBe(8);
@@ -388,6 +400,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         order.stripeSessionId,
         order.id,
         `pi_${order.id}`,
+        order.totalAmount,
       );
       return order;
     };
