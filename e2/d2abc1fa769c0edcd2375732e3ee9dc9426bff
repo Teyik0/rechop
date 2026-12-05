@@ -1,0 +1,25 @@
+apps/server/src/modules/mcp/instructions.ts
+  s_de41c49f0d1189::t_75d9908ffe0dd8 25
+apps/server/src/modules/carts/helpers/ordered.ts
+  s_de41c49f0d1189::t_75d9908ffe0dd8 2,26-39
+apps/dashboard/src/server.ts
+  s_de41c49f0d1189::t_75d9908ffe0dd8 12
+apps/server/tests/mcp/shop.test.ts
+  s_de41c49f0d1189::t_75d9908ffe0dd8 13,43,46-52,64-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e2d2abc1fa769c0edcd2375732e3ee9dc9426bff",
+  "prompts": {},
+  "sessions": {
+    "s_de41c49f0d1189": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50e853a6-c4f1-46ca-b55c-5031f2b992b9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
