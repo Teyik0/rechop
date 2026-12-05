@@ -132,7 +132,7 @@ export const route = defineRoute("/(dashboard)/")
           </Await>
         </Suspense>
 
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
             <Await
               errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
@@ -144,7 +144,7 @@ export const route = defineRoute("/(dashboard)/")
           <NeedsAttention orders={orders} products={products} />
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
             <Await resolve={recentOrders}>{() => <RecentOrders />}</Await>
           </Suspense>

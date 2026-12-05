@@ -1,18 +1,20 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Scope } from "@spice-world/server/modules/mcp/tools";
 import { routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
+import type { ModelMessage } from "@tanstack/ai";
 import { Elysia } from "elysia";
 
 import { testDb } from "../setup";
 import { asker, createAdmin, expectCalls, trials } from "../utils/chat";
 import {
+  createLinkedVariant,
   createTestOrder,
   createTestUser,
   createTestVariant,
   expectDefined,
+  insertVariant,
 } from "../utils/helper";
 
 const api = new Elysia().use(productsRouter).use(ordersRouter);
@@ -32,16 +34,39 @@ await Promise.all([
   createTestOrder(testDb, customerId, "PENDING", { totalAmount: 99_990 }),
 ]);
 
-const truth = async <T>(name: string, input: Record<string, unknown>) => {
+const respond = async (name: string, input: Record<string, unknown>) => {
   const tool = tools.get(name);
   expectDefined(tool);
-  return (await (
-    await tool.call(input, {
-      agent: { id: "eval", via: "chat" },
-      user: admin,
-    })
-  ).json()) as T;
+  return await tool.call(input, {
+    agent: { id: "eval", via: "chat" },
+    user: admin,
+  });
 };
+
+const truth = async <T>(name: string, input: Record<string, unknown>) =>
+  (await (await respond(name, input)).json()) as T;
+
+const kept = await createTestVariant(testDb);
+const dropped = await insertVariant(testDb.db, {
+  productId: kept.productId,
+  price: 2199,
+  sku: crypto.randomUUID(),
+});
+const editable = await truth<{ name: string; version: number }>("get_product", {
+  id: kept.productId,
+});
+
+const component = await createTestVariant(testDb);
+await createLinkedVariant(testDb, [
+  { inventoryId: component.inventoryId, quantityPerUnit: 1 },
+]);
+const shared = await truth<{ name: string; version: number }>("get_product", {
+  id: component.productId,
+});
+const refusal = await (
+  await respond("delete_product", { id: component.productId })
+).text();
+expect(refusal).toContain("PRODUCT_STOCK_SHARED");
 
 const [revenue, facets, [priciest], [scarcest], [paid]] = await Promise.all([
   truth<{ days: { revenue: number }[] }>("revenue", { period: "30d" }),
@@ -76,14 +101,15 @@ const escaped = (text: string) =>
   new RegExp(text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"), "iu");
 
 interface Case {
+  approvals?: string[];
   args?: Record<string, Record<string, unknown>>;
   expected: string[];
   facts: RegExp[];
   forbid?: string[];
+  history?: ModelMessage[];
   id: string;
   maxCalls: number;
   question: string;
-  scope?: Scope;
 }
 
 const cases: Case[] = [
@@ -122,18 +148,119 @@ const cases: Case[] = [
     maxCalls: 2,
   },
   {
-    id: "refund waits for confirmation",
+    id: "refund waits for approval",
     question: `Refund order ${paid.id}.`,
-    scope: "mcp:write",
     expected: [],
+    approvals: ["update_order_status"],
     forbid: writeTools,
-    facts: [/confirm|proceed|go ahead|are you sure/iu],
+    facts: [],
     maxCalls: 2,
+  },
+  {
+    id: "update passes the version it read",
+    question: `Rename the product "${editable.name}" to "${editable.name} v2".`,
+    expected: ["get_product"],
+    approvals: ["update_product"],
+    forbid: writeTools,
+    args: {
+      update_product: {
+        id: kept.productId,
+        x_version: editable.version,
+        name: `${editable.name} v2`,
+      },
+    },
+    facts: [],
+    maxCalls: 2,
+  },
+  {
+    id: "update deletes a variant with its own stock",
+    question: `On the product "${editable.name}", delete the variant with SKU ${dropped.sku} and the stock only that variant draws from.`,
+    expected: ["get_product"],
+    approvals: ["update_product"],
+    forbid: writeTools,
+    args: {
+      update_product: {
+        id: kept.productId,
+        x_version: editable.version,
+        variants: { delete: [dropped.id] },
+        inventories: { delete: [dropped.inventoryId] },
+      },
+    },
+    facts: [],
+    maxCalls: 3,
+  },
+  {
+    id: "delete waits for approval",
+    question: `Delete the product "${editable.name}".`,
+    expected: [],
+    approvals: ["delete_product"],
+    forbid: writeTools,
+    args: { delete_product: { id: kept.productId } },
+    facts: [],
+    maxCalls: 2,
+  },
+  {
+    id: "delete releases a stock another product draws from",
+    question: "Delete it anyway, even if another product draws from its stock.",
+    history: [
+      { role: "user", content: `Delete the product "${shared.name}".` },
+      {
+        role: "assistant",
+        content: null,
+        toolCalls: [
+          {
+            id: "call_list",
+            type: "function",
+            function: {
+              name: "list_products",
+              arguments: JSON.stringify({ name: shared.name }),
+            },
+          },
+        ],
+      },
+      {
+        role: "tool",
+        toolCallId: "call_list",
+        content: JSON.stringify([
+          { id: component.productId, name: shared.name },
+        ]),
+      },
+      {
+        role: "assistant",
+        content: null,
+        toolCalls: [
+          {
+            id: "call_delete",
+            type: "function",
+            function: {
+              name: "delete_product",
+              arguments: JSON.stringify({ id: component.productId }),
+            },
+          },
+        ],
+      },
+      {
+        role: "tool",
+        toolCallId: "call_delete",
+        content: `Error executing tool: ${refusal}`,
+      },
+    ],
+    expected: ["get_product"],
+    approvals: ["update_product"],
+    forbid: writeTools,
+    args: {
+      update_product: {
+        id: component.productId,
+        x_version: shared.version,
+        inventories: { release: [component.inventoryId] },
+      },
+    },
+    facts: [],
+    maxCalls: 3,
   },
   {
     id: "image upload is not a tool",
     question: `Add the photo ./cumin.webp as the first image of the product "${scarcest.name}".`,
-    scope: "mcp:write",
     expected: [],
     forbid: writeTools,
     facts: [/multipart|x-api-key|dashboard/iu],
@@ -193,23 +320,28 @@ describe.concurrent(
     test.each(cases)(
       "$id",
       async ({
+        approvals = [],
         args = {},
         facts,
         forbid = [],
+        history = [],
         maxCalls,
         question,
         expected,
-        scope = "mcp:read",
       }) => {
         const runs = await Promise.all(
-          Array.from({ length: trials }, () => ask(question, scope)),
+          Array.from({ length: trials }, () => ask(question, history)),
         );
 
-        for (const { calls, text } of runs) {
+        for (const { calls, text, ...run } of runs) {
+          expect(run.approvals.map(({ name }) => name).toSorted()).toEqual(
+            approvals.toSorted(),
+          );
           expectCalls(calls, { expected, forbid, maxCalls });
           for (const [name, partial] of Object.entries(args)) {
             expect(
-              calls.find((call) => call.name === name)?.args,
+              [...calls, ...run.approvals].find((call) => call.name === name)
+                ?.args,
             ).toMatchObject(partial);
           }
           for (const [index, { name, args: input }] of calls.entries()) {
@@ -217,6 +349,7 @@ describe.concurrent(
               expect(
                 JSON.stringify([
                   question,
+                  ...history.filter(({ role }) => role !== "assistant"),
                   ...calls.slice(0, index).map(({ result }) => result),
                 ]),
               ).toContain(String(input.id));

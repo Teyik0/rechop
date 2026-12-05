@@ -59,7 +59,12 @@ describe.concurrent("orders routes", () => {
     expect(byId.data).toEqual(order);
     expect(list.data).toContainEqual(order);
 
-    await orderService.handleOrderPaid(order.stripeSessionId, order.id, null);
+    await orderService.handleOrderPaid(
+      order.stripeSessionId,
+      order.id,
+      null,
+      order.totalAmount,
+    );
     const patched = await admin.orders({ id: order.id }).status.patch({
       status: "FULFILLED",
     });
@@ -181,7 +186,12 @@ describe.concurrent("orders routes", () => {
       checkout(large.id),
       createTestOrder(testDb, await createTestUser(testDb)),
     ]);
-    await orderService.handleOrderPaid(second.stripeSessionId, second.id, null);
+    await orderService.handleOrderPaid(
+      second.stripeSessionId,
+      second.id,
+      null,
+      second.totalAmount,
+    );
     const query = { inventoryId: small.inventoryId };
     const [all, paid, facets] = await Promise.all([
       admin.orders.get({ query: { ...query, take: 10 } }),
@@ -268,6 +278,26 @@ describe.concurrent("orders routes", () => {
     expect(results.map(({ status }) => status)).toEqual([
       422, 422, 422, 422, 422,
     ]);
+  });
+
+  test("rejects a shipping address with an empty or oversized line", async () => {
+    const items = [
+      { variantId: (await createTestVariant(testDb)).id, quantity: 1 },
+    ];
+    const results = await Promise.all(
+      [
+        { name: "x".repeat(201) },
+        { line1: "" },
+        { line2: "x".repeat(201) },
+        { postalCode: "1".repeat(21) },
+      ].map((field) =>
+        user.orders.checkout.post({
+          items,
+          shippingAddress: { ...shippingAddress, ...field },
+        }),
+      ),
+    );
+    expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
   });
 
   test("shows each item with the current first image of its product", async () => {

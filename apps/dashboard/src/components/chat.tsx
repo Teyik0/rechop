@@ -16,6 +16,7 @@ import {
 } from "@spice-world/ui/components/tooltip";
 import { useIsMobile } from "@spice-world/ui/hooks/use-mobile";
 import { standardSchema } from "@spice-world/ui/lib/schema";
+import { cn } from "@spice-world/ui/lib/utils";
 import {
   fetchServerSentEvents,
   localStoragePersistence,
@@ -27,7 +28,10 @@ import { Markdown } from "@tanstack/markdown/react";
 import { t } from "elysia";
 import {
   ArrowUpIcon,
+  CheckIcon,
+  ChevronRightIcon,
   MessageCircleIcon,
+  ShieldAlertIcon,
   SparklesIcon,
   SquareIcon,
   SquarePenIcon,
@@ -53,6 +57,12 @@ const ChatContext = createContext<{
 });
 
 const connection = fetchServerSentEvents("/api/chat");
+const NO_CLEARS: Record<string, string[]> = {};
+
+type Approval = Extract<
+  ReturnType<typeof useChat>["interrupts"][number],
+  { kind: "server-tool-approval" }
+>;
 
 export const chatStorage = localStoragePersistence({ keyPrefix: "chat:" });
 
@@ -109,6 +119,7 @@ export function useChatForm<Schema extends TObject>(
     schema,
     toForm = asIs,
     recap,
+    clears = NO_CLEARS,
   }: {
     name: string;
     description: string;
@@ -117,6 +128,7 @@ export function useChatForm<Schema extends TObject>(
       fields: Partial<Static<Schema>>,
     ) => Record<string, unknown> | Promise<Record<string, unknown>>;
     recap?: () => unknown;
+    clears?: Record<string, string[]>;
   },
 ) {
   const { setTools } = use(ChatContext);
@@ -138,8 +150,18 @@ export function useChatForm<Schema extends TObject>(
         t.Partial(schema, { additionalProperties: false }),
       ),
     }).client(async (fields) => {
+      const mapped = await toForm(fields as Partial<Static<Schema>>);
+      const cleared = Object.entries(mapped)
+        .filter(
+          ([field, value]) => !Value.Equal(form.getFieldValue(field), value),
+        )
+        .flatMap(([field]) =>
+          (clears[field] ?? [])
+            .filter((dependent) => !(dependent in mapped))
+            .map((dependent) => [dependent, null] as const),
+        );
       const changed = Object.fromEntries(
-        Object.entries(await toForm(fields as Partial<Static<Schema>>)).filter(
+        [...Object.entries(mapped), ...cleared].filter(
           ([field, value]) => !Value.Equal(form.getFieldValue(field), value),
         ),
       );
@@ -151,7 +173,7 @@ export function useChatForm<Schema extends TObject>(
     });
     setTools((tools) => [...tools, tool]);
     return () => setTools((tools) => tools.filter((other) => other !== tool));
-  }, [form, name, description, schema, toForm, recap, setTools]);
+  }, [form, name, description, schema, toForm, recap, clears, setTools]);
 
   return new Set(kept);
 }
@@ -192,8 +214,38 @@ export function ChatTrigger() {
 export function ChatPanel({ userId }: { userId: string }) {
   const { open, setOpen, tools } = use(ChatContext);
   const isMobile = useIsMobile();
-  const { messages, sendMessage, isLoading, error, clear, stop, reload } =
-    useChat({ connection, threadId: userId, persistence: chatStorage, tools });
+  const {
+    messages,
+    sendMessage,
+    isLoading,
+    error,
+    clear,
+    stop,
+    reload,
+    interrupts,
+    interruptErrors,
+    retryInterrupts,
+    resuming,
+  } = useChat({
+    connection,
+    threadId: userId,
+    persistence: chatStorage,
+    tools,
+  });
+  const approvals = interrupts.filter(
+    (interrupt) => interrupt.kind === "server-tool-approval",
+  );
+  const [decisions, setDecisions] = useState<
+    Record<string, boolean | undefined>
+  >({});
+  const decide = (approval: Approval, approved?: boolean) => {
+    setDecisions((current) => ({ ...current, [approval.id]: approved }));
+    if (approved === undefined) {
+      approval.clearResolution();
+    } else {
+      approval.resolveInterrupt(approved);
+    }
+  };
   const [draft, setDraft] = useState("");
   const last = messages.at(-1);
   const thinking =
@@ -292,16 +344,33 @@ export function ChatPanel({ userId }: { userId: string }) {
                     ) {
                       return <ChatChart key={part.id} {...part.input} />;
                     }
+                    if (
+                      approvals.some(({ toolCallId }) => toolCallId === part.id)
+                    ) {
+                      return null;
+                    }
                     return (
                       <ToolCall
                         key={part.id}
                         name={part.name}
                         output={part.output}
+                        rejected={part.approval?.approved === false}
                       />
                     );
                   }
                   return null;
                 })}
+                <ToolApprovals
+                  approvals={approvals.filter(({ toolCallId }) =>
+                    message.parts.some(
+                      (part) =>
+                        part.type === "tool-call" && part.id === toolCallId,
+                    ),
+                  )}
+                  decide={decide}
+                  decisions={decisions}
+                  resuming={resuming}
+                />
               </div>
             ),
           )}
@@ -332,6 +401,21 @@ export function ChatPanel({ userId }: { userId: string }) {
               >
                 Retry
               </button>
+            </p>
+          ) : null}
+          {interruptErrors.length ? (
+            <p className="text-destructive" role="alert">
+              {interruptErrors.map(({ message }) => message).join(" ")}{" "}
+              {interruptErrors.some(({ retryable }) => retryable) ? (
+                <button
+                  className="font-medium underline disabled:opacity-50"
+                  disabled={resuming}
+                  onClick={retryInterrupts}
+                  type="button"
+                >
+                  Retry
+                </button>
+              ) : null}
             </p>
           ) : null}
         </div>
@@ -421,7 +505,197 @@ export function ChatPanel({ userId }: { userId: string }) {
   );
 }
 
-function ToolCall({ name, output }: { name: string; output: unknown }) {
+interface Decisions {
+  decide: (approval: Approval, approved?: boolean) => void;
+  decisions: Record<string, boolean | undefined>;
+}
+
+function ToolApprovals({
+  approvals,
+  decide,
+  decisions,
+  resuming,
+}: Decisions & {
+  approvals: Approval[];
+  resuming: boolean;
+}) {
+  const pending = approvals.filter(({ status }) => status === "pending");
+  const resolveAll = (approved: boolean) => {
+    for (const approval of pending) {
+      decide(approval, approved);
+    }
+  };
+  if (approvals.length === 0) {
+    return null;
+  }
+  return (
+    <section
+      aria-label="Changes waiting for approval"
+      className="divide-y rounded-lg border text-xs"
+    >
+      <header className="flex items-center gap-2 px-3 py-2">
+        <ShieldAlertIcon
+          aria-hidden="true"
+          className="text-warning size-3.5 shrink-0"
+        />
+        <span className="mr-auto font-medium">
+          {approvals.length === 1
+            ? "1 change to approve"
+            : `${approvals.length} changes to approve`}
+        </span>
+        {pending.length > 1 ? (
+          <>
+            <Button
+              disabled={resuming}
+              onClick={() => resolveAll(false)}
+              size="xs"
+              variant="outline"
+            >
+              Reject All
+            </Button>
+            <Button
+              disabled={resuming}
+              onClick={() => resolveAll(true)}
+              size="xs"
+            >
+              Approve All
+            </Button>
+          </>
+        ) : null}
+      </header>
+      {approvals.map((approval) => (
+        <ApprovalRow
+          approval={approval}
+          approved={decisions[approval.id]}
+          decide={decide}
+          key={approval.id}
+          opened={
+            approvals.length === 1 || approval.toolName.includes("discount")
+          }
+          resuming={resuming}
+        />
+      ))}
+    </section>
+  );
+}
+
+function ApprovalRow({
+  approval,
+  approved,
+  decide,
+  opened,
+  resuming,
+}: Pick<Decisions, "decide"> & {
+  approval: Approval;
+  approved: boolean | undefined;
+  opened: boolean;
+  resuming: boolean;
+}) {
+  const [open, setOpen] = useState(opened);
+  const fields =
+    typeof approval.originalArgs === "object" && approval.originalArgs !== null
+      ? Object.fromEntries(Object.entries(approval.originalArgs))
+      : {};
+  const subject = [fields.name, fields.code, fields.id].find(
+    (value) => typeof value === "string",
+  );
+  const resolve = (decision: boolean) => decide(approval, decision);
+
+  return (
+    <div className="flex flex-col gap-2 px-3 py-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <button
+          aria-expanded={open}
+          className="hover:text-foreground focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2"
+          onClick={() => setOpen((value) => !value)}
+          type="button"
+        >
+          <ChevronRightIcon
+            aria-hidden="true"
+            className={cn(
+              "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
+              open && "rotate-90",
+            )}
+          />
+          <span className="shrink-0 font-mono" translate="no">
+            {approval.toolName}
+          </span>
+          {subject ? (
+            <span className="text-muted-foreground truncate">{subject}</span>
+          ) : null}
+        </button>
+        {approval.status === "pending" ? (
+          <>
+            <Button
+              aria-label="Reject"
+              disabled={resuming}
+              onClick={() => resolve(false)}
+              size="icon-xs"
+              title="Reject"
+              variant="ghost"
+            >
+              <XIcon />
+            </Button>
+            <Button
+              aria-label="Approve"
+              disabled={resuming}
+              onClick={() => resolve(true)}
+              size="icon-xs"
+              title="Approve"
+              variant="secondary"
+            >
+              <CheckIcon />
+            </Button>
+          </>
+        ) : (
+          <span
+            className="text-muted-foreground flex shrink-0 items-center gap-1"
+            role="status"
+          >
+            {approval.status === "staged" ? (
+              <>
+                {approved ? "Approved" : "Rejected"}
+                <Button
+                  disabled={resuming}
+                  onClick={() => decide(approval)}
+                  size="xs"
+                  variant="ghost"
+                >
+                  Undo
+                </Button>
+              </>
+            ) : (
+              "Applying…"
+            )}
+          </span>
+        )}
+      </div>
+      {open ? (
+        <pre
+          className="bg-muted max-h-48 overflow-auto rounded-md p-2 font-mono break-words whitespace-pre-wrap"
+          translate="no"
+        >
+          {JSON.stringify(approval.originalArgs, null, 2)}
+        </pre>
+      ) : null}
+      {approval.errors.map(({ message }) => (
+        <p className="text-destructive" key={message} role="alert">
+          {message}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function ToolCall({
+  name,
+  output,
+  rejected,
+}: {
+  name: string;
+  output: unknown;
+  rejected: boolean;
+}) {
   const filled =
     typeof output === "object" &&
     output !== null &&
@@ -433,9 +707,16 @@ function ToolCall({ name, output }: { name: string; output: unknown }) {
     <span className="text-muted-foreground inline-flex w-fit flex-wrap items-center gap-x-1.5 rounded-md border px-1.5 py-0.5 font-mono text-xs">
       <span
         aria-hidden="true"
-        className={`size-1.5 rounded-full ${output === undefined ? "bg-warning animate-pulse" : "bg-success"}`}
+        className={cn(
+          "size-1.5 rounded-full",
+          output === undefined ? "bg-warning animate-pulse" : "bg-success",
+          rejected && "bg-destructive animate-none",
+        )}
       />
       {name}
+      {rejected ? (
+        <span className="text-muted-foreground/70">· rejected</span>
+      ) : null}
       {filled.length > 0 ? (
         <span className="text-muted-foreground/70">· {filled.join(", ")}</span>
       ) : null}

@@ -82,7 +82,7 @@ export const route = defineRoute("/(dashboard)/users/$id/")
             },
           ]}
         />
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 @4xl/main:grid-cols-[minmax(0,1fr)_22rem]">
           <UserOrders total={ordersTotal} userId={profile.id} />
           <div className="flex flex-col gap-6">
             <UserDetails profile={profile} />

@@ -40,6 +40,7 @@ describe("Stripe Checkout", () => {
         id: mockSessionId,
         url: `https://mock-stripe.checkout.url/${mockSessionId}`,
         status: "open" as const,
+        couponId: undefined,
       });
     });
 

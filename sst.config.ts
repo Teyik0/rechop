@@ -21,6 +21,7 @@ export default $config({
   async run() {
     // PR stage (pr-<number>): Vercel preview deployments of the PR branch, on the anonymized Neon branch created by preview.yaml.
     if ($app.stage.startsWith("pr-")) {
+      const proxySecret = crypto.randomUUID().repeat(2);
       // Stable web URL, known before deploying: the server must trust it as an origin.
       const webDomain = `spice-world-web-${$app.stage}-teyik0-team.vercel.app`;
       const storefrontDomain = `spice-world-storefront-${$app.stage}-teyik0-team.vercel.app`;
@@ -35,6 +36,8 @@ export default $config({
           BETTER_AUTH_URL: `https://${webDomain}`,
           BETTER_AUTH_PRODUCTION_URL: "https://spice-world-web.vercel.app",
           DASHBOARD_URL: `https://${webDomain}`,
+          PROXY_SECRET: proxySecret,
+          BEHIND_EDGE: "1",
         },
         deleteOnDestroy: true,
       });
@@ -42,7 +45,11 @@ export default $config({
         projectId: process.env.VERCEL_WEB_PROJECT_ID as string,
         ref: process.env.PR_SHA as string,
         production: false,
-        environment: { API_URL: $interpolate`https://${server.url}` },
+        environment: {
+          API_URL: $interpolate`https://${server.url}`,
+          PROXY_SECRET: proxySecret,
+          BEHIND_EDGE: "1",
+        },
         deleteOnDestroy: true,
       });
       new vercel.Alias("spice-world-web-pr-alias", {
@@ -66,7 +73,11 @@ export default $config({
         projectId: storefrontProject.id,
         ref: process.env.PR_SHA as string,
         production: false,
-        environment: { API_URL: $interpolate`https://${server.url}` },
+        environment: {
+          API_URL: $interpolate`https://${server.url}`,
+          PROXY_SECRET: proxySecret,
+          BEHIND_EDGE: "1",
+        },
         deleteOnDestroy: true,
       });
       new vercel.Alias("spice-world-storefront-pr-alias", {
@@ -121,6 +132,7 @@ export default $config({
       "WEB_ORIGINS",
       "VERCEL_PURGE_TOKEN", // Vercel token allowed to purge the server project's CDN cache
     ].map((name) => new sst.Secret(name));
+    const proxySecret = new sst.Secret("PROXY_SECRET");
     const spiceWorldServer = new vercel.Project("spice-world-server", {
       name: "spice-world-server",
       framework: "container", // builds Dockerfile.vercel from the repo root
@@ -152,6 +164,18 @@ export default $config({
           targets: ["production", "preview"], // PR deployments override it with their own server
           sensitive: false,
         },
+        {
+          key: "PROXY_SECRET",
+          value: proxySecret.value,
+          targets: ["production", "preview"],
+          sensitive: true,
+        },
+        {
+          key: "BEHIND_EDGE",
+          value: "1",
+          targets: ["production", "preview"],
+          sensitive: false,
+        },
       ],
     });
     const spiceWorldStorefront = new vercel.Project("spice-world-storefront", {
@@ -172,17 +196,35 @@ export default $config({
           targets: ["production", "preview"],
           sensitive: false,
         },
+        {
+          key: "PROXY_SECRET",
+          value: proxySecret.value,
+          targets: ["production", "preview"],
+          sensitive: true,
+        },
+        {
+          key: "BEHIND_EDGE",
+          value: "1",
+          targets: ["production", "preview"],
+          sensitive: false,
+        },
       ],
     });
     new vercel.ProjectEnvironmentVariables("spice-world-server-env", {
       projectId: spiceWorldServer.id,
       variables: [
-        ...serverSecrets.map((secret) => ({
+        ...[...serverSecrets, proxySecret].map((secret) => ({
           key: secret.name,
           value: secret.value,
           targets: ["production", "preview", "development"],
           sensitive: true,
         })),
+        {
+          key: "BEHIND_EDGE",
+          value: "1",
+          targets: ["production", "preview"],
+          sensitive: false,
+        },
         {
           key: "DATABASE_URL",
           value: database.properties.prodConnectionString,

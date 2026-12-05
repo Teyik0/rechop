@@ -42,7 +42,7 @@ export const route = defineRoute("/(dashboard)")
 
           <AppSidebar user={user} />
 
-          <SidebarInset className="min-w-0" id="content">
+          <SidebarInset className="@container/main min-w-0" id="content">
             {children}
           </SidebarInset>
           <ChatPanel userId={user.id} />

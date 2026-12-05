@@ -166,7 +166,7 @@ export function OrderView({ initial }: { initial: Order }) {
 
       <Progress order={order} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid items-start gap-6 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]">
         <Items order={order} />
         <aside className="flex flex-col gap-4">
           <Card size="sm">
@@ -448,9 +448,17 @@ function Progress({ order }: { order: Order }) {
 function Items({ order }: { order: Order }) {
   const units = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   const totals = [
-    ["Subtotal", order.subtotalAmount],
-    ["Shipping", order.shippingAmount],
-    ["Tax", order.taxAmount],
+    ["Subtotal", formatPrice(order.subtotalAmount)],
+    ...(order.discountCode
+      ? [
+          [
+            `Discount · ${order.discountCode}`,
+            `−${formatPrice(order.discountAmount)}`,
+          ] as const,
+        ]
+      : []),
+    ["Shipping", formatPrice(order.shippingAmount)],
+    ["Tax", formatPrice(order.taxAmount)],
   ] as const;
   return (
     <Card className="gap-0 py-0">
@@ -518,6 +526,11 @@ function Items({ order }: { order: Order }) {
               <span className="text-muted-foreground text-xs">
                 {item.quantity} × {formatPrice(item.unitPrice)}
               </span>
+              {item.discountAmount ? (
+                <span className="text-success text-xs">
+                  −{formatPrice(item.discountAmount)}
+                </span>
+              ) : null}
             </div>
           </li>
         ))}
@@ -526,7 +539,7 @@ function Items({ order }: { order: Order }) {
         {totals.map(([name, amount]) => (
           <div className="contents" key={name}>
             <dt className="text-muted-foreground">{name}</dt>
-            <dd className="text-right">{formatPrice(amount)}</dd>
+            <dd className="text-right">{amount}</dd>
           </div>
         ))}
         <dt className="mt-1.5 border-t border-dashed pt-2.5 font-semibold">

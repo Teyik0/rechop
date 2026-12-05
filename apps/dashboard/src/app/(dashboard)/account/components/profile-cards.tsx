@@ -86,7 +86,7 @@ export function EmailCard({
           </Badge>
         )
       }
-      description={email}
+      description={<span className="break-all">{email}</span>}
       footer={
         <>
           <span>Confirm from your current inbox.</span>
@@ -183,7 +183,7 @@ export function SignInMethodsCard({
   );
   return (
     <SettingsCard
-      className="lg:col-span-2"
+      className="@3xl/main:col-span-2"
       description="Ways to sign in to this account."
       title="Sign-in Methods"
     >

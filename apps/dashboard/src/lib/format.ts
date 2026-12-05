@@ -28,6 +28,20 @@ const time = new Intl.DateTimeFormat("en-GB", {
 export const formatDateTime = (date: Date | string) =>
   `${day.format(new Date(date))}, ${time.format(new Date(date))}`;
 
+const shopInput = new Intl.DateTimeFormat("sv-SE", {
+  dateStyle: "short",
+  timeStyle: "short",
+  timeZone: SHOP_TIME_ZONE,
+});
+export const toShopInput = (date: Date | string) =>
+  shopInput.format(new Date(date)).replace(" ", "T");
+const offsetAt = (utc: number) =>
+  new Date(`${toShopInput(new Date(utc))}Z`).getTime() - utc;
+export const fromShopInput = (local: string) => {
+  const wall = new Date(`${local}Z`).getTime();
+  return new Date(wall - offsetAt(wall - offsetAt(wall)));
+};
+
 const relative = new Intl.RelativeTimeFormat("en", {
   numeric: "auto",
   style: "short",
@@ -61,6 +75,14 @@ const shortDate = new Intl.DateTimeFormat("en-US", {
 });
 export const formatDay = (value: Date | string) =>
   shortDate.format(new Date(value));
+
+const shopDay = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: SHOP_TIME_ZONE,
+});
+export const formatShopDay = (value: Date | string) =>
+  shopDay.format(new Date(value));
 
 const count = new Intl.NumberFormat("en-US");
 const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });

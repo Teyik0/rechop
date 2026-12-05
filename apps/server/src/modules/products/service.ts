@@ -33,6 +33,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
+  attributeValueTable,
   attributeValueToProductVariantTable,
   categoryTable,
   collectionProductTable,
@@ -60,6 +61,7 @@ import {
   ProductNameTaken,
   ProductNotFound,
   ProductReserved,
+  ProductStockShared,
   ProductVersionConflict,
   StockInUse,
   StockLimitExceeded,
@@ -90,6 +92,17 @@ const productPurge = (ids: string[], pagesMayMove: boolean) => {
 type ProductKey = { id: string } | { slug: string };
 
 export const available = sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
+
+export const variantLabel = sql<string | null>`${db
+  .select({
+    label: sql`string_agg(${attributeValueTable.value}, ' · ' order by ${attributeValueTable.id})`,
+  })
+  .from(attributeValueToProductVariantTable)
+  .innerJoin(
+    attributeValueTable,
+    eq(attributeValueTable.id, attributeValueToProductVariantTable.a),
+  )
+  .where(eq(attributeValueToProductVariantTable.b, productVariantTable.id))}`;
 const stockRatio = sql`(${available})::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;
 
 const LISTED = [
@@ -1620,7 +1633,7 @@ export const productService = {
   async delete({ id }: uuidGuard) {
     const attempt = () =>
       catchConstraints(
-        [ProductHasComments, StockInUse],
+        [ProductHasComments, ProductStockShared],
         db.transaction(async (tx) => {
           const stocks = await lockProductStock(tx, [id]);
           await lockVariants(tx, eq(productVariantTable.productId, id));

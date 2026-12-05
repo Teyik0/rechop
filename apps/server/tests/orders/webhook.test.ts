@@ -68,11 +68,16 @@ describe.concurrent("Stripe webhook", () => {
     expect(order).toMatchObject(expected);
   };
 
-  const sessionOf = (order: { id: string; stripeSessionId: string }) => ({
+  const sessionOf = (order: {
+    id: string;
+    stripeSessionId: string;
+    totalAmount: number;
+  }) => ({
     id: order.stripeSessionId,
     metadata: { orderId: order.id },
     payment_status: "paid",
     payment_intent: `pi_${order.id}`,
+    amount_total: order.totalAmount,
   });
 
   test("completed marks the order PAID, also when delivered twice", async () => {
@@ -126,6 +131,50 @@ describe.concurrent("Stripe webhook", () => {
       200,
     );
     await expectOrder(order.id, { status: "REFUNDED" });
+  });
+
+  test("a paid amount other than the order total is refunded and cancels the order", async () => {
+    const order = await createOrder();
+    const mismatched = {
+      ...sessionOf(order),
+      amount_total: order.totalAmount - 1,
+    };
+    expect(await send("checkout.session.completed", mismatched)).toBe(400);
+    await expectOrder(order.id, { status: "CANCELLED" });
+    expect(await send("checkout.session.completed", mismatched)).toBe(200);
+    await expectOrder(order.id, { status: "CANCELLED" });
+    expect(
+      stripe.refund.mock.calls.filter(
+        ([params]) => params?.payment_intent === mismatched.payment_intent,
+      ),
+    ).toHaveLength(1);
+  });
+
+  test.each(["failed", "pending"] as const)(
+    "a mismatch refund left %s keeps the order PENDING for the retry",
+    async (status) => {
+      const order = await createOrder();
+      const mismatched = {
+        ...sessionOf(order),
+        amount_total: order.totalAmount - 1,
+      };
+      stripe.refundOutcomes.set(mismatched.payment_intent, () =>
+        Promise.resolve({ status }),
+      );
+      expect(await send("checkout.session.completed", mismatched)).toBe(400);
+      await expectOrder(order.id, { status: "PENDING" });
+    },
+  );
+
+  test("a paid session without amount_total is rejected and keeps the order PENDING", async () => {
+    const order = await createOrder();
+    expect(
+      await send("checkout.session.completed", {
+        ...sessionOf(order),
+        amount_total: null,
+      }),
+    ).toBe(400);
+    await expectOrder(order.id, { status: "PENDING" });
   });
 
   test("session and order mismatch is rejected and writes nothing", async () => {

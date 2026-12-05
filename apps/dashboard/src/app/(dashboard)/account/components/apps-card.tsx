@@ -51,7 +51,7 @@ export function AppsCard({ apps }: { apps: UserModel.appItem[] }) {
 
   return (
     <SettingsCard
-      className="lg:col-span-2"
+      className="@3xl/main:col-span-2"
       description="Apps that can access your Spice World data through MCP. Revoke any you don’t recognize."
       title="MCP Apps"
     >

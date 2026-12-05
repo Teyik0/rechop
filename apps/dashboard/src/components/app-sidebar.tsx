@@ -31,6 +31,7 @@ import {
   MoonIcon,
   ReceiptTextIcon,
   SunIcon,
+  TicketPercentIcon,
   UsersIcon,
   WarehouseIcon,
 } from "lucide-react";
@@ -45,6 +46,7 @@ const NAV = [
   { title: "Orders", to: "/orders", icon: ReceiptTextIcon },
   { title: "Products", to: "/products", icon: BoxesIcon },
   { title: "Stocks", to: "/stocks", icon: WarehouseIcon },
+  { title: "Discounts", to: "/discounts", icon: TicketPercentIcon },
   { title: "Users", to: "/users", icon: UsersIcon },
 ] as const;
 

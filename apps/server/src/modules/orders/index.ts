@@ -1,3 +1,5 @@
+import { env } from "@spice-world/server/lib/env";
+import { shopperIp } from "@spice-world/server/lib/shopper-ip";
 import type { User } from "@spice-world/server/plugins/auth.plugin";
 import {
   betterAuthPlugin,
@@ -32,8 +34,17 @@ export const ordersRouter = new Elysia({
         201: OrderModel.checkoutResult,
       },
     },
-    async ({ body, user }) =>
-      await orderService.createCheckout({ ...body, userId: user.id }),
+    async ({ body, user, request, server }) =>
+      await orderService.createCheckout({
+        ...body,
+        userId: user.id,
+        ip: shopperIp(
+          request,
+          server,
+          env.PROXY_SECRET,
+          env.BEHIND_EDGE === "1",
+        ),
+      }),
   )
   .get(
     "/",
