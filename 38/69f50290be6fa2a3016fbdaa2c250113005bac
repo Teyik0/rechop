@@ -1,0 +1,78 @@
+lint/drizzle-builder.grit
+  s_3a70b78608fe1a::t_9903c543f9cb37 9
+  s_3a70b78608fe1a::t_527e3fdbbf6574 1-8,10-11
+lint/api-error-assertions.grit
+  s_3a70b78608fe1a::t_1dda14028f84e7 6
+  s_3a70b78608fe1a::t_31d22197349625 1-5,7
+lefthook.yml
+  s_3a70b78608fe1a::t_b10e63e914daef 20-21
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_3a70b78608fe1a::t_5fbd870e3d1e3a 151-158
+  s_3a70b78608fe1a::t_773a7789d87a67 159
+apps/dashboard/biome.jsonc
+  s_3a70b78608fe1a::t_a1d07cf06ce960 4-9
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 3
+lint/derived-data-writers.grit
+  s_3a70b78608fe1a::t_6b72eb39e612e9 1-5,7-11,17-19,25-27
+  s_3a70b78608fe1a::t_b376c8fa142bea 6,16,24
+  s_3a70b78608fe1a::t_6d0ee23e6c20f4 12-15,20-23
+packages/ui/biome.jsonc
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 3
+.github/workflows/ci.yaml
+  s_3a70b78608fe1a::t_b10e63e914daef 45,47-48
+biome.jsonc
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 4-5
+package.json
+  s_3a70b78608fe1a::t_0afbb35253f7bb 47-48
+  s_3a70b78608fe1a::t_b10e63e914daef 15
+apps/storefront/biome.jsonc
+  s_3a70b78608fe1a::t_a1d07cf06ce960 4-9
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 3
+apps/server/src/lib/db.ts
+  s_3a70b78608fe1a::t_6dfa8294743483 18-19
+apps/dashboard/src/app/(login)/consent/page.tsx
+  s_3a70b78608fe1a::t_5fbd870e3d1e3a 102-135
+  s_3a70b78608fe1a::t_e19b0fc02f539a 136
+lint/route-definition-first.grit
+  s_3a70b78608fe1a::t_ae82feec0858d3 3-7
+  s_3a70b78608fe1a::t_a1d07cf06ce960 1-2
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_3a70b78608fe1a::t_5fbd870e3d1e3a 47-48
+  s_3a70b78608fe1a::t_eac9eeba7fb554 49
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_3a70b78608fe1a::t_5fbd870e3d1e3a 118-154
+  s_3a70b78608fe1a::t_67923316fa1ecb 70-75,155
+  s_3a70b78608fe1a::t_0c2c5c7f681201 156
+apps/server/biome.jsonc
+  s_3a70b78608fe1a::t_527e3fdbbf6574 14-17
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 3
+  s_3a70b78608fe1a::t_6b72eb39e612e9 12-13,18-19
+  s_3a70b78608fe1a::t_31d22197349625 20-22
+README.md
+  s_3a70b78608fe1a::t_1718feef6cdfd2 1,9
+lint/no-new-comments.ts
+  s_3a70b78608fe1a::t_c5f98c0570c79c 1-3,6-9,11-28,30,32,34-35,37-38,40-41,43-49,51-52,56-62,64-69,72,75-77
+  s_3a70b78608fe1a::t_2253204e6a3971 78-80
+  s_3a70b78608fe1a::t_2dacf398f30f37 81-85,88-89,92-95,98-99,102-103,106-107
+AGENTS.md
+  s_3a70b78608fe1a::t_bb6d3523d41d70 6-14,16-21
+  s_3a70b78608fe1a::t_ff229214fc3aa3 15
+bun.lock
+  s_3a70b78608fe1a::t_4ce9361e706a48 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3869f50290be6fa2a3016fbdaa2c250113005bac",
+  "prompts": {},
+  "sessions": {
+    "s_3a70b78608fe1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9204c42e-e6ba-4eb8-91ec-a4a61b550dee",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
