@@ -1,0 +1,20 @@
+apps/storefront/src/app/compte/components/assistants.tsx
+  s_ad1b8062f8724a::t_142f4e58e6e715 54-61
+  s_ad1b8062f8724a::t_7856b61da77929 62-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "99e162179ed39b0753edce9fbf923c5be0cc9b45",
+  "prompts": {},
+  "sessions": {
+    "s_ad1b8062f8724a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b332afc-f1ae-4c2b-8f00-48747be7a034",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
