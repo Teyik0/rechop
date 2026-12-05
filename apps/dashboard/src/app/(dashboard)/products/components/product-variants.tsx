@@ -38,21 +38,29 @@ import {
   ChevronDownIcon,
   EllipsisIcon,
   PackageOpenIcon,
+  PackagePlusIcon,
   PlusIcon,
   Trash2Icon,
   Undo2Icon,
   XIcon,
 } from "lucide-react";
-import type { ComponentProps } from "react";
-import { useRef, useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TSchema } from "typebox";
 import { Value } from "typebox/value";
 
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, formatStock, label } from "../../../../lib/format";
+import { useLocales } from "../../../../lib/locales";
+import {
+  formatCount,
+  formatPrice,
+  formatStock,
+  label,
+} from "../../../../lib/format";
 import { variantName } from "./product-quick-edit";
 import type { Product } from "./product-view";
+import { productView } from "./product-view";
 import type { Layout, Stock, StockDraft } from "./stock";
 import {
   availableOf,
@@ -67,6 +75,7 @@ import {
   StockInput,
   switchDimension,
   switchLayout,
+  withComponent,
 } from "./stock";
 
 type Row = StockDraft["variants"][number];
@@ -114,6 +123,7 @@ const countOf = (available: number | null) => {
 
 const PRICE = ProductModel.variantCreate.properties.price;
 const { stockAmount: AMOUNT, quantityPerUnit: PER_UNIT } = InventoryModel;
+const QUANTITY = ProductModel.componentQuantity;
 
 const fits = (schema: TSchema, amounts: number[]) =>
   amounts.every((n) => Value.Check(schema, n));
@@ -132,6 +142,10 @@ const incomplete = (draft: StockDraft) => {
     fits(
       PER_UNIT,
       links.map(({ quantityPerUnit }) => quantityPerUnit),
+    ) &&
+    fits(
+      QUANTITY,
+      rows.flatMap((row) => row.components.map(({ quantity }) => quantity)),
     ) &&
     fits(
       AMOUNT,
@@ -409,6 +423,167 @@ function DrawsFrom({
   );
 }
 
+interface ComponentOption {
+  detail: string;
+  id: string;
+  label: string;
+  variant?: Product["variants"][number];
+}
+
+function AddProduct({
+  name,
+  onPick,
+  ownerId,
+}: {
+  name: string;
+  onPick: (component: Product, variant: Product["variants"][number]) => void;
+  ownerId?: string;
+}) {
+  const { locale } = useLocales();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<ProductModel.productListItem[]>([]);
+  const [picked, setPicked] = useState<Product>();
+  const request = useRef(0);
+  const session = useRef(0);
+  const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(debounce.current), []);
+  const search = async (text: string) => {
+    request.current += 1;
+    const id = request.current;
+    const { data, error } = await api.products.get({
+      query: { locale, take: 20, ...(text && { name: text }) },
+    });
+    if (error) {
+      toastProblem(error.value);
+      return;
+    }
+    if (id === request.current) {
+      setFound(
+        data
+          .map(ProductModel.adminView)
+          .filter(({ id: other }) => other !== ownerId),
+      );
+    }
+  };
+  const choose = async (id: string) => {
+    session.current += 1;
+    const opened = session.current;
+    const { data, error } = await api
+      .products({ id })
+      .get({ query: { locale } });
+    if (error) {
+      toastProblem(error.value);
+      return;
+    }
+    if (opened === session.current) {
+      setQuery("");
+      setPicked(productView(ProductModel.adminView(data), locale));
+    }
+  };
+  const options: ComponentOption[] = picked
+    ? picked.variants.flatMap((variant) =>
+        variant.components
+          ? []
+          : [
+              {
+                id: variant.id,
+                label: variantName(variant),
+                detail: formatPrice(variant.price),
+                variant,
+              },
+            ],
+      )
+    : found.map((product) => ({
+        id: product.id,
+        label: product.name,
+        detail: `${formatCount(product.variantCount)} ${product.variantCount === 1 ? "variant" : "variants"}`,
+      }));
+  return (
+    <Combobox
+      filter={picked ? undefined : null}
+      inputValue={query}
+      items={options}
+      itemToStringLabel={(option: ComponentOption) => option.label}
+      onInputValueChange={(next) => {
+        setQuery(next);
+        clearTimeout(debounce.current);
+        if (!picked) {
+          debounce.current = setTimeout(() => search(next), 300);
+        }
+      }}
+      onOpenChange={(next, details) => {
+        if (!(next || picked) && details.reason === "item-press") {
+          details.cancel();
+          return;
+        }
+        setOpen(next);
+        setQuery("");
+        clearTimeout(debounce.current);
+        if (next) {
+          search("");
+        } else {
+          session.current += 1;
+          setPicked(undefined);
+        }
+      }}
+      onValueChange={(option: ComponentOption | null) => {
+        if (option?.variant && picked) {
+          onPick(picked, option.variant);
+        } else if (option) {
+          choose(option.id);
+        }
+      }}
+      open={open}
+      value={null}
+    >
+      <ComboboxTrigger
+        aria-label={`Add a product to ${name}`}
+        render={<Button size="xs" type="button" variant="ghost" />}
+      >
+        <PackagePlusIcon data-icon="inline-start" />
+        Add a Product
+      </ComboboxTrigger>
+      <ComboboxContent align="start" className="w-80">
+        <ComboboxInput
+          placeholder={
+            picked ? `Pick a variant of ${picked.name}…` : "Search products…"
+          }
+          showTrigger={false}
+        />
+        <ComboboxEmpty>
+          {picked
+            ? "Every variant of this product is a pack, and a pack cannot hold another one."
+            : "No product matches this name."}
+        </ComboboxEmpty>
+        <ComboboxList>
+          {(option: ComponentOption) => (
+            <ComboboxItem key={option.id} value={option}>
+              <span className="grid min-w-0">
+                <span className="truncate first-letter:uppercase">
+                  {option.label}
+                </span>
+                <span className="text-muted-foreground truncate text-xs tabular-nums">
+                  {option.detail}
+                </span>
+              </span>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+const trackingOf = (row: Row, stocks: Stock[]) => {
+  if (row.components.length) {
+    return "Counted with the products it holds";
+  }
+  return row.links.length
+    ? `${countOf(availableOf(row, stocks))} available`
+    : "Not tracked: always available";
+};
+
 function LinkCells({
   custom,
   invalid,
@@ -492,11 +667,7 @@ function LinkCells({
       })}
       {custom ? (
         <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
-          <span>
-            {row.links.length
-              ? `${countOf(availableOf(row, stocks))} available`
-              : "Not tracked: always available"}
-          </span>
+          <span>{trackingOf(row, stocks)}</span>
           {free[0] ? (
             <Button
               onClick={() =>
@@ -570,6 +741,7 @@ function VariantStock({
 }
 
 function VariantRow({
+  addProduct,
   attributes,
   cols,
   index,
@@ -586,6 +758,7 @@ function VariantRow({
   stocks,
   taken,
 }: {
+  addProduct: (name: string) => ReactNode;
   attributes: Attribute[];
   cols: string;
   index: number;
@@ -665,6 +838,59 @@ function VariantRow({
       >
         {deleted ? <Undo2Icon /> : <Trash2Icon />}
       </Button>
+      {deleted ? null : (
+        <div className="text-muted-foreground col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          {row.components.map((held, i) => (
+            <span
+              className="bg-muted/60 text-foreground inline-flex items-center gap-1 rounded-md py-0.5 pr-0.5 pl-1"
+              key={held.variantId}
+            >
+              <Input
+                aria-invalid={invalid(held.quantity, QUANTITY)}
+                aria-label={`Units of ${held.label} in ${name}`}
+                autoComplete="off"
+                className="h-6 w-14 px-1.5 text-right text-xs tabular-nums"
+                id={`${path}.components[${i}].quantity`}
+                inputMode="numeric"
+                max={1000}
+                min={1}
+                onChange={(e) =>
+                  onChange({
+                    components: row.components.map((other) =>
+                      other === held
+                        ? { ...other, quantity: e.target.valueAsNumber }
+                        : other,
+                    ),
+                  })
+                }
+                step={1}
+                type="number"
+                value={Number.isNaN(held.quantity) ? "" : held.quantity}
+              />
+              <span className="min-w-0 truncate first-letter:uppercase">
+                × {held.label}
+              </span>
+              <Button
+                aria-label={`Take ${held.label} out of ${name}`}
+                onClick={() =>
+                  onChange({
+                    components: row.components.filter(
+                      (other) => other !== held,
+                    ),
+                  })
+                }
+                size="icon-xs"
+                title="Take out"
+                type="button"
+                variant="ghost"
+              >
+                <XIcon />
+              </Button>
+            </span>
+          ))}
+          {addProduct(name)}
+        </div>
+      )}
     </div>
   );
 }
@@ -1727,6 +1953,17 @@ export function ProductVariants({
           </div>
           {value.variants.map((row, i) => (
             <VariantRow
+              addProduct={(name) => (
+                <AddProduct
+                  name={name}
+                  onPick={(component, variant) =>
+                    setRow(i, {
+                      components: withComponent(row, component, variant),
+                    })
+                  }
+                  ownerId={product?.id}
+                />
+              )}
               attributes={shape}
               cols={cols}
               index={i}

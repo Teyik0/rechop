@@ -18,10 +18,9 @@ import {
   imageTable,
   inventoryTable,
   productTranslationTable,
-  variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { inDefaultLocale } from "../../locales/helpers/queries";
-import { available } from "../../products/helpers/listing";
+import { available, drawsOf } from "../../products/helpers/listing";
 import { likePattern } from "../../shared";
 import { URGENCY } from "../constants";
 import type * as InventoryModel from "../model";
@@ -64,13 +63,15 @@ export const owned = (owner?: InventoryModel.facetsQuery["owner"]) =>
 export const onSale = (sale?: InventoryModel.facetsQuery["sale"]) =>
   sale && eq(inventoryTable.selling, sale === "selling");
 
+const drawn = drawsOf(db, ({ inventoryId }) =>
+  eq(inventoryId, inventoryTable.id),
+);
 const usedBy = db
   .select({
-    products: countDistinct(variantInventoryTable.productId).as("products"),
+    products: countDistinct(drawn.productId).as("products"),
     variants: count().as("variants"),
   })
-  .from(variantInventoryTable)
-  .where(eq(variantInventoryTable.inventoryId, inventoryTable.id))
+  .from(drawn)
   .as("usedBy");
 
 export const coverOf = (owner: AnyPgColumn) =>

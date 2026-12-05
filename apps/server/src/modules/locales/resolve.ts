@@ -8,6 +8,11 @@ interface Attribute {
   name: Texts;
   values: Value[];
 }
+interface Component {
+  attributeValues: Value[];
+  productName: Texts;
+  productSlug: Texts | null;
+}
 interface Category {
   attributes: Attribute[];
   name: Texts;
@@ -55,11 +60,27 @@ export const resolveCategory = <C extends Category>(
   ),
 });
 
+const resolveComponent = <C extends Component>(
+  { productName, productSlug, attributeValues, ...rest }: C,
+  locale: languageCode,
+) => ({
+  ...rest,
+  productName: resolveText(productName, locale),
+  productSlug: productSlug && resolveText(productSlug, locale),
+  attributeValues: resolveValues<C["attributeValues"][number]>(
+    attributeValues,
+    locale,
+  ),
+});
+
+type Held<P extends { variants: { components: Component[] | null }[] }> =
+  NonNullable<P["variants"][number]["components"]>[number];
+
 export const resolveProduct = <
   P extends {
     translations: { [code in languageCode]?: object };
     category: Category;
-    variants: { attributeValues: Value[] }[];
+    variants: { attributeValues: Value[]; components: Component[] | null }[];
   },
 >(
   { category, variants, ...rest }: P,
@@ -71,8 +92,12 @@ export const resolveProduct = <
   >),
   category: resolveCategory<P["category"]>(category, locale),
   variants: variants.map(
-    ({ attributeValues, ...variant }: P["variants"][number]) => ({
+    ({ attributeValues, components, ...variant }: P["variants"][number]) => ({
       ...variant,
+      components:
+        components?.map((component: Held<P>) =>
+          resolveComponent<Held<P>>(component, locale),
+        ) ?? null,
       attributeValues: resolveValues<
         P["variants"][number]["attributeValues"][number]
       >(attributeValues, locale),

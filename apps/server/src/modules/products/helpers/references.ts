@@ -5,18 +5,23 @@ import {
   collectionTable,
   inventoryTable,
   localeTable,
+  productVariantTable,
 } from "../../../../drizzle/schema";
 import { localeColumns } from "../../locales/helpers/queries";
 import { translationProblems } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import {
+  ComponentNotFound,
   ProductCategoryNotFound,
   ProductCollectionNotFound,
   StockNotFound,
 } from "../errors";
 
 const missingFrom = async (
-  table: typeof collectionTable | typeof inventoryTable,
+  table:
+    | typeof collectionTable
+    | typeof inventoryTable
+    | typeof productVariantTable,
   ids: string[],
 ) => {
   if (!ids.length) {
@@ -35,6 +40,7 @@ export async function missingReferences({
   categoryId,
   collectionIds = [],
   collectionsField,
+  componentIds = [],
   inventoryIds = [],
   texts,
 }: {
@@ -42,13 +48,15 @@ export async function missingReferences({
   categoryId?: string;
   collectionIds?: string[];
   collectionsField?: string;
+  componentIds?: string[];
   inventoryIds?: string[];
   texts?: { [code in languageCode]?: unknown };
 }) {
-  const [locales, collections, inventories] = await Promise.all([
+  const [locales, collections, inventories, components] = await Promise.all([
     texts ? db.select(localeColumns).from(localeTable) : [],
     missingFrom(collectionTable, collectionIds),
     missingFrom(inventoryTable, inventoryIds),
+    missingFrom(productVariantTable, componentIds),
   ]);
   return [
     ...(texts
@@ -63,5 +71,6 @@ export async function missingReferences({
       ? [new ProductCollectionNotFound(collections, collectionsField)]
       : []),
     ...(inventories.length ? [new StockNotFound(inventories)] : []),
+    ...(components.length ? [new ComponentNotFound(components)] : []),
   ];
 }

@@ -23,7 +23,6 @@ import {
   orderItemTable,
   orderTable,
   productTranslationTable,
-  variantInventoryTable,
 } from "../../../drizzle/schema";
 import {
   InsufficientStock,
@@ -32,7 +31,7 @@ import {
   StockNameTaken,
   StockOwnedByProduct,
 } from "../products/errors";
-import { refreshMoved } from "../products/helpers/listing";
+import { drawsOf, refreshMoved } from "../products/helpers/listing";
 import { stockReserved, updateStock } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
 import { InventoryNotFound } from "./errors";
@@ -141,7 +140,8 @@ export const inventoryService = {
   },
 
   async products({ id, skip, take }: InventoryModel.productsQuery & uuidGuard) {
-    const consumer = variantInventoryTable.productId;
+    const draws = drawsOf(db, ({ inventoryId }) => eq(inventoryId, id));
+    const consumer = draws.productId;
     const cover = coverOf(consumer);
     const [found, products] = await Promise.all([
       db.$count(inventoryTable, eq(inventoryTable.id, id)),
@@ -152,13 +152,12 @@ export const inventoryService = {
           productSlug: productTranslationTable.slug,
           productImg: max(cover.urlThumb),
           variants: count(),
-          minPerUnit: min(variantInventoryTable.quantityPerUnit),
-          maxPerUnit: max(variantInventoryTable.quantityPerUnit),
+          minPerUnit: min(draws.quantityPerUnit).mapWith(Number),
+          maxPerUnit: max(draws.quantityPerUnit).mapWith(Number),
         })
-        .from(variantInventoryTable)
+        .from(draws)
         .innerJoin(productTranslationTable, translationOf(consumer))
         .leftJoinLateral(cover, sql`true`)
-        .where(eq(variantInventoryTable.inventoryId, id))
         .groupBy(
           consumer,
           productTranslationTable.name,

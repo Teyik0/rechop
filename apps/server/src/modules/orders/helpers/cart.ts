@@ -8,13 +8,12 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
-  variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { DiscountNotApplicable } from "../../discounts/errors";
 import type { readDiscount } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
 import { InsufficientStock } from "../../products/errors";
-import { available } from "../../products/helpers/listing";
+import { available, drawsOf } from "../../products/helpers/listing";
 import { variantLabel } from "../../products/helpers/variants";
 import { MAX_PRICE } from "../../products/model";
 import { CARD_MINIMUM, FREE_SHIPPING_ABOVE, SHIPPING_COST } from "../constants";
@@ -68,20 +67,18 @@ export const readCovers = (tx: Tx | typeof db, productIds: string[]) =>
     .where(inArray(imageTable.productId, productIds))
     .orderBy(asc(imageTable.productId), asc(imageTable.position));
 
-export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
-  tx
+export const readStock = (tx: Tx | typeof db, variantIds: string[]) => {
+  const draws = drawsOf(tx, ({ variantId }) => inArray(variantId, variantIds));
+  return tx
     .select({
-      variantId: variantInventoryTable.variantId,
-      inventoryId: variantInventoryTable.inventoryId,
-      quantityPerUnit: variantInventoryTable.quantityPerUnit,
+      variantId: draws.variantId,
+      inventoryId: draws.inventoryId,
+      quantityPerUnit: draws.quantityPerUnit,
       left: available.mapWith(Number),
     })
-    .from(variantInventoryTable)
-    .innerJoin(
-      inventoryTable,
-      eq(inventoryTable.id, variantInventoryTable.inventoryId),
-    )
-    .where(inArray(variantInventoryTable.variantId, variantIds));
+    .from(draws)
+    .innerJoin(inventoryTable, eq(inventoryTable.id, draws.inventoryId));
+};
 
 export type CartDiscount = Exclude<
   Awaited<ReturnType<typeof readDiscount>>,

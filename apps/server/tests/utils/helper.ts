@@ -10,7 +10,7 @@ import {
   refreshPerUnit,
 } from "@spice-world/server/modules/products/helpers/listing";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, or, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
@@ -33,6 +33,7 @@ import {
   productTranslationTable,
   productVariantTable,
   userTable,
+  variantComponentTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
 import type { createTestDatabase, TestDatabase } from "./db-manager";
@@ -781,21 +782,45 @@ export const createLinkedVariant = async (
   testDb: TestDatabase,
   links: { inventoryId: string; quantityPerUnit: number }[],
   price = 1000,
+  components: ProductModel.componentLink[] = [],
 ) => {
   const [product] = await createTestProducts(testDb, 1);
   expectDefined(product);
+  const held = components.map(({ variantId }) => variantId);
   return await testDb.db.transaction(async (tx) => {
-    await tx
+    const locked = await tx
       .select({ id: inventoryTable.id })
       .from(inventoryTable)
       .where(
-        inArray(
-          inventoryTable.id,
-          links.map((link) => link.inventoryId),
+        or(
+          inArray(
+            inventoryTable.id,
+            links.map((link) => link.inventoryId),
+          ),
+          inArray(
+            inventoryTable.id,
+            tx
+              .select({ id: variantInventoryTable.inventoryId })
+              .from(variantInventoryTable)
+              .where(inArray(variantInventoryTable.variantId, held)),
+          ),
         ),
       )
       .orderBy(inventoryTable.id)
       .for("update");
+    const owners = new Map(
+      (
+        await tx
+          .select({
+            id: productVariantTable.id,
+            productId: productVariantTable.productId,
+          })
+          .from(productVariantTable)
+          .where(inArray(productVariantTable.id, held))
+          .orderBy(productVariantTable.id)
+          .for("update")
+      ).map(({ id, productId }) => [id, productId]),
+    );
     const [variant] = await tx
       .insert(productVariantTable)
       .values({ id: Bun.randomUUIDv7(), productId: product.id, price })
@@ -810,9 +835,20 @@ export const createLinkedVariant = async (
         })),
       );
     }
+    if (components.length) {
+      await tx.insert(variantComponentTable).values(
+        components.map(({ variantId, quantity }) => ({
+          variantId: variant.id,
+          productId: product.id,
+          componentId: variantId,
+          componentProductId: owners.get(variantId) ?? "",
+          quantity,
+        })),
+      );
+    }
     await refreshPerUnit(
       tx,
-      links.map((link) => link.inventoryId),
+      locked.map(({ id }) => id),
     );
     await refreshListing(tx, [product.id]);
     return variant;

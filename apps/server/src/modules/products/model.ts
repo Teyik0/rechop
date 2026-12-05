@@ -104,6 +104,26 @@ const variantStock = t.Nullable(
   t.Array(stockLink, { minItems: 1, maxItems: MAX_OPERATIONS }),
 );
 
+export const componentQuantity = t.Integer({
+  minimum: 1,
+  maximum: 1000,
+  description: "Units of the component variant in one unit of the pack",
+});
+const componentLink = t.ObjectClosed({
+  variantId: uuid,
+  quantity: componentQuantity,
+});
+export type componentLink = UnwrapSchema<typeof componentLink>;
+const variantComponents = t.Nullable(
+  t.Refine(
+    t.Array(componentLink, { minItems: 1, maxItems: MAX_OPERATIONS }),
+    (components) =>
+      new Set(components.map(({ variantId }) => variantId)).size ===
+      components.length,
+    () => "A variant holds the same component twice",
+  ),
+);
+
 export const stockKey = (link: stockLink) =>
   "ref" in link ? link.ref : link.inventoryId;
 
@@ -236,6 +256,7 @@ export const variantCreate = t.ObjectClosed({
   currency: t.Optional(currency),
   attributeValueIds: t.Array(uuid, { maxItems: MAX_ATTRIBUTES }),
   stock: variantStock,
+  components: t.Optional(variantComponents),
 });
 
 export const variantOperations = t.CrudOperations(
@@ -247,6 +268,7 @@ export const variantOperations = t.CrudOperations(
     currency: t.Optional(currency),
     attributeValueIds: t.Optional(t.Array(uuid, { maxItems: MAX_ATTRIBUTES })),
     stock: t.Optional(variantStock),
+    components: t.Optional(variantComponents),
   }),
   MAX_OPERATIONS,
 );
@@ -421,6 +443,21 @@ const categoryTree = <T extends Text>(text: T) =>
     ),
   });
 
+const variantComponentsOf = <T extends Text>(text: T) =>
+  t.Nullable(
+    t.Array(
+      t.ObjectClosed({
+        variantId: uuid,
+        quantity: componentQuantity,
+        productName: text,
+        productSlug: t.Nullable(text),
+        sku: t.Nullable(t.String()),
+        attributeValues: variantValues(text),
+      }),
+      { minItems: 1, maxItems: MAX_OPERATIONS },
+    ),
+  );
+
 const variantResult = t.ObjectClosed({
   id: uuid,
   sku: t.Nullable(t.String()),
@@ -434,6 +471,7 @@ const variantResult = t.ObjectClosed({
       maxItems: MAX_OPERATIONS,
     }),
   ),
+  components: variantComponentsOf(translated),
   attributeValues: variantValues(translated),
 });
 
@@ -480,8 +518,13 @@ export const publicProductResult = t.ObjectClosed({
   category: categoryTree(t.String()),
   variants: t.ArrayUnbounded(
     t.ObjectClosed({
-      ...t.Omit(variantResult, ["available", "stock", "attributeValues"])
-        .properties,
+      ...t.Omit(variantResult, [
+        "available",
+        "stock",
+        "components",
+        "attributeValues",
+      ]).properties,
+      components: variantComponentsOf(t.String()),
       attributeValues: variantValues(t.String()),
     }),
   ),

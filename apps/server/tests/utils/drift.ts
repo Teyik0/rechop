@@ -10,6 +10,7 @@ import {
   productListingTable,
   productTable,
   productVariantTable,
+  variantComponentTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
 import type { TestDatabase } from "./db-manager";
@@ -21,7 +22,44 @@ interface Reader {
 const differs = (left: SQLWrapper, right: SQLWrapper) =>
   sql`${left} is distinct from ${right}`;
 
+const drawsOf = (db: Reader["db"]) => {
+  const { variantId, inventoryId, productId, quantityPerUnit } =
+    variantInventoryTable;
+  const linked = db
+    .select({ productId, variantId, inventoryId, quantityPerUnit })
+    .from(variantInventoryTable)
+    .unionAll(
+      db
+        .select({
+          productId: variantComponentTable.productId,
+          variantId: variantComponentTable.variantId,
+          inventoryId,
+          quantityPerUnit:
+            sql<number>`${variantComponentTable.quantity} * ${quantityPerUnit}`.as(
+              "quantityPerUnit",
+            ),
+        })
+        .from(variantComponentTable)
+        .innerJoin(
+          variantInventoryTable,
+          eq(variantId, variantComponentTable.componentId),
+        ),
+    )
+    .as("linked");
+  return db
+    .select({
+      productId: linked.productId,
+      variantId: linked.variantId,
+      inventoryId: linked.inventoryId,
+      quantityPerUnit: sql<number>`sum(${linked.quantityPerUnit})`.as("drawn"),
+    })
+    .from(linked)
+    .groupBy(linked.productId, linked.variantId, linked.inventoryId)
+    .as("draws");
+};
+
 export const listingDrift = async ({ db }: Reader) => {
+  const draws = drawsOf(db);
   const available = sql`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
   const own = (aggregate: SQL) =>
     sql`${aggregate} filter (where ${eq(inventoryTable.productId, productTable.id)})`;
@@ -29,7 +67,7 @@ export const listingDrift = async ({ db }: Reader) => {
     .select({
       price: productVariantTable.price,
       sellable:
-        sql<boolean>`coalesce(bool_and(${available} >= ${variantInventoryTable.quantityPerUnit}), true)`.as(
+        sql<boolean>`coalesce(bool_and(${available} >= ${draws.quantityPerUnit}), true)`.as(
           "sellable",
         ),
       low: sql<boolean>`coalesce(${own(sql`bool_or(${available} <= ${inventoryTable.lowStockAt})`)}, false)`.as(
@@ -37,14 +75,8 @@ export const listingDrift = async ({ db }: Reader) => {
       ),
     })
     .from(productVariantTable)
-    .leftJoin(
-      variantInventoryTable,
-      eq(variantInventoryTable.variantId, productVariantTable.id),
-    )
-    .leftJoin(
-      inventoryTable,
-      eq(inventoryTable.id, variantInventoryTable.inventoryId),
-    )
+    .leftJoin(draws, eq(draws.variantId, productVariantTable.id))
+    .leftJoin(inventoryTable, eq(inventoryTable.id, draws.inventoryId))
     .where(eq(productVariantTable.productId, productTable.id))
     .groupBy(productVariantTable.id)
     .as("v");
@@ -61,9 +93,9 @@ export const listingDrift = async ({ db }: Reader) => {
     .from(variants)
     .as("s");
   const drawn = db
-    .selectDistinct({ inventoryId: variantInventoryTable.inventoryId })
-    .from(variantInventoryTable)
-    .where(eq(variantInventoryTable.productId, productTable.id))
+    .selectDistinct({ inventoryId: draws.inventoryId })
+    .from(draws)
+    .where(eq(draws.productId, productTable.id))
     .as("drawn");
   const single = sql`${own(sql`count(distinct ${inventoryTable.dimension})`)} = 1`;
   const stocks = db
@@ -108,23 +140,20 @@ export const listingDrift = async ({ db }: Reader) => {
 };
 
 export const usageDrift = async ({ db }: Reader) => {
-  const { inventoryId, quantityPerUnit } = variantInventoryTable;
+  const draws = drawsOf(db);
   const used = db
     .select({
-      inventoryId,
-      least: min(quantityPerUnit).as("least"),
-      most: max(quantityPerUnit).as("most"),
+      inventoryId: draws.inventoryId,
+      least: min(draws.quantityPerUnit).as("least"),
+      most: max(draws.quantityPerUnit).as("most"),
       selling:
         sql<boolean>`bool_or(${eq(productTable.status, "PUBLISHED")})`.as(
           "selling",
         ),
     })
-    .from(variantInventoryTable)
-    .innerJoin(
-      productTable,
-      eq(productTable.id, variantInventoryTable.productId),
-    )
-    .groupBy(inventoryId)
+    .from(draws)
+    .innerJoin(productTable, eq(productTable.id, draws.productId))
+    .groupBy(draws.inventoryId)
     .as("used");
   const rows = await db
     .select({ id: inventoryTable.id })

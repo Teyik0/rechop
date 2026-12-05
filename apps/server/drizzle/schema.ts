@@ -715,6 +715,59 @@ export const variantInventoryTable = pgTable(
   ],
 );
 
+export const variantComponentTable = pgTable(
+  "VariantComponent",
+  {
+    variantId: uuid().notNull(),
+    productId: uuid().notNull(),
+    componentId: uuid().notNull(),
+    componentProductId: uuid().notNull(),
+    quantity: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.variantId, table.componentId],
+      name: "VariantComponent_pkey",
+    }),
+    foreignKey({
+      columns: [table.variantId, table.productId],
+      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      name: "VariantComponent_variantId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.componentId, table.componentProductId],
+      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      name: "VariantComponent_componentId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("no action"),
+    index("VariantComponent_componentId_idx").on(
+      table.componentId,
+      table.variantId,
+      table.productId,
+      table.quantity,
+    ),
+    index("VariantComponent_productId_idx").on(
+      table.productId,
+      table.variantId,
+    ),
+    index("VariantComponent_componentProductId_idx").on(
+      table.componentProductId,
+      table.productId,
+    ),
+    check(
+      "VariantComponent_quantity_check",
+      sql`${table.quantity} between 1 and 1000`,
+    ),
+    check(
+      "VariantComponent_product_check",
+      sql`${table.productId} <> ${table.componentProductId}`,
+    ),
+  ],
+);
+
 export const orderItemInventoryTable = pgTable(
   "OrderItemInventory",
   {

@@ -15,13 +15,14 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import type { SQLWrapper } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import {
   inventoryTable,
   productListingTable,
   productTable,
   productVariantTable,
+  variantComponentTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import type * as InventoryModel from "../../inventories/model";
@@ -29,6 +30,75 @@ import { LISTED } from "../constants";
 
 export const available = sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
 export const stockRatio = sql`(${available})::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;
+
+type DrawColumns = Record<
+  "productId" | "variantId" | "inventoryId",
+  SQLWrapper
+>;
+
+export const drawsOf = (
+  tx: Pick<Tx, "select">,
+  where: (draw: DrawColumns) => SQL | undefined = () => undefined,
+) => {
+  const { inventoryId, quantityPerUnit } = variantInventoryTable;
+  const own = {
+    productId: variantInventoryTable.productId,
+    variantId: variantInventoryTable.variantId,
+    inventoryId,
+  };
+  const held = {
+    productId: variantComponentTable.productId,
+    variantId: variantComponentTable.variantId,
+    inventoryId,
+  };
+  const linked = tx
+    .select({ ...own, quantityPerUnit })
+    .from(variantInventoryTable)
+    .where(where(own))
+    .unionAll(
+      tx
+        .select({
+          ...held,
+          quantityPerUnit:
+            sql<number>`${variantComponentTable.quantity} * ${quantityPerUnit}`.as(
+              "quantityPerUnit",
+            ),
+        })
+        .from(variantComponentTable)
+        .innerJoin(
+          variantInventoryTable,
+          eq(
+            variantInventoryTable.variantId,
+            variantComponentTable.componentId,
+          ),
+        )
+        .where(where(held)),
+    )
+    .as("linked");
+  return tx
+    .select({
+      productId: linked.productId,
+      variantId: linked.variantId,
+      inventoryId: linked.inventoryId,
+      quantityPerUnit: sql<number>`sum(${linked.quantityPerUnit})::bigint`
+        .mapWith(Number)
+        .as("drawnPerUnit"),
+    })
+    .from(linked)
+    .groupBy(linked.productId, linked.variantId, linked.inventoryId)
+    .as("draws");
+};
+
+export const packsOf = async (
+  tx: Pick<Tx, "selectDistinct">,
+  components: SQL | undefined,
+) =>
+  (
+    await tx
+      .selectDistinct({ productId: variantComponentTable.productId })
+      .from(variantComponentTable)
+      .where(components)
+  ).map((pack) => pack.productId);
 
 const excluded = (key: (typeof LISTED)[number]) =>
   rowColumn("excluded", productListingTable[key]);
@@ -50,14 +120,14 @@ export async function refreshListing(
     .where(among(productTable.id))
     .orderBy(asc(productTable.id))
     .for("no key update");
-  const { quantityPerUnit } = variantInventoryTable;
+  const draws = drawsOf(tx, ({ productId }) => among(productId));
   const { lowStockAt, dimension } = inventoryTable;
   const variants = tx
     .select({
       productId: productVariantTable.productId,
       price: productVariantTable.price,
       sellable:
-        sql<boolean>`coalesce(bool_and(${available} >= ${quantityPerUnit}), true)`.as(
+        sql<boolean>`coalesce(bool_and(${available} >= ${draws.quantityPerUnit}), true)`.as(
           "sellable",
         ),
       low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId}), false)`.as(
@@ -65,14 +135,8 @@ export async function refreshListing(
       ),
     })
     .from(productVariantTable)
-    .leftJoin(
-      variantInventoryTable,
-      eq(variantInventoryTable.variantId, productVariantTable.id),
-    )
-    .leftJoin(
-      inventoryTable,
-      eq(inventoryTable.id, variantInventoryTable.inventoryId),
-    )
+    .leftJoin(draws, eq(draws.variantId, productVariantTable.id))
+    .leftJoin(inventoryTable, eq(inventoryTable.id, draws.inventoryId))
     .where(among(productVariantTable.productId))
     .groupBy(productVariantTable.id)
     .as("variants");
@@ -92,11 +156,10 @@ export async function refreshListing(
     .as("sales");
   const drawn = tx
     .selectDistinct({
-      productId: variantInventoryTable.productId,
-      inventoryId: variantInventoryTable.inventoryId,
+      productId: draws.productId,
+      inventoryId: draws.inventoryId,
     })
-    .from(variantInventoryTable)
-    .where(among(variantInventoryTable.productId))
+    .from(draws)
     .as("drawn");
   const own = sql`filter (where ${inventoryTable.productId} = ${drawn.productId})`;
   const single = sql`count(distinct ${dimension}) ${own} = 1`;
@@ -167,23 +230,23 @@ export async function refreshPerUnit(
   if (inventoryIds?.length === 0) {
     return;
   }
-  const { inventoryId, quantityPerUnit } = variantInventoryTable;
+  const draws = drawsOf(
+    tx,
+    ({ inventoryId }) => inventoryIds && inArray(inventoryId, inventoryIds),
+  );
   const drawn = (aggregate: typeof min) =>
     sql`${tx
-      .select({ value: aggregate(quantityPerUnit) })
-      .from(variantInventoryTable)
-      .where(eq(inventoryId, inventoryTable.id))}`;
+      .select({ value: aggregate(draws.quantityPerUnit) })
+      .from(draws)
+      .where(eq(draws.inventoryId, inventoryTable.id))}`;
   const selling = exists(
     tx
-      .select({ id: variantInventoryTable.variantId })
-      .from(variantInventoryTable)
-      .innerJoin(
-        productTable,
-        eq(productTable.id, variantInventoryTable.productId),
-      )
+      .select({ id: draws.variantId })
+      .from(draws)
+      .innerJoin(productTable, eq(productTable.id, draws.productId))
       .where(
         and(
-          eq(inventoryId, inventoryTable.id),
+          eq(draws.inventoryId, inventoryTable.id),
           eq(productTable.status, "PUBLISHED"),
         ),
       ),
@@ -204,26 +267,33 @@ export interface StockMove {
 }
 
 export const crossedConsumers = async (
-  tx: Pick<Tx, "selectDistinct">,
+  tx: Pick<Tx, "select" | "selectDistinct">,
   moves: Pick<StockMove, "id" | "before" | "after">[],
 ) => {
-  const { inventoryId, quantityPerUnit, productId } = variantInventoryTable;
-  const crossing = moves
-    .filter(({ before, after }) => before !== after)
-    .map(({ id, before, after }) =>
-      and(
-        eq(inventoryId, id),
-        gt(quantityPerUnit, Math.min(before, after)),
-        lte(quantityPerUnit, Math.max(before, after)),
-      ),
-    );
-  if (!crossing.length) {
+  const moved = moves.filter(({ before, after }) => before !== after);
+  if (!moved.length) {
     return [];
   }
+  const draws = drawsOf(tx, ({ inventoryId }) =>
+    inArray(
+      inventoryId,
+      moved.map(({ id }) => id),
+    ),
+  );
   const consumers = await tx
-    .selectDistinct({ productId })
-    .from(variantInventoryTable)
-    .where(or(...crossing));
+    .selectDistinct({ productId: draws.productId })
+    .from(draws)
+    .where(
+      or(
+        ...moved.map(({ id, before, after }) =>
+          and(
+            eq(draws.inventoryId, id),
+            gt(draws.quantityPerUnit, Math.min(before, after)),
+            lte(draws.quantityPerUnit, Math.max(before, after)),
+          ),
+        ),
+      ),
+    );
   return consumers.map((consumer) => consumer.productId);
 };
 

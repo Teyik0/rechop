@@ -141,6 +141,16 @@ export class StockNotFound extends unresolved("STOCK_NOT_FOUND") {
   }
 }
 
+export class ComponentNotFound extends unresolved("COMPONENT_NOT_FOUND") {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `There is no variant ${ids.join(", ")} for a pack to hold. Use variant ids from get_product.`,
+      { ids },
+    );
+  }
+}
+
 export class ProductStockNotFound extends unresolved(
   "PRODUCT_STOCK_NOT_FOUND",
 ) {
@@ -190,6 +200,22 @@ export class ProductStockShared extends HTTPError.id(
   static readonly constraints = StockInUse.constraints;
   override readonly detail =
     "Another product draws from a stock this product owns: release it (inventories.release) before deleting this product";
+}
+
+export class VariantInPack extends HTTPError.id("VARIANT_IN_PACK", "Conflict") {
+  static readonly constraints = ["23503:VariantComponent_componentId_fkey"];
+  override readonly detail =
+    "Packs hold this variant: take it out of them before deleting it";
+}
+
+export class InvalidComponent extends HTTPError.id(
+  "INVALID_COMPONENT",
+  "Bad Request",
+) {
+  static readonly constraints = ["23514:VariantComponent_product_check"];
+  constructor(detail = "A pack holds variants of other products only") {
+    super(detail);
+  }
 }
 
 export class StockNameTaken extends HTTPError.id(

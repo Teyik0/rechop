@@ -727,6 +727,46 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expect(purges.stale).toContain(`product:${component.productId}`);
       await expectNoDrift(testDb);
     });
+
+    test("keeps a component exact while packs holding it twice and itself sell concurrently", async () => {
+      const component = await createVariant(1000, 9);
+      const pack = await createLinkedVariant(testDb, [], 1500, [
+        { variantId: component.id, quantity: 2 },
+      ]);
+      await Promise.all(
+        Array.from({ length: 6 }, (_, i) =>
+          checkout([
+            { variantId: i % 2 ? pack.id : component.id, quantity: 1 },
+          ]),
+        ),
+      );
+      expect(await stockOf(component.id)).toBe(0);
+      const refused = await tryCheckout([{ variantId: pack.id, quantity: 1 }]);
+      expect(refused.status).toBe(409);
+      expect(refused.error?.value).toMatchObject({
+        code: "INSUFFICIENT_STOCK",
+      });
+      expect(
+        await productService.getById({ id: pack.productId }),
+      ).toMatchObject({ stockState: "out", variants: [{ available: 0 }] });
+      await expectNoDrift(testDb);
+    });
+
+    test("sells a pack of a variant counting no stock, without moving any", async () => {
+      const untracked = await createLinkedVariant(testDb, []);
+      const pack = await createLinkedVariant(testDb, [], 1500, [
+        { variantId: untracked.id, quantity: 3 },
+      ]);
+      const { order } = await checkout([{ variantId: pack.id, quantity: 50 }]);
+      expect(order.items).toMatchObject([{ variantId: pack.id, quantity: 50 }]);
+      expect(
+        await testDb.db.$count(
+          orderItemInventoryTable,
+          eq(orderItemInventoryTable.orderItemId, order.items[0]?.id ?? ""),
+        ),
+      ).toBe(0);
+      await orderService.cancelPending(order.stripeSessionId, order.id);
+    });
   });
 
   test("keeps the product's stock state exact under concurrent checkouts of its variants", async () => {

@@ -86,6 +86,7 @@ function hasVariantChanges({
     price: number;
     sku: string | null;
     stock: { inventoryId: string; quantityPerUnit: number }[] | null;
+    components: ProductModel.componentLink[] | null;
     currency: string;
     attributeValues: Array<{ id: string }>;
   }>;
@@ -110,6 +111,11 @@ function hasVariantChanges({
         (op.sku !== undefined && op.sku !== current.sku) ||
         (op.stock !== undefined &&
           !arraysEqual(linkKeys(op.stock), linkKeys(current.stock))) ||
+        (op.components !== undefined &&
+          !arraysEqual(
+            componentKeys(op.components),
+            componentKeys(current.components),
+          )) ||
         (op.currency !== undefined && op.currency !== current.currency) ||
         (op.attributeValueIds !== undefined &&
           !arraysEqual(
@@ -126,6 +132,11 @@ function hasVariantChanges({
 const linkKeys = (stock: ProductModel.stockLink[] | null) =>
   (stock ?? []).map((link) =>
     "ref" in link ? "new" : `${link.inventoryId}:${link.quantityPerUnit}`,
+  );
+
+const componentKeys = (components: ProductModel.componentLink[] | null) =>
+  (components ?? []).map(
+    ({ variantId, quantity }) => `${variantId}:${quantity}`,
   );
 
 function hasStockChanges(

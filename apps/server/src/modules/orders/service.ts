@@ -28,7 +28,6 @@ import {
   orderItemTable,
   orderTable,
   productVariantTable,
-  variantInventoryTable,
 } from "../../../drizzle/schema";
 import { removeOrdered } from "../carts/helpers/ordered";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
@@ -36,6 +35,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { readDiscount } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
 import { InsufficientStock } from "../products/errors";
+import { drawsOf } from "../products/helpers/listing";
 import type { uuidGuard } from "../shared";
 import {
   CHECKOUT_HOLD_MS,
@@ -189,16 +189,16 @@ export const orderService = {
       const result = await catchConstraints(
         [DiscountExhausted, DiscountHeld],
         db.transaction(async (tx) => {
+          const draws = drawsOf(tx, ({ variantId }) =>
+            inArray(variantId, variantIds),
+          );
           const locked = await tx
             .select({ id: inventoryTable.id })
             .from(inventoryTable)
             .where(
               inArray(
                 inventoryTable.id,
-                tx
-                  .select({ id: variantInventoryTable.inventoryId })
-                  .from(variantInventoryTable)
-                  .where(inArray(variantInventoryTable.variantId, variantIds)),
+                tx.select({ id: draws.inventoryId }).from(draws),
               ),
             )
             .orderBy(asc(inventoryTable.id))

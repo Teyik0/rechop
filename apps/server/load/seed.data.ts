@@ -6,7 +6,6 @@ import {
   between,
   count,
   eq,
-  exists,
   inArray,
   is,
   like,
@@ -42,6 +41,7 @@ import {
   sessionTable,
   twoFactorTable,
   userTable,
+  variantComponentTable,
   variantInventoryTable,
   verificationTable,
   verificationTokenTable,
@@ -382,7 +382,7 @@ const analyze = (tx: Pick<typeof db, "execute">) =>
   step(
     "statistics",
     tx.execute(
-      sql`analyze ${productTable}, ${productTranslationTable}, ${productVariantTable}, ${variantInventoryTable}, ${inventoryTable}, ${attributeValueToProductVariantTable}, ${attributeValueTranslationTable}`,
+      sql`analyze ${productTable}, ${productTranslationTable}, ${productVariantTable}, ${variantInventoryTable}, ${variantComponentTable}, ${inventoryTable}, ${attributeValueToProductVariantTable}, ${attributeValueTranslationTable}`,
     ),
   );
 
@@ -1097,30 +1097,17 @@ async function seedCatalog(
   );
   const partners = tx.$with("partners").as(
     tx
-      .selectDistinctOn([inventoryTable.productId], {
-        id: inventoryTable.id,
-        dimension: inventoryTable.dimension,
-        rank: sql<number>`dense_rank() over (order by ${inventoryTable.productId}) - 1`.as(
+      .selectDistinctOn([productVariantTable.productId], {
+        id: productVariantTable.id,
+        productId: productVariantTable.productId,
+        rank: sql<number>`dense_rank() over (order by ${productVariantTable.productId}) - 1`.as(
           "rank",
         ),
       })
-      .from(inventoryTable)
-      .orderBy(inventoryTable.productId, inventoryTable.id)
+      .from(productVariantTable)
+      .orderBy(productVariantTable.productId, productVariantTable.id)
       .where(
-        and(
-          not(inLayout(inventoryTable.productId, STOCK_LAYOUTS.bundle)),
-          exists(
-            tx
-              .select({ id: variantInventoryTable.variantId })
-              .from(variantInventoryTable)
-              .where(
-                and(
-                  eq(variantInventoryTable.inventoryId, inventoryTable.id),
-                  eq(variantInventoryTable.productId, inventoryTable.productId),
-                ),
-              ),
-          ),
-        ),
+        not(inLayout(productVariantTable.productId, STOCK_LAYOUTS.bundle)),
       ),
   );
   const queued = tx
@@ -1153,17 +1140,15 @@ async function seedCatalog(
     "bundles",
     tx
       .with(bundled, partners, picks)
-      .insert(variantInventoryTable)
+      .insert(variantComponentTable)
       .select((qb) =>
         qb
           .select({
             variantId: picks.variantId,
-            inventoryId: partners.id,
             productId: picks.productId,
-            quantityPerUnit:
-              sql<number>`case when ${partners.dimension} = 'MASS' then 50000 else 1 end`.as(
-                "quantityPerUnit",
-              ),
+            componentId: partners.id,
+            componentProductId: partners.productId,
+            quantity: sql<number>`1`.as("quantity"),
           })
           .from(picks)
           .innerJoin(partners, eq(partners.rank, picks.rank)),

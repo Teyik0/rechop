@@ -36,6 +36,7 @@ import {
   inLocale,
   LOCALE,
   mockUtapi,
+  named,
   ownStock,
   randomLowerString,
   runBlocked,
@@ -136,6 +137,15 @@ const valuesOf = (product: Product) =>
   product.category.attributes[0]?.values.map(({ id }) => id) ?? [];
 
 const stockIdOf = (variant: Variant) => variant.stock?.[0]?.inventoryId ?? "";
+
+const firstOf = (product: Product) => {
+  const [variant] = product.variants;
+  expectDefined(variant);
+  return variant;
+};
+
+const holding = (components: ProductModel.componentLink[]) =>
+  post({ variants: [{ price: 999, stock: null, components }] });
 
 const inventoriesOf = (productId: string) =>
   testDb.db
@@ -1057,6 +1067,256 @@ describe.concurrent("Product stock", () => {
     });
   });
 
+  describe("packs", () => {
+    const packOf = async (components: ProductModel.componentLink[]) => {
+      const { data } = await holding(components);
+      expectDefined(data);
+      return data;
+    };
+
+    it("holds a variant that counts no stock, and draws from its stock once it counts one", async () => {
+      const salt = await created({ variants: [{ stock: null }] });
+      const grain = firstOf(salt);
+      const pack = await packOf([{ variantId: grain.id, quantity: 2 }]);
+      expect(pack).toMatchObject({
+        stockState: "in",
+        stockCount: 0,
+        variants: [
+          {
+            stock: null,
+            available: null,
+            stockState: "in",
+            components: [
+              {
+                variantId: grain.id,
+                quantity: 2,
+                productName: { [LOCALE]: inLocale(salt.translations).name },
+                productSlug: { [LOCALE]: inLocale(salt.translations).slug },
+                sku: null,
+                attributeValues: grain.attributeValues,
+              },
+            ],
+          },
+        ],
+      });
+      expect(await read(pack)).toEqual(pack);
+
+      const { data: counted } = await patch(salt, {
+        inventories: {
+          create: [
+            { ref: "jar", name: "jar", dimension: "COUNT", quantity: 3 },
+          ],
+        },
+        variants: {
+          update: [
+            { id: grain.id, stock: [{ ref: "jar", quantityPerUnit: 1 }] },
+          ],
+        },
+      });
+      expectDefined(counted);
+      const jar = counted.inventories[0]?.id ?? "";
+      expect(await read(pack)).toMatchObject({
+        version: pack.version,
+        stockState: "in",
+        stockCount: 1,
+        variants: [{ stock: null, available: 1 }],
+      });
+      expect(await usageDrift(testDb)).not.toContain(jar);
+
+      const { data: emptied } = await patch(counted, {
+        inventories: { update: [{ id: jar, adjust: -2 }] },
+      });
+      expectDefined(emptied);
+      expect(await read(pack)).toMatchObject({
+        stockState: "out",
+        variants: [{ available: 0, stockState: "out" }],
+      });
+
+      const { data: uncounted } = await patch(emptied, {
+        inventories: { delete: [jar] },
+        variants: { update: [{ id: grain.id, stock: null }] },
+      });
+      expectDefined(uncounted);
+      expect(await read(pack)).toMatchObject({
+        stockState: "in",
+        stockCount: 0,
+        variants: [{ available: null, stockState: "in" }],
+      });
+      expect(await listingDrift(testDb)).not.toContain(pack.id);
+    });
+
+    it("adds up the components drawing from one stock", async () => {
+      const cumin = await sachets(300 * g);
+      const [small, medium] = cumin.variants;
+      expectDefined(small);
+      expectDefined(medium);
+      const pack = await packOf([
+        { variantId: small.id, quantity: 2 },
+        { variantId: medium.id, quantity: 1 },
+      ]);
+      expect(firstOf(pack)).toMatchObject({ stock: null, available: 1 });
+      expect(await usageDrift(testDb)).not.toContain(stockIdOf(small));
+
+      const emptied = await patch(cumin, {
+        inventories: { update: [{ id: stockIdOf(small), adjust: -150 * g }] },
+      });
+      expect(emptied.status).toBe(200);
+      expect(await read(pack)).toMatchObject({
+        stockState: "out",
+        variants: [{ available: 0 }],
+      });
+      expect(await listed(pack)).toMatchObject({ stockState: "out" });
+      expect(await read(cumin)).toMatchObject({
+        variants: [{ available: 3 }, { available: 1 }, { available: 0 }],
+      });
+    });
+
+    it("follows a component that moves to another stock", async () => {
+      const component = await units();
+      const variant = firstOf(component);
+      const pack = await packOf([{ variantId: variant.id, quantity: 1 }]);
+      expect(firstOf(pack).available).toBe(5);
+
+      const moved = await patch(component, {
+        inventories: {
+          create: [
+            { ref: "new", name: "new", dimension: "COUNT", quantity: 2 },
+          ],
+          delete: [stockIdOf(variant)],
+        },
+        variants: {
+          update: [
+            { id: variant.id, stock: [{ ref: "new", quantityPerUnit: 1 }] },
+          ],
+        },
+      });
+      expect(moved.status).toBe(200);
+      expect(await read(pack)).toMatchObject({
+        stockCount: 1,
+        variants: [{ available: 2 }],
+      });
+      expect(await usageDrift(testDb)).not.toContain(stockIdOf(variant));
+    });
+
+    it("shows anyone what a pack holds, and the page of a component only while it is published", async () => {
+      const cumin = await sachets(500 * g);
+      const pack = await packOf([
+        { variantId: firstOf(cumin).id, quantity: 1 },
+      ]);
+      const name = `renamed ${randomLowerString(8)}`;
+      const { data: renamed } = await patch(cumin, {
+        translations: { update: named(name) },
+      });
+      expectDefined(renamed);
+      const anyone = treaty(productsRouter);
+      const page = () =>
+        anyone.products
+          .slug({ slug: inLocale(pack.translations).slug })
+          .get({ query: { locale: LOCALE } });
+      const published = await page();
+      expect(published.data?.variants[0]).toMatchObject({
+        components: [
+          {
+            productName: name,
+            productSlug: inLocale(renamed.translations).slug,
+            quantity: 1,
+          },
+        ],
+      });
+      expect(published.data?.variants[0]).not.toHaveProperty("available");
+
+      expect((await patch(renamed, { status: "DRAFT" })).status).toBe(200);
+      const drafted = await page();
+      expect(drafted.data?.variants[0]?.components).toMatchObject([
+        { productName: name, productSlug: null },
+      ]);
+    });
+
+    it("refuses a component that is missing, twice, of the pack itself, or a pack", async () => {
+      const cumin = await sachets(500 * g);
+      const [small, medium] = cumin.variants;
+      expectDefined(small);
+      expectDefined(medium);
+      const pack = await packOf([{ variantId: small.id, quantity: 1 }]);
+      const missing = Bun.randomUUIDv7();
+      const unknown = await holding([{ variantId: missing, quantity: 1 }]);
+      expect(unknown.status).toBe(422);
+      expect(unknown.error?.value).toMatchObject({
+        code: "COMPONENT_NOT_FOUND",
+        ids: [missing],
+      });
+      const refusals = [
+        await holding([{ variantId: firstOf(pack).id, quantity: 1 }]),
+        await patch(cumin, {
+          variants: {
+            update: [
+              {
+                id: medium.id,
+                components: [{ variantId: small.id, quantity: 1 }],
+              },
+            ],
+          },
+        }),
+        await patch(cumin, {
+          variants: {
+            update: [
+              {
+                id: small.id,
+                components: [{ variantId: firstOf(pack).id, quantity: 1 }],
+              },
+            ],
+          },
+        }),
+      ];
+      for (const { status, error } of refusals) {
+        expect(status).toBe(400);
+        expect(error?.value).toMatchObject({ code: "INVALID_COMPONENT" });
+      }
+      const malformed = await Promise.all(
+        [
+          [
+            { variantId: small.id, quantity: 1 },
+            { variantId: small.id, quantity: 2 },
+          ],
+          [{ variantId: small.id, quantity: 0 }],
+          [],
+        ].map(holding),
+      );
+      expect(malformed.map(({ status }) => status)).toEqual([422, 422, 422]);
+      expect(await read(cumin)).toEqual(cumin);
+      expect(await read(pack)).toEqual(pack);
+    });
+
+    it("refuses to delete a component or its product while a pack holds it, and lets it go once out", async () => {
+      const component = await units();
+      const variant = firstOf(component);
+      const pack = await packOf([{ variantId: variant.id, quantity: 1 }]);
+      const refusals = [
+        await patch(component, {
+          inventories: { delete: [stockIdOf(variant)] },
+          variants: { delete: [variant.id] },
+        }),
+        await api.products({ id: component.id }).delete(),
+      ];
+      for (const { status, error } of refusals) {
+        expect(status).toBe(409);
+        expect(error?.value).toMatchObject({ code: "VARIANT_IN_PACK" });
+      }
+      expect(await read(component)).toEqual(component);
+
+      const { data: emptied } = await patch(pack, {
+        variants: { update: [{ id: firstOf(pack).id, components: null }] },
+      });
+      expect(emptied).toMatchObject({
+        stockCount: 0,
+        variants: [{ components: null, available: null }],
+      });
+      expect((await api.products({ id: component.id }).delete()).status).toBe(
+        200,
+      );
+    });
+  });
+
   describe("reservations", () => {
     it.each([
       { mode: "own stock", setup: units, stocks: 2 },
@@ -1352,6 +1612,73 @@ describe.concurrent("Product stock", () => {
   });
 
   describe("concurrent writes", () => {
+    it("lets a pack take a component moving to another stock meanwhile, and draws from the new one", async () => {
+      const component = await units();
+      const variant = firstOf(component);
+      const moved = Bun.randomUUIDv7();
+      const { status, data } = await runBlocked(
+        testDb,
+        (tx) =>
+          tx
+            .select()
+            .from(inventoryTable)
+            .where(eq(inventoryTable.id, stockIdOf(variant)))
+            .for("update"),
+        () => holding([{ variantId: variant.id, quantity: 1 }]),
+        async (tx) => {
+          await tx.insert(inventoryTable).values({
+            id: moved,
+            productId: component.id,
+            name: "moved",
+            onHand: 2,
+          });
+          await tx
+            .update(variantInventoryTable)
+            .set({ inventoryId: moved })
+            .where(eq(variantInventoryTable.variantId, variant.id));
+          await refreshPerUnit(tx, [stockIdOf(variant), moved]);
+          await refreshListing(tx, [component.id]);
+        },
+      );
+      expect(status).toBe(201);
+      expect(data?.variants[0]?.available).toBe(2);
+      expect(await usageDrift(testDb)).not.toContain(moved);
+    });
+
+    it("never lets two products hold each other's variants", async () => {
+      const [first, second] = await Promise.all([units(), units()]);
+      const hold = (pack: Product, component: Product) =>
+        patch(pack, {
+          variants: {
+            update: [
+              {
+                id: firstOf(pack).id,
+                components: [{ variantId: firstOf(component).id, quantity: 1 }],
+              },
+            ],
+          },
+        });
+      const results = await Promise.all([
+        hold(first, second),
+        hold(second, first),
+      ]);
+      expect(results.map(({ status }) => status).toSorted()).toEqual([
+        200, 400,
+      ]);
+    });
+
+    it("either deletes a component or packs it, never both", async () => {
+      const component = await units();
+      const [deleted, packed] = await Promise.all([
+        api.products({ id: component.id }).delete(),
+        holding([{ variantId: firstOf(component).id, quantity: 1 }]),
+      ]);
+      expect([
+        [200, 422],
+        [409, 201],
+      ]).toContainEqual([deleted.status, packed.status]);
+    });
+
     it("refreshes the stock a variant moves to while its product is being deleted", async () => {
       const [from, to] = [
         await createTestStock(testDb),

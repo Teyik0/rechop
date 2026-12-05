@@ -10,6 +10,7 @@ import { collectionRouter } from "@spice-world/server/modules/collections";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { adminView } from "@spice-world/server/modules/products/model";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
@@ -18,6 +19,7 @@ import { imageDeletionTable, imageTable, localeTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import type { Shopper } from "./utils/helper";
 import {
+  createLinkedVariant,
   createSessionCookie,
   createShopper,
   createTestCategory,
@@ -446,6 +448,91 @@ describe.concurrent("CDN cache", () => {
       expect(status.result.status).toBe(200);
       expect(status.stale).toEqual(["products"]);
       expect(status.gone).toEqual(pages);
+    });
+
+    test("a new name, stock or status of a component refreshes the packs holding it", async () => {
+      const component = await createTestVariant(testDb, { stock: 3 });
+      const pack = await createLinkedVariant(testDb, [], 1000, [
+        { variantId: component.id, quantity: 1 },
+      ]);
+      const packPage = `product:${pack.productId}`;
+      const { data } = await products({ id: component.productId }).get({
+        query: { locale: LOCALE },
+      });
+      expectDefined(data);
+      const { version } = adminView(data);
+      const edit = (
+        body: Parameters<ReturnType<typeof products>["patch"]>[0],
+        sent: number,
+      ) =>
+        recordPurges(() =>
+          products({ id: component.productId }).patch(body, at(sent)),
+        );
+      const described = await edit(
+        {
+          translations: {
+            update: [{ locale: LOCALE, description: "new description" }],
+          },
+        },
+        version,
+      );
+      expect(described.result.status).toBe(200);
+      expect(described.stale).not.toContain(packPage);
+
+      const changes = [
+        await edit(
+          {
+            translations: {
+              update: named(`renamed ${randomLowerString(8)}`),
+            },
+          },
+          version + 1,
+        ),
+        await edit(
+          {
+            inventories: {
+              update: [{ id: component.inventoryId, adjust: -3 }],
+            },
+          },
+          version + 2,
+        ),
+        await edit(
+          {
+            inventories: {
+              create: [
+                { ref: "new", name: "new", dimension: "COUNT", quantity: 4 },
+              ],
+              release: [component.inventoryId],
+            },
+            variants: {
+              update: [
+                {
+                  id: component.id,
+                  stock: [{ ref: "new", quantityPerUnit: 1 }],
+                },
+              ],
+            },
+          },
+          version + 3,
+        ),
+        await recordPurges(() =>
+          products.bulk.patch({
+            products: [
+              { id: component.productId, version: version + 4, status: "DRAFT" },
+            ],
+          }),
+        ),
+      ];
+      for (const { result, stale } of changes) {
+        expect(result.status).toBe(200);
+        expect(stale).toContain(packPage);
+      }
+      expect(
+        await testDb.db.query.productListing.findFirst({
+          where: { productId: pack.productId },
+          columns: { stockState: true },
+        }),
+      ).toEqual({ stockState: "in" });
     });
 
     test("a delete drops the page", async () => {
