@@ -42,11 +42,11 @@ export const patchBody = t.Refine(
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
-export const mergeBody = t.Object(
+export const itemsBody = t.Object(
   { items: checkoutItems },
   { additionalProperties: false },
 );
-export type mergeBody = UnwrapSchema<typeof mergeBody>;
+export type itemsBody = UnwrapSchema<typeof itemsBody>;
 
 export const checkoutBody = t.Pick(orderCheckoutBody, ["shippingAddress"], {
   additionalProperties: false,

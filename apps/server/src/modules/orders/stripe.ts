@@ -1,7 +1,6 @@
 import { log } from "evlog";
 import Stripe from "stripe";
 
-import { env } from "../../lib/env";
 import { stripeClient } from "../../lib/stripe";
 import type { CartLine } from "./helpers/cart";
 
@@ -23,12 +22,14 @@ export async function createStripeCheckout({
   expiresAt,
   customerEmail,
   discount,
+  origin,
 }: {
   items: CheckoutItem[];
   metadata: Record<string, string>;
   expiresAt: Date;
   customerEmail?: string;
   discount?: { code: string; amount: number };
+  origin: string;
 }) {
   let coupon: Stripe.Coupon | undefined;
   try {
@@ -57,8 +58,8 @@ export async function createStripeCheckout({
       })),
       mode: "payment",
       expires_at: Math.floor(expiresAt.getTime() / 1000),
-      success_url: env.STRIPE_SUCCESS_URL,
-      cancel_url: env.STRIPE_CANCEL_URL,
+      success_url: new URL("/checkout/success", origin).href,
+      cancel_url: new URL("/checkout/cancel", origin).href,
       metadata,
       ...(coupon && { discounts: [{ coupon: coupon.id }] }),
       ...(customerEmail && { customer_email: customerEmail }),

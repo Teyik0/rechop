@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { cartRouter } from "@spice-world/server/modules/carts";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
+import { cartRouter, quoteRouter } from "@spice-world/server/modules/carts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
 import { discountService } from "@spice-world/server/modules/discounts/service";
 import { orderService } from "@spice-world/server/modules/orders/service";
@@ -326,6 +327,52 @@ describe.concurrent("cart", () => {
     ]);
   });
 
+  test("quotes a guest cart like the same account cart", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb, { price: 1200 });
+    const short = await createTestVariant(testDb, { stock: 1 });
+    const unpublished = await createTestVariant(testDb, { status: "DRAFT" });
+    const items = [
+      { variantId: variant.id, quantity: 3 },
+      { variantId: short.id, quantity: 1 },
+    ];
+    const { data: account } = await api.account.cart.patch({
+      items: { set: items },
+    });
+    const guest = treaty(quoteRouter);
+    const { data: quoted, error } = await guest.cart.quote.post({ items });
+    expect(error).toBeNull();
+    expect(quoted).toEqual(account);
+    const { data: blocked } = await guest.cart.quote.post({
+      items: [
+        { variantId: short.id, quantity: 2 },
+        { variantId: unpublished.id, quantity: 1 },
+      ],
+    });
+    expect(blocked).toMatchObject({
+      lines: [
+        { variantId: short.id, issue: "INSUFFICIENT_STOCK", addedBy: null },
+        { variantId: unpublished.id, issue: "UNAVAILABLE" },
+      ],
+      discount: null,
+    });
+    expect(blocked?.blockedBy).not.toBeNull();
+  });
+
+  test("refuses an empty or repeated guest quote", async () => {
+    const guest = treaty(quoteRouter);
+    const variant = await createTestVariant(testDb);
+    const empty = await guest.cart.quote.post({ items: [] });
+    expect(empty.error).toMatchObject({ status: 422 });
+    const repeated = await guest.cart.quote.post({
+      items: [
+        { variantId: variant.id, quantity: 1 },
+        { variantId: variant.id, quantity: 2 },
+      ],
+    });
+    expect(repeated.error).toMatchObject({ status: 422 });
+  });
+
   test("holds at most 100 lines", async () => {
     const api = await shopper();
     const [product] = await createTestProducts(testDb, 1);
@@ -409,6 +456,30 @@ describe.concurrent("cart", () => {
       discountCode: code,
       discountAmount: 500,
     });
+  });
+
+  test("sends Stripe back to the shop the checkout came from", async () => {
+    const shop = "http://localhost:4173";
+    const api = treaty(cartRouter, {
+      headers: {
+        cookie: await createSessionCookie(testDb, "user"),
+        [PUBLIC_ORIGIN_HEADER]: shop,
+      },
+    });
+    const variant = await createTestVariant(testDb);
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+    const { error } = await api.account.cart.checkout.post({
+      shippingAddress,
+    });
+    expect(error).toBeNull();
+    expect(stripe.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success_url: `${shop}/checkout/success`,
+        cancel_url: `${shop}/checkout/cancel`,
+      }),
+    );
   });
 
   test("checks out the cart and removes what was paid", async () => {

@@ -4,6 +4,7 @@ import type { User } from "@spice-world/server/plugins/auth.plugin";
 import {
   betterAuthPlugin,
   isAdmin,
+  requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { furinInvalidate } from "@teyik0/furin";
@@ -45,6 +46,7 @@ export const ordersRouter = new Elysia({
           env.PROXY_SECRET,
           env.BEHIND_EDGE === "1",
         ),
+        origin: requestOrigin(request),
       }),
   )
   .get(

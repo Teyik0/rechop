@@ -128,8 +128,6 @@ export default $config({
       "STRIPE_SECRET_KEY",
       "STRIPE_WEBHOOK_SECRET",
       "STRIPE_PUBLISHABLE_KEY",
-      "STRIPE_SUCCESS_URL",
-      "STRIPE_CANCEL_URL",
       "WEB_ORIGINS",
       "SHOP_ORIGINS",
       "VERCEL_PURGE_TOKEN", // Vercel token allowed to purge the server project's CDN cache

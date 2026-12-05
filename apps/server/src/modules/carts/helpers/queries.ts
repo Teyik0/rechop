@@ -126,11 +126,23 @@ export async function readPricedCart(
   tx: Tx | typeof db,
   userId: string,
 ): Promise<CartModel.cart> {
-  const items = await readItems(tx, userId);
   const code = await readCode(tx, userId);
+  return await priceItems(
+    tx,
+    await readItems(tx, userId),
+    code ? { code, userId } : undefined,
+  );
+}
+
+export async function priceItems(
+  tx: Tx | typeof db,
+  items: { variantId: string; quantity: number; addedBy: string | null }[],
+  applied?: { code: string; userId: string },
+): Promise<CartModel.cart> {
   const { lines, issues } = await checkItems(tx, items);
   const sellable = lines.filter(({ variantId }) => !issues.has(variantId));
-  const quoted = code ? await quoteCode(tx, userId, code, sellable) : undefined;
+  const quoted =
+    applied && (await quoteCode(tx, applied.userId, applied.code, sellable));
   const totals =
     quoted && !(quoted instanceof Error) ? quoted : sumLines(sellable);
   const discountOf = new Map(
@@ -166,7 +178,7 @@ export async function readPricedCart(
       issue: issueOf(issues.get(line.variantId)),
       addedBy: addedByOf.get(line.variantId) ?? null,
     })),
-    discount: code ? { code, problem } : null,
+    discount: applied ? { code: applied.code, problem } : null,
     subtotalAmount: totals.subtotalAmount,
     discountAmount: totals.discountAmount,
     shippingAmount: totals.shippingAmount,

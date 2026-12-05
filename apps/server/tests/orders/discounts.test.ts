@@ -28,6 +28,7 @@ import {
   randomLowerString,
   runBlocked,
   shippingAddress,
+  shopOrigin,
 } from "../utils/helper";
 
 describe.concurrent("Checkout with a discount code", () => {
@@ -66,6 +67,7 @@ describe.concurrent("Checkout with a discount code", () => {
     ...items: { variantId: string; quantity: number }[]
   ) =>
     orderService.createCheckout({
+      origin: shopOrigin,
       userId,
       items,
       shippingAddress,
@@ -777,6 +779,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const ip = `198.51.100.${Math.floor(Math.random() * 254) + 1}-${randomLowerString(6)}`;
     const attempt = (userId: string, from: string) =>
       orderService.createCheckout({
+        origin: shopOrigin,
         userId,
         ip: from,
         items: [{ variantId: variant.id, quantity: 1 }],

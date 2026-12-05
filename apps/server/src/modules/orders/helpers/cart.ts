@@ -14,7 +14,7 @@ import { InsufficientStock } from "../../products/errors";
 import { available } from "../../products/helpers/listing";
 import { variantLabel } from "../../products/helpers/variants";
 import { MAX_PRICE } from "../../products/model";
-import { CARD_MINIMUM } from "../constants";
+import { CARD_MINIMUM, FREE_SHIPPING_ABOVE, SHIPPING_COST } from "../constants";
 import { OrderAmountTooLarge, VariantNotAvailable } from "../errors";
 import type * as OrderModel from "../model";
 
@@ -169,7 +169,8 @@ export function checkLines(
   return { lines, issues };
 }
 
-const shipping = (amount: number) => (amount > 5000 ? 0 : 500);
+const shipping = (amount: number) =>
+  amount > FREE_SHIPPING_ABOVE ? 0 : SHIPPING_COST;
 
 export function sumLines(lines: CartLine[], freeShipping = false) {
   const total = (key: "totalPrice" | "discountAmount") =>

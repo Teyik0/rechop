@@ -4,6 +4,8 @@ export const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
 export const HOLD_REPLACEABLE_AFTER = "30 seconds";
 export const STALE_BATCH = 20;
 export const CARD_MINIMUM = 50;
+export const FREE_SHIPPING_ABOVE = 5000;
+export const SHIPPING_COST = 500;
 export const PAID_STATUSES = ["PAID", "FULFILLED"] as const;
 
 export const PERIODS = {

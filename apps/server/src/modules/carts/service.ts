@@ -14,6 +14,7 @@ import { CartEmpty, CartFull } from "./errors";
 import { patchedItems } from "./helpers/patch";
 import {
   lockCart,
+  priceItems,
   readCode,
   readItems,
   readPricedCart,
@@ -23,6 +24,13 @@ import type * as CartModel from "./model";
 export const cartService = {
   async get(userId: string) {
     return await readPricedCart(db, userId);
+  },
+
+  async quote({ items }: CartModel.itemsBody) {
+    return await priceItems(
+      db,
+      items.map((item) => ({ ...item, addedBy: null })),
+    );
   },
 
   async patch({
@@ -94,7 +102,7 @@ export const cartService = {
     );
   },
 
-  async merge({ userId, items }: CartModel.mergeBody & { userId: string }) {
+  async merge({ userId, items }: CartModel.itemsBody & { userId: string }) {
     return await catchConstraints(
       [CartFull],
       db.transaction(async (tx) => {
@@ -144,7 +152,12 @@ export const cartService = {
     userId,
     ip,
     shippingAddress,
-  }: CartModel.checkoutBody & { userId: string; ip?: string | null }) {
+    origin,
+  }: CartModel.checkoutBody & {
+    userId: string;
+    ip?: string | null;
+    origin: string;
+  }) {
     const { items, discountCode } = await db.transaction(
       async (tx) => ({
         items: await readItems(tx, userId),
@@ -161,6 +174,7 @@ export const cartService = {
       shippingAddress,
       items: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
       discountCode,
+      origin,
     });
   },
 };

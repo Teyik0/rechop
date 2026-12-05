@@ -91,7 +91,12 @@ export const orderService = {
     items,
     shippingAddress,
     discountCode,
-  }: OrderModel.checkoutBody & { userId: string; ip?: string | null }) {
+    origin,
+  }: OrderModel.checkoutBody & {
+    userId: string;
+    ip?: string | null;
+    origin: string;
+  }) {
     const variantIds = items.map(({ variantId }) => variantId);
     const readCode = async (tx: Tx | typeof db, lock = false) =>
       discountCode
@@ -140,6 +145,7 @@ export const orderService = {
       items: stripeItems(quote),
       metadata: { orderId },
       expiresAt,
+      origin,
       discount:
         discountCode && quote.discountAmount
           ? { code: discountCode, amount: quote.discountAmount }

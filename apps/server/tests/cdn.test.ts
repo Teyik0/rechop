@@ -29,6 +29,7 @@ import {
   ownStock,
   randomLowerString,
   shippingAddress,
+  shopOrigin,
 } from "./utils/helper";
 import { recordPurges } from "./utils/vercel";
 
@@ -483,6 +484,7 @@ describe.concurrent("CDN cache", () => {
   describe("purges after a stock move", () => {
     const buy = (variantId: string) =>
       orderService.createCheckout({
+        origin: shopOrigin,
         userId,
         items: [{ variantId, quantity: 1 }],
         shippingAddress,
@@ -506,6 +508,7 @@ describe.concurrent("CDN cache", () => {
       const variant = await createTestVariant(testDb, { stock: 0 });
       const { result, stale } = await recordPurges(() =>
         orderService.createCheckout({
+          origin: shopOrigin,
           userId,
           items: [{ variantId: variant.id, quantity: 1 }],
           shippingAddress,

@@ -732,6 +732,8 @@ export const stockOf = async (testDb: TestDatabase, variantId: string) => {
   return link.inventory.onHand - link.inventory.reserved;
 };
 
+export const shopOrigin = "http://localhost:4172";
+
 export const shippingAddress = {
   name: "Test User",
   line1: "123 Test St",
