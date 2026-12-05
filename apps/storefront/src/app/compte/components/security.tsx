@@ -46,7 +46,7 @@ export function Security({
                             await authClient.passkey.deletePasskey({
                               id: passkey.id,
                             });
-                          return error?.message;
+                          return error;
                         }}
                       >
                         Supprimer
@@ -65,7 +65,7 @@ export function Security({
                 const result = await authClient.passkey.addPasskey({
                   name: device(navigator.userAgent, "Clé d’accès"),
                 });
-                return result?.error?.message;
+                return result?.error;
               }}
             >
               Ajouter une clé d’accès
@@ -89,7 +89,7 @@ export function Security({
                           const { error } = await api.account
                             .sessions({ id: session.id })
                             .delete();
-                          return error ? "Déconnexion impossible." : undefined;
+                          return error && {};
                         }}
                       >
                         Déconnecter
@@ -111,7 +111,7 @@ export function Security({
                 className={ghost}
                 run={async () => {
                   const { error } = await authClient.revokeOtherSessions();
-                  return error?.message;
+                  return error;
                 }}
               >
                 Déconnecter les autres appareils

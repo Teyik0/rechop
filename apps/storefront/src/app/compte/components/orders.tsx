@@ -12,12 +12,7 @@ import { Failure } from "./row";
 
 export const PAGE = 25;
 
-export const LISTED: OrderStatus[] = [
-  "PAID",
-  "FULFILLED",
-  "CANCELLED",
-  "REFUNDED",
-];
+export const LISTED: OrderStatus[] = ["PAID", "FULFILLED", "REFUNDED"];
 
 const STATUS = {
   PENDING: ["Paiement en cours", "text-mute"],

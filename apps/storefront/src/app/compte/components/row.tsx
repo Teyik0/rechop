@@ -73,7 +73,7 @@ export function Action({
 }: {
   children: ReactNode;
   className: string;
-  run: () => Promise<string | undefined>;
+  run: () => Promise<{ message?: string } | null | undefined>;
 }) {
   const { refresh } = useRouter();
   const [error, action, pending] = useActionState<string | undefined>(
@@ -81,8 +81,9 @@ export function Action({
       const failure = await run();
       if (!failure) {
         await refresh();
+        return;
       }
-      return failure;
+      return failure.message || "Action impossible. Réessayez.";
     },
     undefined,
   );

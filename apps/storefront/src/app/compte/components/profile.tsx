@@ -1,4 +1,5 @@
 import { useRouter } from "@teyik0/furin/link";
+import type { ComponentProps } from "react";
 import { useActionState, useState } from "react";
 
 import { authClient } from "../../../lib/api";
@@ -31,48 +32,28 @@ export function Profile({
 function NameRow({ name }: { name: string }) {
   const { refresh } = useRouter();
   const [editing, setEditing] = useState(false);
-  const [error, save, pending] = useActionState<string | undefined, FormData>(
-    async (_, form) => {
-      const { error: failure } = await authClient.updateUser({
-        name: String(form.get("name")),
-      });
-      if (failure) {
-        return failure.message ?? "Enregistrement impossible. Réessayez.";
-      }
-      await refresh();
-      setEditing(false);
-    },
-    undefined,
-  );
   return (
     <Row label="Nom">
       {editing ? (
-        <form
-          action={save}
-          className="col-span-2 flex flex-wrap items-center gap-2.5"
-        >
-          <input
-            aria-label="Nom"
-            autoComplete="name"
-            className={`${field} w-80`}
-            defaultValue={name}
-            name="name"
-            pattern=".*\S.*"
-            required
-            title="Saisissez votre nom."
-          />
-          <button className={solid} disabled={pending} type="submit">
-            Enregistrer
-          </button>
-          <button
-            className={textLink}
-            onClick={() => setEditing(false)}
-            type="button"
-          >
-            Annuler
-          </button>
-          {error ? <Failure>{error}</Failure> : null}
-        </form>
+        <EditForm
+          field={{
+            "aria-label": "Nom",
+            autoComplete: "name",
+            defaultValue: name,
+            pattern: ".*\\S.*",
+            title: "Saisissez votre nom.",
+          }}
+          onCancel={() => setEditing(false)}
+          save={async (value) => {
+            const { error } = await authClient.updateUser({ name: value });
+            if (error) {
+              return error.message || "Enregistrement impossible. Réessayez.";
+            }
+            await refresh();
+            setEditing(false);
+          }}
+          submit="Enregistrer"
+        />
       ) : (
         <>
           <Value>{name}</Value>
@@ -91,57 +72,39 @@ function NameRow({ name }: { name: string }) {
 
 function EmailRow({ email, verified }: { email: string; verified: boolean }) {
   const [editing, setEditing] = useState(false);
-  const [state, send, pending] = useActionState<
-    { error?: string; sentTo?: string },
-    FormData
-  >(async (_, form) => {
-    const newEmail = String(form.get("email"));
-    const { error } = await authClient.changeEmail({
-      newEmail,
-      callbackURL: `${window.location.origin}/compte`,
-    });
-    if (error) {
-      return { error: error.message ?? "Envoi impossible. Réessayez." };
-    }
-    setEditing(false);
-    return { sentTo: newEmail };
-  }, {});
+  const [sentTo, setSentTo] = useState<string>();
   return (
     <Row label="E-mail">
       {editing ? (
-        <form
-          action={send}
-          className="col-span-2 flex flex-wrap items-center gap-2.5"
-        >
-          <input
-            aria-label="Nouvelle adresse e-mail"
-            autoComplete="email"
-            className={`${field} w-80`}
-            name="email"
-            placeholder="nouvelle@adresse.fr"
-            required
-            spellCheck={false}
-            type="email"
-          />
-          <button className={solid} disabled={pending} type="submit">
-            Envoyer le lien
-          </button>
-          <button
-            className={textLink}
-            onClick={() => setEditing(false)}
-            type="button"
-          >
-            Annuler
-          </button>
-          {state.error ? <Failure>{state.error}</Failure> : null}
-        </form>
+        <EditForm
+          field={{
+            "aria-label": "Nouvelle adresse e-mail",
+            autoComplete: "email",
+            placeholder: "nouvelle@adresse.fr",
+            spellCheck: false,
+            type: "email",
+          }}
+          onCancel={() => setEditing(false)}
+          save={async (newEmail) => {
+            const { error } = await authClient.changeEmail({
+              newEmail,
+              callbackURL: `${window.location.origin}/compte`,
+            });
+            if (error) {
+              return error.message || "Envoi impossible. Réessayez.";
+            }
+            setSentTo(newEmail);
+            setEditing(false);
+          }}
+          submit="Envoyer le lien"
+        />
       ) : (
         <>
           <Value
             note={
-              (state.sentTo && (
+              (sentTo && (
                 <span role="status">
-                  Ouvrez le lien envoyé à {email} pour passer à {state.sentTo}.
+                  Ouvrez le lien envoyé à {email} pour passer à {sentTo}.
                 </span>
               )) ||
               (verified ? (
@@ -166,6 +129,48 @@ function EmailRow({ email, verified }: { email: string; verified: boolean }) {
   );
 }
 
+function EditForm({
+  field: props,
+  onCancel,
+  save,
+  submit,
+}: {
+  field: ComponentProps<"input">;
+  onCancel: () => void;
+  save: (value: string) => Promise<string | undefined>;
+  submit: string;
+}) {
+  const [state, action, pending] = useActionState<
+    { draft?: string; error?: string },
+    FormData
+  >(async (_, form) => {
+    const draft = String(form.get("value"));
+    const error = await save(draft);
+    return error ? { draft, error } : {};
+  }, {});
+  return (
+    <form
+      action={action}
+      className="col-span-2 flex flex-wrap items-center gap-2.5"
+    >
+      <input
+        {...props}
+        className={`${field} w-80`}
+        defaultValue={state.draft ?? props.defaultValue}
+        name="value"
+        required
+      />
+      <button className={solid} disabled={pending} type="submit">
+        {submit}
+      </button>
+      <button className={textLink} onClick={onCancel} type="button">
+        Annuler
+      </button>
+      {state.error ? <Failure>{state.error}</Failure> : null}
+    </form>
+  );
+}
+
 function PasswordRow({
   email,
   hasPassword,
@@ -182,7 +187,7 @@ function PasswordRow({
       redirectTo: `${window.location.origin}/reinitialiser-mot-de-passe`,
     });
     if (error) {
-      return { error: error.message ?? "Envoi impossible. Réessayez." };
+      return { error: error.message || "Envoi impossible. Réessayez." };
     }
     return { sent: true };
   }, {});
