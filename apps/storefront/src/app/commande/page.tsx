@@ -1,3 +1,4 @@
+import type { orderResult } from "@spice-world/server/modules/orders/model";
 import { defineRoute } from "@teyik0/furin";
 import { LockIcon } from "lucide-react";
 import { useActionState } from "react";
@@ -6,6 +7,7 @@ import { api, authClient } from "../../lib/api";
 import { cartError, countOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
 import { btn, field, textLink } from "../../lib/styles";
+import { LISTED } from "../compte/components/orders";
 import { Totals } from "../panier/components/summary";
 
 export const route = defineRoute("/commande/")
@@ -28,7 +30,15 @@ export const route = defineRoute("/commande/")
     if (cart.data.blockedBy) {
       throw redirect("/panier");
     }
-    return { cart: cart.data, name: session.data?.user.name };
+    const last = await api.orders.get({
+      query: { status: LISTED, take: 1, userId: session.data?.user.id ?? "" },
+      headers: cookie,
+    });
+    return {
+      cart: cart.data,
+      name: session.data?.user.name,
+      saved: last.data?.[0]?.shippingAddress ?? null,
+    };
   })
   .head(() => ({
     meta: [
@@ -36,7 +46,7 @@ export const route = defineRoute("/commande/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ cart, name }) => (
+  .page(({ cart, name, saved }) => (
     <section
       aria-labelledby="titre"
       className="px-gutter grid gap-10 pt-30 md:grid-cols-[minmax(0,7fr)_minmax(320px,4fr)] md:gap-14 md:pt-36"
@@ -54,14 +64,15 @@ export const route = defineRoute("/commande/")
             Livraison
           </h1>
         </header>
-        <Address name={name} />
+        <Address name={name} saved={saved} />
       </div>
       <aside
         aria-labelledby="recap"
         className="fog bg-night text-soft grid gap-6 p-6 md:sticky md:top-6 md:self-start md:p-8"
       >
         <h2 className="text-label text-pebble uppercase" id="recap">
-          {countOf(cart.lines)} articles
+          {countOf(cart.lines)}{" "}
+          {countOf(cart.lines) > 1 ? "articles" : "article"}
         </h2>
         <ul className="grid gap-2.5 text-[15px]">
           {cart.lines.map((line) => (
@@ -98,7 +109,13 @@ const FIELDS = [
   ["city", "Ville", "shipping address-level2", 200],
 ] as const;
 
-function Address({ name }: { name?: string }) {
+function Address({
+  name,
+  saved,
+}: {
+  name?: string;
+  saved: orderResult["shippingAddress"];
+}) {
   const [state, pay, pending] = useActionState<
     {
       draft?: Record<(typeof FIELDS)[number][0], string>;
@@ -149,7 +166,9 @@ function Address({ name }: { name?: string }) {
             autoComplete={autoComplete}
             className={field}
             defaultValue={
-              state.draft?.[key] ?? (key === "name" ? name : undefined)
+              state.draft?.[key] ??
+              saved?.[key] ??
+              (key === "name" ? name : undefined)
             }
             maxLength={maxLength}
             name={key}
