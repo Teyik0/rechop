@@ -1,0 +1,21 @@
+apps/server/drizzle/20261205100803_discounts/snapshot.json
+  s_0b5c24e39084e6::t_fca4fe1737621a 1-2069
+apps/server/drizzle/20261205100803_discounts/migration.sql
+  s_0b5c24e39084e6::t_fca4fe1737621a 1-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "df87eabb9cb79edcced783e5ea220f5989283d0f",
+  "prompts": {},
+  "sessions": {
+    "s_0b5c24e39084e6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "96aad049-68dd-488d-9870-75d850031572",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
