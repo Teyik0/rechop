@@ -10,7 +10,7 @@ import { aiRouter } from "@spice-world/server/modules/mcp";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { auth } from "@spice-world/server/plugins/auth.plugin";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 
 import {
@@ -40,11 +40,16 @@ const base64url = (bytes: ArrayBuffer) =>
 
 const registerClient = async () => {
   await auth.handler(new Request(`${baseURL}/ok`));
-  const [resource] = await testDb.db
+  const resources = await testDb.db
     .select({ identifier: oauthResourceTable.identifier })
     .from(oauthResourceTable)
-    .where(eq(oauthResourceTable.identifier, shopMcpResourceUrl));
-  expectDefined(resource);
+    .where(
+      inArray(oauthResourceTable.identifier, [
+        shopMcpResourceUrl,
+        mcpResourceUrl,
+      ]),
+    );
+  expect(resources).toHaveLength(2);
   const clientId = crypto.randomUUID();
   await testDb.db.insert(oauthClientTable).values({
     id: clientId,
@@ -56,12 +61,14 @@ const registerClient = async () => {
     responseTypes: ["code"],
     requirePKCE: true,
   });
-  await testDb.db.insert(oauthClientResourceTable).values({
-    id: crypto.randomUUID(),
-    clientId,
-    resourceId: shopMcpResourceUrl,
-    createdAt: new Date(),
-  });
+  await testDb.db.insert(oauthClientResourceTable).values(
+    [shopMcpResourceUrl, mcpResourceUrl].map((resourceId) => ({
+      id: crypto.randomUUID(),
+      clientId,
+      resourceId,
+      createdAt: new Date(),
+    })),
+  );
   return clientId;
 };
 

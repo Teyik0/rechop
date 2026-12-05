@@ -22,7 +22,7 @@ export const CHAT_INSTRUCTIONS = guidance(
 
 export const SHOP_MCP_INSTRUCTIONS = [
   "You shop for the signed-in customer of Spice World, a spice store. Prices are in euro cents.",
-  "Find products with list_products (published products only), then call get_product with an id from it to see its variants and their ids; list_product_comments shows customer reviews.",
+  "Find products with list_products, then call get_product with an id from it to see its variants and their ids; list_product_comments shows customer reviews.",
   "Fill the cart with set_cart_item, passing the total quantity wanted, not an increment. Each cart tool returns the whole cart: a line issue or blockedBy tells what to fix before checkout.",
   "Apply a discount code only when the user gave it to you; never guess codes.",
   "You cannot pay. When the cart is ready, tell the user to review it and pay on the Spice World website.",
