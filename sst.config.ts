@@ -37,6 +37,7 @@ export default $config({
           BETTER_AUTH_PRODUCTION_URL: "https://spice-world-web.vercel.app",
           DASHBOARD_URL: `https://${webDomain}`,
           PROXY_SECRET: proxySecret,
+          BEHIND_EDGE: "1",
         },
         deleteOnDestroy: true,
       });
@@ -47,6 +48,7 @@ export default $config({
         environment: {
           API_URL: $interpolate`https://${server.url}`,
           PROXY_SECRET: proxySecret,
+          BEHIND_EDGE: "1",
         },
         deleteOnDestroy: true,
       });
@@ -74,6 +76,7 @@ export default $config({
         environment: {
           API_URL: $interpolate`https://${server.url}`,
           PROXY_SECRET: proxySecret,
+          BEHIND_EDGE: "1",
         },
         deleteOnDestroy: true,
       });
@@ -167,6 +170,12 @@ export default $config({
           targets: ["production", "preview"],
           sensitive: true,
         },
+        {
+          key: "BEHIND_EDGE",
+          value: "1",
+          targets: ["production", "preview"],
+          sensitive: false,
+        },
       ],
     });
     const spiceWorldStorefront = new vercel.Project("spice-world-storefront", {
@@ -193,6 +202,12 @@ export default $config({
           targets: ["production", "preview"],
           sensitive: true,
         },
+        {
+          key: "BEHIND_EDGE",
+          value: "1",
+          targets: ["production", "preview"],
+          sensitive: false,
+        },
       ],
     });
     new vercel.ProjectEnvironmentVariables("spice-world-server-env", {
@@ -204,6 +219,12 @@ export default $config({
           targets: ["production", "preview", "development"],
           sensitive: true,
         })),
+        {
+          key: "BEHIND_EDGE",
+          value: "1",
+          targets: ["production", "preview"],
+          sensitive: false,
+        },
         {
           key: "DATABASE_URL",
           value: database.properties.prodConnectionString,

@@ -45,7 +45,7 @@ const envSchema = t.Object({
   }),
   AI_API_KEY: t.Optional(t.String({ minLength: 1 })),
   PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
-  VERCEL: t.Optional(t.String()),
+  BEHIND_EDGE: t.Optional(t.Literal("1")),
 
   // CDN purge through the Vercel REST API: required when deployed (lib/cdn.ts)
   VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
@@ -75,7 +75,7 @@ function validateEnv(): EnvSchema {
       DASHBOARD_URL: process.env.DASHBOARD_URL,
       AI_API_KEY: process.env.AI_API_KEY,
       PROXY_SECRET: process.env.PROXY_SECRET,
-      VERCEL: process.env.VERCEL,
+      BEHIND_EDGE: process.env.BEHIND_EDGE,
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
       STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
