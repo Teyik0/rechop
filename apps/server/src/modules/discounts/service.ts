@@ -324,23 +324,24 @@ export async function readDiscount(
     .innerJoin(
       discountTable,
       eq(discountTable.id, discountCodeTable.discountId),
-    )
-    .where(eq(discountCodeTable.code, code));
+    );
+  const named = eq(discountCodeTable.code, code);
+  const rules = lock
+    ? await tx
+        .select({ id: discountTable.id })
+        .from(discountTable)
+        .where(
+          inArray(
+            discountTable.id,
+            tx
+              .select({ id: discountCodeTable.discountId })
+              .from(discountCodeTable)
+              .where(named),
+          ),
+        )
+        .for("share")
+    : [];
   if (lock) {
-    const named = eq(discountCodeTable.code, code);
-    await tx
-      .select({ id: discountTable.id })
-      .from(discountTable)
-      .where(
-        inArray(
-          discountTable.id,
-          tx
-            .select({ id: discountCodeTable.discountId })
-            .from(discountCodeTable)
-            .where(named),
-        ),
-      )
-      .for("share");
     await tx
       .select({ id: discountCodeTable.id })
       .from(discountCodeTable)
@@ -352,7 +353,17 @@ export async function readDiscount(
       .where(eq(userTable.id, userId))
       .for("no key update");
   }
-  const [found] = await query;
+  const [found] = await query.where(
+    lock
+      ? and(
+          named,
+          inArray(
+            discountTable.id,
+            rules.map(({ id }) => id),
+          ),
+        )
+      : named,
+  );
   if (!found?.isLive) {
     return new DiscountCodeNotFound();
   }

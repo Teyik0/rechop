@@ -839,16 +839,19 @@ describe.concurrent("Checkout with a discount code", () => {
     ]);
     const variant = await createTestVariant(testDb, { price: 1000, stock: 50 });
     const item = { variantId: variant.id, quantity: 1 };
-    const [changed, deleted] = await Promise.all([
+    const [changed, deleted, moved, receiving] = await Promise.all([
+      createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
+      createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
       createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
       createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
     ]);
+    const thirdUser = await createTestUser(testDb);
     const rule = (id: string) => eq(discountTable.id, id);
     const lockRule =
       (id: string) =>
       (tx: Parameters<Parameters<typeof testDb.db.transaction>[0]>[0]) =>
         tx.select().from(discountTable).where(rule(id)).for("update");
-    const [repriced, gone] = await Promise.all([
+    const [repriced, gone, rehomed] = await Promise.all([
       runBlocked(
         testDb,
         lockRule(changed.id),
@@ -862,13 +865,24 @@ describe.concurrent("Checkout with a discount code", () => {
         () => checkout(otherUser, deleted.code, item),
         (tx) => tx.delete(discountTable).where(rule(deleted.id)),
       ),
+      runBlocked(
+        testDb,
+        lockRule(moved.id),
+        () => checkout(thirdUser, moved.code, item),
+        (tx) =>
+          tx
+            .update(discountCodeTable)
+            .set({ discountId: receiving.id })
+            .where(eq(discountCodeTable.code, moved.code)),
+      ),
     ]);
     expect(repriced).toMatchObject({ code: "PRICE_CHANGED" });
     expect(gone).toMatchObject({ code: "DISCOUNT_CODE_NOT_FOUND" });
+    expect(rehomed).toMatchObject({ code: "DISCOUNT_CODE_NOT_FOUND" });
     expect(
       await testDb.db.$count(
         orderTable,
-        inArray(orderTable.userId, [userId, otherUser]),
+        inArray(orderTable.userId, [userId, otherUser, thirdUser]),
       ),
     ).toBe(0);
     await expectNoDrift(testDb);

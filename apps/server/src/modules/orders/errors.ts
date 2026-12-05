@@ -85,3 +85,10 @@ export class PaymentAmountMismatch extends HTTPError.id(
 ) {
   override readonly detail = "The amount paid differs from the order total";
 }
+
+export class PaymentAmountMissing extends HTTPError.id(
+  "PAYMENT_AMOUNT_MISSING",
+  "Bad Request",
+) {
+  override readonly detail = "Stripe sent no paid amount for this session";
+}

@@ -291,7 +291,7 @@ export const auth = betterAuth({
                 id,
                 metadata.orderId,
                 typeof payment_intent === "string" ? payment_intent : null,
-                amount_total ?? 0,
+                amount_total,
               );
               if (order instanceof Error) {
                 throw new Error(order.detail); // Better Auth answers 400: Stripe retries

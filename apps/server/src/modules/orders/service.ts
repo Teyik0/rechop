@@ -55,6 +55,7 @@ import {
   OrderRequiresRefund,
   OrderStatusChanged,
   PaymentAmountMismatch,
+  PaymentAmountMissing,
   PriceChanged,
   RefundFailed,
   RefundPending,
@@ -383,7 +384,7 @@ export const orderService = {
               typeof session.payment_intent === "string"
                 ? session.payment_intent
                 : null,
-              session.amount_total ?? 0,
+              session.amount_total,
             );
           }
           if (session.status === "expired") {
@@ -400,8 +401,11 @@ export const orderService = {
     stripeSessionId: string,
     id: string,
     stripePaymentIntentId: string | null,
-    amountTotal: number,
+    amountTotal: number | null,
   ) {
+    if (amountTotal === null) {
+      return new PaymentAmountMissing();
+    }
     const [paid] = await db
       .update(orderTable)
       .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
@@ -425,7 +429,7 @@ export const orderService = {
       log.error({ message: "Paid amount differs from the order total", id });
       if (
         !stripePaymentIntentId ||
-        (await refundStripePayment(stripePaymentIntentId))
+        (await refundStripePayment(stripePaymentIntentId)) === "succeeded"
       ) {
         await this.cancelPending(stripeSessionId, id);
       }
