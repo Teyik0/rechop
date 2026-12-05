@@ -495,7 +495,6 @@ export const createTestCategory = async ({
       urlThumb: `https://test-url.com/${testId}-thumb.webp`,
       urlMedium: `https://test-url.com/${testId}-medium.webp`,
       urlLarge: `https://test-url.com/${testId}-large.webp`,
-      altText: categoryName,
       position: 0,
     });
     const date = new Date();

@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "c22a1a95-898c-456e-a69d-d79d8b6b15ed",
+  "id": "1e4be5a8-6f12-4d3a-86b0-cc1c2d7aab13",
   "prevIds": [
     "d18bea26-9ca1-4be1-8c3f-0aa6f5a12949"
   ],
@@ -216,29 +216,6 @@
       "statementTarget": [
         "index",
         "public",
-        "Collection",
-        "Collection_handle_key"
-      ],
-      "writes": [
-        "s|idx|public.Collection_handle_key",
-        "n|idx|public.Collection_handle_key",
-        "e|idx|public.Collection_handle_key",
-        "n|rel|public.Collection_handle_key"
-      ],
-      "reads": [
-        "n|tbl|public.Collection",
-        "n|sch|public",
-        "e|col|public.Collection.handle"
-      ],
-      "sharedWrites": [
-        "e|uniqueness|public.Collection.handle"
-      ]
-    },
-    {
-      "statementType": "drop_index",
-      "statementTarget": [
-        "index",
-        "public",
         "Product",
         "Product_name_key"
       ],
@@ -391,24 +368,6 @@
       ],
       "reads": [
         "n|tbl|public.Category",
-        "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "drop_column",
-      "statementTarget": [
-        "column",
-        "public",
-        "Collection",
-        "handle"
-      ],
-      "writes": [
-        "s|col|public.Collection.handle",
-        "n|col|public.Collection.handle",
-        "e|col|public.Collection.handle"
-      ],
-      "reads": [
-        "n|tbl|public.Collection",
         "n|sch|public"
       ]
     },
@@ -607,27 +566,6 @@
         "n|sch|public",
         "n|col|public.CategoryTranslation.locale",
         "n|col|public.CategoryTranslation.name"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "CollectionTranslation",
-        "CollectionTranslation_locale_handle_key"
-      ],
-      "writes": [
-        "s|idx|public.CollectionTranslation_locale_handle_key",
-        "n|idx|public.CollectionTranslation_locale_handle_key",
-        "e|idx|public.CollectionTranslation_locale_handle_key",
-        "n|rel|public.CollectionTranslation_locale_handle_key"
-      ],
-      "reads": [
-        "n|tbl|public.CollectionTranslation",
-        "n|sch|public",
-        "n|col|public.CollectionTranslation.locale",
-        "n|col|public.CollectionTranslation.handle"
       ]
     },
     {
@@ -1357,22 +1295,6 @@
       "row": {
         "schema": "public",
         "table": "CollectionTranslation",
-        "name": "handle",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "CollectionTranslation",
         "name": "name",
         "type": "text",
         "typeSchema": null,
@@ -1862,37 +1784,6 @@
           },
           {
             "value": "name",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": true,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "CollectionTranslation",
-        "name": "CollectionTranslation_locale_handle_key",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "locale",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "handle",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,
@@ -2493,10 +2384,6 @@
     },
     {
       "op": "drop",
-      "key": "columns\u0000[\"public\",\"Collection\",\"handle\"]"
-    },
-    {
-      "op": "drop",
       "key": "columns\u0000[\"public\",\"Collection\",\"name\"]"
     },
     {
@@ -2526,10 +2413,6 @@
     {
       "op": "drop",
       "key": "indexes\u0000[\"public\",\"Category_name_key\"]"
-    },
-    {
-      "op": "drop",
-      "key": "indexes\u0000[\"public\",\"Collection_handle_key\"]"
     },
     {
       "op": "drop",

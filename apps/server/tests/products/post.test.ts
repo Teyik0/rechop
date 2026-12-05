@@ -214,12 +214,8 @@ describe.concurrent("POST /products - Integration Tests", () => {
     it("should create a product in its collections, the same object as getById", async () => {
       const category = await createTestCategory({ testDb, attributeCount: 0 });
       const collection = await collectionsApi.collections.post({
-        translations: {
-          [LOCALE]: {
-            handle: `test-${randomLowerString(10)}`,
-            name: "Created with product",
-          },
-        },
+        handle: `test-${randomLowerString(10)}`,
+        name: { [LOCALE]: "Created with product" },
       });
       expectDefined(collection.data);
 

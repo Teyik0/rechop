@@ -2,7 +2,7 @@ import { apiUrl } from "@spice-world/server/lib/env";
 
 const guidance = (writes: string) =>
   [
-    'Catalog texts are translated: call list_languages once, then pass a live language code as locale to list and search tools. Single products and categories return every language. Product writes take texts under translations keyed by language code, e.g. translations: { fr: { name } }; category writes take name keyed by language code, e.g. name: { fr: "épices" }.',
+    'Catalog texts are translated: call list_languages once, then pass a live language code as locale to list and search tools. Single products and categories return every language. Product writes take texts under translations keyed by language code, e.g. translations: { fr: { name } }; category and collection writes take name keyed by language code, e.g. name: { fr: "épices" }; a collection handle is the same in every language.',
     "Product questions: start with list_products; call get_product only with an id from it.",
     "Order questions: start with list_orders; call get_order only with an id from it.",
     "Discount questions: start with list_discounts; call get_discount only with an id from it. Find discount targets with search_discount_targets.",

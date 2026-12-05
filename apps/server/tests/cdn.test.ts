@@ -7,13 +7,14 @@ import { origins } from "@spice-world/server/lib/env";
 import { attributeRouter } from "@spice-world/server/modules/attributes";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { collectionRouter } from "@spice-world/server/modules/collections";
+import { localeRouter } from "@spice-world/server/modules/locales";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 
-import { imageDeletionTable, imageTable } from "../drizzle/schema";
+import { imageDeletionTable, imageTable, localeTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import type { Shopper } from "./utils/helper";
 import {
@@ -46,6 +47,7 @@ const { products } = treaty(productsRouter, admin);
 const { categories } = treaty(categoryRouter, admin);
 const { attributes } = treaty(attributeRouter, admin);
 const { collections } = treaty(collectionRouter, admin);
+const { locales } = treaty(localeRouter, admin);
 const image = file(`${import.meta.dir}/public/cumin.webp`);
 
 const tagOf = ({ response }: { response: Response }) =>
@@ -306,6 +308,86 @@ describe.concurrent("CDN cache", () => {
       expect(gone).toEqual([`product:${product.id}`]);
     });
 
+    test("a name sent unchanged keeps the page", async () => {
+      const [product] = await createTestProducts(testDb, 1);
+      expectDefined(product);
+      const { result, stale, gone } = await recordPurges(() =>
+        products({ id: product.id }).patch(
+          {
+            translations: {
+              [LOCALE]: { name: product.name, description: "new description" },
+            },
+          },
+          { headers: { ...admin.headers, "x-version": product.version } },
+        ),
+      );
+      expect(result.status).toBe(200);
+      expect(stale).toEqual([`product:${product.id}`, "products"]);
+      expect(gone).toEqual([]);
+    });
+
+    test("a product taking an old name drops the page its slug redirected to", async () => {
+      const [moved, taker] = await createTestProducts(testDb, 2);
+      expectDefined(moved);
+      expectDefined(taker);
+      const renamed = await products({ id: moved.id }).patch(
+        {
+          translations: {
+            [LOCALE]: { name: `moved ${randomLowerString(8)}` },
+          },
+        },
+        { headers: { ...admin.headers, "x-version": moved.version } },
+      );
+      expect(renamed.status).toBe(200);
+      const { result, stale, gone } = await recordPurges(() =>
+        products({ id: taker.id }).patch(
+          { translations: { [LOCALE]: { name: moved.name } } },
+          { headers: { ...admin.headers, "x-version": taker.version } },
+        ),
+      );
+      expect(result.status).toBe(200);
+      expect(stale).toEqual(["products"]);
+      expect(gone.toSorted()).toEqual(
+        [`product:${taker.id}`, `product:${moved.id}`].toSorted(),
+      );
+      const { data } = await products
+        .slug({ slug: moved.slug })
+        .get({ query: { locale: LOCALE }, ...visitor });
+      expect(data?.id).toBe(taker.id);
+    });
+
+    test("a new product taking an old name drops the page its slug redirected to", async () => {
+      const { category, attribute } = await catalog();
+      const [moved] = await createTestProducts(testDb, 1);
+      expectDefined(moved);
+      await products({ id: moved.id }).patch(
+        {
+          translations: {
+            [LOCALE]: { name: `moved ${randomLowerString(8)}` },
+          },
+        },
+        { headers: { ...admin.headers, "x-version": moved.version } },
+      );
+      const { result, stale, gone } = await recordPurges(() =>
+        products.post({
+          translations: translated(moved.name),
+          status: "DRAFT",
+          categoryId: category.id,
+          ...ownStock([
+            {
+              price: 1000,
+              inventory: { quantity: 1 },
+              attributeValueIds: [attribute.values[0]?.id ?? ""],
+            },
+          ]),
+          images: [{ position: 0, file: image }],
+        }),
+      );
+      expect(result.status).toBe(201);
+      expect(stale).toEqual(["products"]);
+      expect(gone).toEqual([`product:${moved.id}`]);
+    });
+
     test("a rejected write purges nothing", async () => {
       const [product] = await createTestProducts(testDb, 1);
       expectDefined(product);
@@ -520,15 +602,13 @@ describe.concurrent("CDN cache", () => {
   test("every collection write refreshes the product listings", async () => {
     const handle = `collection-${randomLowerString(8)}`;
     const created = await recordPurges(() =>
-      collections.post({
-        translations: { [LOCALE]: { handle, name: "collection" } },
-      }),
+      collections.post({ handle, name: { [LOCALE]: "collection" } }),
     );
     expectDefined(created.result.data);
     const { id, version } = created.result.data;
     const patched = await recordPurges(() =>
       collections({ id }).patch(
-        { translations: { [LOCALE]: { handle, name: "renamed" } } },
+        { name: { [LOCALE]: "renamed" } },
         { headers: { ...admin.headers, "x-version": version } },
       ),
     );
@@ -537,6 +617,20 @@ describe.concurrent("CDN cache", () => {
       expect(stale).toEqual(["products"]);
       expect(gone).toEqual([]);
     }
+  });
+
+  test("disabling a language drops its pages", async () => {
+    const code = "qy";
+    await testDb.db
+      .insert(localeTable)
+      .values({ code, searchConfig: "simple" })
+      .onConflictDoNothing();
+    const { result, stale, gone } = await recordPurges(() =>
+      locales({ code }).patch({ enabled: false }),
+    );
+    expect(result.status).toBe(200);
+    expect(stale).not.toContain(`locale:${code}`);
+    expect(gone).toEqual([`locale:${code}`]);
   });
 
   describe("purges after a stock move", () => {

@@ -50,7 +50,7 @@ export const localeService = {
         .select(localeColumns)
         .from(localeTable)
         .orderBy(asc(localeTable.code))
-        .for("update");
+        .for("no key update");
       const current = locked.find((locale) => locale.code === code);
       if (!current) {
         return new LocaleNotFound();
@@ -80,8 +80,11 @@ export const localeService = {
         .returning(localeColumns);
       return updated as LocaleModel.localeResult;
     });
-    return purgeOnSuccess(outcome, {
-      stale: [tag.locales, ...CATALOG, tag.locale(code)],
-    });
+    return purgeOnSuccess(
+      outcome,
+      enabled === false
+        ? { stale: [tag.locales, ...CATALOG], gone: [tag.locale(code)] }
+        : { stale: [tag.locales, ...CATALOG, tag.locale(code)] },
+    );
   },
 };

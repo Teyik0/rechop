@@ -45,13 +45,13 @@ export async function nameTaken(
   );
 }
 
-export async function writeTranslations(
+export async function writeProductTranslations(
   tx: Tx,
   productId: string,
   translations: Record<string, ProductModel.productTranslation | null>,
   locales: LockedLocales,
   current: ProductModel.productResult["translations"] = {},
-) {
+): Promise<string[]> {
   const entries = Object.entries(translations);
   const removed = entries.flatMap(([locale, text]) => (text ? [] : [locale]));
   const rows = entries.flatMap(([locale, text]) =>
@@ -80,9 +80,9 @@ export async function writeTranslations(
       );
   }
   if (!rows.length) {
-    return;
+    return [];
   }
-  await tx
+  const freed = await tx
     .delete(productSlugRedirectTable)
     .where(
       or(
@@ -93,7 +93,8 @@ export async function writeTranslations(
           ),
         ),
       ),
-    );
+    )
+    .returning({ owner: productSlugRedirectTable.productId });
   const moved = rows.flatMap((row) => {
     const before = current[row.locale]?.slug;
     return before && before !== row.slug
@@ -128,4 +129,9 @@ export async function writeTranslations(
         description: rowColumn("excluded", productTranslationTable.description),
       },
     });
+  return [
+    ...new Set(
+      freed.flatMap(({ owner }) => (owner === productId ? [] : [owner])),
+    ),
+  ];
 }

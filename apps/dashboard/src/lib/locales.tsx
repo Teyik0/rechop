@@ -93,7 +93,7 @@ export function useShownLanguage() {
     setShown,
     showFirstError: (submit: Parameters<typeof focusFirstError>[0]) => {
       const failing = failingField(submit.formApi.state.fieldMeta);
-      const code = failing && languageOfField(failing, locales);
+      const code = failing && (languageOfField(failing, locales) ?? locale);
       if (code) {
         flushSync(() => setShown(code));
       }

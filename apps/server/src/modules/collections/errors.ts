@@ -18,9 +18,7 @@ export class CollectionHandleTaken extends HTTPError.id(
   "COLLECTION_HANDLE_ALREADY_EXISTS",
   "Conflict",
 ) {
-  static readonly constraints = [
-    "23505:CollectionTranslation_locale_handle_key",
-  ];
+  static readonly constraints = ["23505:Collection_handle_key"];
   override readonly detail = "A collection with this handle already exists";
 }
 

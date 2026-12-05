@@ -111,7 +111,9 @@ describe.concurrent("category POST", () => {
         ),
       ).toBe(0);
       expect(
-        await db.query.image.findMany({ where: { altText: name } }),
+        uploads.uploadedFiles.filter((upload) =>
+          upload.name.startsWith(`${name.replaceAll(" ", "-")}-`),
+        ),
       ).toEqual([]);
       expect(
         await db.$count(
@@ -186,7 +188,7 @@ describe.concurrent("category POST", () => {
       urlThumb: expect.any(String),
       urlMedium: expect.any(String),
       urlLarge: expect.any(String),
-      altText: name,
+      altText: null,
       position: 0,
     });
     expect(data.attributes).toEqual([]);
@@ -202,7 +204,7 @@ describe.concurrent("category POST", () => {
     expect(status).toBe(201);
     expectDefined(data);
     expect(data.name).toEqual(fr(name));
-    expect(data.image.altText).toBe(name);
+    expect(data.image.altText).toBeNull();
   });
 
   test("should error if name is already taken", async () => {
@@ -226,9 +228,6 @@ describe.concurrent("category POST", () => {
         detail: "A category with this name already exists",
       },
     });
-    expect(
-      await db.query.image.findMany({ where: { altText: "other category" } }),
-    ).toHaveLength(1);
     expect(
       uploads.uploadedFiles.filter(({ name }) =>
         name.startsWith("other-category-"),

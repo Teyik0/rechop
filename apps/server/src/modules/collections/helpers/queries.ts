@@ -6,6 +6,7 @@ import {
   collectionProductTable,
   productTable,
 } from "../../../../drizzle/schema";
+import { textByLocale } from "../../locales/helpers/translations";
 
 export const withItems = {
   items: {
@@ -13,7 +14,7 @@ export const withItems = {
     orderBy: { position: "asc" },
   },
   translations: {
-    columns: { locale: true, handle: true, name: true },
+    columns: { locale: true, name: true },
     orderBy: { locale: "asc" },
   },
 } as const;
@@ -24,16 +25,15 @@ export const shape = ({
   ...collection
 }: {
   items: { productId: string }[];
-  translations: { locale: string; handle: string; name: string }[];
+  translations: { locale: string; name: string }[];
   id: string;
+  handle: string;
   version: number;
   createdAt: Date;
   updatedAt: Date;
 }) => ({
   ...collection,
-  translations: Object.fromEntries(
-    translations.map(({ locale, ...text }) => [locale, text]),
-  ),
+  name: textByLocale(translations, "name"),
   productIds: items.map((item) => item.productId),
 });
 

@@ -5,11 +5,7 @@ import { collectionRouter } from "@spice-world/server/modules/collections";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { eq, inArray } from "drizzle-orm";
 
-import {
-  collectionTranslationTable,
-  localeTable,
-  productTable,
-} from "../drizzle/schema";
+import { collectionTable, localeTable, productTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   createSessionCookie,
@@ -31,7 +27,8 @@ describe.concurrent("Collection routes test", () => {
   const missingId = "00000000-0000-4000-8000-000000000000";
   const handle = () => `test-${randomLowerString(10)}`;
   const fields = (h: string, name: string) => ({
-    translations: { [LOCALE]: { handle: h, name } },
+    handle: h,
+    name: { [LOCALE]: name },
   });
   const query = { query: { locale: LOCALE } };
 
@@ -121,8 +118,8 @@ describe.concurrent("Collection routes test", () => {
       });
       const rows = await testDb.db
         .select()
-        .from(collectionTranslationTable)
-        .where(eq(collectionTranslationTable.handle, h));
+        .from(collectionTable)
+        .where(eq(collectionTable.handle, h));
       expect(rows).toHaveLength(0);
     });
 
@@ -170,10 +167,8 @@ describe.concurrent("Collection routes test", () => {
 
     test("rejects an unknown language", async () => {
       const { error, status } = await api.collections.post({
-        translations: {
-          [LOCALE]: { handle: handle(), name: "Known" },
-          zz: { handle: handle(), name: "Unknown" },
-        },
+        handle: handle(),
+        name: { [LOCALE]: "Known", zz: "Unknown" },
       });
       expect(status).toBe(404);
       expect(error?.value).toMatchObject({ code: "LOCALE_NOT_FOUND" });
@@ -182,62 +177,53 @@ describe.concurrent("Collection routes test", () => {
     test("rejects a collection missing an enabled language", async () => {
       const code = await disabledLocale("qa");
       const { error, status } = await api.collections.post({
-        translations: { [code]: { handle: handle(), name: "Only draft" } },
+        handle: handle(),
+        name: { [code]: "Only draft" },
       });
       expect(status).toBe(422);
       expect(error?.value).toMatchObject({ code: "TRANSLATION_MISSING" });
     });
 
-    test("keeps a handle unique per language only", async () => {
+    test("keeps one handle for every language", async () => {
       const code = await disabledLocale("qb");
-      const [h, other] = [handle(), handle()];
-      const first = await api.collections.post({
-        translations: {
-          [LOCALE]: { handle: h, name: "First" },
-          [code]: { handle: other, name: "Premier" },
-        },
+      const created = await api.collections.post({
+        handle: handle(),
+        name: { [LOCALE]: "First", [code]: "Premier" },
       });
-      expect(first.status).toBe(201);
-      const reused = await api.collections.post({
-        translations: {
-          [LOCALE]: { handle: other, name: "Second" },
-          [code]: { handle: h, name: "Second" },
-        },
-      });
-      expect(reused.status).toBe(201);
-      const taken = await api.collections.post({
-        translations: {
-          [LOCALE]: { handle: handle(), name: "Third" },
-          [code]: { handle: other, name: "Third" },
-        },
-      });
-      expect(taken.status).toBe(409);
-      expect(taken.error?.value).toMatchObject({
-        code: "COLLECTION_HANDLE_ALREADY_EXISTS",
+      expectDefined(created.data);
+      const moved = handle();
+      const { data, status } = await api
+        .collections({ id: created.data.id })
+        .patch(
+          { handle: moved },
+          { headers: { "x-version": created.data.version } },
+        );
+      expect(status).toBe(200);
+      expect(data).toMatchObject({
+        handle: moved,
+        name: { [LOCALE]: "First", [code]: "Premier" },
+        version: created.data.version + 1,
       });
     });
 
-    test("edits one field of a language, never a new language with only one", async () => {
+    test("renames one language and keeps the others", async () => {
       const code = await disabledLocale("qd");
       const h = handle();
-      const created = await api.collections.post(fields(h, "Before"));
-      expectDefined(created.data);
-      const collection = api.collections({ id: created.data.id });
-      const incomplete = await collection.patch(
-        { translations: { [code]: { name: "Avant" } } },
-        { headers: { "x-version": created.data.version } },
-      );
-      expect(incomplete.error).toMatchObject({
-        status: 422,
-        value: { code: "TRANSLATION_INCOMPLETE" },
+      const created = await api.collections.post({
+        handle: h,
+        name: { [LOCALE]: "Before", [code]: "Avant" },
       });
-      const { data, status } = await collection.patch(
-        { translations: { [LOCALE]: { name: "After" } } },
-        { headers: { "x-version": created.data.version } },
-      );
+      expectDefined(created.data);
+      const { data, status } = await api
+        .collections({ id: created.data.id })
+        .patch(
+          { name: { [LOCALE]: "After" } },
+          { headers: { "x-version": created.data.version } },
+        );
       expect(status).toBe(200);
       expect(data).toMatchObject({
-        ...fields(h, "After"),
+        handle: h,
+        name: { [LOCALE]: "After", [code]: "Avant" },
         version: created.data.version + 1,
       });
     });
@@ -245,15 +231,13 @@ describe.concurrent("Collection routes test", () => {
     test("removes a disabled language but never an enabled one", async () => {
       const code = await disabledLocale("qc");
       const created = await api.collections.post({
-        translations: {
-          [LOCALE]: { handle: handle(), name: "Both" },
-          [code]: { handle: handle(), name: "Les deux" },
-        },
+        handle: handle(),
+        name: { [LOCALE]: "Both", [code]: "Les deux" },
       });
       expectDefined(created.data);
       const collection = api.collections({ id: created.data.id });
       const required = await collection.patch(
-        { translations: { [LOCALE]: null } },
+        { name: { [LOCALE]: null } },
         { headers: { "x-version": created.data.version } },
       );
       expect(required.status).toBe(409);
@@ -261,15 +245,15 @@ describe.concurrent("Collection routes test", () => {
         code: "TRANSLATION_REQUIRED",
       });
       const { data, status } = await collection.patch(
-        { translations: { [code]: null } },
+        { name: { [code]: null } },
         { headers: { "x-version": created.data.version } },
       );
       expect(status).toBe(200);
       expect(data).toMatchObject({
-        translations: { [LOCALE]: created.data.translations[LOCALE] },
+        name: { [LOCALE]: "Both" },
         version: created.data.version + 1,
       });
-      expect(Object.keys(data?.translations ?? {})).toEqual([LOCALE]);
+      expect(Object.keys(data?.name ?? {})).toEqual([LOCALE]);
     });
   });
 

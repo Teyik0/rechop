@@ -45,7 +45,7 @@ import {
 } from "./errors";
 import { insertAttributes, insertValues } from "./helpers/attributes";
 import { findCategories, localize } from "./helpers/queries";
-import { defaultName, writeCategoryName } from "./helpers/translations";
+import { writeCategoryName } from "./helpers/translations";
 import * as CategoryModel from "./model";
 
 export const categoryService = {
@@ -136,7 +136,6 @@ export const categoryService = {
         await tx.insert(imageTable).values({
           ...uploadColumns(images[0] as MultiSizeUploadData),
           id: imageId,
-          altText: defaultName(name, locales),
           position: 0,
         });
         await tx.insert(categoryTable).values({ id, imageId });
@@ -214,21 +213,29 @@ export const categoryService = {
       db.transaction(
         // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Keep validation and ordered writes together in this atomic operation.
         async (tx) => {
-          const locales = await lockLocales(tx);
-          const untranslated = translationProblem(locales, {
-            created: [
-              ...created.flatMap((attribute) => [
-                attribute.name,
-                ...attribute.values,
-              ]),
-              ...valueCreates.map(({ value }) => value),
-            ],
-            edited: [
-              ...(name ? [name] : []),
-              ...nameUpdates.map((attribute) => attribute.name),
-              ...valueUpdates.map(({ value }) => value),
-            ],
-          });
+          const translates =
+            name !== undefined ||
+            created.length +
+              nameUpdates.length +
+              valueUpdates.length +
+              valueCreates.length >
+              0;
+          const untranslated =
+            translates &&
+            translationProblem(await lockLocales(tx), {
+              created: [
+                ...created.flatMap((attribute) => [
+                  attribute.name,
+                  ...attribute.values,
+                ]),
+                ...valueCreates.map(({ value }) => value),
+              ],
+              edited: [
+                ...(name ? [name] : []),
+                ...nameUpdates.map((attribute) => attribute.name),
+                ...valueUpdates.map(({ value }) => value),
+              ],
+            });
           if (untranslated) {
             return untranslated;
           }
@@ -306,12 +313,10 @@ export const categoryService = {
             );
           }
 
-          const altText = name && defaultName(name, locales);
-          const renamed = altText && altText !== current.image.altText;
-          if (imageUpdate || renamed) {
+          if (imageUpdate) {
             await tx
               .update(imageTable)
-              .set({ ...imageUpdate, ...(renamed && { altText }) })
+              .set(imageUpdate)
               .where(eq(imageTable.id, current.image.id));
           }
 

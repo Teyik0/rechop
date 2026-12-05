@@ -258,11 +258,12 @@ describe.concurrent("Checkout with a discount code", () => {
     expectDefined(category);
     const collectionId = Bun.randomUUIDv7();
     await testDb.db.transaction(async (tx) => {
-      await tx.insert(collectionTable).values({ id: collectionId });
+      await tx
+        .insert(collectionTable)
+        .values({ id: collectionId, handle: `c-${randomLowerString()}` });
       await tx.insert(collectionTranslationTable).values({
         collectionId,
         locale: LOCALE,
-        handle: `c-${randomLowerString()}`,
         name: "collection",
       });
     });

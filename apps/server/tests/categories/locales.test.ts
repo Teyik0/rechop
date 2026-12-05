@@ -35,7 +35,7 @@ describe.concurrent("category translations", () => {
     expectDefined(data);
     expect(data).toMatchObject({
       name,
-      image: { altText: name[LOCALE] },
+      image: { altText: null },
       attributes: [
         {
           name: both("couleur", "color"),

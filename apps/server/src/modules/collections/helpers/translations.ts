@@ -3,18 +3,18 @@ import { rowColumn } from "@spice-world/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { collectionTranslationTable } from "../../../../drizzle/schema";
-import { TranslationIncomplete } from "../../locales/errors";
-import type * as CollectionModel from "../model";
 
-export async function writeTranslations(
+export async function writeCollectionName(
   tx: Tx,
   collectionId: string,
-  translations: Record<string, CollectionModel.collectionTranslation | null>,
+  name: Record<string, string | null>,
 ) {
-  const entries = Object.entries(translations);
-  const removed = entries.flatMap(([locale, text]) => (text ? [] : [locale]));
+  const entries = Object.entries(name);
+  const removed = entries.flatMap(([locale, text]) =>
+    text === null ? [locale] : [],
+  );
   const rows = entries.flatMap(([locale, text]) =>
-    text ? [{ collectionId, locale, ...text }] : [],
+    text === null ? [] : [{ collectionId, locale, name: text }],
   );
   if (removed.length) {
     await tx
@@ -35,27 +35,7 @@ export async function writeTranslations(
           collectionTranslationTable.collectionId,
           collectionTranslationTable.locale,
         ],
-        set: {
-          handle: rowColumn("excluded", collectionTranslationTable.handle),
-          name: rowColumn("excluded", collectionTranslationTable.name),
-        },
+        set: { name: rowColumn("excluded", collectionTranslationTable.name) },
       });
   }
-}
-
-export function completed(
-  current: CollectionModel.collectionResult["translations"],
-  translations: NonNullable<CollectionModel.patchBody["translations"]>,
-) {
-  const texts: Record<string, CollectionModel.collectionTranslation | null> =
-    {};
-  for (const [locale, text] of Object.entries(translations)) {
-    const { handle, name } = { ...current[locale], ...text };
-    if (text && !(handle && name)) {
-      return new TranslationIncomplete(locale);
-    }
-    texts[locale] =
-      text && ({ handle, name } as CollectionModel.collectionTranslation);
-  }
-  return texts;
 }

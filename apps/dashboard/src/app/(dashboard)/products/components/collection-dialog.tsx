@@ -43,12 +43,6 @@ import {
 
 type Collection = CollectionModel.collectionResult;
 
-const useCollectionText = () => {
-  const { locale } = useLocales();
-  return (collection: Collection) =>
-    collection.translations[locale] ?? { handle: "", name: "" };
-};
-
 const collectionBody = t.Omit(CollectionModel.postBody, ["productIds"]);
 
 export function CollectionDialog({
@@ -95,12 +89,12 @@ function CollectionForm({
   onDeleted?: (id: string) => void;
   onSaved: (collection: Collection) => void;
 }) {
-  const { draftOf, locale, locales, withText } = useLocales();
+  const { draftOf, inDefault, locale, locales, withText } = useLocales();
   const { shown, setShown, showFirstError } = useShownLanguage();
-  const textOf = useCollectionText();
   const form = useAppForm({
     defaultValues: {
-      translations: draftOf({ handle: "", name: "" }, collection?.translations),
+      handle: collection?.handle ?? "",
+      name: draftOf("", collection?.name),
     },
     validators: { onSubmit: standardSchema(collectionBody) },
     onSubmitInvalid: showFirstError,
@@ -115,18 +109,17 @@ function CollectionForm({
         onSaved(data);
         return;
       }
-      const translations = textChanges(
-        collection.translations,
-        value.translations,
-      );
-      if (!translations) {
+      const name = textChanges(collection.name, value.name);
+      const handle =
+        value.handle === collection.handle ? undefined : value.handle;
+      if (!(name || handle)) {
         onSaved(collection);
         return;
       }
       const { data, error } = await api
         .collections({ id: collection.id })
         .patch(
-          { translations },
+          { ...(handle && { handle }), ...(name && { name }) },
           { headers: { "x-version": collection.version } },
         );
       if (error) {
@@ -142,7 +135,7 @@ function CollectionForm({
     <form action={submitOnce(form)} className="grid gap-6" noValidate>
       <DialogHeader>
         <DialogTitle>
-          {collection ? textOf(collection).name : "New Collection"}
+          {collection ? inDefault(collection.name) : "New Collection"}
         </DialogTitle>
         <DialogDescription>
           A curated list of products, shown in the store under its handle.
@@ -163,50 +156,45 @@ function CollectionForm({
           key={language.code}
           lang={language.code}
         >
-          {(["name", "handle"] as const).map((key) => (
-            <form.AppField
-              key={key}
-              name={`translations.${language.code}.${key}`}
-            >
-              {(field) => (
-                <field.TextField
-                  autoComplete="off"
-                  description={
-                    key === "handle"
-                      ? "Lowercase letters, digits and dashes. Used in the store URL."
-                      : undefined
-                  }
-                  label={key === "name" ? "Name" : "Handle"}
-                  onChange={(e) =>
-                    form.setFieldValue("translations", (texts) =>
-                      withText(texts, language.code, {
-                        handle: "",
-                        name: "",
-                        ...texts[language.code],
-                        [key]: e.target.value,
-                      }),
-                    )
-                  }
-                  placeholder={
-                    language.code === locale
-                      ? { name: "Summer Grill…", handle: "summer-grill…" }[key]
-                      : form.getFieldValue("translations")[locale]?.[key]
-                  }
-                  spellCheck={key === "name"}
-                  value={field.state.value ?? ""}
-                />
-              )}
-            </form.AppField>
-          ))}
+          <form.AppField name={`name.${language.code}`}>
+            {(field) => (
+              <field.TextField
+                autoComplete="off"
+                label="Name"
+                onChange={(e) =>
+                  form.setFieldValue("name", (texts) =>
+                    withText(texts, language.code, e.target.value),
+                  )
+                }
+                placeholder={
+                  language.code === locale
+                    ? "Summer Grill…"
+                    : form.getFieldValue("name")[locale]
+                }
+                value={field.state.value ?? ""}
+              />
+            )}
+          </form.AppField>
         </FieldGroup>
       ))}
+      <form.AppField name="handle">
+        {(field) => (
+          <field.TextField
+            autoComplete="off"
+            description="Lowercase letters, digits and dashes, the same in every language."
+            label="Handle"
+            placeholder="summer-grill…"
+            spellCheck={false}
+          />
+        )}
+      </form.AppField>
       <DialogFooter>
         {collection && onDeleted ? (
           <ConfirmDelete
             className="sm:mr-auto"
             description="Its products stay in the store; only the list is deleted. This cannot be undone."
             kind="Collection"
-            name={textOf(collection).name}
+            name={inDefault(collection.name)}
             onConfirm={async () => {
               const { error } = await api
                 .collections({ id: collection.id })
@@ -244,9 +232,12 @@ export function ProductCollections({
   onDeleted: (id: string) => void;
   value: string[];
 }) {
-  const textOf = useCollectionText();
+  const { inDefault } = useLocales();
   const names = new Map(
-    collections.map((collection) => [collection.id, textOf(collection).name]),
+    collections.map((collection) => [
+      collection.id,
+      inDefault(collection.name),
+    ]),
   );
   const selected = collections.filter(({ id }) => value.includes(id));
   return (
@@ -282,10 +273,10 @@ export function ProductCollections({
             >
               <span className="grid min-w-0 flex-1">
                 <span className="truncate text-sm font-medium">
-                  {textOf(collection).name}
+                  {inDefault(collection.name)}
                 </span>
                 <span className="text-muted-foreground truncate font-mono text-xs">
-                  /{textOf(collection).handle}
+                  /{collection.handle}
                 </span>
               </span>
               <CollectionDialog
@@ -297,7 +288,7 @@ export function ProductCollections({
                 onSaved={onCollection}
                 trigger={
                   <Button
-                    aria-label={`Edit ${textOf(collection).name}`}
+                    aria-label={`Edit ${inDefault(collection.name)}`}
                     size="icon-sm"
                     title="Edit"
                     type="button"
@@ -308,7 +299,7 @@ export function ProductCollections({
                 }
               />
               <Button
-                aria-label={`Remove from ${textOf(collection).name}`}
+                aria-label={`Remove from ${inDefault(collection.name)}`}
                 className="text-muted-foreground hover:text-destructive"
                 onClick={() =>
                   onChange(value.filter((id) => id !== collection.id))

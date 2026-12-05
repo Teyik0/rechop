@@ -25,7 +25,6 @@ CREATE TABLE "CategoryTranslation" (
 CREATE TABLE "CollectionTranslation" (
 	"collectionId" uuid,
 	"locale" text,
-	"handle" text NOT NULL,
 	"name" text NOT NULL,
 	CONSTRAINT "CollectionTranslation_pkey" PRIMARY KEY("collectionId","locale")
 );
@@ -67,13 +66,13 @@ INSERT INTO "ProductTranslation" ("productId", "locale", "c_searchConfig", "name
 INSERT INTO "CategoryTranslation" ("categoryId", "locale", "name") SELECT "id", 'fr', "name" FROM "Category";--> statement-breakpoint
 INSERT INTO "AttributeTranslation" ("attributeId", "categoryId", "locale", "name") SELECT "id", "categoryId", 'fr', "name" FROM "Attribute";--> statement-breakpoint
 INSERT INTO "AttributeValueTranslation" ("attributeValueId", "attributeId", "locale", "value") SELECT "id", "attributeId", 'fr', "value" FROM "AttributeValue";--> statement-breakpoint
-INSERT INTO "CollectionTranslation" ("collectionId", "locale", "handle", "name") SELECT "id", 'fr', "handle", "name" FROM "Collection";--> statement-breakpoint
+INSERT INTO "CollectionTranslation" ("collectionId", "locale", "name") SELECT "id", 'fr', "name" FROM "Collection";--> statement-breakpoint
+UPDATE "Image" SET "altText" = NULL WHERE "id" IN (SELECT "imageId" FROM "Category");--> statement-breakpoint
 ALTER TABLE "Order" ADD COLUMN "locale" text NOT NULL DEFAULT 'fr';--> statement-breakpoint
 ALTER TABLE "Order" ALTER COLUMN "locale" DROP DEFAULT;--> statement-breakpoint
 DROP INDEX "Attribute_categoryId_name_key";--> statement-breakpoint
 DROP INDEX "AttributeValue_attributeId_value_key";--> statement-breakpoint
 DROP INDEX "Category_name_key";--> statement-breakpoint
-DROP INDEX "Collection_handle_key";--> statement-breakpoint
 DROP INDEX "Product_name_key";--> statement-breakpoint
 DROP INDEX "Product_slug_key";--> statement-breakpoint
 DROP INDEX "Product_name_trgm_idx";--> statement-breakpoint
@@ -81,7 +80,6 @@ DROP INDEX "Product_nameSearch_idx";--> statement-breakpoint
 ALTER TABLE "Attribute" DROP COLUMN "name";--> statement-breakpoint
 ALTER TABLE "AttributeValue" DROP COLUMN "value";--> statement-breakpoint
 ALTER TABLE "Category" DROP COLUMN "name";--> statement-breakpoint
-ALTER TABLE "Collection" DROP COLUMN "handle";--> statement-breakpoint
 ALTER TABLE "Collection" DROP COLUMN "name";--> statement-breakpoint
 ALTER TABLE "Product" DROP COLUMN "nameSearch";--> statement-breakpoint
 ALTER TABLE "Product" DROP COLUMN "name";--> statement-breakpoint
@@ -92,7 +90,6 @@ CREATE UNIQUE INDEX "AttributeTranslation_categoryId_locale_name_key" ON "Attrib
 CREATE UNIQUE INDEX "AttributeValue_id_attributeId_key" ON "AttributeValue" ("id","attributeId");--> statement-breakpoint
 CREATE UNIQUE INDEX "AttributeValueTranslation_attributeId_locale_value_key" ON "AttributeValueTranslation" ("attributeId","locale","value");--> statement-breakpoint
 CREATE UNIQUE INDEX "CategoryTranslation_locale_name_key" ON "CategoryTranslation" ("locale","name");--> statement-breakpoint
-CREATE UNIQUE INDEX "CollectionTranslation_locale_handle_key" ON "CollectionTranslation" ("locale","handle");--> statement-breakpoint
 CREATE UNIQUE INDEX "Locale_code_searchConfig_key" ON "Locale" ("code","searchConfig");--> statement-breakpoint
 CREATE UNIQUE INDEX "Locale_isDefault_key" ON "Locale" ("isDefault") WHERE "isDefault";--> statement-breakpoint
 CREATE INDEX "ProductSlugRedirect_productId_idx" ON "ProductSlugRedirect" ("productId");--> statement-breakpoint

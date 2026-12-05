@@ -417,10 +417,10 @@ describe.concurrent("GET /products - Integration Tests", () => {
     const collectionId = Bun.randomUUIDv7();
     const handle = collectionId;
     await testDb.db.transaction(async (tx) => {
-      await tx.insert(collectionTable).values({ id: collectionId });
+      await tx.insert(collectionTable).values({ id: collectionId, handle });
       await tx
         .insert(collectionTranslationTable)
-        .values({ collectionId, locale: LOCALE, handle, name: handle });
+        .values({ collectionId, locale: LOCALE, name: handle });
     });
     await testDb.db.insert(collectionProductTable).values(
       curated.map((productId, position) => ({

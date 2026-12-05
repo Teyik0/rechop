@@ -6,8 +6,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import {
   attributeValueTable,
   attributeValueTranslationTable,
+  categoryTranslationTable,
   imageDeletionTable,
-  imageTable,
 } from "../../drizzle/schema";
 import type * as CategoryModel from "../../src/modules/categories/model";
 import { testDb } from "../setup";
@@ -71,8 +71,8 @@ describe.concurrent("category PATCH", () => {
       (tx) =>
         tx
           .select()
-          .from(imageTable)
-          .where(eq(imageTable.id, category.imageId))
+          .from(categoryTranslationTable)
+          .where(eq(categoryTranslationTable.categoryId, category.id))
           .for("update"),
       () => route.patch({ name: fr("renamed while running") }),
       () =>
@@ -1036,14 +1036,15 @@ describe.concurrent("category PATCH", () => {
     ).toEqual(["replacement"]);
   });
 
-  test("should update the image alt text when renamed without a file", async () => {
+  test("should leave the image without alt text when renamed", async () => {
     const category = await createTestCategory({ testDb });
     const name = `${category.name} renamed`;
     const { data } = await api
       .categories({ id: category.id })
       .patch({ name: fr(name) });
     expectDefined(data);
-    expect(data.image.altText).toBe(name);
+    expect(data.name).toEqual(fr(name));
+    expect(data.image.altText).toBeNull();
   });
 
   test("should update category with new name only", async () => {

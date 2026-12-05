@@ -1,9 +1,12 @@
+import type { Tx } from "@spice-world/server/lib/db";
+
 import {
   LocaleNotFound,
   TranslationMissing,
   TranslationRequired,
 } from "../errors";
 import type { LockedLocales } from "./queries";
+import { lockLocales } from "./queries";
 
 export function translationProblem(
   locales: LockedLocales,
@@ -34,6 +37,17 @@ export function translationProblem(
       return new TranslationRequired(removed.code);
     }
   }
+}
+
+export async function lockEdited(
+  tx: Tx,
+  edited: Record<string, unknown> | undefined,
+) {
+  if (!edited) {
+    return [] as LockedLocales;
+  }
+  const locales = await lockLocales(tx);
+  return translationProblem(locales, { edited: [edited] }) ?? locales;
 }
 
 export const textByLocale = <K extends string>(

@@ -168,8 +168,9 @@ export function LanguagesDialog({
         <DialogHeader>
           <DialogTitle>Languages</DialogTitle>
           <DialogDescription>
-            The store serves every live language. Prices, stock and images are
-            shared; names and descriptions are translated.
+            The store shows the default language; every live language is
+            complete and served by the API and to shopping agents. Prices, stock
+            and images are shared; names and descriptions are translated.
           </DialogDescription>
         </DialogHeader>
         <ul aria-label="Languages" className="divide-y border-y">

@@ -8,7 +8,10 @@ import {
   collectionTranslationTable,
 } from "../../../drizzle/schema";
 import { defaultLocale, lockLocales } from "../locales/helpers/queries";
-import { translationProblem } from "../locales/helpers/translations";
+import {
+  lockEdited,
+  translationProblem,
+} from "../locales/helpers/translations";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import {
   CollectionFull,
@@ -18,7 +21,7 @@ import {
   CollectionVersionConflict,
 } from "./errors";
 import { find, setProducts, shape, withItems } from "./helpers/queries";
-import { completed, writeTranslations } from "./helpers/translations";
+import { writeCollectionName } from "./helpers/translations";
 import type * as CollectionModel from "./model";
 
 export const collectionService = {
@@ -47,19 +50,19 @@ export const collectionService = {
     return (await find(id)) ?? new CollectionNotFound();
   },
 
-  async post({ productIds = [], translations }: CollectionModel.postBody) {
+  async post({ handle, name, productIds = [] }: CollectionModel.postBody) {
     const id = Bun.randomUUIDv7();
     const collection = await catchConstraints(
       [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
       db.transaction(async (tx) => {
         const untranslated = translationProblem(await lockLocales(tx), {
-          created: [translations],
+          created: [name],
         });
         if (untranslated) {
           return untranslated;
         }
-        await tx.insert(collectionTable).values({ id });
-        await writeTranslations(tx, id, translations);
+        await tx.insert(collectionTable).values({ id, handle });
+        await writeCollectionName(tx, id, name);
         await setProducts(tx, id, productIds);
         return (await find(id, tx)) as CollectionModel.collectionResult;
       }),
@@ -75,32 +78,21 @@ export const collectionService = {
 
   async patch({
     id,
+    handle,
+    name,
     productIds,
-    translations,
     expectedVersion,
   }: uuidGuard & CollectionModel.patchBody & ExpectedVersion) {
     const result = await catchConstraints(
       [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
       db.transaction(async (tx) => {
-        const untranslated =
-          translations &&
-          translationProblem(await lockLocales(tx), {
-            edited: [translations],
-          });
-        if (untranslated) {
-          return untranslated;
-        }
-        const current = await find(id, tx);
-        const texts =
-          current &&
-          translations &&
-          completed(current.translations, translations);
-        if (texts instanceof Error) {
-          return texts;
+        const locales = await lockEdited(tx, name);
+        if (locales instanceof Error) {
+          return locales;
         }
         const [row] = await tx
           .update(collectionTable)
-          .set({ version: sql`${collectionTable.version} + 1` })
+          .set({ handle, version: sql`${collectionTable.version} + 1` })
           .where(
             and(
               eq(collectionTable.id, id),
@@ -113,8 +105,8 @@ export const collectionService = {
             ? new CollectionVersionConflict()
             : new CollectionNotFound();
         }
-        if (texts) {
-          await writeTranslations(tx, id, texts);
+        if (name) {
+          await writeCollectionName(tx, id, name);
         }
         if (productIds) {
           await setProducts(tx, id, productIds);

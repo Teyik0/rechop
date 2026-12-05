@@ -25,7 +25,7 @@ import { status } from "elysia";
 
 import {
   collectionProductTable,
-  collectionTranslationTable,
+  collectionTable,
   commentTable,
   imageTable,
   inventoryTable,
@@ -44,7 +44,10 @@ import {
   inDefaultLocale,
   lockLocales,
 } from "../locales/helpers/queries";
-import { translationProblem } from "../locales/helpers/translations";
+import {
+  lockEdited,
+  translationProblem,
+} from "../locales/helpers/translations";
 import type * as LocaleModel from "../locales/model";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { uploadFileErrStatus } from "../shared";
@@ -97,7 +100,7 @@ import {
   completed,
   firstName,
   nameTaken,
-  writeTranslations,
+  writeProductTranslations,
 } from "./helpers/translations";
 import { insertVariants, lockVariants } from "./helpers/variants";
 import type * as ProductModel from "./model";
@@ -137,14 +140,10 @@ export const productService = {
               eq(collectionProductTable.productId, productTable.id),
             )
             .innerJoin(
-              collectionTranslationTable,
+              collectionTable,
               and(
-                eq(
-                  collectionTranslationTable.collectionId,
-                  collectionProductTable.collectionId,
-                ),
-                eq(collectionTranslationTable.locale, locale),
-                eq(collectionTranslationTable.handle, collection),
+                eq(collectionTable.id, collectionProductTable.collectionId),
+                eq(collectionTable.handle, collection),
               ),
             );
         }
@@ -419,6 +418,7 @@ export const productService = {
     }
 
     const id = Bun.randomUUIDv7();
+    let freed: string[] = [];
     const product = await catchConstraints(
       [
         ProductNameTaken,
@@ -449,7 +449,7 @@ export const productService = {
           categoryId,
           status: requestedStatus,
         });
-        await writeTranslations(tx, id, translations, locales);
+        freed = await writeProductTranslations(tx, id, translations, locales);
         const refs = await insertInventories(tx, id, inventories);
         await insertImages(tx, id, images, uploads);
         await insertVariants(tx, id, variants, refs);
@@ -466,7 +466,7 @@ export const productService = {
     }
     return purgeOnSuccess(
       status("Created", product as ProductModel.productResult),
-      { stale: [tag.products] },
+      { stale: [tag.products], gone: freed.map(tag.product) },
     );
   },
 
@@ -572,6 +572,7 @@ export const productService = {
       ...(vOps?.update ?? []),
     ]);
     let consumers: string[] = [];
+    let freed: string[] = [];
 
     const outcome = await catchConstraints(
       [
@@ -587,12 +588,9 @@ export const productService = {
         StockInUse,
       ],
       db.transaction(async (tx) => {
-        const locales = await lockLocales(tx);
-        const untranslated = translationProblem(locales, {
-          edited: [translations ?? {}],
-        });
-        if (untranslated) {
-          return untranslated;
+        const locales = await lockEdited(tx, translations);
+        if (locales instanceof Error) {
+          return locales;
         }
         const conflict = await stockConflict(tx, {
           held,
@@ -628,7 +626,13 @@ export const productService = {
           return new ProductVersionConflict();
         }
 
-        await writeTranslations(tx, id, texts, locales, current.translations);
+        freed = await writeProductTranslations(
+          tx,
+          id,
+          texts,
+          locales,
+          current.translations,
+        );
         if (uploads.length) {
           await claimUploads(tx, uploads);
         }
@@ -671,7 +675,9 @@ export const productService = {
     );
     const purged = productPurge(
       [id],
-      renamed(translations) || requestedStatus !== undefined,
+      renamed(translations, current.translations) ||
+        requestedStatus !== undefined,
+      freed,
     );
     return purgeOnSuccess(outcome, {
       ...purged,

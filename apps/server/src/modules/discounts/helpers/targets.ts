@@ -2,6 +2,7 @@ import { db } from "@spice-world/server/lib/db";
 import type { Tx } from "@spice-world/server/lib/db";
 import type { AnyColumn, SQL } from "drizzle-orm";
 import { and, asc, eq, ilike, inArray, isNotNull, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { alias, union } from "drizzle-orm/pg-core";
 
 import {
@@ -15,7 +16,7 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
-import { defaultLocale } from "../../locales/helpers/queries";
+import { defaultLocale, inDefaultLocale } from "../../locales/helpers/queries";
 import { variantLabel } from "../../products/helpers/variants";
 import { likePattern } from "../../shared";
 import { targetTables } from "../constants";
@@ -23,13 +24,11 @@ import type * as DiscountModel from "../model";
 
 const ownerProduct = alias(productTranslationTable, "ownerProduct");
 const stockOwner = alias(productTranslationTable, "stockOwner");
-const inDefaultLocale = (locale: AnyColumn) =>
-  eq(locale, sql`${defaultLocale}`);
 const label = variantLabel(sql`${defaultLocale}`);
 const productText = (
-  table: { productId: AnyColumn; locale: AnyColumn },
+  table: { productId: AnyColumn; locale: AnyPgColumn },
   id: AnyColumn,
-) => and(eq(table.productId, id), inDefaultLocale(table.locale));
+) => and(eq(table.productId, id), inDefaultLocale(table));
 const targetType = sql<DiscountModel.targetType>`case
   when ${discountTargetTable.productId} is not null then 'product'
   when ${discountTargetTable.variantId} is not null then 'variant'
@@ -66,7 +65,7 @@ export const labeledTargets = (tx: Tx | typeof db, discountIds: string[]) =>
       categoryTranslationTable,
       and(
         eq(categoryTranslationTable.categoryId, discountTargetTable.categoryId),
-        inDefaultLocale(categoryTranslationTable.locale),
+        inDefaultLocale(categoryTranslationTable),
       ),
     )
     .leftJoin(
@@ -76,7 +75,7 @@ export const labeledTargets = (tx: Tx | typeof db, discountIds: string[]) =>
           collectionTranslationTable.collectionId,
           discountTargetTable.collectionId,
         ),
-        inDefaultLocale(collectionTranslationTable.locale),
+        inDefaultLocale(collectionTranslationTable),
       ),
     )
     .leftJoin(
@@ -238,7 +237,7 @@ export const searchTargets = (q: string) => {
         categoryTranslationTable,
         and(
           eq(categoryTranslationTable.categoryId, productTable.categoryId),
-          inDefaultLocale(categoryTranslationTable.locale),
+          inDefaultLocale(categoryTranslationTable),
         ),
       )
       .where(ilike(productTranslationTable.name, pattern))
@@ -264,7 +263,7 @@ export const searchTargets = (q: string) => {
       .from(categoryTranslationTable)
       .where(
         and(
-          inDefaultLocale(categoryTranslationTable.locale),
+          inDefaultLocale(categoryTranslationTable),
           ilike(categoryTranslationTable.name, pattern),
         ),
       )
@@ -280,7 +279,7 @@ export const searchTargets = (q: string) => {
       .from(collectionTranslationTable)
       .where(
         and(
-          inDefaultLocale(collectionTranslationTable.locale),
+          inDefaultLocale(collectionTranslationTable),
           ilike(collectionTranslationTable.name, pattern),
         ),
       )

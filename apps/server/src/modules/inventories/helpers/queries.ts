@@ -20,7 +20,7 @@ import {
   productTranslationTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
-import { defaultLocale } from "../../locales/helpers/queries";
+import { inDefaultLocale } from "../../locales/helpers/queries";
 import { available } from "../../products/helpers/listing";
 import { likePattern } from "../../shared";
 import { URGENCY } from "../constants";
@@ -35,12 +35,11 @@ export const inState = (value: keyof typeof URGENCY) =>
 export const tally = (where: SQL | undefined = sql`true`) =>
   sql<number>`(count(*) filter (where ${where ?? sql`true`}))::int`;
 
-const inDefaultLocale = eq(
-  productTranslationTable.locale,
-  sql`${defaultLocale}`,
-);
 export const translationOf = (owner: AnyPgColumn) =>
-  and(eq(productTranslationTable.productId, owner), inDefaultLocale);
+  and(
+    eq(productTranslationTable.productId, owner),
+    inDefaultLocale(productTranslationTable),
+  );
 
 export const named = (name?: string) => {
   if (!name) {
@@ -53,7 +52,10 @@ export const named = (name?: string) => {
       .select({ id: productTranslationTable.productId })
       .from(productTranslationTable)
       .where(
-        and(inDefaultLocale, ilike(productTranslationTable.name, pattern)),
+        and(
+          inDefaultLocale(productTranslationTable),
+          ilike(productTranslationTable.name, pattern),
+        ),
       )}))`,
   );
 };

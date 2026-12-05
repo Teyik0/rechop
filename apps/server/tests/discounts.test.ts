@@ -357,11 +357,12 @@ describe.concurrent("Discount routes", () => {
   test("replacing the targets while one is deleted fails cleanly instead of deadlocking", async () => {
     const collectionId = Bun.randomUUIDv7();
     await testDb.db.transaction(async (tx) => {
-      await tx.insert(collectionTable).values({ id: collectionId });
+      await tx
+        .insert(collectionTable)
+        .values({ id: collectionId, handle: `c-${randomLowerString()}` });
       await tx.insert(collectionTranslationTable).values({
         collectionId,
         locale: LOCALE,
-        handle: `c-${randomLowerString()}`,
         name: "collection",
       });
     });

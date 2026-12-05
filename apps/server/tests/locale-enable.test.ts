@@ -32,11 +32,12 @@ describe.concurrent("Enabling a language during a catalog write", () => {
         await testDb.db
           .insert(localeTable)
           .values({ code: "en", searchConfig: "english" });
-        await tx.insert(collectionTable).values({ id });
+        await tx
+          .insert(collectionTable)
+          .values({ id, handle: randomLowerString() });
         await tx.insert(collectionTranslationTable).values({
           collectionId: id,
           locale: LOCALE,
-          handle: randomLowerString(),
           name: randomLowerString(),
         });
       },

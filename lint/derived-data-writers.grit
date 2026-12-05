@@ -38,8 +38,8 @@ or {
   written_only_by(
     table = `productTranslationTable`,
     columns = `searchConfig`,
-    writer = `writeTranslations`,
-    message = "ProductTranslation.c_searchConfig is derived: only writeTranslations writes it"
+    writer = `writeProductTranslations`,
+    message = "ProductTranslation.c_searchConfig is derived: only writeProductTranslations writes it"
   ),
   written_only_by(
     table = `discountCodeTable`,
