@@ -1,0 +1,21 @@
+lint/derived-data-writers.grit
+  s_3a70b78608fe1a::t_f231d62942da9a 28
+  s_3a70b78608fe1a::t_f858408b979d2a 3,5,9,12-13,15-16,19-27,29-43
+  s_3a70b78608fe1a::t_9ccb556bf39b99 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b67527bed08e5b6e336f8d32e6c67743169f47fb",
+  "prompts": {},
+  "sessions": {
+    "s_3a70b78608fe1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9204c42e-e6ba-4eb8-91ec-a4a61b550dee",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
