@@ -15,6 +15,7 @@ import {
   delegatedUsers,
   isActive,
   isMcpAdmin,
+  onOrigin,
   requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import type { User } from "@spice-world/server/plugins/auth.plugin";
@@ -221,7 +222,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
         challengeScopes: [readScope],
         isScopeSatisfied,
       },
-    )(call);
+    )(new Request(onOrigin(call.url, requestOrigin(call)), call));
   };
 };
 

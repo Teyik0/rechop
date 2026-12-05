@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import {
   authIssuer,
   mcpResourceUrl,
@@ -121,13 +122,17 @@ const exchange = async (
   redirectUrl: string,
   verifier: string,
   resource: string,
+  headers: Record<string, string> = {},
 ) => {
   const code = new URL(redirectUrl).searchParams.get("code");
   expectDefined(code);
   const response = await auth.handler(
     new Request(`${authIssuer(resource)}/oauth2/token`, {
       method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        ...headers,
+      },
       body: new URLSearchParams({
         grant_type: "authorization_code",
         code,
@@ -142,6 +147,41 @@ const exchange = async (
     access_token: string;
   };
   return token;
+};
+
+const dpopProof = async (
+  keys: CryptoKeyPair,
+  htu: string,
+  accessToken?: string,
+) => {
+  const encoded = (value: object) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  const { crv, kty, x, y } = await crypto.subtle.exportKey(
+    "jwk",
+    keys.publicKey,
+  );
+  const signingInput = `${encoded({ alg: "ES256", typ: "dpop+jwt", jwk: { crv, kty, x, y } })}.${encoded(
+    {
+      htm: "POST",
+      htu,
+      jti: crypto.randomUUID(),
+      iat: Math.floor(Date.now() / 1000),
+      ...(accessToken && {
+        ath: base64url(
+          await crypto.subtle.digest(
+            "SHA-256",
+            new TextEncoder().encode(accessToken),
+          ),
+        ),
+      }),
+    },
+  )}`;
+  const signature = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    keys.privateKey,
+    new TextEncoder().encode(signingInput),
+  );
+  return `${signingInput}.${base64url(signature)}`;
 };
 
 const connectCustomer = async (
@@ -170,6 +210,7 @@ const rpc = (
   token: string | null,
   method: string,
   params: Record<string, unknown> = {},
+  headers: Record<string, string> = {},
 ) =>
   app.handle(
     new Request(resource, {
@@ -181,6 +222,7 @@ const rpc = (
         "mcp-method": method,
         ...(typeof params.name === "string" && { "mcp-name": params.name }),
         ...(token && { authorization: `Bearer ${token}` }),
+        ...headers,
       },
       body: JSON.stringify({
         jsonrpc: "2.0",
@@ -286,6 +328,40 @@ describe.concurrent("shop MCP", () => {
     expect(own.status).toBe(200);
     const first = await rpc(shopMcpResourceUrl, token, "tools/list");
     expect(first.status).toBe(401);
+  });
+
+  test("accepts a DPoP proof made for the public shop URL behind the proxy", async () => {
+    const keys = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["sign", "verify"],
+    );
+    const cookie = await createSessionCookie(testDb, "user");
+    const clientId = await registerClient();
+    const { oauthQuery, verifier } = await authorize(cookie, clientId, {
+      scope: "shop:read",
+      resource: shopMcpResourceUrl,
+    });
+    const consented = await consent(cookie, oauthQuery, shopMcpResourceUrl);
+    const { url } = (await consented.json()) as { url: string };
+    const token = await exchange(clientId, url, verifier, shopMcpResourceUrl, {
+      dpop: await dpopProof(
+        keys,
+        `${authIssuer(shopMcpResourceUrl)}/oauth2/token`,
+      ),
+    });
+    const call = await rpc(
+      "http://api.internal/shop/mcp",
+      null,
+      "tools/list",
+      {},
+      {
+        [PUBLIC_ORIGIN_HEADER]: new URL(shopMcpResourceUrl).origin,
+        authorization: `DPoP ${token}`,
+        dpop: await dpopProof(keys, shopMcpResourceUrl, token),
+      },
+    );
+    expect(call.status).toBe(200);
   });
 
   test("signs in and asks consent on the host the agent connects through", async () => {

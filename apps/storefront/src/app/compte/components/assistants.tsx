@@ -41,15 +41,18 @@ export function Assistants({ apps }: { apps: appItem[] }) {
 
 function Revoke({ clientId }: { clientId: string }) {
   const [confirming, setConfirming] = useState<boolean>();
+  const [revoking, setRevoking] = useState(false);
   return confirming ? (
     <span
       className="flex items-start gap-4"
+      onSubmitCapture={() => setRevoking(true)}
       ref={(span) => span?.querySelector("button")?.focus()}
     >
       <Action
         className={textLink}
         run={async () => {
           const { error } = await api.account.apps({ clientId }).delete();
+          setRevoking(false);
           return error && { message: error.value.detail ?? error.value.title };
         }}
       >
@@ -57,6 +60,7 @@ function Revoke({ clientId }: { clientId: string }) {
       </Action>
       <button
         className={textLink}
+        disabled={revoking}
         onClick={() => setConfirming(false)}
         type="button"
       >

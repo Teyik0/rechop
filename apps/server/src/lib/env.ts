@@ -107,6 +107,12 @@ export const origins = [
   ...new Set([...env.WEB_ORIGINS.split(","), ...shopOrigins]),
 ];
 
+if (origins.some((origin) => new URL(origin).origin !== origin)) {
+  throw new Error(
+    `WEB_ORIGINS and SHOP_ORIGINS must list canonical origins: ${origins.join(",")}`,
+  );
+}
+
 export const authIssuer = (url: string) => new URL("/api/auth", url).href;
 
 export const mcpResourceUrl = new URL("/mcp", env.DASHBOARD_URL).href;

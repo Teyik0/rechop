@@ -64,7 +64,7 @@ const publicOrigin = (request?: Request) => {
     : undefined;
 };
 
-const onOrigin = (url: string, origin: string) => {
+export const onOrigin = (url: string, origin: string) => {
   const { pathname, search } = new URL(url);
   return `${origin}${pathname}${search}`;
 };
