@@ -15,23 +15,9 @@ import {
   AttributeValueNotFound,
   AttributeValueTaken,
 } from "./errors";
+import { attributeTags, categoryOf } from "./helpers/tags";
 import type * as AttributeModel from "./model";
 import type * as AttributeValueModel from "./value-model";
-
-/** Everything that embeds the attributes of a category. */
-const attributeTags = (categoryId: string) => [
-  tag.attributes,
-  tag.categories,
-  tag.category(categoryId),
-];
-
-const categoryOf = async (attributeId: string) => {
-  const [attribute] = await db
-    .select({ categoryId: attributeTable.categoryId })
-    .from(attributeTable)
-    .where(eq(attributeTable.id, attributeId));
-  return attribute?.categoryId;
-};
 
 export const attributeService = {
   findOptions: {

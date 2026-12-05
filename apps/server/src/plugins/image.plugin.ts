@@ -16,6 +16,7 @@ async function deleteFiles(keys: string[]) {
 }
 
 export const imageCleanupPlugin = new Elysia({
+  normalize: false,
   name: "image-cleanup",
 })
   .use(loggerPlugin)

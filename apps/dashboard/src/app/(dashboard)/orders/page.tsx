@@ -31,12 +31,11 @@ import {
 import { defineRoute } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
-import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { CalendarIcon, ListFilterIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 
-import type { QueryState, SortOption } from "../../../components/filters";
+import type { QueryState } from "../../../components/filters";
 import {
   ActiveFilters,
   ColumnHeader,
@@ -66,50 +65,26 @@ import {
   OrderStatusBadge,
   ShippingState,
 } from "./components/order-status";
-
-const PAGE_SIZE = 25;
-const NUMBER_SIGN = /^#/u;
-const toQ = (value: string) =>
-  value.trim().replace(NUMBER_SIGN, "") || undefined;
-const STATUSES = OrderModel.OrderStatus.anyOf.map(({ const: s }) => s);
-const SHIPPING_STATUSES = OrderModel.ShippingStatus.anyOf.map(
-  ({ const: s }) => s,
-);
-const SHIPPING = {
-  PENDING: "Not Shipped",
-  SHIPPED: "Shipped",
-  DELIVERED: "Delivered",
-} satisfies Record<OrderModel.ShippingStatus, string>;
-const PERIODS = {
-  "1d": "Last 24 Hours",
-  "7d": "Last 7 Days",
-  "30d": "Last 30 Days",
-  "90d": "Last 90 Days",
-  "365d": "Last 12 Months",
-} satisfies Record<OrderModel.OrderPeriod, string>;
-const PERIOD_KEYS = OrderModel.OrderPeriod.anyOf.map(({ const: p }) => p);
-const SORTS = { createdAt: "Date", totalAmount: "Total" } satisfies Record<
-  NonNullable<OrderModel.getQuery["sortBy"]>,
-  string
->;
-
-type OrderSort = SortOption<NonNullable<OrdersQuery["sortBy"]>>;
-const DATE_SORTS: OrderSort[] = [
-  ["createdAt", "desc", "Newest First"],
-  ["createdAt", "asc", "Oldest First"],
-];
-const TOTAL_SORTS: OrderSort[] = [
-  ["totalAmount", "desc", "Highest First"],
-  ["totalAmount", "asc", "Lowest First"],
-];
-
-const ordersQuery = t.Omit(OrderModel.getQuery, ["skip", "take"], {
-  additionalProperties: false,
-});
-type OrdersQuery = UnwrapSchema<typeof ordersQuery>;
+import {
+  DATE_SORTS,
+  NUMBER_SIGN,
+  PAGE_SIZE,
+  PERIOD_KEYS,
+  PERIODS,
+  SHIPPING,
+  SHIPPING_STATUSES,
+  SORTS,
+  STATUSES,
+  TOTAL_SORTS,
+} from "./constants";
 
 export const route = defineRoute("/(dashboard)/orders/")
-  .config({ mode: "ssr", query: ordersQuery })
+  .config({
+    mode: "ssr",
+    query: t.Omit(OrderModel.getQuery, ["skip", "take"], {
+      additionalProperties: false,
+    }),
+  })
   .loader(async ({ headers: { cookie }, query }) => {
     const [orders, facets, stock] = await Promise.all([
       api.orders.get.live({
@@ -151,6 +126,10 @@ export const route = defineRoute("/(dashboard)/orders/")
       <Orders facets={facets} query={query} stockName={stockName} />
     </Page>
   ));
+
+const toQ = (value: string) =>
+  value.trim().replace(NUMBER_SIGN, "") || undefined;
+type OrdersQuery = Omit<OrderModel.getQuery, "skip" | "take">;
 
 function statsOf(
   facets: OrderModel.facets,

@@ -11,8 +11,7 @@ import { Suspense, useState, useTransition } from "react";
 import { AuthHeading } from "../../../components/auth-heading";
 import { authClient } from "../../../lib/api";
 import { finishSignIn } from "../../../lib/sign-in";
-
-const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
+import { YEAR_MS } from "./constants";
 
 export const route = defineRoute("/(login)/signin/")
   .config({ mode: "ssg" })

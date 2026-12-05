@@ -19,40 +19,7 @@ import { Suspense, useState, useSyncExternalStore, useTransition } from "react";
 import { AuthHeading } from "../../../components/auth-heading";
 import { authClient } from "../../../lib/api";
 import { navigateTo } from "../../../lib/sign-in";
-
-const scopeLabels: Record<string, string> = {
-  email: "Read your email address",
-  "mcp:read": "Read the catalog, orders and customer accounts",
-  "mcp:write": "Change the catalog, inventories and orders",
-  offline_access: "Stay connected while you are away",
-  openid: "Sign you in",
-  profile: "Read your name and picture",
-};
-
-const scopeLabel = (scope: string) => scopeLabels[scope] ?? scope;
-
-const hostOf = (value: string) =>
-  URL.canParse(value) ? new URL(value).host || value : value;
-
-interface ConsentDetails {
-  clientHost?: string;
-  clientName: string;
-  kind: "consent";
-  redirectHost?: string;
-  scopes: string[];
-  verified: boolean;
-}
-
-interface Denial {
-  kind: "denied";
-  link: { label: string; to: string };
-  message: string;
-  title: string;
-}
-
-type ConsentView = ConsentDetails | Denial;
-
-const backToSignIn = { label: "Back to Sign In", to: "/signin" };
+import { backToSignIn, scopeLabels } from "./constants";
 
 export const route = defineRoute("/(login)/consent/")
   .config({
@@ -132,6 +99,29 @@ export const route = defineRoute("/(login)/consent/")
       </Await>
     </Suspense>
   ));
+
+const scopeLabel = (scope: string) => scopeLabels[scope] ?? scope;
+
+const hostOf = (value: string) =>
+  URL.canParse(value) ? new URL(value).host || value : value;
+
+interface ConsentDetails {
+  clientHost?: string;
+  clientName: string;
+  kind: "consent";
+  redirectHost?: string;
+  scopes: string[];
+  verified: boolean;
+}
+
+interface Denial {
+  kind: "denied";
+  link: { label: string; to: string };
+  message: string;
+  title: string;
+}
+
+type ConsentView = ConsentDetails | Denial;
 
 const noSubscription = () => () => undefined;
 

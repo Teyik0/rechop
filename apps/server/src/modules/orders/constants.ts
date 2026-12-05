@@ -1,0 +1,22 @@
+import type * as OrderModel from "./model";
+
+export const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
+export const STALE_BATCH = 20;
+
+export const PERIODS = {
+  "1d": "1 day",
+  "7d": "7 days",
+  "30d": "30 days",
+  "90d": "90 days",
+  "365d": "365 days",
+} satisfies Record<OrderModel.OrderPeriod, string>;
+
+export const ORDER_NUMBER = /^[1-9]\d{0,9}$/u;
+export const MAX_ORDER_NUMBER = 2_147_483_647;
+
+export const STOCK_CHANGES = {
+  reserve: { onHand: 0, reserved: 1 },
+  release: { onHand: 0, reserved: -1 },
+  fulfil: { onHand: -1, reserved: -1 },
+  return: { onHand: 1, reserved: 0 },
+} as const;

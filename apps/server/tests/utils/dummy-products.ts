@@ -9,7 +9,7 @@ import {
 import {
   refreshListing,
   refreshPerUnit,
-} from "../../src/modules/products/service";
+} from "../../src/modules/products/helpers/listing";
 import type { TestDatabase } from "./db-manager";
 
 const categoriesData = [

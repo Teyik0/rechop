@@ -3,6 +3,7 @@ import Stripe from "stripe";
 
 import { env } from "../../lib/env";
 import { stripeClient } from "../../lib/stripe";
+import type { CartLine } from "./helpers/cart";
 
 export interface CheckoutItem {
   currency: string;
@@ -94,5 +95,42 @@ export async function refundStripePayment(paymentIntentId: string) {
     }
     log.error({ message: "Stripe refund failed", paymentIntentId, error });
     return null;
+  }
+}
+
+export const stripeItems = ({
+  lines,
+  shippingAmount,
+}: {
+  lines: CartLine[];
+  shippingAmount: number;
+}) => [
+  ...lines.map(({ productName, unitPrice, currency, quantity }) => ({
+    name: productName,
+    priceInCents: unitPrice,
+    currency,
+    quantity,
+  })),
+  ...(shippingAmount
+    ? [
+        {
+          name: "Livraison",
+          priceInCents: shippingAmount,
+          currency: lines[0]?.currency ?? "EUR",
+          quantity: 1,
+        },
+      ]
+    : []),
+];
+
+export async function expireUnused(sessionId: string) {
+  try {
+    await closeStripeCheckout(sessionId);
+  } catch (error) {
+    log.warn({
+      message: "Unused Stripe session not expired",
+      sessionId,
+      error,
+    });
   }
 }

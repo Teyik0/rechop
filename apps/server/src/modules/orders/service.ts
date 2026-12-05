@@ -1,122 +1,62 @@
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import { db, rowColumn } from "@spice-world/server/lib/db";
-import { env } from "@spice-world/server/lib/env";
 import type { SQL } from "drizzle-orm";
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  gt,
-  gte,
-  ilike,
-  inArray,
-  lt,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { status } from "elysia";
 import { log } from "evlog";
-import { Resend } from "resend";
 
 import {
-  attributeValueTable,
-  attributeValueToProductVariantTable,
-  imageTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
-  productTable,
   productVariantTable,
-  userTable,
   variantInventoryTable,
 } from "../../../drizzle/schema";
 import { InsufficientStock } from "../products/errors";
-import { MAX_PRICE } from "../products/model";
-import { available, refreshMoved } from "../products/service";
 import type { uuidGuard } from "../shared";
-import { likePattern } from "../shared";
+import { CHECKOUT_HOLD_MS, STALE_BATCH } from "./constants";
 import {
   InvalidShippingTransition,
-  InvalidStatusTransition,
   NoPaymentToRefund,
   OrderAlreadyPaid,
-  OrderAmountTooLarge,
   OrderNotFound,
-  OrderRequiresRefund,
   OrderStatusChanged,
   PriceChanged,
   RefundFailed,
   RefundPending,
   StripeUnavailable,
-  VariantNotAvailable,
 } from "./errors";
+import { priceCart, readCart, readStock } from "./helpers/cart";
+import { resend } from "./helpers/email";
+import {
+  find,
+  findOptions,
+  listConditions,
+  listFilter,
+  now,
+  paidStatus,
+  shippable,
+  shopDay,
+  shopToday,
+  sinceShopDay,
+  zone,
+} from "./helpers/queries";
+import { lockOrderStock, moveStock, refundStockChange } from "./helpers/stock";
+import { transitionError } from "./helpers/transitions";
 import * as OrderModel from "./model";
 import {
   checkoutSession,
   closeStripeCheckout,
   createStripeCheckout,
+  expireUnused,
   refundStripePayment,
+  stripeItems,
 } from "./stripe";
 
-const resend = env.RESEND_API_KEY ? new Resend(env.RESEND_API_KEY) : null;
-const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
-export const STALE_BATCH = 20;
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-const now = sql`CURRENT_TIMESTAMP`;
-
-const zone = OrderModel.SHOP_TIME_ZONE;
-const shopToday = sql`(now() at time zone ${zone})::date`;
-const shopDay = (daysAgo: number) => sql`(${shopToday} - ${daysAgo}::int)`;
-const sinceShopDay = (daysAgo: number) =>
-  sql`${shopDay(daysAgo)}::timestamp at time zone ${zone}`;
-const paidStatus = inArray(orderTable.status, ["PAID", "FULFILLED"]);
-
-async function find(
-  where: { id: string; stripeSessionId?: string; userId?: string },
-  tx: Tx | typeof db = db,
-) {
-  return await tx.query.order.findFirst({
-    where,
-    ...orderService.findOptions,
-  });
-}
-
 export const orderService = {
-  findOptions: {
-    with: {
-      user: {
-        columns: {
-          id: true as const,
-          name: true as const,
-          email: true as const,
-        },
-      },
-      items: {
-        extras: {
-          productSlug: (item: typeof orderItemTable) =>
-            sql<string | null>`${db
-              .select({ slug: productTable.slug })
-              .from(productTable)
-              .where(eq(productTable.id, item.productId))
-              .limit(1)}`,
-          productImage: (item: typeof orderItemTable) =>
-            sql<string | null>`${db
-              .select({ urlThumb: imageTable.urlThumb })
-              .from(imageTable)
-              .where(eq(imageTable.productId, item.productId))
-              .orderBy(imageTable.position)
-              .limit(1)}`,
-        },
-        orderBy: { id: "asc" as const },
-      },
-    },
-  },
+  findOptions,
 
   async createCheckout({
     userId,
@@ -549,314 +489,3 @@ export const orderService = {
     return order;
   },
 };
-
-type CartLine = Omit<typeof orderItemTable.$inferInsert, "id" | "orderId"> & {
-  currency: (typeof productVariantTable.$inferSelect)["currency"];
-  stock: { inventoryId: string; quantityPerUnit: number }[];
-};
-
-export const readCart = (tx: Tx | typeof db, variantIds: string[]) =>
-  tx
-    .select({
-      id: productVariantTable.id,
-      sku: productVariantTable.sku,
-      label: sql<string | null>`${tx
-        .select({
-          label: sql`string_agg(${attributeValueTable.value}, ' · ' order by ${attributeValueTable.id})`,
-        })
-        .from(attributeValueToProductVariantTable)
-        .innerJoin(
-          attributeValueTable,
-          eq(attributeValueTable.id, attributeValueToProductVariantTable.a),
-        )
-        .where(
-          eq(attributeValueToProductVariantTable.b, productVariantTable.id),
-        )}`,
-      price: productVariantTable.price,
-      currency: productVariantTable.currency,
-      productId: productTable.id,
-      productName: productTable.name,
-      productStatus: productTable.status,
-    })
-    .from(productVariantTable)
-    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
-    .where(inArray(productVariantTable.id, variantIds));
-
-export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
-  tx
-    .select({
-      variantId: variantInventoryTable.variantId,
-      inventoryId: variantInventoryTable.inventoryId,
-      quantityPerUnit: variantInventoryTable.quantityPerUnit,
-      left: available.mapWith(Number),
-    })
-    .from(variantInventoryTable)
-    .innerJoin(
-      inventoryTable,
-      eq(inventoryTable.id, variantInventoryTable.inventoryId),
-    )
-    .where(inArray(variantInventoryTable.variantId, variantIds));
-
-export function priceCart(
-  items: OrderModel.checkoutBody["items"],
-  rows: Awaited<ReturnType<typeof readCart>>,
-  links: Awaited<ReturnType<typeof readStock>>,
-  lockedIds?: Set<string>,
-) {
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const stockOf = Map.groupBy(links, (link) => link.variantId);
-  const demand = new Map<string, number>();
-  const lines: CartLine[] = [];
-  for (const { variantId, quantity } of items) {
-    const variant = byId.get(variantId);
-    const stock = stockOf.get(variantId) ?? [];
-    if (
-      variant?.productStatus !== "PUBLISHED" ||
-      (lockedIds && stock.some((link) => !lockedIds.has(link.inventoryId)))
-    ) {
-      return new VariantNotAvailable(
-        `Variant ${variantId} is not available for purchase`,
-      );
-    }
-    for (const { inventoryId, quantityPerUnit, left } of stock) {
-      const needed =
-        (demand.get(inventoryId) ?? 0) + quantity * quantityPerUnit;
-      if (left < needed) {
-        return new InsufficientStock(
-          `Insufficient stock for variant ${variantId}`,
-        );
-      }
-      demand.set(inventoryId, needed);
-    }
-    lines.push({
-      productId: variant.productId,
-      productName: variant.productName,
-      variantId,
-      variantName: variant.label,
-      variantSku: variant.sku,
-      currency: variant.currency,
-      stock: stock.map(({ inventoryId, quantityPerUnit }) => ({
-        inventoryId,
-        quantityPerUnit,
-      })),
-      unitPrice: variant.price,
-      quantity,
-      totalPrice: variant.price * quantity,
-    });
-  }
-  const subtotalAmount = lines.reduce(
-    (sum, { totalPrice }) => sum + totalPrice,
-    0,
-  );
-  const shippingAmount = subtotalAmount > 5000 ? 0 : 500;
-  if (subtotalAmount + shippingAmount > MAX_PRICE) {
-    return new OrderAmountTooLarge();
-  }
-  return { lines, subtotalAmount, shippingAmount };
-}
-
-const stripeItems = ({
-  lines,
-  shippingAmount,
-}: {
-  lines: CartLine[];
-  shippingAmount: number;
-}) => [
-  ...lines.map(({ productName, unitPrice, currency, quantity }) => ({
-    name: productName,
-    priceInCents: unitPrice,
-    currency,
-    quantity,
-  })),
-  ...(shippingAmount
-    ? [
-        {
-          name: "Livraison",
-          priceInCents: shippingAmount,
-          currency: lines[0]?.currency ?? "EUR",
-          quantity: 1,
-        },
-      ]
-    : []),
-];
-
-async function expireUnused(sessionId: string) {
-  try {
-    await closeStripeCheckout(sessionId);
-  } catch (error) {
-    log.warn({
-      message: "Unused Stripe session not expired",
-      sessionId,
-      error,
-    });
-  }
-}
-
-function transitionError(
-  from: OrderModel.OrderStatus,
-  to: OrderModel.OrderStatus,
-) {
-  if (OrderModel.NEXT_STATUSES[from].includes(to)) {
-    return;
-  }
-  return to === "CANCELLED" && (from === "PAID" || from === "FULFILLED")
-    ? new OrderRequiresRefund()
-    : new InvalidStatusTransition(`A ${from} order cannot become ${to}`);
-}
-
-const PERIODS = {
-  "1d": "1 day",
-  "7d": "7 days",
-  "30d": "30 days",
-  "90d": "90 days",
-  "365d": "365 days",
-} satisfies Record<OrderModel.OrderPeriod, string>;
-
-const ORDER_NUMBER = /^[1-9]\d{0,9}$/u;
-const MAX_ORDER_NUMBER = 2_147_483_647;
-
-const shippable = (order = orderTable) =>
-  inArray(order.status, ["PAID", "FULFILLED"]);
-
-const listConditions = (
-  {
-    userId,
-    status: orderStatus,
-    shipping,
-    period,
-    inventoryId,
-    q,
-  }: OrderModel.facetsQuery & { userId?: string },
-  order = orderTable,
-) => ({
-  inventoryId: inventoryId
-    ? inArray(
-        order.id,
-        db
-          .select({ id: orderItemTable.orderId })
-          .from(orderItemInventoryTable)
-          .innerJoin(
-            orderItemTable,
-            eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
-          )
-          .where(eq(orderItemInventoryTable.inventoryId, inventoryId)),
-      )
-    : undefined,
-  userId: userId ? eq(order.userId, userId) : undefined,
-  status: orderStatus && inArray(order.status, orderStatus),
-  shipping:
-    shipping && and(shippable(order), inArray(order.shippingStatus, shipping)),
-  period:
-    period && gt(order.createdAt, sql`now() - ${PERIODS[period]}::interval`),
-  q: q
-    ? or(
-        ORDER_NUMBER.test(q) && Number(q) <= MAX_ORDER_NUMBER
-          ? eq(order.number, Number(q))
-          : undefined,
-        sql`${order.userId} = any(array(${db
-          .select({ id: userTable.id })
-          .from(userTable)
-          .where(
-            or(
-              ilike(userTable.email, likePattern(q)),
-              ilike(userTable.name, likePattern(q)),
-            ),
-          )}))`,
-      )
-    : undefined,
-});
-
-const listFilter = (
-  query: Parameters<typeof listConditions>[0],
-  order = orderTable,
-) => and(...Object.values(listConditions(query, order)));
-
-const STOCK_CHANGES = {
-  reserve: { onHand: 0, reserved: 1 },
-  release: { onHand: 0, reserved: -1 },
-  fulfil: { onHand: -1, reserved: -1 },
-  return: { onHand: 1, reserved: 0 },
-} as const;
-
-const refundStockChange = (
-  from: OrderModel.OrderStatus,
-  shipping: OrderModel.ShippingStatus,
-) => {
-  if (from === "PAID") {
-    return "release";
-  }
-  if (shipping === "PENDING") {
-    return "return";
-  }
-};
-
-async function lockOrderStock(tx: Tx, orderId: string) {
-  await tx
-    .select({ id: inventoryTable.id })
-    .from(inventoryTable)
-    .where(
-      inArray(
-        inventoryTable.id,
-        tx
-          .select({ id: orderItemInventoryTable.inventoryId })
-          .from(orderItemInventoryTable)
-          .innerJoin(
-            orderItemTable,
-            eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
-          )
-          .where(eq(orderItemTable.orderId, orderId)),
-      ),
-    )
-    .orderBy(asc(inventoryTable.id))
-    .for("update");
-}
-
-async function moveStock(
-  tx: Tx,
-  orderId: string,
-  change: keyof typeof STOCK_CHANGES,
-) {
-  const { onHand, reserved } = STOCK_CHANGES[change];
-  const ordered = tx
-    .select({
-      inventoryId: orderItemInventoryTable.inventoryId,
-      quantity:
-        sql`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.quantityPerUnit})`.as(
-          "quantity",
-        ),
-    })
-    .from(orderItemInventoryTable)
-    .innerJoin(
-      orderItemTable,
-      eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
-    )
-    .where(eq(orderItemTable.orderId, orderId))
-    .groupBy(orderItemInventoryTable.inventoryId)
-    .as("ordered");
-  const moved = await tx
-    .update(inventoryTable)
-    .set({
-      onHand: sql`${inventoryTable.onHand} + ${onHand}::int * ${ordered.quantity}`,
-      reserved: sql`${inventoryTable.reserved} + ${reserved}::int * ${ordered.quantity}`,
-    })
-    .from(ordered)
-    .where(eq(ordered.inventoryId, inventoryTable.id))
-    .returning({
-      id: inventoryTable.id,
-      productId: inventoryTable.productId,
-      lowStockAt: inventoryTable.lowStockAt,
-      after: available.mapWith(Number),
-      quantity: sql`${ordered.quantity}`.mapWith(Number),
-    });
-  const shift = onHand - reserved;
-  if (!shift) {
-    return {};
-  }
-  return await refreshMoved(
-    tx,
-    moved.map(({ quantity, ...move }) => ({
-      ...move,
-      before: move.after - shift * quantity,
-    })),
-  );
-}

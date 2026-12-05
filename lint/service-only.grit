@@ -1,0 +1,21 @@
+language js
+
+or {
+  or {
+    JsFunctionDeclaration(),
+    JsClassDeclaration(),
+    TsTypeAliasDeclaration(),
+    TsInterfaceDeclaration(),
+    TsEnumDeclaration(),
+    JsVariableStatement()
+  } as $helper where {
+    $helper <: not within or { JsFunctionBody(), JsObjectExpression(), JsExport() },
+    register_diagnostic(span=$helper, message="A service file holds only its imports and the exported service: move this to its own file")
+  },
+  JsExport() as $export where {
+    if ($export <: `export const $name = $service`) {
+      or { $name <: not r"[a-z]\w*Service", $service <: not JsObjectExpression() }
+    },
+    register_diagnostic(span=$export, message="A service file holds only its imports and the exported service: move this to its own file")
+  }
+}

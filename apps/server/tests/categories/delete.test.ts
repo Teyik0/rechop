@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { db } from "@spice-world/server/lib/db";
-import { refreshListing } from "@spice-world/server/modules/products/service";
+import { refreshListing } from "@spice-world/server/modules/products/helpers/listing";
 
 import { productTable } from "../../drizzle/schema";
 import { testDb } from "../setup";

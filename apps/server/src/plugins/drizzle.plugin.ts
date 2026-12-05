@@ -8,6 +8,7 @@ function getPostgresError(error: unknown) {
 }
 
 export const drizzleErrorPlugin = new Elysia({
+  normalize: false,
   name: "drizzle-error-handler",
 }).onError("plugin", ({ error, problem }) => {
   const postgresError = getPostgresError(error);

@@ -42,10 +42,10 @@ jobs:
       - name: Run project lint rules (import cycles, undeclared deps)
         run: bunx biome lint --error-on-warnings --only=suspicious/noImportCycles --only=correctness/noUndeclaredDependencies .
 
-      - name: Check project rules
+      - name: Check for new comments
         env:
-          RULES_BASE: origin/${{ github.base_ref }}
-        run: bun run rules
+          COMMENTS_BASE: origin/${{ github.base_ref }}
+        run: bun run lint:comments
 
       - name: Check unused code
         run: bun run knip

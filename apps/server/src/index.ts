@@ -21,7 +21,7 @@ import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
 
 setFileTypeDetector(fileTypeFromBlob);
 
-const api = new Elysia()
+const api = new Elysia({ normalize: false })
   .use(categoryRouter)
   .use(collectionRouter)
   .use(attributeRouter)
@@ -31,7 +31,7 @@ const api = new Elysia()
   .use(userRouter)
   .use(accountRouter);
 
-const app = new Elysia()
+const app = new Elysia({ normalize: false })
   .use(
     opentelemetry({
       spanProcessors: [

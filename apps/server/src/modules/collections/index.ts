@@ -8,6 +8,7 @@ import * as CollectionModel from "./model";
 import { collectionService } from "./service";
 
 export const collectionRouter = new Elysia({
+  normalize: false,
   name: "collections",
   prefix: "/collections",
   tags: ["Collections"],

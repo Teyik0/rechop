@@ -1,5 +1,0 @@
-{
-  "root": false,
-  "extends": ["../../biome.jsonc", "ultracite/biome/react"],
-  "plugins": ["../../lint/no-promise-chains.grit"],
-}

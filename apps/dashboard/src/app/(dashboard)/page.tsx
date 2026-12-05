@@ -1,5 +1,4 @@
 import type * as OrderModel from "@spice-world/server/modules/orders/model";
-import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
@@ -29,16 +28,17 @@ import { api } from "../../lib/api";
 import { formatAgo, formatCount, formatStock } from "../../lib/format";
 import type { revenueByPeriod } from "./components/revenue";
 import { Kpis, PERIODS, RevenuePanel } from "./components/revenue";
+import {
+  GREETINGS,
+  hourIn,
+  ICON_TONE,
+  LOW_STOCK,
+  RECENT_ORDERS,
+  ROW,
+  today,
+} from "./constants";
 import { OrderRow } from "./orders/components/order-row";
 import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
-
-const RECENT_ORDERS = { take: 5 };
-const LOW_STOCK = {
-  stock: "low",
-  sortBy: "level",
-  sortDir: "asc",
-  take: 5,
-} satisfies ProductModel.getQuery;
 
 export const route = defineRoute("/(dashboard)/")
   .config({ mode: "ssr" })
@@ -156,23 +156,6 @@ export const route = defineRoute("/(dashboard)/")
     ),
   );
 
-const hourIn = new Intl.DateTimeFormat("en-US", {
-  hour: "numeric",
-  hourCycle: "h23",
-  timeZone: SHOP_TIME_ZONE,
-});
-const today = new Intl.DateTimeFormat("en-US", {
-  weekday: "long",
-  month: "long",
-  day: "numeric",
-  timeZone: SHOP_TIME_ZONE,
-});
-const GREETINGS = [
-  [18, "Good evening"],
-  [12, "Good afternoon"],
-  [0, "Good morning"],
-] as const;
-
 function Greeting({ name, toFulfil }: { name: string; toFulfil: number }) {
   const now = new Date();
   const hour = Number(hourIn.format(now));
@@ -212,14 +195,6 @@ function Greeting({ name, toFulfil }: { name: string; toFulfil: number }) {
     </header>
   );
 }
-
-const ROW =
-  "hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative flex items-center gap-3 px-4";
-const ICON_TONE = {
-  neutral: "bg-muted text-muted-foreground",
-  warning: "bg-warning/10 text-warning dark:bg-warning/20",
-  destructive: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-};
 
 function Attention({
   children,

@@ -1,28 +1,23 @@
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
-import type { SQL } from "drizzle-orm";
 import {
   and,
   asc,
   count,
-  countDistinct,
   eq,
   exists,
   gt,
-  ilike,
   inArray,
   isNotNull,
   isNull,
   max,
   min,
-  or,
   sql,
 } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
-  imageTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -37,124 +32,24 @@ import {
   StockNameTaken,
   StockOwnedByProduct,
 } from "../products/errors";
-import {
-  available,
-  refreshMoved,
-  stockReserved,
-  updateStock,
-} from "../products/service";
+import { refreshMoved } from "../products/helpers/listing";
+import { stockReserved, updateStock } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
-import { likePattern } from "../shared";
 import { InventoryNotFound } from "./errors";
+import {
+  cover,
+  find,
+  inState,
+  named,
+  onSale,
+  owned,
+  productId,
+  stocks,
+  tally,
+  urgency,
+} from "./helpers/queries";
+import { countStock, lockInventory } from "./helpers/stock";
 import type * as InventoryModel from "./model";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-const { productId, urgency } = inventoryTable;
-const URGENCY = { out: 0, low: 1 } as const;
-const state = sql<
-  InventoryModel.inventoryResult["state"]
->`case ${urgency} when 0 then 'out' when 1 then 'low' else 'in' end`;
-const inState = (value: keyof typeof URGENCY) => eq(urgency, URGENCY[value]);
-const tally = (where: SQL | undefined = sql`true`) =>
-  sql<number>`(count(*) filter (where ${where ?? sql`true`}))::int`;
-
-const named = (name?: string) => {
-  if (!name) {
-    return;
-  }
-  const pattern = likePattern(name);
-  return or(
-    ilike(inventoryTable.name, pattern),
-    sql`${productId} = any(array(${db
-      .select({ id: productTable.id })
-      .from(productTable)
-      .where(ilike(productTable.name, pattern))}))`,
-  );
-};
-const owned = (owner?: InventoryModel.facetsQuery["owner"]) =>
-  owner && (owner === "shared" ? isNull(productId) : isNotNull(productId));
-const onSale = (sale?: InventoryModel.facetsQuery["sale"]) =>
-  sale && eq(inventoryTable.selling, sale === "selling");
-
-const usedBy = db
-  .select({
-    products: countDistinct(variantInventoryTable.productId).as("products"),
-    variants: count().as("variants"),
-  })
-  .from(variantInventoryTable)
-  .where(eq(variantInventoryTable.inventoryId, inventoryTable.id))
-  .as("usedBy");
-
-const cover = db
-  .select({ urlThumb: imageTable.urlThumb })
-  .from(imageTable)
-  .where(
-    and(eq(imageTable.productId, productTable.id), eq(imageTable.position, 0)),
-  )
-  .limit(1)
-  .as("cover");
-
-const stocks = (tx: Tx | typeof db = db) =>
-  tx
-    .select({
-      id: inventoryTable.id,
-      productId,
-      productName: productTable.name,
-      productSlug: productTable.slug,
-      productImg: cover.urlThumb,
-      name: inventoryTable.name,
-      dimension: inventoryTable.dimension,
-      quantity: available.mapWith(Number),
-      reserved: inventoryTable.reserved,
-      lowStockAt: inventoryTable.lowStockAt,
-      maxPerUnit: inventoryTable.maxPerUnit,
-      state,
-      selling: inventoryTable.selling,
-      usedBy: { products: usedBy.products, variants: usedBy.variants },
-    })
-    .from(inventoryTable)
-    .leftJoin(productTable, eq(productTable.id, productId))
-    .leftJoinLateral(cover, sql`true`)
-    .crossJoinLateral(usedBy)
-    .$dynamic();
-
-async function find(id: string, tx: Tx | typeof db = db) {
-  const [stock] = await stocks(tx).where(eq(inventoryTable.id, id));
-  return stock as InventoryModel.inventoryResult | undefined;
-}
-
-async function lockInventory(tx: Tx, id: string) {
-  const [locked] = await tx
-    .select({
-      productId,
-      reserved: inventoryTable.reserved,
-      available: available.mapWith(Number),
-    })
-    .from(inventoryTable)
-    .where(eq(inventoryTable.id, id))
-    .for("update");
-  return locked ?? new InventoryNotFound();
-}
-
-async function countStock(tx: Tx, id: string, onHand: number, before: number) {
-  const [counted] = await tx
-    .update(inventoryTable)
-    .set({ onHand })
-    .where(eq(inventoryTable.id, id))
-    .returning({
-      after: available.mapWith(Number),
-      lowStockAt: inventoryTable.lowStockAt,
-      productId,
-    });
-  return {
-    id,
-    before,
-    after: counted?.after ?? before,
-    lowStockAt: counted?.lowStockAt ?? 0,
-    productId: counted?.productId ?? null,
-  };
-}
 
 export const inventoryService = {
   async get({

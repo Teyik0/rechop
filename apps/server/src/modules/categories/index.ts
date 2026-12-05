@@ -10,6 +10,7 @@ import * as CategoryModel from "./model";
 import { categoryService } from "./service";
 
 export const categoryRouter = new Elysia({
+  normalize: false,
   name: "categories",
   prefix: "/categories",
   tags: ["Categories"],

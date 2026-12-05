@@ -10,6 +10,7 @@ import { attributeService, attributeValueService } from "./service";
 import * as AttributeValueModel from "./value-model";
 
 export const attributeRouter = new Elysia({
+  normalize: false,
   name: "attributes",
   prefix: "/attributes",
   tags: ["Attributes"],

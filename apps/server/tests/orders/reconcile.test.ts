@@ -1,9 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import {
-  orderService,
-  STALE_BATCH,
-} from "@spice-world/server/modules/orders/service";
+import { STALE_BATCH } from "@spice-world/server/modules/orders/constants";
+import { orderService } from "@spice-world/server/modules/orders/service";
 import { eq, inArray } from "drizzle-orm";
 
 import { orderTable } from "../../drizzle/schema";

@@ -9,6 +9,7 @@ import * as InventoryModel from "./model";
 import { inventoryService } from "./service";
 
 export const inventoryRouter = new Elysia({
+  normalize: false,
   name: "inventories",
   prefix: "/inventories",
   tags: ["Inventories"],
