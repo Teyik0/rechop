@@ -11,3 +11,11 @@ const day = new Intl.DateTimeFormat("fr-FR", {
 });
 
 export const formatDate = (date: Date) => day.format(new Date(date));
+
+const month = new Intl.DateTimeFormat("fr-FR", {
+  month: "long",
+  year: "numeric",
+  timeZone: "Europe/Paris",
+});
+
+export const formatMonth = (date: Date) => month.format(new Date(date));

@@ -16,6 +16,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
+import { device, MOBILE } from "@spice-world/ui/lib/device";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
 import {
   BadgeCheckIcon,
@@ -37,7 +38,6 @@ import { toast } from "sonner";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { Panel } from "../../../../components/panel";
 import { authClient } from "../../../../lib/api";
-import { device, MOBILE } from "../../../../lib/device";
 import { formatAgo, formatDate } from "../../../../lib/format";
 import { BannedBadge, RoleBadge, UserAvatar } from "./user-ui";
 
