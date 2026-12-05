@@ -1,0 +1,19 @@
+apps/server/drizzle/20261204104439_collection_limit/migration.sql
+  s_3a70b78608fe1a::t_816d55661d0246 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9cd3a9ef894e601633efa948ede0469541d34420",
+  "prompts": {},
+  "sessions": {
+    "s_3a70b78608fe1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9204c42e-e6ba-4eb8-91ec-a4a61b550dee",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
