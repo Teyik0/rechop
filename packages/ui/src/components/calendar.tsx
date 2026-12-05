@@ -174,7 +174,10 @@ function Calendar({
       }}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString(locale?.code, { month: "short" }),
+          date.toLocaleString(locale?.code, {
+            month: "short",
+            timeZone: props.timeZone,
+          }),
         ...formatters,
       }}
       locale={locale}
@@ -215,6 +218,7 @@ function CalendarDayButton({
         !modifiers.range_end &&
         !modifiers.range_middle
       }
+      ref={ref}
       size="icon"
       variant="ghost"
       {...props}
