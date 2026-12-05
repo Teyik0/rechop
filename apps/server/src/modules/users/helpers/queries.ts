@@ -3,6 +3,7 @@ import { and, eq, gt, ilike, inArray, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 
 import { orderTable, userTable } from "../../../../drizzle/schema";
+import { PAID_STATUSES } from "../../orders/constants";
 import { likePattern } from "../../shared";
 import type * as UserModel from "../model";
 
@@ -13,7 +14,7 @@ export const hasOrders = inArray(
   db
     .select({ id: orderTable.userId })
     .from(orderTable)
-    .where(inArray(orderTable.status, ["PAID", "FULFILLED"])),
+    .where(inArray(orderTable.status, PAID_STATUSES)),
 );
 
 export const joinedRecently = gt(

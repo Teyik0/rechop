@@ -12,7 +12,6 @@ import {
 } from "./errors";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-export const PAID = ["PAID", "FULFILLED"] as const;
 
 export const ATTEMPTS_PER_MINUTE = { user: 10, ip: 30 };
 

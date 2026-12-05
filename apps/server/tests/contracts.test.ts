@@ -28,16 +28,18 @@ const resources = routes
   .map(({ path }) => path)
   .filter((path) => responseOf("GET", `${path}:id`, 200));
 
+test("finds the resources to compare", () => {
+  expect(resources.length).toBeGreaterThan(0);
+});
+
 test.each(resources)(
   "%s returns the same object from POST, PATCH and GET by id",
   (path) => {
     const byId = responseOf("GET", `${path}:id`, 200);
     const views = byId?.anyOf ?? [byId];
-    const written = [
-      responseOf("POST", path, 201),
-      responseOf("PATCH", `${path}:id`, 200),
-    ].filter(Boolean);
-    expect(new Set(written).size).toBe(1);
-    expect(views).toContainEqual(written[0]);
+    const created = responseOf("POST", path, 201);
+    expect(created).toBeDefined();
+    expect(responseOf("PATCH", `${path}:id`, 200)).toBe(created);
+    expect(views).toContainEqual(created);
   },
 );

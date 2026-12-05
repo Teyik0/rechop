@@ -8,14 +8,17 @@ const generatedFile = "sst-env.d.ts";
 const toolDirective = /^\s*(?:biome-ignore|@ts-expect-error|\/ <reference)/u;
 const diffHunk = /^@@ .* \+(?<start>\d+)(?:,(?<count>\d+))? @@/u;
 
-const files = await addedLinesByFile();
+const baseCommit = await baseRef();
+const files = await addedLinesByFile(baseCommit);
 const perFile = await Promise.all(
   files.map(async ([path, addedLines]) => {
     const source = await read(path);
-    return parse(source, { lang: langFromPath(path) })
-      .comments.filter(
+    const existing = await commentsAtBase(baseCommit, path);
+    return comments(path, source)
+      .filter(
         (comment) =>
-          !isToolDirective(comment) && touches(comment, source, addedLines),
+          !(isToolDirective(comment) || existing.has(comment.value.trim())) &&
+          touches(comment, source, addedLines),
       )
       .map(
         (comment) =>
@@ -29,13 +32,12 @@ for (const newComment of newComments) {
 }
 process.exit(newComments.length > 0 ? 1 : 0);
 
-async function addedLinesByFile() {
-  const base = await baseRef();
+async function addedLinesByFile(base: string) {
   const [diff, untracked] = await Promise.all([
-    $`git diff --unified=0 --no-color --diff-filter=d ${base} -- ${sourceFiles}`
+    $`git -c core.quotePath=false diff --unified=0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ --diff-filter=d ${base} -- ${sourceFiles}`
       .cwd(root)
       .text(),
-    $`git ls-files --others --exclude-standard -- ${sourceFiles}`
+    $`git -c core.quotePath=false ls-files --others --exclude-standard -- ${sourceFiles}`
       .cwd(root)
       .text(),
   ]);
@@ -83,6 +85,19 @@ async function baseRef() {
   );
   const found = mergeBases.find(({ exitCode }) => exitCode === 0);
   return found ? found.text().trim() : "HEAD";
+}
+
+async function commentsAtBase(base: string, path: string) {
+  const shown = await $`git show ${`${base}:${path}`}`
+    .cwd(root)
+    .nothrow()
+    .quiet();
+  const source = shown.exitCode === 0 ? shown.text() : "";
+  return new Set(comments(path, source).map(({ value }) => value.trim()));
+}
+
+function comments(path: string, source: string) {
+  return parse(source, { lang: langFromPath(path) }).comments;
 }
 
 function isToolDirective(comment: Comment) {

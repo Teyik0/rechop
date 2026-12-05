@@ -12,7 +12,12 @@ import {
   userTable,
 } from "../../../../drizzle/schema";
 import { likePattern } from "../../shared";
-import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
+import {
+  MAX_ORDER_NUMBER,
+  ORDER_NUMBER,
+  PAID_STATUSES,
+  PERIODS,
+} from "../constants";
 import * as OrderModel from "../model";
 
 export const now = sql`CURRENT_TIMESTAMP`;
@@ -23,7 +28,7 @@ export const shopDay = (daysAgo: number) =>
   sql`(${shopToday} - ${daysAgo}::int)`;
 export const sinceShopDay = (daysAgo: number) =>
   sql`${shopDay(daysAgo)}::timestamp at time zone ${zone}`;
-export const paidStatus = inArray(orderTable.status, ["PAID", "FULFILLED"]);
+export const paidStatus = inArray(orderTable.status, PAID_STATUSES);
 
 export const findOptions = {
   columns: { stripeCouponId: false as const },
@@ -67,7 +72,7 @@ export async function find(
 }
 
 export const shippable = (order = orderTable) =>
-  inArray(order.status, ["PAID", "FULFILLED"]);
+  inArray(order.status, PAID_STATUSES);
 
 export const listConditions = (
   {

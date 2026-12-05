@@ -34,14 +34,14 @@ import {
   SessionNotFound,
   UserNotFound,
 } from "./errors";
+import { activity, listColumns, paidStats, sortKeys } from "./helpers/listing";
 import {
   banned,
   counted,
   hasOrders,
   joinedRecently,
   listConditions,
-} from "./helpers/filters";
-import { activity, listColumns, paidStats, sortKeys } from "./helpers/listing";
+} from "./helpers/queries";
 import type * as UserModel from "./model";
 
 export const userService = {

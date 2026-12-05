@@ -560,6 +560,15 @@ describe.concurrent("Collection routes test", () => {
       expect(results.map(({ status }) => status).toSorted()).toEqual([
         200, 409, 409, 409,
       ]);
+      expect(
+        results
+          .filter(({ status }) => status === 409)
+          .map(({ error }) => error),
+      ).toMatchObject(
+        Array.from({ length: 3 }, () => ({
+          value: { code: "COLLECTION_FULL" },
+        })),
+      );
       const { data } = await api.collections({ id: collectionId }).get();
       expect(data?.productIds).toHaveLength(100);
     });

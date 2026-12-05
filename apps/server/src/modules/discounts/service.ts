@@ -18,8 +18,9 @@ import {
   discountTable,
   orderTable,
 } from "../../../drizzle/schema";
+import { PAID_STATUSES } from "../orders/constants";
 import type { ExpectedVersion, uuidGuard } from "../shared";
-import { PAID, writeFailures } from "./constants";
+import { writeFailures } from "./constants";
 import {
   DiscountCodeNotFound,
   DiscountCodeTaken,
@@ -101,7 +102,7 @@ export const discountService = {
       sql<number>`(count(*) filter (where ${where ?? sql`true`}))::int`;
     const is = (wanted: DiscountModel.discountState) => eq(state, wanted);
     const recent = and(
-      inArray(orderTable.status, PAID),
+      inArray(orderTable.status, PAID_STATUSES),
       gt(orderTable.createdAt, sql`now() - interval '30 days'`),
     );
     const [[counts], [orders]] = await Promise.all([

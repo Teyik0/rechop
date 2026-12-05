@@ -26,9 +26,9 @@ import {
   discountTargetTable,
   orderTable,
 } from "../../../../drizzle/schema";
+import { PAID_STATUSES } from "../../orders/constants";
 import type { uuidGuard } from "../../shared";
 import { likePattern } from "../../shared";
-import { PAID } from "../constants";
 import type * as DiscountModel from "../model";
 import { CODES_SHOWN, REACH_CAP } from "../model";
 import { eligibleVariants, labeledTargets } from "./targets";
@@ -153,7 +153,7 @@ export async function find(id: string, tx: Tx | typeof db = db) {
     .from(eligibleVariants(tx, id))
     .limit(REACH_CAP + 1)
     .as("reached");
-  const paid = inArray(orderTable.status, PAID);
+  const paid = inArray(orderTable.status, PAID_STATUSES);
   const [targets, codes, codeCount, [reach], [stats]] = await Promise.all([
     labeledTargets(tx, [id]),
     codesOf(tx, { id }),

@@ -7,7 +7,8 @@ import {
   sessionTable,
   userTable,
 } from "../../../../drizzle/schema";
-import { banned } from "./filters";
+import { PAID_STATUSES } from "../../orders/constants";
+import { banned } from "./queries";
 
 const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
   db
@@ -16,7 +17,7 @@ const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
     .where(
       and(
         eq(orderTable.userId, userTable.id),
-        inArray(orderTable.status, ["PAID", "FULFILLED"]),
+        inArray(orderTable.status, PAID_STATUSES),
       ),
     );
 
@@ -52,7 +53,7 @@ export const paidStats = db
     lastOrderAt: max(orderTable.createdAt).as("lastOrderAt"),
   })
   .from(orderTable)
-  .where(inArray(orderTable.status, ["PAID", "FULFILLED"]))
+  .where(inArray(orderTable.status, PAID_STATUSES))
   .groupBy(orderTable.userId)
   .as("paidStats");
 

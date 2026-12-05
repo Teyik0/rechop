@@ -7,7 +7,12 @@ import { setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
 import { createTestDatabase } from "./utils/db-manager";
-import { listingDrift, reservedDrift, usageDrift } from "./utils/drift";
+import {
+  discountUsedDrift,
+  listingDrift,
+  reservedDrift,
+  usageDrift,
+} from "./utils/drift";
 
 setFileTypeDetector(fileTypeFromBlob);
 
@@ -24,9 +29,15 @@ afterAll(async () => {
     listing: await listingDrift(testDb),
     usage: await usageDrift(testDb),
     reserved: await reservedDrift(testDb),
+    discountUsed: await discountUsedDrift(testDb),
   };
   const { db } = await import("@spice-world/server/lib/db"); // Must stay dynamic: lib/db reads DATABASE_URL when it is loaded.
   await db.$client.close();
   await testDb.destroy();
-  expect(drift).toEqual({ listing: [], usage: [], reserved: [] });
+  expect(drift).toEqual({
+    listing: [],
+    usage: [],
+    reserved: [],
+    discountUsed: [],
+  });
 });

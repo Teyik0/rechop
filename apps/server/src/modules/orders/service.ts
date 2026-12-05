@@ -36,6 +36,7 @@ import type { uuidGuard } from "../shared";
 import {
   CHECKOUT_HOLD_MS,
   HOLD_REPLACEABLE_AFTER,
+  PAID_STATUSES,
   STALE_BATCH,
 } from "./constants";
 import {
@@ -595,7 +596,7 @@ export const orderService = {
         .where(
           and(
             eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
-            inArray(orderTable.status, ["PAID", "FULFILLED"]),
+            inArray(orderTable.status, PAID_STATUSES),
           ),
         )
         .returning({

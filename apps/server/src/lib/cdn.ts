@@ -50,17 +50,6 @@ type Action = "invalidate-by-tags" | "dangerously-delete-by-tags";
  * The REST API, since the `@vercel/functions` purge is a no-op in the container runtime
  * (tested in production: the cache stayed HIT after a write).
  */
-async function failure(response: unknown) {
-  if (!(response instanceof Response)) {
-    return String(response);
-  }
-  try {
-    return `${response.status} ${await response.text()}`;
-  } catch {
-    return String(response.status);
-  }
-}
-
 async function send(
   action: Action,
   tags: string[],
@@ -141,4 +130,15 @@ export async function purgeOnSuccess<T>(result: T, tags: Purge) {
     await purge(tags);
   }
   return result;
+}
+
+async function failure(response: unknown) {
+  if (!(response instanceof Response)) {
+    return String(response);
+  }
+  try {
+    return `${response.status} ${await response.text()}`;
+  } catch {
+    return String(response.status);
+  }
 }
