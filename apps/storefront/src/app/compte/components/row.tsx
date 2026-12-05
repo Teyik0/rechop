@@ -92,7 +92,7 @@ export function Action({
       <button className={className} disabled={pending} type="submit">
         {children}
       </button>
-      {error ? <Failure>{error}</Failure> : null}
+      {error && !pending ? <Failure>{error}</Failure> : null}
     </form>
   );
 }

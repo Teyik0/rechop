@@ -166,7 +166,7 @@ function EditForm({
       <button className={textLink} onClick={onCancel} type="button">
         Annuler
       </button>
-      {state.error ? <Failure>{state.error}</Failure> : null}
+      {state.error && !pending ? <Failure>{state.error}</Failure> : null}
     </form>
   );
 }
@@ -207,7 +207,7 @@ function PasswordRow({
         <button className={textLink} disabled={pending} type="submit">
           {hasPassword ? "Modifier" : "Définir"}
         </button>
-        {state.error ? <Failure>{state.error}</Failure> : null}
+        {state.error && !pending ? <Failure>{state.error}</Failure> : null}
       </form>
     </Row>
   );
