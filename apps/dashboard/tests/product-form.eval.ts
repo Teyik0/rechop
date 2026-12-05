@@ -278,7 +278,12 @@ describe.concurrent(
         );
         for (const { calls } of runs) {
           expectCalls(calls, {
-            expected: ["list_categories", ...expected, productFormTool.name],
+            expected: [
+              "list_languages",
+              "list_categories",
+              ...expected,
+              productFormTool.name,
+            ],
             forbid: routeTools(api, "admin")
               .filter(({ scope }) => scope === "mcp:write")
               .map((tool) => tool.name),
