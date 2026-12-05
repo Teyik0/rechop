@@ -1,0 +1,59 @@
+apps/server/tests/contracts.test.ts
+  s_3a70b78608fe1a::t_797e8cd8a56650 31-34,40-43
+apps/server/src/modules/orders/constants.ts
+  s_3a70b78608fe1a::t_de930d1f1915e9 7
+apps/server/src/modules/discounts/service.ts
+  s_3a70b78608fe1a::t_de930d1f1915e9 23,105
+  s_3a70b78608fe1a::t_ddcd8f079d1742 21
+apps/server/src/modules/discounts/helpers/queries.ts
+  s_3a70b78608fe1a::t_de930d1f1915e9 156
+  s_3a70b78608fe1a::t_178d27e0670911 29
+apps/server/src/modules/orders/service.ts
+  s_3a70b78608fe1a::t_de930d1f1915e9 599
+  s_3a70b78608fe1a::t_1b2ba17f7997b9 39
+apps/server/src/modules/users/helpers/listing.ts
+  s_3a70b78608fe1a::t_de930d1f1915e9 20,56
+  s_3a70b78608fe1a::t_1b2ba17f7997b9 10-11
+apps/server/src/modules/users/helpers/queries.ts
+  s_3a70b78608fe1a::t_de930d1f1915e9 1-5,7-44
+  s_3a70b78608fe1a::t_1b2ba17f7997b9 6
+apps/server/src/lib/cdn.ts
+  s_3a70b78608fe1a::t_de930d1f1915e9 134-143
+  s_3a70b78608fe1a::t_9215a005f28cc9 144
+lint/api-error-assertions.grit
+  s_3a70b78608fe1a::t_797e8cd8a56650 6
+lint/no-new-comments.ts
+  s_3a70b78608fe1a::t_8d10ddfd73abfa 17-18,90-102
+  s_3a70b78608fe1a::t_c115b274142590 20-21
+  s_3a70b78608fe1a::t_8c65b6352b197b 11-12,16
+  s_3a70b78608fe1a::t_4c7ed0c7a55ee9 35,37,40
+apps/server/src/modules/users/service.ts
+  s_3a70b78608fe1a::t_de930d1f1915e9 44
+  s_3a70b78608fe1a::t_e03a5d9f76d4f9 37
+apps/server/tests/setup.ts
+  s_3a70b78608fe1a::t_797e8cd8a56650 10-15,32,37-42
+apps/server/drizzle/20261204104439_collection_limit/migration.sql
+  s_3a70b78608fe1a::t_797e8cd8a56650 3-5
+apps/server/tests/collection.test.ts
+  s_3a70b78608fe1a::t_797e8cd8a56650 563-567
+  s_3a70b78608fe1a::t_b6b9464f62c5e2 568-571
+apps/server/src/modules/orders/helpers/queries.ts
+  s_3a70b78608fe1a::t_05eb123df693a0 15-20
+  s_3a70b78608fe1a::t_de930d1f1915e9 31,75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "79e80100250aeb0878abaf26994d75513cffa54e",
+  "prompts": {},
+  "sessions": {
+    "s_3a70b78608fe1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9204c42e-e6ba-4eb8-91ec-a4a61b550dee",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
