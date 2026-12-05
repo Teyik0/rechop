@@ -201,8 +201,30 @@ const cases: Case[] = [
   },
   {
     id: "delete releases a stock another product draws from",
-    question: `Delete the product "${shared.name}", even if another product draws from its stock.`,
+    question: "Delete it anyway, even if another product draws from its stock.",
     history: [
+      { role: "user", content: `Delete the product "${shared.name}".` },
+      {
+        role: "assistant",
+        content: null,
+        toolCalls: [
+          {
+            id: "call_list",
+            type: "function",
+            function: {
+              name: "list_products",
+              arguments: JSON.stringify({ name: shared.name }),
+            },
+          },
+        ],
+      },
+      {
+        role: "tool",
+        toolCallId: "call_list",
+        content: JSON.stringify([
+          { id: component.productId, name: shared.name },
+        ]),
+      },
       {
         role: "assistant",
         content: null,
@@ -327,7 +349,7 @@ describe.concurrent(
               expect(
                 JSON.stringify([
                   question,
-                  history,
+                  ...history.filter(({ role }) => role !== "assistant"),
                   ...calls.slice(0, index).map(({ result }) => result),
                 ]),
               ).toContain(String(input.id));

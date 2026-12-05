@@ -60,7 +60,7 @@ export const asker = (
       ...agent,
       tools: [...agent.tools, ...clientTools],
       stream: false,
-      messages: [{ role: "user", content: question }, ...history],
+      messages: [...history, { role: "user", content: question }],
       middleware: [
         {
           onAfterToolCall: (_, { toolCall, toolName, result, error }) => {
