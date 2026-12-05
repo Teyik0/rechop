@@ -1,0 +1,210 @@
+apps/server/src/lib/db.ts
+  s_3a70b78608fe1a::t_6dfa8294743483 18-19
+lint/api-error-assertions.grit
+  s_3a70b78608fe1a::t_1dda14028f84e7 6
+  s_3a70b78608fe1a::t_31d22197349625 1-5,7
+apps/dashboard/biome.jsonc
+  s_3a70b78608fe1a::t_a1d07cf06ce960 4-9
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 3
+apps/server/src/modules/products/index.ts
+  s_3a70b78608fe1a::t_224e2b53e4cbdb 46
+apps/server/tests/orders/checkout.test.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 7-9
+apps/server/src/modules/products/helpers/listing.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-249
+apps/server/src/modules/orders/helpers/transitions.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-14
+apps/server/src/modules/mcp/index.ts
+  s_3a70b78608fe1a::t_08d2f8b127cd67 151
+apps/server/src/modules/collections/helpers/queries.ts
+  s_3a70b78608fe1a::t_f714e0afd4f930 5-8
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-4,9-47
+apps/server/src/modules/collections/index.ts
+  s_3a70b78608fe1a::t_224e2b53e4cbdb 11
+apps/server/src/modules/orders/index.ts
+  s_3a70b78608fe1a::t_224e2b53e4cbdb 18
+apps/server/src/plugins/cdn.plugin.ts
+  s_3a70b78608fe1a::t_08d2f8b127cd67 38
+apps/server/src/plugins/drizzle.plugin.ts
+  s_3a70b78608fe1a::t_08d2f8b127cd67 11
+apps/server/tests/utils/dummy-products.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 12
+lint/no-new-comments.ts
+  s_3a70b78608fe1a::t_c5f98c0570c79c 1-77
+  s_3a70b78608fe1a::t_2253204e6a3971 78-80
+  s_3a70b78608fe1a::t_2dacf398f30f37 81-107
+lefthook.yml
+  s_3a70b78608fe1a::t_b10e63e914daef 20-21
+apps/dashboard/src/app/(login)/consent/page.tsx
+  s_3a70b78608fe1a::t_5fbd870e3d1e3a 103-124
+  s_3a70b78608fe1a::t_e19b0fc02f539a 125
+  s_3a70b78608fe1a::t_4d535bbadb54de 22
+lint/route-definition-first.grit
+  s_3a70b78608fe1a::t_a1d07cf06ce960 1-2
+  s_3a70b78608fe1a::t_ae82feec0858d3 3-7
+apps/server/src/modules/mcp/tools.ts
+  s_3a70b78608fe1a::t_08d2f8b127cd67 17-20
+apps/server/src/modules/orders/helpers/cart.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-125
+packages/ui/biome.jsonc
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 3
+apps/server/src/modules/attributes/helpers/tags.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-19
+apps/server/src/modules/inventories/helpers/stock.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-44
+bun.lock
+  s_3a70b78608fe1a::t_4ce9361e706a48 19
+  s_3a70b78608fe1a::t_3d1294050b8f60 166,1165,1409
+lint/derived-data-writers.grit
+  s_3a70b78608fe1a::t_6d0ee23e6c20f4 12-15,20-23
+  s_3a70b78608fe1a::t_b376c8fa142bea 6,16,24
+  s_3a70b78608fe1a::t_6b72eb39e612e9 1-5,7-11,17-19,25-27
+apps/storefront/biome.jsonc
+  s_3a70b78608fe1a::t_a1d07cf06ce960 4-9
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 3
+apps/server/tests/products/stock.test.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 10-12
+lint/drizzle-builder.grit
+  s_3a70b78608fe1a::t_9903c543f9cb37 9
+  s_3a70b78608fe1a::t_527e3fdbbf6574 1-8,10-11
+  s_3a70b78608fe1a::t_77c5de7526468d 12-13
+biome.jsonc
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 4-5
+apps/server/src/modules/products/helpers/collections.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-59
+apps/server/src/modules/users/helpers/filters.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-43
+apps/server/src/modules/products/service.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 6,23,43,60-82,87-88
+  s_3a70b78608fe1a::t_f714e0afd4f930 59,83
+apps/server/load/seed.data.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 53-54
+  s_3a70b78608fe1a::t_f714e0afd4f930 45-49
+apps/server/src/modules/attributes/service.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 18
+apps/server/src/modules/orders/helpers/queries.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-121
+apps/server/src/modules/inventories/helpers/queries.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-99
+apps/server/src/index.ts
+  s_3a70b78608fe1a::t_224e2b53e4cbdb 24,34
+apps/server/src/modules/products/helpers/images.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-46
+apps/server/src/modules/inventories/index.ts
+  s_3a70b78608fe1a::t_224e2b53e4cbdb 12
+apps/server/tests/categories/delete.test.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 4
+apps/server/src/modules/categories/index.ts
+  s_3a70b78608fe1a::t_224e2b53e4cbdb 13
+apps/server/src/modules/users/helpers/listing.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-4,10-75
+  s_3a70b78608fe1a::t_f714e0afd4f930 5-9
+apps/server/src/modules/inventories/service.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 35-36,39-51
+apps/server/src/modules/products/helpers/stock.ts
+  s_3a70b78608fe1a::t_f714e0afd4f930 26
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-25,27-367
+apps/server/src/modules/users/index.ts
+  s_3a70b78608fe1a::t_224e2b53e4cbdb 10,61
+apps/server/src/plugins/image.plugin.ts
+  s_3a70b78608fe1a::t_08d2f8b127cd67 19
+apps/server/src/modules/collections/service.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 3,6,15
+README.md
+  s_3a70b78608fe1a::t_1718feef6cdfd2 1,9
+apps/server/src/modules/products/helpers/queries.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-177
+apps/server/src/modules/orders/service.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 5,19,34-46,53,55,59
+  s_3a70b78608fe1a::t_f714e0afd4f930 31-32,47
+  s_3a70b78608fe1a::t_8faeb5eadd9d18 33
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_3a70b78608fe1a::t_f714e0afd4f930 38,68-79
+  s_3a70b78608fe1a::t_0c2c5c7f681201 133
+  s_3a70b78608fe1a::t_5fbd870e3d1e3a 130-131
+  s_3a70b78608fe1a::t_67923316fa1ecb 82-87,132
+apps/server/src/plugins/openapi.plugin.ts
+  s_3a70b78608fe1a::t_08d2f8b127cd67 41-67
+apps/server/src/modules/products/helpers/variants.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-145
+apps/server/src/modules/users/service.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 18,37,39-45
+.github/workflows/ci.yaml
+  s_3a70b78608fe1a::t_b10e63e914daef 45,47-48
+apps/server/src/modules/orders/helpers/stock.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 1-94
+AGENTS.md
+  s_3a70b78608fe1a::t_bb6d3523d41d70 6-14,16-21
+  s_3a70b78608fe1a::t_ff229214fc3aa3 15
+apps/server/src/plugins/auth.plugin.tsx
+  s_3a70b78608fe1a::t_08d2f8b127cd67 351
+apps/server/src/plugins/logger.plugin.ts
+  s_3a70b78608fe1a::t_08d2f8b127cd67 19
+apps/server/src/modules/orders/stripe.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 6,100-134
+  s_3a70b78608fe1a::t_8de4fdde8b6dd3 135-136
+apps/server/src/modules/attributes/index.ts
+  s_3a70b78608fe1a::t_224e2b53e4cbdb 13
+lint/elysia-strict-input.grit
+  s_3a70b78608fe1a::t_021a06d853f95a 1-6
+package.json
+  s_3a70b78608fe1a::t_0afbb35253f7bb 47-48
+  s_3a70b78608fe1a::t_2960005f49edd6 24,51
+  s_3a70b78608fe1a::t_b10e63e914daef 15
+apps/server/tests/utils/helper.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 10-11
+apps/server/biome.jsonc
+  s_3a70b78608fe1a::t_527e3fdbbf6574 14-16,18
+  s_3a70b78608fe1a::t_31d22197349625 25-27
+  s_3a70b78608fe1a::t_021a06d853f95a 17,19-22
+  s_3a70b78608fe1a::t_bbb1b17ae94e15 3
+  s_3a70b78608fe1a::t_6b72eb39e612e9 12-13,23-24
+apps/server/tests/inventories.test.ts
+  s_3a70b78608fe1a::t_5170fdb51d1d36 8
+apps/dashboard/src/app/(dashboard)/constants.ts
+  s_3a70b78608fe1a::t_4a5a1a0dd15764 1-39
+apps/dashboard/src/app/(dashboard)/orders/constants.ts
+  s_3a70b78608fe1a::t_6ffefa5b44629e 1-48
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_3a70b78608fe1a::t_8ae6e64a632977 31-39
+apps/dashboard/src/app/(login)/consent/constants.ts
+  s_3a70b78608fe1a::t_adc5c4e2cd1bad 1-10
+apps/dashboard/src/app/(login)/signin/constants.ts
+  s_3a70b78608fe1a::t_6347bfc497b2fe 1
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_3a70b78608fe1a::t_6017a90e61deaa 14
+apps/server/src/modules/inventories/constants.ts
+  s_3a70b78608fe1a::t_96e76c8b6530f0 1
+apps/server/src/modules/orders/constants.ts
+  s_3a70b78608fe1a::t_588e92dce417db 1-22
+apps/server/src/modules/orders/helpers/email.ts
+  s_3a70b78608fe1a::t_e2fb26b783b19c 1-6
+apps/server/src/modules/products/constants.ts
+  s_3a70b78608fe1a::t_664a9657b82d2e 1-12
+apps/server/src/modules/products/helpers/purge.ts
+  s_3a70b78608fe1a::t_4c53ab520e273d 1-8
+apps/server/src/modules/products/helpers/slug.ts
+  s_3a70b78608fe1a::t_3677bdd6ee1785 1-2
+apps/server/src/modules/products/validators/patch.ts
+  s_3a70b78608fe1a::t_ab9d6c8b734eb9 1-24
+apps/server/tests/orders/reconcile.test.ts
+  s_3a70b78608fe1a::t_ca8d03278eac59 3-4
+lint/service-only.grit
+  s_3a70b78608fe1a::t_e09ad9b92a7777 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "520507899d9c1587b3bd321b2296c2eafcef616f",
+  "prompts": {},
+  "sessions": {
+    "s_3a70b78608fe1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9204c42e-e6ba-4eb8-91ec-a4a61b550dee",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
