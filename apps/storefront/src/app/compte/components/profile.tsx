@@ -57,7 +57,9 @@ function NameRow({ name }: { name: string }) {
             className={`${field} w-80`}
             defaultValue={name}
             name="name"
+            pattern=".*\S.*"
             required
+            title="Saisissez votre nom."
           />
           <button className={solid} disabled={pending} type="submit">
             Enregistrer

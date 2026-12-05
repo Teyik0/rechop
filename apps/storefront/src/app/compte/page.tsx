@@ -6,7 +6,7 @@ import { Suspense, useActionState, useEffect, useState } from "react";
 import { api, authClient } from "../../lib/api";
 import { formatMonth } from "../../lib/format";
 import { btn } from "../../lib/styles";
-import { Orders } from "./components/orders";
+import { LISTED, Orders, PAGE } from "./components/orders";
 import { Profile } from "./components/profile";
 import { Failure } from "./components/row";
 import { Security } from "./components/security";
@@ -15,13 +15,19 @@ export const route = defineRoute("/compte/")
   .config({ mode: "isr", revalidate: 3600 })
   .requestLoader(async ({ headers }) => {
     const cookie = { cookie: headers.get("cookie") ?? "" };
-    const [session, orders, sessions, passkeys, accounts] = await Promise.all([
-      authClient.getSession({
-        query: { disableCookieCache: true },
-        fetchOptions: { headers: cookie },
-      }),
+    const session = await authClient.getSession({
+      query: { disableCookieCache: true },
+      fetchOptions: { headers: cookie },
+    });
+    if (session.error) {
+      throw new Error(session.error.message);
+    }
+    if (!session.data) {
+      return { account: null };
+    }
+    const [orders, sessions, passkeys, accounts] = await Promise.all([
       api.orders.get({
-        query: { status: ["PAID", "FULFILLED", "CANCELLED", "REFUNDED"] },
+        query: { status: LISTED, take: PAGE, userId: session.data.user.id },
         headers: cookie,
       }),
       api.account.sessions.get({ headers: cookie }),
@@ -30,12 +36,6 @@ export const route = defineRoute("/compte/")
       }),
       authClient.listAccounts({ fetchOptions: { headers: cookie } }),
     ]);
-    if (session.error) {
-      throw new Error(session.error.message);
-    }
-    if (!session.data) {
-      return { account: null };
-    }
     if (orders.error) {
       throw orders.error;
     }
@@ -83,10 +83,6 @@ export const route = defineRoute("/compte/")
               >
                 <p className="text-label mt-4 flex flex-wrap gap-x-7 gap-y-2.5 uppercase opacity-85 md:mt-5.5">
                   <span>Client depuis {formatMonth(data.user.createdAt)}</span>
-                  <span>
-                    {data.orders.length} commande
-                    {data.orders.length > 1 ? "s" : ""}
-                  </span>
                   <span
                     className="text-sm font-normal tracking-normal normal-case"
                     translate="no"
@@ -96,9 +92,9 @@ export const route = defineRoute("/compte/")
                 </p>
               </Hero>
               <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
-                <Rail orders={data.orders.length} />
+                <Rail />
                 <div className="grid gap-22">
-                  <Orders orders={data.orders} />
+                  <Orders orders={data.orders} userId={data.user.id} />
                   <Profile
                     email={data.user.email}
                     emailVerified={data.user.emailVerified}
@@ -150,7 +146,7 @@ function Hero({
   );
 }
 
-function Rail({ orders }: { orders: number }) {
+function Rail() {
   const [current, setCurrent] = useState<string>(SECTIONS[0][0]);
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -179,19 +175,14 @@ function Rail({ orders }: { orders: number }) {
       {SECTIONS.map(([id, label], index) => (
         <a
           aria-current={current === id ? "location" : undefined}
-          className="text-mute aria-[current]:text-ink aria-[current]:border-ink md:border-line flex shrink-0 justify-between border-b-2 border-transparent pt-4 pb-[13px] md:border-t md:border-b-0 md:py-3 md:aria-[current]:border-t-2 md:aria-[current]:pt-[11px]"
+          className="text-mute aria-[current]:text-ink aria-[current]:border-ink md:border-line shrink-0 border-b-2 border-transparent pt-4 pb-[13px] md:border-t md:border-b-0 md:py-3 md:aria-[current]:border-t-2 md:aria-[current]:pt-[11px]"
           href={`#${id}`}
           key={id}
         >
-          <span>
-            <span className="mr-3.5 opacity-60 max-md:hidden">
-              {String(index + 1).padStart(2, "0")}
-            </span>
-            {label}
+          <span className="mr-3.5 opacity-60 max-md:hidden">
+            {String(index + 1).padStart(2, "0")}
           </span>
-          {id === "commandes" ? (
-            <span className="tabular-nums max-md:hidden">{orders}</span>
-          ) : null}
+          {label}
         </a>
       ))}
     </nav>

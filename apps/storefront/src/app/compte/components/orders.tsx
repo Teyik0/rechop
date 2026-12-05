@@ -1,9 +1,23 @@
-import type { orderResult } from "@spice-world/server/modules/orders/model";
+import type {
+  orderResult,
+  OrderStatus,
+} from "@spice-world/server/modules/orders/model";
 import { Link } from "@teyik0/furin/link";
-import { useState } from "react";
+import { useActionState, useState } from "react";
 
+import { api } from "../../../lib/api";
 import { formatDate, formatPrice } from "../../../lib/format";
 import { ghost, shot, textLink } from "../../../lib/styles";
+import { Failure } from "./row";
+
+export const PAGE = 25;
+
+export const LISTED: OrderStatus[] = [
+  "PAID",
+  "FULFILLED",
+  "CANCELLED",
+  "REFUNDED",
+];
 
 const STATUS = {
   PENDING: ["Paiement en cours", "text-mute"],
@@ -27,7 +41,39 @@ const STEPS = [
 
 const countries = new Intl.DisplayNames("fr", { type: "region" });
 
-export function Orders({ orders }: { orders: orderResult[] }) {
+const SHIPPING_STEPS = ["PENDING", "SHIPPED", "DELIVERED"] as const;
+
+export function Orders({
+  orders,
+  userId,
+}: {
+  orders: orderResult[];
+  userId: string;
+}) {
+  const [{ error, more, older }, loadOlder, pending] = useActionState<{
+    error?: string;
+    more: boolean;
+    older: orderResult[];
+  }>(
+    async (previous) => {
+      const { data, error: failure } = await api.orders.get({
+        query: {
+          skip: orders.length + previous.older.length,
+          status: LISTED,
+          take: PAGE,
+          userId,
+        },
+      });
+      if (failure) {
+        return { ...previous, error: "Chargement impossible. Réessayez." };
+      }
+      return {
+        more: data.length === PAGE,
+        older: [...previous.older, ...data],
+      };
+    },
+    { more: orders.length === PAGE, older: [] },
+  );
   return (
     <section className="scroll-mt-16" id="commandes">
       <h2 className="text-title mb-7">Commandes</h2>
@@ -40,11 +86,22 @@ export function Orders({ orders }: { orders: orderResult[] }) {
         </div>
       ) : (
         <ul className="border-ink border-t">
-          {orders.map((order) => (
+          {[...orders, ...older].map((order) => (
             <Order key={order.id} order={order} />
           ))}
         </ul>
       )}
+      {more ? (
+        <form
+          action={loadOlder}
+          className="mt-6 grid justify-items-center gap-1.5"
+        >
+          <button className={ghost} disabled={pending} type="submit">
+            Commandes plus anciennes
+          </button>
+          {error ? <Failure>{error}</Failure> : null}
+        </form>
+      ) : null}
     </section>
   );
 }
@@ -108,6 +165,10 @@ function Order({ order }: { order: orderResult }) {
 
 function OrderDetail({ order }: { order: orderResult }) {
   const address = order.shippingAddress;
+  const reached =
+    order.status === "FULFILLED"
+      ? 2 + SHIPPING_STEPS.indexOf(order.shippingStatus)
+      : Number(order.status === "PAID");
   return (
     <div className="grid gap-9 pt-2 pb-9">
       {order.status === "CANCELLED" || order.status === "REFUNDED" ? (
@@ -117,16 +178,16 @@ function OrderDetail({ order }: { order: orderResult }) {
         </p>
       ) : (
         <ol className="text-label grid uppercase md:grid-cols-4">
-          {STEPS.map(([key, step]) => {
+          {STEPS.map(([key, step], index) => {
             const date = order[key];
             return (
               <li
-                className={`border-l-2 pb-3.5 pl-4 md:border-t-2 md:border-l-0 md:pt-3 md:pl-0 ${date ? "border-ink" : "border-line text-mute"}`}
+                className={`border-l-2 pb-3.5 pl-4 md:border-t-2 md:border-l-0 md:pt-3 md:pl-0 ${index < reached ? "border-ink" : "border-line text-mute"}`}
                 key={key}
               >
                 {step}
                 <span className="text-mute block text-[13px] font-normal tracking-normal normal-case">
-                  {date ? formatDate(date) : "À venir"}
+                  {date ? formatDate(date) : index >= reached && "À venir"}
                 </span>
               </li>
             );
@@ -223,7 +284,7 @@ function OrderDetail({ order }: { order: orderResult }) {
 }
 
 function Tracking({ number }: { number: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copyLabel, setCopyLabel] = useState("Copier");
   return (
     <p className="text-mute flex flex-wrap items-center gap-3.5 text-[13px]">
       <span className="text-label uppercase">Suivi</span>
@@ -233,12 +294,16 @@ function Tracking({ number }: { number: string }) {
       <button
         className={textLink}
         onClick={async () => {
-          await navigator.clipboard.writeText(number);
-          setCopied(true);
+          try {
+            await navigator.clipboard.writeText(number);
+            setCopyLabel("Copié");
+          } catch {
+            setCopyLabel("Copie impossible");
+          }
         }}
         type="button"
       >
-        {copied ? "Copié" : "Copier"}
+        {copyLabel}
       </button>
     </p>
   );
