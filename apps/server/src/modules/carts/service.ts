@@ -148,6 +148,7 @@ export const cartService = {
     userId,
     ip,
     shippingAddress,
+    addressConfirmed,
     origin,
   }: CartModel.checkoutBody & {
     userId: string;
@@ -168,6 +169,7 @@ export const cartService = {
       userId,
       ip,
       shippingAddress,
+      addressConfirmed,
       items: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
       discountCode,
       origin,

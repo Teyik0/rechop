@@ -126,6 +126,7 @@ export default $config({
       "BETTER_AUTH_URL",
       "GOOGLE_CLIENT_ID",
       "GOOGLE_CLIENT_SECRET",
+      "GOOGLE_ADDRESS_KEY",
       "RESEND_API_KEY",
       "AXIOM_TOKEN",
       "STRIPE_SECRET_KEY",

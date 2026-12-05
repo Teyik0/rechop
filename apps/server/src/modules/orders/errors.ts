@@ -15,6 +15,21 @@ export class ShopOriginRequired extends HTTPError.id(
     "Checkout must start from a shop listed in SHOP_ORIGINS";
 }
 
+export class AddressNotFound extends HTTPError.id(
+  "ADDRESS_NOT_FOUND",
+  "Unprocessable Content",
+) {
+  override readonly detail = "This shipping address does not exist";
+}
+
+export class AddressUnconfirmed extends HTTPError.id(
+  "ADDRESS_UNCONFIRMED",
+  "Conflict",
+) {
+  override readonly detail =
+    "This shipping address could not be verified: retry with addressConfirmed once the user confirms it";
+}
+
 export class StripeUnavailable extends HTTPError.id(
   "STRIPE_UNAVAILABLE",
   "Bad Gateway",

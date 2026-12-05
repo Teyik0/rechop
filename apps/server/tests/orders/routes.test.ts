@@ -14,6 +14,11 @@ import { eq } from "drizzle-orm";
 import { imageTable, productTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
+  DOUBTFUL_STREET,
+  OUTAGE_STREET,
+  UNKNOWN_STREET,
+} from "../utils/address-validation";
+import {
   createSessionCookie,
   createSharedVariants,
   createTestOrder,
@@ -294,7 +299,9 @@ describe.concurrent("orders routes", () => {
         { name: "x".repeat(201) },
         { line1: "" },
         { line2: "x".repeat(201) },
-        { postalCode: "1".repeat(21) },
+        { postalCode: "7501" },
+        { postalCode: "750011" },
+        { postalCode: "75O11" },
       ].map((field) =>
         user.orders.checkout.post({
           items,
@@ -302,7 +309,9 @@ describe.concurrent("orders routes", () => {
         }),
       ),
     );
-    expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
+    expect(results.map(({ status }) => status)).toEqual([
+      422, 422, 422, 422, 422, 422,
+    ]);
   });
 
   test("shows each item with the current first image of its product", async () => {
@@ -758,17 +767,51 @@ describe.concurrent("orders routes", () => {
     expect(results.map(({ data }) => data?.length)).toEqual([0, 0]);
   });
 
-  test("rejects a country that is not an ISO 3166 alpha-2 code", async () => {
+  test("only ships to France", async () => {
     const { id: variantId } = await createTestVariant(testDb);
     const results = await Promise.all(
-      ["fr", "12", "F", "FRA"].map((country) =>
+      ["fr", "BE", "FRA"].map((country) =>
         user.orders.checkout.post({
           items: [{ variantId, quantity: 1 }],
-          shippingAddress: { ...shippingAddress, country },
+          shippingAddress: { ...shippingAddress, country: country as "FR" },
         }),
       ),
     );
-    expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
+    expect(results.map(({ status }) => status)).toEqual([422, 422, 422]);
+  });
+
+  test("refuses an address that does not exist and asks to confirm a doubtful one", async () => {
+    const { id: variantId } = await createTestVariant(testDb, { stock: 5 });
+    const checkout = (line1: string, addressConfirmed?: boolean) =>
+      user.orders.checkout.post({
+        items: [{ variantId, quantity: 1 }],
+        shippingAddress: { ...shippingAddress, line1 },
+        ...(addressConfirmed === undefined ? {} : { addressConfirmed }),
+      });
+    const [unknown, unknownConfirmed, doubtful, outage] = await Promise.all([
+      checkout(UNKNOWN_STREET),
+      checkout(UNKNOWN_STREET, true),
+      checkout(DOUBTFUL_STREET),
+      checkout(OUTAGE_STREET),
+    ]);
+    expect(unknown.error).toMatchObject({
+      status: 422,
+      value: { code: "ADDRESS_NOT_FOUND" },
+    });
+    expect(unknownConfirmed.error).toMatchObject({
+      status: 422,
+      value: { code: "ADDRESS_NOT_FOUND" },
+    });
+    expect(doubtful.error).toMatchObject({
+      status: 409,
+      value: { code: "ADDRESS_UNCONFIRMED" },
+    });
+    expect(outage.status).toBe(201);
+    const confirmed = await checkout(DOUBTFUL_STREET, true);
+    expect(confirmed.status).toBe(201);
+    expect(confirmed.data?.order.shippingAddress).toMatchObject({
+      line1: DOUBTFUL_STREET,
+    });
   });
 
   test("still returns an order stored with a legacy country code", async () => {

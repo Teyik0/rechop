@@ -50,6 +50,8 @@ export const countOf = (items: readonly { quantity: number }[]) =>
   items.reduce((sum, { quantity }) => sum + quantity, 0);
 
 const ERRORS: Record<string, string> = {
+  ADDRESS_NOT_FOUND:
+    "Cette adresse est introuvable. Vérifiez le numéro, la rue, le code postal et la ville.",
   CART_EMPTY: "Votre panier est vide.",
   CART_FULL: "Votre panier contient déjà 100 articles différents.",
   DISCOUNT_ALREADY_USED: "Vous avez déjà utilisé ce code.",

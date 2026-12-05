@@ -19,10 +19,15 @@ const addressForm = standardSchema(
     name: { ...name, error: "Indiquez le nom du destinataire." },
     line1: { ...line1, error: "Indiquez le numéro et la rue." },
     line2: Type.String({ maxLength: 200, error: "200 caractères maximum." }),
-    postalCode: { ...postalCode, error: "Indiquez le code postal." },
+    postalCode: {
+      ...postalCode,
+      error: "Indiquez un code postal à 5 chiffres.",
+    },
     city: { ...city, error: "Indiquez la ville." },
   }),
 );
+
+const NOT_CART = ["ADDRESS_NOT_FOUND", "STRIPE_UNAVAILABLE"];
 
 export function AddressForm({
   mapsKey,
@@ -35,6 +40,7 @@ export function AddressForm({
 }) {
   const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
   const [leaving, setLeaving] = useState(false);
+  const [doubtful, setDoubtful] = useState<string>();
   const form = useAppForm({
     defaultValues: {
       name: saved?.name ?? fullName ?? "",
@@ -45,7 +51,9 @@ export function AddressForm({
     },
     validators: { onSubmit: addressForm },
     onSubmitInvalid: focusFirstError,
-    onSubmit: async ({ value: { line2, ...address } }) => {
+    onSubmit: async ({ value }) => {
+      const { line2, ...address } = value;
+      const typed = JSON.stringify(value);
       setFailure(undefined);
       const { data, error } = await api.account.cart.checkout.post({
         shippingAddress: {
@@ -53,12 +61,17 @@ export function AddressForm({
           ...(line2 ? { line2 } : {}),
           country: "FR",
         },
+        ...(doubtful === typed && { addressConfirmed: true }),
       });
       if (error) {
         const code = "code" in error.value ? error.value.code : undefined;
+        if (code === "ADDRESS_UNCONFIRMED") {
+          setDoubtful(typed);
+          return;
+        }
         setFailure({
           error: cartError(code),
-          fix: code !== undefined && code !== "STRIPE_UNAVAILABLE",
+          fix: code !== undefined && !NOT_CART.includes(code),
         });
         return;
       }
@@ -116,6 +129,7 @@ export function AddressForm({
               autoComplete="shipping postal-code"
               inputMode="numeric"
               label="Code postal"
+              maxLength={5}
             />
           )}
         </form.AppField>
@@ -141,10 +155,32 @@ export function AddressForm({
           ) : null}
         </p>
       ) : null}
-      <SubmitButton disabled={leaving}>
-        <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
-        {leaving ? "Redirection vers Stripe…" : "Payer avec Stripe"}
-      </SubmitButton>
+      <form.Subscribe
+        selector={({ values }) => JSON.stringify(values) === doubtful}
+      >
+        {(confirming) => (
+          <>
+            {confirming ? (
+              <p
+                className="border-ochre border-l-2 pl-3 text-[13px]"
+                role="alert"
+              >
+                <b className="font-medium">
+                  Nous n’avons pas pu vérifier cette adresse.
+                </b>{" "}
+                Corrigez-la si besoin, ou confirmez qu’elle est exacte.
+              </p>
+            ) : null}
+            <SubmitButton disabled={leaving}>
+              <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              {(leaving && "Redirection vers Stripe…") ||
+                (confirming
+                  ? "Confirmer l’adresse et payer"
+                  : "Payer avec Stripe")}
+            </SubmitButton>
+          </>
+        )}
+      </form.Subscribe>
     </form>
   );
 }

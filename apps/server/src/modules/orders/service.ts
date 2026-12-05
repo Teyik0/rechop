@@ -1,3 +1,4 @@
+import { addressValidation } from "@spice-world/server/lib/address-validation";
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
@@ -42,6 +43,8 @@ import {
   STALE_BATCH,
 } from "./constants";
 import {
+  AddressNotFound,
+  AddressUnconfirmed,
   InvalidShippingTransition,
   NoPaymentToRefund,
   OrderAlreadyPaid,
@@ -92,6 +95,7 @@ export const orderService = {
     ip,
     items,
     shippingAddress,
+    addressConfirmed,
     discountCode,
     origin,
   }: OrderModel.checkoutBody & {
@@ -101,6 +105,13 @@ export const orderService = {
   }) {
     if (!shopOrigins.includes(origin)) {
       return new ShopOriginRequired();
+    }
+    const verdict = await addressValidation.check(shippingAddress);
+    if (verdict === "FIX") {
+      return new AddressNotFound();
+    }
+    if (verdict === "CONFIRM" && !addressConfirmed) {
+      return new AddressUnconfirmed();
     }
     const variantIds = items.map(({ variantId }) => variantId);
     const readCode = async (tx: Tx | typeof db, lock = false) =>

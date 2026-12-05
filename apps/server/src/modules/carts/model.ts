@@ -48,9 +48,11 @@ export const itemsBody = t.Object(
 );
 export type itemsBody = UnwrapSchema<typeof itemsBody>;
 
-export const checkoutBody = t.Pick(orderCheckoutBody, ["shippingAddress"], {
-  additionalProperties: false,
-});
+export const checkoutBody = t.Pick(
+  orderCheckoutBody,
+  ["shippingAddress", "addressConfirmed"],
+  { additionalProperties: false },
+);
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 
 export const LineIssue = t.Union([

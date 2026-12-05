@@ -1,5 +1,6 @@
 import "./utils/vercel"; // first: sets the Vercel env before any import of lib/env
 import "./utils/origins";
+import "./utils/address-validation";
 import "./utils/auth-services";
 import { afterAll, expect } from "bun:test";
 import { relative } from "node:path";

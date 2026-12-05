@@ -46,6 +46,7 @@ const envSchema = t.Object({
     default: "http://localhost:5174",
   }),
   AI_API_KEY: t.Optional(t.String({ minLength: 1 })),
+  GOOGLE_ADDRESS_KEY: t.Optional(t.String({ minLength: 1 })),
   PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
   BEHIND_EDGE: t.Optional(t.Literal("1")),
 
@@ -76,6 +77,7 @@ function validateEnv(): EnvSchema {
       AXIOM_TOKEN: process.env.AXIOM_TOKEN,
       DASHBOARD_URL: process.env.DASHBOARD_URL,
       AI_API_KEY: process.env.AI_API_KEY,
+      GOOGLE_ADDRESS_KEY: process.env.GOOGLE_ADDRESS_KEY || undefined,
       PROXY_SECRET: process.env.PROXY_SECRET,
       BEHIND_EDGE: process.env.BEHIND_EDGE,
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,

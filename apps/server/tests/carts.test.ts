@@ -11,6 +11,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { orderTable, productTable } from "../drizzle/schema";
 import { testDb } from "./setup";
+import { DOUBTFUL_STREET } from "./utils/address-validation";
 import {
   createSessionCookie,
   createSharedVariants,
@@ -513,6 +514,29 @@ describe.concurrent("cart", () => {
       discountCode: code,
       discountAmount: 500,
     });
+  });
+
+  test("keeps the cart until the shopper confirms a doubtful address", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb);
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+    const address = { ...shippingAddress, line1: DOUBTFUL_STREET };
+    const asked = await api.account.cart.checkout.post({
+      shippingAddress: address,
+    });
+    expect(asked.error).toMatchObject({
+      status: 409,
+      value: { code: "ADDRESS_UNCONFIRMED" },
+    });
+    const { data: kept } = await api.account.cart.get();
+    expect(kept?.lines).toHaveLength(1);
+    const placed = await api.account.cart.checkout.post({
+      shippingAddress: address,
+      addressConfirmed: true,
+    });
+    expect(placed.status).toBe(201);
   });
 
   test("sends Stripe back to the calling shop and refuses other origins", async () => {

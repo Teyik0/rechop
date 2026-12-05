@@ -739,7 +739,7 @@ export const shippingAddress = {
   line1: "123 Test St",
   city: "Test City",
   postalCode: "12345",
-  country: "FR",
+  country: "FR" as const,
 };
 
 /** Inserts an order of one variant, without Stripe. */
