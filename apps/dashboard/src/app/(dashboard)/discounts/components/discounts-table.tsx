@@ -208,7 +208,9 @@ export function DiscountStats({ facets }: { facets: DiscountModel.facets }) {
   );
 }
 
-const FILTERS = ["live", "scheduled", "ended", "used_up", "disabled"] as const;
+const FILTERS = DiscountModel.discountState.anyOf.map(
+  ({ const: state }) => state,
+);
 
 export function Discounts({
   facets,
@@ -249,7 +251,7 @@ export function Discounts({
           spacing={0.5}
           value={[current.state ?? "all"]}
         >
-          {(["all", ...FILTERS] as const).map((value) => (
+          {["all" as const, ...FILTERS].map((value) => (
             <ToggleGroupItem
               className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
               key={value}
