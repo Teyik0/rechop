@@ -2,7 +2,7 @@ CREATE FUNCTION "CollectionProduct_limit"() RETURNS trigger LANGUAGE plpgsql AS 
 BEGIN
   PERFORM 1 FROM "Collection"
     WHERE id IN (SELECT "collectionId" FROM added)
-    ORDER BY id FOR UPDATE;
+    ORDER BY id FOR NO KEY UPDATE;
   IF EXISTS (
     SELECT 1 FROM "CollectionProduct"
     WHERE "collectionId" IN (SELECT "collectionId" FROM added)
