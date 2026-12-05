@@ -38,6 +38,11 @@ export const localeRouter = new Elysia({
       access: "admin",
       body: LocaleModel.postBody,
       response: { 201: LocaleModel.localeResult },
+      mcp: {
+        name: "add_language",
+        description:
+          'Add a catalog language. It starts offline: fill its translations, then put it live with update_language. Example: { code: "en" }.',
+      },
     },
     async ({ body }) => await localeService.post(body),
   )
@@ -48,6 +53,11 @@ export const localeRouter = new Elysia({
       params: LocaleModel.localeParams,
       body: LocaleModel.patchBody,
       response: { 200: LocaleModel.localeResult },
+      mcp: {
+        name: "update_language",
+        description:
+          "Put a language live with enabled: true, refused with the counts of what is missing until the whole catalog is translated in it. Take it offline with enabled: false, except the default language. Make a live language the default with isDefault: true; the store shows the default language.",
+      },
     },
     async ({ params, body }) =>
       await localeService.patch({ ...params, ...body }),

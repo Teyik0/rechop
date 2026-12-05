@@ -193,6 +193,7 @@ describe.concurrent("MCP", () => {
 
     expect([...tools.keys()].sort()).toEqual([
       "add_discount_codes",
+      "add_language",
       "count_categories",
       "count_products",
       "create_discount",
@@ -220,6 +221,7 @@ describe.concurrent("MCP", () => {
       "search_discount_targets",
       "update_category",
       "update_discount",
+      "update_language",
       "update_order_shipping",
       "update_order_status",
       "update_product",
@@ -292,6 +294,28 @@ describe.concurrent("MCP", () => {
         required: ["id", "text"],
       },
     });
+  });
+
+  test("adds a language offline and keeps it from being the default", async () => {
+    const { token } = await connect({ scope: "mcp:write" });
+    const added = await callTool(token, "add_language", { code: "nb" });
+    expect(added).toEqual({
+      isError: false,
+      body: {
+        code: "nb",
+        searchConfig: "norwegian",
+        enabled: false,
+        isDefault: false,
+      },
+    });
+    const refused = await callTool(token, "update_language", {
+      code: "nb",
+      isDefault: true,
+    });
+    expect(refused.isError).toBe(true);
+    expect(JSON.stringify(refused.body)).toContain("LOCALE_DISABLED");
+    const { body: languages } = await callTool(token, "list_languages", {});
+    expect(languages).toContainEqual(added.body);
   });
 
   test("keeps the shop tools out of the admin server, with shop scopes", () => {
