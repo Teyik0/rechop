@@ -99,32 +99,40 @@ const FIELDS = [
 ] as const;
 
 function Address({ name }: { name?: string }) {
-  const [error, pay, pending] = useActionState<string | undefined, FormData>(
-    async (_, form) => {
-      const text = (key: (typeof FIELDS)[number][0]) => String(form.get(key));
-      const line2 = text("line2");
-      const { data, error: refused } = await api.account.cart.checkout.post({
-        shippingAddress: {
-          name: text("name"),
-          line1: text("line1"),
-          ...(line2 ? { line2 } : {}),
-          postalCode: text("postalCode"),
-          city: text("city"),
-          country: "FR",
-        },
-      });
-      if (refused) {
-        return cartError(
+  const [state, pay, pending] = useActionState<
+    { draft?: Record<(typeof FIELDS)[number][0], string>; error?: string },
+    FormData
+  >(async (_, form) => {
+    const text = (key: (typeof FIELDS)[number][0]) => String(form.get(key));
+    const draft = {
+      name: text("name"),
+      line1: text("line1"),
+      line2: text("line2"),
+      postalCode: text("postalCode"),
+      city: text("city"),
+    };
+    const { line2, ...address } = draft;
+    const { data, error: refused } = await api.account.cart.checkout.post({
+      shippingAddress: {
+        ...address,
+        ...(line2 ? { line2 } : {}),
+        country: "FR",
+      },
+    });
+    if (refused) {
+      return {
+        draft,
+        error: cartError(
           "code" in refused.value ? refused.value.code : undefined,
-        );
-      }
-      if (!data.checkoutUrl) {
-        return cartError("STRIPE_UNAVAILABLE");
-      }
-      window.location.assign(data.checkoutUrl);
-    },
-    undefined,
-  );
+        ),
+      };
+    }
+    if (!data.checkoutUrl) {
+      return { draft, error: cartError("STRIPE_UNAVAILABLE") };
+    }
+    window.location.assign(data.checkoutUrl);
+    return { draft };
+  }, {});
   return (
     <form action={pay} className="grid max-w-[560px] gap-5">
       {FIELDS.map(([key, label, autoComplete, maxLength]) => (
@@ -136,7 +144,9 @@ function Address({ name }: { name?: string }) {
           <input
             autoComplete={autoComplete}
             className={field}
-            defaultValue={key === "name" ? name : undefined}
+            defaultValue={
+              state.draft?.[key] ?? (key === "name" ? name : undefined)
+            }
             maxLength={maxLength}
             name={key}
             required={key !== "line2"}
@@ -146,9 +156,9 @@ function Address({ name }: { name?: string }) {
       <p className="text-mute text-[13px]">
         Livraison en France uniquement, expédiée sous 48&nbsp;h.
       </p>
-      {error && !pending ? (
+      {state.error && !pending ? (
         <p className="text-ember text-[13px]" role="alert">
-          {error}
+          {state.error}
         </p>
       ) : null}
       <button
