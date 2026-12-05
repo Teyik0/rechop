@@ -20,6 +20,7 @@ env:
   VERCEL_WEB_PROJECT_ID: ${{ vars.VERCEL_WEB_PROJECT_ID }}
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Pulumi plugin downloads hit the GitHub API rate limit otherwise
   ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }} # left unmasked so the admin can sign in to previews
+  GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_KEY }} # browser key for address suggestions, restricted to the shop domains
 
 jobs:
   deploy:

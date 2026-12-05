@@ -78,6 +78,9 @@ export default $config({
           API_URL: $interpolate`https://${server.url}`,
           PROXY_SECRET: proxySecret,
           BEHIND_EDGE: "1",
+          ...(process.env.GOOGLE_MAPS_KEY && {
+            GOOGLE_MAPS_KEY: process.env.GOOGLE_MAPS_KEY,
+          }),
         },
         deleteOnDestroy: true,
       });
@@ -133,6 +136,7 @@ export default $config({
       "VERCEL_PURGE_TOKEN", // Vercel token allowed to purge the server project's CDN cache
     ].map((name) => new sst.Secret(name));
     const proxySecret = new sst.Secret("PROXY_SECRET");
+    const googleMapsBrowserKey = new sst.Secret("GOOGLE_MAPS_KEY");
     const spiceWorldServer = new vercel.Project("spice-world-server", {
       name: "spice-world-server",
       framework: "container", // builds Dockerfile.vercel from the repo root
@@ -201,6 +205,12 @@ export default $config({
           value: proxySecret.value,
           targets: ["production", "preview"],
           sensitive: true,
+        },
+        {
+          key: "GOOGLE_MAPS_KEY",
+          value: googleMapsBrowserKey.value,
+          targets: ["production", "preview"],
+          sensitive: false,
         },
         {
           key: "BEHIND_EDGE",

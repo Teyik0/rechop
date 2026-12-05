@@ -1,14 +1,13 @@
-import type { orderResult } from "@spice-world/server/modules/orders/model";
 import { defineRoute } from "@teyik0/furin";
-import { LockIcon } from "lucide-react";
-import { useActionState } from "react";
 
 import { api, authClient } from "../../lib/api";
-import { cartError, countOf } from "../../lib/cart";
+import { countOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
-import { btn, field, textLink } from "../../lib/styles";
+import { readMapsKey } from "../../lib/maps";
+import { textLink } from "../../lib/styles";
 import { LISTED } from "../compte/components/orders";
 import { Totals } from "../panier/components/summary";
+import { AddressForm } from "./components/address-form";
 
 export const route = defineRoute("/commande/")
   .config({ mode: "ssr" })
@@ -38,6 +37,7 @@ export const route = defineRoute("/commande/")
       cart: cart.data,
       name: session.data?.user.name,
       saved: last.data?.[0]?.shippingAddress ?? null,
+      mapsKey: readMapsKey(),
     };
   })
   .head(() => ({
@@ -46,7 +46,7 @@ export const route = defineRoute("/commande/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ cart, name, saved }) => (
+  .page(({ cart, mapsKey, name, saved }) => (
     <section
       aria-labelledby="titre"
       className="px-gutter grid gap-10 pt-30 md:grid-cols-[minmax(0,7fr)_minmax(320px,4fr)] md:gap-14 md:pt-36"
@@ -64,7 +64,7 @@ export const route = defineRoute("/commande/")
             Livraison
           </h1>
         </header>
-        <Address name={name} saved={saved} />
+        <AddressForm mapsKey={mapsKey} name={name} saved={saved} />
       </div>
       <aside
         aria-labelledby="recap"
@@ -100,103 +100,3 @@ export const route = defineRoute("/commande/")
       </aside>
     </section>
   ));
-
-const FIELDS = [
-  ["name", "Nom complet", "shipping name", 200],
-  ["line1", "Adresse", "shipping address-line1", 200],
-  ["line2", "Complément (facultatif)", "shipping address-line2", 200],
-  ["postalCode", "Code postal", "shipping postal-code", 20],
-  ["city", "Ville", "shipping address-level2", 200],
-] as const;
-
-function Address({
-  name,
-  saved,
-}: {
-  name?: string;
-  saved: orderResult["shippingAddress"];
-}) {
-  const [state, pay, pending] = useActionState<
-    {
-      draft?: Record<(typeof FIELDS)[number][0], string>;
-      error?: string;
-      fix?: boolean;
-    },
-    FormData
-  >(async (_, form) => {
-    const text = (key: (typeof FIELDS)[number][0]) => String(form.get(key));
-    const draft = {
-      name: text("name"),
-      line1: text("line1"),
-      line2: text("line2"),
-      postalCode: text("postalCode"),
-      city: text("city"),
-    };
-    const { line2, ...address } = draft;
-    const { data, error: refused } = await api.account.cart.checkout.post({
-      shippingAddress: {
-        ...address,
-        ...(line2 ? { line2 } : {}),
-        country: "FR",
-      },
-    });
-    if (refused) {
-      const code = "code" in refused.value ? refused.value.code : undefined;
-      return {
-        draft,
-        error: cartError(code),
-        fix: code !== undefined && code !== "STRIPE_UNAVAILABLE",
-      };
-    }
-    if (!data.checkoutUrl) {
-      return { draft, error: cartError("STRIPE_UNAVAILABLE") };
-    }
-    window.location.assign(data.checkoutUrl);
-    return { draft };
-  }, {});
-  return (
-    <form action={pay} className="grid max-w-[560px] gap-5">
-      {FIELDS.map(([key, label, autoComplete, maxLength]) => (
-        <label
-          className={`grid gap-1.5 ${key === "postalCode" ? "sm:max-w-48" : ""}`}
-          key={key}
-        >
-          <span className="text-label uppercase">{label}</span>
-          <input
-            autoComplete={autoComplete}
-            className={field}
-            defaultValue={
-              state.draft?.[key] ??
-              saved?.[key] ??
-              (key === "name" ? name : undefined)
-            }
-            maxLength={maxLength}
-            name={key}
-            required={key !== "line2"}
-          />
-        </label>
-      ))}
-      <p className="text-mute text-[13px]">
-        Livraison en France uniquement, expédiée sous 48&nbsp;h.
-      </p>
-      {state.error && !pending ? (
-        <p className="text-ember text-[13px]" role="alert">
-          {state.error}{" "}
-          {state.fix ? (
-            <a className={textLink} href="/panier">
-              Corriger le panier
-            </a>
-          ) : null}
-        </p>
-      ) : null}
-      <button
-        className={`${btn} bg-ink text-soft min-h-12 gap-2 disabled:cursor-wait disabled:opacity-60`}
-        disabled={pending}
-        type="submit"
-      >
-        <LockIcon aria-hidden="true" className="size-3.5 shrink-0" />
-        {pending ? "Redirection vers Stripe…" : "Payer avec Stripe"}
-      </button>
-    </form>
-  );
-}

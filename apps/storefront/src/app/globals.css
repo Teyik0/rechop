@@ -2,7 +2,7 @@
 @import "@spice-world/ui/theme.css";
 
 @source "../";
-@source "../../../../packages/ui/src/components/{*-form,button,checkbox,field,form,input,label,separator,spinner,textarea}.tsx";
+@source "../../../../packages/ui/src/components/{*-form,button,checkbox,combobox,field,form,input,input-group,label,separator,spinner,textarea}.tsx";
 
 @theme {
   --font-sans: "Hanken Grotesk", system-ui, sans-serif;
@@ -102,6 +102,10 @@
     --input: rgb(21 21 21 / 0.24);
     --ring: var(--color-ink);
     --destructive: var(--color-ember);
+    --popover: var(--color-soft);
+    --popover-foreground: var(--color-ink);
+    --accent: rgb(21 21 21 / 0.08);
+    --accent-foreground: var(--color-ink);
   }
 
   :focus-visible {

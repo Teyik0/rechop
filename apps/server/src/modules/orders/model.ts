@@ -41,7 +41,7 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 
 const addressLine = t.String({ minLength: 1, maxLength: 200 });
 
-const shippingAddress = t.Object(
+export const shippingAddress = t.Object(
   {
     name: addressLine,
     line1: addressLine,
