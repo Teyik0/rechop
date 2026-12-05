@@ -37,18 +37,18 @@ export const route = defineRootRoute()
           </p>
           <nav
             aria-label="Principale"
-            className="px-gutter flex items-center justify-between gap-6 py-5"
+            className="px-gutter flex items-center justify-between gap-4 py-5 sm:gap-6"
           >
-            <a className={logo} href="/" translate="no">
+            <a
+              className={`${logo} whitespace-nowrap max-sm:text-[17px]`}
+              href="/"
+              translate="no"
+            >
               Spice World
             </a>
-            <span className="text-label flex gap-7 uppercase">
+            <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
               {LINKS.map(([href, label]) => (
-                <a
-                  className={`${navLink} ${href === "/compte" ? "" : "max-sm:hidden"}`}
-                  href={href}
-                  key={href}
-                >
+                <a className={navLink} href={href} key={href}>
                   {label}
                 </a>
               ))}
@@ -73,9 +73,7 @@ const FONTS =
   "@font-face{font-family:'Hanken Grotesk';src:url(/public/fonts/hanken-grotesk.woff2) format(woff2);font-weight:300 600;font-display:swap}:root{--clouds:url(/public/img/clouds.webp);--grain:url(/public/img/grain.webp)}";
 
 const LINKS = [
-  ["/collection", "Collection"],
-  ["/#coffret", "Coffrets"],
-  ["/#familles", "Familles"],
+  ["/collection", "Catalogue"],
   ["/compte", "Compte"],
 ] as const;
 

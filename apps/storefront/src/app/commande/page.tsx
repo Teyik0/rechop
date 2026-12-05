@@ -100,7 +100,11 @@ const FIELDS = [
 
 function Address({ name }: { name?: string }) {
   const [state, pay, pending] = useActionState<
-    { draft?: Record<(typeof FIELDS)[number][0], string>; error?: string },
+    {
+      draft?: Record<(typeof FIELDS)[number][0], string>;
+      error?: string;
+      fix?: boolean;
+    },
     FormData
   >(async (_, form) => {
     const text = (key: (typeof FIELDS)[number][0]) => String(form.get(key));
@@ -120,11 +124,11 @@ function Address({ name }: { name?: string }) {
       },
     });
     if (refused) {
+      const code = "code" in refused.value ? refused.value.code : undefined;
       return {
         draft,
-        error: cartError(
-          "code" in refused.value ? refused.value.code : undefined,
-        ),
+        error: cartError(code),
+        fix: code !== undefined && code !== "STRIPE_UNAVAILABLE",
       };
     }
     if (!data.checkoutUrl) {
@@ -158,7 +162,12 @@ function Address({ name }: { name?: string }) {
       </p>
       {state.error && !pending ? (
         <p className="text-ember text-[13px]" role="alert">
-          {state.error}
+          {state.error}{" "}
+          {state.fix ? (
+            <a className={textLink} href="/panier">
+              Corriger le panier
+            </a>
+          ) : null}
         </p>
       ) : null}
       <button

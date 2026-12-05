@@ -43,6 +43,7 @@ export async function createStripeCheckout({
         name: discount.code,
       }));
     const session = await stripeClient.checkout.sessions.create({
+      locale: "auto",
       allowed_payment_method_types: ["card"],
       line_items: items.map((item) => ({
         price_data: {
