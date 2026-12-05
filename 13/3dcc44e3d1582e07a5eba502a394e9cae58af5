@@ -1,0 +1,63 @@
+apps/server/tests/inventories.test.ts
+  s_ad1b8062f8724a::t_f1b4a55d703688 35,585,735,762
+apps/server/tests/orders/refund.test.ts
+  s_ad1b8062f8724a::t_f1b4a55d703688 19,44
+apps/server/tests/orders/checkout.test.ts
+  s_ad1b8062f8724a::t_f1b4a55d703688 39,62-67
+apps/server/tests/discounts.test.ts
+  s_ad1b8062f8724a::t_f1b4a55d703688 27,299,382
+apps/server/tests/utils/helper.ts
+  s_ad1b8062f8724a::t_f1b4a55d703688 735-736
+apps/server/src/modules/carts/service.ts
+  s_ad1b8062f8724a::t_3afc279e797be9 155-160,177
+  s_ad1b8062f8724a::t_66f1a2cf9bf280 17,29-35,105
+apps/server/tests/orders/discounts.test.ts
+  s_ad1b8062f8724a::t_f1b4a55d703688 31,70,782
+apps/server/src/modules/orders/stripe.ts
+  s_ad1b8062f8724a::t_3afc279e797be9 25,32,61-62
+apps/server/src/modules/orders/constants.ts
+  s_ad1b8062f8724a::t_bc52a2e012a8a9 7-8
+apps/server/src/modules/orders/helpers/cart.ts
+  s_ad1b8062f8724a::t_bc52a2e012a8a9 172-173
+  s_ad1b8062f8724a::t_f1b4a55d703688 17
+apps/server/src/modules/orders/service.ts
+  s_ad1b8062f8724a::t_3afc279e797be9 94-99,148
+apps/server/src/modules/carts/helpers/queries.ts
+  s_ad1b8062f8724a::t_93814446bc08ca 133
+  s_ad1b8062f8724a::t_30736550c744ee 130-132,134-141,144,181
+  s_ad1b8062f8724a::t_f1b4a55d703688 145
+apps/server/tests/carts.test.ts
+  s_ad1b8062f8724a::t_8d7275364fd549 4,461-482
+  s_ad1b8062f8724a::t_3dedd074d3eded 5,330-374,483
+  s_ad1b8062f8724a::t_99e99d1341c00d 375,484
+apps/server/src/modules/carts/index.ts
+  s_ad1b8062f8724a::t_e20fe950c02745 6,72,95
+  s_ad1b8062f8724a::t_da07f24f02d9aa 98-110
+apps/server/tests/cdn.test.ts
+  s_ad1b8062f8724a::t_f1b4a55d703688 32,487,511
+apps/server/src/modules/orders/index.ts
+  s_ad1b8062f8724a::t_f1b4a55d703688 7
+  s_ad1b8062f8724a::t_3afc279e797be9 49
+apps/server/tests/orders/reconcile.test.ts
+  s_ad1b8062f8724a::t_f1b4a55d703688 16,35
+apps/server/src/index.ts
+  s_ad1b8062f8724a::t_0b73fba9fb8fce 7,36-37
+apps/server/src/modules/carts/model.ts
+  s_ad1b8062f8724a::t_68b336c470afce 45,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "133dcc44e3d1582e07a5eba502a394e9cae58af5",
+  "prompts": {},
+  "sessions": {
+    "s_ad1b8062f8724a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b332afc-f1ae-4c2b-8f00-48747be7a034",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
