@@ -54,7 +54,7 @@ describe.concurrent("api proxy", () => {
       await forward(
         "http://localhost:4172/api/orders/checkout",
         { "x-forwarded-for": "203.0.113.7, 10.0.0.1" },
-        apiProxy(upstream.url.origin, secret),
+        apiProxy(upstream.url.origin, secret, true),
       ),
     ).toMatchObject({ shopper: "203.0.113.7", secret });
   });
@@ -76,8 +76,16 @@ describe.concurrent("api proxy", () => {
         [PROXY_SECRET_HEADER]: secret,
       },
     });
-    expect(shopperIp(request, null, secret)).toBe("198.51.100.1");
-    expect(shopperIp(request, null, `${secret}x`)).toBe("192.0.2.9");
-    expect(shopperIp(request, null, undefined)).toBe("192.0.2.9");
+    expect(shopperIp(request, null, secret, true)).toBe("198.51.100.1");
+    expect(shopperIp(request, null, `${secret}x`, true)).toBe("192.0.2.9");
+    expect(shopperIp(request, null, undefined, true)).toBe("192.0.2.9");
+  });
+
+  test("keys a direct connection on its socket, whatever x-forwarded-for it sends", () => {
+    const request = new Request("http://localhost:3001/orders/checkout", {
+      headers: { "x-forwarded-for": "192.0.2.9" },
+    });
+    const socket = { requestIP: () => ({ address: "203.0.113.50" }) };
+    expect(shopperIp(request, socket, undefined, false)).toBe("203.0.113.50");
   });
 });

@@ -13,12 +13,17 @@ export interface IpServer {
   requestIP: (request: Request) => { address: string } | null;
 }
 
-export const callerIp = (request: Request, server?: IpServer | null) =>
-  request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-  server?.requestIP(request)?.address;
+export const callerIp = (
+  request: Request,
+  server: IpServer | null | undefined,
+  behindEdge: boolean,
+) =>
+  (behindEdge
+    ? request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    : undefined) || server?.requestIP(request)?.address;
 
 export const apiProxy =
-  (apiUrl: string, proxySecret?: string) =>
+  (apiUrl: string, proxySecret?: string, behindEdge = false) =>
   ({
     request,
     server,
@@ -39,7 +44,7 @@ export const apiProxy =
     proxied.headers.delete(SHOPPER_IP_HEADER);
     proxied.headers.delete(PROXY_SECRET_HEADER);
     proxied.headers.set(PUBLIC_ORIGIN_HEADER, origin);
-    const ip = callerIp(request, server);
+    const ip = callerIp(request, server, behindEdge);
     if (proxySecret && ip) {
       proxied.headers.set(SHOPPER_IP_HEADER, ip);
       proxied.headers.set(PROXY_SECRET_HEADER, proxySecret);

@@ -38,7 +38,7 @@ export const ordersRouter = new Elysia({
       await orderService.createCheckout({
         ...body,
         userId: user.id,
-        ip: shopperIp(request, server, env.PROXY_SECRET),
+        ip: shopperIp(request, server, env.PROXY_SECRET, env.VERCEL === "1"),
       }),
   )
   .get(

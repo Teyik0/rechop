@@ -5,7 +5,7 @@ import { Elysia } from "elysia";
 import { env } from "./lib/env";
 
 const app = new Elysia()
-  .all("/api/*", apiProxy(env.API_URL, env.PROXY_SECRET))
+  .all("/api/*", apiProxy(env.API_URL, env.PROXY_SECRET, env.VERCEL === "1"))
   .use(await furin({ style: "nextjs" }));
 
 export const port = Number(Bun.env.PORT ?? 4172);
