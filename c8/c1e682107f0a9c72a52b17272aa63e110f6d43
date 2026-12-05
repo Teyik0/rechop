@@ -1,0 +1,21 @@
+apps/server/tests/carts.test.ts
+  s_de41c49f0d1189::t_73013314072361 131-137
+apps/server/src/modules/carts/service.ts
+  s_de41c49f0d1189::t_73013314072361 148-154,163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c8c1e682107f0a9c72a52b17272aa63e110f6d43",
+  "prompts": {},
+  "sessions": {
+    "s_de41c49f0d1189": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50e853a6-c4f1-46ca-b55c-5031f2b992b9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
