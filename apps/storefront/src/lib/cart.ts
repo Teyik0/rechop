@@ -1,0 +1,65 @@
+import type { itemsBody } from "@spice-world/server/modules/carts/model";
+
+export type CartItems = itemsBody["items"];
+
+const KEY = "spice-world:panier";
+
+export const CART_CHANGE = "panier";
+
+export const guestItems = (): CartItems => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+};
+
+export const saveGuestItems = (items: CartItems) => {
+  try {
+    if (items.length) {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    } else {
+      localStorage.removeItem(KEY);
+    }
+  } finally {
+    window.dispatchEvent(new Event(CART_CHANGE));
+  }
+};
+
+export const withQuantity = (
+  items: CartItems,
+  variantId: string,
+  quantity: number,
+): CartItems => {
+  if (!quantity) {
+    return items.filter((item) => item.variantId !== variantId);
+  }
+  return items.some((item) => item.variantId === variantId)
+    ? items.map((item) =>
+        item.variantId === variantId ? { variantId, quantity } : item,
+      )
+    : [...items, { variantId, quantity }];
+};
+
+export const countOf = (items: readonly { quantity: number }[]) =>
+  items.reduce((sum, { quantity }) => sum + quantity, 0);
+
+const ERRORS: Record<string, string> = {
+  CART_EMPTY: "Votre panier est vide.",
+  CART_FULL: "Votre panier contient déjà 100 articles différents.",
+  DISCOUNT_ALREADY_USED: "Vous avez déjà utilisé ce code.",
+  DISCOUNT_ATTEMPTS_EXCEEDED: "Trop d’essais. Réessayez dans quelques minutes.",
+  DISCOUNT_CODE_NOT_FOUND: "Ce code n’existe pas.",
+  DISCOUNT_EXHAUSTED: "Ce code n’est plus disponible.",
+  DISCOUNT_HELD: "Ce code est réservé par une commande en cours de paiement.",
+  DISCOUNT_NOT_APPLICABLE: "Ce code ne s’applique pas à ce panier.",
+  INSUFFICIENT_STOCK: "Stock insuffisant pour cette quantité.",
+  ORDER_AMOUNT_TOO_LARGE:
+    "Ce panier dépasse le montant maximal d’une commande.",
+  PRICE_CHANGED: "Un prix vient de changer. Vérifiez votre panier.",
+  STRIPE_UNAVAILABLE: "Le paiement est momentanément indisponible. Réessayez.",
+  VARIANT_NOT_AVAILABLE: "Cet article n’est plus disponible.",
+};
+
+export const cartError = (code?: string) =>
+  (code && ERRORS[code]) || "Le panier est indisponible. Réessayez.";

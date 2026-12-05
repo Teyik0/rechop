@@ -16,6 +16,8 @@ const app = new Elysia()
   .get("/oauth/consent", ({ request, redirect }) =>
     redirect(`/autorisation${new URL(request.url).search}`),
   )
+  .get("/checkout/success", ({ redirect }) => redirect("/commande/confirmee"))
+  .get("/checkout/cancel", ({ redirect }) => redirect("/panier"))
   .use(await furin({ style: "nextjs" }));
 
 export const port = Number(Bun.env.PORT ?? 4172);

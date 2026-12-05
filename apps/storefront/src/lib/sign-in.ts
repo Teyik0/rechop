@@ -15,10 +15,20 @@ export const useSearch = () =>
 export const inOAuthFlow = () =>
   new URLSearchParams(window.location.search).has("sig");
 
+const returnPath = () => {
+  const target = new URL(
+    new URLSearchParams(window.location.search).get("retour") ?? "/compte",
+    window.location.origin,
+  );
+  return target.origin === window.location.origin
+    ? `${target.pathname}${target.search}${target.hash}`
+    : "/compte";
+};
+
 export const afterSignInURL = () =>
   inOAuthFlow()
     ? `${window.location.origin}/autorisation${window.location.search}`
-    : `${window.location.origin}/compte`;
+    : `${window.location.origin}${returnPath()}`;
 
 export const toVerification = async (
   navigate: Router["navigate"],
@@ -41,7 +51,7 @@ export const finishSignIn = async (
     window.location.assign(data.url);
     return;
   }
-  await navigate("/compte");
+  await navigate(returnPath());
 };
 
 export const signInWithGoogle = async () => {

@@ -1,3 +1,5 @@
+import { FREE_SHIPPING_ABOVE } from "@spice-world/server/modules/orders/constants";
+
 const eur = new Intl.NumberFormat("fr-FR", {
   currency: "EUR",
   style: "currency",
@@ -19,3 +21,11 @@ const month = new Intl.DateTimeFormat("fr-FR", {
 });
 
 export const formatMonth = (date: Date) => month.format(new Date(date));
+
+const roundEur = new Intl.NumberFormat("fr-FR", {
+  currency: "EUR",
+  style: "currency",
+  trailingZeroDisplay: "stripIfInteger",
+});
+
+export const freeShippingAbove = roundEur.format(FREE_SHIPPING_ABOVE / 100);
