@@ -1,0 +1,21 @@
+apps/storefront/src/app/panier/components/line.tsx
+  s_ad1b8062f8724a::t_e82e54278f2e48 97,101-112
+apps/storefront/src/lib/cart.ts
+  s_ad1b8062f8724a::t_e82e54278f2e48 73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "21eec4bd0b0758658369b5733664b058a6e901a8",
+  "prompts": {},
+  "sessions": {
+    "s_ad1b8062f8724a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b332afc-f1ae-4c2b-8f00-48747be7a034",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
