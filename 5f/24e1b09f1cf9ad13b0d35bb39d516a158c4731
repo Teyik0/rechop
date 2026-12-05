@@ -1,0 +1,67 @@
+apps/storefront/src/app/commande/page.tsx
+  s_ad1b8062f8724a::t_9e709e2a3399c6 1-161
+apps/storefront/src/app/commande/confirmee/page.tsx
+  s_ad1b8062f8724a::t_05d2e306d8321a 1-5,7-41
+  s_ad1b8062f8724a::t_65b9f582f7353e 6
+apps/storefront/src/app/globals.css
+  s_ad1b8062f8724a::t_f70487b948dcac 23
+apps/storefront/src/lib/cart.ts
+  s_ad1b8062f8724a::t_55e088429b0299 48,50-55,57-59
+  s_ad1b8062f8724a::t_6ffed605ae4187 33-39,41-42
+  s_ad1b8062f8724a::t_2628e4a3001dcc 1-32,40,43-45
+  s_ad1b8062f8724a::t_c6549dc1ee96e1 46-47,49,56,60-64
+  s_ad1b8062f8724a::t_9232b846c0fee5 65
+apps/storefront/src/server.ts
+  s_ad1b8062f8724a::t_65ce97e0650f39 19-20
+apps/storefront/src/app/layout.tsx
+  s_ad1b8062f8724a::t_34d5ff921a4aea 4,6,48,55,82
+  s_ad1b8062f8724a::t_6555c2c4fd467d 5,35-36
+  s_ad1b8062f8724a::t_f46eb5c9fc790a 83
+apps/storefront/src/components/cart-link.tsx
+  s_ad1b8062f8724a::t_c6549dc1ee96e1 1-41
+apps/storefront/src/components/quantity.tsx
+  s_ad1b8062f8724a::t_c6549dc1ee96e1 1-49
+apps/storefront/src/app/produits/[slug]/page.tsx
+  s_ad1b8062f8724a::t_8e5dbd2803146f 10,319
+  s_ad1b8062f8724a::t_1942da4d90a705 18
+  s_ad1b8062f8724a::t_6555c2c4fd467d 13-17,113
+apps/storefront/src/app/panier/components/line.tsx
+  s_ad1b8062f8724a::t_8372e1f7cff6c3 1-36,38-47,49-105
+  s_ad1b8062f8724a::t_3eeeb8667e3d84 37,48
+apps/storefront/src/lib/format.ts
+  s_ad1b8062f8724a::t_f70487b948dcac 1-2,24-31
+apps/storefront/src/components/add-to-cart.tsx
+  s_ad1b8062f8724a::t_9b5006cc256bd9 92
+  s_ad1b8062f8724a::t_0c989b729fadf8 1-16,54-71,76-91,93-95,97-98,122-123
+  s_ad1b8062f8724a::t_3572694c9a8eed 17-53,72-75,96,99-121
+apps/storefront/src/app/panier/page.tsx
+  s_ad1b8062f8724a::t_3eeeb8667e3d84 68,70-73,75-77,87
+  s_ad1b8062f8724a::t_8c2186269f85fb 1-67,69,74,78-86,88-134,136-230
+  s_ad1b8062f8724a::t_4554adfe16b4f0 135
+  s_ad1b8062f8724a::t_903e653fbbf7d3 231
+apps/storefront/src/app/page.tsx
+  s_ad1b8062f8724a::t_6555c2c4fd467d 171
+  s_ad1b8062f8724a::t_8b6351eda03bb3 7
+apps/storefront/src/lib/sign-in.ts
+  s_ad1b8062f8724a::t_4acdb60922ca28 18-27,31,54
+apps/storefront/src/app/panier/components/summary.tsx
+  s_ad1b8062f8724a::t_4554adfe16b4f0 147
+  s_ad1b8062f8724a::t_76c6be43d02330 1-8,10-43,46,48-146,148-163,165,167-268
+  s_ad1b8062f8724a::t_3ee0e601372e3a 9,44-45,47,164,166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5f24e1b09f1cf9ad13b0d35bb39d516a158c4731",
+  "prompts": {},
+  "sessions": {
+    "s_ad1b8062f8724a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b332afc-f1ae-4c2b-8f00-48747be7a034",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
