@@ -4,7 +4,7 @@ import { Elysia } from "elysia";
 
 import { env } from "./lib/env";
 
-const proxy = apiProxy(env.API_URL);
+const proxy = apiProxy(env.API_URL, env.PROXY_SECRET);
 
 const app = new Elysia()
   .all("/api/*", proxy)

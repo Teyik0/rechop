@@ -44,6 +44,7 @@ const envSchema = t.Object({
     default: "http://localhost:5174",
   }),
   AI_API_KEY: t.Optional(t.String({ minLength: 1 })),
+  PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
 
   // CDN purge through the Vercel REST API: required when deployed (lib/cdn.ts)
   VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),

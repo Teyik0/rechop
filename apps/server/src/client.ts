@@ -6,15 +6,20 @@ import type { App } from "./index";
 export const createApiClient = (url: string) => treaty<App>(url);
 
 export const PUBLIC_ORIGIN_HEADER = "x-public-origin";
+export const SHOPPER_IP_HEADER = "x-shopper-ip";
+export const PROXY_SECRET_HEADER = "x-proxy-secret";
 
 export const apiProxy =
-  (apiUrl: string) =>
+  (apiUrl: string, proxySecret?: string) =>
   ({
     request,
     server,
   }: {
     request: Request;
-    server?: { timeout: (request: Request, seconds: number) => void } | null;
+    server?: {
+      timeout: (request: Request, seconds: number) => void;
+      requestIP: (request: Request) => { address: string } | null;
+    } | null;
   }) => {
     server?.timeout(request, 255);
     const { origin, pathname, search } = new URL(request.url);
@@ -24,6 +29,15 @@ export const apiProxy =
         : pathname;
     const proxied = new Request(`${apiUrl}${path}${search}`, request);
     proxied.headers.delete("host");
+    proxied.headers.delete(SHOPPER_IP_HEADER);
+    proxied.headers.delete(PROXY_SECRET_HEADER);
     proxied.headers.set(PUBLIC_ORIGIN_HEADER, origin);
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      server?.requestIP(request)?.address;
+    if (proxySecret && ip) {
+      proxied.headers.set(SHOPPER_IP_HEADER, ip);
+      proxied.headers.set(PROXY_SECRET_HEADER, proxySecret);
+    }
     return fetch(proxied, { decompress: false, redirect: "manual" });
   };

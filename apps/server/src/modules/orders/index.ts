@@ -1,12 +1,12 @@
+import { env } from "@spice-world/server/lib/env";
+import { shopperIp } from "@spice-world/server/lib/shopper-ip";
 import type { User } from "@spice-world/server/plugins/auth.plugin";
 import {
-  auth,
   betterAuthPlugin,
   isAdmin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { furinInvalidate } from "@teyik0/furin";
-import { getIP } from "better-auth/api";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
@@ -38,7 +38,7 @@ export const ordersRouter = new Elysia({
       await orderService.createCheckout({
         ...body,
         userId: user.id,
-        ip: getIP(request, auth.options),
+        ip: shopperIp(request.headers, env.PROXY_SECRET),
       }),
   )
   .get(
