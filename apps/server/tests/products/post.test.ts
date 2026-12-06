@@ -506,7 +506,6 @@ describe.concurrent("POST /products - Integration Tests", () => {
         images: Array.from({ length: 5 }, (_, i) => ({
           file: file(filePath1),
           position: i,
-          altText: `Image ${i + 1}`,
         })),
       });
 
@@ -514,9 +513,9 @@ describe.concurrent("POST /products - Integration Tests", () => {
       expectDefined(data);
       expect(data.variants).toHaveLength(27); // 3×3×3
       expect(data.images).toHaveLength(5);
-      expect(data.images.map(({ altText }) => altText)).toEqual(
-        Array.from({ length: 5 }, (_, i) => `Image ${i + 1}`),
-      );
+      expect(data.images.map(({ position }) => position)).toEqual([
+        0, 1, 2, 3, 4,
+      ]);
     });
   });
 

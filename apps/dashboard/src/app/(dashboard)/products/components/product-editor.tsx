@@ -342,7 +342,6 @@ function Readiness({
     name: "",
     description: "",
   };
-  const missingAlt = images.filter(({ altText }) => !altText).length;
   const checks = [
     {
       label: "Name",
@@ -361,13 +360,6 @@ function Readiness({
       label: "Cover image",
       ok: images.length > 0,
       detail: "Shown in listings and search",
-    },
-    {
-      label: "Alt text",
-      ok: missingAlt === 0,
-      detail: missingAlt
-        ? `${missingAlt} of ${images.length} images have none`
-        : "Every image has one",
     },
     {
       label: "Prices",

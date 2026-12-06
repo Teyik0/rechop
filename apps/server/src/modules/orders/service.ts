@@ -173,6 +173,7 @@ export const orderService = {
       metadata: { orderId },
       expiresAt,
       origin,
+      locale,
       discount:
         discountCode && quote.discountAmount
           ? { code: discountCode, amount: quote.discountAmount }

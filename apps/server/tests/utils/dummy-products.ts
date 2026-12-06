@@ -25,7 +25,6 @@ const categoriesData = [
       urlThumb: "https://test-url.com/spices-thumb.webp",
       urlMedium: "https://test-url.com/spices-medium.webp",
       urlLarge: "https://test-url.com/spices-large.webp",
-      altText: "Spices",
       position: 0,
     },
   },
@@ -39,7 +38,6 @@ const categoriesData = [
       urlThumb: "https://test-url.com/herbs-thumb.webp",
       urlMedium: "https://test-url.com/herbs-medium.webp",
       urlLarge: "https://test-url.com/herbs-large.webp",
-      altText: "Herbs",
       position: 0,
     },
   },
@@ -53,7 +51,6 @@ const categoriesData = [
       urlThumb: "https://test-url.com/seasonings-thumb.webp",
       urlMedium: "https://test-url.com/seasonings-medium.webp",
       urlLarge: "https://test-url.com/seasonings-large.webp",
-      altText: "Seasonings",
       position: 0,
     },
   },
@@ -67,7 +64,6 @@ const categoriesData = [
       urlThumb: "https://test-url.com/extracts-thumb.webp",
       urlMedium: "https://test-url.com/extracts-medium.webp",
       urlLarge: "https://test-url.com/extracts-large.webp",
-      altText: "Extracts",
       position: 0,
     },
   },
@@ -81,7 +77,6 @@ const categoriesData = [
       urlThumb: "https://test-url.com/blends-thumb.webp",
       urlMedium: "https://test-url.com/blends-medium.webp",
       urlLarge: "https://test-url.com/blends-large.webp",
-      altText: "Blends",
       position: 0,
     },
   },
@@ -328,7 +323,7 @@ export async function createDummyProducts({ db }: Pick<TestDatabase, "db">) {
       products.map(({ id }) => id),
     );
     await tx.insert(imageTable).values(
-      products.flatMap(({ id: productId, name, slug }) =>
+      products.flatMap(({ id: productId, slug }) =>
         [1, 2].map((n) => ({
           id: Bun.randomUUIDv7(),
           productId,
@@ -338,7 +333,6 @@ export async function createDummyProducts({ db }: Pick<TestDatabase, "db">) {
           urlThumb: `https://test-url.com/${slug}-image-${n}-thumb.jpg`,
           urlMedium: `https://test-url.com/${slug}-image-${n}-medium.jpg`,
           urlLarge: `https://test-url.com/${slug}-image-${n}-large.jpg`,
-          altText: `${name} Image ${n}`,
           position: n - 1,
         })),
       ),

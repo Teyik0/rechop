@@ -856,42 +856,6 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       expect(data.images).toMatchObject([{ id: replacement.id, position: 0 }]);
     });
 
-    it("should update image metadata successfully", async () => {
-      const { product } = await setupProduct({
-        attributeCount: 2,
-        attributeValueCount: 2,
-        variants: [
-          {
-            price: 1000,
-            sku: "IMG-META-TEST",
-            inventory: { quantity: 10 },
-            attributeValueIds: [],
-          },
-        ],
-        imagesCreate: [{ position: 0, file: file(filePath1) }],
-      });
-
-      const imageId = product.images[0]?.id;
-      expectDefined(imageId);
-
-      const { data, status } = await api.products({ id: product.id }).patch(
-        {
-          images: {
-            update: [
-              {
-                id: imageId,
-                altText: "Updated alt text for test",
-              },
-            ],
-          },
-        },
-        { headers: { "x-version": product.version } },
-      );
-
-      expect(status).toBe(200);
-      expectDefined(data);
-    });
-
     it("should create new variants successfully", async () => {
       const { product, category } = await setupProduct({
         attributeCount: 4,

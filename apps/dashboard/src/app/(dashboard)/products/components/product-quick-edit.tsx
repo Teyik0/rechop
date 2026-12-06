@@ -344,7 +344,7 @@ function QuickEditForm({
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             {thumbnail ? (
               <img
-                alt={thumbnail.altText ?? ""}
+                alt=""
                 className="bg-muted size-28 shrink-0 rounded-lg object-contain"
                 height={112}
                 src={thumbnail.urlMedium}

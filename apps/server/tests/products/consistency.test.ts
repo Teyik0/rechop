@@ -239,9 +239,7 @@ describe.concurrent("products", () => {
       { headers: { "x-version": product.version } },
     );
     expectDefined(data);
-    expect(data.images).toMatchObject([
-      { id: first.id, position: 0, altText: first.altText },
-    ]);
+    expect(data.images).toMatchObject([{ id: first.id, position: 0 }]);
     expect(data.images[0]?.keyLarge).not.toBe(first.keyLarge);
 
     const keys = [first, second].flatMap(imageKeys);

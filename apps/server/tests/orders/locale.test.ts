@@ -195,10 +195,13 @@ describe.concurrent("checkout locale", () => {
       .from(orderTable)
       .where(eq(orderTable.id, orderId));
     expect(stored?.locale).toBe(ENABLED);
-    const lineNames = stripe.create.mock.calls.map(([params]) =>
-      JSON.stringify(params),
-    );
-    expect(lineNames.some((params) => params.includes(en.name))).toBe(true);
+    const sessionOf = (id?: string) =>
+      stripe.create.mock.calls
+        .map(([params]) => params)
+        .find((params) => params?.metadata?.orderId === id);
+    expect(sessionOf(orderId)).toMatchObject({ locale: ENABLED });
+    expect(JSON.stringify(sessionOf(orderId))).toContain(en.name);
+    expect(sessionOf(french.data?.order.id)).toMatchObject({ locale: LOCALE });
   });
 
   test("reads the cart in the requested language and checks it out in it", async () => {

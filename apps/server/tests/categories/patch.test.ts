@@ -1036,17 +1036,6 @@ describe.concurrent("category PATCH", () => {
     ).toEqual(["replacement"]);
   });
 
-  test("should leave the image without alt text when renamed", async () => {
-    const category = await createTestCategory({ testDb });
-    const name = `${category.name} renamed`;
-    const { data } = await api
-      .categories({ id: category.id })
-      .patch({ name: fr(name) });
-    expectDefined(data);
-    expect(data.name).toEqual(fr(name));
-    expect(data.image.altText).toBeNull();
-  });
-
   test("should update category with new name only", async () => {
     const category = await api.categories.post({
       name: fr("initial category"),

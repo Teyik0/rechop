@@ -78,7 +78,6 @@ export const uploadFileErrStatus = (error: UploadError | null) =>
 export const imageResult = t.Object(
   {
     id: uuid,
-    altText: t.Nullable(t.String()),
     position: t.Integer({ minimum: 0 }),
     keyThumb: imageKey,
     keyMedium: imageKey,

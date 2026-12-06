@@ -171,7 +171,11 @@ function Gallery({
               key={image.id}
             >
               <img
-                alt={image.altText ?? name}
+                alt={
+                  many
+                    ? `${name}, photo ${index + 1} sur ${images.length}`
+                    : name
+                }
                 className="size-full object-cover mix-blend-multiply"
                 fetchPriority={index ? undefined : "high"}
                 height={1200}

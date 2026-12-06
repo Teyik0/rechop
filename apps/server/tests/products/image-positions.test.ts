@@ -36,9 +36,9 @@ async function setup() {
       { price: 1000, inventory: { quantity: 10 }, attributeValueIds: [] },
     ],
     imagesCreate: [
-      { position: 0, altText: "first", file: file(filePath1) },
-      { position: 1, altText: "second", file: file(filePath2) },
-      { position: 2, altText: "third", file: file(filePath1) },
+      { position: 0, file: file(filePath1) },
+      { position: 1, file: file(filePath2) },
+      { position: 2, file: file(filePath1) },
     ],
   });
   const [first, second, third] = result.product.images;
@@ -60,13 +60,18 @@ async function expectUnchanged(
   });
 }
 
-const order = (images: { altText: string | null; position: number }[]) =>
-  images.map(({ altText, position }) => `${position}:${altText}`);
+const order = (images: { id: string; position: number }[]) =>
+  images.map(({ id, position }) => `${position}:${id}`);
 
 describe.concurrent("Image positions", () => {
   it("creates images in the requested order, cover first", async () => {
-    const { product } = await setup();
-    expect(order(product.images)).toEqual(["0:first", "1:second", "2:third"]);
+    const { product, first, second, third } = await setup();
+    expect(order(product.images)).toEqual([
+      `0:${first.id}`,
+      `1:${second.id}`,
+      `2:${third.id}`,
+    ]);
+    expect(first.keyLarge).not.toBe(second.keyLarge);
   });
 
   it.each([
@@ -126,16 +131,13 @@ describe.concurrent("Image positions", () => {
     ).toBeUndefined();
   });
 
-  it("keeps the order when PATCH only changes metadata or a file", async () => {
-    const { product, first, second } = await setup();
+  it("keeps the order when PATCH only changes a file", async () => {
+    const { product, first, second, third } = await setup();
     const { status, data } = await api.products({ id: product.id }).patch(
       {
         translations: { [LOCALE]: { description: "Updated description" } },
         images: {
-          update: [
-            { id: first.id, altText: "first updated" },
-            { id: second.id, file: file(filePath1) },
-          ],
+          update: [{ id: second.id, file: file(filePath1) }],
         },
       },
       { headers: { "x-version": product.version } },
@@ -143,10 +145,11 @@ describe.concurrent("Image positions", () => {
     expect(status).toBe(200);
     expectDefined(data);
     expect(order(data.images)).toEqual([
-      "0:first updated",
-      "1:second",
-      "2:third",
+      `0:${first.id}`,
+      `1:${second.id}`,
+      `2:${third.id}`,
     ]);
+    expect(data.images[1]?.keyLarge).not.toBe(second.keyLarge);
   });
 
   it("reorders images when every moved image gets its new position", async () => {
@@ -165,7 +168,11 @@ describe.concurrent("Image positions", () => {
     );
     expect(status).toBe(200);
     expectDefined(data);
-    expect(order(data.images)).toEqual(["0:third", "1:first", "2:second"]);
+    expect(order(data.images)).toEqual([
+      `0:${third.id}`,
+      `1:${first.id}`,
+      `2:${second.id}`,
+    ]);
   });
 
   it("rejects moving an image onto a taken position and saves nothing", async () => {
@@ -211,7 +218,7 @@ describe.concurrent("Image positions", () => {
     );
     expect(status).toBe(200);
     expectDefined(data);
-    expect(order(data.images)).toEqual(["0:second", "1:third"]);
+    expect(order(data.images)).toEqual([`0:${second.id}`, `1:${third.id}`]);
   });
 
   it("inserts a new cover when the existing images are explicitly shifted", async () => {
@@ -219,7 +226,7 @@ describe.concurrent("Image positions", () => {
     const { status, data } = await api.products({ id: product.id }).patch(
       {
         images: {
-          create: [{ position: 0, altText: "new", file: file(filePath2) }],
+          create: [{ position: 0, file: file(filePath2) }],
           update: [first, second, third].map(({ id }, index) => ({
             id,
             position: index + 1,
@@ -230,11 +237,13 @@ describe.concurrent("Image positions", () => {
     );
     expect(status).toBe(200);
     expectDefined(data);
-    expect(order(data.images)).toEqual([
-      "0:new",
-      "1:first",
-      "2:second",
-      "3:third",
+    const [cover, ...rest] = data.images;
+    expect(cover?.position).toBe(0);
+    expect([first.id, second.id, third.id]).not.toContain(cover?.id);
+    expect(order(rest)).toEqual([
+      `1:${first.id}`,
+      `2:${second.id}`,
+      `3:${third.id}`,
     ]);
   });
 
@@ -258,7 +267,7 @@ describe.concurrent("Image positions", () => {
       api
         .products({ id: product.id })
         .patch(
-          { images: { update: [{ id: other.second.id, altText: "stolen" }] } },
+          { images: { update: [{ id: other.second.id, position: 0 }] } },
           { headers: { "x-version": product.version } },
         ),
       api
@@ -299,7 +308,7 @@ describe.concurrent("Image positions", () => {
 
   it("validates without adding or rewriting image operations", () => {
     const imagesOps: ProductModel.imageOperations = {
-      update: [{ id: "second", altText: "Updated text" }],
+      update: [{ id: "second", position: 1 }],
     };
     const currentImages = [
       { id: "first", position: 0 },

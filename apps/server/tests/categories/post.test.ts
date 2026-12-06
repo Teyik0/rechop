@@ -188,7 +188,6 @@ describe.concurrent("category POST", () => {
       urlThumb: expect.any(String),
       urlMedium: expect.any(String),
       urlLarge: expect.any(String),
-      altText: null,
       position: 0,
     });
     expect(data.attributes).toEqual([]);
@@ -204,7 +203,6 @@ describe.concurrent("category POST", () => {
     expect(status).toBe(201);
     expectDefined(data);
     expect(data.name).toEqual(fr(name));
-    expect(data.image.altText).toBeNull();
   });
 
   test("should error if name is already taken", async () => {

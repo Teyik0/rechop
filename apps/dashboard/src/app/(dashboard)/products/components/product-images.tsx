@@ -7,17 +7,6 @@ import * as ProductModel from "@spice-world/server/modules/products/model";
 import type { ImageResult } from "@spice-world/server/modules/shared";
 import { Badge } from "@spice-world/ui/components/badge";
 import { Button, buttonVariants } from "@spice-world/ui/components/button";
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from "@spice-world/ui/components/field";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@spice-world/ui/components/popover";
-import { Textarea } from "@spice-world/ui/components/textarea";
 import { standardSchema } from "@spice-world/ui/lib/schema";
 import { cn } from "@spice-world/ui/lib/utils";
 import {
@@ -32,7 +21,6 @@ import { toast } from "sonner";
 import { compact } from "./operations";
 
 export interface ImageDraft {
-  altText: string;
   file?: File;
   id?: string;
   key: string;
@@ -40,8 +28,7 @@ export interface ImageDraft {
 }
 
 export const draftsOf = (images: ImageResult[]): ImageDraft[] =>
-  images.map(({ altText, id, urlMedium }) => ({
-    altText: altText ?? "",
+  images.map(({ id, urlMedium }) => ({
     id,
     key: id,
     url: urlMedium,
@@ -53,14 +40,13 @@ export function imageOperations(
 ): ProductModel.imageOperations | undefined {
   const kept = new Set(drafts.map(({ id }) => id));
   return compact({
-    create: drafts.flatMap(({ altText, file, id }, position) =>
-      !id && file ? [{ file, position, ...(altText && { altText }) }] : [],
+    create: drafts.flatMap(({ file, id }, position) =>
+      !id && file ? [{ file, position }] : [],
     ),
-    update: drafts.flatMap(({ altText, file, id }, position) => {
+    update: drafts.flatMap(({ file, id }, position) => {
       const image = images.find((saved) => saved.id === id);
-      const altChanged = image && (image.altText ?? "") !== altText;
-      return image && (file || altChanged || image.position !== position)
-        ? [{ file, id: image.id, position, ...(altChanged && { altText }) }]
+      return image && (file || image.position !== position)
+        ? [{ file, id: image.id, position }]
         : [];
     }),
     delete: images.filter(({ id }) => !kept.has(id)).map(({ id }) => id),
@@ -129,7 +115,6 @@ export function ProductImages({
     onChange([
       ...value,
       ...files.map((file) => ({
-        altText: "",
         file,
         key: crypto.randomUUID(),
       })),
@@ -157,7 +142,6 @@ export function ProductImages({
             draft={draft}
             index={index}
             key={draft.key}
-            onAltText={(altText) => edit(draft.key, { altText })}
             onCover={() => onChange(arrayMove(value, index, 0))}
             onRemove={
               value.length > 1
@@ -201,14 +185,12 @@ export function ProductImages({
 function ImageTile({
   draft,
   index,
-  onAltText,
   onCover,
   onRemove,
   onReplace,
 }: {
   draft: ImageDraft;
   index: number;
-  onAltText: (altText: string) => void;
   onCover: () => void;
   onRemove?: () => void;
   onReplace: (file: File) => void;
@@ -227,7 +209,7 @@ function ImageTile({
     >
       {src ? (
         <img
-          alt={draft.altText || `Product image ${index + 1}`}
+          alt=""
           className="pointer-events-none size-full object-cover select-none"
           decoding="async"
           height={512}
@@ -236,37 +218,6 @@ function ImageTile({
         />
       ) : null}
       {index ? null : <Badge className="absolute top-2 left-2">Cover</Badge>}
-      <Popover>
-        <PopoverTrigger
-          render={
-            <Button
-              className={cn(
-                "absolute bottom-2 left-2 h-6 px-2 text-[0.6875rem] font-semibold tracking-wide",
-                draft.altText ? null : "text-muted-foreground border-dashed",
-              )}
-              size="sm"
-              type="button"
-              variant="outline"
-            />
-          }
-        >
-          {draft.altText ? "ALT" : "+ ALT"}
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-72">
-          <Field>
-            <FieldLabel htmlFor={`alt-${draft.key}`}>Alt text</FieldLabel>
-            <Textarea
-              id={`alt-${draft.key}`}
-              onChange={(e) => onAltText(e.target.value)}
-              placeholder="Ground cumin in a wooden bowl"
-              value={draft.altText}
-            />
-            <FieldDescription>
-              Describes the image to screen readers and search engines.
-            </FieldDescription>
-          </Field>
-        </PopoverContent>
-      </Popover>
       <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
         {index ? (
           <Button

@@ -279,7 +279,6 @@ export const imageTable = pgTable(
   "Image",
   {
     id: uuid().primaryKey(),
-    altText: text(),
     position: integer().notNull(),
     productId: uuid(),
     keyThumb: text().notNull(),

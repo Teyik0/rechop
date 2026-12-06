@@ -14,11 +14,10 @@ export async function insertImages(
 ) {
   if (images.length) {
     await tx.insert(imageTable).values(
-      images.map(({ altText, position }, index) => ({
+      images.map(({ position }, index) => ({
         ...uploadColumns(uploads[index] as MultiSizeUploadData),
         id: Bun.randomUUIDv7(),
         productId,
-        altText,
         position,
       })),
     );
@@ -30,14 +29,13 @@ export async function updateImages(
   images: NonNullable<ProductModel.imageOperations["update"]>,
   replacements: Map<string, MultiSizeUploadData>,
 ) {
-  for (const { id, altText, position } of images) {
+  for (const { id, position } of images) {
     const upload = replacements.get(id);
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await tx
       .update(imageTable)
       .set({
         ...(upload && uploadColumns(upload)),
-        altText,
         position,
         updatedAt: sql`CURRENT_TIMESTAMP`,
       })

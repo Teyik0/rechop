@@ -2,6 +2,7 @@ import { log } from "evlog";
 import Stripe from "stripe";
 
 import { stripeClient } from "../../lib/stripe";
+import { STRIPE_LOCALES } from "./constants";
 import type { CartLine } from "./helpers/cart";
 
 export interface CheckoutItem {
@@ -16,6 +17,11 @@ export interface CheckoutItem {
 export const checkoutSession = (sessionId: string) =>
   stripeClient.checkout.sessions.retrieve(sessionId);
 
+const isStripeLocale = (
+  code: string,
+): code is Stripe.Checkout.SessionCreateParams.Locale =>
+  STRIPE_LOCALES.has(code);
+
 export async function createStripeCheckout({
   items,
   metadata,
@@ -23,6 +29,7 @@ export async function createStripeCheckout({
   customerEmail,
   discount,
   origin,
+  locale,
 }: {
   items: CheckoutItem[];
   metadata: Record<string, string>;
@@ -30,6 +37,7 @@ export async function createStripeCheckout({
   customerEmail?: string;
   discount?: { code: string; amount: number };
   origin: string;
+  locale: string;
 }) {
   let coupon: Stripe.Coupon | undefined;
   try {
@@ -43,7 +51,7 @@ export async function createStripeCheckout({
         name: discount.code,
       }));
     const session = await stripeClient.checkout.sessions.create({
-      locale: "auto",
+      locale: isStripeLocale(locale) ? locale : "auto",
       allowed_payment_method_types: ["card"],
       line_items: items.map((item) => ({
         price_data: {

@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "1e4be5a8-6f12-4d3a-86b0-cc1c2d7aab13",
+  "id": "09ced046-feaa-4b21-96d0-b499669e8449",
   "prevIds": [
     "d18bea26-9ca1-4be1-8c3f-0aa6f5a12949"
   ],
@@ -386,6 +386,24 @@
       ],
       "reads": [
         "n|tbl|public.Collection",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Image",
+        "altText"
+      ],
+      "writes": [
+        "s|col|public.Image.altText",
+        "n|col|public.Image.altText",
+        "e|col|public.Image.altText"
+      ],
+      "reads": [
+        "n|tbl|public.Image",
         "n|sch|public"
       ]
     },
@@ -2385,6 +2403,10 @@
     {
       "op": "drop",
       "key": "columns\u0000[\"public\",\"Collection\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Image\",\"altText\"]"
     },
     {
       "op": "drop",

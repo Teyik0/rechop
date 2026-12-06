@@ -67,7 +67,7 @@ INSERT INTO "CategoryTranslation" ("categoryId", "locale", "name") SELECT "id", 
 INSERT INTO "AttributeTranslation" ("attributeId", "categoryId", "locale", "name") SELECT "id", "categoryId", 'fr', "name" FROM "Attribute";--> statement-breakpoint
 INSERT INTO "AttributeValueTranslation" ("attributeValueId", "attributeId", "locale", "value") SELECT "id", "attributeId", 'fr', "value" FROM "AttributeValue";--> statement-breakpoint
 INSERT INTO "CollectionTranslation" ("collectionId", "locale", "name") SELECT "id", 'fr', "name" FROM "Collection";--> statement-breakpoint
-UPDATE "Image" SET "altText" = NULL WHERE "id" IN (SELECT "imageId" FROM "Category");--> statement-breakpoint
+ALTER TABLE "Image" DROP COLUMN "altText";--> statement-breakpoint
 ALTER TABLE "Order" ADD COLUMN "locale" text NOT NULL DEFAULT 'fr';--> statement-breakpoint
 ALTER TABLE "Order" ALTER COLUMN "locale" DROP DEFAULT;--> statement-breakpoint
 DROP INDEX "Attribute_categoryId_name_key";--> statement-breakpoint

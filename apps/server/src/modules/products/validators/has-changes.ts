@@ -45,7 +45,6 @@ function hasImageChanges({
   imagesOps?: ProductModel.imageOperations;
   currentImages: Array<{
     id: string;
-    altText: string | null;
     position: number;
   }>;
 }): boolean {
@@ -67,8 +66,6 @@ function hasImageChanges({
         return false;
       }
       return (
-        (imgToUpdate.altText !== undefined &&
-          imgToUpdate.altText !== current.altText) ||
         (imgToUpdate.position !== undefined &&
           imgToUpdate.position !== current.position) ||
         imgToUpdate.file !== undefined

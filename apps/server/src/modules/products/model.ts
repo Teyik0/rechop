@@ -229,7 +229,6 @@ const imagePosition = t.Integer({
 export const imageCreate = t.Object(
   {
     file: t.File({ type: "image/*", maxSize: "7m" }),
-    altText: t.Optional(t.String()),
     position: imagePosition,
   },
   { additionalProperties: false },
@@ -250,7 +249,6 @@ export const imageOperations = t.Refine(
             {
               id: uuid,
               file: t.Optional(t.File({ type: "image/*", maxSize: "7m" })),
-              altText: t.Optional(t.String()),
               position: t.Optional(imagePosition),
             },
             { additionalProperties: false },
