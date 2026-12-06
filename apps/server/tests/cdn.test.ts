@@ -15,11 +15,12 @@ import { Elysia } from "elysia";
 
 import { imageDeletionTable, imageTable } from "../drizzle/schema";
 import { testDb } from "./setup";
+import type { Shopper } from "./utils/helper";
 import {
   createSessionCookie,
+  createShopper,
   createTestCategory,
   createTestProducts,
-  createTestUser,
   createTestVariant,
   expectDefined,
   expectNoDrift,
@@ -29,7 +30,6 @@ import {
   ownStock,
   randomLowerString,
   shippingAddress,
-  shopOrigin,
 } from "./utils/helper";
 import { recordPurges } from "./utils/vercel";
 
@@ -64,10 +64,10 @@ const catalog = async () => {
 };
 
 describe.concurrent("CDN cache", () => {
-  let userId: string;
+  let shopper: Shopper;
 
   beforeAll(async () => {
-    userId = await createTestUser(testDb);
+    shopper = await createShopper(testDb);
   });
 
   afterAll(() => {
@@ -483,9 +483,7 @@ describe.concurrent("CDN cache", () => {
 
   describe("purges after a stock move", () => {
     const buy = (variantId: string) =>
-      orderService.createCheckout({
-        origin: shopOrigin,
-        userId,
+      shopper.orders.checkout.post({
         items: [{ variantId, quantity: 1 }],
         shippingAddress,
       });
@@ -506,25 +504,16 @@ describe.concurrent("CDN cache", () => {
 
     test("a refused checkout purges nothing", async () => {
       const variant = await createTestVariant(testDb, { stock: 0 });
-      const { result, stale } = await recordPurges(() =>
-        orderService.createCheckout({
-          origin: shopOrigin,
-          userId,
-          items: [{ variantId: variant.id, quantity: 1 }],
-          shippingAddress,
-        }),
-      );
+      const { result, stale } = await recordPurges(() => buy(variant.id));
       expect(result.status).toBe(409);
       expect(stale).toEqual([]);
     });
 
     test("a cancelled checkout of the last unit refreshes them once", async () => {
       const variant = await createTestVariant(testDb, { stock: 1 });
-      const bought = await buy(variant.id);
-      if (bought instanceof Error) {
-        throw bought;
-      }
-      const { order } = bought.response;
+      const { data: bought } = await buy(variant.id);
+      expectDefined(bought);
+      const { order } = bought;
       const [first, again] = [
         await recordPurges(() =>
           orderService.cancelPending(order.stripeSessionId, order.id),

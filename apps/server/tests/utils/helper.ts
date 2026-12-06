@@ -1,7 +1,8 @@
 import { expect, spyOn } from "bun:test";
 import { basename } from "node:path";
 
-import type { treaty } from "@elysia/eden";
+import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import type * as OrderModel from "@spice-world/server/modules/orders/model";
 import type { productsRouter } from "@spice-world/server/modules/products";
 import {
@@ -153,6 +154,11 @@ export const createTestUser = async ({ db }: TestDatabase) => {
 export const createSessionCookie = async (
   testDb: TestDatabase,
   role: "user" | "admin" = "admin",
+) => (await createSession(testDb, role)).cookie;
+
+export const createSession = async (
+  testDb: TestDatabase,
+  role: "user" | "admin" = "admin",
 ) => {
   await mockStripe(); // createUser would create a real Stripe customer
   const { auth } = await import("@spice-world/server/plugins/auth.plugin");
@@ -168,14 +174,26 @@ export const createSessionCookie = async (
   if (role === "admin") {
     await enableTwoFactor(testDb, user.id);
   }
-  return headers
+  const cookie = headers
     .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
+    .map((one) => one.split(";")[0])
     .join("; ");
+  return { userId: user.id, cookie };
 };
 
+export const createShopper = async (testDb: TestDatabase) => {
+  const { ordersRouter } = await import("@spice-world/server/modules/orders");
+  const { userId, cookie } = await createSession(testDb, "user");
+  const { orders } = treaty(ordersRouter, {
+    headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+  });
+  return { userId, orders };
+};
+
+export type Shopper = Awaited<ReturnType<typeof createShopper>>;
+
 /** Third party: replaces every Stripe call made by checkout and sign-up. */
-export const mockStripe = async () => {
+const createStripeMock = async () => {
   const { stripeClient } = await import("@spice-world/server/lib/stripe");
   const statuses = new Map<string, "open" | "complete" | "expired">();
   const amounts = new Map<string, number>();
@@ -284,6 +302,7 @@ export const mockStripe = async () => {
     refundedCharges,
     statuses,
     restore: () => {
+      activeStripe = undefined;
       for (const spy of [
         coupons,
         deleteCoupon,
@@ -300,6 +319,13 @@ export const mockStripe = async () => {
       }
     },
   };
+};
+
+let activeStripe: ReturnType<typeof createStripeMock> | undefined;
+
+export const mockStripe = () => {
+  activeStripe ??= createStripeMock();
+  return activeStripe;
 };
 
 export function randomLowerString(length = 10): string {

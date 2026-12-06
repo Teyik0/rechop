@@ -6,24 +6,24 @@ import { eq, inArray } from "drizzle-orm";
 
 import { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import type { Shopper } from "../utils/helper";
 import {
-  createTestUser,
+  createShopper,
   createTestVariant,
   expectDefined,
   expectNoDrift,
   mockStripe,
   shippingAddress,
-  shopOrigin,
   stockOf,
 } from "../utils/helper";
 
 describe("Expired checkout reconciliation", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
-  let userId: string;
+  let shopper: Shopper;
 
   beforeAll(async () => {
     stripe = await mockStripe();
-    userId = await createTestUser(testDb);
+    shopper = await createShopper(testDb);
   });
 
   afterAll(() => {
@@ -31,16 +31,12 @@ describe("Expired checkout reconciliation", () => {
   });
 
   const checkout = async (variantId: string) => {
-    const result = await orderService.createCheckout({
-      origin: shopOrigin,
-      userId,
+    const { data } = await shopper.orders.checkout.post({
       items: [{ variantId, quantity: 1 }],
       shippingAddress,
     });
-    if (result instanceof Error) {
-      throw result;
-    }
-    return result.response.order;
+    expectDefined(data);
+    return data.order;
   };
 
   test("settles an expired order behind a full batch of sessions still open", async () => {

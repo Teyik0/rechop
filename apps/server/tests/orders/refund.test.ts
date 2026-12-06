@@ -8,15 +8,15 @@ import Stripe from "stripe";
 
 import { orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import type { Shopper } from "../utils/helper";
 import {
   createSessionCookie,
-  createTestUser,
+  createShopper,
   createTestVariant,
   expectDefined,
   expectNoDrift,
   mockStripe,
   shippingAddress,
-  shopOrigin,
   stockOf,
 } from "../utils/helper";
 import { recordPurges } from "../utils/vercel";
@@ -27,11 +27,11 @@ const admin = treaty(ordersRouter, {
 
 describe.concurrent("order refunds", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
-  let userId: string;
+  let shopper: Shopper;
 
   beforeAll(async () => {
     stripe = await mockStripe();
-    userId = await createTestUser(testDb);
+    shopper = await createShopper(testDb);
   });
 
   afterAll(() => {
@@ -40,16 +40,12 @@ describe.concurrent("order refunds", () => {
 
   const paidOrder = async (quantity = 3) => {
     const variant = await createTestVariant(testDb, { stock: 10 });
-    const result = await orderService.createCheckout({
-      origin: shopOrigin,
-      userId,
+    const { data } = await shopper.orders.checkout.post({
       items: [{ variantId: variant.id, quantity }],
       shippingAddress,
     });
-    if (result instanceof Error) {
-      throw result;
-    }
-    const { order } = result.response;
+    expectDefined(data);
+    const { order } = data;
     const paymentIntentId = `pi_${order.id}`;
     await orderService.handleOrderPaid(
       order.stripeSessionId,

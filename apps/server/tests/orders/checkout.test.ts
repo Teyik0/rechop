@@ -25,10 +25,10 @@ import { listingDrift, reservedDrift } from "../utils/drift";
 import {
   createLinkedVariant,
   createSharedVariants,
+  createShopper,
   createTestCategory,
   createTestProducts,
   createTestStock,
-  createTestUser,
   createTestVariant,
   expectDefined,
   expectNoDrift,
@@ -36,19 +36,20 @@ import {
   mockStripe,
   runBlocked,
   shippingAddress,
-  shopOrigin,
   stockOf as helperStockOf,
 } from "../utils/helper";
 import { recordPurges } from "../utils/vercel";
 
+const SHORT_OR_REPRICED = /^(?:INSUFFICIENT_STOCK|PRICE_CHANGED)$/u;
+
 describe.concurrent("Order checkout amounts and stock", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
-  let userId: string;
+  let shopper: Awaited<ReturnType<typeof createShopper>>;
 
   beforeAll(async () => {
     expect(Bun.env.NODE_ENV).not.toBe("production");
     stripe = await mockStripe();
-    userId = await createTestUser(testDb);
+    shopper = await createShopper(testDb);
   });
 
   afterAll(() => {
@@ -59,19 +60,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
     createTestVariant(testDb, { price, stock });
 
   const tryCheckout = (items: { variantId: string; quantity: number }[]) =>
-    orderService.createCheckout({
-      origin: shopOrigin,
-      userId,
-      items,
-      shippingAddress,
-    });
+    shopper.orders.checkout.post({ items, shippingAddress });
 
   const checkout = async (...args: Parameters<typeof tryCheckout>) => {
-    const result = await tryCheckout(...args);
-    if (result instanceof Error) {
-      throw result;
-    }
-    return result.response;
+    const { data } = await tryCheckout(...args);
+    expectDefined(data);
+    return data;
   };
 
   const stockOf = (variantId: string) => helperStockOf(testDb, variantId);
@@ -246,7 +240,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       status: "PENDING",
       shippingStatus: "PENDING",
       shippingAddress,
-      user: { id: userId },
+      user: { id: shopper.userId },
       items: [
         {
           variantId: variant.id,
@@ -317,7 +311,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         "VARIANT_NOT_AVAILABLE",
         "VARIANT_NOT_AVAILABLE",
         "VARIANT_NOT_AVAILABLE",
-      ].map((code) => ({ status: 409, code })),
+      ].map((code) => ({ status: 409, error: { value: { code } } })),
     );
     expect([await stockOf(enough.id), await stockOf(low.id)]).toEqual([5, 1]);
   });
@@ -361,7 +355,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const result = await tryCheckout([{ variantId: variant.id, quantity: 1 }]);
     expect(result).toMatchObject({
       status: 502,
-      code: "STRIPE_UNAVAILABLE",
+      error: { value: { code: "STRIPE_UNAVAILABLE" } },
     });
     expect(await stockOf(variant.id)).toBe(10);
   });
@@ -455,7 +449,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
   test("refuses a cart above what one payment can hold", async () => {
     const variant = await createVariant(MAX_PRICE);
     const result = await tryCheckout([{ variantId: variant.id, quantity: 2 }]);
-    expect(result).toMatchObject({ code: "ORDER_AMOUNT_TOO_LARGE" });
+    expect(result).toMatchObject({
+      error: { value: { code: "ORDER_AMOUNT_TOO_LARGE" } },
+    });
     expect(await stockOf(variant.id)).toBe(10);
   });
 
@@ -553,7 +549,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       ]);
       expect(tooMuch).toMatchObject({
         status: 409,
-        code: "INSUFFICIENT_STOCK",
+        error: { value: { code: "INSUFFICIENT_STOCK" } },
       });
       expect(await stockOf(small.id)).toBe(700 * g);
 
@@ -644,7 +640,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       ]);
       expect(tooMany).toMatchObject({
         status: 409,
-        code: "INSUFFICIENT_STOCK",
+        error: { value: { code: "INSUFFICIENT_STOCK" } },
       });
       expect(await quantityOf(powder.id)).toBe(1000 * g);
 
@@ -903,10 +899,14 @@ describe.concurrent("Order checkout amounts and stock", () => {
           sold.set(id, (sold.get(id) ?? 0) + 1);
           continue;
         }
-        expect(result.status).toBe(409);
-        expect(["INSUFFICIENT_STOCK", "PRICE_CHANGED"]).toContain(
-          (result as { code: string }).code,
-        );
+        expect(result).toMatchObject({
+          status: 409,
+          error: {
+            value: {
+              code: expect.stringMatching(SHORT_OR_REPRICED),
+            },
+          },
+        });
       }
       const left = variants.map(
         ({ id }, i) => ([5, 5, 1][i] ?? 0) - (sold.get(id) ?? 0),
@@ -1046,7 +1046,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
           const kept = await testDb.db.query.product.findFirst({
             where: { id: productId },
           });
-          return bought instanceof Error || kept !== undefined;
+          return bought.error !== null || kept !== undefined;
         }),
       );
       expect(races).toEqual(Array.from({ length: RACES }, () => true));
@@ -1069,9 +1069,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
             }),
           ]);
           return (
-            bought instanceof Error ||
+            bought.error !== null ||
             relabeled instanceof Error ||
-            bought.response.order.items[0]?.variantName === values[1]?.value
+            bought.data?.order.items[0]?.variantName === values[1]?.value
           );
         }),
       );
@@ -1114,9 +1114,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
           ]),
         ),
       );
-      const results = await Promise.all([
-        ...bundles.map((bundle) =>
-          tryCheckout([{ variantId: bundle.id, quantity: 1 }]),
+      const [bought, patched] = await Promise.all([
+        Promise.all(
+          bundles.map((bundle) =>
+            tryCheckout([{ variantId: bundle.id, quantity: 1 }]),
+          ),
         ),
         productService.patch({
           id: component.productId,
@@ -1126,7 +1128,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
           },
         }),
       ]);
-      expect(results.filter((result) => result instanceof Error)).toEqual([]);
+      expect(bought.map(({ status }) => status)).toEqual([201, 201, 201]);
+      expect(patched).not.toBeInstanceOf(Error);
       expect(await stockOf(component.id)).toBe(1);
       await expectNoDrift(testDb);
     });
@@ -1179,7 +1182,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       );
       expect(result).toMatchObject({
         status: 409,
-        code: "VARIANT_NOT_AVAILABLE",
+        error: { value: { code: "VARIANT_NOT_AVAILABLE" } },
       });
       const product = await testDb.db.query.product.findFirst({
         where: { id: small.productId },
@@ -1206,7 +1209,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       );
       expect(result).toMatchObject({
         status: 409,
-        code: "VARIANT_NOT_AVAILABLE",
+        error: { value: { code: "VARIANT_NOT_AVAILABLE" } },
       });
       expect(await stockOf(variant.id)).toBe(10);
     });
@@ -1227,7 +1230,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       );
       expect(result).toMatchObject({
         status: 409,
-        code: "PRICE_CHANGED",
+        error: { value: { code: "PRICE_CHANGED" } },
       });
       const product = await testDb.db.query.product.findFirst({
         where: { id: variant.productId },
@@ -1264,7 +1267,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       );
       expect(result).toMatchObject({
         status: 409,
-        code: "VARIANT_NOT_AVAILABLE",
+        error: { value: { code: "VARIANT_NOT_AVAILABLE" } },
       });
       expect(await stockOf(variant.id)).toBe(5);
     });
