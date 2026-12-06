@@ -13,6 +13,7 @@ import {
   expectNoDrift,
   mockStripe,
   shippingAddress,
+  shopOrigin,
   stockOf,
 } from "../utils/helper";
 
@@ -31,6 +32,7 @@ describe("Expired checkout reconciliation", () => {
 
   const checkout = async (variantId: string) => {
     const result = await orderService.createCheckout({
+      origin: shopOrigin,
       userId,
       items: [{ variantId, quantity: 1 }],
       shippingAddress,

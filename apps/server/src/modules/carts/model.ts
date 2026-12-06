@@ -42,15 +42,17 @@ export const patchBody = t.Refine(
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
-export const mergeBody = t.Object(
+export const itemsBody = t.Object(
   { items: checkoutItems },
   { additionalProperties: false },
 );
-export type mergeBody = UnwrapSchema<typeof mergeBody>;
+export type itemsBody = UnwrapSchema<typeof itemsBody>;
 
-export const checkoutBody = t.Pick(orderCheckoutBody, ["shippingAddress"], {
-  additionalProperties: false,
-});
+export const checkoutBody = t.Pick(
+  orderCheckoutBody,
+  ["shippingAddress", "addressConfirmed"],
+  { additionalProperties: false },
+);
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 
 export const LineIssue = t.Union([
@@ -76,6 +78,7 @@ export const cart = t.Object(
           totalPrice: t.Integer(),
           discountAmount: t.Integer(),
           issue: t.Nullable(LineIssue),
+          available: t.Nullable(t.Integer({ minimum: 0 })),
           addedBy: t.Nullable(t.String()),
         },
         { additionalProperties: false },
@@ -83,7 +86,11 @@ export const cart = t.Object(
     ),
     discount: t.Nullable(
       t.Object(
-        { code: t.String(), problem: t.Nullable(t.String()) },
+        {
+          code: t.String(),
+          problem: t.Nullable(t.String()),
+          missing: t.Nullable(t.Integer({ minimum: 0 })),
+        },
         { additionalProperties: false },
       ),
     ),

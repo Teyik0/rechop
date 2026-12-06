@@ -32,6 +32,7 @@ import {
   mockUtapi,
   randomLowerString,
   shippingAddress,
+  shopOrigin,
 } from "./utils/helper";
 import { recordPurges } from "./utils/vercel";
 
@@ -581,6 +582,7 @@ describe.concurrent("Inventory routes", () => {
     const [, drawn] = await Promise.all([create("idle"), create("drawn")]);
     const product = await productDrawing(drawn.id);
     const checkout = await orderService.createCheckout({
+      origin: shopOrigin,
       userId: await createTestUser(testDb),
       items: [{ variantId: product.variants[0]?.id ?? "", quantity: 2 }],
       shippingAddress,
@@ -730,6 +732,7 @@ describe.concurrent("Inventory routes", () => {
       { inventoryId: stock.id, quantityPerUnit: 1 },
     ]);
     const checkout = await orderService.createCheckout({
+      origin: shopOrigin,
       userId: await createTestUser(testDb),
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
@@ -756,6 +759,7 @@ describe.concurrent("Inventory routes", () => {
       { inventoryId: stock.id, quantityPerUnit: 1 },
     ]);
     const checkout = await orderService.createCheckout({
+      origin: shopOrigin,
       userId: await createTestUser(testDb),
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,

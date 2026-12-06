@@ -2,6 +2,7 @@ import type { Router } from "@teyik0/furin/link";
 import { useSyncExternalStore } from "react";
 
 import { authClient } from "./api";
+import { CART_CHANGE } from "./cart";
 
 const noSubscription = () => () => undefined;
 
@@ -15,10 +16,18 @@ export const useSearch = () =>
 export const inOAuthFlow = () =>
   new URLSearchParams(window.location.search).has("sig");
 
+const returnPath = () => {
+  const retour = new URLSearchParams(window.location.search).get("retour");
+  const target = URL.parse(retour ?? "/compte", window.location.origin);
+  return target?.origin === window.location.origin
+    ? `${target.pathname}${target.search}${target.hash}`
+    : "/compte";
+};
+
 export const afterSignInURL = () =>
   inOAuthFlow()
     ? `${window.location.origin}/autorisation${window.location.search}`
-    : `${window.location.origin}/compte`;
+    : `${window.location.origin}${returnPath()}`;
 
 export const toVerification = async (
   navigate: Router["navigate"],
@@ -41,7 +50,8 @@ export const finishSignIn = async (
     window.location.assign(data.url);
     return;
   }
-  await navigate("/compte");
+  window.dispatchEvent(new Event(CART_CHANGE));
+  await navigate(returnPath());
 };
 
 export const signInWithGoogle = async () => {

@@ -16,6 +16,7 @@ import {
   expectNoDrift,
   mockStripe,
   shippingAddress,
+  shopOrigin,
   stockOf,
 } from "../utils/helper";
 import { recordPurges } from "../utils/vercel";
@@ -40,6 +41,7 @@ describe.concurrent("order refunds", () => {
   const paidOrder = async (quantity = 3) => {
     const variant = await createTestVariant(testDb, { stock: 10 });
     const result = await orderService.createCheckout({
+      origin: shopOrigin,
       userId,
       items: [{ variantId: variant.id, quantity }],
       shippingAddress,

@@ -24,6 +24,7 @@ import {
   randomLowerString,
   runBlocked,
   shippingAddress,
+  shopOrigin,
 } from "./utils/helper";
 
 const GENERATED = /^GEN-[A-HJKMNP-Z2-9]{6}$/u;
@@ -295,6 +296,7 @@ describe.concurrent("Discount routes", () => {
     expectDefined(unused);
     const variant = await createTestVariant(testDb);
     const order = await orderService.createCheckout({
+      origin: shopOrigin,
       userId: await createTestUser(testDb),
       items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
@@ -377,6 +379,7 @@ describe.concurrent("Discount routes", () => {
     const { data: ended } = await api.discounts({ id: created.id }).get();
     expect(ended).toMatchObject({ version: 1, targets: [], state: "ended" });
     const order = await orderService.createCheckout({
+      origin: shopOrigin,
       userId: await createTestUser(testDb),
       items: [{ variantId: (await createTestVariant(testDb)).id, quantity: 1 }],
       shippingAddress,

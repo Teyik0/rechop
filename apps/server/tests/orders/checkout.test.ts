@@ -36,6 +36,7 @@ import {
   mockStripe,
   runBlocked,
   shippingAddress,
+  shopOrigin,
   stockOf as helperStockOf,
 } from "../utils/helper";
 import { recordPurges } from "../utils/vercel";
@@ -58,7 +59,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
     createTestVariant(testDb, { price, stock });
 
   const tryCheckout = (items: { variantId: string; quantity: number }[]) =>
-    orderService.createCheckout({ userId, items, shippingAddress });
+    orderService.createCheckout({
+      origin: shopOrigin,
+      userId,
+      items,
+      shippingAddress,
+    });
 
   const checkout = async (...args: Parameters<typeof tryCheckout>) => {
     const result = await tryCheckout(...args);

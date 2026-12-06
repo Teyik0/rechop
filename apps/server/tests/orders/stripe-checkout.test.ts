@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import * as stripeCheckoutModule from "@spice-world/server/modules/orders/stripe";
 import { productsRouter } from "@spice-world/server/modules/products";
@@ -14,6 +15,7 @@ import {
   expectNoDrift,
   file,
   mockUtapi,
+  shopOrigin,
   verifyEmail,
 } from "../utils/helper";
 
@@ -122,6 +124,7 @@ describe("Stripe Checkout", () => {
         {
           headers: {
             cookie: userCookie,
+            [PUBLIC_ORIGIN_HEADER]: shopOrigin,
           },
         },
       );
@@ -178,6 +181,7 @@ describe("Stripe Checkout", () => {
         {
           headers: {
             cookie: userCookie,
+            [PUBLIC_ORIGIN_HEADER]: shopOrigin,
           },
         },
       );

@@ -41,14 +41,14 @@ export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
 
 const addressLine = t.String({ minLength: 1, maxLength: 200 });
 
-const shippingAddress = t.Object(
+export const shippingAddress = t.Object(
   {
     name: addressLine,
     line1: addressLine,
     line2: t.Optional(addressLine),
     city: addressLine,
-    postalCode: t.String({ minLength: 1, maxLength: 20 }),
-    country: t.String({ pattern: "^[A-Z]{2}$" }),
+    postalCode: t.String({ pattern: "^\\d{5}$" }),
+    country: t.Literal("FR"),
   },
   { additionalProperties: false },
 );
@@ -73,6 +73,7 @@ export const checkoutBody = t.Object(
   {
     items: checkoutItems,
     shippingAddress,
+    addressConfirmed: t.Optional(t.Boolean()),
     discountCode: t.Optional(discountCode),
   },
   { additionalProperties: false },

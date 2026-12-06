@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { cartRouter } from "@spice-world/server/modules/carts";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
+import { cartRouter, quoteRouter } from "@spice-world/server/modules/carts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
 import { discountService } from "@spice-world/server/modules/discounts/service";
 import { orderService } from "@spice-world/server/modules/orders/service";
@@ -10,8 +11,10 @@ import { eq, sql } from "drizzle-orm";
 
 import { orderTable, productTable } from "../drizzle/schema";
 import { testDb } from "./setup";
+import { DOUBTFUL_STREET } from "./utils/address-validation";
 import {
   createSessionCookie,
+  createSharedVariants,
   createTestProducts,
   createTestVariant,
   expectDefined,
@@ -19,11 +22,15 @@ import {
   mockStripe,
   randomLowerString,
   shippingAddress,
+  shopOrigin,
 } from "./utils/helper";
 
 const shopper = async () =>
   treaty(cartRouter, {
-    headers: { cookie: await createSessionCookie(testDb, "user") },
+    headers: {
+      cookie: await createSessionCookie(testDb, "user"),
+      [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+    },
   });
 
 const versionOf = async (productId: string) => {
@@ -120,6 +127,7 @@ describe.concurrent("cart", () => {
       value: {
         code: "INSUFFICIENT_STOCK",
         detail: `Insufficient stock for variant ${scarce.id}`,
+        available: 1,
       },
     });
     const unchanged = await api.account.cart.get();
@@ -191,7 +199,7 @@ describe.concurrent("cart", () => {
       items: { set: [{ variantId: scarce.id, quantity: 4 }] },
     });
     expect(short.error).toMatchObject({
-      value: { code: "INSUFFICIENT_STOCK" },
+      value: { code: "INSUFFICIENT_STOCK", available: 3 },
     });
     const { data } = await api.account.cart.get();
     expect(data?.lines).toEqual([]);
@@ -250,8 +258,34 @@ describe.concurrent("cart", () => {
     expectDefined(placed);
     const { data } = await api.account.cart.get();
     expect(data).toMatchObject({
-      lines: [{ issue: "INSUFFICIENT_STOCK" }],
+      lines: [{ issue: "INSUFFICIENT_STOCK", available: 3 }],
       blockedBy: `Insufficient stock for variant ${variant.id}`,
+    });
+  });
+
+  test("tells a kept item code needs an eligible item", async () => {
+    const api = await shopper();
+    const [target, other] = await Promise.all([
+      createTestVariant(testDb),
+      createTestVariant(testDb),
+    ]);
+    const code = await createDiscount({
+      kind: "PERCENT",
+      value: 10,
+      appliesTo: "ITEMS",
+      targets: [{ variantId: target.id }],
+    });
+    await api.account.cart.patch({
+      items: { set: [{ variantId: other.id, quantity: 1 }] },
+    });
+    const { data } = await api.account.cart.patch({ discountCode: code });
+    expect(data).toMatchObject({
+      discount: {
+        code,
+        problem: "No item of the cart is eligible for this code",
+        missing: 0,
+      },
+      discountAmount: 0,
     });
   });
 
@@ -277,6 +311,7 @@ describe.concurrent("cart", () => {
       discount: {
         code,
         problem: "This code needs 3000 cents of eligible items",
+        missing: 2000,
       },
       discountAmount: 0,
       blockedBy: "This code needs 3000 cents of eligible items",
@@ -285,7 +320,7 @@ describe.concurrent("cart", () => {
       items: { set: [{ variantId: variant.id, quantity: 3 }] },
     });
     expect(data).toMatchObject({
-      discount: { code, problem: null },
+      discount: { code, problem: null, missing: null },
       lines: [{ discountAmount: 300 }],
       subtotalAmount: 3000,
       discountAmount: 300,
@@ -324,6 +359,76 @@ describe.concurrent("cart", () => {
       { variantId: cumin.id, quantity: 2 },
       { variantId: paprika.id, quantity: 3 },
     ]);
+  });
+
+  test("quotes a guest cart like the account cart, without unpublished products", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb, { price: 1200 });
+    const short = await createTestVariant(testDb, { stock: 1 });
+    const unpublished = await createTestVariant(testDb, { status: "DRAFT" });
+    const items = [
+      { variantId: variant.id, quantity: 3 },
+      { variantId: short.id, quantity: 1 },
+    ];
+    const { data: account } = await api.account.cart.patch({
+      items: { set: items },
+    });
+    const guest = treaty(quoteRouter);
+    const { data: quoted, error } = await guest.cart.quote.post({ items });
+    expect(error).toBeNull();
+    expect(quoted).toEqual(account);
+    const { data: blocked } = await guest.cart.quote.post({
+      items: [
+        { variantId: short.id, quantity: 2 },
+        { variantId: unpublished.id, quantity: 1 },
+      ],
+    });
+    expect(blocked).toMatchObject({
+      lines: [
+        {
+          variantId: short.id,
+          issue: "INSUFFICIENT_STOCK",
+          available: 1,
+          addedBy: null,
+        },
+      ],
+      discount: null,
+    });
+    expect(blocked?.lines).toHaveLength(1);
+    expect(blocked?.blockedBy).not.toBeNull();
+  });
+
+  test("tells how many units a shared stock still allows", async () => {
+    const [large, small] = await createSharedVariants(testDb, {
+      quantity: 1000,
+      usages: [250, 100],
+    });
+    expectDefined(large);
+    expectDefined(small);
+    const { data } = await treaty(quoteRouter).cart.quote.post({
+      items: [
+        { variantId: large.id, quantity: 2 },
+        { variantId: small.id, quantity: 6 },
+      ],
+    });
+    expect(data?.lines).toMatchObject([
+      { variantId: large.id, issue: null, available: null },
+      { variantId: small.id, issue: "INSUFFICIENT_STOCK", available: 5 },
+    ]);
+  });
+
+  test("refuses an empty or repeated guest quote", async () => {
+    const guest = treaty(quoteRouter);
+    const variant = await createTestVariant(testDb);
+    const empty = await guest.cart.quote.post({ items: [] });
+    expect(empty.error).toMatchObject({ status: 422 });
+    const repeated = await guest.cart.quote.post({
+      items: [
+        { variantId: variant.id, quantity: 1 },
+        { variantId: variant.id, quantity: 2 },
+      ],
+    });
+    expect(repeated.error).toMatchObject({ status: 422 });
   });
 
   test("holds at most 100 lines", async () => {
@@ -408,6 +513,66 @@ describe.concurrent("cart", () => {
     expect(second.data?.order).toMatchObject({
       discountCode: code,
       discountAmount: 500,
+    });
+  });
+
+  test("keeps the cart until the shopper confirms a doubtful address", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb);
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+    const address = { ...shippingAddress, line1: DOUBTFUL_STREET };
+    const asked = await api.account.cart.checkout.post({
+      shippingAddress: address,
+    });
+    expect(asked.error).toMatchObject({
+      status: 409,
+      value: { code: "ADDRESS_UNCONFIRMED" },
+    });
+    const { data: kept } = await api.account.cart.get();
+    expect(kept?.lines).toHaveLength(1);
+    const placed = await api.account.cart.checkout.post({
+      shippingAddress: address,
+      addressConfirmed: true,
+    });
+    expect(placed.status).toBe(201);
+  });
+
+  test("sends Stripe back to the calling shop and refuses other origins", async () => {
+    const shop = "http://localhost:4173";
+    const api = treaty(cartRouter, {
+      headers: {
+        cookie: await createSessionCookie(testDb, "user"),
+        [PUBLIC_ORIGIN_HEADER]: shop,
+      },
+    });
+    const variant = await createTestVariant(testDb);
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+    const { error } = await api.account.cart.checkout.post({
+      shippingAddress,
+    });
+    expect(error).toBeNull();
+    expect(stripe.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        success_url: `${shop}/checkout/success`,
+        cancel_url: `${shop}/checkout/cancel`,
+      }),
+    );
+    const direct = treaty(cartRouter, {
+      headers: { cookie: await createSessionCookie(testDb, "user") },
+    });
+    await direct.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+    const refused = await direct.account.cart.checkout.post({
+      shippingAddress,
+    });
+    expect(refused.error).toMatchObject({
+      status: 403,
+      value: { code: "SHOP_ORIGIN_REQUIRED" },
     });
   });
 

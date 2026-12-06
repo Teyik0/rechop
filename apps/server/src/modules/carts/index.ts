@@ -3,6 +3,7 @@ import { shopperIp } from "@spice-world/server/lib/shopper-ip";
 import {
   betterAuthPlugin,
   delegatedUsers,
+  requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia } from "elysia";
@@ -30,7 +31,7 @@ export const cartRouter = new Elysia({
         name: "get_cart",
         audience: ["shop"],
         description:
-          "Return the user's cart priced now: lines with their issue (UNAVAILABLE, INSUFFICIENT_STOCK), the discount code and why it does not apply, totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
+          "Return the user's cart priced now: lines with their issue (UNAVAILABLE, INSUFFICIENT_STOCK) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the euro cents of eligible items still missing (0: add any eligible item), totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
       },
     },
     async ({ set, user }) => {
@@ -68,7 +69,7 @@ export const cartRouter = new Elysia({
     "/merge",
     {
       access: "login",
-      body: CartModel.mergeBody,
+      body: CartModel.itemsBody,
       response: { 200: CartModel.mergeResult },
     },
     async ({ body, user }) =>
@@ -91,5 +92,19 @@ export const cartRouter = new Elysia({
           env.PROXY_SECRET,
           env.BEHIND_EDGE === "1",
         ),
+        origin: requestOrigin(request),
       }),
+  );
+
+export const quoteRouter = new Elysia({
+  normalize: false,
+  name: "cart-quote",
+  prefix: "/cart",
+  tags: ["Cart"],
+})
+  .use(drizzleErrorPlugin)
+  .post(
+    "/quote",
+    { body: CartModel.itemsBody, response: { 200: CartModel.cart } },
+    async ({ body }) => await cartService.quote(body),
   );

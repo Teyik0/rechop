@@ -1,6 +1,9 @@
 import "./globals.css";
 import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
 
+import { CartLink } from "../components/cart-link";
+import { freeShippingAbove } from "../lib/format";
+
 export const route = defineRootRoute()
   .config({ mode: "ssg" })
   .layout(({ children }) => (
@@ -29,25 +32,27 @@ export const route = defineRootRoute()
         </a>
         <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
           <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
-            Livraison offerte dès 40&nbsp;€ — Expédié sous 48&nbsp;h
+            Livraison offerte au-delà de {freeShippingAbove} — Expédié sous
+            48&nbsp;h
           </p>
           <nav
             aria-label="Principale"
-            className="px-gutter flex items-center justify-between gap-6 py-5"
+            className="px-gutter flex items-center justify-between gap-4 py-5 sm:gap-6"
           >
-            <a className={logo} href="/" translate="no">
+            <a
+              className={`${logo} whitespace-nowrap max-sm:text-[17px]`}
+              href="/"
+              translate="no"
+            >
               Spice World
             </a>
-            <span className="text-label flex gap-7 uppercase">
+            <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
               {LINKS.map(([href, label]) => (
-                <a
-                  className={`py-2 underline-offset-4 hover:underline ${href === "/compte" ? "" : "max-sm:hidden"}`}
-                  href={href}
-                  key={href}
-                >
+                <a className={navLink} href={href} key={href}>
                   {label}
                 </a>
               ))}
+              <CartLink className={navLink} />
             </span>
           </nav>
         </header>
@@ -68,10 +73,10 @@ const FONTS =
   "@font-face{font-family:'Hanken Grotesk';src:url(/public/fonts/hanken-grotesk.woff2) format(woff2);font-weight:300 600;font-display:swap}:root{--clouds:url(/public/img/clouds.webp);--grain:url(/public/img/grain.webp)}";
 
 const LINKS = [
-  ["/collection", "Collection"],
-  ["/#coffret", "Coffrets"],
-  ["/#familles", "Familles"],
+  ["/collection", "Catalogue"],
   ["/compte", "Compte"],
 ] as const;
+
+const navLink = "py-2 underline-offset-4 hover:underline";
 
 const logo = "font-medium text-xl/none tracking-[-0.02em]";
