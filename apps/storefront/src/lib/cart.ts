@@ -30,8 +30,8 @@ export const saveGuestItems = (items: CartItems) => {
   return true;
 };
 
-export const sameItems = (left: CartItems, right: CartItems) =>
-  JSON.stringify(left) === JSON.stringify(right);
+export const withGuestCart = <T>(run: () => Promise<T>): Promise<T> =>
+  "locks" in navigator ? navigator.locks.request(KEY, run) : run();
 
 export const withQuantity = (
   items: CartItems,

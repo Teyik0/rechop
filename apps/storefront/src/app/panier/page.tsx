@@ -10,8 +10,8 @@ import {
   codeOf,
   countOf,
   guestItems,
-  sameItems,
   saveGuestItems,
+  withGuestCart,
   withQuantity,
 } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
@@ -76,34 +76,34 @@ function Basket({
         }
       });
     const syncGuest = () =>
-      start(async () => {
-        const items = guestItems();
-        if (!items.length) {
-          setCart(EMPTY);
-          return;
-        }
-        const { data, error: failure } = await api.cart.quote.post({ items });
-        if (failure) {
-          setError(cartError());
-          return;
-        }
-        if (!sameItems(guestItems(), items)) {
-          syncGuest();
-          return;
-        }
-        setError(undefined);
-        setCart(data);
-        if (
-          data.lines.length < items.length &&
-          !saveGuestItems(
-            items.filter(({ variantId }) =>
-              data.lines.some((line) => line.variantId === variantId),
-            ),
-          )
-        ) {
-          setError(cartError());
-        }
-      });
+      start(() =>
+        withGuestCart(async () => {
+          const items = guestItems();
+          if (!items.length) {
+            setCart(EMPTY);
+            return;
+          }
+          const { data, error: failure } = await api.cart.quote.post({
+            items,
+          });
+          if (failure) {
+            setError(cartError());
+            return;
+          }
+          setError(undefined);
+          setCart(data);
+          if (
+            data.lines.length < items.length &&
+            !saveGuestItems(
+              items.filter(({ variantId }) =>
+                data.lines.some((line) => line.variantId === variantId),
+              ),
+            )
+          ) {
+            setError(cartError());
+          }
+        }),
+      );
     const sync = signedIn ? syncAccount : syncGuest;
     if (!signedIn) {
       sync();
@@ -115,7 +115,10 @@ function Basket({
   const update = (variantId: string, quantity: number) =>
     start(async () => {
       if (!signedIn) {
-        if (!saveGuestItems(withQuantity(guestItems(), variantId, quantity))) {
+        const saved = await withGuestCart(async () =>
+          saveGuestItems(withQuantity(guestItems(), variantId, quantity)),
+        );
+        if (!saved) {
           setError(cartError());
         }
         return;

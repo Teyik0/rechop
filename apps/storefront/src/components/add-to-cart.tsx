@@ -7,9 +7,9 @@ import {
   cartError,
   codeOf,
   guestItems,
-  sameItems,
   saveGuestItems,
   stockError,
+  withGuestCart,
   withQuantity,
 } from "../lib/cart";
 import { solid, textLink } from "../lib/styles";
@@ -51,7 +51,6 @@ async function addToAccount(
 async function addAsGuest(
   variantId: string,
   quantity: number,
-  attempts = 3,
 ): Promise<Refusal> {
   const guest = guestItems();
   const held = heldOf(guest, variantId);
@@ -59,11 +58,6 @@ async function addAsGuest(
   const { data, error } = await api.cart.quote.post({ items });
   if (error) {
     return { error: cartError() };
-  }
-  if (!sameItems(guestItems(), guest)) {
-    return attempts > 1
-      ? await addAsGuest(variantId, quantity, attempts - 1)
-      : { error: cartError() };
   }
   const line = data.lines.find((item) => item.variantId === variantId);
   if (line?.issue === "INSUFFICIENT_STOCK") {
@@ -97,7 +91,7 @@ export function AddToCart({
     }
     const refusal = cart
       ? await addToAccount(cart.lines, variant.id, quantity)
-      : await addAsGuest(variant.id, quantity);
+      : await withGuestCart(() => addAsGuest(variant.id, quantity));
     if (refusal?.room) {
       setQuantity(refusal.room);
     }

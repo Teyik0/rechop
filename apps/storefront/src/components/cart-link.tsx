@@ -5,8 +5,8 @@ import {
   CART_CHANGE,
   countOf,
   guestItems,
-  sameItems,
   saveGuestItems,
+  withGuestCart,
 } from "../lib/cart";
 
 export function CartLink({ className }: { className: string }) {
@@ -19,23 +19,20 @@ export function CartLink({ className }: { className: string }) {
         setCount(error.status === 401 ? countOf(guestItems()) : 0);
         return;
       }
-      const guest = guestItems();
-      if (!guest.length) {
-        setCount(countOf(data.lines));
-        return;
-      }
-      const { data: merged, error: refused } =
-        await api.account.cart.merge.post({ items: guest });
-      if (refused) {
-        setCount(countOf(data.lines));
-        return;
-      }
-      setCount(countOf(merged.cart.lines));
-      if (!sameItems(guestItems(), guest)) {
-        await sync();
-        return;
-      }
-      saveGuestItems([]);
+      const lines = await withGuestCart(async () => {
+        const guest = guestItems();
+        if (!guest.length) {
+          return data.lines;
+        }
+        const { data: merged, error: refused } =
+          await api.account.cart.merge.post({ items: guest });
+        if (refused) {
+          return data.lines;
+        }
+        saveGuestItems([]);
+        return merged.cart.lines;
+      });
+      setCount(countOf(lines));
     };
     sync();
     window.addEventListener(CART_CHANGE, sync);
