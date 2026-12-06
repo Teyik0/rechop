@@ -1,0 +1,44 @@
+packages/ui/src/components/sign-in-form.tsx
+  s_275a0b34acce81::t_4d4fdb0ee2ad96 1-2,18-21,27
+apps/dashboard/src/components/chat.tsx
+  s_275a0b34acce81::t_c58956392175ad 43,129,154
+  s_275a0b34acce81::t_ff8de6d75d52ce 29
+biome.jsonc
+  s_275a0b34acce81::t_acfe3c38a0ca5a 5-8
+lint/elysia-type-builder.grit
+  s_275a0b34acce81::t_acfe3c38a0ca5a 1,12,14
+  s_275a0b34acce81::t_63d72446e3c23f 2-11,13
+packages/ui/src/components/reset-password-form.tsx
+  s_275a0b34acce81::t_4d4fdb0ee2ad96 1-2,17-19,25
+packages/ui/src/components/forgot-password-form.tsx
+  s_275a0b34acce81::t_4d4fdb0ee2ad96 1-2,17-18,24
+packages/ui/src/components/two-factor-form.tsx
+  s_275a0b34acce81::t_4d4fdb0ee2ad96 1,19-21,27-29
+packages/ui/src/components/email-sign-in-form.tsx
+  s_275a0b34acce81::t_4d4fdb0ee2ad96 1-2,19-21,26-27,31
+packages/ui/src/components/sign-up-form.tsx
+  s_275a0b34acce81::t_4d4fdb0ee2ad96 1-2,17-20,26
+packages/ui/src/lib/schema.ts
+  s_275a0b34acce81::t_c383b8f3c42695 5,12
+  s_275a0b34acce81::t_c58956392175ad 6,14,31
+packages/ui/package.json
+  s_275a0b34acce81::t_cc463c53333295 19
+  s_275a0b34acce81::t_565d72e0516f43 20
+  s_275a0b34acce81::t_c2084370fe5a94 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "282bf8fc32a5eebfb0ec72c10f7015e1334aa308",
+  "prompts": {},
+  "sessions": {
+    "s_275a0b34acce81": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "63dd4b30-fc0e-42a2-bae8-765afa29a794",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
