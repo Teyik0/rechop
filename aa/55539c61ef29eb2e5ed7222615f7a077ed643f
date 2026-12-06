@@ -1,0 +1,64 @@
+apps/dashboard/src/app/(dashboard)/products/[slug]/page.tsx
+  s_df1959ec5dc484::t_2efd64f6483da9 2,67
+  s_df1959ec5dc484::t_15f79e6d946dcf 6,59
+apps/dashboard/src/app/(dashboard)/stocks/page.tsx
+  s_df1959ec5dc484::t_15f79e6d946dcf 4,15
+  s_df1959ec5dc484::t_2efd64f6483da9 1,41,43
+apps/dashboard/src/app/(login)/consent/page.tsx
+  s_df1959ec5dc484::t_d5908c23072b9d 17,90-94
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_df1959ec5dc484::t_15f79e6d946dcf 104-109
+apps/storefront/package.json
+  s_df1959ec5dc484::t_6ee78e11ff2af9 14
+apps/dashboard/src/components/skeletons.tsx
+  s_df1959ec5dc484::t_2efd64f6483da9 1-67
+apps/dashboard/src/app/(dashboard)/products/page.tsx
+  s_df1959ec5dc484::t_2efd64f6483da9 2,56,70
+  s_df1959ec5dc484::t_15f79e6d946dcf 7,21
+apps/dashboard/src/app/(dashboard)/account/page.tsx
+  s_df1959ec5dc484::t_2efd64f6483da9 6,113,227
+apps/server/package.json
+  s_df1959ec5dc484::t_6ee78e11ff2af9 34
+apps/dashboard/src/app/(dashboard)/discounts/page.tsx
+  s_df1959ec5dc484::t_15f79e6d946dcf 4
+  s_df1959ec5dc484::t_2efd64f6483da9 1,40,47
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_df1959ec5dc484::t_2efd64f6483da9 31,223,231
+  s_df1959ec5dc484::t_15f79e6d946dcf 52
+apps/dashboard/src/app/(dashboard)/products/components/products-query.tsx
+  s_df1959ec5dc484::t_15f79e6d946dcf 20-27
+apps/dashboard/src/app/(dashboard)/users/[id]/page.tsx
+  s_df1959ec5dc484::t_2efd64f6483da9 2,90,97,102,113
+apps/dashboard/src/app/(login)/signin/page.tsx
+  s_df1959ec5dc484::t_d5908c23072b9d 9,28-32,34-40
+apps/storefront/src/app/compte/page.tsx
+  s_df1959ec5dc484::t_d5908c23072b9d 4,71-107,109-115
+apps/dashboard/src/app/(dashboard)/products/new/page.tsx
+  s_df1959ec5dc484::t_15f79e6d946dcf 4
+  s_df1959ec5dc484::t_2efd64f6483da9 1,32,39
+apps/dashboard/package.json
+  s_df1959ec5dc484::t_6ee78e11ff2af9 24
+apps/dashboard/src/app/(dashboard)/users/page.tsx
+  s_df1959ec5dc484::t_2efd64f6483da9 2,64,72
+  s_df1959ec5dc484::t_15f79e6d946dcf 8
+apps/dashboard/src/app/(dashboard)/page.tsx
+  s_df1959ec5dc484::t_2efd64f6483da9 7,127,133,139,141,144,150-151,157,170,172,176,181-182,187,217,229
+bun.lock
+  s_df1959ec5dc484::t_113d0a5b071864 36,75,98,862
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "aa55539c61ef29eb2e5ed7222615f7a077ed643f",
+  "prompts": {},
+  "sessions": {
+    "s_df1959ec5dc484": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dd0a0585-5893-4294-9021-d553563aa726",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
