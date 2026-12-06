@@ -124,9 +124,7 @@ function Basket({
         }),
       );
     const sync = signedIn ? syncAccount : syncGuest;
-    if (!signedIn) {
-      sync();
-    }
+    sync();
     window.addEventListener(CART_CHANGE, sync);
     return () => window.removeEventListener(CART_CHANGE, sync);
   }, [signedIn]);

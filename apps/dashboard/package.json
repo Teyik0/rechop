@@ -22,6 +22,7 @@
     "@tanstack/ai-react": "1.3.0",
     "@tanstack/markdown": "^1.2.1",
     "@teyik0/furin": "0.9.0-alpha.7",
+    "@vercel/functions": "^3.10.4",
     "better-auth": "catalog:",
     "elysia": "catalog:",
     "evlog": "catalog:",

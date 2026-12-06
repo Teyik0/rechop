@@ -6,6 +6,7 @@ import { DrizzleQueryError } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { FrameworkRequestHandle } from "evlog/toolkit";
 import {
+  bindStreamingResponseLifecycle,
   defineFrameworkIntegration,
   shouldDeferEmitForResponse,
 } from "evlog/toolkit";
@@ -55,7 +56,17 @@ export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
       return;
     }
     requests.delete(request);
-    return handle.finishResponse(responseValue);
+    return bindStreamingResponseLifecycle(
+      responseValue,
+      async ({ status, error }) => {
+        if (request.signal.aborted && status < 500) {
+          handle.logger.setLevel("warn");
+          await handle.finish({ status: 499 });
+          return;
+        }
+        await handle.finish({ status, error });
+      },
+    );
   })
   .onAfterResponse("global", ({ body, defer, request, responseValue, set }) => {
     const handle = requests.get(request);
