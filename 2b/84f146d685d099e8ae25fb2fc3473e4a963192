@@ -1,0 +1,25 @@
+apps/dashboard/src/server.ts
+  s_5334bb893bb6d1::t_44fb33b4a390cf 1-2
+apps/server/src/oauth-pages.ts
+  s_5334bb893bb6d1::t_44fb33b4a390cf 1-15
+apps/storefront/src/server.ts
+  s_5334bb893bb6d1::t_44fb33b4a390cf 1-2
+apps/server/src/plugins/auth.plugin.tsx
+  s_5334bb893bb6d1::t_cb8db68c38bc20 15,27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2b84f146d685d099e8ae25fb2fc3473e4a963192",
+  "prompts": {},
+  "sessions": {
+    "s_5334bb893bb6d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb68eb14-14e5-4d3c-bdf9-cfab0961699c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
