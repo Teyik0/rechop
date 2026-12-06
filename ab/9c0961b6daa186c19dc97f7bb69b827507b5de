@@ -152,6 +152,7 @@ apps/server/src/modules/products/helpers/variants.ts
   s_5a37b76f6cf10a::t_0ba77eb2e458b3 8,19-35
 apps/dashboard/src/app/(dashboard)/products/[slug]/page.tsx
   s_5a37b76f6cf10a::t_de477e191d50ad 1,10,14-15,74
+  s_5a37b76f6cf10a::t_7d0b443992c18b 19-22,32,57,62-68,72-73,75
 apps/dashboard/src/app/(dashboard)/products/components/product-view.ts
   s_5a37b76f6cf10a::t_de477e191d50ad 1-36
 apps/server/src/modules/categories/model.ts
@@ -166,6 +167,7 @@ apps/server/src/index.ts
   s_5a37b76f6cf10a::t_de477e191d50ad 12,28
 apps/dashboard/src/app/(dashboard)/page.tsx
   s_5a37b76f6cf10a::t_de477e191d50ad 28,412-415
+  s_5a37b76f6cf10a::t_8e1d40ed85e0f9 45,58,105
 apps/storefront/src/app/produits/[slug]/page.tsx
   s_5a37b76f6cf10a::t_0ac3034b189697 277
   s_5a37b76f6cf10a::t_251142d583125d 24,28-35,42-44,48-49
@@ -378,10 +380,15 @@ apps/storefront/src/app/commande/components/address-form.tsx
   s_5a37b76f6cf10a::t_114881c5154015 33,38,66
 apps/storefront/src/app/panier/page.tsx
   s_5a37b76f6cf10a::t_114881c5154015 25-30,34,48,56,84,87,100-102,120-123,146,159-166,237-242
+  s_5a37b76f6cf10a::t_514272ef3111e6 68
 apps/storefront/src/app/commande/page.tsx
   s_5a37b76f6cf10a::t_114881c5154015 15-19,22,43,55,73-78
 apps/storefront/src/components/cart-link.tsx
   s_5a37b76f6cf10a::t_114881c5154015 17-25,37,41
+apps/dashboard/src/app/(dashboard)/products/page.tsx
+  s_5a37b76f6cf10a::t_89ddf9ed844584 21,25,28-32,36
+apps/dashboard/src/app/(dashboard)/products/new/page.tsx
+  s_5a37b76f6cf10a::t_7d0b443992c18b 10,12,14-17
 ---
 {
   "schema_version": "authorship/3.0.0",
