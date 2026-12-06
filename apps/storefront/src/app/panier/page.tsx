@@ -86,14 +86,21 @@ function Basket({
   const [pending, start] = useTransition();
 
   useEffect(() => {
-    const syncAccount = () =>
+    let latest = 0;
+    const syncAccount = () => {
+      latest += 1;
+      const read = latest;
       start(async () => {
         const { data, error: failure } = await api.account.cart.get();
+        if (read !== latest) {
+          return;
+        }
         setError(failure ? cartError() : undefined);
         if (data) {
           setCart(data);
         }
       });
+    };
     const syncGuest = () =>
       start(() =>
         withGuestCart(async () => {
