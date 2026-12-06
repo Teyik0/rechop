@@ -1,5 +1,5 @@
-import type { Static } from "typebox";
-import { Type } from "typebox";
+import type { UnwrapSchema } from "elysia";
+import { t } from "elysia";
 
 import type { AuthMessages, Locale } from "../lib/auth-messages";
 import { authMessages, byLocale } from "../lib/auth-messages";
@@ -14,15 +14,15 @@ import {
 } from "./form";
 
 const resetPasswordBody = (m: AuthMessages) =>
-  Type.Object({
-    newPassword: Type.String({ minLength: 8, error: m.passwordTooShort }),
-    confirmPassword: Type.String(),
+  t.Object({
+    newPassword: t.String({ minLength: 8, error: m.passwordTooShort }),
+    confirmPassword: t.String(),
   });
 const validators = byLocale((m) => standardSchema(resetPasswordBody(m)));
 
 interface ResetPasswordFormProps {
   action: (
-    values: Static<ReturnType<typeof resetPasswordBody>>,
+    values: UnwrapSchema<ReturnType<typeof resetPasswordBody>>,
   ) => Promise<string | undefined>;
   locale?: Locale;
 }
