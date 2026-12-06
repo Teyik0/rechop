@@ -1,0 +1,21 @@
+apps/server/src/lib/address-validation.ts
+  s_5334bb893bb6d1::t_7ab41cc629dc19 40
+apps/storefront/src/app/compte/components/profile.tsx
+  s_5334bb893bb6d1::t_bc70b66212631e 26-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d1d7f3ab65a3a358170d9f19c60363c3f131cf14",
+  "prompts": {},
+  "sessions": {
+    "s_5334bb893bb6d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb68eb14-14e5-4d3c-bdf9-cfab0961699c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
