@@ -14,7 +14,7 @@ import {
   ShieldCheckIcon,
   Undo2Icon,
 } from "lucide-react";
-import { Suspense, useState, useSyncExternalStore, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
 import { authClient } from "../../../lib/api";
@@ -87,17 +87,11 @@ export const route = defineRoute("/(login)/consent/")
   })
   .head(() => ({ meta: [{ title: "Authorize MCP Client — Spice World" }] }))
   .page(({ view }) => (
-    <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
-      <Await resolve={view}>
-        {(state) =>
-          state.kind === "denied" ? (
-            <Denied {...state} />
-          ) : (
-            <Consent {...state} />
-          )
-        }
-      </Await>
-    </Suspense>
+    <Await fallback={<Skeleton className="h-64 rounded-xl" />} resolve={view}>
+      {(state) =>
+        state.kind === "denied" ? <Denied {...state} /> : <Consent {...state} />
+      }
+    </Await>
   ));
 
 const scopeLabel = (scope: string) => scopeLabels[scope] ?? scope;

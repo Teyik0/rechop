@@ -1,9 +1,9 @@
 import { adminView } from "@spice-world/server/modules/products/model";
-import { defer, defineRoute, notFound } from "@teyik0/furin";
+import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
-import { Deferred, EditorSkeleton } from "../../../../components/deferred";
 import { Page } from "../../../../components/page";
+import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
 import { ProductEditor } from "../components/product-editor";
 
@@ -56,11 +56,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       parents={[{ label: "Products", to: "/products" }]}
       title={product.name}
     >
-      <Deferred
-        fallback={<EditorSkeleton />}
-        key={product.id}
-        resolve={options}
-      >
+      <Await fallback={<EditorSkeleton />} key={product.id} resolve={options}>
         {({ categories, collections }) => (
           <ProductEditor
             initialCategories={categories}
@@ -68,6 +64,6 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
             product={product}
           />
         )}
-      </Deferred>
+      </Await>
     </Page>
   ));

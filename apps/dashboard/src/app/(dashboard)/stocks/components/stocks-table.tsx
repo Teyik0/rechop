@@ -101,7 +101,12 @@ export const stocksQuery = t.Object(
 );
 export type StocksQuery = UnwrapSchema<typeof stocksQuery>;
 
-export const listQuery = ({ usedBy: _, ...filters }: StocksQuery) => filters;
+export const listQuery = ({ name, owner, sale, state }: StocksQuery) => ({
+  name,
+  owner,
+  sale,
+  state,
+});
 
 const PAGE_SIZE = 50;
 

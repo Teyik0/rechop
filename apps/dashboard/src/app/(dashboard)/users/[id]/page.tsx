@@ -1,8 +1,7 @@
 import { Skeleton } from "@spice-world/ui/components/skeleton";
-import { defer, defineRoute, notFound } from "@teyik0/furin";
+import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
-import { Deferred } from "../../../../components/deferred";
 import { Page } from "../../../../components/page";
 import { Stats } from "../../../../components/stats";
 import { api, authClient } from "../../../../lib/api";
@@ -88,19 +87,19 @@ export const route = defineRoute("/(dashboard)/users/$id/")
           ]}
         />
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 @4xl/main:grid-cols-[minmax(0,1fr)_22rem]">
-          <Deferred
+          <Await
             fallback={<Skeleton className="h-96 rounded-xl" />}
             resolve={orderFacets}
           >
             {(facets) => (
               <UserOrders total={countAll(facets)} userId={profile.id} />
             )}
-          </Deferred>
+          </Await>
           <div className="flex flex-col gap-6">
             <UserDetails profile={profile} />
             <UserRole profile={profile} self={self} />
             <UserSessions sessions={sessions} userId={profile.id} />
-            <Deferred
+            <Await
               fallback={<Skeleton className="h-32 rounded-xl" />}
               resolve={orderFacets}
             >
@@ -111,7 +110,7 @@ export const route = defineRoute("/(dashboard)/users/$id/")
                   self={self}
                 />
               )}
-            </Deferred>
+            </Await>
           </div>
         </div>
       </Page>

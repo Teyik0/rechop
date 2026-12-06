@@ -17,7 +17,14 @@ export const productsQuery = t.Object(
 );
 export type ProductsQuery = UnwrapSchema<typeof productsQuery>;
 
-export const listQuery = ({ edit: _, ...filters }: ProductsQuery) => filters;
+export const listQuery = ({
+  categories,
+  name,
+  sortBy,
+  sortDir,
+  status,
+  stock,
+}: ProductsQuery) => ({ categories, name, sortBy, sortDir, status, stock });
 
 export const STATUSES = ProductModel.productStatus.anyOf.map((s) => s.const);
 

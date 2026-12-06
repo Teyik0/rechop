@@ -1,7 +1,7 @@
-import { defer, defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 
-import { Deferred, ListSkeleton } from "../../../components/deferred";
 import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
 import { api } from "../../../lib/api";
 import {
   Discounts,
@@ -37,13 +37,13 @@ export const route = defineRoute("/(dashboard)/discounts/")
   .head(() => ({ meta: [{ title: "Discounts — Spice World" }] }))
   .page(({ facets, query }) => (
     <Page title="Discounts">
-      <Deferred fallback={<ListSkeleton />} resolve={facets}>
+      <Await fallback={<ListSkeleton />} resolve={facets}>
         {(loaded) => (
           <>
             <DiscountStats facets={loaded} />
             <Discounts facets={loaded} query={query} />
           </>
         )}
-      </Deferred>
+      </Await>
     </Page>
   ));

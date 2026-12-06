@@ -1,44 +1,6 @@
 import { Skeleton } from "@spice-world/ui/components/skeleton";
-import { Await } from "@teyik0/furin/client";
-import type { ReactNode } from "react";
-import { Suspense, useDeferredValue, useSyncExternalStore } from "react";
 
 const ROWS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
-
-const subscribeNothing = () => () => undefined;
-
-export function Deferred<T>({
-  children,
-  errorElement,
-  fallback,
-  resolve,
-}: {
-  children: (value: T, stale: boolean) => ReactNode;
-  errorElement?: ReactNode;
-  fallback: ReactNode;
-  resolve: Promise<T>;
-}) {
-  const mountedAfterHydration = useSyncExternalStore<boolean>(
-    subscribeNothing,
-    () => true,
-    () => false,
-  );
-  const shown = useDeferredValue<Promise<T> | null>(
-    resolve,
-    mountedAfterHydration ? null : resolve,
-  );
-  return (
-    <Suspense fallback={fallback}>
-      {shown ? (
-        <Await errorElement={errorElement} resolve={shown}>
-          {(value) => children(value, shown !== resolve)}
-        </Await>
-      ) : (
-        fallback
-      )}
-    </Suspense>
-  );
-}
 
 export function StatsSkeleton() {
   return (

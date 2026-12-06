@@ -4,7 +4,7 @@ import { adminView } from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import { Skeleton } from "@spice-world/ui/components/skeleton";
 import { Table, TableBody, TableCell } from "@spice-world/ui/components/table";
-import { defer, defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useQuery } from "@teyik0/furin/client";
 import { Link } from "@teyik0/furin/link";
 import type { LucideIcon } from "lucide-react";
@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { Deferred } from "../../components/deferred";
 import { Page } from "../../components/page";
 import { Panel } from "../../components/panel";
 import { ROW_LINK } from "../../components/row-link";
@@ -125,37 +124,37 @@ export const route = defineRoute("/(dashboard)/")
       <Page title="Dashboard">
         <Greeting name={user.name} orders={orders} />
 
-        <Deferred
+        <Await
           errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
           fallback={<Skeleton className="h-[74px] rounded-xl" />}
           resolve={revenue}
         >
           {(periods) => (
-            <Deferred
+            <Await
               errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
               fallback={<Skeleton className="h-[74px] rounded-xl" />}
               resolve={users}
             >
               {(facets) => <Kpis revenue={periods["30d"]} users={facets} />}
-            </Deferred>
+            </Await>
           )}
-        </Deferred>
+        </Await>
 
         <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Deferred
+          <Await
             errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
             fallback={<Skeleton className="h-96 rounded-xl" />}
             resolve={revenue}
           >
             {(periods) => <RevenuePanel revenue={periods} />}
-          </Deferred>
-          <Deferred
+          </Await>
+          <Await
             errorElement={<Quiet>We couldn’t load what needs attention.</Quiet>}
             fallback={<Skeleton className="h-96 rounded-xl" />}
             resolve={orders}
           >
             {(ordersFacets) => (
-              <Deferred
+              <Await
                 errorElement={
                   <Quiet>We couldn’t load what needs attention.</Quiet>
                 }
@@ -168,24 +167,24 @@ export const route = defineRoute("/(dashboard)/")
                     products={productsFacets}
                   />
                 )}
-              </Deferred>
+              </Await>
             )}
-          </Deferred>
+          </Await>
         </div>
 
         <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Deferred
+          <Await
             fallback={<Skeleton className="h-80 rounded-xl" />}
             resolve={recentOrders}
           >
             {() => <RecentOrders />}
-          </Deferred>
-          <Deferred
+          </Await>
+          <Await
             fallback={<Skeleton className="h-80 rounded-xl" />}
             resolve={lowStock}
           >
             {() => <LowStock />}
-          </Deferred>
+          </Await>
         </div>
       </Page>
     ),
@@ -215,7 +214,7 @@ function Greeting({
           suppressHydrationWarning
         >
           {today.format(now)} ·{" "}
-          <Deferred
+          <Await
             errorElement={null}
             fallback={
               <span className="bg-muted inline-block h-3.5 w-52 animate-pulse rounded-md align-middle" />
@@ -227,7 +226,7 @@ function Greeting({
                 ? `${formatCount(toFulfil)} ${toFulfil === 1 ? "order is" : "orders are"} waiting to be fulfilled.`
                 : "Every paid order is fulfilled."
             }
-          </Deferred>
+          </Await>
         </p>
       </div>
       <div className="flex gap-2">

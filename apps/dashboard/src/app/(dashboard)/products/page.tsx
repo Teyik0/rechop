@@ -1,10 +1,10 @@
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { defer, defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 import type { ComponentProps } from "react";
 import { useDeferredValue } from "react";
 
-import { Deferred, ListSkeleton } from "../../../components/deferred";
 import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount } from "../../../lib/format";
@@ -18,7 +18,7 @@ import { PAGE_SIZE, ProductsTable } from "./components/products-table";
 import { ProductsToolbar } from "./components/products-toolbar";
 
 export const route = defineRoute("/(dashboard)/products/")
-  .config({ mode: "ssr", query: productsQuery, loaderDeps: listQuery })
+  .config({ mode: "ssr", query: productsQuery })
   .loader(({ headers: { cookie }, query }) => {
     const { name, categories: picked, status, stock } = query;
     const list = (async () => {
@@ -53,7 +53,7 @@ export const route = defineRoute("/(dashboard)/products/")
       <ProductsQueryProvider query={query}>
         <QuickEditProvider>
           <Page title="Products">
-            <Deferred fallback={<ListSkeleton />} resolve={list}>
+            <Await fallback={<ListSkeleton />} resolve={list}>
               {({ categories, facets }, stale) => (
                 <>
                   <Stats items={statsOf(facets.stats)} />
@@ -67,7 +67,7 @@ export const route = defineRoute("/(dashboard)/products/")
                   />
                 </>
               )}
-            </Deferred>
+            </Await>
           </Page>
         </QuickEditProvider>
       </ProductsQueryProvider>

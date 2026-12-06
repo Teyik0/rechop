@@ -3,13 +3,12 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
-import { defer, defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { LockIcon, MonitorIcon, UserIcon } from "lucide-react";
 import { useOptimistic, useTransition } from "react";
 
-import { Deferred } from "../../../components/deferred";
 import { Page } from "../../../components/page";
 import { api, authClient } from "../../../lib/api";
 import { AccountRail } from "./components/account-rail";
@@ -40,7 +39,6 @@ export const route = defineRoute("/(dashboard)/account/")
       },
       { additionalProperties: false },
     ),
-    loaderDeps: () => ({}),
   })
   .loader(async ({ headers: { cookie } }) => {
     const fetchOptions = { headers: { cookie: cookie ?? "" } };
@@ -112,7 +110,7 @@ export const route = defineRoute("/(dashboard)/account/")
 
     return (
       <Page title="Account">
-        <Deferred fallback={<AccountSkeleton />} resolve={lists}>
+        <Await fallback={<AccountSkeleton />} resolve={lists}>
           {({ accounts, apiKeys, apps, passkeys, sessions }) => {
             const hasPassword = accounts.some(
               ({ providerId }) => providerId === "credential",
@@ -226,7 +224,7 @@ export const route = defineRoute("/(dashboard)/account/")
               </div>
             );
           }}
-        </Deferred>
+        </Await>
       </Page>
     );
   });

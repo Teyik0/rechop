@@ -1,11 +1,11 @@
 import type * as UserModel from "@spice-world/server/modules/users/model";
-import { defer, defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import type { ComponentProps } from "react";
 
-import { Deferred, ListSkeleton } from "../../../components/deferred";
 import { useQueryState } from "../../../components/filters";
 import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount } from "../../../lib/format";
@@ -61,7 +61,7 @@ function Users({
     navigate({ to: "/users", search, replace: true }),
   );
   return (
-    <Deferred fallback={<ListSkeleton />} resolve={facets}>
+    <Await fallback={<ListSkeleton />} resolve={facets}>
       {(loaded) => (
         <>
           <Stats items={statsOf(loaded)} />
@@ -69,7 +69,7 @@ function Users({
           <UsersTable facets={loaded} query={query} state={state} />
         </>
       )}
-    </Deferred>
+    </Await>
   );
 }
 

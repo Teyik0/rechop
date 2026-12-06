@@ -28,7 +28,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
-import { defer, defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -36,7 +36,6 @@ import { CalendarIcon, ListFilterIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useDeferredValue } from "react";
 
-import { Deferred, ListSkeleton } from "../../../components/deferred";
 import type { QueryState } from "../../../components/filters";
 import {
   ActiveFilters,
@@ -50,6 +49,7 @@ import {
 } from "../../../components/filters";
 import { LoadMore } from "../../../components/load-more";
 import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import {
@@ -220,7 +220,7 @@ function Orders({
     navigate({ to: "/orders", search, replace: true }),
   );
   return (
-    <Deferred fallback={<ListSkeleton />} resolve={list}>
+    <Await fallback={<ListSkeleton />} resolve={list}>
       {({ facets, names }) => (
         <>
           <Stats items={statsOf(facets)} />
@@ -228,7 +228,7 @@ function Orders({
           <OrdersTable facets={facets} query={query} state={state} />
         </>
       )}
-    </Deferred>
+    </Await>
   );
 }
 

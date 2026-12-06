@@ -1,7 +1,7 @@
-import { defer, defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 
-import { Deferred, EditorSkeleton } from "../../../../components/deferred";
 import { Page } from "../../../../components/page";
+import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
 import { ProductEditor } from "../components/product-editor";
 
@@ -29,13 +29,13 @@ export const route = defineRoute("/(dashboard)/products/new/")
       parents={[{ label: "Products", to: "/products" }]}
       title="New Product"
     >
-      <Deferred fallback={<EditorSkeleton />} resolve={options}>
+      <Await fallback={<EditorSkeleton />} resolve={options}>
         {({ categories, collections }) => (
           <ProductEditor
             initialCategories={categories}
             initialCollections={collections}
           />
         )}
-      </Deferred>
+      </Await>
     </Page>
   ));

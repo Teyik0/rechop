@@ -31,7 +31,7 @@
     "@spice-world/emails": "workspace:*",
     "@tanstack/ai": "^1.11.0",
     "@tanstack/ai-openai": "^1.2.1",
-    "@teyik0/furin": "0.9.0-alpha.6",
+    "@teyik0/furin": "0.9.0-alpha.8",
     "better-auth": "catalog:",
     "drizzle-orm": "^1.0.0-rc.5-ab785fc",
     "elysia": "catalog:",

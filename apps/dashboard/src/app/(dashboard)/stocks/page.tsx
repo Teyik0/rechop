@@ -1,7 +1,7 @@
-import { defer, defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 
-import { Deferred, ListSkeleton } from "../../../components/deferred";
 import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
 import { api } from "../../../lib/api";
 import { StockProducts } from "./components/stock-products";
 import {
@@ -12,7 +12,7 @@ import {
 } from "./components/stocks-table";
 
 export const route = defineRoute("/(dashboard)/stocks/")
-  .config({ mode: "ssr", query: stocksQuery, loaderDeps: listQuery })
+  .config({ mode: "ssr", query: stocksQuery })
   .loader(({ headers: { cookie }, query }) => {
     const facets = (async () => {
       const [stocks, counts] = await Promise.all([
@@ -38,9 +38,9 @@ export const route = defineRoute("/(dashboard)/stocks/")
   .head(() => ({ meta: [{ title: "Stocks — Spice World" }] }))
   .page(({ facets, query }) => (
     <Page title="Stocks">
-      <Deferred fallback={<ListSkeleton />} resolve={facets}>
+      <Await fallback={<ListSkeleton />} resolve={facets}>
         {(loaded) => <StocksTable facets={loaded} query={query} />}
-      </Deferred>
+      </Await>
       <StockProducts query={query} />
     </Page>
   ));

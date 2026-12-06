@@ -6,7 +6,7 @@ import { SignInForm } from "@spice-world/ui/components/sign-in-form";
 import { Await, defineRoute } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { FingerprintIcon, MailIcon } from "lucide-react";
-import { Suspense, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { AuthHeading } from "../../../components/auth-heading";
 import { authClient } from "../../../lib/api";
@@ -25,23 +25,19 @@ export const route = defineRoute("/(login)/signin/")
       <AuthHeading title="Welcome back">
         Sign in to manage products, orders and customers.
       </AuthHeading>
-      <Suspense fallback={<SignIn />}>
-        <Await resolve={lastEmail}>
-          {(email) => (
-            <SignIn defaultEmail={typeof email === "string" ? email : ""} />
-          )}
-        </Await>
-      </Suspense>
+      <Await fallback={<SignIn />} resolve={lastEmail}>
+        {(email) => (
+          <SignIn defaultEmail={typeof email === "string" ? email : ""} />
+        )}
+      </Await>
       <FieldSeparator>Or</FieldSeparator>
-      <Suspense fallback={<OtherMethods />}>
-        <Await resolve={lastMethod}>
-          {(method) => (
-            <OtherMethods
-              lastMethod={typeof method === "string" ? method : undefined}
-            />
-          )}
-        </Await>
-      </Suspense>
+      <Await fallback={<OtherMethods />} resolve={lastMethod}>
+        {(method) => (
+          <OtherMethods
+            lastMethod={typeof method === "string" ? method : undefined}
+          />
+        )}
+      </Await>
     </>
   ));
 

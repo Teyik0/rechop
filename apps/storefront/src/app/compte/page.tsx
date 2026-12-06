@@ -1,7 +1,7 @@
 import { Await, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
-import { Suspense, useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import { api, authClient } from "../../lib/api";
 import { formatMonth } from "../../lib/format";
@@ -68,53 +68,51 @@ export const route = defineRoute("/compte/")
     ],
   }))
   .page(({ account }) => (
-    <Suspense fallback={<Hero title="Bonjour." />}>
-      <Await resolve={account}>
-        {(data) =>
-          data ? (
-            <>
-              <Hero
-                aside={<SignOut />}
-                title={
-                  <>
-                    Bonjour, <em>{data.user.name}.</em>
-                  </>
-                }
-              >
-                <p className="text-label mt-4 flex flex-wrap gap-x-7 gap-y-2.5 uppercase opacity-85 md:mt-5.5">
-                  <span>Client depuis {formatMonth(data.user.createdAt)}</span>
-                  <span
-                    className="text-sm font-normal tracking-normal normal-case"
-                    translate="no"
-                  >
-                    {data.user.email}
-                  </span>
-                </p>
-              </Hero>
-              <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
-                <Rail />
-                <div className="grid gap-22">
-                  <Orders orders={data.orders} userId={data.user.id} />
-                  <Profile
-                    email={data.user.email}
-                    emailVerified={data.user.emailVerified}
-                    hasPassword={data.hasPassword}
-                    name={data.user.name}
-                  />
-                  <Security
-                    current={data.current}
-                    passkeys={data.passkeys}
-                    sessions={data.sessions}
-                  />
-                </div>
+    <Await fallback={<Hero title="Bonjour." />} resolve={account}>
+      {(data) =>
+        data ? (
+          <>
+            <Hero
+              aside={<SignOut />}
+              title={
+                <>
+                  Bonjour, <em>{data.user.name}.</em>
+                </>
+              }
+            >
+              <p className="text-label mt-4 flex flex-wrap gap-x-7 gap-y-2.5 uppercase opacity-85 md:mt-5.5">
+                <span>Client depuis {formatMonth(data.user.createdAt)}</span>
+                <span
+                  className="text-sm font-normal tracking-normal normal-case"
+                  translate="no"
+                >
+                  {data.user.email}
+                </span>
+              </p>
+            </Hero>
+            <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
+              <Rail />
+              <div className="grid gap-22">
+                <Orders orders={data.orders} userId={data.user.id} />
+                <Profile
+                  email={data.user.email}
+                  emailVerified={data.user.emailVerified}
+                  hasPassword={data.hasPassword}
+                  name={data.user.name}
+                />
+                <Security
+                  current={data.current}
+                  passkeys={data.passkeys}
+                  sessions={data.sessions}
+                />
               </div>
-            </>
-          ) : (
-            <ToSignIn />
-          )
-        }
-      </Await>
-    </Suspense>
+            </div>
+          </>
+        ) : (
+          <ToSignIn />
+        )
+      }
+    </Await>
   ));
 
 const SECTIONS = [
