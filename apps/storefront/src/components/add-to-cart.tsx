@@ -5,7 +5,9 @@ import { api } from "../lib/api";
 import {
   CART_CHANGE,
   cartError,
+  codeOf,
   guestItems,
+  sameItems,
   saveGuestItems,
   stockError,
   withQuantity,
@@ -32,24 +34,24 @@ async function addToAccount(
   variantId: string,
   quantity: number,
 ): Promise<Refusal> {
-  const held = heldOf(lines, variantId);
   const { error } = await api.account.cart.patch({
-    items: { set: [{ variantId, quantity: held + quantity }] },
+    items: { add: [{ variantId, quantity }] },
   });
-  if (error && "available" in error.value) {
-    return tooMany(Number(error.value.available), held);
+  if (!error) {
+    window.dispatchEvent(new Event(CART_CHANGE));
+    return;
   }
-  if (error) {
-    return {
-      error: cartError("code" in error.value ? error.value.code : undefined),
-    };
+  const body: unknown = error.value;
+  if (typeof body === "object" && body !== null && "available" in body) {
+    return tooMany(Number(body.available), heldOf(lines, variantId));
   }
-  window.dispatchEvent(new Event(CART_CHANGE));
+  return { error: cartError(codeOf(body)) };
 }
 
 async function addAsGuest(
   variantId: string,
   quantity: number,
+  attempts = 3,
 ): Promise<Refusal> {
   const guest = guestItems();
   const held = heldOf(guest, variantId);
@@ -57,6 +59,11 @@ async function addAsGuest(
   const { data, error } = await api.cart.quote.post({ items });
   if (error) {
     return { error: cartError() };
+  }
+  if (!sameItems(guestItems(), guest)) {
+    return attempts > 1
+      ? await addAsGuest(variantId, quantity, attempts - 1)
+      : { error: cartError() };
   }
   const line = data.lines.find((item) => item.variantId === variantId);
   if (line?.issue === "INSUFFICIENT_STOCK") {

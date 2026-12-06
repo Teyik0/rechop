@@ -49,7 +49,7 @@ export const cartRouter = new Elysia({
         name: "update_cart",
         audience: ["shop"],
         description:
-          "Change the user's cart in one call. items.set gives the total quantity wanted for each variant (not an increment) and adds missing lines; items.remove drops variants; discountCode applies a code the user gave you, null removes it. All or nothing: a variant not for sale or short of stock refuses the whole call, and the error names it. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
+          "Change the user's cart in one call. items.add raises each variant's quantity by the given amount and adds missing lines, so use it to add to what the cart already holds; items.set gives the total quantity wanted for each variant (not an increment); items.remove drops variants; discountCode applies a code the user gave you, null removes it. All or nothing: a variant not for sale or short of stock refuses the whole call, and the error names it. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
       },
     },
     async ({ body, user, request, server }) =>

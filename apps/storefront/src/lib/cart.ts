@@ -23,13 +23,15 @@ export const saveGuestItems = (items: CartItems) => {
     } else {
       localStorage.removeItem(KEY);
     }
-    return true;
   } catch {
     return false;
-  } finally {
-    window.dispatchEvent(new Event(CART_CHANGE));
   }
+  window.dispatchEvent(new Event(CART_CHANGE));
+  return true;
 };
+
+export const sameItems = (left: CartItems, right: CartItems) =>
+  JSON.stringify(left) === JSON.stringify(right);
 
 export const withQuantity = (
   items: CartItems,
@@ -78,6 +80,14 @@ export const stockError = (available: number, held: number) => {
     ? `Il n’en reste que ${available}, dont ${held} déjà dans votre panier.`
     : `Il n’en reste que ${available}.`;
 };
+
+export const codeOf = (body: unknown) =>
+  typeof body === "object" &&
+  body !== null &&
+  "code" in body &&
+  typeof body.code === "string"
+    ? body.code
+    : undefined;
 
 export const cartError = (code?: string) =>
   (code && ERRORS[code]) || "Le panier est indisponible. Réessayez.";

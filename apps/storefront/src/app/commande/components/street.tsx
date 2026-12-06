@@ -94,12 +94,19 @@ export function Street({
       return;
     }
     latest.current += 1;
+    const selection = latest.current;
+    clearTimeout(timer.current);
     setHits([]);
     session.current = null;
     try {
-      onPick(await readAddress(hit.prediction));
+      const address = await readAddress(hit.prediction);
+      if (selection === latest.current) {
+        onPick(address);
+      }
     } catch {
-      onChange(hit.main);
+      if (selection === latest.current) {
+        onChange(hit.main);
+      }
     }
   };
 
@@ -115,6 +122,7 @@ export function Street({
           if (reason !== "input-change") {
             return;
           }
+          latest.current += 1;
           onChange(next);
           clearTimeout(timer.current);
           timer.current = setTimeout(() => suggest(next), 250);

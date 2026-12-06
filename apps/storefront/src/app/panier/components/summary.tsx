@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useActionState } from "react";
 
 import { api } from "../../../lib/api";
-import { CART_CHANGE, cartError } from "../../../lib/cart";
+import { CART_CHANGE, cartError, codeOf } from "../../../lib/cart";
 import { formatPrice, freeShippingAbove } from "../../../lib/format";
 import { btn, field } from "../../../lib/styles";
 
@@ -199,7 +199,7 @@ function Discount({ discount }: { discount: Cart["discount"] }) {
     if (error) {
       return {
         draft: typeof draft === "string" ? draft : undefined,
-        error: cartError("code" in error.value ? error.value.code : undefined),
+        error: cartError(codeOf(error.value)),
       };
     }
     window.dispatchEvent(new Event(CART_CHANGE));

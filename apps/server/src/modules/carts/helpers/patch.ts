@@ -2,6 +2,7 @@ import type { Tx } from "@spice-world/server/lib/db";
 import { asc, inArray } from "drizzle-orm";
 
 import { productVariantTable } from "../../../../drizzle/schema";
+import { MAX_QUANTITY } from "../../orders/constants";
 import { VariantNotAvailable } from "../../orders/errors";
 import { refusal, sumLines } from "../../orders/helpers/cart";
 import type * as CartModel from "../model";
@@ -12,44 +13,57 @@ export async function patchedItems(
   userId: string,
   items: CartModel.patchBody["items"],
 ) {
-  const set = items?.set ?? [];
+  const changed = [...(items?.add ?? []), ...(items?.set ?? [])];
   const removed = new Set(items?.remove);
-  const locked = set.length
+  const locked = changed.length
     ? await tx
         .select({ id: productVariantTable.id })
         .from(productVariantTable)
         .where(
           inArray(
             productVariantTable.id,
-            set.map(({ variantId }) => variantId),
+            changed.map(({ variantId }) => variantId),
           ),
         )
         .orderBy(asc(productVariantTable.id))
         .for("key share")
     : [];
   const lockedIds = new Set(locked.map(({ id }) => id));
-  const missing = set.find(({ variantId }) => !lockedIds.has(variantId));
+  const missing = changed.find(({ variantId }) => !lockedIds.has(variantId));
   if (missing) {
     return new VariantNotAvailable(
       `Variant ${missing.variantId} is not available for purchase`,
     );
   }
   await lockCart(tx, userId);
+  const current = await readItems(tx, userId);
+  const held = new Map(
+    current.map(({ variantId, quantity }) => [variantId, quantity]),
+  );
+  const set = [
+    ...(items?.add ?? []).map(({ variantId, quantity }) => ({
+      variantId,
+      quantity: Math.min((held.get(variantId) ?? 0) + quantity, MAX_QUANTITY),
+    })),
+    ...(items?.set ?? []),
+  ];
   const setIds = new Set(set.map(({ variantId }) => variantId));
   const next = [
-    ...(await readItems(tx, userId)).filter(
+    ...current.filter(
       ({ variantId }) => !(removed.has(variantId) || setIds.has(variantId)),
     ),
     ...set,
   ];
   if (!set.length) {
-    return next;
+    return { next, set };
   }
   const { lines, issues } = await checkItems(tx, next);
   const issue = set.map(({ variantId }) => issues.get(variantId)).find(Boolean);
   return (
     issue ??
-    refusal(sumLines(lines.filter((line) => !issues.has(line.variantId)))) ??
-    next
+    refusal(sumLines(lines.filter((line) => !issues.has(line.variantId)))) ?? {
+      next,
+      set,
+    }
   );
 }

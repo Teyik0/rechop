@@ -2,6 +2,7 @@ import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
 import { discountCode } from "../discounts/model";
+import { MAX_QUANTITY } from "../orders/constants";
 import {
   checkoutBody as orderCheckoutBody,
   checkoutItems,
@@ -9,7 +10,10 @@ import {
 import { uuid } from "../shared";
 
 const line = t.Object(
-  { variantId: uuid, quantity: t.Integer({ minimum: 1, maximum: 10_000 }) },
+  {
+    variantId: uuid,
+    quantity: t.Integer({ minimum: 1, maximum: MAX_QUANTITY }),
+  },
   { additionalProperties: false },
 );
 
@@ -19,6 +23,7 @@ export const patchBody = t.Refine(
       items: t.Optional(
         t.Object(
           {
+            add: t.Optional(t.Array(line, { minItems: 1, maxItems: 100 })),
             set: t.Optional(t.Array(line, { minItems: 1, maxItems: 100 })),
             remove: t.Optional(
               t.Array(uuid, { minItems: 1, maxItems: 100, uniqueItems: true }),
@@ -33,6 +38,7 @@ export const patchBody = t.Refine(
   ),
   ({ items }) => {
     const ids = [
+      ...(items?.add ?? []).map(({ variantId }) => variantId),
       ...(items?.set ?? []).map(({ variantId }) => variantId),
       ...(items?.remove ?? []),
     ];

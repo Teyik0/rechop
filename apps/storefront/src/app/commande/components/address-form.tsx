@@ -8,7 +8,7 @@ import { Type } from "typebox";
 
 import { SubmitButton, useAppForm } from "../../../components/form";
 import { api } from "../../../lib/api";
-import { cartError } from "../../../lib/cart";
+import { cartError, codeOf } from "../../../lib/cart";
 import { textLink } from "../../../lib/styles";
 import { Street } from "./street";
 
@@ -64,7 +64,7 @@ export function AddressForm({
         ...(doubtful === typed && { addressConfirmed: true }),
       });
       if (error) {
-        const code = "code" in error.value ? error.value.code : undefined;
+        const code = codeOf(error.value);
         if (code === "ADDRESS_UNCONFIRMED") {
           setDoubtful(typed);
           return;

@@ -63,11 +63,11 @@ export const cartService = {
     return await catchConstraints(
       [CartFull],
       db.transaction(async (tx) => {
-        const next = await patchedItems(tx, userId, items);
-        if (next instanceof Error) {
-          return next;
+        const patched = await patchedItems(tx, userId, items);
+        if (patched instanceof Error) {
+          return patched;
         }
-        const set = items?.set ?? [];
+        const { next, set } = patched;
         const discount = discountCode
           ? await readDiscount(tx, {
               code: discountCode,

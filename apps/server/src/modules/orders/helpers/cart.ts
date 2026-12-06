@@ -123,6 +123,7 @@ export function checkLines(
   const demand = new Map<string, number>();
   const lines: CartLine[] = [];
   const issues = new Map<string, VariantNotAvailable | InsufficientStock>();
+  const short: { variantId: string; stock: typeof links }[] = [];
   for (const { variantId, quantity } of items) {
     const variant = byId.get(variantId);
     const stock = stockOf.get(variantId) ?? [];
@@ -169,23 +170,26 @@ export function checkLines(
       needed: (demand.get(inventoryId) ?? 0) + quantity * quantityPerUnit,
     }));
     if (needs.some(({ left, needed }) => left < needed)) {
-      const room = Math.min(
-        ...stock.map(({ inventoryId, quantityPerUnit, left }) =>
-          Math.floor((left - (demand.get(inventoryId) ?? 0)) / quantityPerUnit),
-        ),
-      );
-      issues.set(
-        variantId,
-        new InsufficientStock(
-          `Insufficient stock for variant ${variantId}`,
-          Math.max(room, 0),
-        ),
-      );
+      short.push({ variantId, stock });
       continue;
     }
     for (const { inventoryId, needed } of needs) {
       demand.set(inventoryId, needed);
     }
+  }
+  for (const { variantId, stock } of short) {
+    const room = Math.min(
+      ...stock.map(({ inventoryId, quantityPerUnit, left }) =>
+        Math.floor((left - (demand.get(inventoryId) ?? 0)) / quantityPerUnit),
+      ),
+    );
+    issues.set(
+      variantId,
+      new InsufficientStock(
+        `Insufficient stock for variant ${variantId}`,
+        Math.max(room, 0),
+      ),
+    );
   }
   return { lines, issues };
 }

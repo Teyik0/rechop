@@ -19,7 +19,8 @@ export const inOAuthFlow = () =>
 const returnPath = () => {
   const retour = new URLSearchParams(window.location.search).get("retour");
   const target = URL.parse(retour ?? "/compte", window.location.origin);
-  return target?.origin === window.location.origin
+  return target?.origin === window.location.origin &&
+    !target.pathname.startsWith("//")
     ? `${target.pathname}${target.search}${target.hash}`
     : "/compte";
 };
@@ -48,6 +49,10 @@ export const finishSignIn = async (
   }
   if (inOAuthFlow() && "url" in data && typeof data.url === "string") {
     window.location.assign(data.url);
+    return;
+  }
+  if (inOAuthFlow()) {
+    window.location.assign(afterSignInURL());
     return;
   }
   window.dispatchEvent(new Event(CART_CHANGE));

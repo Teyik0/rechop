@@ -6,6 +6,7 @@ export const STALE_BATCH = 20;
 export const CARD_MINIMUM = 50;
 export const FREE_SHIPPING_ABOVE = 5000;
 export const SHIPPING_COST = 500;
+export const MAX_QUANTITY = 10_000;
 export const PAID_STATUSES = ["PAID", "FULFILLED"] as const;
 
 export const PERIODS = {

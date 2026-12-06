@@ -1,5 +1,5 @@
 import type { appItem } from "@spice-world/server/modules/users/model";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api } from "../../../lib/api";
 import { formatDate } from "../../../lib/format";
@@ -42,11 +42,21 @@ export function Assistants({ apps }: { apps: appItem[] }) {
 function Revoke({ clientId }: { clientId: string }) {
   const [confirming, setConfirming] = useState<boolean>();
   const [revoking, setRevoking] = useState(false);
+  const controls = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirming) {
+      controls.current?.querySelector("button")?.focus();
+    }
+    if (confirming === false) {
+      trigger.current?.focus();
+    }
+  }, [confirming]);
   return confirming ? (
     <span
       className="flex items-start gap-4"
       onSubmitCapture={() => setRevoking(true)}
-      ref={(span) => span?.querySelector("button")?.focus()}
+      ref={controls}
     >
       <Action
         className={textLink}
@@ -78,11 +88,7 @@ function Revoke({ clientId }: { clientId: string }) {
     <button
       className={textLink}
       onClick={() => setConfirming(true)}
-      ref={(button) => {
-        if (confirming === false) {
-          button?.focus();
-        }
-      }}
+      ref={trigger}
       type="button"
     >
       Retirer l’accès

@@ -7,8 +7,10 @@ import { api } from "../../lib/api";
 import {
   CART_CHANGE,
   cartError,
+  codeOf,
   countOf,
   guestItems,
+  sameItems,
   saveGuestItems,
   withQuantity,
 } from "../../lib/cart";
@@ -85,14 +87,21 @@ function Basket({
           setError(cartError());
           return;
         }
+        if (!sameItems(guestItems(), items)) {
+          syncGuest();
+          return;
+        }
         setError(undefined);
         setCart(data);
-        if (data.lines.length < items.length) {
-          saveGuestItems(
+        if (
+          data.lines.length < items.length &&
+          !saveGuestItems(
             items.filter(({ variantId }) =>
               data.lines.some((line) => line.variantId === variantId),
             ),
-          );
+          )
+        ) {
+          setError(cartError());
         }
       });
     const sync = signedIn ? syncAccount : syncGuest;
@@ -117,9 +126,7 @@ function Basket({
           : { remove: [variantId] },
       });
       if (refused) {
-        setError(
-          cartError("code" in refused.value ? refused.value.code : undefined),
-        );
+        setError(cartError(codeOf(refused.value)));
         return;
       }
       window.dispatchEvent(new Event(CART_CHANGE));

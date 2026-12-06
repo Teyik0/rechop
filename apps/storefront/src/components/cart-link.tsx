@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 
 import { api } from "../lib/api";
-import { CART_CHANGE, countOf, guestItems, saveGuestItems } from "../lib/cart";
+import {
+  CART_CHANGE,
+  countOf,
+  guestItems,
+  sameItems,
+  saveGuestItems,
+} from "../lib/cart";
 
 export function CartLink({ className }: { className: string }) {
   const [count, setCount] = useState(0);
@@ -24,8 +30,12 @@ export function CartLink({ className }: { className: string }) {
         setCount(countOf(data.lines));
         return;
       }
-      saveGuestItems([]);
       setCount(countOf(merged.cart.lines));
+      if (!sameItems(guestItems(), guest)) {
+        await sync();
+        return;
+      }
+      saveGuestItems([]);
     };
     sync();
     window.addEventListener(CART_CHANGE, sync);

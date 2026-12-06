@@ -3,6 +3,7 @@ import { t } from "elysia";
 
 import { discountCode } from "../discounts/model";
 import { skip, take, uuid } from "../shared";
+import { MAX_QUANTITY } from "./constants";
 
 export const OrderStatus = t.Union(
   [
@@ -58,7 +59,7 @@ export const checkoutItems = t.Refine(
     t.Object(
       {
         variantId: uuid,
-        quantity: t.Integer({ minimum: 1, maximum: 10_000 }),
+        quantity: t.Integer({ minimum: 1, maximum: MAX_QUANTITY }),
       },
       { additionalProperties: false },
     ),

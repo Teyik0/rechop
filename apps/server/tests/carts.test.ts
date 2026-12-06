@@ -417,6 +417,25 @@ describe.concurrent("cart", () => {
     ]);
   });
 
+  test("offers what a shared stock leaves after the other lines", async () => {
+    const [first, second] = await createSharedVariants(testDb, {
+      quantity: 500,
+      usages: [100, 100],
+    });
+    expectDefined(first);
+    expectDefined(second);
+    const { data } = await treaty(quoteRouter).cart.quote.post({
+      items: [
+        { variantId: first.id, quantity: 6 },
+        { variantId: second.id, quantity: 3 },
+      ],
+    });
+    expect(data?.lines).toMatchObject([
+      { variantId: first.id, issue: "INSUFFICIENT_STOCK", available: 2 },
+      { variantId: second.id, issue: null, available: null },
+    ]);
+  });
+
   test("refuses an empty or repeated guest quote", async () => {
     const guest = treaty(quoteRouter);
     const variant = await createTestVariant(testDb);
@@ -454,6 +473,31 @@ describe.concurrent("cart", () => {
       items: { set: [{ variantId: last.id, quantity: 1 }] },
     });
     expect(error).toMatchObject({ status: 409, value: { code: "CART_FULL" } });
+  });
+
+  test("adds to the held quantity, even from concurrent calls", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb);
+    await api.account.cart.patch({
+      items: { set: [{ variantId: variant.id, quantity: 1 }] },
+    });
+    const adds = await Promise.all(
+      Array.from({ length: 2 }, () =>
+        api.account.cart.patch({
+          items: { add: [{ variantId: variant.id, quantity: 1 }] },
+        }),
+      ),
+    );
+    expect(adds.map(({ error }) => error)).toEqual([null, null]);
+    const { data } = await api.account.cart.get();
+    expect(data?.lines).toMatchObject([{ variantId: variant.id, quantity: 3 }]);
+    const both = await api.account.cart.patch({
+      items: {
+        add: [{ variantId: variant.id, quantity: 1 }],
+        set: [{ variantId: variant.id, quantity: 1 }],
+      },
+    });
+    expect(both.error).toMatchObject({ status: 422 });
   });
 
   test("serializes concurrent patches of one cart", async () => {
