@@ -66,6 +66,7 @@ const ERRORS: Record<string, string> = {
   ORDER_AMOUNT_TOO_LARGE:
     "Ce panier dépasse le montant maximal d’une commande.",
   PRICE_CHANGED: "Un prix vient de changer. Vérifiez votre panier.",
+  QUANTITY_TOO_LARGE: "Une ligne ne peut pas dépasser 10 000 articles.",
   STRIPE_UNAVAILABLE: "Le paiement est momentanément indisponible. Réessayez.",
   VARIANT_NOT_AVAILABLE: "Cet article n’est plus disponible.",
 };

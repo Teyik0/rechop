@@ -498,6 +498,13 @@ describe.concurrent("cart", () => {
       },
     });
     expect(both.error).toMatchObject({ status: 422 });
+    const over = await api.account.cart.patch({
+      items: { add: [{ variantId: variant.id, quantity: 10_000 }] },
+    });
+    expect(over.error).toMatchObject({
+      status: 422,
+      value: { code: "QUANTITY_TOO_LARGE" },
+    });
   });
 
   test("serializes concurrent patches of one cart", async () => {

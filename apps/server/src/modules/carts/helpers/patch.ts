@@ -5,6 +5,7 @@ import { productVariantTable } from "../../../../drizzle/schema";
 import { MAX_QUANTITY } from "../../orders/constants";
 import { VariantNotAvailable } from "../../orders/errors";
 import { refusal, sumLines } from "../../orders/helpers/cart";
+import { QuantityTooLarge } from "../errors";
 import type * as CartModel from "../model";
 import { checkItems, lockCart, readItems } from "./queries";
 
@@ -40,13 +41,17 @@ export async function patchedItems(
   const held = new Map(
     current.map(({ variantId, quantity }) => [variantId, quantity]),
   );
-  const set = [
-    ...(items?.add ?? []).map(({ variantId, quantity }) => ({
-      variantId,
-      quantity: Math.min((held.get(variantId) ?? 0) + quantity, MAX_QUANTITY),
-    })),
-    ...(items?.set ?? []),
-  ];
+  const added = (items?.add ?? []).map(({ variantId, quantity }) => ({
+    variantId,
+    quantity: (held.get(variantId) ?? 0) + quantity,
+  }));
+  const tooLarge = added.find(({ quantity }) => quantity > MAX_QUANTITY);
+  if (tooLarge) {
+    return new QuantityTooLarge(
+      `Variant ${tooLarge.variantId} would exceed ${MAX_QUANTITY} units in the cart`,
+    );
+  }
+  const set = [...added, ...(items?.set ?? [])];
   const setIds = new Set(set.map(({ variantId }) => variantId));
   const next = [
     ...current.filter(

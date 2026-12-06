@@ -30,7 +30,6 @@ const tooMany = (available: number, held: number): Refusal => ({
 });
 
 async function addToAccount(
-  lines: Held,
   variantId: string,
   quantity: number,
 ): Promise<Refusal> {
@@ -43,7 +42,11 @@ async function addToAccount(
   }
   const body: unknown = error.value;
   if (typeof body === "object" && body !== null && "available" in body) {
-    return tooMany(Number(body.available), heldOf(lines, variantId));
+    const { data: cart } = await api.account.cart.get();
+    return tooMany(
+      Number(body.available),
+      heldOf(cart?.lines ?? [], variantId),
+    );
   }
   return { error: cartError(codeOf(body)) };
 }
@@ -90,7 +93,7 @@ export function AddToCart({
       return { error: cartError() };
     }
     const refusal = cart
-      ? await addToAccount(cart.lines, variant.id, quantity)
+      ? await addToAccount(variant.id, quantity)
       : await withGuestCart(() => addAsGuest(variant.id, quantity));
     if (refusal?.room) {
       setQuantity(refusal.room);
