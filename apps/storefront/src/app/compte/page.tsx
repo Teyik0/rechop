@@ -1,4 +1,4 @@
-import { defineRoute } from "@teyik0/furin";
+import { defer, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useActionState, useEffect, useState } from "react";
@@ -9,7 +9,7 @@ import { btn } from "../../lib/styles";
 import { Assistants } from "./components/assistants";
 import { LISTED, Orders, PAGE } from "./components/orders";
 import { Profile } from "./components/profile";
-import { Failure } from "./components/row";
+import { Deferred, Failure, Section } from "./components/row";
 import { Security } from "./components/security";
 
 export const route = defineRoute("/compte/")
@@ -26,46 +26,56 @@ export const route = defineRoute("/compte/")
     if (!session.data) {
       throw redirect("/connexion");
     }
-    const [orders, sessions, passkeys, accounts, apps] = await Promise.all([
-      api.orders.get({
-        query: { status: LISTED, take: PAGE, userId: session.data.user.id },
+    const { user } = session.data;
+    const orders = (async () => {
+      const { data, error } = await api.orders.get({
+        query: { status: LISTED, take: PAGE, userId: user.id },
         headers: cookie,
-      }),
-      api.account.sessions.get({ headers: cookie }),
-      authClient.passkey.listUserPasskeys({
+      });
+      if (error) {
+        throw error;
+      }
+      return data;
+    })();
+    const hasPassword = (async () => {
+      const { data, error } = await authClient.listAccounts({
         fetchOptions: { headers: cookie },
-      }),
-      authClient.listAccounts({ fetchOptions: { headers: cookie } }),
-      api.account.apps.get({ headers: cookie }),
-    ]);
-    if (orders.error) {
-      throw orders.error;
-    }
-    if (sessions.error) {
-      throw sessions.error;
-    }
-    if (passkeys.error) {
-      throw new Error(passkeys.error.message);
-    }
-    if (accounts.error) {
-      throw new Error(accounts.error.message);
-    }
-    if (apps.error) {
-      throw apps.error;
-    }
-    return {
-      account: {
-        apps: apps.data,
-        current: session.data.session.id,
-        hasPassword: accounts.data.some(
-          ({ providerId }) => providerId === "credential",
-        ),
-        orders: orders.data,
-        passkeys: passkeys.data,
-        sessions: sessions.data,
-        user: session.data.user,
-      },
-    };
+      });
+      if (error) {
+        throw new Error(error.message);
+      }
+      return data.some(({ providerId }) => providerId === "credential");
+    })();
+    const security = (async () => {
+      const [sessions, passkeys] = await Promise.all([
+        api.account.sessions.get({ headers: cookie }),
+        authClient.passkey.listUserPasskeys({
+          fetchOptions: { headers: cookie },
+        }),
+      ]);
+      if (sessions.error) {
+        throw sessions.error;
+      }
+      if (passkeys.error) {
+        throw new Error(passkeys.error.message);
+      }
+      return { passkeys: passkeys.data, sessions: sessions.data };
+    })();
+    const apps = (async () => {
+      const { data, error } = await api.account.apps.get({ headers: cookie });
+      if (error) {
+        throw error;
+      }
+      return data;
+    })();
+    return defer({
+      apps,
+      current: session.data.session.id,
+      hasPassword,
+      orders,
+      security,
+      user,
+    });
   })
   .head(() => ({
     meta: [
@@ -73,42 +83,58 @@ export const route = defineRoute("/compte/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ account }) => (
+  .page(({ apps, current, hasPassword, orders, security, user }) => (
     <>
       <Hero
         aside={<SignOut />}
         title={
           <>
-            Bonjour, <em>{account.user.name}.</em>
+            Bonjour, <em>{user.name}.</em>
           </>
         }
       >
         <p className="text-label mt-4 flex flex-wrap gap-x-7 gap-y-2.5 uppercase opacity-85 md:mt-5.5">
-          <span>Client depuis {formatMonth(account.user.createdAt)}</span>
+          <span>Client depuis {formatMonth(user.createdAt)}</span>
           <span
             className="text-sm font-normal tracking-normal normal-case"
             translate="no"
           >
-            {account.user.email}
+            {user.email}
           </span>
         </p>
       </Hero>
       <div className="bg-soft px-gutter -mb-24 grid gap-7 pb-48 md:grid-cols-[220px_minmax(0,1fr)] md:gap-[clamp(32px,6vw,96px)] md:pt-14">
         <Rail />
         <div className="grid gap-22">
-          <Orders orders={account.orders} userId={account.user.id} />
-          <Profile
-            email={account.user.email}
-            emailVerified={account.user.emailVerified}
-            hasPassword={account.hasPassword}
-            name={account.user.name}
-          />
-          <Security
-            current={account.current}
-            passkeys={account.passkeys}
-            sessions={account.sessions}
-          />
-          <Assistants apps={account.apps} />
+          <Section id="commandes" title="Commandes">
+            <Deferred resolve={orders}>
+              {(list) => <Orders orders={list} userId={user.id} />}
+            </Deferred>
+          </Section>
+          <Section id="profil" title="Profil">
+            <Profile
+              email={user.email}
+              emailVerified={user.emailVerified}
+              hasPassword={hasPassword}
+              name={user.name}
+            />
+          </Section>
+          <Section id="securite" title="Sécurité">
+            <Deferred resolve={security}>
+              {({ passkeys, sessions }) => (
+                <Security
+                  current={current}
+                  passkeys={passkeys}
+                  sessions={sessions}
+                />
+              )}
+            </Deferred>
+          </Section>
+          <Section id="assistants" title="Assistants">
+            <Deferred resolve={apps}>
+              {(list) => <Assistants apps={list} />}
+            </Deferred>
+          </Section>
         </div>
       </div>
     </>

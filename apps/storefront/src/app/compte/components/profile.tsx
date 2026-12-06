@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 
 import { authClient } from "../../../lib/api";
 import { field, solid, textLink } from "../../../lib/styles";
-import { Failure, Row, Value } from "./row";
+import { Deferred, Failure, Row, Value } from "./row";
 
 export function Profile({
   email,
@@ -14,18 +14,26 @@ export function Profile({
 }: {
   email: string;
   emailVerified: boolean;
-  hasPassword: boolean;
+  hasPassword: Promise<boolean>;
   name: string;
 }) {
   return (
-    <section className="scroll-mt-16" id="profil">
-      <h2 className="text-title mb-7">Profil</h2>
-      <div className="border-ink border-t">
-        <NameRow name={name} />
-        <EmailRow email={email} verified={emailVerified} />
-        <PasswordRow email={email} hasPassword={hasPassword} />
-      </div>
-    </section>
+    <div className="border-ink border-t">
+      <NameRow name={name} />
+      <EmailRow email={email} verified={emailVerified} />
+      <Deferred
+        fallback={
+          <Row label="Mot de passe">
+            <Value>
+              <span className="bg-line/60 inline-block h-4 w-24 animate-pulse align-middle" />
+            </Value>
+          </Row>
+        }
+        resolve={hasPassword}
+      >
+        {(has) => <PasswordRow email={email} hasPassword={has} />}
+      </Deferred>
+    </div>
   );
 }
 

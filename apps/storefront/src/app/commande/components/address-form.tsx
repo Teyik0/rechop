@@ -2,9 +2,9 @@ import type { orderResult } from "@spice-world/server/modules/orders/model";
 import { shippingAddress } from "@spice-world/server/modules/orders/model";
 import { focusFirstError, submitOnce } from "@spice-world/ui/components/form";
 import { standardSchema } from "@spice-world/ui/lib/schema";
+import { t } from "elysia";
 import { LockIcon } from "lucide-react";
 import { useState } from "react";
-import { Type } from "typebox";
 
 import { SubmitButton, useAppForm } from "../../../components/form";
 import { api } from "../../../lib/api";
@@ -15,10 +15,10 @@ import { Street } from "./street";
 const { city, line1, name, postalCode } = shippingAddress.properties;
 
 const addressForm = standardSchema(
-  Type.Object({
+  t.Object({
     name: { ...name, error: "Indiquez le nom du destinataire." },
     line1: { ...line1, error: "Indiquez le numéro et la rue." },
-    line2: Type.String({ maxLength: 200, error: "200 caractères maximum." }),
+    line2: t.String({ maxLength: 200, error: "200 caractères maximum." }),
     postalCode: {
       ...postalCode,
       error: "Indiquez un code postal à 5 chiffres.",

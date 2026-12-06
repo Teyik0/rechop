@@ -1,7 +1,8 @@
 import type { cart as Cart } from "@spice-world/server/modules/carts/model";
 import type { appItem } from "@spice-world/server/modules/users/model";
-import { defineRoute } from "@teyik0/furin";
-import { useEffect, useState, useTransition } from "react";
+import { Await, defer, defineRoute } from "@teyik0/furin";
+import type { ReactNode } from "react";
+import { Suspense, useEffect, useState, useTransition } from "react";
 
 import { api } from "../../lib/api";
 import {
@@ -21,22 +22,25 @@ import { CheckoutLink, Summary } from "./components/summary";
 
 export const route = defineRoute("/panier/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers }) => {
+  .loader(({ headers }) => {
     const cookie = { cookie: headers.cookie ?? "" };
-    const [cart, apps] = await Promise.all([
-      api.account.cart.get({ headers: cookie }),
-      api.account.apps.get({ headers: cookie }),
-    ]);
-    if (cart.error?.status === 401) {
-      return { account: null };
-    }
-    if (cart.error) {
-      throw cart.error;
-    }
-    if (apps.error) {
-      throw apps.error;
-    }
-    return { account: { apps: apps.data, cart: cart.data } };
+    const account = (async () => {
+      const [cart, apps] = await Promise.all([
+        api.account.cart.get({ headers: cookie }),
+        api.account.apps.get({ headers: cookie }),
+      ]);
+      if (cart.error?.status === 401) {
+        return null;
+      }
+      if (cart.error) {
+        throw cart.error;
+      }
+      if (apps.error) {
+        throw apps.error;
+      }
+      return { apps: apps.data, cart: cart.data };
+    })();
+    return defer({ account });
   })
   .head(() => ({
     meta: [
@@ -44,7 +48,22 @@ export const route = defineRoute("/panier/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ account }) => <Basket account={account} />);
+  .page(({ account }) => (
+    <Suspense fallback={<Pending />}>
+      <Await
+        errorElement={
+          <Pending>
+            <p className="text-ember text-[13px]" role="alert">
+              {cartError()}
+            </p>
+          </Pending>
+        }
+        resolve={account}
+      >
+        {(resolved) => <Basket account={resolved} />}
+      </Await>
+    </Suspense>
+  ));
 
 const EMPTY: Cart = {
   lines: [],
@@ -137,13 +156,13 @@ function Basket({
 
   if (!cart) {
     return (
-      <div className="px-gutter min-h-[60vh] pt-36" data-header="ink">
+      <Pending>
         {error ? (
           <p className="text-ember text-[13px]" role="alert">
             {error}
           </p>
         ) : null}
-      </div>
+      </Pending>
     );
   }
   if (!cart.lines.length) {
@@ -212,6 +231,14 @@ function Basket({
         </CheckoutLink>
       </div>
     </>
+  );
+}
+
+function Pending({ children }: { children?: ReactNode }) {
+  return (
+    <div className="px-gutter min-h-[60vh] pt-36" data-header="ink">
+      {children}
+    </div>
   );
 }
 
