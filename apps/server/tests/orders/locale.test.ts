@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { and, eq } from "drizzle-orm";
@@ -22,16 +23,23 @@ import {
   mockStripe,
   randomLowerString,
   shippingAddress,
+  shopOrigin,
 } from "../utils/helper";
 
 const ENABLED = "en";
 const DISABLED = "de";
 
 const user = treaty(ordersRouter, {
-  headers: { cookie: await createSessionCookie(testDb, "user") },
+  headers: {
+    cookie: await createSessionCookie(testDb, "user"),
+    [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+  },
 });
 const shopper = treaty(cartRouter, {
-  headers: { cookie: await createSessionCookie(testDb, "user") },
+  headers: {
+    cookie: await createSessionCookie(testDb, "user"),
+    [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+  },
 });
 
 const translatedVariant = async () => {
@@ -229,6 +237,26 @@ describe.concurrent("checkout locale", () => {
     expect(placed.data?.order).toMatchObject({
       locale: ENABLED,
       items: [{ productName: en.name, variantName: label("en") }],
+    });
+  });
+
+  test("quotes a guest cart in the requested language", async () => {
+    const { variant, en, label } = await translatedVariant();
+    const quote = (locale: string) =>
+      treaty(cartRouter).cart.quote.post(
+        { items: [{ variantId: variant.id, quantity: 1 }] },
+        { query: { locale } },
+      );
+    const [english, disabled] = await Promise.all([
+      quote(ENABLED),
+      quote(DISABLED),
+    ]);
+    expect(english.data?.lines).toMatchObject([
+      { productName: en.name, variantName: label("en"), issue: null },
+    ]);
+    expect(disabled.error).toMatchObject({
+      status: 404,
+      value: { code: "LOCALE_NOT_AVAILABLE" },
     });
   });
 });
