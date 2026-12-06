@@ -13,9 +13,9 @@ import * as OrderModel from "../orders/model";
 import * as CartModel from "./model";
 import { cartService } from "./service";
 
-export const cartRouter = new Elysia({
+const accountCartRouter = new Elysia({
   normalize: false,
-  name: "cart",
+  name: "account-cart",
   prefix: "/account/cart",
   tags: ["Cart"],
 })
@@ -96,15 +96,24 @@ export const cartRouter = new Elysia({
       }),
   );
 
-export const quoteRouter = new Elysia({
+const quoteRouter = new Elysia({
   normalize: false,
   name: "cart-quote",
   prefix: "/cart",
   tags: ["Cart"],
 })
   .use(drizzleErrorPlugin)
+  .use(betterAuthPlugin)
   .post(
     "/quote",
-    { body: CartModel.itemsBody, response: { 200: CartModel.cart } },
+    {
+      access: "optional",
+      body: CartModel.itemsBody,
+      response: { 200: CartModel.cart },
+    },
     async ({ body }) => await cartService.quote(body),
   );
+
+export const cartRouter = new Elysia({ normalize: false, name: "cart" })
+  .use(accountCartRouter)
+  .use(quoteRouter);

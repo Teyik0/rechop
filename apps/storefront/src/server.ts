@@ -1,4 +1,4 @@
-import { apiProxy } from "@spice-world/server/client";
+import { apiProxy, oauthPages } from "@spice-world/server/client";
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
@@ -10,12 +10,7 @@ const app = new Elysia()
   .all("/api/*", proxy)
   .all("/shop/mcp", proxy)
   .all("/.well-known/*", proxy)
-  .get("/oauth/signin", ({ request, redirect }) =>
-    redirect(`/connexion${new URL(request.url).search}`),
-  )
-  .get("/oauth/consent", ({ request, redirect }) =>
-    redirect(`/autorisation${new URL(request.url).search}`),
-  )
+  .use(oauthPages({ signin: "/connexion", consent: "/autorisation" }))
   .get("/checkout/success", ({ redirect }) => redirect("/commande/confirmee"))
   .get("/checkout/cancel", ({ redirect }) => redirect("/panier"))
   .use(await furin({ style: "nextjs" }));

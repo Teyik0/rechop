@@ -12,7 +12,7 @@ import OneTimeCode from "@spice-world/emails/src/one-time-code";
 import PasswordReset from "@spice-world/emails/src/password-reset";
 import ResetPassword from "@spice-world/emails/src/reset-password";
 import VerifyEmail from "@spice-world/emails/src/spiceworld-welcome";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
+import { OAUTH_PAGES, PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { db } from "@spice-world/server/lib/db";
 import {
   env,
@@ -241,8 +241,8 @@ export const auth = betterAuth({
   plugins: [
     jwt({ disableSettingJwtHeader: true }),
     mcp({
-      loginPage: "/oauth/signin",
-      consentPage: "/oauth/consent",
+      loginPage: OAUTH_PAGES.signin,
+      consentPage: OAUTH_PAGES.consent,
       resource: mcpResourceUrl,
       resources: shopMcpResourceUrls.map((identifier) => ({
         identifier,

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { cartRouter, quoteRouter } from "@spice-world/server/modules/carts";
+import { cartRouter } from "@spice-world/server/modules/carts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
 import { discountService } from "@spice-world/server/modules/discounts/service";
 import { orderService } from "@spice-world/server/modules/orders/service";
@@ -373,7 +373,7 @@ describe.concurrent("cart", () => {
     const { data: account } = await api.account.cart.patch({
       items: { set: items },
     });
-    const guest = treaty(quoteRouter);
+    const guest = treaty(cartRouter);
     const { data: quoted, error } = await guest.cart.quote.post({ items });
     expect(error).toBeNull();
     expect(quoted).toEqual(account);
@@ -405,7 +405,7 @@ describe.concurrent("cart", () => {
     });
     expectDefined(large);
     expectDefined(small);
-    const { data } = await treaty(quoteRouter).cart.quote.post({
+    const { data } = await treaty(cartRouter).cart.quote.post({
       items: [
         { variantId: large.id, quantity: 2 },
         { variantId: small.id, quantity: 6 },
@@ -424,7 +424,7 @@ describe.concurrent("cart", () => {
     });
     expectDefined(first);
     expectDefined(second);
-    const { data } = await treaty(quoteRouter).cart.quote.post({
+    const { data } = await treaty(cartRouter).cart.quote.post({
       items: [
         { variantId: first.id, quantity: 6 },
         { variantId: second.id, quantity: 3 },
@@ -437,7 +437,7 @@ describe.concurrent("cart", () => {
   });
 
   test("refuses an empty or repeated guest quote", async () => {
-    const guest = treaty(quoteRouter);
+    const guest = treaty(cartRouter);
     const variant = await createTestVariant(testDb);
     const empty = await guest.cart.quote.post({ items: [] });
     expect(empty.error).toMatchObject({ status: 422 });
