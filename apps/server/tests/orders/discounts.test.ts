@@ -68,7 +68,12 @@ describe.concurrent("Checkout with a discount code", () => {
     discountCode: string | undefined,
     ...items: { variantId: string; quantity: number }[]
   ) =>
-    orders.checkout.post({ items, shippingAddress, locale: LOCALE, discountCode });
+    orders.checkout.post({
+      items,
+      shippingAddress,
+      locale: LOCALE,
+      discountCode,
+    });
 
   const refused = (problem: string) => ({
     error: { value: { code: problem } },
