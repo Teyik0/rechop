@@ -12,7 +12,7 @@ import OneTimeCode from "@spice-world/emails/src/one-time-code";
 import PasswordReset from "@spice-world/emails/src/password-reset";
 import ResetPassword from "@spice-world/emails/src/reset-password";
 import VerifyEmail from "@spice-world/emails/src/spiceworld-welcome";
-import { OAUTH_PAGES, PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { db } from "@spice-world/server/lib/db";
 import {
   env,
@@ -24,6 +24,7 @@ import {
 } from "@spice-world/server/lib/env";
 import { fromProxy } from "@spice-world/server/lib/shopper-ip";
 import { stripeClient } from "@spice-world/server/lib/stripe";
+import { OAUTH_PAGES } from "@spice-world/server/oauth-pages";
 import {
   APIError,
   createAuthMiddleware,

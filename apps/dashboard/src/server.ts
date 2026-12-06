@@ -1,4 +1,5 @@
-import { apiProxy, oauthPages } from "@spice-world/server/client";
+import { apiProxy } from "@spice-world/server/client";
+import { oauthPages } from "@spice-world/server/oauth-pages";
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
