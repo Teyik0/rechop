@@ -1,0 +1,44 @@
+apps/server/tests/carts.test.ts
+  s_1da5d4a48b3ec8::t_7de9c3829e24c1 5,376,408,427,440
+apps/server/src/modules/carts/index.ts
+  s_1da5d4a48b3ec8::t_7de9c3829e24c1 16,18,99,106,109-113,116-119
+apps/server/src/index.ts
+  s_1da5d4a48b3ec8::t_7de9c3829e24c1 7,36
+apps/dashboard/src/server.ts
+  s_1da5d4a48b3ec8::t_eefaff0d52c91a 1,13
+apps/server/src/client.ts
+  s_1da5d4a48b3ec8::t_d0f03089e1dd0c 19
+  s_1da5d4a48b3ec8::t_7bfa48878f5479 2
+  s_1da5d4a48b3ec8::t_1b5db4847a8d9e 13-17
+  s_1da5d4a48b3ec8::t_0df03440e21c45 18,20-25
+  s_1da5d4a48b3ec8::t_17451dad3ec66c 26
+apps/storefront/src/server.ts
+  s_1da5d4a48b3ec8::t_eefaff0d52c91a 1,13
+apps/server/src/plugins/auth.plugin.tsx
+  s_1da5d4a48b3ec8::t_1b5db4847a8d9e 244-245
+  s_5334bb893bb6d1::t_fc0e12e4deffd4 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c9f31555dfdd6d0bbaeabf61d8e4c74e2b794b85",
+  "prompts": {},
+  "sessions": {
+    "s_1da5d4a48b3ec8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f3790b0-e63f-4fbb-ab80-7cc43af0923d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_5334bb893bb6d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fb68eb14-14e5-4d3c-bdf9-cfab0961699c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
