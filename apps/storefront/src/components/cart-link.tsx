@@ -19,10 +19,15 @@ export function CartLink({ className }: { className: string }) {
         setCount(error.status === 401 ? countOf(guestItems()) : 0);
         return;
       }
+      const waiting = guestItems().length > 0;
       const lines = await withGuestCart(async () => {
         const guest = guestItems();
-        if (!guest.length) {
+        if (!(guest.length || waiting)) {
           return data.lines;
+        }
+        if (!guest.length) {
+          const { data: fresh } = await api.account.cart.get();
+          return fresh?.lines ?? data.lines;
         }
         const { data: merged, error: refused } =
           await api.account.cart.merge.post({ items: guest });
