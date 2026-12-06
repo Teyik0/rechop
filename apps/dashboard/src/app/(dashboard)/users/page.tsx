@@ -16,18 +16,19 @@ import { usersQuery, UsersToolbar } from "./components/users-toolbar";
 export const route = defineRoute("/(dashboard)/users/")
   .config({ mode: "ssr", query: usersQuery })
   .loader(({ headers: { cookie }, query }) => {
-    const facets = (async () => {
-      const [users, counts] = await Promise.all([
+    const listed = { ...query };
+    const list = (async () => {
+      const [users, facets] = await Promise.all([
         api.users.get.live({
-          query: { ...query, skip: 0, take: PAGE_SIZE },
+          query: { ...listed, skip: 0, take: PAGE_SIZE },
           headers: { cookie },
         }),
         api.users.facets.get({
           query: {
-            search: query.search,
-            filter: query.filter,
-            orders: query.orders,
-            joined: query.joined,
+            search: listed.search,
+            filter: listed.filter,
+            orders: listed.orders,
+            joined: listed.joined,
           },
           headers: { cookie },
         }),
@@ -35,25 +36,25 @@ export const route = defineRoute("/(dashboard)/users/")
       if (users.error) {
         throw users.error;
       }
-      if (counts.error) {
-        throw counts.error;
+      if (facets.error) {
+        throw facets.error;
       }
-      return counts.data;
+      return { facets: facets.data, listed };
     })();
-    return defer({ facets });
+    return defer({ list });
   })
   .head(() => ({ meta: [{ title: "Users — Spice World" }] }))
-  .page(({ facets, query }) => (
+  .page(({ list, query }) => (
     <Page title="Users">
-      <Users facets={facets} query={query} />
+      <Users list={list} query={query} />
     </Page>
   ));
 
 function Users({
-  facets,
+  list,
   query,
 }: {
-  facets: Promise<UserModel.facets>;
+  list: Promise<{ facets: UserModel.facets; listed: UsersQuery }>;
   query: UsersQuery;
 }) {
   const navigate = useNavigate();
@@ -61,12 +62,17 @@ function Users({
     navigate({ to: "/users", search, replace: true }),
   );
   return (
-    <Await fallback={<ListSkeleton />} resolve={facets}>
-      {(loaded) => (
+    <Await fallback={<ListSkeleton />} resolve={list}>
+      {({ facets, listed }, stale) => (
         <>
-          <Stats items={statsOf(loaded)} />
-          <UsersToolbar facets={loaded} state={state} />
-          <UsersTable facets={loaded} query={query} state={state} />
+          <Stats items={statsOf(facets)} />
+          <UsersToolbar facets={facets} state={state} />
+          <UsersTable
+            facets={facets}
+            query={listed}
+            stale={stale}
+            state={state}
+          />
         </>
       )}
     </Await>

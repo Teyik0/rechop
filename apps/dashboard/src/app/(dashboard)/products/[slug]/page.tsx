@@ -10,10 +10,17 @@ import { ProductEditor } from "../components/product-editor";
 export const route = defineRoute("/(dashboard)/products/$slug/")
   .config({ mode: "ssr", params: t.Object({ slug: t.String() }) })
   .loader(async ({ headers: { cookie }, params }) => {
-    const lists = Promise.all([
-      api.categories.get({ query: { take: 100 }, headers: { cookie } }),
-      api.collections.get({ headers: { cookie } }),
-    ]);
+    const lists = (async () => {
+      try {
+        const results = await Promise.all([
+          api.categories.get({ query: { take: 100 }, headers: { cookie } }),
+          api.collections.get({ headers: { cookie } }),
+        ]);
+        return { results };
+      } catch (error) {
+        return { error };
+      }
+    })();
     const product = await api.products
       .slug(params)
       .get({ headers: { cookie } });
@@ -25,7 +32,11 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
     }
     const { categoryId } = product.data;
     const options = (async () => {
-      const [categories, collections] = await lists;
+      const settled = await lists;
+      if ("error" in settled) {
+        throw settled.error;
+      }
+      const [categories, collections] = settled.results;
       if (categories.error) {
         throw categories.error;
       }

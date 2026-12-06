@@ -14,32 +14,35 @@ import {
 export const route = defineRoute("/(dashboard)/stocks/")
   .config({ mode: "ssr", query: stocksQuery })
   .loader(({ headers: { cookie }, query }) => {
-    const facets = (async () => {
-      const [stocks, counts] = await Promise.all([
+    const listed = listQuery(query);
+    const list = (async () => {
+      const [stocks, facets] = await Promise.all([
         api.inventories.get.live({
-          query: pageQuery(query),
+          query: pageQuery(listed),
           headers: { cookie },
         }),
         api.inventories.facets.get.live({
-          query: listQuery(query),
+          query: listed,
           headers: { cookie },
         }),
       ]);
       if (stocks.error) {
         throw stocks.error;
       }
-      if (counts.error) {
-        throw counts.error;
+      if (facets.error) {
+        throw facets.error;
       }
-      return counts.data;
+      return { facets: facets.data, listed };
     })();
-    return defer({ facets });
+    return defer({ list });
   })
   .head(() => ({ meta: [{ title: "Stocks — Spice World" }] }))
-  .page(({ facets, query }) => (
+  .page(({ list, query }) => (
     <Page title="Stocks">
-      <Await fallback={<ListSkeleton />} resolve={facets}>
-        {(loaded) => <StocksTable facets={loaded} query={query} />}
+      <Await fallback={<ListSkeleton />} resolve={list}>
+        {({ facets, listed }) => (
+          <StocksTable facets={facets} listed={listed} query={query} />
+        )}
       </Await>
       <StockProducts query={query} />
     </Page>

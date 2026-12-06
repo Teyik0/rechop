@@ -19,10 +19,18 @@ import { UserOrders } from "../components/user-orders";
 export const route = defineRoute("/(dashboard)/users/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
   .loader(async ({ headers: { cookie }, params, request }) => {
-    const facetsRequest = api.orders.facets.get.live({
-      query: { userId: params.id },
-      headers: { cookie },
-    });
+    const facetsRequest = (async () => {
+      try {
+        return {
+          result: await api.orders.facets.get.live({
+            query: { userId: params.id },
+            headers: { cookie },
+          }),
+        };
+      } catch (error) {
+        return { error };
+      }
+    })();
     const [profile, sessions] = await Promise.all([
       api.users(params).get({ headers: { cookie } }),
       authClient.admin.listUserSessions({
@@ -45,7 +53,11 @@ export const route = defineRoute("/(dashboard)/users/$id/")
       throw new Error(sessions.error.message);
     }
     const orderFacets = (async () => {
-      const { data, error } = await facetsRequest;
+      const settled = await facetsRequest;
+      if ("error" in settled) {
+        throw settled.error;
+      }
+      const { data, error } = settled.result;
       if (error) {
         throw error;
       }

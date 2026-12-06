@@ -71,7 +71,7 @@ import {
   WeightIcon,
 } from "lucide-react";
 import type { ReactElement } from "react";
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
@@ -815,12 +815,13 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
 
 export function StocksTable({
   facets,
+  listed,
   query,
 }: {
   facets: InventoryModel.facets;
+  listed: ReturnType<typeof listQuery>;
   query: StocksQuery;
 }) {
-  const listed = useDeferredValue(query);
   const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
     (index) => api.inventories.get.live({ query: pageQuery(listed, index) }),
     { next: (last) => last.length === PAGE_SIZE },

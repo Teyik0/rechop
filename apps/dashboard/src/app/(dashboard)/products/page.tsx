@@ -1,7 +1,6 @@
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import type { ComponentProps } from "react";
-import { useDeferredValue } from "react";
 
 import { Page } from "../../../components/page";
 import { ListSkeleton } from "../../../components/skeletons";
@@ -20,11 +19,12 @@ import { ProductsToolbar } from "./components/products-toolbar";
 export const route = defineRoute("/(dashboard)/products/")
   .config({ mode: "ssr", query: productsQuery })
   .loader(({ headers: { cookie }, query }) => {
-    const { name, categories: picked, status, stock } = query;
+    const listed = listQuery(query);
+    const { name, categories: picked, status, stock } = listed;
     const list = (async () => {
       const [products, categories, facets] = await Promise.all([
         api.products.get.live({
-          query: { ...listQuery(query), skip: 0, take: PAGE_SIZE },
+          query: { ...listed, skip: 0, take: PAGE_SIZE },
           headers: { cookie },
         }),
         api.categories.get({ query: { take: 100 }, headers: { cookie } }),
@@ -42,37 +42,38 @@ export const route = defineRoute("/(dashboard)/products/")
       if (facets.error) {
         throw facets.error;
       }
-      return { categories: categories.data, facets: facets.data };
+      return {
+        categories: categories.data,
+        facets: facets.data,
+        listed,
+      };
     })();
     return defer({ list });
   })
   .head(() => ({ meta: [{ title: "Products — Spice World" }] }))
-  .page(({ list, query }) => {
-    const listed = useDeferredValue(query);
-    return (
-      <ProductsQueryProvider query={query}>
-        <QuickEditProvider>
-          <Page title="Products">
-            <Await fallback={<ListSkeleton />} resolve={list}>
-              {({ categories, facets }, stale) => (
-                <>
-                  <Stats items={statsOf(facets.stats)} />
-                  <ProductsToolbar categories={categories} facets={facets} />
-                  <ProductsTable
-                    categories={categories}
-                    facets={facets}
-                    key={JSON.stringify(listQuery(listed))}
-                    query={listed}
-                    stale={stale}
-                  />
-                </>
-              )}
-            </Await>
-          </Page>
-        </QuickEditProvider>
-      </ProductsQueryProvider>
-    );
-  });
+  .page(({ list, query }) => (
+    <ProductsQueryProvider query={query}>
+      <QuickEditProvider>
+        <Page title="Products">
+          <Await fallback={<ListSkeleton />} resolve={list}>
+            {({ categories, facets, listed }, stale) => (
+              <>
+                <Stats items={statsOf(facets.stats)} />
+                <ProductsToolbar categories={categories} facets={facets} />
+                <ProductsTable
+                  categories={categories}
+                  facets={facets}
+                  key={JSON.stringify(listed)}
+                  query={listed}
+                  stale={stale}
+                />
+              </>
+            )}
+          </Await>
+        </Page>
+      </QuickEditProvider>
+    </ProductsQueryProvider>
+  ));
 
 const shareOf = (count: number, all: number) =>
   all ? `${Math.round((count / all) * 100)}%` : undefined;

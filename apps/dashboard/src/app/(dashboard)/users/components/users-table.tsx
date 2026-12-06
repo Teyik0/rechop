@@ -14,7 +14,6 @@ import {
 } from "@spice-world/ui/components/table";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
-import { useDeferredValue } from "react";
 
 import type { SortOption } from "../../../../components/filters";
 import { ColumnHeader } from "../../../../components/filters";
@@ -60,8 +59,9 @@ const Muted = () => <span className="text-muted-foreground">—</span>;
 export function UsersTable({
   facets,
   query,
+  stale,
   state,
-}: UsersState & { query: UsersQuery }) {
+}: UsersState & { query: UsersQuery; stale: boolean }) {
   const [current, update] = state;
   const sorting = {
     sortBy: current.sortBy ?? "createdAt",
@@ -69,11 +69,10 @@ export function UsersTable({
     onSort: update,
   };
   const { isNavigating } = useRouter();
-  const listed = useDeferredValue(query);
   const infinite = useInfiniteQuery(
     (index) =>
       api.users.get.live({
-        query: { ...listed, skip: index * PAGE_SIZE, take: PAGE_SIZE },
+        query: { ...query, skip: index * PAGE_SIZE, take: PAGE_SIZE },
       }),
     { next: (last) => last.length === PAGE_SIZE },
   );
@@ -94,7 +93,7 @@ export function UsersTable({
 
   return (
     <div
-      aria-busy={isNavigating || listed !== query}
+      aria-busy={isNavigating || stale}
       className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"
     >
       <div className="bg-card overflow-hidden rounded-xl border">
@@ -210,7 +209,7 @@ export function UsersTable({
       <LoadMore
         {...infinite}
         loaded={users.length}
-        total={facets.filter[listed.filter ?? "all"]}
+        total={facets.filter[query.filter ?? "all"]}
       />
     </div>
   );

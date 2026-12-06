@@ -42,13 +42,20 @@ export const route = defineRoute("/(dashboard)/account/")
   })
   .loader(async ({ headers: { cookie } }) => {
     const fetchOptions = { headers: { cookie: cookie ?? "" } };
-    const requests = Promise.all([
-      authClient.listAccounts({ fetchOptions }),
-      authClient.passkey.listUserPasskeys({ fetchOptions }),
-      api.account.sessions.get({ headers: fetchOptions.headers }),
-      api.account.apps.get({ headers: fetchOptions.headers }),
-      authClient.apiKey.list({ fetchOptions }),
-    ]);
+    const requests = (async () => {
+      try {
+        const results = await Promise.all([
+          authClient.listAccounts({ fetchOptions }),
+          authClient.passkey.listUserPasskeys({ fetchOptions }),
+          api.account.sessions.get({ headers: fetchOptions.headers }),
+          api.account.apps.get({ headers: fetchOptions.headers }),
+          authClient.apiKey.list({ fetchOptions }),
+        ]);
+        return { results };
+      } catch (error) {
+        return { error };
+      }
+    })();
     const session = await authClient.getSession({
       query: { disableCookieCache: true },
       fetchOptions,
@@ -57,7 +64,11 @@ export const route = defineRoute("/(dashboard)/account/")
       throw new Error(session.error?.message ?? "No session");
     }
     const lists = (async () => {
-      const [accounts, passkeys, sessions, apps, apiKeys] = await requests;
+      const settled = await requests;
+      if ("error" in settled) {
+        throw settled.error;
+      }
+      const [accounts, passkeys, sessions, apps, apiKeys] = settled.results;
       if (accounts.error) {
         throw new Error(accounts.error.message);
       }

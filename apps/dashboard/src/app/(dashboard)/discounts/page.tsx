@@ -13,35 +13,41 @@ import {
 export const route = defineRoute("/(dashboard)/discounts/")
   .config({ mode: "ssr", query: discountsQuery })
   .loader(({ headers: { cookie }, query }) => {
-    const facets = (async () => {
-      const [discounts, counts] = await Promise.all([
+    const listed = { ...query };
+    const list = (async () => {
+      const [discounts, facets] = await Promise.all([
         api.discounts.get.live({
-          query: pageQuery(query),
+          query: pageQuery(listed),
           headers: { cookie },
         }),
         api.discounts.facets.get.live({
-          query: { q: query.q },
+          query: { q: listed.q },
           headers: { cookie },
         }),
       ]);
       if (discounts.error) {
         throw discounts.error;
       }
-      if (counts.error) {
-        throw counts.error;
+      if (facets.error) {
+        throw facets.error;
       }
-      return counts.data;
+      return { facets: facets.data, listed };
     })();
-    return defer({ facets });
+    return defer({ list });
   })
   .head(() => ({ meta: [{ title: "Discounts — Spice World" }] }))
-  .page(({ facets, query }) => (
+  .page(({ list, query }) => (
     <Page title="Discounts">
-      <Await fallback={<ListSkeleton />} resolve={facets}>
-        {(loaded) => (
+      <Await fallback={<ListSkeleton />} resolve={list}>
+        {({ facets, listed }, stale) => (
           <>
-            <DiscountStats facets={loaded} />
-            <Discounts facets={loaded} query={query} />
+            <DiscountStats facets={facets} />
+            <Discounts
+              facets={facets}
+              listed={listed}
+              query={query}
+              stale={stale}
+            />
           </>
         )}
       </Await>

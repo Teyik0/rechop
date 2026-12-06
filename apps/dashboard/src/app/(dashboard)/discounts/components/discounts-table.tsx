@@ -23,7 +23,6 @@ import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { PlusIcon } from "lucide-react";
-import { useDeferredValue } from "react";
 
 import { SearchInput, useQueryState } from "../../../../components/filters";
 import { LoadMore } from "../../../../components/load-more";
@@ -215,17 +214,20 @@ const FILTERS = DiscountModel.discountState.anyOf.map(
 
 export function Discounts({
   facets,
+  listed,
   query,
+  stale,
 }: {
   facets: DiscountModel.facets;
+  listed: DiscountsQuery;
   query: DiscountsQuery;
+  stale: boolean;
 }) {
   const navigate = useNavigate();
   const { isNavigating } = useRouter();
   const [current, update] = useQueryState(query, (search) =>
     navigate({ to: "/discounts", search, replace: true }),
   );
-  const listed = useDeferredValue(query);
   const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
     (index) => api.discounts.get.live({ query: pageQuery(listed, index) }),
     { next: (last) => last.length === PAGE_SIZE },
@@ -278,7 +280,7 @@ export function Discounts({
       </div>
       {discounts.length || error ? (
         <div
-          aria-busy={isNavigating || listed !== query}
+          aria-busy={isNavigating || stale}
           className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"
         >
           <div className="bg-card overflow-hidden rounded-xl border">

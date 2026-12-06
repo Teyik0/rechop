@@ -34,7 +34,6 @@ import { useNavigate, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { CalendarIcon, ListFilterIcon } from "lucide-react";
 import type { ComponentProps } from "react";
-import { useDeferredValue } from "react";
 
 import type { QueryState } from "../../../components/filters";
 import {
@@ -88,31 +87,32 @@ export const route = defineRoute("/(dashboard)/orders/")
     }),
   })
   .loader(({ headers: { cookie }, query }) => {
+    const listed = { ...query };
     const list = (async () => {
       const [orders, facets, stock, discount] = await Promise.all([
         api.orders.get.live({
-          query: { ...query, take: PAGE_SIZE },
+          query: { ...listed, take: PAGE_SIZE },
           headers: { cookie },
         }),
         api.orders.facets.get.live({
           query: {
-            q: query.q,
-            userId: query.userId,
-            status: query.status,
-            shipping: query.shipping,
-            period: query.period,
-            inventoryId: query.inventoryId,
-            discountId: query.discountId,
+            q: listed.q,
+            userId: listed.userId,
+            status: listed.status,
+            shipping: listed.shipping,
+            period: listed.period,
+            inventoryId: listed.inventoryId,
+            discountId: listed.discountId,
           },
           headers: { cookie },
         }),
-        query.inventoryId
-          ? api.inventories({ id: query.inventoryId }).get.live({
+        listed.inventoryId
+          ? api.inventories({ id: listed.inventoryId }).get.live({
               headers: { cookie },
             })
           : undefined,
-        query.discountId
-          ? api.discounts({ id: query.discountId }).get.live({
+        listed.discountId
+          ? api.discounts({ id: listed.discountId }).get.live({
               headers: { cookie },
             })
           : undefined,
@@ -131,6 +131,7 @@ export const route = defineRoute("/(dashboard)/orders/")
       }
       return {
         facets: facets.data,
+        listed,
         names: { stock: stock?.data?.name, discount: discount?.data?.name },
       };
     })();
@@ -212,7 +213,11 @@ function Orders({
   list,
   query,
 }: {
-  list: Promise<{ facets: OrderModel.facets; names: FilterNames }>;
+  list: Promise<{
+    facets: OrderModel.facets;
+    listed: OrdersQuery;
+    names: FilterNames;
+  }>;
   query: OrdersQuery;
 }) {
   const navigate = useNavigate();
@@ -221,11 +226,16 @@ function Orders({
   );
   return (
     <Await fallback={<ListSkeleton />} resolve={list}>
-      {({ facets, names }) => (
+      {({ facets, listed, names }, stale) => (
         <>
           <Stats items={statsOf(facets)} />
           <OrdersToolbar facets={facets} names={names} state={state} />
-          <OrdersTable facets={facets} query={query} state={state} />
+          <OrdersTable
+            facets={facets}
+            listed={listed}
+            stale={stale}
+            state={state}
+          />
         </>
       )}
     </Await>
@@ -470,9 +480,10 @@ function OrdersToolbar({
 
 function OrdersTable({
   facets,
-  query,
+  listed,
+  stale,
   state,
-}: OrdersState & { query: OrdersQuery }) {
+}: OrdersState & { listed: OrdersQuery; stale: boolean }) {
   const [current, update] = state;
   const sorting = {
     sortBy: current.sortBy ?? "createdAt",
@@ -480,7 +491,6 @@ function OrdersTable({
     onSort: update,
   };
   const { isNavigating } = useRouter();
-  const listed = useDeferredValue(query);
   const infinite = useInfiniteQuery(
     (index) =>
       api.orders.get.live({
@@ -517,7 +527,7 @@ function OrdersTable({
 
   return (
     <div
-      aria-busy={isNavigating || listed !== query}
+      aria-busy={isNavigating || stale}
       className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"
     >
       <div className="bg-card overflow-hidden rounded-xl border">
