@@ -11,6 +11,11 @@ export const route = defineRoute("/(auth)/reinitialiser-mot-de-passe/")
   .head(() => ({
     meta: [
       { title: "Nouveau mot de passe — Spice World" },
+      {
+        name: "description",
+        content:
+          "Choisissez un nouveau mot de passe pour votre compte Spice World.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }))

@@ -9,11 +9,24 @@ import {
   withGuestCart,
 } from "../lib/cart";
 
+const signedIn = async () => {
+  try {
+    const response = await fetch("/api/auth/get-session");
+    return response.ok && (await response.json()) !== null;
+  } catch {
+    return false;
+  }
+};
+
 export function CartLink({ className }: { className: string }) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
     const sync = async () => {
+      if (!(await signedIn())) {
+        setCount(countOf(await guestItems()));
+        return;
+      }
       const { data, error } = await api.account.cart.get();
       if (error) {
         setCount(error.status === 401 ? countOf(await guestItems()) : 0);

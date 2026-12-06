@@ -15,7 +15,7 @@ import {
   withGuestCart,
   withQuantity,
 } from "../../lib/cart";
-import { formatPrice } from "../../lib/format";
+import { formatPrice, freeShippingAbove } from "../../lib/format";
 import { ghost, solid, textLink } from "../../lib/styles";
 import { Line } from "./components/line";
 import { CheckoutLink, Summary } from "./components/summary";
@@ -45,23 +45,29 @@ export const route = defineRoute("/panier/")
   .head(() => ({
     meta: [
       { title: "Panier — Spice World" },
+      {
+        name: "description",
+        content: `Votre panier Spice World : livraison offerte au-delà de ${freeShippingAbove}.`,
+      },
       { name: "robots", content: "noindex" },
     ],
   }))
   .page(({ account }) => (
-    <Await
-      errorElement={
-        <Pending>
-          <p className="text-ember text-[13px]" role="alert">
-            {cartError()}
-          </p>
-        </Pending>
-      }
-      fallback={<Pending />}
-      resolve={account}
-    >
-      {(resolved) => <Basket account={resolved} />}
-    </Await>
+    <div className="min-h-svh">
+      <Await
+        errorElement={
+          <Pending>
+            <p className="text-ember text-[13px]" role="alert">
+              {cartError()}
+            </p>
+          </Pending>
+        }
+        fallback={<Pending />}
+        resolve={account}
+      >
+        {(resolved) => <Basket account={resolved} />}
+      </Await>
+    </div>
   ));
 
 const EMPTY: Cart = {
@@ -240,7 +246,7 @@ function Basket({
 
 function Pending({ children }: { children?: ReactNode }) {
   return (
-    <div className="px-gutter min-h-[60vh] pt-36" data-header="ink">
+    <div className="px-gutter pt-36" data-header="ink">
       {children}
     </div>
   );

@@ -51,6 +51,10 @@ export const route = defineRoute("/(auth)/autorisation/")
   .head(() => ({
     meta: [
       { title: "Autoriser un assistant — Spice World" },
+      {
+        name: "description",
+        content: "Autorisez un assistant à accéder à votre compte Spice World.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }))

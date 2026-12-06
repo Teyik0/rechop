@@ -9,7 +9,14 @@ import { finishSignIn, useSearch } from "../../../../lib/sign-in";
 export const route = defineRoute("/(auth)/connexion/2fa/")
   .config({ mode: "isr", revalidate: 3600 })
   .head(() => ({
-    meta: [{ title: "Double authentification — Spice World" }],
+    meta: [
+      { title: "Double authentification — Spice World" },
+      {
+        name: "description",
+        content:
+          "Confirmez votre connexion à Spice World avec votre second facteur.",
+      },
+    ],
   }))
   .page(() => <TwoFactor />);
 

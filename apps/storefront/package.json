@@ -24,7 +24,6 @@
     "lucide-react": "^1.88.0",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "three": "0.187.0",
     "typebox": "catalog:"
   },
   "devDependencies": {
@@ -32,7 +31,6 @@
     "@types/google.maps": "3.67.1",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "@types/three": "0.187.0",
     "bun-plugin-tailwind": "^0.1.2",
     "tailwindcss": "^4.3.5"
   }

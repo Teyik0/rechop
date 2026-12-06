@@ -15,6 +15,11 @@ export const route = defineRoute("/(auth)/inscription/verification/")
   .head(() => ({
     meta: [
       { title: "Vérifiez votre e-mail — Spice World" },
+      {
+        name: "description",
+        content:
+          "Vérifiez votre adresse e-mail pour activer votre compte Spice World.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }))

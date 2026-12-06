@@ -44,6 +44,11 @@ export const route = defineRoute("/commande/")
   .head(() => ({
     meta: [
       { title: "Commande — Spice World" },
+      {
+        name: "description",
+        content:
+          "Finalisez votre commande Spice World : livraison et paiement.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }))

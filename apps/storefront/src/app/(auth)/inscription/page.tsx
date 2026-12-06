@@ -14,7 +14,16 @@ import {
 
 export const route = defineRoute("/(auth)/inscription/")
   .config({ mode: "isr", revalidate: 3600 })
-  .head(() => ({ meta: [{ title: "Créer un compte — Spice World" }] }))
+  .head(() => ({
+    meta: [
+      { title: "Créer un compte — Spice World" },
+      {
+        name: "description",
+        content:
+          "Créez votre compte Spice World pour commander nos épices d’exception.",
+      },
+    ],
+  }))
   .page(() => <SignUp />);
 
 function SignUp() {

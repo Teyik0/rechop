@@ -81,6 +81,11 @@ export const route = defineRoute("/compte/")
   .head(() => ({
     meta: [
       { title: "Mon compte — Spice World" },
+      {
+        name: "description",
+        content:
+          "Gérez votre compte Spice World : profil, sécurité et commandes.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }))
