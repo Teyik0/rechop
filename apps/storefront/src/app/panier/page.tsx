@@ -2,7 +2,7 @@ import type { cart as Cart } from "@spice-world/server/modules/carts/model";
 import type { appItem } from "@spice-world/server/modules/users/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import type { ReactNode } from "react";
-import { Suspense, useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { api } from "../../lib/api";
 import {
@@ -49,20 +49,19 @@ export const route = defineRoute("/panier/")
     ],
   }))
   .page(({ account }) => (
-    <Suspense fallback={<Pending />}>
-      <Await
-        errorElement={
-          <Pending>
-            <p className="text-ember text-[13px]" role="alert">
-              {cartError()}
-            </p>
-          </Pending>
-        }
-        resolve={account}
-      >
-        {(resolved) => <Basket account={resolved} />}
-      </Await>
-    </Suspense>
+    <Await
+      errorElement={
+        <Pending>
+          <p className="text-ember text-[13px]" role="alert">
+            {cartError()}
+          </p>
+        </Pending>
+      }
+      fallback={<Pending />}
+      resolve={account}
+    >
+      {(resolved) => <Basket account={resolved} />}
+    </Await>
   ));
 
 const EMPTY: Cart = {

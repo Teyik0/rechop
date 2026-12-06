@@ -19,7 +19,6 @@ import {
   TruckIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Suspense } from "react";
 
 import { Page } from "../../components/page";
 import { Panel } from "../../components/panel";
@@ -42,18 +41,27 @@ import { isOverdue, OrderStatusBadge } from "./orders/components/order-status";
 
 export const route = defineRoute("/(dashboard)/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers: { cookie } }) => {
-    const [orders, products] = await Promise.all([
-      api.orders.facets.get.live({ query: {}, headers: { cookie } }),
-      api.products.facets.get.live({ query: {}, headers: { cookie } }),
-    ]);
-    if (orders.error) {
-      throw orders.error;
-    }
-    if (products.error) {
-      throw products.error;
-    }
-
+  .loader(({ headers: { cookie } }) => {
+    const orders = (async () => {
+      const { data, error } = await api.orders.facets.get.live({
+        query: {},
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
+      }
+      return data;
+    })();
+    const products = (async () => {
+      const { data, error } = await api.products.facets.get.live({
+        query: {},
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
+      }
+      return data;
+    })();
     const users = (async () => {
       const { data, error } = await api.users.facets.get({
         query: {},
@@ -102,8 +110,8 @@ export const route = defineRoute("/(dashboard)/")
     })();
 
     return defer({
-      orders: orders.data,
-      products: products.data,
+      orders,
+      products,
       users,
       revenue,
       recentOrders,
@@ -114,49 +122,81 @@ export const route = defineRoute("/(dashboard)/")
   .page(
     ({ lowStock, orders, products, recentOrders, revenue, user, users }) => (
       <Page title="Dashboard">
-        <Greeting name={user.name} toFulfil={orders.toFulfil} />
+        <Greeting name={user.name} orders={orders} />
 
-        <Suspense fallback={<Skeleton className="h-[74px] rounded-xl" />}>
+        <Await
+          errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+          fallback={<Skeleton className="h-[74px] rounded-xl" />}
+          resolve={revenue}
+        >
+          {(periods) => (
+            <Await
+              errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+              fallback={<Skeleton className="h-[74px] rounded-xl" />}
+              resolve={users}
+            >
+              {(facets) => <Kpis revenue={periods["30d"]} users={facets} />}
+            </Await>
+          )}
+        </Await>
+
+        <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Await
-            errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
+            errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
+            fallback={<Skeleton className="h-96 rounded-xl" />}
             resolve={revenue}
           >
-            {(periods) => (
+            {(periods) => <RevenuePanel revenue={periods} />}
+          </Await>
+          <Await
+            errorElement={<Quiet>We couldn’t load what needs attention.</Quiet>}
+            fallback={<Skeleton className="h-96 rounded-xl" />}
+            resolve={orders}
+          >
+            {(ordersFacets) => (
               <Await
-                errorElement={<Quiet>We couldn’t load the numbers.</Quiet>}
-                resolve={users}
+                errorElement={
+                  <Quiet>We couldn’t load what needs attention.</Quiet>
+                }
+                fallback={<Skeleton className="h-96 rounded-xl" />}
+                resolve={products}
               >
-                {(facets) => <Kpis revenue={periods["30d"]} users={facets} />}
+                {(productsFacets) => (
+                  <NeedsAttention
+                    orders={ordersFacets}
+                    products={productsFacets}
+                  />
+                )}
               </Await>
             )}
           </Await>
-        </Suspense>
-
-        <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Suspense fallback={<Skeleton className="h-96 rounded-xl" />}>
-            <Await
-              errorElement={<Quiet>We couldn’t load the revenue.</Quiet>}
-              resolve={revenue}
-            >
-              {(periods) => <RevenuePanel revenue={periods} />}
-            </Await>
-          </Suspense>
-          <NeedsAttention orders={orders} products={products} />
         </div>
 
         <div className="grid gap-6 @4xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
-            <Await resolve={recentOrders}>{() => <RecentOrders />}</Await>
-          </Suspense>
-          <Suspense fallback={<Skeleton className="h-80 rounded-xl" />}>
-            <Await resolve={lowStock}>{() => <LowStock />}</Await>
-          </Suspense>
+          <Await
+            fallback={<Skeleton className="h-80 rounded-xl" />}
+            resolve={recentOrders}
+          >
+            {() => <RecentOrders />}
+          </Await>
+          <Await
+            fallback={<Skeleton className="h-80 rounded-xl" />}
+            resolve={lowStock}
+          >
+            {() => <LowStock />}
+          </Await>
         </div>
       </Page>
     ),
   );
 
-function Greeting({ name, toFulfil }: { name: string; toFulfil: number }) {
+function Greeting({
+  name,
+  orders,
+}: {
+  name: string;
+  orders: Promise<OrderModel.facets>;
+}) {
   const now = new Date();
   const hour = Number(hourIn.format(now));
   const [, greeting] = GREETINGS.find(([from]) => hour >= from) ?? [];
@@ -174,9 +214,19 @@ function Greeting({ name, toFulfil }: { name: string; toFulfil: number }) {
           suppressHydrationWarning
         >
           {today.format(now)} ·{" "}
-          {toFulfil
-            ? `${formatCount(toFulfil)} ${toFulfil === 1 ? "order is" : "orders are"} waiting to be fulfilled.`
-            : "Every paid order is fulfilled."}
+          <Await
+            errorElement={null}
+            fallback={
+              <span className="bg-muted inline-block h-3.5 w-52 animate-pulse rounded-md align-middle" />
+            }
+            resolve={orders}
+          >
+            {({ toFulfil }) =>
+              toFulfil
+                ? `${formatCount(toFulfil)} ${toFulfil === 1 ? "order is" : "orders are"} waiting to be fulfilled.`
+                : "Every paid order is fulfilled."
+            }
+          </Await>
         </p>
       </div>
       <div className="flex gap-2">

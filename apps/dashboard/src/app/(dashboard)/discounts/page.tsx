@@ -1,6 +1,7 @@
-import { defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 
 import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
 import { api } from "../../../lib/api";
 import {
   Discounts,
@@ -11,26 +12,44 @@ import {
 
 export const route = defineRoute("/(dashboard)/discounts/")
   .config({ mode: "ssr", query: discountsQuery })
-  .loader(async ({ headers: { cookie }, query }) => {
-    const [discounts, facets] = await Promise.all([
-      api.discounts.get.live({ query: pageQuery(query), headers: { cookie } }),
-      api.discounts.facets.get.live({
-        query: { q: query.q },
-        headers: { cookie },
-      }),
-    ]);
-    if (discounts.error) {
-      throw discounts.error;
-    }
-    if (facets.error) {
-      throw facets.error;
-    }
-    return { facets: facets.data };
+  .loader(({ headers: { cookie }, query }) => {
+    const listed = { ...query };
+    const list = (async () => {
+      const [discounts, facets] = await Promise.all([
+        api.discounts.get.live({
+          query: pageQuery(listed),
+          headers: { cookie },
+        }),
+        api.discounts.facets.get.live({
+          query: { q: listed.q },
+          headers: { cookie },
+        }),
+      ]);
+      if (discounts.error) {
+        throw discounts.error;
+      }
+      if (facets.error) {
+        throw facets.error;
+      }
+      return { facets: facets.data, listed };
+    })();
+    return defer({ list });
   })
   .head(() => ({ meta: [{ title: "Discounts — Spice World" }] }))
-  .page(({ facets, query }) => (
+  .page(({ list, query }) => (
     <Page title="Discounts">
-      <DiscountStats facets={facets} />
-      <Discounts facets={facets} query={query} />
+      <Await fallback={<ListSkeleton />} resolve={list}>
+        {({ facets, listed }, stale) => (
+          <>
+            <DiscountStats facets={facets} />
+            <Discounts
+              facets={facets}
+              listed={listed}
+              query={query}
+              stale={stale}
+            />
+          </>
+        )}
+      </Await>
     </Page>
   ));

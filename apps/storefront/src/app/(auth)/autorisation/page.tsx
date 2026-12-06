@@ -1,7 +1,7 @@
 import { Await, defineRoute } from "@teyik0/furin";
 import { t } from "elysia";
 import { BotIcon, CheckIcon, PencilIcon } from "lucide-react";
-import { Suspense, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
@@ -55,19 +55,18 @@ export const route = defineRoute("/(auth)/autorisation/")
     ],
   }))
   .page(({ view }) => (
-    <Suspense
+    <Await
       fallback={
         <AuthPanel perks={AGENT_PERKS} title={TITLE}>
           <p className="text-mute">Chargement…</p>
         </AuthPanel>
       }
+      resolve={view}
     >
-      <Await resolve={view}>
-        {(state) =>
-          state.kind === "signin" ? <SignInFirst /> : <Consent {...state} />
-        }
-      </Await>
-    </Suspense>
+      {(state) =>
+        state.kind === "signin" ? <SignInFirst /> : <Consent {...state} />
+      }
+    </Await>
   ));
 
 interface ConsentDetails {

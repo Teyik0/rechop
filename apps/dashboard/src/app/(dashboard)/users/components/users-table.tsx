@@ -59,8 +59,9 @@ const Muted = () => <span className="text-muted-foreground">—</span>;
 export function UsersTable({
   facets,
   query,
+  stale,
   state,
-}: UsersState & { query: UsersQuery }) {
+}: UsersState & { query: UsersQuery; stale: boolean }) {
   const [current, update] = state;
   const sorting = {
     sortBy: current.sortBy ?? "createdAt",
@@ -92,7 +93,7 @@ export function UsersTable({
 
   return (
     <div
-      aria-busy={isNavigating}
+      aria-busy={isNavigating || stale}
       className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"
     >
       <div className="bg-card overflow-hidden rounded-xl border">

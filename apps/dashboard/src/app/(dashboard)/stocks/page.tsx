@@ -1,6 +1,7 @@
-import { defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 
 import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
 import { api } from "../../../lib/api";
 import { StockProducts } from "./components/stock-products";
 import {
@@ -11,30 +12,38 @@ import {
 } from "./components/stocks-table";
 
 export const route = defineRoute("/(dashboard)/stocks/")
-  .config({ mode: "ssr", query: stocksQuery, loaderDeps: listQuery })
-  .loader(async ({ headers: { cookie }, query }) => {
-    const [stocks, facets] = await Promise.all([
-      api.inventories.get.live({
-        query: pageQuery(query),
-        headers: { cookie },
-      }),
-      api.inventories.facets.get.live({
-        query: listQuery(query),
-        headers: { cookie },
-      }),
-    ]);
-    if (stocks.error) {
-      throw stocks.error;
-    }
-    if (facets.error) {
-      throw facets.error;
-    }
-    return { stocks: stocks.data, facets: facets.data };
+  .config({ mode: "ssr", query: stocksQuery })
+  .loader(({ headers: { cookie }, query }) => {
+    const listed = listQuery(query);
+    const list = (async () => {
+      const [stocks, facets] = await Promise.all([
+        api.inventories.get.live({
+          query: pageQuery(listed),
+          headers: { cookie },
+        }),
+        api.inventories.facets.get.live({
+          query: listed,
+          headers: { cookie },
+        }),
+      ]);
+      if (stocks.error) {
+        throw stocks.error;
+      }
+      if (facets.error) {
+        throw facets.error;
+      }
+      return { facets: facets.data, listed };
+    })();
+    return defer({ list });
   })
   .head(() => ({ meta: [{ title: "Stocks — Spice World" }] }))
-  .page(({ facets, query }) => (
+  .page(({ list, query }) => (
     <Page title="Stocks">
-      <StocksTable facets={facets} query={query} />
+      <Await fallback={<ListSkeleton />} resolve={list}>
+        {({ facets, listed }) => (
+          <StocksTable facets={facets} listed={listed} query={query} />
+        )}
+      </Await>
       <StockProducts query={query} />
     </Page>
   ));

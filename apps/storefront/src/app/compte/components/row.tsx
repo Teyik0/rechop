@@ -1,7 +1,7 @@
 import { Await } from "@teyik0/furin/client";
 import { useRouter } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
-import { Suspense, useActionState } from "react";
+import { useActionState } from "react";
 
 export function Section({
   children,
@@ -35,18 +35,17 @@ export function Deferred<T>({
   resolve: Promise<T>;
 }) {
   return (
-    <Suspense fallback={fallback}>
-      <Await
-        errorElement={
-          <div className="border-ink border-t pt-6">
-            <Failure>Chargement impossible. Rechargez la page.</Failure>
-          </div>
-        }
-        resolve={resolve}
-      >
-        {children}
-      </Await>
-    </Suspense>
+    <Await
+      errorElement={
+        <div className="border-ink border-t pt-6">
+          <Failure>Chargement impossible. Rechargez la page.</Failure>
+        </div>
+      }
+      fallback={fallback}
+      resolve={resolve}
+    >
+      {children}
+    </Await>
   );
 }
 

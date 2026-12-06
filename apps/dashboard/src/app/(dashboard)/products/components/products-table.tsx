@@ -124,10 +124,12 @@ export function ProductsTable({
   categories,
   facets,
   query,
+  stale,
 }: {
   categories: { id: string; name: string }[];
   facets: ProductModel.facets;
   query: ProductsQuery;
+  stale: boolean;
 }) {
   const total = facets.status[query.status ?? "ALL"];
   const [current, update] = useProductsQuery();
@@ -169,7 +171,7 @@ export function ProductsTable({
   const allSelected = selected.size === products.length;
   return (
     <div
-      aria-busy={isNavigating}
+      aria-busy={isNavigating || stale}
       className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"
     >
       {selected.size ? (

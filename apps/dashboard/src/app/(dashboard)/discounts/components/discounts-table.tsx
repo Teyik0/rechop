@@ -214,10 +214,14 @@ const FILTERS = DiscountModel.discountState.anyOf.map(
 
 export function Discounts({
   facets,
+  listed,
   query,
+  stale,
 }: {
   facets: DiscountModel.facets;
+  listed: DiscountsQuery;
   query: DiscountsQuery;
+  stale: boolean;
 }) {
   const navigate = useNavigate();
   const { isNavigating } = useRouter();
@@ -225,7 +229,7 @@ export function Discounts({
     navigate({ to: "/discounts", search, replace: true }),
   );
   const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
-    (index) => api.discounts.get.live({ query: pageQuery(query, index) }),
+    (index) => api.discounts.get.live({ query: pageQuery(listed, index) }),
     { next: (last) => last.length === PAGE_SIZE },
   );
   const discounts = pages.flat();
@@ -276,7 +280,7 @@ export function Discounts({
       </div>
       {discounts.length || error ? (
         <div
-          aria-busy={isNavigating}
+          aria-busy={isNavigating || stale}
           className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"
         >
           <div className="bg-card overflow-hidden rounded-xl border">
@@ -350,7 +354,7 @@ export function Discounts({
             hasNext={hasNext}
             isFetching={isFetching}
             loaded={discounts.length}
-            total={facets.state[query.state ?? "all"]}
+            total={facets.state[listed.state ?? "all"]}
           />
         </div>
       ) : (
@@ -358,7 +362,7 @@ export function Discounts({
           <EmptyHeader>
             <EmptyTitle>No discounts found</EmptyTitle>
             <EmptyDescription>
-              {query.q || query.state
+              {listed.q || listed.state
                 ? "Try another search, or clear the filters."
                 : "Create a discount to give customers a code at checkout."}
             </EmptyDescription>

@@ -15,7 +15,7 @@
     "@googlemaps/js-api-loader": "2.1.3",
     "@spice-world/ui": "workspace:*",
     "@tanstack/react-form": "^1.33.6",
-    "@teyik0/furin": "0.9.0-alpha.7",
+    "@teyik0/furin": "0.9.0-alpha.8",
     "@vercel/functions": "^3.10.4",
     "better-auth": "catalog:",
     "elysia": "catalog:",

@@ -28,7 +28,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
-import { defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -48,6 +48,7 @@ import {
 } from "../../../components/filters";
 import { LoadMore } from "../../../components/load-more";
 import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import {
@@ -85,57 +86,61 @@ export const route = defineRoute("/(dashboard)/orders/")
       additionalProperties: false,
     }),
   })
-  .loader(async ({ headers: { cookie }, query }) => {
-    const [orders, facets, stock, discount] = await Promise.all([
-      api.orders.get.live({
-        query: { ...query, take: PAGE_SIZE },
-        headers: { cookie },
-      }),
-      api.orders.facets.get.live({
-        query: {
-          q: query.q,
-          userId: query.userId,
-          status: query.status,
-          shipping: query.shipping,
-          period: query.period,
-          inventoryId: query.inventoryId,
-          discountId: query.discountId,
-        },
-        headers: { cookie },
-      }),
-      query.inventoryId
-        ? api.inventories({ id: query.inventoryId }).get.live({
-            headers: { cookie },
-          })
-        : undefined,
-      query.discountId
-        ? api.discounts({ id: query.discountId }).get.live({
-            headers: { cookie },
-          })
-        : undefined,
-    ]);
-    if (orders.error) {
-      throw orders.error;
-    }
-    if (facets.error) {
-      throw facets.error;
-    }
-    if (stock?.error && stock.error.status !== 404) {
-      throw stock.error;
-    }
-    if (discount?.error && discount.error.status !== 404) {
-      throw discount.error;
-    }
-    return {
-      facets: facets.data,
-      names: { stock: stock?.data?.name, discount: discount?.data?.name },
-    };
+  .loader(({ headers: { cookie }, query }) => {
+    const listed = { ...query };
+    const list = (async () => {
+      const [orders, facets, stock, discount] = await Promise.all([
+        api.orders.get.live({
+          query: { ...listed, take: PAGE_SIZE },
+          headers: { cookie },
+        }),
+        api.orders.facets.get.live({
+          query: {
+            q: listed.q,
+            userId: listed.userId,
+            status: listed.status,
+            shipping: listed.shipping,
+            period: listed.period,
+            inventoryId: listed.inventoryId,
+            discountId: listed.discountId,
+          },
+          headers: { cookie },
+        }),
+        listed.inventoryId
+          ? api.inventories({ id: listed.inventoryId }).get.live({
+              headers: { cookie },
+            })
+          : undefined,
+        listed.discountId
+          ? api.discounts({ id: listed.discountId }).get.live({
+              headers: { cookie },
+            })
+          : undefined,
+      ]);
+      if (orders.error) {
+        throw orders.error;
+      }
+      if (facets.error) {
+        throw facets.error;
+      }
+      if (stock?.error && stock.error.status !== 404) {
+        throw stock.error;
+      }
+      if (discount?.error && discount.error.status !== 404) {
+        throw discount.error;
+      }
+      return {
+        facets: facets.data,
+        listed,
+        names: { stock: stock?.data?.name, discount: discount?.data?.name },
+      };
+    })();
+    return defer({ list });
   })
   .head(() => ({ meta: [{ title: "Orders — Spice World" }] }))
-  .page(({ facets, names, query }) => (
+  .page(({ list, query }) => (
     <Page title="Orders">
-      <Stats items={statsOf(facets)} />
-      <Orders facets={facets} names={names} query={query} />
+      <Orders list={list} query={query} />
     </Page>
   ));
 
@@ -205,12 +210,14 @@ interface FilterNames {
 }
 
 function Orders({
-  facets,
-  names,
+  list,
   query,
 }: {
-  facets: OrderModel.facets;
-  names: FilterNames;
+  list: Promise<{
+    facets: OrderModel.facets;
+    listed: OrdersQuery;
+    names: FilterNames;
+  }>;
   query: OrdersQuery;
 }) {
   const navigate = useNavigate();
@@ -218,10 +225,20 @@ function Orders({
     navigate({ to: "/orders", search, replace: true }),
   );
   return (
-    <>
-      <OrdersToolbar facets={facets} names={names} state={state} />
-      <OrdersTable facets={facets} query={query} state={state} />
-    </>
+    <Await fallback={<ListSkeleton />} resolve={list}>
+      {({ facets, listed, names }, stale) => (
+        <>
+          <Stats items={statsOf(facets)} />
+          <OrdersToolbar facets={facets} names={names} state={state} />
+          <OrdersTable
+            facets={facets}
+            listed={listed}
+            stale={stale}
+            state={state}
+          />
+        </>
+      )}
+    </Await>
   );
 }
 
@@ -463,9 +480,10 @@ function OrdersToolbar({
 
 function OrdersTable({
   facets,
-  query,
+  listed,
+  stale,
   state,
-}: OrdersState & { query: OrdersQuery }) {
+}: OrdersState & { listed: OrdersQuery; stale: boolean }) {
   const [current, update] = state;
   const sorting = {
     sortBy: current.sortBy ?? "createdAt",
@@ -476,7 +494,7 @@ function OrdersTable({
   const infinite = useInfiniteQuery(
     (index) =>
       api.orders.get.live({
-        query: { ...query, skip: index * PAGE_SIZE, take: PAGE_SIZE },
+        query: { ...listed, skip: index * PAGE_SIZE, take: PAGE_SIZE },
       }),
     { next: (last) => last.length === PAGE_SIZE },
   );
@@ -485,7 +503,7 @@ function OrdersTable({
       infinite.pages.flat().map((order) => [order.id, order]),
     ).values(),
   ];
-  const total = countOf(facets, query.status);
+  const total = countOf(facets, listed.status);
 
   if (orders.length === 0 && !infinite.error) {
     return (
@@ -493,12 +511,12 @@ function OrdersTable({
         <EmptyHeader>
           <EmptyTitle>No orders found</EmptyTitle>
           <EmptyDescription>
-            {query.q ||
-            query.status ||
-            query.shipping ||
-            query.period ||
-            query.inventoryId ||
-            query.discountId
+            {listed.q ||
+            listed.status ||
+            listed.shipping ||
+            listed.period ||
+            listed.inventoryId ||
+            listed.discountId
               ? "Try another search, or clear the filters."
               : "Orders appear here once customers check out."}
           </EmptyDescription>
@@ -509,7 +527,7 @@ function OrdersTable({
 
   return (
     <div
-      aria-busy={isNavigating}
+      aria-busy={isNavigating || stale}
       className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"
     >
       <div className="bg-card overflow-hidden rounded-xl border">

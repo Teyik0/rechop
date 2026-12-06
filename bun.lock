@@ -33,7 +33,7 @@
         "@tanstack/ai": "^1.11.0",
         "@tanstack/ai-react": "1.3.0",
         "@tanstack/markdown": "^1.2.1",
-        "@teyik0/furin": "0.9.0-alpha.7",
+        "@teyik0/furin": "0.9.0-alpha.8",
         "@vercel/functions": "^3.10.4",
         "better-auth": "catalog:",
         "elysia": "catalog:",
@@ -73,7 +73,7 @@
         "@spice-world/emails": "workspace:*",
         "@tanstack/ai": "^1.11.0",
         "@tanstack/ai-openai": "^1.2.1",
-        "@teyik0/furin": "0.9.0-alpha.7",
+        "@teyik0/furin": "0.9.0-alpha.8",
         "better-auth": "catalog:",
         "drizzle-orm": "^1.0.0-rc.5-ab785fc",
         "elysia": "catalog:",
@@ -100,7 +100,7 @@
         "@googlemaps/js-api-loader": "2.1.3",
         "@spice-world/ui": "workspace:*",
         "@tanstack/react-form": "^1.33.6",
-        "@teyik0/furin": "0.9.0-alpha.7",
+        "@teyik0/furin": "0.9.0-alpha.8",
         "@vercel/functions": "^3.10.4",
         "better-auth": "catalog:",
         "elysia": "catalog:",
@@ -893,7 +893,7 @@
 
     "@tanstack/store": ["@tanstack/store@0.11.3", "", {}, "sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w=="],
 
-    "@teyik0/furin": ["@teyik0/furin@0.9.0-alpha.7", "", { "dependencies": { "@elysia/eden": "^2.0.0-rc.1", "@elysia/static": "^2.0.0-rc.0", "@jridgewell/trace-mapping": "^0.3.31", "cjs-module-lexer": "^2.3.0", "magic-string": "^1.4.3", "react-server-dom-webpack": "~19.3.1", "seroval": "^1.6.11", "yuku-ast": "0.13.0", "yuku-parser": "0.13.0" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0", "@types/bun": ">=1.4.0", "@vercel/functions": "^3.10.1", "drizzle-orm": "^1.0.0-rc.4", "elysia": "~2.0.0-rc.1", "evlog": "^2.33.1", "exact-mirror": ">=1.2.6", "react": "^19.3.1", "react-dom": "^19.3.1", "typebox": "^1.3.34", "typescript": "^7.0.2" }, "optionalPeers": ["@opentelemetry/api", "@vercel/functions", "drizzle-orm", "typescript"], "bin": { "furin": "src/cli/index.ts", "furin-sync-postgres-migrate": "src/server/sync/postgres/migrate.ts" } }, "sha512-zZspFEP1JJzRB92YwggIaHJ9giD2AqiWt7vjDJKtxlBD1ZJ4PWW+6tWsJsoyq9CRynlwN5BAKmu2N+OqlS4wfQ=="],
+    "@teyik0/furin": ["@teyik0/furin@0.9.0-alpha.8", "", { "dependencies": { "@elysia/eden": "^2.0.0-rc.1", "@elysia/static": "^2.0.0-rc.0", "@jridgewell/trace-mapping": "^0.3.31", "cjs-module-lexer": "^2.3.0", "magic-string": "^1.4.3", "react-server-dom-webpack": "~19.3.1", "seroval": "^1.6.11", "yuku-ast": "0.13.0", "yuku-parser": "0.13.0" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0", "@types/bun": ">=1.4.0", "@vercel/functions": "^3.10.1", "drizzle-orm": "^1.0.0-rc.4", "elysia": "~2.0.0-rc.1", "evlog": "^2.33.1", "exact-mirror": ">=1.2.6", "react": "^19.3.1", "react-dom": "^19.3.1", "typebox": "^1.3.34", "typescript": "^7.0.2" }, "optionalPeers": ["@opentelemetry/api", "@vercel/functions", "drizzle-orm", "typescript"], "bin": { "furin": "src/cli/index.ts", "furin-sync-postgres-migrate": "src/server/sync/postgres/migrate.ts" } }, "sha512-vl5cYKqaeu6cjtBL7dD8P4eInaSQCY0jXQYGwDIPnjXmXtQaT67XhfUe4xnVwMGDZFnYVdVTeeR0QtNy3rFEeQ=="],
 
     "@tokenizer/inflate": ["@tokenizer/inflate@0.6.0", "", { "dependencies": { "debug": "^4.4.3", "strtok3": "^10.6.2", "token-types": "^6.1.2" } }, "sha512-+0RDxhBkyT9xMnGdJAwmats9yxRLR8ypJrQgrnLqOu4Gv/aHlnxYgdGVy2QTwvBl6IF/w2Hr+ZNirH+iMUbVZA=="],
 

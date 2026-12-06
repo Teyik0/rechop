@@ -101,7 +101,12 @@ export const stocksQuery = t.Object(
 );
 export type StocksQuery = UnwrapSchema<typeof stocksQuery>;
 
-export const listQuery = ({ usedBy: _, ...filters }: StocksQuery) => filters;
+export const listQuery = ({ name, owner, sale, state }: StocksQuery) => ({
+  name,
+  owner,
+  sale,
+  state,
+});
 
 const PAGE_SIZE = 50;
 
@@ -810,13 +815,15 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
 
 export function StocksTable({
   facets,
+  listed,
   query,
 }: {
   facets: InventoryModel.facets;
+  listed: ReturnType<typeof listQuery>;
   query: StocksQuery;
 }) {
   const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
-    (index) => api.inventories.get.live({ query: pageQuery(query, index) }),
+    (index) => api.inventories.get.live({ query: pageQuery(listed, index) }),
     { next: (last) => last.length === PAGE_SIZE },
   );
   const stocks = pages.flat();
@@ -934,7 +941,7 @@ export function StocksTable({
             hasNext={hasNext}
             isFetching={isFetching}
             loaded={stocks.length}
-            total={facets.state[query.state ?? "all"]}
+            total={facets.state[listed.state ?? "all"]}
           />
         </div>
       ) : (
@@ -942,7 +949,7 @@ export function StocksTable({
           <EmptyHeader>
             <EmptyTitle>No stocks found</EmptyTitle>
             <EmptyDescription>
-              {query.name || query.state || query.owner || query.sale
+              {listed.name || listed.state || listed.owner || listed.sale
                 ? "Try another search, or clear the filters."
                 : "Stocks appear here once a product has variants, or when you create a shared one."}
             </EmptyDescription>

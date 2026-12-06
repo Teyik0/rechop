@@ -1,8 +1,9 @@
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 import type { ComponentProps } from "react";
 
 import { Page } from "../../../components/page";
+import { ListSkeleton } from "../../../components/skeletons";
 import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount } from "../../../lib/format";
@@ -16,44 +17,59 @@ import { PAGE_SIZE, ProductsTable } from "./components/products-table";
 import { ProductsToolbar } from "./components/products-toolbar";
 
 export const route = defineRoute("/(dashboard)/products/")
-  .config({ mode: "ssr", query: productsQuery, loaderDeps: listQuery })
-  .loader(async ({ headers: { cookie }, query }) => {
-    const { name, categories: picked, status, stock } = query;
-    const [products, categories, facets] = await Promise.all([
-      api.products.get.live({
-        query: { ...listQuery(query), skip: 0, take: PAGE_SIZE },
-        headers: { cookie },
-      }),
-      api.categories.get({ query: { take: 100 }, headers: { cookie } }),
-      api.products.facets.get.live({
-        query: { name, categories: picked, status, stock },
-        headers: { cookie },
-      }),
-    ]);
-    if (products.error) {
-      throw products.error;
-    }
-    if (categories.error) {
-      throw categories.error;
-    }
-    if (facets.error) {
-      throw facets.error;
-    }
-    return { categories: categories.data, facets: facets.data };
+  .config({ mode: "ssr", query: productsQuery })
+  .loader(({ headers: { cookie }, query }) => {
+    const listed = listQuery(query);
+    const { name, categories: picked, status, stock } = listed;
+    const list = (async () => {
+      const [products, categories, facets] = await Promise.all([
+        api.products.get.live({
+          query: { ...listed, skip: 0, take: PAGE_SIZE },
+          headers: { cookie },
+        }),
+        api.categories.get({ query: { take: 100 }, headers: { cookie } }),
+        api.products.facets.get.live({
+          query: { name, categories: picked, status, stock },
+          headers: { cookie },
+        }),
+      ]);
+      if (products.error) {
+        throw products.error;
+      }
+      if (categories.error) {
+        throw categories.error;
+      }
+      if (facets.error) {
+        throw facets.error;
+      }
+      return {
+        categories: categories.data,
+        facets: facets.data,
+        listed,
+      };
+    })();
+    return defer({ list });
   })
   .head(() => ({ meta: [{ title: "Products — Spice World" }] }))
-  .page(({ categories, facets, query }) => (
+  .page(({ list, query }) => (
     <ProductsQueryProvider query={query}>
       <QuickEditProvider>
         <Page title="Products">
-          <Stats items={statsOf(facets.stats)} />
-          <ProductsToolbar categories={categories} facets={facets} />
-          <ProductsTable
-            categories={categories}
-            facets={facets}
-            key={JSON.stringify(listQuery(query))}
-            query={query}
-          />
+          <Await fallback={<ListSkeleton />} resolve={list}>
+            {({ categories, facets, listed }, stale) => (
+              <>
+                <Stats items={statsOf(facets.stats)} />
+                <ProductsToolbar categories={categories} facets={facets} />
+                <ProductsTable
+                  categories={categories}
+                  facets={facets}
+                  key={JSON.stringify(listed)}
+                  query={listed}
+                  stale={stale}
+                />
+              </>
+            )}
+          </Await>
         </Page>
       </QuickEditProvider>
     </ProductsQueryProvider>

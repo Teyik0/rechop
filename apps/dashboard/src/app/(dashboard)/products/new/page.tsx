@@ -1,33 +1,41 @@
-import { defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute } from "@teyik0/furin";
 
 import { Page } from "../../../../components/page";
+import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
 import { ProductEditor } from "../components/product-editor";
 
 export const route = defineRoute("/(dashboard)/products/new/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers: { cookie } }) => {
-    const [categories, collections] = await Promise.all([
-      api.categories.get({ query: { take: 100 }, headers: { cookie } }),
-      api.collections.get({ headers: { cookie } }),
-    ]);
-    if (categories.error) {
-      throw categories.error;
-    }
-    if (collections.error) {
-      throw collections.error;
-    }
-    return { categories: categories.data, collections: collections.data };
+  .loader(({ headers: { cookie } }) => {
+    const options = (async () => {
+      const [categories, collections] = await Promise.all([
+        api.categories.get({ query: { take: 100 }, headers: { cookie } }),
+        api.collections.get({ headers: { cookie } }),
+      ]);
+      if (categories.error) {
+        throw categories.error;
+      }
+      if (collections.error) {
+        throw collections.error;
+      }
+      return { categories: categories.data, collections: collections.data };
+    })();
+    return defer({ options });
   })
   .head(() => ({ meta: [{ title: "New Product — Spice World" }] }))
-  .page(({ categories, collections }) => (
+  .page(({ options }) => (
     <Page
       parents={[{ label: "Products", to: "/products" }]}
       title="New Product"
     >
-      <ProductEditor
-        initialCategories={categories}
-        initialCollections={collections}
-      />
+      <Await fallback={<EditorSkeleton />} resolve={options}>
+        {({ categories, collections }) => (
+          <ProductEditor
+            initialCategories={categories}
+            initialCollections={collections}
+          />
+        )}
+      </Await>
     </Page>
   ));
