@@ -433,7 +433,7 @@ function ShopDateTime({
         </div>
         <div className="grid gap-3 p-3">
           <Calendar
-            className="[--cell-size:--spacing(8)] p-0"
+            className="p-0 [--cell-size:--spacing(8)]"
             defaultMonth={value ? fromShopInput(value) : undefined}
             mode="single"
             onSelect={(date) =>
