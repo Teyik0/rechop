@@ -2,7 +2,10 @@
   "root": true,
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["ultracite/biome/core", "ultracite/biome/react"],
-  "plugins": ["./lint/no-promise-chains.grit"],
+  "plugins": [
+    "./lint/no-promise-chains.grit",
+    "./lint/elysia-type-builder.grit",
+  ],
   "formatter": {
     "enabled": false,
   },

@@ -1,13 +1,13 @@
 import { Button } from "@spice-world/ui/components/button";
 import { FieldDescription } from "@spice-world/ui/components/field";
 import { defineRoute } from "@teyik0/furin";
-import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { MailIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
+import { afterSignInURL, useSearch } from "../../../../lib/sign-in";
 import { COOLDOWN } from "./constants";
 
 export const route = defineRoute("/(auth)/inscription/verification/")
@@ -50,11 +50,18 @@ export const route = defineRoute("/(auth)/inscription/verification/")
       <p className="text-mute text-center text-xs">
         Rien reçu&nbsp;? Regardez dans vos courriers indésirables.
       </p>
-      <Link className={authLink} to="/inscription">
-        Utiliser une autre adresse
-      </Link>
+      <OtherAddress />
     </AuthPanel>
   ));
+
+function OtherAddress() {
+  const search = useSearch();
+  return (
+    <a className={authLink} href={`/inscription${search}`}>
+      Utiliser une autre adresse
+    </a>
+  );
+}
 
 function Resend({ email }: { email: string }) {
   const [wait, setWait] = useState(COOLDOWN);
@@ -77,7 +84,7 @@ function Resend({ email }: { email: string }) {
           startTransition(async () => {
             const { error } = await authClient.sendVerificationEmail({
               email,
-              callbackURL: `${window.location.origin}/compte`,
+              callbackURL: afterSignInURL(),
             });
             if (error) {
               setStatus(error.message);

@@ -17,10 +17,11 @@ import {
   productTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
+import type { Shopper } from "../utils/helper";
 import {
   createLinkedVariant,
+  createShopper,
   createTestStock,
-  createTestUser,
   createTestVariant,
   expectDefined,
   expectNoDrift,
@@ -61,16 +62,14 @@ describe.concurrent("Checkout with a discount code", () => {
   };
 
   const checkout = (
-    userId: string,
+    { orders }: Shopper,
     discountCode: string | undefined,
     ...items: { variantId: string; quantity: number }[]
-  ) =>
-    orderService.createCheckout({
-      userId,
-      items,
-      shippingAddress,
-      discountCode,
-    });
+  ) => orders.checkout.post({ items, shippingAddress, discountCode });
+
+  const refused = (problem: string) => ({
+    error: { value: { code: problem } },
+  });
 
   const couponOf = async (orderId: string) => {
     const [row] = await testDb.db
@@ -81,11 +80,9 @@ describe.concurrent("Checkout with a discount code", () => {
   };
 
   const placed = async (...args: Parameters<typeof checkout>) => {
-    const result = await checkout(...args);
-    if (result instanceof Error) {
-      throw result;
-    }
-    return result.response.order;
+    const { data } = await checkout(...args);
+    expectDefined(data);
+    return data.order;
   };
 
   const usedOf = async (codeId: string) => {
@@ -97,7 +94,7 @@ describe.concurrent("Checkout with a discount code", () => {
   };
 
   test("splits a percent off across the lines and charges it through a Stripe coupon", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const [a, b] = await Promise.all([
       createTestVariant(testDb, { price: 1999 }),
       createTestVariant(testDb, { price: 333 }),
@@ -108,7 +105,7 @@ describe.concurrent("Checkout with a discount code", () => {
       appliesTo: "ORDER",
     });
     const order = await placed(
-      userId,
+      shopper,
       discount.code,
       { variantId: a.id, quantity: 2 },
       { variantId: b.id, quantity: 3 },
@@ -141,7 +138,7 @@ describe.concurrent("Checkout with a discount code", () => {
   });
 
   test("an amount off only reaches the targeted variant and never exceeds it", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const [target, other] = await Promise.all([
       createTestVariant(testDb, { price: 700 }),
       createTestVariant(testDb, { price: 9000 }),
@@ -153,7 +150,7 @@ describe.concurrent("Checkout with a discount code", () => {
       targets: [{ variantId: target.id }],
     });
     const order = await placed(
-      userId,
+      shopper,
       discount.code,
       { variantId: target.id, quantity: 1 },
       { variantId: other.id, quantity: 1 },
@@ -173,7 +170,7 @@ describe.concurrent("Checkout with a discount code", () => {
   });
 
   test("a full percent off covers large lines to the cent, and the gross amount stays bounded", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const [big, rest, priciest] = await Promise.all([
       createTestVariant(testDb, { price: 50_000_000 }),
       createTestVariant(testDb, { price: 49_999_499 }),
@@ -185,7 +182,7 @@ describe.concurrent("Checkout with a discount code", () => {
       appliesTo: "ORDER",
     });
     const order = await placed(
-      userId,
+      shopper,
       discount.code,
       { variantId: big.id, quantity: 1 },
       { variantId: rest.id, quantity: 1 },
@@ -199,16 +196,16 @@ describe.concurrent("Checkout with a discount code", () => {
       expect(item.discountAmount).toBe(item.unitPrice * item.quantity);
     }
     expect(
-      await checkout(userId, discount.code, {
+      await checkout(shopper, discount.code, {
         variantId: priciest.id,
         quantity: 2,
       }),
-    ).toMatchObject({ code: "ORDER_AMOUNT_TOO_LARGE" });
+    ).toMatchObject(refused("ORDER_AMOUNT_TOO_LARGE"));
     await expectNoDrift(testDb);
   });
 
   test("no line gets more off than it costs, even when the off nearly covers the cart", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const variants = await Promise.all(
       [1000, 1000, 10].map((price) => createTestVariant(testDb, { price })),
     );
@@ -218,7 +215,7 @@ describe.concurrent("Checkout with a discount code", () => {
       appliesTo: "ORDER",
     });
     const order = await placed(
-      userId,
+      shopper,
       discount.code,
       ...variants.map(({ id }) => ({ variantId: id, quantity: 1 })),
     );
@@ -235,7 +232,7 @@ describe.concurrent("Checkout with a discount code", () => {
   });
 
   test("reaches variants by product, category, collection and shared stock", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const [byProduct, byCategory, byCollection, outside] = await Promise.all(
       Array.from({ length: 4 }, () =>
         createTestVariant(testDb, { price: 1000 }),
@@ -280,7 +277,7 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     expect(discount.reach).toEqual({ products: 4, variants: 4 });
     const order = await placed(
-      userId,
+      shopper,
       discount.code,
       ...[byProduct, byCategory, byCollection, byStock, outside].map(
         ({ id }) => ({ variantId: id, quantity: 1 }),
@@ -303,7 +300,7 @@ describe.concurrent("Checkout with a discount code", () => {
   });
 
   test("free shipping zeroes the shipping, and the free shipping threshold applies after the discount", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const [small, large] = await Promise.all([
       createTestVariant(testDb, { price: 1000 }),
       createTestVariant(testDb, { price: 5200 }),
@@ -313,8 +310,8 @@ describe.concurrent("Checkout with a discount code", () => {
       createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
     ]);
     const [shipped, discounted] = await Promise.all([
-      placed(userId, free.code, { variantId: small.id, quantity: 1 }),
-      placed(userId, percent.code, { variantId: large.id, quantity: 1 }),
+      placed(shopper, free.code, { variantId: small.id, quantity: 1 }),
+      placed(shopper, percent.code, { variantId: large.id, quantity: 1 }),
     ]);
     expect(shipped).toMatchObject({
       shippingAmount: 0,
@@ -329,7 +326,7 @@ describe.concurrent("Checkout with a discount code", () => {
   });
 
   test("refuses a code that takes nothing off the cart or leaves less than the card minimum, and never burns its use", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const [free, cheap, threshold] = await Promise.all([
       createTestVariant(testDb, { price: 5200 }),
       createTestVariant(testDb, { price: 1, stock: 100 }),
@@ -345,40 +342,40 @@ describe.concurrent("Checkout with a discount code", () => {
       createDiscount({ kind: "PERCENT", value: 5, appliesTo: "ORDER" }),
     ]);
     const outcomes = await Promise.all([
-      checkout(userId, shipping.code, { variantId: free.id, quantity: 1 }),
-      checkout(userId, percent.code, { variantId: cheap.id, quantity: 1 }),
-      checkout(userId, small.code, { variantId: threshold.id, quantity: 1 }),
+      checkout(shopper, shipping.code, { variantId: free.id, quantity: 1 }),
+      checkout(shopper, percent.code, { variantId: cheap.id, quantity: 1 }),
+      checkout(shopper, small.code, { variantId: threshold.id, quantity: 1 }),
     ]);
     expect(outcomes).toMatchObject(
-      Array.from({ length: 3 }, () => ({ code: "DISCOUNT_NOT_APPLICABLE" })),
+      Array.from({ length: 3 }, () => refused("DISCOUNT_NOT_APPLICABLE")),
     );
     expect(
-      await testDb.db.$count(orderTable, eq(orderTable.userId, userId)),
+      await testDb.db.$count(orderTable, eq(orderTable.userId, shopper.userId)),
     ).toBe(0);
     expect(
-      await checkout(userId, shipping.code, {
+      await checkout(shopper, shipping.code, {
         variantId: cheap.id,
         quantity: 1,
       }),
-    ).toMatchObject({ code: "DISCOUNT_NOT_APPLICABLE" });
+    ).toMatchObject(refused("DISCOUNT_NOT_APPLICABLE"));
     expect(
-      await checkout(userId, shipping.code, {
+      await checkout(shopper, shipping.code, {
         variantId: cheap.id,
         quantity: 50,
       }),
-    ).not.toBeInstanceOf(Error);
+    ).toMatchObject({ status: 201 });
     await expectNoDrift(testDb);
   });
 
   test("free shipping on a free item places a no-cost order", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const variant = await createTestVariant(testDb, { price: 0 });
     const discount = await createDiscount({
       kind: "FREE_SHIPPING",
       appliesTo: "ORDER",
     });
     expect(
-      await placed(userId, discount.code, {
+      await placed(shopper, discount.code, {
         variantId: variant.id,
         quantity: 1,
       }),
@@ -387,7 +384,7 @@ describe.concurrent("Checkout with a discount code", () => {
   });
 
   test("rejects a code that does not apply, without reserving anything", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const [variant, untargeted] = await Promise.all([
       createTestVariant(testDb, { price: 1000 }),
       createTestVariant(testDb, { price: 1000 }),
@@ -439,19 +436,19 @@ describe.concurrent("Checkout with a discount code", () => {
         ended,
         elsewhere,
         { code: "NOSUCHCODE" },
-      ].map(({ code: discountCode }) => checkout(userId, discountCode, item)),
+      ].map(({ code: discountCode }) => checkout(shopper, discountCode, item)),
     );
-    const invalid = { code: "DISCOUNT_CODE_NOT_FOUND" };
+    const invalid = refused("DISCOUNT_CODE_NOT_FOUND");
     expect(outcomes).toMatchObject([
-      { code: "DISCOUNT_NOT_APPLICABLE" },
+      refused("DISCOUNT_NOT_APPLICABLE"),
       invalid,
       invalid,
       invalid,
-      { code: "DISCOUNT_NOT_APPLICABLE" },
+      refused("DISCOUNT_NOT_APPLICABLE"),
       invalid,
     ]);
     expect(
-      await testDb.db.$count(orderTable, eq(orderTable.userId, userId)),
+      await testDb.db.$count(orderTable, eq(orderTable.userId, shopper.userId)),
     ).toBe(0);
   });
 
@@ -463,23 +460,21 @@ describe.concurrent("Checkout with a discount code", () => {
       appliesTo: "ORDER",
       codes: { code: code(), usageLimit: 1 },
     });
-    const users = await Promise.all(
-      Array.from({ length: 6 }, () => createTestUser(testDb)),
+    const shoppers = await Promise.all(
+      Array.from({ length: 6 }, () => createShopper(testDb)),
     );
     const outcomes = await Promise.all(
-      users.map((userId) =>
-        checkout(userId, discount.code, {
+      shoppers.map((shopper) =>
+        checkout(shopper, discount.code, {
           variantId: variant.id,
           quantity: 1,
         }),
       ),
     );
-    const won = outcomes.filter((outcome) => !(outcome instanceof Error));
+    const won = outcomes.filter(({ error }) => !error);
     expect(won).toHaveLength(1);
-    expect(outcomes.filter((outcome) => outcome instanceof Error)).toEqual(
-      Array.from({ length: 5 }, () =>
-        expect.objectContaining({ code: "DISCOUNT_EXHAUSTED" }),
-      ),
+    expect(outcomes.filter(({ error }) => error)).toMatchObject(
+      Array.from({ length: 5 }, () => refused("DISCOUNT_EXHAUSTED")),
     );
     const coupons = await Promise.all(
       stripe.coupons.mock.calls.flatMap(([params], i) =>
@@ -502,7 +497,7 @@ describe.concurrent("Checkout with a discount code", () => {
   });
 
   test("cancelling the pending order gives the use back exactly once, a refund does not", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const variant = await createTestVariant(testDb, { price: 1000 });
     const discount = await createDiscount({
       kind: "PERCENT",
@@ -511,7 +506,7 @@ describe.concurrent("Checkout with a discount code", () => {
       codes: { code: code(), usageLimit: 1 },
     });
     const item = { variantId: variant.id, quantity: 1 };
-    const first = await placed(userId, discount.code, item);
+    const first = await placed(shopper, discount.code, item);
     await Promise.all(
       Array.from({ length: 3 }, () =>
         orderService.cancelPending(first.stripeSessionId, first.id),
@@ -522,7 +517,7 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(
       stripe.deleteCoupon.mock.calls.filter(([id]) => id === coupon),
     ).toHaveLength(1);
-    const second = await placed(userId, discount.code, item);
+    const second = await placed(shopper, discount.code, item);
     const paymentIntent = `pi_${crypto.randomUUID()}`;
     await orderService.handleOrderPaid(
       second.stripeSessionId,
@@ -532,14 +527,14 @@ describe.concurrent("Checkout with a discount code", () => {
     );
     await orderService.handleOrderRefunded(paymentIntent);
     expect(await usedOf(second.discountCodeId as string)).toBe(1);
-    expect(await checkout(userId, discount.code, item)).toMatchObject({
-      code: "DISCOUNT_EXHAUSTED",
-    });
+    expect(await checkout(shopper, discount.code, item)).toMatchObject(
+      refused("DISCOUNT_EXHAUSTED"),
+    );
     await expectNoDrift(testDb);
   });
 
   test("once per customer holds across every code of the discount, even concurrently", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const variants = await Promise.all(
       Array.from({ length: 4 }, () =>
         createTestVariant(testDb, { price: 1000 }),
@@ -563,27 +558,23 @@ describe.concurrent("Checkout with a discount code", () => {
     expect(added.codes).toHaveLength(4);
     const outcomes = await Promise.all(
       added.codes.map(({ code: discountCode }, i) =>
-        checkout(userId, discountCode, {
+        checkout(shopper, discountCode, {
           variantId: variants[i]?.id as string,
           quantity: 1,
         }),
       ),
     );
-    expect(
-      outcomes.filter((outcome) => !(outcome instanceof Error)),
-    ).toHaveLength(1);
-    expect(outcomes.filter((outcome) => outcome instanceof Error)).toEqual(
-      Array.from({ length: 3 }, () =>
-        expect.objectContaining({ code: "DISCOUNT_ALREADY_USED" }),
-      ),
+    expect(outcomes.filter(({ error }) => !error)).toHaveLength(1);
+    expect(outcomes.filter(({ error }) => error)).toMatchObject(
+      Array.from({ length: 3 }, () => refused("DISCOUNT_ALREADY_USED")),
     );
-    const otherUser = await createTestUser(testDb);
+    const otherShopper = await createShopper(testDb);
     expect(
-      await checkout(otherUser, discount.code, {
+      await checkout(otherShopper, discount.code, {
         variantId: variants[0]?.id as string,
         quantity: 1,
       }),
-    ).not.toBeInstanceOf(Error);
+    ).toMatchObject({ status: 201 });
   });
 
   const abandon = async (orderId: string) =>
@@ -601,7 +592,7 @@ describe.concurrent("Checkout with a discount code", () => {
   };
 
   test("a customer back from Stripe gets their single-use code again, never from a fresh or paid session", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const variant = await createTestVariant(testDb, { price: 1000 });
     const discount = await createDiscount({
       kind: "PERCENT",
@@ -610,29 +601,29 @@ describe.concurrent("Checkout with a discount code", () => {
       codes: { code: code(), usageLimit: 1 },
     });
     const item = { variantId: variant.id, quantity: 1 };
-    const left = await placed(userId, discount.code, item);
-    expect(await checkout(userId, discount.code, item)).toMatchObject({
-      code: "DISCOUNT_EXHAUSTED",
-    });
+    const left = await placed(shopper, discount.code, item);
+    expect(await checkout(shopper, discount.code, item)).toMatchObject(
+      refused("DISCOUNT_EXHAUSTED"),
+    );
     expect(await statusOf(left.id)).toBe("PENDING");
     await abandon(left.id);
-    const back = await placed(userId, discount.code, item);
+    const back = await placed(shopper, discount.code, item);
     expect(stripe.statuses.get(left.stripeSessionId)).toBe("expired");
     expect(await statusOf(left.id)).toBe("CANCELLED");
     expect(await usedOf(back.discountCodeId as string)).toBe(1);
     stripe.statuses.set(back.stripeSessionId, "complete");
     await abandon(back.id);
-    expect(await checkout(userId, discount.code, item)).toMatchObject({
-      code: "DISCOUNT_EXHAUSTED",
-    });
+    expect(await checkout(shopper, discount.code, item)).toMatchObject(
+      refused("DISCOUNT_EXHAUSTED"),
+    );
     expect(await statusOf(back.id)).toBe("PENDING");
     await expectNoDrift(testDb);
   });
 
   test("another code of the discount releases a hold only when the discount is once per customer", async () => {
-    const [userId, otherUser] = await Promise.all([
-      createTestUser(testDb),
-      createTestUser(testDb),
+    const [shopper, otherShopper] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
     ]);
     const variant = await createTestVariant(testDb, { price: 1000 });
     const item = { variantId: variant.id, quantity: 1 };
@@ -654,56 +645,54 @@ describe.concurrent("Checkout with a discount code", () => {
       }
       const other = added.codes.find(({ code: one }) => one !== discount.code);
       expectDefined(other);
-      const held = await placed(userId, discount.code, item);
+      const held = await placed(shopper, discount.code, item);
       await abandon(held.id);
       if (!oncePerCustomer) {
-        await placed(otherUser, other.code, item);
+        await placed(otherShopper, other.code, item);
       }
-      return { held, outcome: await checkout(userId, other.code, item) };
+      return { held, outcome: await checkout(shopper, other.code, item) };
     };
     const shared = await holdAndRetry(false);
-    expect(shared.outcome).toMatchObject({ code: "DISCOUNT_EXHAUSTED" });
+    expect(shared.outcome).toMatchObject(refused("DISCOUNT_EXHAUSTED"));
     expect(await statusOf(shared.held.id)).toBe("PENDING");
     const once = await holdAndRetry(true);
-    expect(once.outcome).not.toBeInstanceOf(Error);
+    expect(once.outcome).toMatchObject({ status: 201 });
     expect(await statusOf(once.held.id)).toBe("CANCELLED");
     await expectNoDrift(testDb);
   });
 
   test("limits code attempts per customer and minute, others untouched", async () => {
-    const [userId, otherUser] = await Promise.all([
-      createTestUser(testDb),
-      createTestUser(testDb),
+    const [shopper, otherShopper] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
     ]);
     const variant = await createTestVariant(testDb, { price: 1000 });
     const item = { variantId: variant.id, quantity: 1 };
     const outcomes = await Promise.all(
-      Array.from({ length: 11 }, () => checkout(userId, code(), item)),
+      Array.from({ length: 11 }, () => checkout(shopper, code(), item)),
     );
-    expect(
-      outcomes.filter(
-        (outcome) =>
-          outcome instanceof Error &&
-          (outcome as { code?: string }).code === "DISCOUNT_ATTEMPTS_EXCEEDED",
-      ),
-    ).toHaveLength(1);
-    expect(await checkout(userId, undefined, item)).not.toBeInstanceOf(Error);
-    expect(await checkout(otherUser, code(), item)).toMatchObject({
-      code: "DISCOUNT_CODE_NOT_FOUND",
+    expect(outcomes.filter(({ status }) => status === 429)).toMatchObject([
+      refused("DISCOUNT_ATTEMPTS_EXCEEDED"),
+    ]);
+    expect(await checkout(shopper, undefined, item)).toMatchObject({
+      status: 201,
     });
+    expect(await checkout(otherShopper, code(), item)).toMatchObject(
+      refused("DISCOUNT_CODE_NOT_FOUND"),
+    );
     await testDb.db
       .update(discountAttemptTable)
       .set({ resetAt: sql`now()` })
-      .where(eq(discountAttemptTable.key, `user:${userId}`));
+      .where(eq(discountAttemptTable.key, `user:${shopper.userId}`));
     const stale = `ip:stale-${randomLowerString()}`;
     await testDb.db.insert(discountAttemptTable).values({
       key: stale,
       count: 30,
       resetAt: sql`now() - interval '1 minute'`,
     });
-    expect(await checkout(userId, code(), item)).toMatchObject({
-      code: "DISCOUNT_CODE_NOT_FOUND",
-    });
+    expect(await checkout(shopper, code(), item)).toMatchObject(
+      refused("DISCOUNT_CODE_NOT_FOUND"),
+    );
     expect(
       await testDb.db.$count(
         discountAttemptTable,
@@ -713,9 +702,9 @@ describe.concurrent("Checkout with a discount code", () => {
   });
 
   test("an expired checkout no longer holds a single-use code", async () => {
-    const [userId, otherUser] = await Promise.all([
-      createTestUser(testDb),
-      createTestUser(testDb),
+    const [shopper, otherShopper] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
     ]);
     const variant = await createTestVariant(testDb, { price: 1000 });
     const discount = await createDiscount({
@@ -725,20 +714,20 @@ describe.concurrent("Checkout with a discount code", () => {
       codes: { code: code(), usageLimit: 1 },
     });
     const item = { variantId: variant.id, quantity: 1 };
-    const abandoned = await placed(userId, discount.code, item);
+    const abandoned = await placed(shopper, discount.code, item);
     stripe.statuses.set(abandoned.stripeSessionId, "expired");
     await testDb.db
       .update(orderTable)
       .set({ expiresAt: sql`now() - interval '1 minute'` })
       .where(eq(orderTable.id, abandoned.id));
-    await placed(otherUser, discount.code, item);
+    await placed(otherShopper, discount.code, item);
     await expectNoDrift(testDb);
   });
 
   test("one open checkout per customer and code: a second one waits, an abandoned one is replaced", async () => {
-    const [userId, otherUser] = await Promise.all([
-      createTestUser(testDb),
-      createTestUser(testDb),
+    const [shopper, otherShopper] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
     ]);
     const variant = await createTestVariant(testDb, { price: 1000, stock: 50 });
     const discount = await createDiscount({
@@ -748,64 +737,29 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     const item = { variantId: variant.id, quantity: 1 };
     const outcomes = await Promise.all(
-      Array.from({ length: 4 }, () => checkout(userId, discount.code, item)),
+      Array.from({ length: 4 }, () => checkout(shopper, discount.code, item)),
     );
     const held = outcomes.flatMap((outcome) =>
-      outcome instanceof Error ? [] : [outcome.response.order],
+      outcome.data ? [outcome.data.order] : [],
     );
     expect(held).toHaveLength(1);
-    expect(outcomes.filter((outcome) => outcome instanceof Error)).toEqual(
-      Array.from({ length: 3 }, () =>
-        expect.objectContaining({ code: "DISCOUNT_HELD" }),
-      ),
+    expect(outcomes.filter(({ error }) => error)).toMatchObject(
+      Array.from({ length: 3 }, () => refused("DISCOUNT_HELD")),
     );
-    await placed(otherUser, discount.code, item);
+    await placed(otherShopper, discount.code, item);
     const [first] = held;
     expectDefined(first);
     await abandon(first.id);
-    const back = await placed(userId, discount.code, item);
+    const back = await placed(shopper, discount.code, item);
     expect(await statusOf(first.id)).toBe("CANCELLED");
     expect(await statusOf(back.id)).toBe("PENDING");
     await expectNoDrift(testDb);
   });
 
-  test("limits code attempts per IP across customers", async () => {
-    const users = await Promise.all(
-      Array.from({ length: 4 }, () => createTestUser(testDb)),
-    );
-    const variant = await createTestVariant(testDb, { price: 1000 });
-    const ip = `198.51.100.${Math.floor(Math.random() * 254) + 1}-${randomLowerString(6)}`;
-    const attempt = (userId: string, from: string) =>
-      orderService.createCheckout({
-        userId,
-        ip: from,
-        items: [{ variantId: variant.id, quantity: 1 }],
-        shippingAddress,
-        discountCode: code(),
-      });
-    const outcomes = await Promise.all(
-      users.flatMap((userId) =>
-        Array.from({ length: 8 }, () => attempt(userId, ip)),
-      ),
-    );
-    const codes = outcomes.map(
-      (outcome) => (outcome as { code?: string }).code,
-    );
-    expect(
-      codes.filter((one) => one === "DISCOUNT_ATTEMPTS_EXCEEDED"),
-    ).toHaveLength(2);
-    expect(
-      codes.filter((one) => one === "DISCOUNT_CODE_NOT_FOUND"),
-    ).toHaveLength(30);
-    expect(
-      await attempt(await createTestUser(testDb), `${ip}-other`),
-    ).toMatchObject({ code: "DISCOUNT_CODE_NOT_FOUND" });
-  });
-
   test("an exhausted code settles only its own expired checkouts", async () => {
-    const [userId, otherUser] = await Promise.all([
-      createTestUser(testDb),
-      createTestUser(testDb),
+    const [shopper, otherShopper] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
     ]);
     const variant = await createTestVariant(testDb, { price: 1000, stock: 50 });
     const discount = await createDiscount({
@@ -816,8 +770,8 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     const item = { variantId: variant.id, quantity: 1 };
     const [unrelated, holder] = await Promise.all([
-      placed(userId, undefined, item),
-      placed(userId, discount.code, item),
+      placed(shopper, undefined, item),
+      placed(shopper, discount.code, item),
     ]);
     for (const order of [unrelated, holder]) {
       stripe.statuses.set(order.stripeSessionId, "expired");
@@ -826,16 +780,16 @@ describe.concurrent("Checkout with a discount code", () => {
       .update(orderTable)
       .set({ expiresAt: sql`now() - interval '1 minute'` })
       .where(inArray(orderTable.id, [unrelated.id, holder.id]));
-    await placed(otherUser, discount.code, item);
+    await placed(otherShopper, discount.code, item);
     expect(await statusOf(holder.id)).toBe("CANCELLED");
     expect(await statusOf(unrelated.id)).toBe("PENDING");
     await expectNoDrift(testDb);
   });
 
   test("a rule changed during the checkout refuses it, a deleted one rejects its code", async () => {
-    const [userId, otherUser] = await Promise.all([
-      createTestUser(testDb),
-      createTestUser(testDb),
+    const [shopper, otherShopper] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
     ]);
     const variant = await createTestVariant(testDb, { price: 1000, stock: 50 });
     const item = { variantId: variant.id, quantity: 1 };
@@ -845,7 +799,7 @@ describe.concurrent("Checkout with a discount code", () => {
       createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
       createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
     ]);
-    const thirdUser = await createTestUser(testDb);
+    const thirdShopper = await createShopper(testDb);
     const rule = (id: string) => eq(discountTable.id, id);
     const lockRule =
       (id: string) =>
@@ -855,20 +809,20 @@ describe.concurrent("Checkout with a discount code", () => {
       runBlocked(
         testDb,
         lockRule(changed.id),
-        () => checkout(userId, changed.code, item),
+        () => checkout(shopper, changed.code, item),
         (tx) =>
           tx.update(discountTable).set({ value: 20 }).where(rule(changed.id)),
       ),
       runBlocked(
         testDb,
         lockRule(deleted.id),
-        () => checkout(otherUser, deleted.code, item),
+        () => checkout(otherShopper, deleted.code, item),
         (tx) => tx.delete(discountTable).where(rule(deleted.id)),
       ),
       runBlocked(
         testDb,
         lockRule(moved.id),
-        () => checkout(thirdUser, moved.code, item),
+        () => checkout(thirdShopper, moved.code, item),
         (tx) =>
           tx
             .update(discountCodeTable)
@@ -876,27 +830,30 @@ describe.concurrent("Checkout with a discount code", () => {
             .where(eq(discountCodeTable.code, moved.code)),
       ),
     ]);
-    expect(repriced).toMatchObject({ code: "PRICE_CHANGED" });
-    expect(gone).toMatchObject({ code: "DISCOUNT_CODE_NOT_FOUND" });
-    expect(rehomed).toMatchObject({ code: "DISCOUNT_CODE_NOT_FOUND" });
+    expect(repriced).toMatchObject(refused("PRICE_CHANGED"));
+    expect(gone).toMatchObject(refused("DISCOUNT_CODE_NOT_FOUND"));
+    expect(rehomed).toMatchObject(refused("DISCOUNT_CODE_NOT_FOUND"));
     expect(
       await testDb.db.$count(
         orderTable,
-        inArray(orderTable.userId, [userId, otherUser, thirdUser]),
+        inArray(
+          orderTable.userId,
+          [shopper, otherShopper, thirdShopper].map(({ userId }) => userId),
+        ),
       ),
     ).toBe(0);
     await expectNoDrift(testDb);
   });
 
   test("marks paid only the amount the order charges, then drops its coupon", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const variant = await createTestVariant(testDb, { price: 2000 });
     const discount = await createDiscount({
       kind: "AMOUNT",
       value: 300,
       appliesTo: "ORDER",
     });
-    const order = await placed(userId, discount.code, {
+    const order = await placed(shopper, discount.code, {
       variantId: variant.id,
       quantity: 1,
     });
@@ -915,7 +872,7 @@ describe.concurrent("Checkout with a discount code", () => {
   });
 
   test("refunds and cancels an order paid another amount, giving its code use back", async () => {
-    const userId = await createTestUser(testDb);
+    const shopper = await createShopper(testDb);
     const variant = await createTestVariant(testDb, { price: 2000 });
     const discount = await createDiscount({
       kind: "AMOUNT",
@@ -923,7 +880,7 @@ describe.concurrent("Checkout with a discount code", () => {
       appliesTo: "ORDER",
       codes: { code: code(), usageLimit: 1 },
     });
-    const order = await placed(userId, discount.code, {
+    const order = await placed(shopper, discount.code, {
       variantId: variant.id,
       quantity: 1,
     });

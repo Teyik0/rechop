@@ -1,53 +1,90 @@
 import "@spice-world/server/lib/evlog";
-import { AsyncLocalStorage } from "node:async_hooks";
 
 import { getCurrentSpan } from "@elysia/opentelemetry";
 import { env } from "@spice-world/server/lib/env";
 import { DrizzleQueryError } from "drizzle-orm";
 import { Elysia } from "elysia";
-import { createMiddlewareLogger } from "evlog/toolkit";
+import type { FrameworkRequestHandle } from "evlog/toolkit";
+import {
+  bindStreamingResponseLifecycle,
+  defineFrameworkIntegration,
+  shouldDeferEmitForResponse,
+} from "evlog/toolkit";
+import { createLoggerStorage } from "evlog/toolkit/storage";
 
-const createLog = ({ method, url }: Request) =>
-  createMiddlewareLogger({
+const { storage, useLogger } = createLoggerStorage(
+  "request. Make sure loggerPlugin is used by the app.",
+  "spice-world:logger",
+);
+export { useLogger };
+
+const integration = defineFrameworkIntegration<Request>({
+  name: "spice-world-elysia",
+  extractRequest: ({ method, url, headers }) => ({
     method,
     path: new URL(url).pathname,
-    requestId: crypto.randomUUID(),
-  });
+    headers,
+  }),
+  attachLogger: () => undefined,
+  storage,
+});
 
-const storage = new AsyncLocalStorage<ReturnType<typeof createLog>>();
+const requests = new WeakMap<Request, FrameworkRequestHandle>();
 
 export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
-  .wrap(
-    (fetch) =>
-      (request, ...rest) =>
-        storage.run(createLog(request), () => fetch(request, ...rest)),
-  )
-  .derive("global", ({ request }) => {
-    const { logger: log } = storage.getStore() ?? createLog(request);
+  .wrap((fetch) => (request, ...rest) => {
+    const handle = integration.start(request);
+    requests.set(request, handle);
+    return handle.runWith(() => fetch(request, ...rest));
+  })
+  .derive("global", () => {
+    const log = useLogger();
     log.set({ traceId: getCurrentSpan()?.spanContext().traceId });
     return { log };
   })
   .onError("global", ({ error }) => {
     // DrizzleQueryError's own message contains the SQL and its params
     const cause = error instanceof DrizzleQueryError ? error.cause : error;
-    storage
-      .getStore()
-      ?.logger.error(cause instanceof Error ? cause : String(cause));
+    useLogger().error(cause instanceof Error ? cause : String(cause));
+  })
+  .mapResponse("global", ({ request, responseValue }) => {
+    const handle = requests.get(request);
+    const streaming =
+      responseValue instanceof Response &&
+      shouldDeferEmitForResponse(responseValue);
+    if (!(handle && streaming)) {
+      return;
+    }
+    requests.delete(request);
+    return bindStreamingResponseLifecycle(
+      responseValue,
+      async ({ status, error }) => {
+        if (request.signal.aborted && status < 500) {
+          handle.logger.setLevel("warn");
+          await handle.finish({ status: 499 });
+          return;
+        }
+        await handle.finish({ status, error });
+      },
+    );
   })
   .onAfterResponse("global", ({ body, defer, request, responseValue, set }) => {
+    const handle = requests.get(request);
+    if (!handle) {
+      return;
+    }
     const { status } = responseValue instanceof Response ? responseValue : set;
     const sent = Number(status ?? 200);
     const code = request.signal.aborted && sent < 500 ? 499 : sent;
-    const log = storage.getStore();
 
     if (code >= 400 || env.NODE_ENV === "development") {
-      log?.logger.set({ body });
+      handle.logger.set({ body });
     }
     if (code >= 400) {
-      log?.logger.setLevel(code >= 500 ? "error" : "warn");
+      handle.logger.setLevel(code >= 500 ? "error" : "warn");
     }
     // Deferred so that route afterResponse hooks can still write to the log
     defer(async () => {
-      await log?.finish({ status: code });
+      await handle.finish({ status: code });
     });
   });

@@ -1,7 +1,9 @@
+import { addressValidation } from "@spice-world/server/lib/address-validation";
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
 import { catchConstraints, db, rowColumn } from "@spice-world/server/lib/db";
+import { shopOrigins } from "@spice-world/server/lib/env";
 import type { SQL } from "drizzle-orm";
 import {
   and,
@@ -41,6 +43,8 @@ import {
   STALE_BATCH,
 } from "./constants";
 import {
+  AddressNotFound,
+  AddressUnconfirmed,
   InvalidShippingTransition,
   NoPaymentToRefund,
   OrderAlreadyPaid,
@@ -51,9 +55,10 @@ import {
   PriceChanged,
   RefundFailed,
   RefundPending,
+  ShopOriginRequired,
   StripeUnavailable,
 } from "./errors";
-import { priceCart, readCart, readStock } from "./helpers/cart";
+import { priceCart, readCart, readCovers, readStock } from "./helpers/cart";
 import { moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
 import {
@@ -90,8 +95,24 @@ export const orderService = {
     ip,
     items,
     shippingAddress,
+    addressConfirmed,
     discountCode,
-  }: OrderModel.checkoutBody & { userId: string; ip?: string | null }) {
+    origin,
+  }: OrderModel.checkoutBody & {
+    userId: string;
+    ip?: string | null;
+    origin: string;
+  }) {
+    if (!shopOrigins.includes(origin)) {
+      return new ShopOriginRequired();
+    }
+    const verdict = await addressValidation.check(shippingAddress);
+    if (verdict === "FIX") {
+      return new AddressNotFound();
+    }
+    if (verdict === "CONFIRM" && !addressConfirmed) {
+      return new AddressUnconfirmed();
+    }
     const variantIds = items.map(({ variantId }) => variantId);
     const readCode = async (tx: Tx | typeof db, lock = false) =>
       discountCode
@@ -137,9 +158,15 @@ export const orderService = {
     const orderId = Bun.randomUUIDv7();
     const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
     const checkout = await createStripeCheckout({
-      items: stripeItems(quote),
+      items: stripeItems(
+        quote,
+        await readCovers(db, [
+          ...new Set(quote.lines.map(({ productId }) => productId)),
+        ]),
+      ),
       metadata: { orderId },
       expiresAt,
+      origin,
       discount:
         discountCode && quote.discountAmount
           ? { code: discountCode, amount: quote.discountAmount }

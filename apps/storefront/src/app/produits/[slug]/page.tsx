@@ -7,10 +7,15 @@ import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { useRef, useState } from "react";
 
+import { AddToCart } from "../../../components/add-to-cart";
 import { ProductCard } from "../../../components/product-card";
 import { api } from "../../../lib/api";
-import { formatDate, formatPrice } from "../../../lib/format";
-import { btn, chip, shot } from "../../../lib/styles";
+import {
+  formatDate,
+  formatPrice,
+  freeShippingAbove,
+} from "../../../lib/format";
+import { chip, shot } from "../../../lib/styles";
 
 export const route = defineRoute("/produits/$slug/")
   .config({
@@ -105,7 +110,7 @@ const STOCK = {
 } as const;
 
 const REASSURANCE = [
-  ["Livraison offerte", "dès 40\u00a0€"],
+  ["Livraison offerte", `au-delà de ${freeShippingAbove}`],
   ["Retours", "30 jours"],
   ["Conditionné", "à Paris"],
 ] as const;
@@ -311,13 +316,7 @@ function ProductView({
               ))}
             </div>
           ) : null}
-          <button
-            className={`${btn} border-line text-mute min-h-12 cursor-not-allowed border`}
-            disabled
-            type="button"
-          >
-            Bientôt disponible
-          </button>
+          <AddToCart name={product.name} variant={variant} />
           {variant ? (
             <p
               className={`text-label flex items-center gap-2 uppercase before:size-[7px] before:rounded-full ${STOCK[variant.stockState][1]}`}

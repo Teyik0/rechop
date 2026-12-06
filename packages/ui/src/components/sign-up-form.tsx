@@ -1,5 +1,5 @@
-import type { Static } from "typebox";
-import { Type } from "typebox";
+import type { UnwrapSchema } from "elysia";
+import { t } from "elysia";
 
 import type { AuthMessages, Locale } from "../lib/auth-messages";
 import { authMessages, byLocale } from "../lib/auth-messages";
@@ -14,16 +14,16 @@ import {
 } from "./form";
 
 const signUpBody = (m: AuthMessages) =>
-  Type.Object({
-    name: Type.String({ pattern: "\\S", error: m.nameMissing }),
-    email: Type.String({ format: "email", error: m.emailInvalid }),
-    password: Type.String({ minLength: 8, error: m.passwordTooShort }),
+  t.Object({
+    name: t.String({ pattern: "\\S", error: m.nameMissing }),
+    email: t.String({ format: "email", error: m.emailInvalid }),
+    password: t.String({ minLength: 8, error: m.passwordTooShort }),
   });
 const validators = byLocale((m) => standardSchema(signUpBody(m)));
 
 interface SignUpFormProps {
   action: (
-    values: Static<ReturnType<typeof signUpBody>>,
+    values: UnwrapSchema<ReturnType<typeof signUpBody>>,
   ) => Promise<string | undefined>;
   locale?: Locale;
 }

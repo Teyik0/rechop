@@ -1,6 +1,6 @@
+import type { UnwrapSchema } from "elysia";
+import { t } from "elysia";
 import type { ReactNode } from "react";
-import type { Static } from "typebox";
-import { Type } from "typebox";
 
 import type { AuthMessages, Locale } from "../lib/auth-messages";
 import { authMessages, byLocale } from "../lib/auth-messages";
@@ -15,16 +15,16 @@ import {
 } from "./form";
 
 const signInBody = (m: AuthMessages) =>
-  Type.Object({
-    email: Type.String({ format: "email", error: m.emailInvalid }),
-    password: Type.String({ minLength: 1, error: m.passwordMissing }),
-    rememberMe: Type.Boolean(),
+  t.Object({
+    email: t.String({ format: "email", error: m.emailInvalid }),
+    password: t.String({ minLength: 1, error: m.passwordMissing }),
+    rememberMe: t.Boolean(),
   });
 const validators = byLocale((m) => standardSchema(signInBody(m)));
 
 interface SignInFormProps {
   action: (
-    values: Static<ReturnType<typeof signInBody>>,
+    values: UnwrapSchema<ReturnType<typeof signInBody>>,
   ) => Promise<string | undefined>;
   defaultEmail?: string;
   forgotPassword?: ReactNode;

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import type * as OrderModel from "@spice-world/server/modules/orders/model";
 import type {
@@ -13,6 +14,11 @@ import { eq } from "drizzle-orm";
 import { imageTable, productTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
+  DOUBTFUL_STREET,
+  OUTAGE_STREET,
+  UNKNOWN_STREET,
+} from "../utils/address-validation";
+import {
   createSessionCookie,
   createSharedVariants,
   createTestOrder,
@@ -22,13 +28,17 @@ import {
   expectNoDrift,
   mockStripe,
   shippingAddress,
+  shopOrigin,
 } from "../utils/helper";
 
 const admin = treaty(ordersRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
 const user = treaty(ordersRouter, {
-  headers: { cookie: await createSessionCookie(testDb, "user") },
+  headers: {
+    cookie: await createSessionCookie(testDb, "user"),
+    [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+  },
 });
 
 describe.concurrent("orders routes", () => {
@@ -289,7 +299,9 @@ describe.concurrent("orders routes", () => {
         { name: "x".repeat(201) },
         { line1: "" },
         { line2: "x".repeat(201) },
-        { postalCode: "1".repeat(21) },
+        { postalCode: "7501" },
+        { postalCode: "750011" },
+        { postalCode: "75O11" },
       ].map((field) =>
         user.orders.checkout.post({
           items,
@@ -297,7 +309,9 @@ describe.concurrent("orders routes", () => {
         }),
       ),
     );
-    expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
+    expect(results.map(({ status }) => status)).toEqual([
+      422, 422, 422, 422, 422, 422,
+    ]);
   });
 
   test("shows each item with the current first image of its product", async () => {
@@ -328,6 +342,44 @@ describe.concurrent("orders routes", () => {
     await testDb.db.insert(imageTable).values([second, first]);
     const after = await admin.orders({ id: order.id }).get();
     expect(after.data?.items).toMatchObject([{ productImage: first.urlThumb }]);
+  });
+
+  test("shows the first product image on the Stripe checkout", async () => {
+    const variant = await createTestVariant(testDb);
+    const image = (position: number) => {
+      const key = `${crypto.randomUUID()}-${position}`;
+      return {
+        id: Bun.randomUUIDv7(),
+        productId: variant.productId,
+        position,
+        keyThumb: key,
+        keyMedium: key,
+        keyLarge: key,
+        urlThumb: `https://cdn.example.com/${key}-thumb.webp`,
+        urlMedium: `https://cdn.example.com/${key}-medium.webp`,
+        urlLarge: `https://cdn.example.com/${key}-large.webp`,
+      };
+    };
+    const [second, first] = [image(1), image(0)];
+    await testDb.db.insert(imageTable).values([second, first]);
+    const { error } = await user.orders.checkout.post({
+      items: [{ variantId: variant.id, quantity: 1 }],
+      shippingAddress,
+    });
+    expect(error).toBeNull();
+    expect(stripe.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line_items: expect.arrayContaining([
+          expect.objectContaining({
+            price_data: expect.objectContaining({
+              product_data: expect.objectContaining({
+                images: [first.urlMedium],
+              }),
+            }),
+          }),
+        ]),
+      }),
+    );
   });
 
   test("links each item to the slug of its current product", async () => {
@@ -715,17 +767,51 @@ describe.concurrent("orders routes", () => {
     expect(results.map(({ data }) => data?.length)).toEqual([0, 0]);
   });
 
-  test("rejects a country that is not an ISO 3166 alpha-2 code", async () => {
+  test("only ships to France", async () => {
     const { id: variantId } = await createTestVariant(testDb);
     const results = await Promise.all(
-      ["fr", "12", "F", "FRA"].map((country) =>
+      ["fr", "BE", "FRA"].map((country) =>
         user.orders.checkout.post({
           items: [{ variantId, quantity: 1 }],
-          shippingAddress: { ...shippingAddress, country },
+          shippingAddress: { ...shippingAddress, country: country as "FR" },
         }),
       ),
     );
-    expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
+    expect(results.map(({ status }) => status)).toEqual([422, 422, 422]);
+  });
+
+  test("refuses an address that does not exist and asks to confirm a doubtful one", async () => {
+    const { id: variantId } = await createTestVariant(testDb, { stock: 5 });
+    const checkout = (line1: string, addressConfirmed?: boolean) =>
+      user.orders.checkout.post({
+        items: [{ variantId, quantity: 1 }],
+        shippingAddress: { ...shippingAddress, line1 },
+        ...(addressConfirmed === undefined ? {} : { addressConfirmed }),
+      });
+    const [unknown, unknownConfirmed, doubtful, outage] = await Promise.all([
+      checkout(UNKNOWN_STREET),
+      checkout(UNKNOWN_STREET, true),
+      checkout(DOUBTFUL_STREET),
+      checkout(OUTAGE_STREET),
+    ]);
+    expect(unknown.error).toMatchObject({
+      status: 422,
+      value: { code: "ADDRESS_NOT_FOUND" },
+    });
+    expect(unknownConfirmed.error).toMatchObject({
+      status: 422,
+      value: { code: "ADDRESS_NOT_FOUND" },
+    });
+    expect(doubtful.error).toMatchObject({
+      status: 409,
+      value: { code: "ADDRESS_UNCONFIRMED" },
+    });
+    expect(outage.status).toBe(201);
+    const confirmed = await checkout(DOUBTFUL_STREET, true);
+    expect(confirmed.status).toBe(201);
+    expect(confirmed.data?.order.shippingAddress).toMatchObject({
+      line1: DOUBTFUL_STREET,
+    });
   });
 
   test("still returns an order stored with a legacy country code", async () => {

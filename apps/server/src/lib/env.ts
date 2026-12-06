@@ -28,11 +28,13 @@ const envSchema = t.Object({
     default:
       "http://localhost:3000,http://localhost:3001,http://localhost:4172,http://localhost:5174",
   }),
+  SHOP_ORIGINS: t.String({
+    pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
+    default: "http://localhost:4172",
+  }),
   STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
   STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),
   STRIPE_PUBLISHABLE_KEY: t.String({ minLength: 1 }),
-  STRIPE_SUCCESS_URL: t.String({ format: "uri" }),
-  STRIPE_CANCEL_URL: t.String({ format: "uri" }),
   RESEND_API_KEY: t.String(),
 
   GOOGLE_CLIENT_ID: t.String({ minLength: 1 }),
@@ -44,6 +46,7 @@ const envSchema = t.Object({
     default: "http://localhost:5174",
   }),
   AI_API_KEY: t.Optional(t.String({ minLength: 1 })),
+  GOOGLE_ADDRESS_KEY: t.Optional(t.String({ minLength: 1 })),
   PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
   BEHIND_EDGE: t.Optional(t.Literal("1")),
 
@@ -74,16 +77,16 @@ function validateEnv(): EnvSchema {
       AXIOM_TOKEN: process.env.AXIOM_TOKEN,
       DASHBOARD_URL: process.env.DASHBOARD_URL,
       AI_API_KEY: process.env.AI_API_KEY,
+      GOOGLE_ADDRESS_KEY: process.env.GOOGLE_ADDRESS_KEY || undefined,
       PROXY_SECRET: process.env.PROXY_SECRET,
       BEHIND_EDGE: process.env.BEHIND_EDGE,
       STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
       STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
-      STRIPE_SUCCESS_URL: process.env.STRIPE_SUCCESS_URL,
-      STRIPE_CANCEL_URL: process.env.STRIPE_CANCEL_URL,
       NODE_ENV: process.env.NODE_ENV,
       PORT: process.env.PORT,
       WEB_ORIGINS: process.env.WEB_ORIGINS,
+      SHOP_ORIGINS: process.env.SHOP_ORIGINS,
       VERCEL_PURGE_TOKEN: process.env.VERCEL_PURGE_TOKEN,
       VERCEL_PROJECT_ID: process.env.VERCEL_PROJECT_ID,
       VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID,
@@ -96,14 +99,27 @@ function validateEnv(): EnvSchema {
 // Run validation immediately on module load and get the parsed result
 export const env = validateEnv();
 
-export const mcpResourceUrl = new URL("/mcp", env.BETTER_AUTH_URL).href;
+export const shopOrigins = env.SHOP_ORIGINS.split(",");
+
+export const origins = [
+  ...new Set([...env.WEB_ORIGINS.split(","), ...shopOrigins]),
+];
+
+if (origins.some((origin) => new URL(origin).origin !== origin)) {
+  throw new Error(
+    `WEB_ORIGINS and SHOP_ORIGINS must list canonical origins: ${origins.join(",")}`,
+  );
+}
+
+export const authIssuer = (url: string) => new URL("/api/auth", url).href;
+
+export const mcpResourceUrl = new URL("/mcp", env.DASHBOARD_URL).href;
 
 export const MCP_SCOPES = ["mcp:read", "mcp:write"];
 export const SHOP_SCOPES = ["shop:read", "shop:write"];
 
-export const shopMcpResourceUrl = new URL("/shop/mcp", env.BETTER_AUTH_URL)
-  .href;
+export const shopMcpResourceUrls = shopOrigins.map(
+  (origin) => new URL("/shop/mcp", origin).href,
+);
 
 export const apiUrl = new URL("/api", env.DASHBOARD_URL).href;
-
-export const origins = env.WEB_ORIGINS.split(",");

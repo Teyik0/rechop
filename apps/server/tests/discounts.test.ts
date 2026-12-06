@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { discountRouter } from "@spice-world/server/modules/discounts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
-import { orderService } from "@spice-world/server/modules/orders/service";
 import { eq, inArray } from "drizzle-orm";
 
 import {
@@ -15,8 +14,8 @@ import {
 import { testDb } from "./setup";
 import {
   createSessionCookie,
+  createShopper,
   createTestStock,
-  createTestUser,
   createTestVariant,
   expectDefined,
   expectNoDrift,
@@ -294,13 +293,13 @@ describe.concurrent("Discount routes", () => {
     expectDefined(used);
     expectDefined(unused);
     const variant = await createTestVariant(testDb);
-    const order = await orderService.createCheckout({
-      userId: await createTestUser(testDb),
+    const { orders } = await createShopper(testDb);
+    const order = await orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
       discountCode: used.code,
     });
-    expect(order).not.toBeInstanceOf(Error);
+    expect(order.status).toBe(201);
     const blocked = await api
       .discounts({ id: created.id })
       .codes({ codeId: used.id })
@@ -376,13 +375,15 @@ describe.concurrent("Discount routes", () => {
     });
     const { data: ended } = await api.discounts({ id: created.id }).get();
     expect(ended).toMatchObject({ version: 1, targets: [], state: "ended" });
-    const order = await orderService.createCheckout({
-      userId: await createTestUser(testDb),
+    const { orders } = await createShopper(testDb);
+    const order = await orders.checkout.post({
       items: [{ variantId: (await createTestVariant(testDb)).id, quantity: 1 }],
       shippingAddress,
       discountCode: created.codes[0]?.code,
     });
-    expect(order).toMatchObject({ code: "DISCOUNT_NOT_APPLICABLE" });
+    expect(order.error?.value).toMatchObject({
+      code: "DISCOUNT_NOT_APPLICABLE",
+    });
     await expectNoDrift(testDb);
   });
 

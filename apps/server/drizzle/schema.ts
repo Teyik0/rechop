@@ -22,7 +22,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import type { checkoutBody } from "../src/modules/orders/model";
+import type { orderResult } from "../src/modules/orders/model";
 
 export const attributeConstraintNames = {
   namePerCategory: "Attribute_categoryId_name_key",
@@ -321,7 +321,8 @@ export const orderTable = pgTable(
     metadata: jsonb(),
     stripeSessionId: text().notNull(),
     stripePaymentIntentId: text(),
-    shippingAddress: jsonb().$type<checkoutBody["shippingAddress"]>(),
+    shippingAddress:
+      jsonb().$type<NonNullable<orderResult["shippingAddress"]>>(),
     shippingAmount: integer().default(0).notNull(),
     shippingStatus: shippingStatus().default("PENDING").notNull(),
     subtotalAmount: integer().notNull(),

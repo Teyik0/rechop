@@ -4,6 +4,7 @@ import { Link } from "@teyik0/furin/link";
 import { ProductCard } from "../components/product-card";
 import { Tins } from "../components/tins";
 import { api } from "../lib/api";
+import { freeShippingAbove } from "../lib/format";
 import { btn } from "../lib/styles";
 import type { Label } from "../three/tin";
 
@@ -167,7 +168,7 @@ const TRIO: Label[] = [
 ];
 
 const REASSURANCE = [
-  ["Livraison offerte", "Dès 40 € d’achat"],
+  ["Livraison offerte", `Au-delà de ${freeShippingAbove} d’achat`],
   ["Expédié sous 48 h", "Depuis Paris"],
   ["Paiement sécurisé", "Carte, Apple Pay"],
   ["Retours 30 jours", "Sans justification"],

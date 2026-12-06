@@ -1,0 +1,149 @@
+import type { publicProductResult } from "@spice-world/server/modules/products/model";
+import { useActionState, useState } from "react";
+
+import { api } from "../lib/api";
+import {
+  CART_CHANGE,
+  cartError,
+  codeOf,
+  guestItems,
+  saveGuestItems,
+  stockError,
+  withGuestCart,
+  withQuantity,
+} from "../lib/cart";
+import { solid, textLink } from "../lib/styles";
+import { Quantity } from "./quantity";
+
+type Outcome = { added: number } | { error: string } | undefined;
+
+type Held = readonly { variantId: string; quantity: number }[];
+
+type Refusal = { error: string; room?: number } | undefined;
+
+const heldOf = (items: Held, variantId: string) =>
+  items.find((item) => item.variantId === variantId)?.quantity ?? 0;
+
+const tooMany = (available: number, held: number): Refusal => ({
+  error: stockError(available, held),
+  room: available > held ? available - held : undefined,
+});
+
+async function addToAccount(
+  variantId: string,
+  quantity: number,
+): Promise<Refusal> {
+  const { error } = await api.account.cart.patch({
+    items: { add: [{ variantId, quantity }] },
+  });
+  if (!error) {
+    window.dispatchEvent(new Event(CART_CHANGE));
+    return;
+  }
+  const body: unknown = error.value;
+  if (typeof body === "object" && body !== null && "available" in body) {
+    const { data: cart } = await api.account.cart.get();
+    return tooMany(
+      Number(body.available),
+      heldOf(cart?.lines ?? [], variantId),
+    );
+  }
+  return { error: cartError(codeOf(body)) };
+}
+
+async function addAsGuest(
+  variantId: string,
+  quantity: number,
+): Promise<Refusal> {
+  const guest = guestItems();
+  const held = heldOf(guest, variantId);
+  const items = withQuantity(guest, variantId, held + quantity);
+  const { data, error } = await api.cart.quote.post({ items });
+  if (error) {
+    return { error: cartError() };
+  }
+  const line = data.lines.find((item) => item.variantId === variantId);
+  if (line?.issue === "INSUFFICIENT_STOCK") {
+    return tooMany(line.available ?? 0, held);
+  }
+  if (!line || line.issue) {
+    return { error: cartError("VARIANT_NOT_AVAILABLE") };
+  }
+  if (!saveGuestItems(items)) {
+    return { error: cartError() };
+  }
+}
+
+export function AddToCart({
+  name,
+  variant,
+}: {
+  name: string;
+  variant?: publicProductResult["variants"][number];
+}) {
+  const [quantity, setQuantity] = useState(1);
+  const out = variant?.stockState === "out";
+
+  const [outcome, add, pending] = useActionState<Outcome>(async () => {
+    if (!variant) {
+      return;
+    }
+    const { data: cart, error } = await api.account.cart.get();
+    if (error && error.status !== 401) {
+      return { error: cartError() };
+    }
+    const refusal = cart
+      ? await addToAccount(variant.id, quantity)
+      : await withGuestCart(() => addAsGuest(variant.id, quantity));
+    if (refusal?.room) {
+      setQuantity(refusal.room);
+    }
+    return refusal ? { error: refusal.error } : { added: quantity };
+  }, undefined);
+
+  return (
+    <form action={add} className="grid gap-3">
+      <div className="flex gap-3">
+        <Quantity
+          disabled={!variant || out || pending}
+          label={name}
+          onChange={setQuantity}
+          value={quantity}
+        />
+        <button
+          className={`${solid} flex-1 disabled:cursor-not-allowed`}
+          disabled={!variant || out || pending}
+          type="submit"
+        >
+          {(pending && "Ajout…") || (out ? "Épuisé" : "Ajouter au panier")}
+        </button>
+      </div>
+      <p aria-live="polite" className="text-[13px] empty:hidden">
+        {pending ? null : <Status outcome={outcome} />}
+      </p>
+    </form>
+  );
+}
+
+function Status({ outcome }: { outcome: Outcome }) {
+  if (!outcome) {
+    return null;
+  }
+  if ("error" in outcome) {
+    return (
+      <span className="text-ember" role="alert">
+        {outcome.error}
+      </span>
+    );
+  }
+  return (
+    <>
+      {outcome.added > 1
+        ? `${outcome.added} articles ajoutés au panier. `
+        : "Ajouté au panier. "}
+      <a className={textLink} href="/panier">
+        Voir le panier
+      </a>
+    </>
+  );
+}

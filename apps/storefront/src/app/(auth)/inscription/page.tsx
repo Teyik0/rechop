@@ -2,11 +2,15 @@ import { FieldSeparator } from "@spice-world/ui/components/field";
 import { GoogleSignInForm } from "@spice-world/ui/components/google-sign-in-form";
 import { SignUpForm } from "@spice-world/ui/components/sign-up-form";
 import { defineRoute } from "@teyik0/furin";
-import { useNavigate } from "@teyik0/furin/link";
+import { useRouter } from "@teyik0/furin/link";
 
 import { AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { signInWithGoogle } from "../../../lib/sign-in";
+import {
+  afterSignInURL,
+  signInWithGoogle,
+  toVerification,
+} from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/inscription/")
   .config({ mode: "isr", revalidate: 3600 })
@@ -14,7 +18,7 @@ export const route = defineRoute("/(auth)/inscription/")
   .page(() => <SignUp />);
 
 function SignUp() {
-  const navigate = useNavigate();
+  const { navigate } = useRouter();
   return (
     <AuthPanel tab="/inscription">
       <GoogleSignInForm action={signInWithGoogle} locale="fr" />
@@ -25,15 +29,12 @@ function SignUp() {
             email,
             name,
             password,
-            callbackURL: `${window.location.origin}/compte`,
+            callbackURL: afterSignInURL(),
           });
           if (error) {
             return error.message;
           }
-          await navigate({
-            to: "/inscription/verification",
-            search: { email },
-          });
+          await toVerification(navigate, email);
         }}
         locale="fr"
       />

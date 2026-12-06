@@ -1,6 +1,6 @@
+import type { UnwrapSchema } from "elysia";
+import { t } from "elysia";
 import { useState } from "react";
-import type { Static } from "typebox";
-import { Type } from "typebox";
 
 import type { AuthMessages, Locale } from "../lib/auth-messages";
 import { authMessages, byLocale } from "../lib/auth-messages";
@@ -16,19 +16,19 @@ import {
 } from "./form";
 
 const emailBody = (m: AuthMessages) =>
-  Type.Object({
-    email: Type.String({ format: "email", error: m.emailInvalid }),
-    method: Type.Union([Type.Literal("code"), Type.Literal("link")]),
+  t.Object({
+    email: t.String({ format: "email", error: m.emailInvalid }),
+    method: t.Union([t.Literal("code"), t.Literal("link")]),
   });
 const emailValidators = byLocale((m) => standardSchema(emailBody(m)));
 const codeValidators = byLocale((m) =>
   standardSchema(
-    Type.Object({
-      code: Type.String({ pattern: "^[0-9]{6}$", error: m.codeInvalid }),
+    t.Object({
+      code: t.String({ pattern: "^[0-9]{6}$", error: m.codeInvalid }),
     }),
   ),
 );
-type EmailValues = Static<ReturnType<typeof emailBody>>;
+type EmailValues = UnwrapSchema<ReturnType<typeof emailBody>>;
 
 interface EmailSignInFormProps {
   defaultEmail?: string;

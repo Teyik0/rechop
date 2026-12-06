@@ -1,5 +1,5 @@
-import type { Static } from "typebox";
-import { Type } from "typebox";
+import type { UnwrapSchema } from "elysia";
+import { t } from "elysia";
 
 import type { AuthMessages, Locale } from "../lib/auth-messages";
 import { authMessages, byLocale } from "../lib/auth-messages";
@@ -14,14 +14,14 @@ import {
 } from "./form";
 
 const forgotPasswordBody = (m: AuthMessages) =>
-  Type.Object({
-    email: Type.String({ format: "email", error: m.emailInvalid }),
+  t.Object({
+    email: t.String({ format: "email", error: m.emailInvalid }),
   });
 const validators = byLocale((m) => standardSchema(forgotPasswordBody(m)));
 
 interface ForgotPasswordFormProps {
   action: (
-    values: Static<ReturnType<typeof forgotPasswordBody>>,
+    values: UnwrapSchema<ReturnType<typeof forgotPasswordBody>>,
   ) => Promise<string | undefined>;
   locale?: Locale;
 }

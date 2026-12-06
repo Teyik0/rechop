@@ -2,11 +2,12 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { db } from "@spice-world/server/lib/db";
 import {
+  authIssuer,
   env,
   MCP_SCOPES,
   mcpResourceUrl,
   SHOP_SCOPES,
-  shopMcpResourceUrl,
+  shopMcpResourceUrls,
 } from "@spice-world/server/lib/env";
 import {
   auth,
@@ -14,6 +15,8 @@ import {
   delegatedUsers,
   isActive,
   isMcpAdmin,
+  onOrigin,
+  requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import type { User } from "@spice-world/server/plugins/auth.plugin";
 import {
@@ -116,7 +119,8 @@ export const chatAgent = (api: AnyElysia) => {
 
 const SERVERS = {
   admin: {
-    resource: mcpResourceUrl,
+    path: "/mcp",
+    resources: [mcpResourceUrl],
     readScope: "mcp:read",
     scopes: MCP_SCOPES,
     instructions: MCP_INSTRUCTIONS,
@@ -124,7 +128,8 @@ const SERVERS = {
     delegate: (user: User) => user,
   },
   shop: {
-    resource: shopMcpResourceUrl,
+    path: "/shop/mcp",
+    resources: shopMcpResourceUrls,
     readScope: "shop:read",
     scopes: SHOP_SCOPES,
     instructions: SHOP_MCP_INSTRUCTIONS,
@@ -133,9 +138,16 @@ const SERVERS = {
   },
 } satisfies Record<Audience, unknown>;
 
+const servedResource = (
+  request: Request,
+  { path, resources }: (typeof SERVERS)[Audience],
+) => {
+  const resource = new URL(path, requestOrigin(request)).href;
+  return resources.includes(resource) ? resource : null;
+};
+
 const protectedMcp = (api: AnyElysia, audience: Audience) => {
-  const { resource, readScope, instructions, allows, delegate } =
-    SERVERS[audience];
+  const { readScope, instructions, allows, delegate } = SERVERS[audience];
   const tools = routeTools(api, audience);
   const handler = createMcpHandler(
     ({ requestInfo }) => {
@@ -148,72 +160,87 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
     { legacy: "reject", onerror: (error) => log.error(error) },
   );
 
-  return requireMcpAuth(
-    auth,
-    async (request, claims) => {
-      const clientId = String(claims.azp);
-      const [user] = await db
-        .select(getTableColumns(userTable))
-        .from(userTable)
-        .innerJoin(
-          oauthConsentTable,
-          and(
-            eq(oauthConsentTable.userId, userTable.id),
-            eq(oauthConsentTable.clientId, clientId),
-            lt(
-              oauthConsentTable.createdAt,
-              new Date((Number(claims.iat) + 1) * 1000),
+  return async (call: Request, resource: string) => {
+    const context = await auth.$context;
+    return await requireMcpAuth(
+      {
+        options: auth.options,
+        $context: Promise.resolve({
+          ...context,
+          baseURL: authIssuer(resource),
+        }),
+      },
+      async (request, claims) => {
+        const clientId = String(claims.azp);
+        const [user] = await db
+          .select(getTableColumns(userTable))
+          .from(userTable)
+          .innerJoin(
+            oauthConsentTable,
+            and(
+              eq(oauthConsentTable.userId, userTable.id),
+              eq(oauthConsentTable.clientId, clientId),
+              lt(
+                oauthConsentTable.createdAt,
+                new Date((Number(claims.iat) + 1) * 1000),
+              ),
             ),
-          ),
-        )
-        .where(eq(userTable.id, String(claims.sub)))
-        .limit(1);
+          )
+          .where(eq(userTable.id, String(claims.sub)))
+          .limit(1);
 
-      if (!(user && allows(user))) {
-        return Response.json(
-          {
-            jsonrpc: "2.0",
-            id: null,
-            error: { code: -32_001, message: "Forbidden" },
+        if (!(user && allows(user))) {
+          return Response.json(
+            {
+              jsonrpc: "2.0",
+              id: null,
+              error: { code: -32_001, message: "Forbidden" },
+            },
+            { status: 403 },
+          );
+        }
+
+        delegatedUsers.set(request, {
+          agent: { id: clientId, via: "mcp" },
+          user: delegate(user),
+        });
+        return await handler.fetch(request, {
+          authInfo: {
+            token: "",
+            clientId,
+            scopes: String(claims.scope ?? "")
+              .split(" ")
+              .filter(Boolean),
+            expiresAt: Number(claims.exp),
+            resource: new URL(resource),
           },
-          { status: 403 },
-        );
-      }
-
-      delegatedUsers.set(request, {
-        agent: { id: clientId, via: "mcp" },
-        user: delegate(user),
-      });
-      return await handler.fetch(request, {
-        authInfo: {
-          token: "",
-          clientId,
-          scopes: String(claims.scope ?? "")
-            .split(" ")
-            .filter(Boolean),
-          expiresAt: Number(claims.exp),
-          resource: new URL(resource),
-        },
-      });
-    },
-    {
-      resource,
-      requiredScopes: [readScope],
-      challengeScopes: [readScope],
-      isScopeSatisfied,
-    },
-  );
+        });
+      },
+      {
+        resource,
+        requiredScopes: [readScope],
+        challengeScopes: [readScope],
+        isScopeSatisfied,
+      },
+    )(new Request(onOrigin(call.url, requestOrigin(call)), call));
+  };
 };
 
-const resourceMetadata =
-  ({ resource, scopes }: (typeof SERVERS)[Audience]) =>
-  async () => ({
-    resource,
-    authorization_servers: [(await auth.$context).baseURL],
-    bearer_methods_supported: ["header"],
-    dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS],
-    scopes_supported: scopes,
-  });
+const resourceMetadata = (
+  request: Request,
+  server: (typeof SERVERS)[Audience],
+) => {
+  const resource = servedResource(request, server);
+  return (
+    resource && {
+      resource,
+      authorization_servers: [authIssuer(resource)],
+      bearer_methods_supported: ["header"],
+      dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGORITHMS],
+      scopes_supported: server.scopes,
+    }
+  );
+};
 
 export const aiRouter = (api: AnyElysia) => {
   const agent = chatAgent(api);
@@ -222,23 +249,33 @@ export const aiRouter = (api: AnyElysia) => {
 
   return new Elysia({ normalize: false, name: "ai" })
     .use(betterAuthPlugin)
-    .post("/mcp", { parse: "none", detail: { hide: true } }, ({ request }) =>
-      fetchMcp(request),
+    .post(
+      "/mcp",
+      { parse: "none", detail: { hide: true } },
+      ({ request, problem }) => {
+        const resource = servedResource(request, SERVERS.admin);
+        return resource ? fetchMcp(request, resource) : problem(404);
+      },
     )
     .post(
       "/shop/mcp",
       { parse: "none", detail: { hide: true } },
-      ({ request }) => fetchShopMcp(request),
+      ({ request, problem }) => {
+        const resource = servedResource(request, SERVERS.shop);
+        return resource ? fetchShopMcp(request, resource) : problem(404);
+      },
     )
     .get(
       "/.well-known/oauth-protected-resource/mcp",
       { detail: { hide: true } },
-      resourceMetadata(SERVERS.admin),
+      ({ request, problem }) =>
+        resourceMetadata(request, SERVERS.admin) ?? problem(404),
     )
     .get(
       "/.well-known/oauth-protected-resource/shop/mcp",
       { detail: { hide: true } },
-      resourceMetadata(SERVERS.shop),
+      ({ request, problem }) =>
+        resourceMetadata(request, SERVERS.shop) ?? problem(404),
     )
     .post(
       "/chat",

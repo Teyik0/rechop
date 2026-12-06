@@ -19,3 +19,4 @@ Keep derived (denormalized) data exact by design, never by repair:
 - Tests use no mocks, except for third-party services (email, UploadThing, Stripe).
 - Never wrap Eden calls in helpers (`unwrap`, etc.): destructure `{ data, error }` and handle the error where the call is made.
 - Tests run in `describe.concurrent` and stay isolated from each other, unless they share a global spy.
+- Never work around a Furin problem (bug, missing API, wrong types, dev/build error) in app code. Stop, report it to the user with a minimal reproduction, and fix it in the framework itself. No workaround is accepted, not even a temporary one.

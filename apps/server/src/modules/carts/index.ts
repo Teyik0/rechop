@@ -3,6 +3,7 @@ import { shopperIp } from "@spice-world/server/lib/shopper-ip";
 import {
   betterAuthPlugin,
   delegatedUsers,
+  requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia } from "elysia";
@@ -12,9 +13,9 @@ import * as OrderModel from "../orders/model";
 import * as CartModel from "./model";
 import { cartService } from "./service";
 
-export const cartRouter = new Elysia({
+const accountCartRouter = new Elysia({
   normalize: false,
-  name: "cart",
+  name: "account-cart",
   prefix: "/account/cart",
   tags: ["Cart"],
 })
@@ -30,7 +31,7 @@ export const cartRouter = new Elysia({
         name: "get_cart",
         audience: ["shop"],
         description:
-          "Return the user's cart priced now: lines with their issue (UNAVAILABLE, INSUFFICIENT_STOCK), the discount code and why it does not apply, totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
+          "Return the user's cart priced now: lines with their issue (UNAVAILABLE, INSUFFICIENT_STOCK) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the euro cents of eligible items still missing (0: add any eligible item), totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
       },
     },
     async ({ set, user }) => {
@@ -48,7 +49,7 @@ export const cartRouter = new Elysia({
         name: "update_cart",
         audience: ["shop"],
         description:
-          "Change the user's cart in one call. items.set gives the total quantity wanted for each variant (not an increment) and adds missing lines; items.remove drops variants; discountCode applies a code the user gave you, null removes it. All or nothing: a variant not for sale or short of stock refuses the whole call, and the error names it. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
+          "Change the user's cart in one call. items.add raises each variant's quantity by the given amount and adds missing lines, so use it to add to what the cart already holds; items.set gives the total quantity wanted for each variant (not an increment); items.remove drops variants; discountCode applies a code the user gave you, null removes it. All or nothing: a variant not for sale or short of stock refuses the whole call, and the error names it. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
       },
     },
     async ({ body, user, request, server }) =>
@@ -68,7 +69,7 @@ export const cartRouter = new Elysia({
     "/merge",
     {
       access: "login",
-      body: CartModel.mergeBody,
+      body: CartModel.itemsBody,
       response: { 200: CartModel.mergeResult },
     },
     async ({ body, user }) =>
@@ -91,5 +92,28 @@ export const cartRouter = new Elysia({
           env.PROXY_SECRET,
           env.BEHIND_EDGE === "1",
         ),
+        origin: requestOrigin(request),
       }),
   );
+
+const quoteRouter = new Elysia({
+  normalize: false,
+  name: "cart-quote",
+  prefix: "/cart",
+  tags: ["Cart"],
+})
+  .use(drizzleErrorPlugin)
+  .use(betterAuthPlugin)
+  .post(
+    "/quote",
+    {
+      access: "optional",
+      body: CartModel.itemsBody,
+      response: { 200: CartModel.cart },
+    },
+    async ({ body }) => await cartService.quote(body),
+  );
+
+export const cartRouter = new Elysia({ normalize: false, name: "cart" })
+  .use(accountCartRouter)
+  .use(quoteRouter);
