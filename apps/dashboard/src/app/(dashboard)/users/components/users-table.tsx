@@ -14,6 +14,7 @@ import {
 } from "@spice-world/ui/components/table";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
+import { useDeferredValue } from "react";
 
 import type { SortOption } from "../../../../components/filters";
 import { ColumnHeader } from "../../../../components/filters";
@@ -68,10 +69,11 @@ export function UsersTable({
     onSort: update,
   };
   const { isNavigating } = useRouter();
+  const listed = useDeferredValue(query);
   const infinite = useInfiniteQuery(
     (index) =>
       api.users.get.live({
-        query: { ...query, skip: index * PAGE_SIZE, take: PAGE_SIZE },
+        query: { ...listed, skip: index * PAGE_SIZE, take: PAGE_SIZE },
       }),
     { next: (last) => last.length === PAGE_SIZE },
   );
@@ -92,7 +94,7 @@ export function UsersTable({
 
   return (
     <div
-      aria-busy={isNavigating}
+      aria-busy={isNavigating || listed !== query}
       className="flex flex-col gap-3 transition-opacity aria-busy:opacity-60"
     >
       <div className="bg-card overflow-hidden rounded-xl border">
@@ -208,7 +210,7 @@ export function UsersTable({
       <LoadMore
         {...infinite}
         loaded={users.length}
-        total={facets.filter[query.filter ?? "all"]}
+        total={facets.filter[listed.filter ?? "all"]}
       />
     </div>
   );

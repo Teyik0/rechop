@@ -1,6 +1,8 @@
-import { defineRoute, notFound } from "@teyik0/furin";
+import { Skeleton } from "@spice-world/ui/components/skeleton";
+import { defer, defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
+import { Deferred } from "../../../../components/deferred";
 import { Page } from "../../../../components/page";
 import { Stats } from "../../../../components/stats";
 import { api, authClient } from "../../../../lib/api";
@@ -18,7 +20,11 @@ import { UserOrders } from "../components/user-orders";
 export const route = defineRoute("/(dashboard)/users/$id/")
   .config({ mode: "ssr", params: t.Object({ id: t.String() }) })
   .loader(async ({ headers: { cookie }, params, request }) => {
-    const [profile, sessions, orderFacets] = await Promise.all([
+    const facetsRequest = api.orders.facets.get.live({
+      query: { userId: params.id },
+      headers: { cookie },
+    });
+    const [profile, sessions] = await Promise.all([
       api.users(params).get({ headers: { cookie } }),
       authClient.admin.listUserSessions({
         userId: params.id,
@@ -28,10 +34,6 @@ export const route = defineRoute("/(dashboard)/users/$id/")
             origin: new URL(request.url).origin,
           },
         },
-      }),
-      api.orders.facets.get.live({
-        query: { userId: params.id },
-        headers: { cookie },
       }),
     ]);
     if (profile.error) {
@@ -43,21 +45,24 @@ export const route = defineRoute("/(dashboard)/users/$id/")
     if (sessions.error) {
       throw new Error(sessions.error.message);
     }
-    if (orderFacets.error) {
-      throw orderFacets.error;
-    }
-    return {
-      orderFacets: orderFacets.data,
+    const orderFacets = (async () => {
+      const { data, error } = await facetsRequest;
+      if (error) {
+        throw error;
+      }
+      return data;
+    })();
+    return defer({
+      orderFacets,
       profile: profile.data,
       sessions: sessions.data.sessions,
-    };
+    });
   })
   .head(({ profile }) => ({
     meta: [{ title: `${profile.name || profile.email} — Spice World` }],
   }))
   .page(({ orderFacets, profile, sessions, user }) => {
     const self = profile.id === user.id;
-    const ordersTotal = countAll(orderFacets);
     return (
       <Page
         parents={[{ label: "Users", to: "/users" }]}
@@ -83,16 +88,30 @@ export const route = defineRoute("/(dashboard)/users/$id/")
           ]}
         />
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 @4xl/main:grid-cols-[minmax(0,1fr)_22rem]">
-          <UserOrders total={ordersTotal} userId={profile.id} />
+          <Deferred
+            fallback={<Skeleton className="h-96 rounded-xl" />}
+            resolve={orderFacets}
+          >
+            {(facets) => (
+              <UserOrders total={countAll(facets)} userId={profile.id} />
+            )}
+          </Deferred>
           <div className="flex flex-col gap-6">
             <UserDetails profile={profile} />
             <UserRole profile={profile} self={self} />
             <UserSessions sessions={sessions} userId={profile.id} />
-            <UserDanger
-              ordersTotal={ordersTotal}
-              profile={profile}
-              self={self}
-            />
+            <Deferred
+              fallback={<Skeleton className="h-32 rounded-xl" />}
+              resolve={orderFacets}
+            >
+              {(facets) => (
+                <UserDanger
+                  ordersTotal={countAll(facets)}
+                  profile={profile}
+                  self={self}
+                />
+              )}
+            </Deferred>
           </div>
         </div>
       </Page>

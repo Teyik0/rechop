@@ -71,7 +71,7 @@ import {
   WeightIcon,
 } from "lucide-react";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
@@ -815,8 +815,9 @@ export function StocksTable({
   facets: InventoryModel.facets;
   query: StocksQuery;
 }) {
+  const listed = useDeferredValue(query);
   const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
-    (index) => api.inventories.get.live({ query: pageQuery(query, index) }),
+    (index) => api.inventories.get.live({ query: pageQuery(listed, index) }),
     { next: (last) => last.length === PAGE_SIZE },
   );
   const stocks = pages.flat();
@@ -934,7 +935,7 @@ export function StocksTable({
             hasNext={hasNext}
             isFetching={isFetching}
             loaded={stocks.length}
-            total={facets.state[query.state ?? "all"]}
+            total={facets.state[listed.state ?? "all"]}
           />
         </div>
       ) : (
@@ -942,7 +943,7 @@ export function StocksTable({
           <EmptyHeader>
             <EmptyTitle>No stocks found</EmptyTitle>
             <EmptyDescription>
-              {query.name || query.state || query.owner || query.sale
+              {listed.name || listed.state || listed.owner || listed.sale
                 ? "Try another search, or clear the filters."
                 : "Stocks appear here once a product has variants, or when you create a shared one."}
             </EmptyDescription>
