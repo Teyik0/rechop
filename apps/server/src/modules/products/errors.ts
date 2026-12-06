@@ -71,10 +71,18 @@ export class InsufficientStock extends HTTPError.id(
     "23514:Inventory_onHand_check",
     "23514:Inventory_reserved_check",
   ];
+  readonly available?: number;
+
   constructor(
     detail = "The adjustment would take the stock below what orders reserve",
+    available?: number,
   ) {
     super(detail);
+    this.available = available;
+  }
+
+  override extension() {
+    return this.available === undefined ? {} : { available: this.available };
   }
 }
 

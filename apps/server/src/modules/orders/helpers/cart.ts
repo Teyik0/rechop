@@ -1,8 +1,9 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 
 import type { orderItemTable } from "../../../../drizzle/schema";
 import {
+  imageTable,
   inventoryTable,
   productTable,
   productVariantTable,
@@ -14,7 +15,7 @@ import { InsufficientStock } from "../../products/errors";
 import { available } from "../../products/helpers/listing";
 import { variantLabel } from "../../products/helpers/variants";
 import { MAX_PRICE } from "../../products/model";
-import { CARD_MINIMUM } from "../constants";
+import { CARD_MINIMUM, FREE_SHIPPING_ABOVE, SHIPPING_COST } from "../constants";
 import { OrderAmountTooLarge, VariantNotAvailable } from "../errors";
 import type * as OrderModel from "../model";
 
@@ -43,6 +44,16 @@ export const readCart = (tx: Tx | typeof db, variantIds: string[]) =>
     .from(productVariantTable)
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
     .where(inArray(productVariantTable.id, variantIds));
+
+export const readCovers = (tx: Tx | typeof db, productIds: string[]) =>
+  tx
+    .selectDistinctOn([imageTable.productId], {
+      productId: imageTable.productId,
+      url: imageTable.urlMedium,
+    })
+    .from(imageTable)
+    .where(inArray(imageTable.productId, productIds))
+    .orderBy(asc(imageTable.productId), asc(imageTable.position));
 
 export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
   tx
@@ -75,11 +86,13 @@ function discountLines(
   if (!targeted.length) {
     return new DiscountNotApplicable(
       "No item of the cart is eligible for this code",
+      minSubtotal,
     );
   }
   if (base < minSubtotal) {
     return new DiscountNotApplicable(
       `This code needs ${minSubtotal} cents of eligible items`,
+      minSubtotal - base,
     );
   }
   const off =
@@ -110,6 +123,7 @@ export function checkLines(
   const demand = new Map<string, number>();
   const lines: CartLine[] = [];
   const issues = new Map<string, VariantNotAvailable | InsufficientStock>();
+  const short: { variantId: string; stock: typeof links }[] = [];
   for (const { variantId, quantity } of items) {
     const variant = byId.get(variantId);
     const stock = stockOf.get(variantId) ?? [];
@@ -156,20 +170,32 @@ export function checkLines(
       needed: (demand.get(inventoryId) ?? 0) + quantity * quantityPerUnit,
     }));
     if (needs.some(({ left, needed }) => left < needed)) {
-      issues.set(
-        variantId,
-        new InsufficientStock(`Insufficient stock for variant ${variantId}`),
-      );
+      short.push({ variantId, stock });
       continue;
     }
     for (const { inventoryId, needed } of needs) {
       demand.set(inventoryId, needed);
     }
   }
+  for (const { variantId, stock } of short) {
+    const room = Math.min(
+      ...stock.map(({ inventoryId, quantityPerUnit, left }) =>
+        Math.floor((left - (demand.get(inventoryId) ?? 0)) / quantityPerUnit),
+      ),
+    );
+    issues.set(
+      variantId,
+      new InsufficientStock(
+        `Insufficient stock for variant ${variantId}`,
+        Math.max(room, 0),
+      ),
+    );
+  }
   return { lines, issues };
 }
 
-const shipping = (amount: number) => (amount > 5000 ? 0 : 500);
+const shipping = (amount: number) =>
+  amount > FREE_SHIPPING_ABOVE ? 0 : SHIPPING_COST;
 
 export function sumLines(lines: CartLine[], freeShipping = false) {
   const total = (key: "totalPrice" | "discountAmount") =>

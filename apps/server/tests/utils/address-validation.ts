@@ -1,0 +1,56 @@
+const VALIDATE = "https://addressvalidation.googleapis.com/v1:validateAddress";
+
+export const UNKNOWN_STREET = "1 Rue Introuvable";
+export const DOUBTFUL_STREET = "2 Rue Incertaine";
+export const OUTAGE_STREET = "3 Rue en Panne";
+
+const VERDICTS: Record<string, object> = {
+  [UNKNOWN_STREET]: {
+    validationGranularity: "OTHER",
+    possibleNextAction: "FIX",
+  },
+  [DOUBTFUL_STREET]: {
+    validationGranularity: "ROUTE",
+    possibleNextAction: "CONFIRM",
+  },
+};
+
+Bun.env.GOOGLE_ADDRESS_KEY = "test-address-key";
+
+const realFetch = globalThis.fetch;
+globalThis.fetch = Object.assign(
+  (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url !== VALIDATE) {
+      return realFetch(input, init);
+    }
+    const { address } = JSON.parse(String(init?.body)) as {
+      address: { regionCode: string; addressLines: string[] };
+    };
+    if (
+      init?.method !== "POST" ||
+      new Headers(init.headers).get("x-goog-api-key") !==
+        Bun.env.GOOGLE_ADDRESS_KEY ||
+      address.regionCode !== "FR" ||
+      !address.addressLines.length
+    ) {
+      return Promise.resolve(new Response(null, { status: 400 }));
+    }
+    const [line1 = ""] = address.addressLines;
+    if (line1 === OUTAGE_STREET) {
+      return Promise.resolve(new Response(null, { status: 503 }));
+    }
+    return Promise.resolve(
+      Response.json({
+        result: {
+          verdict: VERDICTS[line1] ?? {
+            validationGranularity: "PREMISE",
+            addressComplete: true,
+            possibleNextAction: "ACCEPT",
+          },
+        },
+      }),
+    );
+  },
+  realFetch,
+);

@@ -146,8 +146,6 @@ jobs:
           # Dummies: tests/setup.ts overrides the Stripe secret keys, Axiom is disabled in test.
           STRIPE_PUBLISHABLE_KEY: pk_test_dummy
           AXIOM_TOKEN: dummy
-          STRIPE_SUCCESS_URL: http://localhost:3000/orders/success
-          STRIPE_CANCEL_URL: http://localhost:3000/cart
         run: bun run test
 
   build:

@@ -2,6 +2,7 @@ import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
 import { discountCode } from "../discounts/model";
+import { MAX_QUANTITY } from "../orders/constants";
 import {
   checkoutBody as orderCheckoutBody,
   checkoutItems,
@@ -9,7 +10,10 @@ import {
 import { uuid } from "../shared";
 
 const line = t.Object(
-  { variantId: uuid, quantity: t.Integer({ minimum: 1, maximum: 10_000 }) },
+  {
+    variantId: uuid,
+    quantity: t.Integer({ minimum: 1, maximum: MAX_QUANTITY }),
+  },
   { additionalProperties: false },
 );
 
@@ -19,6 +23,7 @@ export const patchBody = t.Refine(
       items: t.Optional(
         t.Object(
           {
+            add: t.Optional(t.Array(line, { minItems: 1, maxItems: 100 })),
             set: t.Optional(t.Array(line, { minItems: 1, maxItems: 100 })),
             remove: t.Optional(
               t.Array(uuid, { minItems: 1, maxItems: 100, uniqueItems: true }),
@@ -33,6 +38,7 @@ export const patchBody = t.Refine(
   ),
   ({ items }) => {
     const ids = [
+      ...(items?.add ?? []).map(({ variantId }) => variantId),
       ...(items?.set ?? []).map(({ variantId }) => variantId),
       ...(items?.remove ?? []),
     ];
@@ -42,15 +48,17 @@ export const patchBody = t.Refine(
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
-export const mergeBody = t.Object(
+export const itemsBody = t.Object(
   { items: checkoutItems },
   { additionalProperties: false },
 );
-export type mergeBody = UnwrapSchema<typeof mergeBody>;
+export type itemsBody = UnwrapSchema<typeof itemsBody>;
 
-export const checkoutBody = t.Pick(orderCheckoutBody, ["shippingAddress"], {
-  additionalProperties: false,
-});
+export const checkoutBody = t.Pick(
+  orderCheckoutBody,
+  ["shippingAddress", "addressConfirmed"],
+  { additionalProperties: false },
+);
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 
 export const LineIssue = t.Union([
@@ -76,6 +84,7 @@ export const cart = t.Object(
           totalPrice: t.Integer(),
           discountAmount: t.Integer(),
           issue: t.Nullable(LineIssue),
+          available: t.Nullable(t.Integer({ minimum: 0 })),
           addedBy: t.Nullable(t.String()),
         },
         { additionalProperties: false },
@@ -83,7 +92,11 @@ export const cart = t.Object(
     ),
     discount: t.Nullable(
       t.Object(
-        { code: t.String(), problem: t.Nullable(t.String()) },
+        {
+          code: t.String(),
+          problem: t.Nullable(t.String()),
+          missing: t.Nullable(t.Integer({ minimum: 0 })),
+        },
         { additionalProperties: false },
       ),
     ),

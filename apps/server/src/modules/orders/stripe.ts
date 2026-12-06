@@ -1,7 +1,6 @@
 import { log } from "evlog";
 import Stripe from "stripe";
 
-import { env } from "../../lib/env";
 import { stripeClient } from "../../lib/stripe";
 import type { CartLine } from "./helpers/cart";
 
@@ -23,12 +22,14 @@ export async function createStripeCheckout({
   expiresAt,
   customerEmail,
   discount,
+  origin,
 }: {
   items: CheckoutItem[];
   metadata: Record<string, string>;
   expiresAt: Date;
   customerEmail?: string;
   discount?: { code: string; amount: number };
+  origin: string;
 }) {
   let coupon: Stripe.Coupon | undefined;
   try {
@@ -42,6 +43,7 @@ export async function createStripeCheckout({
         name: discount.code,
       }));
     const session = await stripeClient.checkout.sessions.create({
+      locale: "auto",
       allowed_payment_method_types: ["card"],
       line_items: items.map((item) => ({
         price_data: {
@@ -57,8 +59,8 @@ export async function createStripeCheckout({
       })),
       mode: "payment",
       expires_at: Math.floor(expiresAt.getTime() / 1000),
-      success_url: env.STRIPE_SUCCESS_URL,
-      cancel_url: env.STRIPE_CANCEL_URL,
+      success_url: new URL("/checkout/success", origin).href,
+      cancel_url: new URL("/checkout/cancel", origin).href,
       metadata,
       ...(coupon && { discounts: [{ coupon: coupon.id }] }),
       ...(customerEmail && { customer_email: customerEmail }),
@@ -127,18 +129,24 @@ export async function refundStripePayment(paymentIntentId: string) {
   }
 }
 
-export const stripeItems = ({
-  lines,
-  shippingAmount,
-}: {
-  lines: CartLine[];
-  shippingAmount: number;
-}) => [
-  ...lines.map(({ productName, unitPrice, currency, quantity }) => ({
+export const stripeItems = (
+  {
+    lines,
+    shippingAmount,
+  }: {
+    lines: CartLine[];
+    shippingAmount: number;
+  },
+  covers: { productId: string | null; url: string }[],
+) => [
+  ...lines.map(({ productId, productName, unitPrice, currency, quantity }) => ({
     name: productName,
     priceInCents: unitPrice,
     currency,
     quantity,
+    images: covers
+      .filter((cover) => cover.productId === productId)
+      .map(({ url }) => url),
   })),
   ...(shippingAmount
     ? [

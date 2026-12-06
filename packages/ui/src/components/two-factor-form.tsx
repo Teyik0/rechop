@@ -1,5 +1,5 @@
+import { t } from "elysia";
 import { useState } from "react";
-import { Type } from "typebox";
 
 import type { Locale } from "../lib/auth-messages";
 import { authMessages, byLocale } from "../lib/auth-messages";
@@ -16,17 +16,17 @@ import {
 
 const totpValidators = byLocale((m) =>
   standardSchema(
-    Type.Object({
-      code: Type.String({ pattern: "^[0-9]{6}$", error: m.totpInvalid }),
-      trustDevice: Type.Boolean(),
+    t.Object({
+      code: t.String({ pattern: "^[0-9]{6}$", error: m.totpInvalid }),
+      trustDevice: t.Boolean(),
     }),
   ),
 );
 const backupValidators = byLocale((m) =>
   standardSchema(
-    Type.Object({
-      code: Type.String({ minLength: 1, error: m.backupMissing }),
-      trustDevice: Type.Boolean(),
+    t.Object({
+      code: t.String({ minLength: 1, error: m.backupMissing }),
+      trustDevice: t.Boolean(),
     }),
   ),
 );

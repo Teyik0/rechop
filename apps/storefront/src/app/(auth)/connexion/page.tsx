@@ -10,7 +10,13 @@ import { useActionState } from "react";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
 import { authClient } from "../../../lib/api";
-import { signInWithGoogle } from "../../../lib/sign-in";
+import {
+  afterSignInURL,
+  finishSignIn,
+  signInWithGoogle,
+  toVerification,
+  useSearch,
+} from "../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/")
   .config({
@@ -23,6 +29,7 @@ export const route = defineRoute("/(auth)/connexion/")
 
 function SignIn({ failure }: { failure?: string }) {
   const navigate = useNavigate();
+  const search = useSearch();
   return (
     <AuthPanel tab="/connexion">
       {failure ? (
@@ -41,24 +48,16 @@ function SignIn({ failure }: { failure?: string }) {
             email,
             password,
             rememberMe,
-            callbackURL: `${window.location.origin}/compte`,
+            callbackURL: afterSignInURL(),
           });
           if (error?.code === "EMAIL_NOT_VERIFIED") {
-            await navigate({
-              to: "/inscription/verification",
-              search: { email },
-            });
+            await toVerification(navigate, email);
             return;
           }
           if (error) {
             return error.message;
           }
-          await navigate({
-            to:
-              "twoFactorRedirect" in data && data.twoFactorRedirect
-                ? "/connexion/2fa"
-                : "/compte",
-          });
+          await finishSignIn(navigate, data);
         }}
         forgotPassword={
           <Link
@@ -70,9 +69,9 @@ function SignIn({ failure }: { failure?: string }) {
         }
         locale="fr"
       />
-      <Link className={authLink} to="/connexion/email">
+      <a className={authLink} href={`/connexion/email${search}`}>
         Recevoir un code par e-mail
-      </Link>
+      </a>
     </AuthPanel>
   );
 }
@@ -80,11 +79,11 @@ function SignIn({ failure }: { failure?: string }) {
 function PasskeySignIn() {
   const navigate = useNavigate();
   const [error, signIn] = useActionState<string | undefined>(async () => {
-    const { error: failure } = await authClient.signIn.passkey();
+    const { data, error: failure } = await authClient.signIn.passkey();
     if (failure) {
       return failure.message ?? "La connexion par clé d’accès a échoué.";
     }
-    await navigate({ to: "/compte" });
+    await finishSignIn(navigate, data);
   }, undefined);
   return (
     <form action={signIn} className="-mt-2 flex flex-col gap-3">

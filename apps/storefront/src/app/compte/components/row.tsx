@@ -1,6 +1,53 @@
+import { Await } from "@teyik0/furin/client";
 import { useRouter } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useActionState } from "react";
+
+export function Section({
+  children,
+  id,
+  title,
+}: {
+  children: ReactNode;
+  id: string;
+  title: string;
+}) {
+  return (
+    <section className="scroll-mt-16" id={id}>
+      <h2 className="text-title mb-7">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function Deferred<T>({
+  children,
+  fallback = (
+    <div
+      aria-busy="true"
+      className="border-ink bg-line/40 h-32 animate-pulse border-t"
+    />
+  ),
+  resolve,
+}: {
+  children: (value: T) => ReactNode;
+  fallback?: ReactNode;
+  resolve: Promise<T>;
+}) {
+  return (
+    <Await
+      errorElement={
+        <div className="border-ink border-t pt-6">
+          <Failure>Chargement impossible. Rechargez la page.</Failure>
+        </div>
+      }
+      fallback={fallback}
+      resolve={resolve}
+    >
+      {children}
+    </Await>
+  );
+}
 
 export function Row({
   children,

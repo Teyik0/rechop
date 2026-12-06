@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { apiUrl, mcpResourceUrl } from "@spice-world/server/lib/env";
+import {
+  apiUrl,
+  authIssuer,
+  mcpResourceUrl,
+  shopMcpResourceUrls,
+} from "@spice-world/server/lib/env";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { discountRouter } from "@spice-world/server/modules/discounts";
@@ -27,6 +32,7 @@ import {
   createTestOrder,
   createTestUser,
   createTestVariant,
+  expectDefined,
 } from "../utils/helper";
 
 const echoRouter = new Elysia().use(mcpPlugin).post(
@@ -66,11 +72,13 @@ const connect = async ({
   role = "admin",
   twoFactorEnabled = true,
   scope = "mcp:read",
+  issuer = authIssuer(mcpResourceUrl),
 }: {
   userId?: string;
   role?: string;
   twoFactorEnabled?: boolean;
   scope?: string;
+  issuer?: string;
 } = {}) => {
   const id = userId ?? (await createTestUser(testDb));
   await testDb.db
@@ -97,7 +105,7 @@ const connect = async ({
     body: {
       payload: {
         sub: id,
-        iss: (await auth.$context).baseURL,
+        iss: issuer,
         aud: mcpResourceUrl,
         azp: clientId,
         iat,
@@ -161,6 +169,14 @@ describe.concurrent("MCP", () => {
     expect(response.headers.get("www-authenticate")).toContain(
       "resource_metadata=",
     );
+  });
+
+  test("refuses an admin token issued by a shop", async () => {
+    const [shop] = shopMcpResourceUrls;
+    expectDefined(shop);
+    const { token } = await connect({ issuer: authIssuer(shop) });
+
+    expect((await rpc(token, "tools/list")).status).toBe(401);
   });
 
   test("lists the routes marked mcp, with their own input schema", async () => {
@@ -515,7 +531,7 @@ describe.concurrent("MCP", () => {
 
   test("refuses dynamic client registration", async () => {
     const response = await auth.handler(
-      new Request(`${(await auth.$context).baseURL}/oauth2/register`, {
+      new Request(`${authIssuer(mcpResourceUrl)}/oauth2/register`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ redirect_uris: ["http://localhost/cb"] }),

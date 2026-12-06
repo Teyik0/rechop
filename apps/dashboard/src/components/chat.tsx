@@ -26,6 +26,7 @@ import { toolDefinition } from "@tanstack/ai/client";
 import type { AnyClientTool } from "@tanstack/ai/client";
 import { Markdown } from "@tanstack/markdown/react";
 import { t } from "elysia";
+import type { UnwrapSchema } from "elysia";
 import {
   ArrowUpIcon,
   CheckIcon,
@@ -39,7 +40,7 @@ import {
 } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { createContext, use, useEffect, useMemo, useState } from "react";
-import type { Static, TObject } from "typebox";
+import type { TObject } from "typebox";
 import { Value } from "typebox/value";
 
 import { ChatChart, markdownComponents } from "./chat-chart";
@@ -125,7 +126,7 @@ export function useChatForm<Schema extends TObject>(
     description: string;
     schema: Schema;
     toForm?: (
-      fields: Partial<Static<Schema>>,
+      fields: Partial<UnwrapSchema<Schema>>,
     ) => Record<string, unknown> | Promise<Record<string, unknown>>;
     recap?: () => unknown;
     clears?: Record<string, string[]>;
@@ -150,7 +151,7 @@ export function useChatForm<Schema extends TObject>(
         t.Partial(schema, { additionalProperties: false }),
       ),
     }).client(async (fields) => {
-      const mapped = await toForm(fields as Partial<Static<Schema>>);
+      const mapped = await toForm(fields as Partial<UnwrapSchema<Schema>>);
       const cleared = Object.entries(mapped)
         .filter(
           ([field, value]) => !Value.Equal(form.getFieldValue(field), value),

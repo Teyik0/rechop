@@ -1,5 +1,6 @@
-import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
+
+import { useSearch } from "../lib/sign-in";
 
 export const authLink = "text-mute hover:text-ink underline underline-offset-3";
 
@@ -11,6 +12,7 @@ const PERKS = [
 
 export function AuthPanel({
   children,
+  perks = PERKS,
   tab,
   title = (
     <>
@@ -19,9 +21,11 @@ export function AuthPanel({
   ),
 }: {
   children: ReactNode;
+  perks?: readonly string[];
   tab?: "/connexion" | "/inscription";
   title?: ReactNode;
 }) {
+  const search = useSearch();
   return (
     <>
       <div className="text-soft">
@@ -30,7 +34,7 @@ export function AuthPanel({
           {title}
         </h1>
         <ol className="text-label hidden max-w-[420px] gap-3 uppercase [counter-reset:perk] md:grid">
-          {PERKS.map((perk) => (
+          {perks.map((perk) => (
             <li
               className="border-soft/28 border-t pt-3 [counter-increment:perk] before:mr-3.5 before:opacity-60 before:content-[counter(perk,decimal-leading-zero)]"
               key={perk}
@@ -46,18 +50,18 @@ export function AuthPanel({
             aria-label="Compte"
             className="text-label *:border-line *:text-mute *:hover:text-ink *:aria-[current=page]:border-ink *:aria-[current=page]:text-ink grid grid-cols-2 uppercase *:border-b *:pb-3 *:text-center *:aria-[current=page]:border-b-2"
           >
-            <Link
+            <a
               aria-current={tab === "/connexion" ? "page" : undefined}
-              to="/connexion"
+              href={`/connexion${search}`}
             >
               Connexion
-            </Link>
-            <Link
+            </a>
+            <a
               aria-current={tab === "/inscription" ? "page" : undefined}
-              to="/inscription"
+              href={`/inscription${search}`}
             >
               Créer un compte
-            </Link>
+            </a>
           </nav>
         ) : null}
         {children}

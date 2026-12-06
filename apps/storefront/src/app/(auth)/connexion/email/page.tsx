@@ -1,9 +1,14 @@
 import { EmailSignInForm } from "@spice-world/ui/components/email-sign-in-form";
 import { defineRoute } from "@teyik0/furin";
-import { Link, useNavigate } from "@teyik0/furin/link";
+import { useNavigate } from "@teyik0/furin/link";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
 import { authClient } from "../../../../lib/api";
+import {
+  afterSignInURL,
+  finishSignIn,
+  useSearch,
+} from "../../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/email/")
   .config({ mode: "isr", revalidate: 3600 })
@@ -12,6 +17,7 @@ export const route = defineRoute("/(auth)/connexion/email/")
 
 function EmailSignIn() {
   const navigate = useNavigate();
+  const search = useSearch();
   return (
     <AuthPanel>
       <header>
@@ -29,15 +35,15 @@ function EmailSignIn() {
                 })
               : await authClient.signIn.magicLink({
                   email,
-                  callbackURL: `${window.location.origin}/compte`,
-                  errorCallbackURL: `${window.location.origin}/connexion`,
+                  callbackURL: afterSignInURL(),
+                  errorCallbackURL: `${window.location.origin}/connexion${window.location.search}`,
                 });
           return error?.code === "TWO_FACTOR_REQUIRED"
             ? TWO_FACTOR_REQUIRED
             : error?.message;
         }}
         verify={async ({ email, code }) => {
-          const { error } = await authClient.signIn.emailOtp({
+          const { data, error } = await authClient.signIn.emailOtp({
             email,
             otp: code,
           });
@@ -46,12 +52,12 @@ function EmailSignIn() {
               ? TWO_FACTOR_REQUIRED
               : error.message;
           }
-          await navigate({ to: "/compte" });
+          await finishSignIn(navigate, data);
         }}
       />
-      <Link className={authLink} to="/connexion">
+      <a className={authLink} href={`/connexion${search}`}>
         Retour à la connexion
-      </Link>
+      </a>
     </AuthPanel>
   );
 }

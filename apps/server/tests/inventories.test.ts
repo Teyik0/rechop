@@ -20,6 +20,7 @@ import { listingDrift } from "./utils/drift";
 import {
   createLinkedVariant,
   createSessionCookie,
+  createShopper,
   createTestCategory,
   createTestOrder,
   createTestStock,
@@ -580,12 +581,12 @@ describe.concurrent("Inventory routes", () => {
     };
     const [, drawn] = await Promise.all([create("idle"), create("drawn")]);
     const product = await productDrawing(drawn.id);
-    const checkout = await orderService.createCheckout({
-      userId: await createTestUser(testDb),
+    const { orders } = await createShopper(testDb);
+    const checkout = await orders.checkout.post({
       items: [{ variantId: product.variants[0]?.id ?? "", quantity: 2 }],
       shippingAddress,
     });
-    expect(checkout).not.toBeInstanceOf(Error);
+    expect(checkout.status).toBe(201);
     const [shared, owned] = await Promise.all([
       api.inventories.facets.get({ query: { name: prefix } }),
       api.inventories.facets.get({ query: { name: prefix, owner: "product" } }),
@@ -729,21 +730,19 @@ describe.concurrent("Inventory routes", () => {
     const variant = await createLinkedVariant(testDb, [
       { inventoryId: stock.id, quantityPerUnit: 1 },
     ]);
-    const checkout = await orderService.createCheckout({
-      userId: await createTestUser(testDb),
+    const { orders } = await createShopper(testDb);
+    const { data: checkout } = await orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
     });
-    if (checkout instanceof Error) {
-      throw checkout;
-    }
+    expectDefined(checkout);
     const one = api.inventories({ id: stock.id });
     expect((await one.get()).data?.quantity).toBe(8);
     const reserved = await one.delete();
     expect(reserved.status).toBe(409);
     expect(reserved.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
-    const { order } = checkout.response;
+    const { order } = checkout;
     await orderService.cancelPending(order.stripeSessionId, order.id);
     expect((await one.get()).data?.quantity).toBe(10);
     await productsApi.products({ id: variant.productId }).delete();
@@ -755,15 +754,13 @@ describe.concurrent("Inventory routes", () => {
     const variant = await createLinkedVariant(testDb, [
       { inventoryId: stock.id, quantityPerUnit: 1 },
     ]);
-    const checkout = await orderService.createCheckout({
-      userId: await createTestUser(testDb),
+    const { orders } = await createShopper(testDb);
+    const { data: checkout } = await orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
     });
-    if (checkout instanceof Error) {
-      throw checkout;
-    }
-    const { order } = checkout.response;
+    expectDefined(checkout);
+    const { order } = checkout;
     await orderService.handleOrderPaid(
       order.stripeSessionId,
       order.id,

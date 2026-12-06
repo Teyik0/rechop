@@ -11,10 +11,10 @@
   "dependencies": {
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-email": "^6.11.18"
+    "react-email": "^6.11.19"
   },
   "devDependencies": {
-    "@react-email/ui": "6.11.18",
+    "@react-email/ui": "6.11.19",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "css-tree": "3.2.1"

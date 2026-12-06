@@ -70,8 +70,7 @@ export function Orders({
     { more: orders.length === PAGE, older: [] },
   );
   return (
-    <section className="scroll-mt-16" id="commandes">
-      <h2 className="text-title mb-7">Commandes</h2>
+    <>
       {orders.length === 0 ? (
         <div className="border-ink grid justify-items-start gap-4 border-t pt-6">
           <p className="text-mute">Aucune commande pour l’instant.</p>
@@ -97,7 +96,7 @@ export function Orders({
           {error ? <Failure>{error}</Failure> : null}
         </form>
       ) : null}
-    </section>
+    </>
   );
 }
 

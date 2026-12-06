@@ -1,4 +1,5 @@
 import { apiProxy } from "@spice-world/server/client";
+import { oauthPages } from "@spice-world/server/oauth-pages";
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
@@ -9,8 +10,8 @@ const proxy = apiProxy(env.API_URL, env.PROXY_SECRET, env.BEHIND_EDGE === "1");
 const app = new Elysia()
   .all("/api/*", proxy)
   .all("/mcp", proxy)
-  .all("/shop/mcp", proxy)
   .all("/.well-known/*", proxy)
+  .use(oauthPages({ signin: "/signin", consent: "/consent" }))
   .use(await furin({ style: "nextjs" }));
 
 export const port = Number(Bun.env.PORT ?? 5174);

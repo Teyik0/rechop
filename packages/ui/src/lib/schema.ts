@@ -2,15 +2,16 @@ import type {
   StandardJSONSchemaV1,
   StandardSchemaV1,
 } from "@standard-schema/spec";
-import type { Static, TSchema } from "typebox";
+import type { AnySchema, UnwrapSchema } from "elysia";
+import type { TSchema } from "typebox";
 import { Compile } from "typebox/compile";
 
 const decode = (part: string) => part.replace(/~1/gu, "/").replace(/~0/gu, "~");
 const pointer = (path: string) => path.split("/").slice(1).map(decode);
 
-export function standardSchema<T extends TSchema>(
+export function standardSchema<T extends AnySchema & TSchema>(
   schema: T,
-): StandardSchemaV1<Static<T>> & StandardJSONSchemaV1<Static<T>> {
+): StandardSchemaV1<UnwrapSchema<T>> & StandardJSONSchemaV1<UnwrapSchema<T>> {
   const validator = Compile(schema);
   const jsonSchema = () => Object.fromEntries(Object.entries(schema));
   const message = (at: string[], fallback: string) => {
@@ -27,7 +28,7 @@ export function standardSchema<T extends TSchema>(
       jsonSchema: { input: jsonSchema, output: jsonSchema },
       validate(value) {
         if (validator.Check(value)) {
-          return { value: value as Static<T> };
+          return { value: value as UnwrapSchema<T> };
         }
         return {
           issues: validator.Errors(value).flatMap((issue) => {
