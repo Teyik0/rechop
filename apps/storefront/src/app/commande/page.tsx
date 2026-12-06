@@ -1,6 +1,7 @@
 import { defineRoute } from "@teyik0/furin";
 
-import { api, authClient } from "../../lib/api";
+import { api } from "../../lib/api";
+import { authClient } from "../../lib/auth";
 import { countOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
 import { readMapsKey } from "../../lib/maps";

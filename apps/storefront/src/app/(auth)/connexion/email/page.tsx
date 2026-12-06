@@ -3,7 +3,7 @@ import { defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
-import { authClient } from "../../../../lib/api";
+import { authClient } from "../../../../lib/auth";
 import {
   afterSignInURL,
   finishSignIn,

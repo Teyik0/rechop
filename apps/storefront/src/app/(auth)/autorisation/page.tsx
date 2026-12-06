@@ -4,7 +4,7 @@ import { BotIcon, CheckIcon, PencilIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
-import { authClient } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 import { useSearch } from "../../../lib/sign-in";
 import { ghost, solid } from "../../../lib/styles";
 import { AGENT_PERKS, SCOPES } from "./constants";

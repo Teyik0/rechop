@@ -6,7 +6,7 @@ import { MailIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
-import { authClient } from "../../../../lib/api";
+import { authClient } from "../../../../lib/auth";
 import { afterSignInURL, useSearch } from "../../../../lib/sign-in";
 import { COOLDOWN } from "./constants";
 

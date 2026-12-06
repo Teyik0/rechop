@@ -1,5 +1,4 @@
-import { itemsBody } from "@spice-world/server/modules/carts/model";
-import { Value } from "typebox/value";
+import type { itemsBody } from "@spice-world/server/modules/carts/model";
 
 export type CartItems = itemsBody["items"];
 
@@ -7,10 +6,18 @@ const KEY = "spice-world:panier";
 
 export const CART_CHANGE = "panier";
 
-export const guestItems = (): CartItems => {
+export const guestItems = async (): Promise<CartItems> => {
   try {
-    const items = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Value.Check(itemsBody, { items }) ? items : [];
+    const stored = localStorage.getItem(KEY);
+    if (!stored) {
+      return [];
+    }
+    const [{ itemsBody: schema }, { Value }] = await Promise.all([
+      import("@spice-world/server/modules/carts/model"),
+      import("typebox/value"),
+    ]);
+    const items = JSON.parse(stored);
+    return Value.Check(schema, { items }) ? items : [];
   } catch {
     return [];
   }

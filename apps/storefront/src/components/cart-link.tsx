@@ -16,12 +16,12 @@ export function CartLink({ className }: { className: string }) {
     const sync = async () => {
       const { data, error } = await api.account.cart.get();
       if (error) {
-        setCount(error.status === 401 ? countOf(guestItems()) : 0);
+        setCount(error.status === 401 ? countOf(await guestItems()) : 0);
         return;
       }
-      const waiting = guestItems().length > 0;
+      const waiting = (await guestItems()).length > 0;
       const lines = await withGuestCart(async () => {
-        const guest = guestItems();
+        const guest = await guestItems();
         if (!(guest.length || waiting)) {
           return data.lines;
         }

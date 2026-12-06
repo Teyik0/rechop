@@ -9,7 +9,7 @@ import { FingerprintIcon } from "lucide-react";
 import { useActionState } from "react";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
-import { authClient } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 import {
   afterSignInURL,
   finishSignIn,

@@ -5,7 +5,7 @@ import { defineRoute } from "@teyik0/furin";
 import { useRouter } from "@teyik0/furin/link";
 
 import { AuthPanel } from "../../../components/auth-panel";
-import { authClient } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 import {
   afterSignInURL,
   signInWithGoogle,

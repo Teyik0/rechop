@@ -4,7 +4,7 @@ import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
-import { authClient } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 
 export const route = defineRoute("/(auth)/reinitialiser-mot-de-passe/")
   .config({ mode: "ssr", query: t.Object({ token: t.Optional(t.String()) }) })

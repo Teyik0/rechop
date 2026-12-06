@@ -103,7 +103,7 @@ function Basket({
     const syncGuest = () =>
       start(() =>
         withGuestCart(async () => {
-          const items = guestItems();
+          const items = await guestItems();
           if (!items.length) {
             setCart(EMPTY);
             return;
@@ -139,7 +139,7 @@ function Basket({
     start(async () => {
       if (!signedIn) {
         const saved = await withGuestCart(async () =>
-          saveGuestItems(withQuantity(guestItems(), variantId, quantity)),
+          saveGuestItems(withQuantity(await guestItems(), variantId, quantity)),
         );
         if (!saved) {
           setError(cartError());
