@@ -6,6 +6,9 @@
       "performance": {
         "noNamespaceImport": "off",
       },
+      "correctness": {
+        "useHookAtTopLevel": "off",
+      },
     },
   },
   "overrides": [
@@ -15,6 +18,7 @@
         "../../lint/derived-data-writers.grit",
         "../../lint/drizzle-builder.grit",
         "../../lint/elysia-strict-input.grit",
+        "../../lint/order-snapshot.grit",
       ],
     },
     {

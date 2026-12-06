@@ -1,4 +1,4 @@
-import { log } from "evlog";
+import { useLogger } from "@spice-world/server/plugins/logger.plugin";
 
 import { env } from "./env";
 
@@ -7,6 +7,20 @@ interface Verdict {
   possibleNextAction?: string;
   validationGranularity?: string;
 }
+
+const outcomeOf = ({
+  possibleNextAction,
+  validationGranularity,
+  addressComplete,
+}: Verdict) => {
+  if (possibleNextAction === "FIX" || validationGranularity === "OTHER") {
+    return "FIX";
+  }
+  if (possibleNextAction?.startsWith("CONFIRM") || !addressComplete) {
+    return "CONFIRM";
+  }
+  return "ACCEPT";
+};
 
 export const addressValidation = {
   async check({
@@ -20,6 +34,7 @@ export const addressValidation = {
     postalCode: string;
     city: string;
   }): Promise<"ACCEPT" | "CONFIRM" | "FIX" | null> {
+    const log = useLogger();
     if (!env.GOOGLE_ADDRESS_KEY) {
       return null;
     }
@@ -44,26 +59,31 @@ export const addressValidation = {
         },
       );
       if (!response.ok) {
-        log.warn({
-          message: "Address validation refused",
-          status: response.status,
+        log.warn("Address validation refused", {
+          addressValidation: { status: response.status },
         });
         return null;
       }
       const { result } = (await response.json()) as {
         result?: { verdict?: Verdict };
       };
-      const { possibleNextAction, validationGranularity, addressComplete } =
-        result?.verdict ?? {};
-      if (possibleNextAction === "FIX" || validationGranularity === "OTHER") {
-        return "FIX";
-      }
-      if (possibleNextAction?.startsWith("CONFIRM") || !addressComplete) {
-        return "CONFIRM";
-      }
-      return "ACCEPT";
+      const verdict = result?.verdict ?? {};
+      const outcome = outcomeOf(verdict);
+      log.set({
+        addressValidation: {
+          outcome,
+          possibleNextAction: verdict.possibleNextAction,
+          validationGranularity: verdict.validationGranularity,
+          addressComplete: verdict.addressComplete,
+        },
+      });
+      return outcome;
     } catch (error) {
-      log.warn({ message: "Address validation failed", error });
+      log.warn("Address validation failed", {
+        addressValidation: {
+          error: error instanceof Error ? error.message : String(error),
+        },
+      });
       return null;
     }
   },

@@ -1,0 +1,26 @@
+language js
+
+or {
+  `$db.update(orderItemTable)` as $call where {
+    register_diagnostic(span=$call, message="OrderItem is a checkout snapshot: never update it")
+  },
+  or {
+    JsPropertyObjectMember(name = $column),
+    JsShorthandPropertyObjectMember(name = $column)
+  } as $member where {
+    $member <: within `$db.update(orderTable).set($_)`,
+    $column <: not or {
+      `status`,
+      `paidAt`,
+      `fulfilledAt`,
+      `closedAt`,
+      `shippedAt`,
+      `deliveredAt`,
+      `stripePaymentIntentId`,
+      `shippingStatus`,
+      `trackingNumber`,
+      `updatedAt`
+    },
+    register_diagnostic(span=$member, message="Order snapshot column: written once at checkout, never updated")
+  }
+}
