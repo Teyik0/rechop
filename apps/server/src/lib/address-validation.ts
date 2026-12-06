@@ -34,10 +34,10 @@ export const addressValidation = {
     postalCode: string;
     city: string;
   }): Promise<"ACCEPT" | "CONFIRM" | "FIX" | null> {
-    const log = useLogger();
     if (!env.GOOGLE_ADDRESS_KEY) {
       return null;
     }
+    const log = useLogger();
     try {
       const response = await fetch(
         "https://addressvalidation.googleapis.com/v1:validateAddress",

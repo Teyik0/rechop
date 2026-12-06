@@ -23,11 +23,13 @@ export function Profile({
       <EmailRow email={email} verified={emailVerified} />
       <Deferred
         fallback={
-          <Row label="Mot de passe">
-            <Value>
-              <span className="bg-line/60 inline-block h-4 w-24 animate-pulse align-middle" />
-            </Value>
-          </Row>
+          <div aria-busy="true">
+            <Row label="Mot de passe">
+              <Value>
+                <span className="bg-line/60 inline-block h-4 w-24 animate-pulse align-middle" />
+              </Value>
+            </Row>
+          </div>
         }
         resolve={hasPassword}
       >
