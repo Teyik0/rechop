@@ -1,6 +1,7 @@
 import { defineRoute } from "@teyik0/furin";
 
-import { api, authClient } from "../../lib/api";
+import { api } from "../../lib/api";
+import { authClient } from "../../lib/auth";
 import { countOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
 import { storeLocale } from "../../lib/locale";
@@ -46,6 +47,11 @@ export const route = defineRoute("/commande/")
   .head(() => ({
     meta: [
       { title: "Commande — Spice World" },
+      {
+        name: "description",
+        content:
+          "Finalisez votre commande Spice World : livraison et paiement.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }))

@@ -2,7 +2,7 @@ import { useRouter } from "@teyik0/furin/link";
 import type { ComponentProps } from "react";
 import { useActionState, useState } from "react";
 
-import { authClient } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 import { field, solid, textLink } from "../../../lib/styles";
 import { Deferred, Failure, Row, Value } from "./row";
 

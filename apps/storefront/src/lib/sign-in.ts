@@ -1,7 +1,7 @@
 import type { Router } from "@teyik0/furin/link";
 import { useSyncExternalStore } from "react";
 
-import { authClient } from "./api";
+import { authClient } from "./auth";
 import { CART_CHANGE } from "./cart";
 
 const noSubscription = () => () => undefined;

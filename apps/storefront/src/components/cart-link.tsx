@@ -10,11 +10,24 @@ import {
 } from "../lib/cart";
 import { storeLocale } from "../lib/locale";
 
+const signedOut = async () => {
+  try {
+    const response = await fetch("/api/auth/get-session");
+    return response.ok && (await response.json()) === null;
+  } catch {
+    return false;
+  }
+};
+
 export function CartLink({ className }: { className: string }) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
     const sync = async () => {
+      if (await signedOut()) {
+        setCount(countOf((await guestItems()) ?? []));
+        return;
+      }
       let query: { locale: string };
       try {
         query = { locale: await storeLocale() };
@@ -24,12 +37,17 @@ export function CartLink({ className }: { className: string }) {
       }
       const { data, error } = await api.account.cart.get({ query });
       if (error) {
-        setCount(error.status === 401 ? countOf(guestItems()) : 0);
+        setCount(
+          error.status === 401 ? countOf((await guestItems()) ?? []) : 0,
+        );
         return;
       }
-      const waiting = guestItems().length > 0;
+      const waiting = Boolean((await guestItems())?.length);
       const lines = await withGuestCart(async () => {
-        const guest = guestItems();
+        const guest = await guestItems();
+        if (!guest) {
+          return data.lines;
+        }
         if (!(guest.length || waiting)) {
           return data.lines;
         }

@@ -4,13 +4,18 @@ import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
-import { authClient } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 
 export const route = defineRoute("/(auth)/reinitialiser-mot-de-passe/")
   .config({ mode: "ssr", query: t.Object({ token: t.Optional(t.String()) }) })
   .head(() => ({
     meta: [
       { title: "Nouveau mot de passe — Spice World" },
+      {
+        name: "description",
+        content:
+          "Choisissez un nouveau mot de passe pour votre compte Spice World.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }))

@@ -2,12 +2,10 @@ import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { ProductCard } from "../components/product-card";
-import { Tins } from "../components/tins";
 import { api } from "../lib/api";
 import { freeShippingAbove } from "../lib/format";
 import { storeLocale } from "../lib/locale";
 import { btn } from "../lib/styles";
-import type { Label } from "../three/tin";
 
 export const route = defineRoute("/")
   .config({
@@ -56,7 +54,16 @@ export const route = defineRoute("/")
         <p className="mt-4 text-base/[1.6]">
           Choisies à la source, conditionnées à Paris.
         </p>
-        <Tins labels={HERO} layout="hero" />
+        <img
+          alt=""
+          className="mx-auto mt-2 block aspect-[1440/926] h-auto w-[min(100%,720px)]"
+          fetchPriority="high"
+          height={463}
+          sizes="(max-width: 720px) 100vw, 720px"
+          src="/public/img/tins-hero-720.webp"
+          srcSet="/public/img/tins-hero-720.webp 720w, /public/img/tins-hero-1440.webp 1440w"
+          width={720}
+        />
         <div className="flex flex-wrap justify-center gap-3">
           <a
             className={`${btn} bg-ink text-soft basis-full hover:bg-black sm:basis-auto`}
@@ -95,7 +102,16 @@ export const route = defineRoute("/")
         className="fog mx-gutter text-soft mt-24 grid min-h-[420px] scroll-mt-6 items-center bg-(image:--spot-gift) md:grid-cols-[1.2fr_1fr]"
         id="coffret"
       >
-        <Tins labels={TRIO} layout="trio" />
+        <img
+          alt=""
+          className="block aspect-[1300/840] h-auto w-full"
+          height={420}
+          loading="lazy"
+          sizes="(max-width: 56.25rem) 100vw, 55vw"
+          src="/public/img/tins-trio-650.webp"
+          srcSet="/public/img/tins-trio-650.webp 650w, /public/img/tins-trio-1300.webp 1300w"
+          width={650}
+        />
         <div className="px-gutter grid gap-3.5 pb-10 md:py-10 md:pl-0">
           <p className="text-label uppercase opacity-80">Coffret</p>
           <h2 className="text-title" id="coffret-title">
@@ -159,24 +175,6 @@ export const route = defineRoute("/")
       </ul>
     </>
   ));
-
-const KAMPOT: Label = {
-  accent: "#8E1D16",
-  meta: "CAMBODGE · 40 G",
-  name: "Poivre rouge de Kampot",
-  no: "N°01",
-};
-const HERO = [KAMPOT];
-const TRIO: Label[] = [
-  {
-    accent: "#56622F",
-    meta: "NÉPAL · 30 G",
-    name: "Baie de Timut",
-    no: "N°02",
-  },
-  KAMPOT,
-  { accent: "#2F4A59", meta: "JAPON · 20 G", name: "Sansho vert", no: "N°03" },
-];
 
 const REASSURANCE = [
   ["Livraison offerte", `Au-delà de ${freeShippingAbove} d’achat`],

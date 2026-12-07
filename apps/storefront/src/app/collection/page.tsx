@@ -157,11 +157,11 @@ export const route = defineRoute("/collection/")
         </div>
 
         <section aria-live="polite" className="px-gutter scroll-mt-6 pt-6">
-          <p className="text-label mb-4 uppercase opacity-80">
+          <h2 className="text-label mb-4 uppercase opacity-80">
             {query.name
               ? `Résultats pour « ${query.name} »`
               : (family ?? "Toutes les épices")}
-          </p>
+          </h2>
           {products.length === 0 ? (
             <div className="grid justify-items-center gap-4 pt-[72px] pb-6 text-center">
               <h2 className="text-title">

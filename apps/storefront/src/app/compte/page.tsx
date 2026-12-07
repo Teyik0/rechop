@@ -3,7 +3,8 @@ import { useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useActionState, useEffect, useState } from "react";
 
-import { api, authClient } from "../../lib/api";
+import { api } from "../../lib/api";
+import { authClient } from "../../lib/auth";
 import { formatMonth } from "../../lib/format";
 import { btn } from "../../lib/styles";
 import { Assistants } from "./components/assistants";
@@ -80,6 +81,11 @@ export const route = defineRoute("/compte/")
   .head(() => ({
     meta: [
       { title: "Mon compte — Spice World" },
+      {
+        name: "description",
+        content:
+          "Gérez votre compte Spice World : profil, sécurité et commandes.",
+      },
       { name: "robots", content: "noindex" },
     ],
   }))

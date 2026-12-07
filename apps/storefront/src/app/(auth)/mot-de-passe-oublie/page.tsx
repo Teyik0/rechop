@@ -3,11 +3,20 @@ import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
-import { authClient } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 
 export const route = defineRoute("/(auth)/mot-de-passe-oublie/")
   .config({ mode: "isr", revalidate: 3600 })
-  .head(() => ({ meta: [{ title: "Mot de passe oublié — Spice World" }] }))
+  .head(() => ({
+    meta: [
+      { title: "Mot de passe oublié — Spice World" },
+      {
+        name: "description",
+        content:
+          "Recevez un lien pour réinitialiser le mot de passe de votre compte Spice World.",
+      },
+    ],
+  }))
   .page(() => (
     <AuthPanel>
       <header>

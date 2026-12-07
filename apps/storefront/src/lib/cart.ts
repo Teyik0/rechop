@@ -1,5 +1,4 @@
-import { itemsBody } from "@spice-world/server/modules/carts/model";
-import { Value } from "typebox/value";
+import type { itemsBody } from "@spice-world/server/modules/carts/model";
 
 export type CartItems = itemsBody["items"];
 
@@ -7,10 +6,38 @@ const KEY = "spice-world:panier";
 
 export const CART_CHANGE = "panier";
 
-export const guestItems = (): CartItems => {
+const storedCart = () => {
   try {
-    const items = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Value.Check(itemsBody, { items }) ? items : [];
+    return localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+};
+
+const cartCheck = async () => {
+  try {
+    const [{ itemsBody: schema }, { Value }] = await Promise.all([
+      import("@spice-world/server/modules/carts/model"),
+      import("typebox/value"),
+    ]);
+    return (items: unknown) => Value.Check(schema, { items });
+  } catch {
+    return null;
+  }
+};
+
+export const guestItems = async (): Promise<CartItems | undefined> => {
+  const stored = storedCart();
+  if (!stored) {
+    return [];
+  }
+  const check = await cartCheck();
+  if (!check) {
+    return undefined;
+  }
+  try {
+    const items = JSON.parse(stored);
+    return check(items) ? items : [];
   } catch {
     return [];
   }
@@ -29,6 +56,17 @@ export const saveGuestItems = (items: CartItems) => {
   window.dispatchEvent(new Event(CART_CHANGE));
   return true;
 };
+
+export const keepQuoted = (
+  items: CartItems,
+  lines: readonly { variantId: string }[],
+) =>
+  lines.length >= items.length ||
+  saveGuestItems(
+    items.filter(({ variantId }) =>
+      lines.some((line) => line.variantId === variantId),
+    ),
+  );
 
 export const withGuestCart = <T>(run: () => Promise<T>): Promise<T> =>
   "locks" in navigator ? navigator.locks.request(KEY, run) : run();
