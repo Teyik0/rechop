@@ -8,20 +8,20 @@ import {
   saveGuestItems,
   withGuestCart,
 } from "../lib/cart";
+import { storeLocale } from "../lib/locale";
 
 export function CartLink({ className }: { className: string }) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
     const sync = async () => {
-      const locales = await api.locales.get();
-      if (locales.error) {
+      let query: { locale: string };
+      try {
+        query = { locale: await storeLocale() };
+      } catch {
         setCount(0);
         return;
       }
-      const query = {
-        locale: locales.data.find(({ isDefault }) => isDefault)?.code ?? "",
-      };
       const { data, error } = await api.account.cart.get({ query });
       if (error) {
         setCount(error.status === 401 ? countOf(guestItems()) : 0);

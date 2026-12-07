@@ -16,6 +16,7 @@ import {
   withQuantity,
 } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
+import { storeLocale } from "../../lib/locale";
 import { ghost, solid, textLink } from "../../lib/styles";
 import { Line } from "./components/line";
 import { CheckoutLink, Summary } from "./components/summary";
@@ -23,11 +24,7 @@ import { CheckoutLink, Summary } from "./components/summary";
 export const route = defineRoute("/panier/")
   .config({ mode: "ssr" })
   .loader(async ({ headers }) => {
-    const locales = await api.locales.get();
-    if (locales.error) {
-      throw locales.error;
-    }
-    const locale = locales.data.find(({ isDefault }) => isDefault)?.code ?? "";
+    const locale = await storeLocale();
     const cookie = { cookie: headers.cookie ?? "" };
     const account = (async () => {
       const [cart, apps] = await Promise.all([

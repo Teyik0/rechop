@@ -15,6 +15,7 @@ import {
   formatPrice,
   freeShippingAbove,
 } from "../../../lib/format";
+import { storeLocale } from "../../../lib/locale";
 import { chip, shot } from "../../../lib/styles";
 
 export const route = defineRoute("/produits/$slug/")
@@ -25,11 +26,7 @@ export const route = defineRoute("/produits/$slug/")
     params: t.Object({ slug: t.String({ minLength: 1 }) }),
   })
   .loader(async ({ params }) => {
-    const locales = await api.locales.get();
-    if (locales.error) {
-      throw locales.error;
-    }
-    const locale = locales.data.find(({ isDefault }) => isDefault)?.code ?? "";
+    const locale = await storeLocale();
     const { data: product, error } = await api.products
       .slug(params)
       .get({ query: { locale } });
@@ -278,7 +275,7 @@ function ProductView({
             <span aria-hidden="true">/</span>
             <Link
               className={crumb}
-              search={{ categories: [product.category.id] }}
+              search={{ categories: [product.category.name] }}
               to="/collection"
             >
               {product.category.name}

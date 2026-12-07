@@ -3,6 +3,7 @@ import { defineRoute } from "@teyik0/furin";
 import { api, authClient } from "../../lib/api";
 import { countOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
+import { storeLocale } from "../../lib/locale";
 import { readMapsKey } from "../../lib/maps";
 import { textLink } from "../../lib/styles";
 import { LISTED } from "../compte/components/orders";
@@ -12,11 +13,7 @@ import { AddressForm } from "./components/address-form";
 export const route = defineRoute("/commande/")
   .config({ mode: "ssr" })
   .loader(async ({ headers, redirect }) => {
-    const locales = await api.locales.get();
-    if (locales.error) {
-      throw locales.error;
-    }
-    const locale = locales.data.find(({ isDefault }) => isDefault)?.code ?? "";
+    const locale = await storeLocale();
     const cookie = { cookie: headers.cookie ?? "" };
     const [cart, session] = await Promise.all([
       api.account.cart.get({ headers: cookie, query: { locale } }),

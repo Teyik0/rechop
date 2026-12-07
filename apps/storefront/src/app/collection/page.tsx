@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ProductCard } from "../../components/product-card";
 import { api } from "../../lib/api";
+import { storeLocale } from "../../lib/locale";
 import { chip, ghost } from "../../lib/styles";
 
 export const route = defineRoute("/collection/")
@@ -16,34 +17,41 @@ export const route = defineRoute("/collection/")
     tags: ["products", "categories"],
     query: t.Object(
       {
-        ...t.Pick(getQuery, ["name", "categories", "sortBy", "sortDir"])
-          .properties,
+        ...t.Pick(getQuery, ["name", "sortBy", "sortDir"]).properties,
+        categories: t.Optional(t.Array(t.String({ maxLength: 100 }))),
       },
       { additionalProperties: false },
     ),
   })
   .loader(async ({ query }) => {
-    const locales = await api.locales.get();
-    if (locales.error) {
-      throw locales.error;
-    }
-    const locale = locales.data.find(({ isDefault }) => isDefault)?.code ?? "";
+    const locale = await storeLocale();
+    const listed = api.categories.get({ query: { locale, take: 100 } });
     const [categories, first] = await Promise.all([
-      api.categories.get({ query: { locale, take: 100 } }),
-      api.products.get({ query: listQuery(query, locale, 0) }),
+      listed,
+      (async () => {
+        const families =
+          query.categories &&
+          familyIds((await listed).data ?? [], query.categories);
+        return families?.length === 0
+          ? null
+          : await api.products.get({
+              query: listQuery(query, locale, families, 0),
+            });
+      })(),
     ]);
     if (categories.error) {
       throw categories.error;
     }
-    if (first.error) {
+    if (first?.error) {
       throw first.error;
     }
+    const products = first?.data ?? [];
     const since = Date.now() - RECENT;
-    if (first.data.length) {
+    if (products.length) {
       return {
         categories: categories.data,
         locale,
-        products: first.data,
+        products,
         since,
         suggestions: [],
       };
@@ -62,7 +70,7 @@ export const route = defineRoute("/collection/")
     return {
       categories: categories.data,
       locale,
-      products: first.data,
+      products,
       since,
       suggestions,
     };
@@ -111,11 +119,11 @@ export const route = defineRoute("/collection/")
             </Link>
             {categories.map((category) => (
               <Link
-                aria-current={family === category.id ? "page" : undefined}
+                aria-current={family === category.name ? "page" : undefined}
                 className={`${chip} shrink-0`}
                 key={category.id}
                 resetScroll={false}
-                search={{ ...query, categories: [category.id] }}
+                search={{ ...query, categories: [category.name] }}
                 to="/collection"
               >
                 {category.name}
@@ -152,7 +160,7 @@ export const route = defineRoute("/collection/")
           <p className="text-label mb-4 uppercase opacity-80">
             {query.name
               ? `Résultats pour « ${query.name} »`
-              : ((family && families.get(family)) ?? "Toutes les épices")}
+              : (family ?? "Toutes les épices")}
           </p>
           {products.length === 0 ? (
             <div className="grid justify-items-center gap-4 pt-[72px] pb-6 text-center">
@@ -184,6 +192,7 @@ export const route = defineRoute("/collection/")
             </div>
           ) : (
             <Results
+              categoryIds={familyIds(categories, query.categories)}
               families={families}
               first={products}
               key={JSON.stringify([locale, query])}
@@ -217,10 +226,22 @@ const sortOf = ({ sortBy, sortDir }: CatalogQuery) =>
     ([, value]) => value.sortBy === sortBy && value.sortDir === sortDir,
   ) ?? SORTS[0];
 
-const listQuery = (query: CatalogQuery, locale: string, index: number) => ({
+const familyIds = (
+  categories: { id: string; name: string }[],
+  names: string[] | undefined,
+) =>
+  names &&
+  categories.filter(({ name }) => names.includes(name)).map(({ id }) => id);
+
+const listQuery = (
+  query: CatalogQuery,
+  locale: string,
+  categories: string[] | undefined,
+  index: number,
+) => ({
   ...sortOf(query)[1],
   locale,
-  categories: query.categories,
+  categories,
   name: query.name,
   status: "PUBLISHED" as const,
   skip: index * PAGE,
@@ -228,12 +249,14 @@ const listQuery = (query: CatalogQuery, locale: string, index: number) => ({
 });
 
 function Results({
+  categoryIds,
   families,
   first,
   locale,
   query,
   since,
 }: {
+  categoryIds: string[] | undefined;
   families: Map<string, string>;
   first: publicListItem[];
   locale: string;
@@ -250,7 +273,7 @@ function Results({
     setLoading(true);
     try {
       const { data, error } = await api.products.get({
-        query: listQuery(query, locale, pages.length),
+        query: listQuery(query, locale, categoryIds, pages.length),
       });
       setFailed(error !== null);
       if (data) {

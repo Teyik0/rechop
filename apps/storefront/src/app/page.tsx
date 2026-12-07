@@ -5,6 +5,7 @@ import { ProductCard } from "../components/product-card";
 import { Tins } from "../components/tins";
 import { api } from "../lib/api";
 import { freeShippingAbove } from "../lib/format";
+import { storeLocale } from "../lib/locale";
 import { btn } from "../lib/styles";
 import type { Label } from "../three/tin";
 
@@ -15,11 +16,7 @@ export const route = defineRoute("/")
     tags: ["products", "categories", "locales"],
   })
   .loader(async () => {
-    const locales = await api.locales.get();
-    if (locales.error) {
-      throw locales.error;
-    }
-    const locale = locales.data.find(({ isDefault }) => isDefault)?.code ?? "";
+    const locale = await storeLocale();
     const [products, categories] = await Promise.all([
       api.products.get({
         query: {
@@ -125,7 +122,7 @@ export const route = defineRoute("/")
               <li key={category.id}>
                 <Link
                   className="fog flex aspect-video items-end bg-(image:--spot-cat) p-5 sm:aspect-square"
-                  search={{ categories: [category.id] }}
+                  search={{ categories: [category.name] }}
                   to="/collection"
                 >
                   <img
