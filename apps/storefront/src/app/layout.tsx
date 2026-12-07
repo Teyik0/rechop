@@ -20,6 +20,19 @@ export const route = defineRootRoute()
           rel="preload"
           type="font/woff2"
         />
+        <link
+          as="image"
+          fetchPriority="high"
+          href="/public/img/clouds.webp"
+          rel="preload"
+          type="image/webp"
+        />
+        <link
+          as="image"
+          href="/public/img/grain.webp"
+          rel="preload"
+          type="image/webp"
+        />
         <style>{FONTS}</style>
         <HeadContent />
       </head>

@@ -9,7 +9,7 @@ import { FingerprintIcon } from "lucide-react";
 import { useActionState } from "react";
 
 import { authLink, AuthPanel } from "../../../components/auth-panel";
-import { authClient } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 import {
   afterSignInURL,
   finishSignIn,
@@ -24,7 +24,16 @@ export const route = defineRoute("/(auth)/connexion/")
     revalidate: 3600,
     query: t.Object({ error: t.Optional(t.String()) }),
   })
-  .head(() => ({ meta: [{ title: "Connexion — Spice World" }] }))
+  .head(() => ({
+    meta: [
+      { title: "Connexion — Spice World" },
+      {
+        name: "description",
+        content:
+          "Connectez-vous à votre compte Spice World pour retrouver votre panier et vos commandes.",
+      },
+    ],
+  }))
   .page(({ query: { error } }) => <SignIn failure={error} />);
 
 function SignIn({ failure }: { failure?: string }) {

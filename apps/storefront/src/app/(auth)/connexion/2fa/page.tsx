@@ -3,13 +3,20 @@ import { defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
-import { authClient } from "../../../../lib/api";
+import { authClient } from "../../../../lib/auth";
 import { finishSignIn, useSearch } from "../../../../lib/sign-in";
 
 export const route = defineRoute("/(auth)/connexion/2fa/")
   .config({ mode: "isr", revalidate: 3600 })
   .head(() => ({
-    meta: [{ title: "Double authentification — Spice World" }],
+    meta: [
+      { title: "Double authentification — Spice World" },
+      {
+        name: "description",
+        content:
+          "Confirmez votre connexion à Spice World avec votre second facteur.",
+      },
+    ],
   }))
   .page(() => <TwoFactor />);
 

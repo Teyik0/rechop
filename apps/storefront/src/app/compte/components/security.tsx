@@ -1,7 +1,8 @@
 import type { sessionItem } from "@spice-world/server/modules/users/model";
 import { device } from "@spice-world/ui/lib/device";
 
-import { api, authClient } from "../../../lib/api";
+import { api } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 import { formatDate } from "../../../lib/format";
 import { ghost, textLink } from "../../../lib/styles";
 import { Action, Item, Row } from "./row";

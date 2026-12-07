@@ -289,7 +289,7 @@ function ProductView({
                       const out = target?.stockState === "out";
                       return (
                         <label
-                          className={`${chip} has-checked:border-ink has-checked:bg-ink has-checked:text-soft has-focus-visible:outline-ink cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-3 ${target ? "" : "border-dashed opacity-60"} ${out ? "line-through" : ""}`}
+                          className={`${chip} has-checked:border-ink has-checked:bg-ink has-checked:text-soft has-focus-visible:outline-ink cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-3 ${target ? "" : "border-dashed opacity-70"} ${out ? "line-through" : ""}`}
                           key={value.id}
                         >
                           <input

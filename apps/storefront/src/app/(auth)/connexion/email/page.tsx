@@ -3,7 +3,7 @@ import { defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 
 import { authLink, AuthPanel } from "../../../../components/auth-panel";
-import { authClient } from "../../../../lib/api";
+import { authClient } from "../../../../lib/auth";
 import {
   afterSignInURL,
   finishSignIn,
@@ -12,7 +12,15 @@ import {
 
 export const route = defineRoute("/(auth)/connexion/email/")
   .config({ mode: "isr", revalidate: 3600 })
-  .head(() => ({ meta: [{ title: "Connexion par e-mail — Spice World" }] }))
+  .head(() => ({
+    meta: [
+      { title: "Connexion par e-mail — Spice World" },
+      {
+        name: "description",
+        content: "Recevez un lien de connexion à Spice World par e-mail.",
+      },
+    ],
+  }))
   .page(() => <EmailSignIn />);
 
 function EmailSignIn() {

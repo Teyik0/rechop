@@ -5,7 +5,7 @@ import { defineRoute } from "@teyik0/furin";
 import { useRouter } from "@teyik0/furin/link";
 
 import { AuthPanel } from "../../../components/auth-panel";
-import { authClient } from "../../../lib/api";
+import { authClient } from "../../../lib/auth";
 import {
   afterSignInURL,
   signInWithGoogle,
@@ -14,7 +14,16 @@ import {
 
 export const route = defineRoute("/(auth)/inscription/")
   .config({ mode: "isr", revalidate: 3600 })
-  .head(() => ({ meta: [{ title: "Créer un compte — Spice World" }] }))
+  .head(() => ({
+    meta: [
+      { title: "Créer un compte — Spice World" },
+      {
+        name: "description",
+        content:
+          "Créez votre compte Spice World pour commander nos épices d’exception.",
+      },
+    ],
+  }))
   .page(() => <SignUp />);
 
 function SignUp() {

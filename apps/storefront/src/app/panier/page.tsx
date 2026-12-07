@@ -11,11 +11,12 @@ import {
   codeOf,
   countOf,
   guestItems,
+  keepQuoted,
   saveGuestItems,
   withGuestCart,
   withQuantity,
 } from "../../lib/cart";
-import { formatPrice } from "../../lib/format";
+import { formatPrice, freeShippingAbove } from "../../lib/format";
 import { ghost, solid, textLink } from "../../lib/styles";
 import { Line } from "./components/line";
 import { CheckoutLink, Summary } from "./components/summary";
@@ -45,23 +46,29 @@ export const route = defineRoute("/panier/")
   .head(() => ({
     meta: [
       { title: "Panier — Spice World" },
+      {
+        name: "description",
+        content: `Votre panier Spice World : livraison offerte au-delà de ${freeShippingAbove}.`,
+      },
       { name: "robots", content: "noindex" },
     ],
   }))
   .page(({ account }) => (
-    <Await
-      errorElement={
-        <Pending>
-          <p className="text-ember text-[13px]" role="alert">
-            {cartError()}
-          </p>
-        </Pending>
-      }
-      fallback={<Pending />}
-      resolve={account}
-    >
-      {(resolved) => <Basket account={resolved} />}
-    </Await>
+    <div className="min-h-svh">
+      <Await
+        errorElement={
+          <Pending>
+            <p className="text-ember text-[13px]" role="alert">
+              {cartError()}
+            </p>
+          </Pending>
+        }
+        fallback={<Pending />}
+        resolve={account}
+      >
+        {(resolved) => <Basket account={resolved} />}
+      </Await>
+    </div>
   ));
 
 const EMPTY: Cart = {
@@ -103,7 +110,11 @@ function Basket({
     const syncGuest = () =>
       start(() =>
         withGuestCart(async () => {
-          const items = guestItems();
+          const items = await guestItems();
+          if (!items) {
+            setError(cartError());
+            return;
+          }
           if (!items.length) {
             setCart(EMPTY);
             return;
@@ -117,14 +128,7 @@ function Basket({
           }
           setError(undefined);
           setCart(data);
-          if (
-            data.lines.length < items.length &&
-            !saveGuestItems(
-              items.filter(({ variantId }) =>
-                data.lines.some((line) => line.variantId === variantId),
-              ),
-            )
-          ) {
+          if (!keepQuoted(items, data.lines)) {
             setError(cartError());
           }
         }),
@@ -138,9 +142,13 @@ function Basket({
   const update = (variantId: string, quantity: number) =>
     start(async () => {
       if (!signedIn) {
-        const saved = await withGuestCart(async () =>
-          saveGuestItems(withQuantity(guestItems(), variantId, quantity)),
-        );
+        const saved = await withGuestCart(async () => {
+          const items = await guestItems();
+          return (
+            items !== undefined &&
+            saveGuestItems(withQuantity(items, variantId, quantity))
+          );
+        });
         if (!saved) {
           setError(cartError());
         }
@@ -240,7 +248,7 @@ function Basket({
 
 function Pending({ children }: { children?: ReactNode }) {
   return (
-    <div className="px-gutter min-h-[60vh] pt-36" data-header="ink">
+    <div className="px-gutter pt-36" data-header="ink">
       {children}
     </div>
   );
