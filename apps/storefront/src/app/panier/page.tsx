@@ -11,6 +11,7 @@ import {
   codeOf,
   countOf,
   guestItems,
+  keepQuoted,
   saveGuestItems,
   withGuestCart,
   withQuantity,
@@ -110,6 +111,10 @@ function Basket({
       start(() =>
         withGuestCart(async () => {
           const items = await guestItems();
+          if (!items) {
+            setError(cartError());
+            return;
+          }
           if (!items.length) {
             setCart(EMPTY);
             return;
@@ -123,14 +128,7 @@ function Basket({
           }
           setError(undefined);
           setCart(data);
-          if (
-            data.lines.length < items.length &&
-            !saveGuestItems(
-              items.filter(({ variantId }) =>
-                data.lines.some((line) => line.variantId === variantId),
-              ),
-            )
-          ) {
+          if (!keepQuoted(items, data.lines)) {
             setError(cartError());
           }
         }),
@@ -144,9 +142,13 @@ function Basket({
   const update = (variantId: string, quantity: number) =>
     start(async () => {
       if (!signedIn) {
-        const saved = await withGuestCart(async () =>
-          saveGuestItems(withQuantity(await guestItems(), variantId, quantity)),
-        );
+        const saved = await withGuestCart(async () => {
+          const items = await guestItems();
+          return (
+            items !== undefined &&
+            saveGuestItems(withQuantity(items, variantId, quantity))
+          );
+        });
         if (!saved) {
           setError(cartError());
         }

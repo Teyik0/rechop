@@ -9,10 +9,10 @@ import {
   withGuestCart,
 } from "../lib/cart";
 
-const signedIn = async () => {
+const signedOut = async () => {
   try {
     const response = await fetch("/api/auth/get-session");
-    return response.ok && (await response.json()) !== null;
+    return response.ok && (await response.json()) === null;
   } catch {
     return false;
   }
@@ -23,18 +23,23 @@ export function CartLink({ className }: { className: string }) {
 
   useEffect(() => {
     const sync = async () => {
-      if (!(await signedIn())) {
-        setCount(countOf(await guestItems()));
+      if (await signedOut()) {
+        setCount(countOf((await guestItems()) ?? []));
         return;
       }
       const { data, error } = await api.account.cart.get();
       if (error) {
-        setCount(error.status === 401 ? countOf(await guestItems()) : 0);
+        setCount(
+          error.status === 401 ? countOf((await guestItems()) ?? []) : 0,
+        );
         return;
       }
-      const waiting = (await guestItems()).length > 0;
+      const waiting = Boolean((await guestItems())?.length);
       const lines = await withGuestCart(async () => {
         const guest = await guestItems();
+        if (!guest) {
+          return data.lines;
+        }
         if (!(guest.length || waiting)) {
           return data.lines;
         }

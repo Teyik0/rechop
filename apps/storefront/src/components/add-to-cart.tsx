@@ -56,6 +56,9 @@ async function addAsGuest(
   quantity: number,
 ): Promise<Refusal> {
   const guest = await guestItems();
+  if (!guest) {
+    return { error: cartError() };
+  }
   const held = heldOf(guest, variantId);
   const items = withQuantity(guest, variantId, held + quantity);
   const { data, error } = await api.cart.quote.post({ items });
