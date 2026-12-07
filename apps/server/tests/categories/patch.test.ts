@@ -1301,6 +1301,7 @@ describe.concurrent("category PATCH", () => {
     expect(normalize(stored)).toEqual(normalize(result));
     const updated = result.attributes.find(({ id }) => id === changed.id);
     expectDefined(updated);
+    const valueIds = updated.values.map(({ id }) => id);
     expect(updated).toMatchObject({
       name: fr("updated attribute"),
       values: expect.arrayContaining([
@@ -1311,7 +1312,7 @@ describe.concurrent("category PATCH", () => {
         }),
       ]),
     });
-    expect(updated.values.map(({ id }) => id)).not.toContain(deletedValue.id);
+    expect(valueIds).not.toContain(deletedValue.id);
     for (const { createdAt, updatedAt } of [updated, result]) {
       const elapsed = updatedAt.getTime() - createdAt.getTime();
       expect(elapsed).toBeGreaterThanOrEqual(0);
