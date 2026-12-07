@@ -1,0 +1,35 @@
+apps/storefront/src/components/cart-link.tsx
+  s_d46fae757a1f7d::t_4bd1d861a55010 18-21
+  s_d46fae757a1f7d::t_fe69065ccc15f0 11
+apps/storefront/src/app/panier/page.tsx
+  s_d46fae757a1f7d::t_fcfe5021adb0ce 19,27
+apps/storefront/src/app/page.tsx
+  s_d46fae757a1f7d::t_fcfe5021adb0ce 8,19
+  s_d46fae757a1f7d::t_b87df060eee08e 125
+apps/storefront/src/app/collection/page.tsx
+  s_d46fae757a1f7d::t_fcfe5021adb0ce 10,20-21,27
+  s_d46fae757a1f7d::t_6a53f3cd353bdd 28,30-40,45,48,50,54,73,122,126,163,195,229-241,244,252,259,276
+apps/storefront/src/lib/locale.ts
+  s_d46fae757a1f7d::t_0aaaf85ebbaadf 1-11
+apps/storefront/src/app/produits/[slug]/page.tsx
+  s_d46fae757a1f7d::t_fcfe5021adb0ce 18,29
+  s_d46fae757a1f7d::t_9056a765fc458e 278
+apps/storefront/src/app/commande/page.tsx
+  s_d46fae757a1f7d::t_fcfe5021adb0ce 6,16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5dc228437c3a5e34cb18b87d6e06dbcb77bd06cc",
+  "prompts": {},
+  "sessions": {
+    "s_d46fae757a1f7d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8d8ea28-8f6f-4b78-99bd-8a4658d7b483",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
