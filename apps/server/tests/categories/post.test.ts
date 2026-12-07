@@ -18,19 +18,23 @@ import {
   expectDefined,
   file,
   LOCALE,
+  named,
   randomLowerString,
 } from "../utils/helper";
 import { api, filePath1, queuedImages, uploads } from "./setup";
 
 const fr = (text: string) => ({ [LOCALE]: text });
 const attribute = (name: string, values: string[]) => ({
-  name: fr(name),
-  values: values.map(fr),
+  translations: named(name),
+  values: values.map((value) => ({ translations: named(value) })),
 });
 
 describe.concurrent("category POST", () => {
   test("should type the access errors next to the imageCleanup macro", async () => {
-    const body = { name: fr("access errors"), file: file(filePath1) };
+    const body = {
+      translations: named("access errors"),
+      file: file(filePath1),
+    };
     const [anonymous, user] = await Promise.all([
       treaty(categoryRouter).categories.post(body),
       treaty(categoryRouter, {
@@ -48,31 +52,31 @@ describe.concurrent("category POST", () => {
   });
 
   test("should return nested values with timestamps", async () => {
-    const attributes = [
-      attribute("couleur", ["rouge", "jaune"]),
-      attribute("format", ["poudre"]),
+    const specs: [string, string[]][] = [
+      ["couleur", ["rouge", "jaune"]],
+      ["format", ["poudre"]],
     ];
     const { data, status } = await api.categories.post({
-      name: fr("nested values output"),
+      translations: named("nested values output"),
       file: file(filePath1),
-      attributes,
+      attributes: specs.map(([name, values]) => attribute(name, values)),
     });
 
     expect(status).toBe(201);
     expectDefined(data);
-    expect(data.attributes).toHaveLength(attributes.length);
+    expect(data.attributes).toHaveLength(specs.length);
 
     expect(data.attributes).toEqual(
       expect.arrayContaining(
-        attributes.map((input) => ({
+        specs.map(([name, values]) => ({
           id: expect.any(String),
-          name: input.name,
+          name: fr(name),
           createdAt: expect.any(Date),
           updatedAt: expect.any(Date),
           values: expect.arrayContaining(
-            input.values.map((value) => ({
+            values.map((value) => ({
               id: expect.any(String),
-              value,
+              value: fr(value),
               createdAt: expect.any(Date),
               updatedAt: expect.any(Date),
             })),
@@ -98,7 +102,7 @@ describe.concurrent("category POST", () => {
     "should reject duplicate attributes or values before inserting: $name",
     async ({ name, attributes }) => {
       const result = await api.categories.post({
-        name: fr(name),
+        translations: named(name),
         file: file(filePath1),
         attributes,
       });
@@ -151,7 +155,7 @@ describe.concurrent("category POST", () => {
     "should return the same category from POST and GET with attributes: %s",
     async (withAttributes) => {
       const { data, status } = await api.categories.post({
-        name: fr(
+        translations: named(
           withAttributes
             ? "category response with attributes"
             : "category response without attributes",
@@ -173,7 +177,7 @@ describe.concurrent("category POST", () => {
   test("should create a new category without attributes", async () => {
     const name = "test category";
     const { data, status } = await api.categories.post({
-      name: fr(name),
+      translations: named(name),
       file: file(filePath1),
     });
 
@@ -196,7 +200,7 @@ describe.concurrent("category POST", () => {
   test("should create a new category with accent", async () => {
     const name = "épices";
     const { data, status } = await api.categories.post({
-      name: fr(name),
+      translations: named(name),
       file: file(filePath1),
     });
 
@@ -208,14 +212,14 @@ describe.concurrent("category POST", () => {
   test("should error if name is already taken", async () => {
     const bunfile = file(filePath1);
     const category = await api.categories.post({
-      name: fr("other category"),
+      translations: named("other category"),
       file: bunfile,
     });
     expectDefined(category.data);
     expect(category.status).toBe(201);
 
     const { error } = await api.categories.post({
-      name: fr("other category"),
+      translations: named("other category"),
       file: bunfile,
     });
 
@@ -237,7 +241,10 @@ describe.concurrent("category POST", () => {
     const name = "raced category";
     const results = await Promise.all(
       [1, 2].map(() =>
-        api.categories.post({ name: fr(name), file: file(filePath1) }),
+        api.categories.post({
+          translations: named(name),
+          file: file(filePath1),
+        }),
       ),
     );
     expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
@@ -264,7 +271,7 @@ describe.concurrent("category POST", () => {
     ["only combining marks", "\u034F\u034F\u034F"],
   ])("should reject a name with %s", async (_, name) => {
     const { error } = await api.categories.post({
-      name: fr(name),
+      translations: named(name),
       file: file(filePath1),
     });
 
@@ -279,7 +286,7 @@ describe.concurrent("category POST", () => {
     "should accept %s, its attribute and value in any script",
     async (name, attributeName, value) => {
       const { data, status } = await api.categories.post({
-        name: fr(`${name} ${randomLowerString(8)}`),
+        translations: named(`${name} ${randomLowerString(8)}`),
         file: file(filePath1),
         attributes: [attribute(attributeName, [value])],
       });
@@ -290,30 +297,53 @@ describe.concurrent("category POST", () => {
   );
 
   test("should reject a name without any language", async () => {
-    const name = {};
     const { error } = await api.categories.post({
-      name,
+      translations: [],
       file: file(filePath1),
     });
 
     expect(error).toMatchObject({ status: 422 });
   });
 
+  test("should reject the same language twice", async () => {
+    const { error } = await api.categories.post({
+      translations: [...named("twice language"), ...named("deux langues")],
+      file: file(filePath1),
+    });
+
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        property: "/translations",
+        detail: `Each language comes once: "${LOCALE}" is sent twice.`,
+      },
+    });
+  });
+
   test.each(["FR", "fra", "f"])(
     "should reject the malformed language code %s",
     async (code) => {
       const { error } = await api.categories.post({
-        name: { [LOCALE]: "malformed language", [code]: "malformed language" },
+        translations: [
+          ...named("malformed language"),
+          { locale: code, name: "malformed language" } as never,
+        ],
         file: file(filePath1),
       });
 
-      expect(error).toMatchObject({ status: 422 });
+      expect(error).toMatchObject({
+        status: 422,
+        value: expect.stringContaining("Use the code of a language: ar, ca,"),
+      });
     },
   );
 
   test("should reject a language not added to the shop", async () => {
     const { error } = await api.categories.post({
-      name: { [LOCALE]: "unknown language", nl: "unknown language" },
+      translations: [
+        ...named("unknown language"),
+        { locale: "nl", name: "unknown language" },
+      ],
       file: file(filePath1),
     });
 
@@ -326,7 +356,7 @@ describe.concurrent("category POST", () => {
   test("should create a new category with single attribute", async () => {
     const name = "vêtements";
     const { data, status } = await api.categories.post({
-      name: fr(name),
+      translations: named(name),
       file: file(filePath1),
       attributes: [attribute("taille", ["small", "medium", "large"])],
     });
@@ -344,19 +374,18 @@ describe.concurrent("category POST", () => {
   });
 
   test("should create a new category with multiple attributes", async () => {
-    const attributes = [
-      attribute("couleur", ["noir", "blanc", "rouge"]),
-      attribute("poids", [
-        "cent grammes",
-        "deux cent cinquante grammes",
-        "cinq cents grammes",
-      ]),
-      attribute("origine", ["france", "inde", "maroc"]),
+    const specs: [string, string[]][] = [
+      ["couleur", ["noir", "blanc", "rouge"]],
+      [
+        "poids",
+        ["cent grammes", "deux cent cinquante grammes", "cinq cents grammes"],
+      ],
+      ["origine", ["france", "inde", "maroc"]],
     ];
     const { data, status } = await api.categories.post({
-      name: fr("spices category"),
+      translations: named("spices category"),
       file: file(filePath1),
-      attributes,
+      attributes: specs.map(([name, values]) => attribute(name, values)),
     });
 
     expect(status).toBe(201);
@@ -366,12 +395,17 @@ describe.concurrent("category POST", () => {
         name,
         values: values.map(({ value }) => value),
       })),
-    ).toEqual(attributes);
+    ).toEqual(
+      specs.map(([name, values]) => ({
+        name: fr(name),
+        values: values.map(fr),
+      })),
+    );
   });
 
   test("should error if attribute name is invalid (uppercase)", async () => {
     const { error } = await api.categories.post({
-      name: fr("invalid attr category"),
+      translations: named("invalid attr category"),
       file: file(filePath1),
       attributes: [attribute("Couleur", ["noir"])],
     });
@@ -381,7 +415,7 @@ describe.concurrent("category POST", () => {
 
   test("should error if attribute has no values", async () => {
     const { error } = await api.categories.post({
-      name: fr("empty values category"),
+      translations: named("empty values category"),
       file: file(filePath1),
       attributes: [attribute("couleur", [])],
     });
@@ -390,7 +424,7 @@ describe.concurrent("category POST", () => {
   });
 
   test.each([
-    ["name", { name: fr("a".repeat(101)) }],
+    ["name", { translations: named("a".repeat(101)) }],
     [
       "attributes",
       {
@@ -412,7 +446,7 @@ describe.concurrent("category POST", () => {
     ],
   ])("should reject out of bounds %s", async (_, body) => {
     const { error } = await api.categories.post({
-      name: fr("out of bounds"),
+      translations: named("out of bounds"),
       file: file(filePath1),
       ...body,
     });
@@ -422,7 +456,7 @@ describe.concurrent("category POST", () => {
 
   test("should accept attribute values with numbers", async () => {
     const { data, status } = await api.categories.post({
-      name: fr("value with numbers category"),
+      translations: named("value with numbers category"),
       file: file(filePath1),
       attributes: [attribute("modèle", ["iphone 15", "galaxy s24", "pixel 8"])],
     });

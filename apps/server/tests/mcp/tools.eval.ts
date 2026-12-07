@@ -188,7 +188,9 @@ const cases: Case[] = [
       update_product: {
         id: kept.productId,
         x_version: editable.version,
-        translations: { [LOCALE]: { name: `${nameOf(editable)} v2` } },
+        translations: {
+          update: [{ locale: LOCALE, name: `${nameOf(editable)} v2` }],
+        },
       },
     },
     facts: [],

@@ -16,6 +16,7 @@ import {
   inLocale,
   LOCALE,
   mockUtapi,
+  named,
   ownStock,
   randomLowerString,
   translated,
@@ -215,7 +216,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       const category = await createTestCategory({ testDb, attributeCount: 0 });
       const collection = await collectionsApi.collections.post({
         handle: `test-${randomLowerString(10)}`,
-        name: { [LOCALE]: "Created with product" },
+        translations: named("Created with product"),
       });
       expectDefined(collection.data);
 

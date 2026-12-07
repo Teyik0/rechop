@@ -1,4 +1,3 @@
-import { localeEntries } from "../../locales/model";
 import type * as ProductModel from "../model";
 
 export function hasProductChanges({
@@ -6,7 +5,7 @@ export function hasProductChanges({
   currentProduct,
 }: {
   newData: {
-    translations?: ProductModel.patchBody["translations"];
+    translations?: ProductModel.productTranslationEdits;
     requestedStatus?: string;
     categoryId?: string;
     stockOps?: ProductModel.inventoryOperations;
@@ -160,15 +159,20 @@ function arraysEqual(a: string[], b: string[]): boolean {
 }
 
 function hasTranslationChanges(
-  translations: ProductModel.patchBody["translations"],
+  translations: ProductModel.productTranslationEdits | undefined,
   current: ProductModel.productResult["translations"],
 ) {
-  return localeEntries(translations ?? {}).some(([locale, text]) => {
-    const saved = current[locale];
-    return (
-      !(text && saved) ||
-      (text.name ?? saved.name) !== saved.name ||
-      (text.description ?? saved.description) !== saved.description
-    );
-  });
+  const { create = [], update = [], delete: removed = [] } = translations ?? {};
+  return (
+    create.length > 0 ||
+    removed.length > 0 ||
+    update.some(({ locale, name, description }) => {
+      const saved = current[locale];
+      return (
+        !saved ||
+        (name ?? saved.name) !== saved.name ||
+        (description ?? saved.description) !== saved.description
+      );
+    })
+  );
 }

@@ -9,6 +9,7 @@ import {
   expectDefined,
   file,
   LOCALE,
+  named,
   randomLowerString,
 } from "../utils/helper";
 import { api, filePath1 } from "./setup";
@@ -56,7 +57,10 @@ describe.concurrent("category GET", () => {
     const patched = await api.categories({ id: first.data[0].id }).patch({
       attributes: {
         create: [
-          { name: { [LOCALE]: "origin" }, values: [{ [LOCALE]: "abc" }] },
+          {
+            translations: named("origin"),
+            values: [{ translations: named("abc") }],
+          },
         ],
       },
     });
@@ -158,7 +162,7 @@ describe.concurrent("category GET", () => {
 
     const { data: createdCategory, status: postStatus } =
       await api.categories.post({
-        name: { [LOCALE]: name },
+        translations: named(name),
         file: file(filePath1),
       });
 
@@ -181,7 +185,7 @@ describe.concurrent("category GET", () => {
   test("should return the product count", async () => {
     const { data: createdCategory, status: postStatus } =
       await api.categories.post({
-        name: { [LOCALE]: "created category to count" },
+        translations: named("created category to count"),
         file: file(filePath1),
       });
 

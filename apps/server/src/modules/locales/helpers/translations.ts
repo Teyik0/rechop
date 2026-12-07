@@ -5,10 +5,17 @@ import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import {
   LocaleNotFound,
+  TranslationExists,
   TranslationMissing,
+  TranslationNotFound,
   TranslationRequired,
 } from "../errors";
-import type { languageCode } from "../model";
+import type {
+  languageCode,
+  textEdits,
+  textTranslation,
+  TranslationEdits,
+} from "../model";
 import { localeEntries } from "../model";
 import type { LockedLocales } from "./queries";
 import { lockLocales } from "./queries";
@@ -61,6 +68,50 @@ export function translationProblem(
     }
   }
 }
+
+export function editProblem(
+  owner: string,
+  current: { [code in languageCode]?: unknown },
+  { create = [], update = [], delete: removed = [] }: TranslationEdits,
+) {
+  const added = create.find(({ locale }) => current[locale] !== undefined);
+  if (added) {
+    return new TranslationExists(owner, added.locale);
+  }
+  const missing = [...update.map(({ locale }) => locale), ...removed].find(
+    (locale) => current[locale] === undefined,
+  );
+  return missing && new TranslationNotFound(owner, missing);
+}
+
+export const createdTexts = (translations: textTranslation[]) => {
+  const texts: { [code in languageCode]?: string } = {};
+  for (const { locale, name } of translations) {
+    texts[locale] = name;
+  }
+  return texts;
+};
+
+export const editedTexts = ({
+  create = [],
+  update = [],
+  delete: removed = [],
+}: textEdits) => {
+  const texts: Texts = createdTexts([...create, ...update]);
+  for (const locale of removed) {
+    texts[locale] = null;
+  }
+  return texts;
+};
+
+export const textEditProblem = (
+  owner: string,
+  locales: LockedLocales,
+  current: { [code in languageCode]?: string },
+  edits: textEdits,
+) =>
+  editProblem(owner, current, edits) ??
+  translationProblem(locales, { edited: [editedTexts(edits)] });
 
 export async function lockEdited(
   tx: Tx,

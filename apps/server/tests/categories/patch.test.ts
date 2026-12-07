@@ -17,6 +17,7 @@ import {
   expectDefined,
   file,
   LOCALE,
+  named,
   runBlocked,
 } from "../utils/helper";
 import {
@@ -29,6 +30,9 @@ import {
 } from "./setup";
 
 const fr = (text: string) => ({ [LOCALE]: text });
+const renamed = (text: string) => ({ update: named(text) });
+const valuesOf = (texts: readonly string[]) =>
+  texts.map((text) => ({ translations: named(text) }));
 
 const categoryName = async (id: string) =>
   (
@@ -74,7 +78,7 @@ describe.concurrent("category PATCH", () => {
           .from(categoryTranslationTable)
           .where(eq(categoryTranslationTable.categoryId, category.id))
           .for("update"),
-      () => route.patch({ name: fr("renamed while running") }),
+      () => route.patch({ translations: renamed("renamed while running") }),
       () =>
         db
           .update(attributeValueTranslationTable)
@@ -103,20 +107,22 @@ describe.concurrent("category PATCH", () => {
       const [value] = attribute?.values ?? [];
       expectDefined(attribute);
       expectDefined(value);
-      const removed = { [LOCALE]: null };
+      const removed = { delete: [LOCALE] };
       const route = api.categories({ id: category.id });
       const before = await route.get({ query: { locale: LOCALE } });
       const { error } = await route.patch(
         target === "category"
-          ? { name: removed }
+          ? { translations: removed }
           : {
               attributes: {
                 update: [
                   target === "attribute"
-                    ? { id: attribute.id, name: removed }
+                    ? { id: attribute.id, translations: removed }
                     : {
                         id: attribute.id,
-                        values: { update: [{ id: value.id, value: removed }] },
+                        values: {
+                          update: [{ id: value.id, translations: removed }],
+                        },
                       },
                 ],
               },
@@ -134,9 +140,11 @@ describe.concurrent("category PATCH", () => {
 
   test("should reject a language not added to the shop", async () => {
     const category = await createTestCategory({ testDb });
-    const { error } = await api
-      .categories({ id: category.id })
-      .patch({ name: { nl: "unknown language" } });
+    const { error } = await api.categories({ id: category.id }).patch({
+      translations: {
+        create: [{ locale: "nl", name: "unknown language" }],
+      },
+    });
     expect(error).toMatchObject({
       status: 404,
       value: { code: "LOCALE_NOT_FOUND" },
@@ -151,7 +159,7 @@ describe.concurrent("category PATCH", () => {
     ]);
     const { error } = await api
       .categories({ id: first.id })
-      .patch({ name: fr(second.name) });
+      .patch({ translations: renamed(second.name) });
     expect(error).toMatchObject({
       status: 409,
       value: { code: "CATEGORY_NAME_ALREADY_EXISTS" },
@@ -175,15 +183,15 @@ describe.concurrent("category PATCH", () => {
         update: [
           {
             id: a.id,
-            name: fr(b.name),
+            translations: renamed(b.name),
             values: {
               update: [
-                { id: first.id, value: fr(second.value) },
-                { id: second.id, value: fr(first.value) },
+                { id: first.id, translations: renamed(second.value) },
+                { id: second.id, translations: renamed(first.value) },
               ],
             },
           },
-          { id: b.id, name: fr(a.name) },
+          { id: b.id, translations: renamed(a.name) },
         ],
       },
     });
@@ -219,14 +227,18 @@ describe.concurrent("category PATCH", () => {
         .get({ query: { locale: LOCALE } });
       expectDefined(before.data);
       const result = await api.categories({ id: category.id }).patch({
-        name: fr(`${category.name} renamed`),
+        translations: renamed(`${category.name} renamed`),
         attributes: {
           update: [
             {
               id: target.id,
               values:
                 operation === "update"
-                  ? { update: [{ id: foreign.id, value: fr("changed") }] }
+                  ? {
+                      update: [
+                        { id: foreign.id, translations: renamed("changed") },
+                      ],
+                    }
                   : { delete: [foreign.id] },
             },
           ],
@@ -274,7 +286,7 @@ describe.concurrent("category PATCH", () => {
             {
               id: attribute.id,
               values: {
-                update: [{ id: value.id, value: fr("changed") }],
+                update: [{ id: value.id, translations: renamed("changed") }],
                 delete: [value.id],
               },
             },
@@ -286,8 +298,8 @@ describe.concurrent("category PATCH", () => {
               id: attribute.id,
               values: {
                 update: [
-                  { id: value.id, value: fr("first") },
-                  { id: value.id, value: fr("second") },
+                  { id: value.id, translations: renamed("first") },
+                  { id: value.id, translations: renamed("second") },
                 ],
               },
             },
@@ -298,15 +310,17 @@ describe.concurrent("category PATCH", () => {
             {
               id: attribute.id,
               values: {
-                create: ["changed"].map(fr),
-                update: [{ id: value.id, value: fr("changed") }],
+                create: valuesOf(["changed"]),
+                update: [{ id: value.id, translations: renamed("changed") }],
               },
             },
           ],
         },
         "duplicate attribute name": {
-          create: [{ name: fr("changed"), values: ["sample"].map(fr) }],
-          update: [{ id: attribute.id, name: fr("changed") }],
+          create: [
+            { translations: named("changed"), values: valuesOf(["sample"]) },
+          ],
+          update: [{ id: attribute.id, translations: renamed("changed") }],
         },
       } satisfies Record<typeof scenario, CategoryModel.attributeOperations>;
       const before = await api
@@ -314,7 +328,7 @@ describe.concurrent("category PATCH", () => {
         .get({ query: { locale: LOCALE } });
       expectDefined(before.data);
       const result = await api.categories({ id: category.id }).patch({
-        name: fr(`${category.name} renamed`),
+        translations: renamed(`${category.name} renamed`),
         attributes: operations[scenario],
       });
       expect(result.error).toMatchObject({ status: 422 });
@@ -331,14 +345,16 @@ describe.concurrent("category PATCH", () => {
   test.each([
     [
       "create",
-      { create: Array.from({ length: 101 }, (_, i) => fr(`value ${i}`)) },
+      {
+        create: valuesOf(Array.from({ length: 101 }, (_, i) => `value ${i}`)),
+      },
     ],
     [
       "update",
       {
         update: Array.from({ length: 101 }, (_, i) => ({
           id: Bun.randomUUIDv7(),
-          value: fr(`value ${i}`),
+          translations: renamed(`value ${i}`),
         })),
       },
     ],
@@ -376,7 +392,7 @@ describe.concurrent("category PATCH", () => {
         .get({ query: { locale: LOCALE } });
 
       const { error } = await api.categories({ id: category.id }).patch({
-        name: fr(`${category.name} renamed`),
+        translations: renamed(`${category.name} renamed`),
         attributes:
           target === "attribute"
             ? { delete: [attribute.id] }
@@ -413,12 +429,15 @@ describe.concurrent("category PATCH", () => {
             scenario === "missing category" ? Bun.randomUUIDv7() : category.id,
         })
         .patch({
-          name: fr(name),
+          translations: renamed(name),
           file: file(filePath2),
           ...(scenario === "sql conflict" && {
             attributes: {
               create: [
-                { name: fr(attribute.name), values: ["sample"].map(fr) },
+                {
+                  translations: named(attribute.name),
+                  values: valuesOf(["sample"]),
+                },
               ],
             },
           }),
@@ -483,11 +502,13 @@ describe.concurrent("category PATCH", () => {
         .get({ query: { locale: LOCALE } });
       expectDefined(before.data);
       const result = await api.categories({ id: category.id }).patch({
-        name: fr(category.name),
+        translations: renamed(category.name),
         file: file(filePath2),
         ...(withAttributes && {
           attributes: {
-            create: [{ name: fr("origin"), values: ["france"].map(fr) }],
+            create: [
+              { translations: named("origin"), values: valuesOf(["france"]) },
+            ],
           },
         }),
       });
@@ -539,13 +560,10 @@ describe.concurrent("category PATCH", () => {
     });
     const [attribute] = category.attributes;
     expectDefined(attribute);
-    const { categoryService } =
-      await import("@spice-world/server/modules/categories/service");
     const name = `${category.name} renamed`;
     const runPatch = () =>
-      categoryService.patch({
-        id: category.id,
-        name: fr(name),
+      api.categories({ id: category.id }).patch({
+        translations: renamed(name),
         attributes: {
           update: [
             {
@@ -557,23 +575,20 @@ describe.concurrent("category PATCH", () => {
                     .map(({ id }) => id),
                 }),
                 ...(scenario.created.length > 0 && {
-                  create: scenario.created.map(fr),
+                  create: valuesOf(scenario.created),
                 }),
               },
             },
           ],
         },
       });
-    const operation = runPatch();
+    const { data, error } = await runPatch();
     if (scenario.valid) {
-      expect(await operation).toMatchObject({
-        id: category.id,
-        name: fr(name),
-      });
+      expect(data).toMatchObject({ id: category.id, name: fr(name) });
     } else {
-      expect(await operation).toMatchObject({
+      expect(error).toMatchObject({
         status: 400,
-        code: "ATTRIBUTE_VALUE_LAST_VALUE",
+        value: { code: "ATTRIBUTE_VALUE_LAST_VALUE" },
       });
     }
     expect(await categoryName(category.id)).toBe(
@@ -591,17 +606,14 @@ describe.concurrent("category PATCH", () => {
     const [otherAttribute] = otherCategory.attributes;
     expectDefined(attribute);
     expectDefined(otherAttribute);
-    const { categoryService } =
-      await import("@spice-world/server/modules/categories/service");
 
-    const rejected = await categoryService.patch({
-      id: category.id,
-      name: fr(`${category.name} renamed`),
+    const rejected = await api.categories({ id: category.id }).patch({
+      translations: renamed(`${category.name} renamed`),
       attributes: { delete: [attribute.id, otherAttribute.id] },
     });
-    expect(rejected).toMatchObject({
+    expect(rejected.error).toMatchObject({
       status: 404,
-      code: "CATEGORY_ATTRIBUTE_NOT_FOUND",
+      value: { code: "CATEGORY_ATTRIBUTE_NOT_FOUND" },
     });
     expect(await categoryName(category.id)).toBe(category.name);
     expect(
@@ -611,12 +623,11 @@ describe.concurrent("category PATCH", () => {
       await db.query.attribute.findFirst({ where: { id: otherAttribute.id } }),
     ).toBeDefined();
 
-    const result = await categoryService.patch({
-      id: category.id,
-      name: fr(category.name),
+    const result = await api.categories({ id: category.id }).patch({
+      translations: renamed(category.name),
       attributes: { delete: [attribute.id] },
     });
-    expect(result).toMatchObject({ id: category.id });
+    expect(result.data).toMatchObject({ id: category.id });
     expect(
       await db.query.attribute.findFirst({ where: { id: attribute.id } }),
     ).toBeUndefined();
@@ -637,16 +648,13 @@ describe.concurrent("category PATCH", () => {
     expectDefined(first);
     expectDefined(second);
     expectDefined(untouched);
-    const { categoryService } =
-      await import("@spice-world/server/modules/categories/service");
     const renamedCategory = `${category.name} renamed`;
-    await categoryService.patch({
-      id: category.id,
-      name: fr(renamedCategory),
+    await api.categories({ id: category.id }).patch({
+      translations: renamed(renamedCategory),
       attributes: {
         update: [
-          { id: first.id, name: fr("renamed first") },
-          { id: second.id, name: fr("renamed second") },
+          { id: first.id, translations: renamed("renamed first") },
+          { id: second.id, translations: renamed("renamed second") },
           { id: untouched.id },
         ],
       },
@@ -659,17 +667,21 @@ describe.concurrent("category PATCH", () => {
     expect(await attributeName(untouched.id)).toBe(untouched.name);
 
     expect(
-      await categoryService.patch({
-        id: category.id,
-        name: fr(`${category.name} conflict`),
-        attributes: {
-          update: [
-            { id: first.id, name: fr("rollback name") },
-            { id: second.id, name: fr(untouched.name) },
-          ],
-        },
-      }),
-    ).toMatchObject({ status: 409, code: "ATTRIBUTE_NAME_ALREADY_EXISTS" });
+      (
+        await api.categories({ id: category.id }).patch({
+          translations: renamed(`${category.name} conflict`),
+          attributes: {
+            update: [
+              { id: first.id, translations: renamed("rollback name") },
+              { id: second.id, translations: renamed(untouched.name) },
+            ],
+          },
+        })
+      ).error,
+    ).toMatchObject({
+      status: 409,
+      value: { code: "ATTRIBUTE_NAME_ALREADY_EXISTS" },
+    });
     expect(await categoryName(category.id)).toBe(renamedCategory);
     expect(await attributeName(first.id)).toBe("renamed first");
     expect(await attributeName(second.id)).toBe("renamed second");
@@ -677,19 +689,20 @@ describe.concurrent("category PATCH", () => {
 
   test("should create attributes and values atomically behind validation", async () => {
     const category = await createTestCategory({ testDb });
-    const { categoryService } =
-      await import("@spice-world/server/modules/categories/service");
     const name = `${category.name} updated`;
-    const input = [
-      { name: fr("origin"), values: ["france", "italy"].map(fr) },
-      { name: fr("form"), values: ["powder"].map(fr) },
+    const specs: [string, string[]][] = [
+      ["origin", ["france", "italy"]],
+      ["form", ["powder"]],
     ];
-    const result = await categoryService.patch({
-      id: category.id,
-      name: fr(name),
+    const input = specs.map(([attribute, values]) => ({
+      translations: named(attribute),
+      values: valuesOf(values),
+    }));
+    const result = await api.categories({ id: category.id }).patch({
+      translations: renamed(name),
       attributes: { create: input },
     });
-    expect(result).toMatchObject({ id: category.id, name: fr(name) });
+    expect(result.data).toMatchObject({ id: category.id, name: fr(name) });
     const stored = await db.query.attribute.findMany({
       where: { categoryId: category.id },
       columns: { id: true },
@@ -705,38 +718,49 @@ describe.concurrent("category PATCH", () => {
           }),
         })),
       ),
-    ).toEqual(expect.arrayContaining(input));
+    ).toEqual(
+      expect.arrayContaining(
+        specs.map(([attribute, values]) => ({
+          name: fr(attribute),
+          values: values.map(fr),
+        })),
+      ),
+    );
 
-    const rejected = await categoryService.patch({
-      id: category.id,
-      name: fr(`${category.name} rejected`),
+    const rejected = await api.categories({ id: category.id }).patch({
+      translations: renamed(`${category.name} rejected`),
       attributes: {
-        create: [{ name: fr("blocked"), values: ["sample"].map(fr) }],
+        create: [
+          { translations: named("blocked"), values: valuesOf(["sample"]) },
+        ],
         delete: [Bun.randomUUIDv7()],
       },
     });
-    expect(rejected).toMatchObject({
+    expect(rejected.error).toMatchObject({
       status: 404,
-      code: "CATEGORY_ATTRIBUTE_NOT_FOUND",
+      value: { code: "CATEGORY_ATTRIBUTE_NOT_FOUND" },
     });
     expect(
       await db.query.attribute.findMany({ where: { categoryId: category.id } }),
     ).toHaveLength(input.length);
 
     expect(
-      await categoryService.patch({
-        id: category.id,
-        name: fr(`${category.name} conflict`),
-        attributes: {
-          create: [
-            {
-              name: fr("rollback"),
-              values: ["duplicate", "duplicate"].map(fr),
-            },
-          ],
-        },
-      }),
-    ).toMatchObject({ status: 409, code: "ATTRIBUTE_VALUE_ALREADY_EXISTS" });
+      (
+        await api.categories({ id: category.id }).patch({
+          translations: renamed(`${category.name} conflict`),
+          attributes: {
+            create: [
+              {
+                translations: named("rollback"),
+                values: valuesOf(["duplicate", "duplicate"]),
+              },
+            ],
+          },
+        })
+      ).error,
+    ).toMatchObject({
+      status: 422,
+    });
     expect(
       await db.query.attribute.findMany({ where: { categoryId: category.id } }),
     ).toHaveLength(input.length);
@@ -751,35 +775,32 @@ describe.concurrent("category PATCH", () => {
     });
     const [attribute] = category.attributes;
     expectDefined(attribute);
-    const [renamed, deleted, retained] = attribute.values;
-    expectDefined(renamed);
+    const [relabeled, deleted, retained] = attribute.values;
+    expectDefined(relabeled);
     expectDefined(deleted);
     expectDefined(retained);
-    const { categoryService } =
-      await import("@spice-world/server/modules/categories/service");
     const name = `${category.name} updated`;
-    const result = await categoryService.patch({
-      id: category.id,
-      name: fr(name),
+    const result = await api.categories({ id: category.id }).patch({
+      translations: renamed(name),
       attributes: {
         update: [
           {
             id: attribute.id,
             values: {
-              create: ["added"].map(fr),
-              update: [{ id: renamed.id, value: fr("renamed") }],
+              create: valuesOf(["added"]),
+              update: [{ id: relabeled.id, translations: renamed("renamed") }],
               delete: [deleted.id],
             },
           },
         ],
       },
     });
-    expect(result).toMatchObject({ id: category.id, name: fr(name) });
+    expect(result.data).toMatchObject({ id: category.id, name: fr(name) });
     const stored = await storedValues(attribute.id);
     expect(stored).toHaveLength(3);
     expect(stored).toEqual(
       expect.arrayContaining([
-        { ...renamed, value: "renamed", updatedAt: expect.any(Date) },
+        { ...relabeled, value: "renamed", updatedAt: expect.any(Date) },
         retained,
         {
           id: expect.any(String),
@@ -791,22 +812,28 @@ describe.concurrent("category PATCH", () => {
       ]),
     );
     expect(
-      await categoryService.patch({
-        id: category.id,
-        name: fr(`${category.name} conflict`),
-        attributes: {
-          update: [
-            {
-              id: attribute.id,
-              values: {
-                create: ["rollback"].map(fr),
-                update: [{ id: renamed.id, value: fr(retained.value) }],
+      (
+        await api.categories({ id: category.id }).patch({
+          translations: renamed(`${category.name} conflict`),
+          attributes: {
+            update: [
+              {
+                id: attribute.id,
+                values: {
+                  create: valuesOf(["rollback"]),
+                  update: [
+                    { id: relabeled.id, translations: renamed(retained.value) },
+                  ],
+                },
               },
-            },
-          ],
-        },
-      }),
-    ).toMatchObject({ status: 409, code: "ATTRIBUTE_VALUE_ALREADY_EXISTS" });
+            ],
+          },
+        })
+      ).error,
+    ).toMatchObject({
+      status: 409,
+      value: { code: "ATTRIBUTE_VALUE_ALREADY_EXISTS" },
+    });
     expect(await storedValues(attribute.id)).toEqual(stored);
     expect(await categoryName(category.id)).toBe(name);
   });
@@ -817,13 +844,10 @@ describe.concurrent("category PATCH", () => {
       where: { id: category.imageId },
     });
     expectDefined(before);
-    const { categoryService } =
-      await import("@spice-world/server/modules/categories/service");
-    const unchanged = await categoryService.patch({
-      id: category.id,
-      name: fr(category.name),
+    const unchanged = await api.categories({ id: category.id }).patch({
+      translations: renamed(category.name),
     });
-    expect(unchanged).toMatchObject({ id: category.id });
+    expect(unchanged.data).toMatchObject({ id: category.id });
     expect(
       await db
         .select()
@@ -840,12 +864,11 @@ describe.concurrent("category PATCH", () => {
       await db.query.image.findFirst({ where: { id: before.id } }),
     ).toEqual(before);
 
-    const replaced = await categoryService.patch({
-      id: category.id,
-      name: fr(category.name),
+    const replaced = await api.categories({ id: category.id }).patch({
+      translations: renamed(category.name),
       file: file(filePath2),
     });
-    expect(replaced).toMatchObject({
+    expect(replaced.data).toMatchObject({
       id: category.id,
       image: { id: before.id },
     });
@@ -861,13 +884,12 @@ describe.concurrent("category PATCH", () => {
     ] as const) {
       expect(after[field]).not.toBe(before[field]);
     }
-    const rejected = await categoryService.patch({
-      id: category.id,
-      name: fr(category.name),
+    const rejected = await api.categories({ id: category.id }).patch({
+      translations: renamed(category.name),
       file: file(filePath1),
       attributes: { delete: [Bun.randomUUIDv7()] },
     });
-    expect(rejected).toMatchObject({ status: 404 });
+    expect(rejected.error).toMatchObject({ status: 404 });
     expect(
       await db.query.image.findFirst({ where: { id: before.id } }),
     ).toEqual(after);
@@ -888,18 +910,26 @@ describe.concurrent("category PATCH", () => {
     const { data: result, status } = await api
       .categories({ id: category.id })
       .patch({
-        name: fr(`${category.name} updated`),
+        translations: renamed(`${category.name} updated`),
         attributes: {
           create: [
-            { name: fr("new attribute"), values: ["new value"].map(fr) },
+            {
+              translations: named("new attribute"),
+              values: valuesOf(["new value"]),
+            },
           ],
           update: [
             {
               id: changed.id,
-              name: fr("updated attribute"),
+              translations: renamed("updated attribute"),
               values: {
-                create: ["added value"].map(fr),
-                update: [{ id: renamedValue.id, value: fr("renamed value") }],
+                create: valuesOf(["added value"]),
+                update: [
+                  {
+                    id: renamedValue.id,
+                    translations: renamed("renamed value"),
+                  },
+                ],
                 delete: [deletedValue.id],
               },
             },
@@ -940,7 +970,6 @@ describe.concurrent("category PATCH", () => {
     expect(result.attributes).toHaveLength(3);
 
     const { data: empty } = await api.categories({ id: category.id }).patch({
-      name: result.name,
       attributes: { delete: result.attributes.map(({ id }) => id) },
     });
     expect(empty).toMatchObject({
@@ -960,7 +989,7 @@ describe.concurrent("category PATCH", () => {
     const results = await Promise.all(
       attribute.values.map(({ id }) =>
         api.categories({ id: category.id }).patch({
-          name: fr(category.name),
+          translations: renamed(category.name),
           attributes: {
             update: [{ id: attribute.id, values: { delete: [id] } }],
           },
@@ -989,7 +1018,7 @@ describe.concurrent("category PATCH", () => {
     const [attribute] = category.attributes;
     expectDefined(attribute);
     const result = await api.categories({ id: category.id }).patch({
-      name: fr(category.name),
+      translations: renamed(category.name),
       attributes: {
         update: attribute.values.map((value) => ({
           id: attribute.id,
@@ -1017,14 +1046,14 @@ describe.concurrent("category PATCH", () => {
     const [attribute] = category.attributes;
     expectDefined(attribute);
     const result = await api.categories({ id: category.id }).patch({
-      name: fr(category.name),
+      translations: renamed(category.name),
       attributes: {
         update: [
           {
             id: attribute.id,
             values: {
               delete: attribute.values.map((value) => value.id),
-              create: ["replacement"].map(fr),
+              create: valuesOf(["replacement"]),
             },
           },
         ],
@@ -1038,7 +1067,7 @@ describe.concurrent("category PATCH", () => {
 
   test("should update category with new name only", async () => {
     const category = await api.categories.post({
-      name: fr("initial category"),
+      translations: named("initial category"),
       file: file(filePath1),
     });
     expectDefined(category.data);
@@ -1046,7 +1075,7 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: fr("updated category"),
+        translations: renamed("updated category"),
       });
 
     expect(status).toBe(200);
@@ -1057,7 +1086,7 @@ describe.concurrent("category PATCH", () => {
 
   test("should update category with new file only", async () => {
     const category = await api.categories.post({
-      name: fr("categoryuno"),
+      translations: named("categoryuno"),
       file: file(filePath1),
     });
     expectDefined(category.data);
@@ -1065,7 +1094,6 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         file: file(filePath2),
       });
 
@@ -1078,7 +1106,7 @@ describe.concurrent("category PATCH", () => {
 
   test("should update category with new file and new name", async () => {
     const category = await api.categories.post({
-      name: fr("categorydos"),
+      translations: named("categorydos"),
       file: file(filePath1),
     });
     expectDefined(category.data);
@@ -1086,7 +1114,7 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: fr("new category"),
+        translations: renamed("new category"),
         file: file(filePath1),
       });
 
@@ -1099,7 +1127,7 @@ describe.concurrent("category PATCH", () => {
 
   test("should update category with new attribute", async () => {
     const category = await api.categories.post({
-      name: fr("category for attribute"),
+      translations: named("category for attribute"),
       file: file(filePath1),
     });
     expectDefined(category.data);
@@ -1108,12 +1136,11 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           create: [
             {
-              name: fr("couleur"),
-              values: ["noir", "blanc"].map(fr),
+              translations: named("couleur"),
+              values: valuesOf(["noir", "blanc"]),
             },
           ],
         },
@@ -1130,20 +1157,20 @@ describe.concurrent("category PATCH", () => {
 
   test("should update category with multiple attribute operations", async () => {
     const category = await api.categories.post({
-      name: fr("multi ops category"),
+      translations: named("multi ops category"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir"]),
         },
         {
-          name: fr("taille"),
-          values: ["small"].map(fr),
+          translations: named("taille"),
+          values: valuesOf(["small"]),
         },
         {
-          name: fr("poids"),
-          values: ["cent grammes"].map(fr),
+          translations: named("poids"),
+          values: valuesOf(["cent grammes"]),
         },
       ],
     });
@@ -1163,18 +1190,17 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           create: [
             {
-              name: fr("origine"),
-              values: ["france", "inde"].map(fr),
+              translations: named("origine"),
+              values: valuesOf(["france", "inde"]),
             },
           ],
           update: [
             {
               id: attributeToUpdate.id,
-              name: fr("color"),
+              translations: renamed("color"),
             },
           ],
           delete: [attributeToDelete.id],
@@ -1204,12 +1230,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should update attribute name only", async () => {
     const category = await api.categories.post({
-      name: fr("update name category"),
+      translations: named("update name category"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir", "blanc", "rouge"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir", "blanc", "rouge"]),
         },
       ],
     });
@@ -1221,12 +1247,11 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           update: [
             {
               id: attributeId,
-              name: fr("color"),
+              translations: renamed("color"),
             },
           ],
         },
@@ -1241,16 +1266,16 @@ describe.concurrent("category PATCH", () => {
 
   test("should delete attribute and cascade delete values", async () => {
     const category = await api.categories.post({
-      name: fr("delete attr category"),
+      translations: named("delete attr category"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir", "blanc"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir", "blanc"]),
         },
         {
-          name: fr("taille"),
-          values: ["small", "medium"].map(fr),
+          translations: named("taille"),
+          values: valuesOf(["small", "medium"]),
         },
       ],
     });
@@ -1263,7 +1288,6 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           delete: [attributeToDelete.id],
         },
@@ -1281,12 +1305,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should error if creating attribute with duplicate name", async () => {
     const category = await api.categories.post({
-      name: fr("duplicate create category"),
+      translations: named("duplicate create category"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir"]),
         },
       ],
     });
@@ -1296,12 +1320,11 @@ describe.concurrent("category PATCH", () => {
     const { error, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           create: [
             {
-              name: fr("couleur"),
-              values: ["blanc"].map(fr),
+              translations: named("couleur"),
+              values: valuesOf(["blanc"]),
             },
           ],
         },
@@ -1313,16 +1336,16 @@ describe.concurrent("category PATCH", () => {
 
   test("should error if updating attribute to duplicate name", async () => {
     const category = await api.categories.post({
-      name: fr("duplicate update category"),
+      translations: named("duplicate update category"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir"]),
         },
         {
-          name: fr("taille"),
-          values: ["small"].map(fr),
+          translations: named("taille"),
+          values: valuesOf(["small"]),
         },
       ],
     });
@@ -1336,12 +1359,11 @@ describe.concurrent("category PATCH", () => {
     const { error, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           update: [
             {
               id: tailleAttribute.id,
-              name: fr("couleur"),
+              translations: renamed("couleur"),
             },
           ],
         },
@@ -1353,12 +1375,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should update category name and attributes together", async () => {
     const category = await api.categories.post({
-      name: fr("combined update category"),
+      translations: named("combined update category"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir"]),
         },
       ],
     });
@@ -1368,12 +1390,12 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: fr("renamed category"),
+        translations: renamed("renamed category"),
         attributes: {
           create: [
             {
-              name: fr("taille"),
-              values: ["small", "large"].map(fr),
+              translations: named("taille"),
+              values: valuesOf(["small", "large"]),
             },
           ],
         },
@@ -1387,12 +1409,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should create new attribute values", async () => {
     const category = await api.categories.post({
-      name: fr("category with values"),
+      translations: named("category with values"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir", "blanc"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir", "blanc"]),
         },
       ],
     });
@@ -1404,13 +1426,12 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           update: [
             {
               id: attributeId,
               values: {
-                create: ["rouge", "vert"].map(fr),
+                create: valuesOf(["rouge", "vert"]),
               },
             },
           ],
@@ -1428,12 +1449,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should delete attribute values", async () => {
     const category = await api.categories.post({
-      name: fr("category for deletion"),
+      translations: named("category for deletion"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("taille"),
-          values: ["small", "medium", "large"].map(fr),
+          translations: named("taille"),
+          values: valuesOf(["small", "medium", "large"]),
         },
       ],
     });
@@ -1449,7 +1470,6 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           update: [
             {
@@ -1472,12 +1492,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should create and delete values in same operation", async () => {
     const category = await api.categories.post({
-      name: fr("category for combined ops"),
+      translations: named("category for combined ops"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir", "blanc", "gris"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir", "blanc", "gris"]),
         },
       ],
     });
@@ -1493,13 +1513,12 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           update: [
             {
               id: attribute.id,
               values: {
-                create: ["rouge", "bleu"].map(fr),
+                create: valuesOf(["rouge", "bleu"]),
                 delete: [valueToDelete.id],
               },
             },
@@ -1517,12 +1536,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should fail when creating duplicate value", async () => {
     const category = await api.categories.post({
-      name: fr("category duplicate test"),
+      translations: named("category duplicate test"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir", "blanc"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir", "blanc"]),
         },
       ],
     });
@@ -1534,13 +1553,12 @@ describe.concurrent("category PATCH", () => {
     const { status, error } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           update: [
             {
               id: attributeId,
               values: {
-                create: ["noir"].map(fr), // Already exists
+                create: valuesOf(["noir"]), // Already exists
               },
             },
           ],
@@ -1557,12 +1575,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should fail when deleting non-existent value ID", async () => {
     const category = await api.categories.post({
-      name: fr("category invalid id test"),
+      translations: named("category invalid id test"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir"]),
         },
       ],
     });
@@ -1574,7 +1592,6 @@ describe.concurrent("category PATCH", () => {
     const { status, error } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           update: [
             {
@@ -1597,12 +1614,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should update attribute name and values together", async () => {
     const category = await api.categories.post({
-      name: fr("category combined update"),
+      translations: named("category combined update"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("couleur"),
-          values: ["noir", "blanc"].map(fr),
+          translations: named("couleur"),
+          values: valuesOf(["noir", "blanc"]),
         },
       ],
     });
@@ -1614,14 +1631,13 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           update: [
             {
               id: attribute.id,
-              name: fr("color"),
+              translations: renamed("color"),
               values: {
-                create: ["rouge"].map(fr),
+                create: valuesOf(["rouge"]),
               },
             },
           ],
@@ -1639,12 +1655,12 @@ describe.concurrent("category PATCH", () => {
 
   test("should update only values without changing name", async () => {
     const category = await api.categories.post({
-      name: fr("category values only"),
+      translations: named("category values only"),
       file: file(filePath1),
       attributes: [
         {
-          name: fr("taille"),
-          values: ["small"].map(fr),
+          translations: named("taille"),
+          values: valuesOf(["small"]),
         },
       ],
     });
@@ -1656,13 +1672,12 @@ describe.concurrent("category PATCH", () => {
     const { data, status } = await api
       .categories({ id: category.data.id })
       .patch({
-        name: category.data.name,
         attributes: {
           update: [
             {
               id: attributeId,
               values: {
-                create: ["large", "medium"].map(fr),
+                create: valuesOf(["large", "medium"]),
               },
             },
           ],

@@ -2,7 +2,10 @@ import type * as CategoryModel from "@spice-world/server/modules/categories/mode
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
 import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { localeEntries } from "@spice-world/server/modules/locales/model";
+import {
+  localeEntries,
+  localized,
+} from "@spice-world/server/modules/locales/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   AlertDialog,
@@ -59,7 +62,6 @@ import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import {
   LanguageSwitch,
-  textChanges,
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
@@ -126,7 +128,7 @@ const editorBody = t.Object({
     "variants",
     "inventories",
   ]).properties,
-  translations: ProductModel.postBody.properties.translations,
+  translations: localized(ProductModel.productTranslation),
   categoryId: t.String({ format: "uuid", error: "Pick a category." }),
   stock: stockDraft,
 });
@@ -192,6 +194,47 @@ const fieldsOf = (translations: Translations, product?: Product) => ({
   collectionIds: product?.collectionIds ?? [],
 });
 
+function translationEdits(
+  before: Translations,
+  after: Translations,
+): ProductModel.productTranslationEdits | undefined {
+  const create = localeEntries(after).flatMap(([locale, text]) =>
+    before[locale] ? [] : [{ locale, ...text }],
+  );
+  const update = localeEntries(after).flatMap(([locale, text]) => {
+    const saved = before[locale];
+    if (
+      !saved ||
+      (saved.name === text.name && saved.description === text.description)
+    ) {
+      return [];
+    }
+    return [
+      {
+        locale,
+        ...(saved.name !== text.name && { name: text.name }),
+        ...(saved.description !== text.description && {
+          description: text.description,
+        }),
+      },
+    ];
+  });
+  const removed = localeEntries(before).flatMap(([locale]) =>
+    after[locale] ? [] : [locale],
+  );
+  if (create.length) {
+    return {
+      create,
+      ...(update.length && { update }),
+      ...(removed.length && { delete: removed }),
+    };
+  }
+  if (update.length) {
+    return { update, ...(removed.length && { delete: removed }) };
+  }
+  return removed.length ? { delete: removed } : undefined;
+}
+
 const sameIds = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
 
@@ -204,7 +247,7 @@ function patchOf(
   return Object.fromEntries(
     Object.entries({
       ...fields,
-      translations: textChanges(textsOf(saved), translations),
+      translations: translationEdits(textsOf(saved), translations),
       ...stockOperations(saved, stock),
       collectionIds: sameIds(collectionIds, saved.collectionIds)
         ? undefined
@@ -234,10 +277,18 @@ export const problemMessage = (
 function postOf({
   images,
   stock,
+  translations,
   ...fields
 }: ReturnType<typeof fieldsOf>): ProductModel.postBody {
   return postBodyOf(
-    { ...fields, images: imageOperations([], images)?.create ?? [] },
+    {
+      ...fields,
+      translations: localeEntries(translations).map(([locale, text]) => ({
+        locale,
+        ...text,
+      })),
+      images: imageOperations([], images)?.create ?? [],
+    },
     stock,
   );
 }
@@ -544,10 +595,13 @@ export function ProductEditor({
   );
   const toForm = useCallback(
     async ({ stock, translations, ...rest }: Partial<ProductForm>) => {
-      const texts = translations && {
-        ...form.getFieldValue("translations"),
-        ...translations,
-      };
+      let texts: Translations | undefined;
+      if (translations) {
+        texts = { ...form.getFieldValue("translations") };
+        for (const { locale: code, name, description } of translations) {
+          texts[code] = { name, description };
+        }
+      }
       const filled = texts ? { ...rest, translations: texts } : rest;
       if (!stock) {
         return filled;

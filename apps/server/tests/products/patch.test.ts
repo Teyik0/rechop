@@ -39,10 +39,13 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         .patch(
           {
             translations: {
-              [LOCALE]: {
-                name: "non existent product",
-                description: "this product does not exist",
-              },
+              update: [
+                {
+                  locale: LOCALE,
+                  name: "non existent product",
+                  description: "this product does not exist",
+                },
+              ],
             },
             status: "DRAFT" as const,
           },
@@ -135,7 +138,9 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const { status, error } = await api.products({ id: product1.id }).patch(
         {
           translations: {
-            [LOCALE]: { name: inLocale(product2.translations).name },
+            update: [
+              { locale: LOCALE, name: inLocale(product2.translations).name },
+            ],
           },
           status: "DRAFT",
         },
@@ -269,7 +274,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const { error, status } = await api
         .products({ id: product.id })
         .patch(
-          { translations: { [LOCALE]: { name: "new" } } },
+          { translations: { update: [{ locale: LOCALE, name: "new" }] } },
           { headers: { "x-version": product.version } },
         );
 
@@ -296,7 +301,9 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { status } = await api.products({ id: product.id }).patch(
         {
-          translations: { [LOCALE]: { name: "should fail version check" } },
+          translations: {
+            update: [{ locale: LOCALE, name: "should fail version check" }],
+          },
         },
         { headers: { "x-version": 999 } },
       );
@@ -314,7 +321,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
           api
             .products({ id: product.id })
             .patch(
-              { translations: { [LOCALE]: { description } } },
+              { translations: { update: [{ locale: LOCALE, description }] } },
               { headers: { "x-version": product.version } },
             ),
         ),
@@ -750,10 +757,13 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const { data, status } = await api.products({ id: product.id }).patch(
         {
           translations: {
-            [LOCALE]: {
-              name: "updated spice",
-              description: "an updated description",
-            },
+            update: [
+              {
+                locale: LOCALE,
+                name: "updated spice",
+                description: "an updated description",
+              },
+            ],
           },
           status: "DRAFT",
           inventories: {
@@ -1030,10 +1040,13 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         .patch(
           {
             translations: {
-              [LOCALE]: {
-                name: inLocale(product.translations).name,
-                description: inLocale(product.translations).description,
-              },
+              update: [
+                {
+                  locale: LOCALE,
+                  name: inLocale(product.translations).name,
+                  description: inLocale(product.translations).description,
+                },
+              ],
             },
           },
           { headers: { "x-version": product.version } },

@@ -151,7 +151,7 @@ describe.concurrent("products", () => {
     const { error } = await api.products({ id: product.id }).patch(
       {
         translations: {
-          [LOCALE]: { name: inLocale(other.translations).name },
+          update: [{ locale: LOCALE, name: inLocale(other.translations).name }],
         },
       },
       { headers: { "x-version": product.version } },
@@ -187,7 +187,7 @@ describe.concurrent("products", () => {
     const name = `sku conflict ${randomLowerString()}`;
     const { error } = await api.products({ id: product.id }).patch(
       {
-        translations: { [LOCALE]: { name } },
+        translations: { update: [{ locale: LOCALE, name }] },
         variants: {
           create: [
             { ...variant, stock: null, attributeValueIds: values.slice(1, 2) },
@@ -614,7 +614,7 @@ describe.concurrent("products", () => {
     const { status } = await api
       .products({ id: product.id })
       .patch(
-        { translations: { [LOCALE]: { description: "" } } },
+        { translations: { update: [{ locale: LOCALE, description: "" }] } },
         { headers: { "x-version": product.version } },
       );
     expect(status).toBe(422);
@@ -647,7 +647,9 @@ describe.concurrent("products", () => {
       () =>
         api.products({ id: product.id }).patch(
           {
-            translations: { [LOCALE]: { description: "stale" } },
+            translations: {
+              update: [{ locale: LOCALE, description: "stale" }],
+            },
             images: { create: [{ position: 2, file: file(filePath) }] },
           },
           { headers: { "x-version": product.version } },

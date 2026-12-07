@@ -162,7 +162,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "update_products",
         description:
-          'Update up to 100 products in one atomic call: names and descriptions per language, status, collections. Each product needs its id and its version from list_products. collectionIds replaces the product\'s collections. To translate into a language that is not live yet, list the source texts with list_products { locale: <default>, untranslated: <new code>, take: 20 } and send them translated in batches of about 20, e.g. { products: [{ id, version, translations: { en: { name: "smoked paprika", description: "…" } } }] }. If anything is wrong nothing is saved and details.products lists every product to fix with its problem; resend the whole batch once fixed.',
+          'Update up to 100 products in one atomic call: names and descriptions per language, status, collections. Each product needs its id and its version from list_products. collectionIds replaces the product\'s collections. translations takes create for a language the product lacks, update for one it has (only the fields to change; a new name keeps the old URL as a redirect) and delete for one to remove, each language once: { create: [{ locale, name, description }], update: [{ locale, name?, description? }], delete: [locale] }. To translate into a language that is not live yet, list the source texts with list_products { locale: <default>, untranslated: <new code>, take: 20 } and send them translated in batches of about 20, e.g. { products: [{ id, version, translations: { create: [{ locale: "en", name: "smoked paprika", description: "…" }] } }] }. If anything is wrong nothing is saved and details.products lists every product to fix with its problem; resend the whole batch once fixed.',
       },
     },
     async ({ body, invalidate }) => {
@@ -270,7 +270,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "update_product",
         description:
-          "Update a product's fields, variants, inventories and collections in one atomic call. Prices are in euro cents. Pass x-version from get_product; a stale version is rejected.",
+          "Update a product's fields, translations, variants, inventories and collections in one atomic call. Prices are in euro cents. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. Pass x-version from get_product; a stale version is rejected.",
       },
     },
     async ({ params, body, headers, invalidate }) => {

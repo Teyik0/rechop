@@ -24,22 +24,29 @@ const blank = (text: unknown): boolean =>
     ? text.trim() === ""
     : Object.values(text as object).every(blank);
 
-export const same = (a: unknown, b: unknown) =>
-  JSON.stringify(a) === JSON.stringify(b);
-
-export function textChanges<T>(before: Texts<T>, after: Texts<T>) {
-  const changes: Texts<T | null> = {};
-  for (const [code, text] of localeEntries(after)) {
-    if (!same(text, before[code])) {
-      changes[code] = text;
-    }
+export function nameEdits(before: Texts<string>, after: Texts<string>) {
+  const create = localeEntries(after).flatMap(([locale, name]) =>
+    before[locale] === undefined ? [{ locale, name }] : [],
+  );
+  const update = localeEntries(after).flatMap(([locale, name]) =>
+    before[locale] === undefined || before[locale] === name
+      ? []
+      : [{ locale, name }],
+  );
+  const removed = localeEntries(before).flatMap(([locale]) =>
+    after[locale] === undefined ? [locale] : [],
+  );
+  if (create.length) {
+    return {
+      create,
+      ...(update.length && { update }),
+      ...(removed.length && { delete: removed }),
+    };
   }
-  for (const [code] of localeEntries(before)) {
-    if (after[code] === undefined) {
-      changes[code] = null;
-    }
+  if (update.length) {
+    return { update, ...(removed.length && { delete: removed }) };
   }
-  return Object.keys(changes).length ? changes : undefined;
+  return removed.length ? { delete: removed } : undefined;
 }
 
 export function useLocales() {

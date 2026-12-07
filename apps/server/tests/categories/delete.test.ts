@@ -11,6 +11,7 @@ import {
   file,
   insertProducts,
   LOCALE,
+  named,
 } from "../utils/helper";
 import { api, expectDeleted, expectPreserved, filePath1 } from "./setup";
 
@@ -91,7 +92,7 @@ describe.concurrent("category DELETE", () => {
 
   test("should post and delete category", async () => {
     const { data: oldCategory, status: oldStatus } = await api.categories.post({
-      name: { [LOCALE]: "hello category" },
+      translations: named("hello category"),
       file: file(filePath1),
     });
 

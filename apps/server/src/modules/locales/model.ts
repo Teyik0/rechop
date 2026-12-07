@@ -1,6 +1,6 @@
 import type { AnySchema, UnwrapSchema } from "elysia";
 import { t } from "elysia";
-import type { TSchema } from "typebox";
+import type { TProperties, TSchema } from "typebox";
 
 export const LANGUAGES = {
   ar: "arabic",
@@ -47,8 +47,10 @@ export const localeEntries = <V>(texts: { [code in languageCode]?: V }) =>
 
 export const LOCALE_CODE = new RegExp(`^(?:${LANGUAGE_CODES.join("|")})$`, "u");
 
+const CODE_LIST = LANGUAGE_CODES.join(", ");
+
 export const localeCode = t.UnionEnum(LANGUAGE_CODES, {
-  error: "Use the code of a language from the list.",
+  error: `Use the code of a language: ${CODE_LIST}.`,
 });
 
 export const localeQuery = t.Object(
@@ -73,18 +75,128 @@ export const localized = <T extends TSchema & AnySchema>(schema: T) =>
     ),
   );
 
-export const localizedEdit = <T extends TSchema>(schema: T) =>
-  localized(t.Nullable(schema));
-
 export const translated = localized(t.String());
 
-export const uniquePerLocale = (
-  texts: { [code in languageCode]?: string | null }[],
-) => {
-  const pairs = texts.flatMap((text) =>
-    Object.entries(text).flatMap(([locale, value]) =>
-      value === null ? [] : [`${locale}:${value}`],
+const extraFields = (item: object, fields: string[]) =>
+  Object.keys(item).filter((key) => key !== "locale" && !fields.includes(key));
+
+export const translation = <T extends TProperties>(fields: T) => {
+  const names = Object.keys(fields);
+  return t.Refine(
+    t.Object({ locale: localeCode, ...fields }, { additionalProperties: true }),
+    (item: object) =>
+      extraFields(item, names).length === 0 && Object.keys(item).length > 1,
+    (item: object) => {
+      const extra = extraFields(item, names);
+      return extra.length
+        ? `A translation has no ${extra.join(", ")}. Send locale with ${names.join(", ")}.`
+        : `Send locale with at least one of ${names.join(", ")}.`;
+    },
+  );
+};
+
+const repeated = (codes: languageCode[]) =>
+  codes.find((code, index) => codes.indexOf(code) !== index);
+
+export const translationList = <T extends TSchema>(item: T) =>
+  t.Refine(
+    t.Array(item, { minItems: 1, maxItems: LANGUAGE_CODES.length }),
+    (items: { locale: languageCode }[]) =>
+      !repeated(items.map(({ locale }) => locale)),
+    (items: { locale: languageCode }[]) =>
+      `Each language comes once: "${repeated(items.map(({ locale }) => locale))}" is sent twice.`,
+  );
+
+export interface TranslationEdits<
+  C extends { locale: languageCode } = { locale: languageCode },
+  U extends { locale: languageCode } = C,
+> {
+  create?: C[];
+  delete?: languageCode[];
+  update?: U[];
+}
+
+const OPERATIONS = ["create", "update", "delete"];
+
+export const editedLocales = ({
+  create = [],
+  update = [],
+  delete: removed = [],
+}: TranslationEdits) => [
+  ...create.map(({ locale }) => locale),
+  ...update.map(({ locale }) => locale),
+  ...removed,
+];
+
+const editsProblem = (edits: TranslationEdits) => {
+  const extra = Object.keys(edits).filter((key) => !OPERATIONS.includes(key));
+  if (extra.length) {
+    return `Translations take only create, update and delete, not ${extra.join(", ")}.`;
+  }
+  if (!Object.keys(edits).length) {
+    return "Send at least one of create, update and delete.";
+  }
+  const twice = repeated(editedLocales(edits));
+  return twice
+    ? `A language comes once across create, update and delete: "${twice}" is sent more than once.`
+    : "";
+};
+
+type AtLeastOneEdit<C, U> =
+  | { create: C[]; update?: U[]; delete?: languageCode[] }
+  | { create?: C[]; update: U[]; delete?: languageCode[] }
+  | { create?: C[]; update?: U[]; delete: languageCode[] };
+
+export const translationEdits = <
+  C extends TSchema & AnySchema,
+  U extends TSchema & AnySchema,
+>(
+  create: C,
+  update: U,
+) =>
+  t.Unsafe<AtLeastOneEdit<UnwrapSchema<C>, UnwrapSchema<U>>>(
+    t.Refine(
+      t.Object(
+        {
+          create: t.Optional(
+            t.Array(create, { minItems: 1, maxItems: LANGUAGE_CODES.length }),
+          ),
+          update: t.Optional(
+            t.Array(update, { minItems: 1, maxItems: LANGUAGE_CODES.length }),
+          ),
+          delete: t.Optional(
+            t.Array(localeCode, {
+              minItems: 1,
+              maxItems: LANGUAGE_CODES.length,
+            }),
+          ),
+        },
+        { additionalProperties: true },
+      ),
+      (edits: TranslationEdits) => !editsProblem(edits),
+      editsProblem,
     ),
+  );
+
+export const textTranslations = <T extends TSchema>(name: T) =>
+  translationList(translation({ name }));
+
+export const textEdits = <T extends TSchema & AnySchema>(name: T) =>
+  translationEdits(translation({ name }), translation({ name }));
+
+export interface textTranslation {
+  locale: languageCode;
+  name: string;
+}
+export type textEdits = TranslationEdits<textTranslation>;
+
+export const written = <T extends { locale: languageCode }>(
+  edits: TranslationEdits<T> | undefined,
+) => [...(edits?.create ?? []), ...(edits?.update ?? [])];
+
+export const uniquePerLocale = (lists: textTranslation[][]) => {
+  const pairs = lists.flatMap((list) =>
+    list.map(({ locale, name }) => `${locale}:${name}`),
   );
   return new Set(pairs).size === pairs.length;
 };

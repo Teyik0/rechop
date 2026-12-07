@@ -1289,9 +1289,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
             id: productId,
             expectedVersion: current.version,
             translations: {
-              [LOCALE]: {
-                description: "edited while a checkout holds the stock",
-              },
+              update: [
+                {
+                  locale: LOCALE,
+                  description: "edited while a checkout holds the stock",
+                },
+              ],
             },
           });
         },

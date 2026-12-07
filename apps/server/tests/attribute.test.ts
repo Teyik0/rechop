@@ -21,6 +21,7 @@ import {
   createTestCategory,
   expectDefined,
   LOCALE,
+  named,
   runBlocked,
 } from "./utils/helper";
 
@@ -29,6 +30,9 @@ const api = treaty(attributeRouter, { headers: { cookie } });
 const publicApi = treaty(attributeRouter);
 const query = { locale: LOCALE };
 const fr = (text: string) => ({ [LOCALE]: text });
+const renamed = (text: string) => ({ update: named(text) });
+const valuesOf = (texts: string[]) =>
+  texts.map((text) => ({ translations: named(text) }));
 
 const insertValues = async (
   tx: Pick<typeof db, "insert">,
@@ -74,14 +78,14 @@ describe.concurrent("Attribute routes test", () => {
     const value = client.attributes.values({ id: attribute.values[0].id });
     const results = await Promise.all([
       client.attributes.post({
-        name: fr("forbidden"),
+        translations: named("forbidden"),
         categoryId: category.id,
-        values: [fr("abc")],
+        values: valuesOf(["abc"]),
       }),
-      own.patch({ name: fr("forbidden") }),
+      own.patch({ translations: renamed("forbidden") }),
       own.delete(),
-      own.values.post({ name: fr("forbidden") }),
-      value.patch({ name: fr("forbidden") }),
+      own.values.post({ translations: named("forbidden") }),
+      value.patch({ translations: renamed("forbidden") }),
       value.delete(),
     ]);
     for (const { status } of results) {
@@ -96,9 +100,9 @@ describe.concurrent("Attribute routes test", () => {
 
   const createAttribute = async (name: string, values: string[]) => {
     const { data } = await api.attributes.post({
-      name: fr(name),
+      translations: named(name),
       categoryId: testCategory.id,
-      values: values.map(fr),
+      values: valuesOf(values),
     });
     expectDefined(data);
     return data;
@@ -161,9 +165,11 @@ describe.concurrent("Attribute routes test", () => {
 
       await api.attributes
         .values({ id: first.values[0].id })
-        .patch({ name: fr("renamed value") });
+        .patch({ translations: renamed("renamed value") });
       const attribute = api.attributes({ id: first.id });
-      const patched = await attribute.patch({ name: fr("renamed attribute") });
+      const patched = await attribute.patch({
+        translations: renamed("renamed attribute"),
+      });
       expect(patched.status).toBe(200);
       const after = await list();
       const byId = await attribute.get({ query });
@@ -349,9 +355,9 @@ describe.concurrent("Attribute routes test", () => {
           method: "POST",
           headers,
           body: JSON.stringify({
-            name: fr("origin"),
+            translations: named("origin"),
             categoryId: category.id,
-            values: [fr("france"), fr("india")],
+            values: valuesOf(["france", "india"]),
           }),
         }),
       );
@@ -367,18 +373,18 @@ describe.concurrent("Attribute routes test", () => {
         new Request(url, {
           method: "PATCH",
           headers,
-          body: JSON.stringify({ name: fr("renamed") }),
+          body: JSON.stringify({ translations: renamed("renamed") }),
         }),
       );
       expect(await patched.json()).toEqual(await (await get()).json());
     });
 
     test("should create a new attribute with values", async () => {
-      const values = ["powder", "whole", "flakes"].map(fr);
+      const values = ["powder", "whole", "flakes"];
       const { data, status } = await api.attributes.post({
-        name: fr("form"),
+        translations: named("form"),
         categoryId: testCategory.id,
-        values,
+        values: valuesOf(values),
       });
 
       expect(status).toBe(201);
@@ -388,34 +394,65 @@ describe.concurrent("Attribute routes test", () => {
         id: testCategory.id,
         name: fr(testCategory.name),
       });
-      expect(data.values.map(({ value }) => value)).toEqual(values);
+      expect(data.values.map(({ value }) => value)).toEqual(values.map(fr));
     });
 
     test.each([
-      ["invalid name", { name: fr("Invalid Name"), values: [fr("powder")] }],
-      ["empty values", { name: fr("form"), values: [] }],
+      [
+        "invalid name",
+        { translations: named("Invalid Name"), values: valuesOf(["powder"]) },
+      ],
+      ["empty values", { translations: named("form"), values: [] }],
       [
         "invalid values",
-        { name: fr("form"), values: ["Valid", "Invalid Value"].map(fr) },
+        {
+          translations: named("form"),
+          values: valuesOf(["Valid", "Invalid Value"]),
+        },
       ],
-      ["long name", { name: fr("a".repeat(101)), values: [fr("abc")] }],
-      ["long value", { name: fr("form"), values: [fr("a".repeat(101))] }],
+      [
+        "long name",
+        { translations: named("a".repeat(101)), values: valuesOf(["abc"]) },
+      ],
+      [
+        "long value",
+        { translations: named("form"), values: valuesOf(["a".repeat(101)]) },
+      ],
       [
         "too many values",
         {
-          name: fr("form"),
-          values: Array.from({ length: 101 }, (_, i) => fr(`value ${i}`)),
+          translations: named("form"),
+          values: valuesOf(Array.from({ length: 101 }, (_, i) => `value ${i}`)),
         },
       ],
       [
         "duplicate values in one language",
-        { name: fr("form"), values: [fr("abc"), fr("abc")] },
+        { translations: named("form"), values: valuesOf(["abc", "abc"]) },
       ],
-      ["trailing space", { name: fr("form"), values: [fr("abc ")] }],
-      ["double space", { name: fr("form"), values: [fr("abc  def")] }],
-      ["division sign", { name: fr("÷÷÷"), values: [fr("abc")] }],
-      ["no language", { name: {}, values: [fr("abc")] }],
-      ["value without language", { name: fr("form"), values: [{}] }],
+      [
+        "trailing space",
+        { translations: named("form"), values: valuesOf(["abc "]) },
+      ],
+      [
+        "double space",
+        { translations: named("form"), values: valuesOf(["abc  def"]) },
+      ],
+      [
+        "division sign",
+        { translations: named("÷÷÷"), values: valuesOf(["abc"]) },
+      ],
+      ["no language", { translations: [], values: valuesOf(["abc"]) }],
+      [
+        "value without language",
+        { translations: named("form"), values: [{ translations: [] }] },
+      ],
+      [
+        "one language twice",
+        {
+          translations: [...named("form"), ...named("forme")],
+          values: valuesOf(["abc"]),
+        },
+      ],
     ] satisfies [string, Omit<AttributeModel.postBody, "categoryId">][])(
       "should reject out of bounds input: %s",
       async (_, body) => {
@@ -430,9 +467,9 @@ describe.concurrent("Attribute routes test", () => {
 
     test("should reject a language not added to the shop", async () => {
       const { error } = await api.attributes.post({
-        name: { ...fr("form"), nl: "form" },
+        translations: [...named("form"), { locale: "nl", name: "form" }],
         categoryId: testCategory.id,
-        values: [fr("abc")],
+        values: valuesOf(["abc"]),
       });
 
       expect(error).toMatchObject({
@@ -443,22 +480,22 @@ describe.concurrent("Attribute routes test", () => {
 
     test("should accept values at the bounds", async () => {
       const category = await createTestCategory({ testDb });
-      const values = Array.from({ length: 100 }, (_, i) => fr(`cœur ${i}`));
+      const values = Array.from({ length: 100 }, (_, i) => `cœur ${i}`);
       const { data, status } = await api.attributes.post({
-        name: fr("œ".repeat(100)),
+        translations: named("œ".repeat(100)),
         categoryId: category.id,
-        values,
+        values: valuesOf(values),
       });
 
       expect(status).toBe(201);
-      expect(data?.values.map(({ value }) => value)).toEqual(values);
+      expect(data?.values.map(({ value }) => value)).toEqual(values.map(fr));
     });
 
     test("should reject non-existent category ID", async () => {
       const { error } = await api.attributes.post({
-        name: fr("form"),
+        translations: named("form"),
         categoryId: "00000000-0000-0000-0000-000000000000",
-        values: [fr("powder")],
+        values: valuesOf(["powder"]),
       });
 
       expect(error).toMatchObject({
@@ -478,17 +515,19 @@ describe.concurrent("Attribute routes test", () => {
       value: { code: "ATTRIBUTE_NAME_ALREADY_EXISTS" },
     };
 
-    const [created, renamed] = await Promise.all([
+    const [created, retitled] = await Promise.all([
       api.attributes.post({
-        name: fr(taken.name),
+        translations: named(taken.name),
         categoryId: category.id,
-        values: [fr("sample")],
+        values: valuesOf(["sample"]),
       }),
-      api.attributes({ id: other.id }).patch({ name: fr(taken.name) }),
+      api
+        .attributes({ id: other.id })
+        .patch({ translations: renamed(taken.name) }),
     ]);
 
     expect(created.error).toMatchObject(conflict);
-    expect(renamed.error).toMatchObject(conflict);
+    expect(retitled.error).toMatchObject(conflict);
     expect(
       await db
         .select({
@@ -523,7 +562,7 @@ describe.concurrent("Attribute routes test", () => {
             .from(attributeTable)
             .where(eq(attributeTable.id, attribute.id))
             .for("update"),
-        () => route.patch({ name: fr("renamed") }),
+        () => route.patch({ translations: renamed("renamed") }),
         (tx) =>
           insertValues(tx, [{ attributeId: attribute.id, value: "brand new" }]),
       );
@@ -537,7 +576,7 @@ describe.concurrent("Attribute routes test", () => {
 
       const { data, status } = await api
         .attributes({ id: attribute.id })
-        .patch({ name: fr("fragrance") });
+        .patch({ translations: renamed("fragrance") });
 
       expect(status).toBe(200);
       expectDefined(data);
@@ -555,7 +594,7 @@ describe.concurrent("Attribute routes test", () => {
       const attribute = await createAttribute("bitterness", ["low"]);
       const { error } = await api
         .attributes({ id: attribute.id })
-        .patch({ name: { [LOCALE]: null } });
+        .patch({ translations: { delete: [LOCALE] } });
 
       expect(error).toMatchObject({
         status: 409,
@@ -572,7 +611,7 @@ describe.concurrent("Attribute routes test", () => {
 
       const { error } = await api
         .attributes({ id: testAttr.id })
-        .patch({ name: fr("Invalid Name") });
+        .patch({ translations: renamed("Invalid Name") });
 
       expect(error).toMatchObject({ status: 422 });
     });
@@ -580,11 +619,63 @@ describe.concurrent("Attribute routes test", () => {
     test("should return 404 for non-existent attribute", async () => {
       const { error } = await api
         .attributes({ id: "00000000-0000-0000-0000-000000000000" })
-        .patch({ name: fr("texture") });
+        .patch({ translations: renamed("texture") });
 
       expect(error).toMatchObject({
         status: 404,
         value: { code: "ATTRIBUTE_NOT_FOUND" },
+      });
+    });
+
+    test("should refuse to create a language the attribute already has", async () => {
+      const attribute = await createAttribute("pungency", ["sharp"]);
+      const { error } = await api
+        .attributes({ id: attribute.id })
+        .patch({ translations: { create: named("piquant") } });
+
+      expect(error).toMatchObject({
+        status: 409,
+        value: {
+          code: "TRANSLATION_ALREADY_EXISTS",
+          detail: `This attribute already has a "${LOCALE}" translation. Send it under update to change it.`,
+        },
+      });
+    });
+
+    test.each([
+      ["update", { update: [{ locale: "de", name: "scharf" }] }],
+      ["delete", { delete: ["de"] }],
+    ] satisfies [string, AttributeModel.patchBody["translations"]][])(
+      "should refuse to %s a language the attribute does not have",
+      async (operation, translations) => {
+        const attribute = await createAttribute(`texture ${operation}`, [
+          "rough",
+        ]);
+        const { error } = await api
+          .attributes({ id: attribute.id })
+          .patch({ translations });
+
+        expect(error).toMatchObject({
+          status: 404,
+          value: {
+            code: "TRANSLATION_NOT_FOUND",
+            detail:
+              'This attribute has no "de" translation to update or delete. Send it under create to add it.',
+          },
+        });
+      },
+    );
+
+    test("should refuse one language in two operations", async () => {
+      const [testAttr] = testAttributes;
+      expectDefined(testAttr);
+      const { error } = await api.attributes({ id: testAttr.id }).patch({
+        translations: { update: named("heat level"), delete: [LOCALE] },
+      });
+
+      expect(error).toMatchObject({
+        status: 422,
+        value: { property: "/translations" },
       });
     });
   });
@@ -632,7 +723,7 @@ describe.concurrent("Attribute routes test", () => {
 
       const { data, status } = await api
         .attributes({ id: testAttr.id })
-        .values.post({ name: fr("france") });
+        .values.post({ translations: named("france") });
 
       expect(status).toBe(201);
       expect(data).toMatchObject({
@@ -646,7 +737,7 @@ describe.concurrent("Attribute routes test", () => {
 
       const { error } = await api
         .attributes({ id: attribute.id })
-        .values.post({ name: fr("fine") });
+        .values.post({ translations: named("fine") });
 
       expect(error).toMatchObject({
         status: 409,
@@ -660,7 +751,7 @@ describe.concurrent("Attribute routes test", () => {
 
       const { error } = await api
         .attributes({ id: testAttr.id })
-        .values.post({ name: fr("Invalid Value") });
+        .values.post({ translations: named("Invalid Value") });
 
       expect(error).toMatchObject({ status: 422 });
     });
@@ -668,7 +759,7 @@ describe.concurrent("Attribute routes test", () => {
     test("should return 400 for non-existent attribute", async () => {
       const { error } = await api
         .attributes({ id: "00000000-0000-0000-0000-000000000000" })
-        .values.post({ name: fr("france") });
+        .values.post({ translations: named("france") });
 
       expect(error).toMatchObject({
         status: 400,
@@ -688,7 +779,7 @@ describe.concurrent("Attribute routes test", () => {
 
       const { data, status } = await api.attributes
         .values({ id: testValue.id })
-        .patch({ name: fr("extreme") });
+        .patch({ translations: renamed("extreme") });
 
       expect(status).toBe(200);
       expect(data).toEqual({
@@ -705,13 +796,13 @@ describe.concurrent("Attribute routes test", () => {
       expectDefined(cold);
       const conflict = await api.attributes
         .values({ id: warm.id })
-        .patch({ name: fr("cold") });
+        .patch({ translations: renamed("cold") });
       expect(conflict.error).toMatchObject({
         status: 409,
         value: { code: "ATTRIBUTE_VALUE_ALREADY_EXISTS" },
       });
       const rename = (id: string, name: string) =>
-        api.attributes.values({ id }).patch({ name: fr(name) });
+        api.attributes.values({ id }).patch({ translations: renamed(name) });
       expect((await rename(warm.id, "tepid")).status).toBe(200);
       expect((await rename(cold.id, "warm")).status).toBe(200);
       expect((await rename(warm.id, "cold")).status).toBe(200);
@@ -730,13 +821,54 @@ describe.concurrent("Attribute routes test", () => {
       expectDefined(value);
       const { error } = await api.attributes
         .values({ id: value.id })
-        .patch({ name: { [LOCALE]: null } });
+        .patch({ translations: { delete: [LOCALE] } });
 
       expect(error).toMatchObject({
         status: 409,
         value: { code: "TRANSLATION_REQUIRED" },
       });
     });
+
+    test("should refuse to create a language the value already has", async () => {
+      const attribute = await createAttribute("acidity", ["tart"]);
+      const [value] = attribute.values;
+      expectDefined(value);
+      const { error } = await api.attributes
+        .values({ id: value.id })
+        .patch({ translations: { create: named("acide") } });
+
+      expect(error).toMatchObject({
+        status: 409,
+        value: {
+          code: "TRANSLATION_ALREADY_EXISTS",
+          detail: `This attribute value already has a "${LOCALE}" translation. Send it under update to change it.`,
+        },
+      });
+    });
+
+    test.each([
+      ["update", { update: [{ locale: "de", name: "sauer" }] }],
+      ["delete", { delete: ["de"] }],
+    ] satisfies [string, AttributeModel.patchBody["translations"]][])(
+      "should refuse to %s a language the value does not have",
+      async (operation, translations) => {
+        const attribute = await createAttribute(`tang ${operation}`, ["zesty"]);
+        const [value] = attribute.values;
+        expectDefined(value);
+        const { error } = await api.attributes
+          .values({ id: value.id })
+          .patch({ translations });
+
+        expect(error).toMatchObject({
+          status: 404,
+          value: {
+            code: "TRANSLATION_NOT_FOUND",
+            detail:
+              'This attribute value has no "de" translation to update or delete. Send it under create to add it.',
+          },
+        });
+      },
+    );
 
     test("should reject invalid value names", async () => {
       const [testAttr] = testAttributes;
@@ -745,7 +877,7 @@ describe.concurrent("Attribute routes test", () => {
 
       const { error } = await api.attributes
         .values({ id: testValue.id })
-        .patch({ name: fr("Invalid Value") });
+        .patch({ translations: renamed("Invalid Value") });
 
       expect(error).toMatchObject({ status: 422 });
     });
@@ -753,7 +885,7 @@ describe.concurrent("Attribute routes test", () => {
     test("should return 404 for non-existent value", async () => {
       const { error } = await api.attributes
         .values({ id: "00000000-0000-0000-0000-000000000000" })
-        .patch({ name: fr("extreme") });
+        .patch({ translations: renamed("extreme") });
 
       expect(error).toMatchObject({
         status: 404,

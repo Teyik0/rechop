@@ -543,7 +543,9 @@ describe.concurrent("Product stock", () => {
       expectDefined(first);
       expectDefined(second);
       const { status, error } = await patch(product, {
-        translations: { [LOCALE]: { name: `renamed ${randomLowerString(8)}` } },
+        translations: {
+          update: [{ locale: LOCALE, name: `renamed ${randomLowerString(8)}` }],
+        },
         inventories: {
           update: [
             { id: first.id, adjust: 2 },
@@ -776,7 +778,9 @@ describe.concurrent("Product stock", () => {
     it("rejects a link to a stock that does not exist, and writes nothing", async () => {
       const product = await units();
       const { status, error } = await patch(product, {
-        translations: { [LOCALE]: { name: `renamed ${randomLowerString(8)}` } },
+        translations: {
+          update: [{ locale: LOCALE, name: `renamed ${randomLowerString(8)}` }],
+        },
         variants: {
           update: [
             {

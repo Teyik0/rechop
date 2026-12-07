@@ -5,7 +5,12 @@ import { status } from "elysia";
 
 import { attributeTable, attributeValueTable } from "../../../drizzle/schema";
 import { lockLocales } from "../locales/helpers/queries";
-import { translationProblem } from "../locales/helpers/translations";
+import {
+  createdTexts,
+  editedTexts,
+  textEditProblem,
+  translationProblem,
+} from "../locales/helpers/translations";
 import type { uuidGuard } from "../shared";
 import {
   AttributeCategoryNotFound,
@@ -53,8 +58,10 @@ export const attributeService = {
     return (await find(id)) ?? new AttributeNotFound();
   },
 
-  async post({ name, categoryId, values: created }: AttributeModel.postBody) {
+  async post({ translations, categoryId, values }: AttributeModel.postBody) {
     const id = Bun.randomUUIDv7();
+    const name = createdTexts(translations);
+    const created = values.map((value) => createdTexts(value.translations));
     const outcome = await catchConstraints(
       [AttributeNameTaken, AttributeValueTaken, AttributeCategoryNotFound],
       db.transaction(async (tx) => {
@@ -88,26 +95,37 @@ export const attributeService = {
     return await db.$count(attributeTable);
   },
 
-  async patch({ id, name }: AttributeModel.patchBody & uuidGuard) {
+  async patch({ id, translations }: AttributeModel.patchBody & uuidGuard) {
     const patched = await catchConstraints(
       [AttributeNameTaken],
       db.transaction(
         async (tx) => {
-          const untranslated = translationProblem(await lockLocales(tx), {
-            edited: [name],
-          });
-          if (untranslated) {
-            return untranslated;
-          }
+          const locales = await lockLocales(tx);
           const [attribute] = await tx
-            .update(attributeTable)
-            .set({ updatedAt: new Date() })
+            .select({ categoryId: attributeTable.categoryId })
+            .from(attributeTable)
             .where(eq(attributeTable.id, id))
-            .returning({ categoryId: attributeTable.categoryId });
-          if (!attribute) {
+            .for("update");
+          const current = await find(id, tx);
+          if (!(attribute && current)) {
             return new AttributeNotFound();
           }
-          await writeAttributeNames(tx, attribute.categoryId, [{ id, name }]);
+          const invalid = textEditProblem(
+            "This attribute",
+            locales,
+            current.name,
+            translations,
+          );
+          if (invalid) {
+            return invalid;
+          }
+          await tx
+            .update(attributeTable)
+            .set({ updatedAt: new Date() })
+            .where(eq(attributeTable.id, id));
+          await writeAttributeNames(tx, attribute.categoryId, [
+            { id, name: editedTexts(translations) },
+          ]);
           return (await find(id, tx)) as AttributeModel.attributeResult;
         },
         { isolationLevel: "read committed" },
@@ -141,8 +159,9 @@ export const attributeService = {
 };
 
 export const attributeValueService = {
-  async post({ id, name }: AttributeValueModel.postBody & uuidGuard) {
+  async post({ id, translations }: AttributeValueModel.postBody & uuidGuard) {
     const valueId = Bun.randomUUIDv7();
+    const name = createdTexts(translations);
     const inserted = await catchConstraints(
       [AttributeValueTaken, AttributeValueAttributeNotFound],
       db.transaction(async (tx) => {
@@ -174,27 +193,40 @@ export const attributeValueService = {
     });
   },
 
-  async patch({ id, name }: AttributeValueModel.patchBody & uuidGuard) {
+  async patch({ id, translations }: AttributeValueModel.patchBody & uuidGuard) {
     const updated = await catchConstraints(
       [AttributeValueTaken],
       db.transaction(
         async (tx) => {
-          const untranslated = translationProblem(await lockLocales(tx), {
-            edited: [name],
-          });
-          if (untranslated) {
-            return untranslated;
-          }
+          const locales = await lockLocales(tx);
           const [value] = await tx
-            .update(attributeValueTable)
-            .set({ updatedAt: new Date() })
+            .select({ attributeId: attributeValueTable.attributeId })
+            .from(attributeValueTable)
             .where(eq(attributeValueTable.id, id))
-            .returning({ attributeId: attributeValueTable.attributeId });
-          if (!value) {
+            .for("update");
+          const current = await findValue(id, tx);
+          if (!(value && current)) {
             return new AttributeValueNotFound();
           }
+          const invalid = textEditProblem(
+            "This attribute value",
+            locales,
+            current.value,
+            translations,
+          );
+          if (invalid) {
+            return invalid;
+          }
+          await tx
+            .update(attributeValueTable)
+            .set({ updatedAt: new Date() })
+            .where(eq(attributeValueTable.id, id));
           await writeAttributeValues(tx, [
-            { id, attributeId: value.attributeId, value: name },
+            {
+              id,
+              attributeId: value.attributeId,
+              value: editedTexts(translations),
+            },
           ]);
           return (await findValue(
             id,

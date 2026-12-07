@@ -1,13 +1,14 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
-import type { languageCode } from "../locales/model";
+import type { textEdits, textTranslation } from "../locales/model";
 import {
   localeCode,
-  localized,
-  localizedEdit,
+  textEdits as textEditsSchema,
+  textTranslations,
   translated,
   uniquePerLocale,
+  written,
 } from "../locales/model";
 import {
   imageResult,
@@ -32,25 +33,33 @@ export const getQuery = t.Object(
 );
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
+export const valueCreate = t.Object(
+  { translations: textTranslations(nameLowerPatternWithNumber) },
+  { additionalProperties: false },
+);
+
 const attributeValues = t.Refine(
-  t.Array(localized(nameLowerPatternWithNumber), {
-    minItems: 1,
-    maxItems: MAX_ATTRIBUTE_VALUES,
-  }),
-  uniquePerLocale,
+  t.Array(valueCreate, { minItems: 1, maxItems: MAX_ATTRIBUTE_VALUES }),
+  (values: { translations: textTranslation[] }[]) =>
+    uniquePerLocale(values.map(({ translations }) => translations)),
   () => "Attribute values must be unique in each language",
 );
 
 export const postAttribute = t.Object(
   {
-    name: localized(nameLowerPattern),
+    translations: textTranslations(nameLowerPattern),
     values: attributeValues,
   },
   { additionalProperties: false },
 );
 export const uniqueAttributeNames = (
-  attributes: { name?: { [code in languageCode]?: string | null } }[],
-) => uniquePerLocale(attributes.flatMap(({ name }) => (name ? [name] : [])));
+  attributes: { translations?: textTranslation[] | textEdits }[],
+) =>
+  uniquePerLocale(
+    attributes.map(({ translations }) =>
+      Array.isArray(translations) ? translations : written(translations),
+    ),
+  );
 export const uniqueAttributeNamesMessage = () =>
   "Attribute names must be unique within a category, in each language";
 
@@ -63,7 +72,7 @@ export type postAttribute = UnwrapSchema<typeof postAttributes>;
 
 export const postBody = t.Object(
   {
-    name: localized(nameLowerPattern),
+    translations: textTranslations(nameLowerPattern),
     file: t.File({ type: "image/*", maxSize: "7m" }),
     attributes: t.Optional(postAttributes),
   },
@@ -75,7 +84,7 @@ export const attributeValueOperations = t.Refine(
   t.Object(
     {
       create: t.Optional(
-        t.Array(localized(nameLowerPatternWithNumber), {
+        t.Array(valueCreate, {
           minItems: 1,
           maxItems: MAX_ATTRIBUTE_VALUES,
         }),
@@ -83,7 +92,10 @@ export const attributeValueOperations = t.Refine(
       update: t.Optional(
         t.Array(
           t.Object(
-            { id: uuid, value: localizedEdit(nameLowerPatternWithNumber) },
+            {
+              id: uuid,
+              translations: textEditsSchema(nameLowerPatternWithNumber),
+            },
             { additionalProperties: false },
           ),
           {
@@ -106,7 +118,10 @@ export const attributeValueOperations = t.Refine(
     const { create = [], update = [] } = operations;
     return (
       onceEach(operations) &&
-      uniquePerLocale([...create, ...update.map(({ value }) => value)])
+      uniquePerLocale([
+        ...create.map(({ translations }) => translations),
+        ...update.map(({ translations }) => written(translations)),
+      ])
     );
   },
   () =>
@@ -125,7 +140,7 @@ export const attributeOperations = t.Refine(
           t.Object(
             {
               id: t.String({ format: "uuid" }),
-              name: t.Optional(localizedEdit(nameLowerPattern)),
+              translations: t.Optional(textEditsSchema(nameLowerPattern)),
               values: t.Optional(attributeValueOperations),
             },
             { additionalProperties: false },
@@ -154,7 +169,7 @@ export type attributeOperations = UnwrapSchema<typeof attributeOperations>;
 
 export const patchBody = t.Object(
   {
-    name: t.Optional(localizedEdit(nameLowerPattern)),
+    translations: t.Optional(textEditsSchema(nameLowerPattern)),
     file: t.Optional(t.File({ type: "image/*", maxSize: "7m" })),
     attributes: t.Optional(attributeOperations),
   },

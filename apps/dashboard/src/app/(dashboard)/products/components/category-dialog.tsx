@@ -1,7 +1,14 @@
 import * as CategoryModel from "@spice-world/server/modules/categories/model";
+import {
+  localeEntries,
+  localized,
+  uniquePerLocale,
+} from "@spice-world/server/modules/locales/model";
 import { resolveCategory } from "@spice-world/server/modules/locales/resolve";
 import {
+  MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
+  nameLowerPattern,
   nameLowerPatternWithNumber,
 } from "@spice-world/server/modules/shared";
 import { Badge } from "@spice-world/ui/components/badge";
@@ -41,7 +48,6 @@ import {
 import { Input } from "@spice-world/ui/components/input";
 import { Spinner } from "@spice-world/ui/components/spinner";
 import { standardSchema } from "@spice-world/ui/lib/schema";
-import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { ImageIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { Dispatch, ReactElement, SetStateAction } from "react";
@@ -56,7 +62,7 @@ import type { Texts } from "../../../../lib/locales";
 import {
   languageName,
   LanguageSwitch,
-  textChanges,
+  nameEdits,
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
@@ -68,22 +74,51 @@ type Names = Texts<string>;
 
 const draftBody = (file: typeof CategoryModel.postBody.properties.file) =>
   t.Object({
-    name: CategoryModel.postBody.properties.name,
+    name: localized(nameLowerPattern),
     file,
     attributes: t.Refine(
-      t.Array(t.Object(CategoryModel.postAttribute.properties), {
-        maxItems: MAX_ATTRIBUTES,
-      }),
-      CategoryModel.uniqueAttributeNames,
+      t.Array(
+        t.Object({
+          name: localized(nameLowerPattern),
+          values: t.Refine(
+            t.Array(localized(nameLowerPatternWithNumber), {
+              minItems: 1,
+              maxItems: MAX_ATTRIBUTE_VALUES,
+            }),
+            (values: Names[]) =>
+              uniquePerLocale(
+                values.map((value) =>
+                  localeEntries(value).map(([locale, name]) => ({
+                    locale,
+                    name,
+                  })),
+                ),
+              ),
+            () => "Attribute values must be unique in each language",
+          ),
+        }),
+        { maxItems: MAX_ATTRIBUTES },
+      ),
+      (attributes: { name: Names }[]) =>
+        uniquePerLocale(
+          attributes.map(({ name }) =>
+            localeEntries(name).map(([locale, text]) => ({
+              locale,
+              name: text,
+            })),
+          ),
+        ),
       CategoryModel.uniqueAttributeNamesMessage,
     ),
   });
 
-type Draft = UnwrapSchema<typeof CategoryModel.postAttribute> & {
+interface Draft {
   id?: string;
   key: string;
+  name: Names;
   valueIds: (string | undefined)[];
-};
+  values: Names[];
+}
 const valueSchema = standardSchema(nameLowerPatternWithNumber)["~standard"];
 
 const emptyAttribute = (name: Names): Draft => ({
@@ -100,31 +135,59 @@ function attributeOperations(
   drafts: Draft[],
 ): CategoryModel.attributeOperations | undefined {
   const create = drafts.flatMap(({ id, name, values }) =>
-    id ? [] : [{ name, values }],
+    id
+      ? []
+      : [
+          {
+            translations: localeEntries(name).map(([locale, text]) => ({
+              locale,
+              name: text,
+            })),
+            values: values.map((value) => ({
+              translations: localeEntries(value).map(([locale, text]) => ({
+                locale,
+                name: text,
+              })),
+            })),
+          },
+        ],
   );
   const update = drafts.flatMap(({ id, name, values, valueIds }) => {
     const attribute = saved.find((a) => a.id === id);
     if (!attribute) {
       return [];
     }
-    const added = values.filter((_, index) => !valueIds[index]);
+    const added = values.flatMap((value, index) =>
+      valueIds[index]
+        ? []
+        : [
+            {
+              translations: localeEntries(value).map(([locale, text]) => ({
+                locale,
+                name: text,
+              })),
+            },
+          ],
+    );
     const removed = attribute.values.filter((v) => !valueIds.includes(v.id));
     const edited = values.flatMap((value, index) => {
       const before = attribute.values.find((v) => v.id === valueIds[index]);
-      const changes = before && textChanges(before.value, value);
-      return before && changes ? [{ id: before.id, value: changes }] : [];
+      const changes = before && nameEdits(before.value, value);
+      return before && changes
+        ? [{ id: before.id, translations: changes }]
+        : [];
     });
     const ops = {
       ...(added.length && { create: added }),
       ...(edited.length && { update: edited }),
       ...(removed.length && { delete: removed.map((v) => v.id) }),
     };
-    const renamed = textChanges(attribute.name, name);
+    const renamed = nameEdits(attribute.name, name);
     return renamed || Object.keys(ops).length
       ? [
           {
             id: attribute.id,
-            ...(renamed && { name: renamed }),
+            ...(renamed && { translations: renamed }),
             ...(Object.keys(ops).length && { values: ops }),
           },
         ]
@@ -333,12 +396,22 @@ function CategoryForm({
     onSubmit: async ({ value: { attributes, file, name } }) => {
       if (!category) {
         const { data, error } = await api.categories.post({
-          name,
+          translations: localeEntries(name).map(([code, text]) => ({
+            locale: code,
+            name: text,
+          })),
           file: file as File,
           ...(attributes.length && {
-            attributes: attributes.map(({ name: text, values }) => ({
-              name: text,
-              values,
+            attributes: attributes.map((attribute) => ({
+              translations: localeEntries(attribute.name).map(
+                ([code, text]) => ({ locale: code, name: text }),
+              ),
+              values: attribute.values.map((value) => ({
+                translations: localeEntries(value).map(([code, text]) => ({
+                  locale: code,
+                  name: text,
+                })),
+              })),
             })),
           }),
         });
@@ -351,13 +424,13 @@ function CategoryForm({
         return;
       }
       const operations = attributeOperations(category.attributes, attributes);
-      const renamed = textChanges(category.name, name);
+      const renamed = nameEdits(category.name, name);
       if (!(renamed || file || operations)) {
         onSaved(category);
         return;
       }
       const { data, error } = await api.categories({ id: category.id }).patch({
-        ...(renamed && { name: renamed }),
+        ...(renamed && { translations: renamed }),
         ...(file && { file }),
         ...(operations && { attributes: operations }),
       });

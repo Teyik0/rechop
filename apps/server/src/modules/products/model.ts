@@ -13,8 +13,10 @@ import {
 import {
   localeCode,
   localized,
-  localizedEdit,
   translated,
+  translation,
+  translationEdits,
+  translationList,
 } from "../locales/model";
 import { imageResult, onceEach, skip, take, uuid, WORD } from "../shared";
 
@@ -30,18 +32,33 @@ const productName = t.String({
     "Use 3 to 100 lowercase letters, with single spaces between words. A product cannot be named new.",
 });
 
+const productDescription = t.String({
+  minLength: 1,
+  maxLength: MAX_DESCRIPTION,
+  error: `Use 1 to ${MAX_DESCRIPTION} characters.`,
+});
+
 export const productTranslation = t.Object(
-  {
-    name: productName,
-    description: t.String({
-      minLength: 1,
-      maxLength: MAX_DESCRIPTION,
-      error: `Use 1 to ${MAX_DESCRIPTION} characters.`,
-    }),
-  },
+  { name: productName, description: productDescription },
   { additionalProperties: false },
 );
 export type productTranslation = UnwrapSchema<typeof productTranslation>;
+
+const productTranslationCreate = translation({
+  name: productName,
+  description: productDescription,
+});
+
+export const productTranslationEdits = translationEdits(
+  productTranslationCreate,
+  translation({
+    name: t.Optional(productName),
+    description: t.Optional(productDescription),
+  }),
+);
+export type productTranslationEdits = UnwrapSchema<
+  typeof productTranslationEdits
+>;
 
 export const currency = t.Literal("EUR");
 export type currency = UnwrapSchema<typeof currency>;
@@ -305,7 +322,7 @@ export const variantOperations = t.Refine(
 export type variantOperations = UnwrapSchema<typeof variantOperations>;
 
 const productCreate = {
-  translations: localized(productTranslation),
+  translations: translationList(productTranslationCreate),
   status: productStatus,
   categoryId: uuid,
   images: t.Refine(
@@ -350,14 +367,7 @@ const patchRefsProblem = ({
 export const patchBody = t.Refine(
   t.Object(
     {
-      translations: t.Optional(
-        localizedEdit(
-          t.Partial(productTranslation, {
-            additionalProperties: false,
-            minProperties: 1,
-          }),
-        ),
-      ),
+      translations: t.Optional(productTranslationEdits),
       status: t.Optional(productStatus),
       categoryId: t.Optional(uuid),
       inventories: t.Optional(inventoryOperations),
@@ -376,14 +386,7 @@ const bulkProduct = t.Object(
   {
     id: uuid,
     version: t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
-    translations: t.Optional(
-      localized(
-        t.Partial(productTranslation, {
-          additionalProperties: false,
-          minProperties: 1,
-        }),
-      ),
-    ),
+    translations: t.Optional(productTranslationEdits),
     status: t.Optional(productStatus),
     collectionIds: t.Optional(t.Array(uuid, { uniqueItems: true })),
   },

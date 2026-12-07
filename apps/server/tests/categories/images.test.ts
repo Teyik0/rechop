@@ -15,6 +15,7 @@ import {
   expireCdnCopies,
   file,
   LOCALE,
+  named,
   waitFor,
 } from "../utils/helper";
 import {
@@ -92,7 +93,9 @@ describe.concurrent("category images", () => {
         const result =
           operation === "patch"
             ? await api.categories({ id: category.id }).patch({
-                name: { [LOCALE]: `${category.name} renamed` },
+                translations: {
+                  update: named(`${category.name} renamed`),
+                },
                 file: file(filePath2),
               })
             : await api.categories({ id: category.id }).delete();
@@ -135,10 +138,10 @@ describe.concurrent("category images", () => {
       .get({ query: { locale: LOCALE } });
     const { error } =
       operation === "post"
-        ? await api.categories.post({ name: { [LOCALE]: name }, file: image })
+        ? await api.categories.post({ translations: named(name), file: image })
         : await api
             .categories({ id: category.id })
-            .patch({ name: { [LOCALE]: name }, file: image });
+            .patch({ translations: { update: named(name) }, file: image });
     expect(
       (
         await api

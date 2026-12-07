@@ -5,11 +5,11 @@ import {
   collectionTable,
   productTranslationTable,
 } from "../../../../drizzle/schema";
-import { LocaleNotFound } from "../../locales/errors";
+import { LocaleNotFound, TranslationRequired } from "../../locales/errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
 import { defaultLocale } from "../../locales/helpers/queries";
 import type { languageCode } from "../../locales/model";
-import { localeEntries } from "../../locales/model";
+import { editedLocales, localeEntries } from "../../locales/model";
 import {
   BulkProductsRejected,
   ProductCollectionNotFound,
@@ -22,7 +22,7 @@ import { validateChange } from "../validators/change";
 import { renamed } from "./purge";
 import { slugOf } from "./slug";
 import type { TranslationChange } from "./translations";
-import { completed } from "./translations";
+import { editedTranslations } from "./translations";
 
 export async function readBulk(tx: Tx, ids: string[]) {
   const products = await tx.query.product.findMany({
@@ -99,10 +99,13 @@ function changeProblems(
       ],
     };
   }
-  const unknown = Object.keys(product.translations ?? {}).find(
+  const unknown = editedLocales(product.translations ?? {}).find(
     (code) => !locales.some((locale) => locale.code === code),
   );
-  const texts = completed(found.translations, product.translations);
+  const required = product.translations?.delete?.find((code) =>
+    locales.some((locale) => locale.code === code && locale.enabled),
+  );
+  const texts = editedTranslations(found.translations, product.translations);
   const invalid = validateChange({
     product: found,
     category: found.category,
@@ -121,6 +124,7 @@ function changeProblems(
           },
         ]
       : []),
+    ...(required ? [{ error: new TranslationRequired(required) }] : []),
     ...(texts instanceof Error ? [{ error: texts }] : []),
     ...(invalid ? [{ error: invalid }] : []),
     ...(missing.length

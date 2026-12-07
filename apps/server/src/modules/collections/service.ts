@@ -9,7 +9,9 @@ import {
 } from "../../../drizzle/schema";
 import { defaultLocale, lockLocales } from "../locales/helpers/queries";
 import {
-  lockEdited,
+  createdTexts,
+  editedTexts,
+  textEditProblem,
   translationProblem,
 } from "../locales/helpers/translations";
 import type { ExpectedVersion, uuidGuard } from "../shared";
@@ -50,8 +52,13 @@ export const collectionService = {
     return (await find(id)) ?? new CollectionNotFound();
   },
 
-  async post({ handle, name, productIds = [] }: CollectionModel.postBody) {
+  async post({
+    handle,
+    translations,
+    productIds = [],
+  }: CollectionModel.postBody) {
     const id = Bun.randomUUIDv7();
+    const name = createdTexts(translations);
     const collection = await catchConstraints(
       [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
       db.transaction(async (tx) => {
@@ -79,16 +86,31 @@ export const collectionService = {
   async patch({
     id,
     handle,
-    name,
+    translations,
     productIds,
     expectedVersion,
   }: uuidGuard & CollectionModel.patchBody & ExpectedVersion) {
     const result = await catchConstraints(
       [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
       db.transaction(async (tx) => {
-        const locales = await lockEdited(tx, name);
-        if (locales instanceof Error) {
-          return locales;
+        const locales = translations ? await lockLocales(tx) : [];
+        const current = await find(id, tx);
+        if (!current) {
+          return new CollectionNotFound();
+        }
+        if (current.version !== expectedVersion) {
+          return new CollectionVersionConflict();
+        }
+        const invalid =
+          translations &&
+          textEditProblem(
+            "This collection",
+            locales,
+            current.name,
+            translations,
+          );
+        if (invalid) {
+          return invalid;
         }
         const [row] = await tx
           .update(collectionTable)
@@ -105,8 +127,8 @@ export const collectionService = {
             ? new CollectionVersionConflict()
             : new CollectionNotFound();
         }
-        if (name) {
-          await writeCollectionName(tx, id, name);
+        if (translations) {
+          await writeCollectionName(tx, id, editedTexts(translations));
         }
         if (productIds) {
           await setProducts(tx, id, productIds);

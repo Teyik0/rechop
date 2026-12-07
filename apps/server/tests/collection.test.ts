@@ -16,6 +16,7 @@ import {
   expectNoDrift,
   LOCALE,
   mockUtapi,
+  named,
   randomLowerString,
   translated,
 } from "./utils/helper";
@@ -30,6 +31,14 @@ describe.concurrent("Collection routes test", () => {
   const missingId = "00000000-0000-4000-8000-000000000000";
   const handle = () => `test-${randomLowerString(10)}`;
   const fields = (h: string, name: string) => ({
+    handle: h,
+    translations: named(name),
+  });
+  const edit = (h: string, name: string) => ({
+    handle: h,
+    translations: { update: named(name) },
+  });
+  const shown = (h: string, name: string) => ({
     handle: h,
     name: { [LOCALE]: name },
   });
@@ -52,7 +61,7 @@ describe.concurrent("Collection routes test", () => {
     const collection = client.collections({ id: data.id });
     const results = await Promise.all([
       client.collections.post(fields(handle(), "Nope")),
-      collection.patch(fields(handle(), "Nope"), {
+      collection.patch(edit(handle(), "Nope"), {
         headers: { "x-version": 1 },
       }),
       collection.delete(),
@@ -81,7 +90,7 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(data);
       expect(data).toEqual({
         id: data.id,
-        ...fields(h, "Featured"),
+        ...shown(h, "Featured"),
         productIds: [c.id, a.id, b.id],
         version: 1,
         createdAt: expect.any(Date),
@@ -171,7 +180,10 @@ describe.concurrent("Collection routes test", () => {
     test("rejects a language not added to the shop", async () => {
       const { error, status } = await api.collections.post({
         handle: handle(),
-        name: { [LOCALE]: "Known", nl: "Unknown" },
+        translations: [
+          { locale: LOCALE, name: "Known" },
+          { locale: "nl", name: "Unknown" },
+        ],
       });
       expect(status).toBe(404);
       expect(error?.value).toMatchObject({ code: "LOCALE_NOT_FOUND" });
@@ -181,7 +193,7 @@ describe.concurrent("Collection routes test", () => {
       const code = await disabledLocale("ca");
       const { error, status } = await api.collections.post({
         handle: handle(),
-        name: { [code]: "Only draft" },
+        translations: [{ locale: code, name: "Only draft" }],
       });
       expect(status).toBe(422);
       expect(error?.value).toMatchObject({ code: "TRANSLATION_MISSING" });
@@ -191,7 +203,10 @@ describe.concurrent("Collection routes test", () => {
       const code = await disabledLocale("da");
       const { data: created } = await api.collections.post({
         handle: handle(),
-        name: { [LOCALE]: "Kept", [code]: "Dropped" },
+        translations: [
+          { locale: LOCALE, name: "Kept" },
+          { locale: code, name: "Dropped" },
+        ],
       });
       expectDefined(created);
       expect(created.name).toEqual({ [LOCALE]: "Kept", [code]: "Dropped" });
@@ -206,7 +221,10 @@ describe.concurrent("Collection routes test", () => {
       const code = await disabledLocale("el");
       const created = await api.collections.post({
         handle: handle(),
-        name: { [LOCALE]: "First", [code]: "Premier" },
+        translations: [
+          { locale: LOCALE, name: "First" },
+          { locale: code, name: "Premier" },
+        ],
       });
       expectDefined(created.data);
       const moved = handle();
@@ -229,13 +247,16 @@ describe.concurrent("Collection routes test", () => {
       const h = handle();
       const created = await api.collections.post({
         handle: h,
-        name: { [LOCALE]: "Before", [code]: "Avant" },
+        translations: [
+          { locale: LOCALE, name: "Before" },
+          { locale: code, name: "Avant" },
+        ],
       });
       expectDefined(created.data);
       const { data, status } = await api
         .collections({ id: created.data.id })
         .patch(
-          { name: { [LOCALE]: "After" } },
+          { translations: { update: [{ locale: LOCALE, name: "After" }] } },
           { headers: { "x-version": created.data.version } },
         );
       expect(status).toBe(200);
@@ -250,12 +271,15 @@ describe.concurrent("Collection routes test", () => {
       const code = await disabledLocale("fi");
       const created = await api.collections.post({
         handle: handle(),
-        name: { [LOCALE]: "Both", [code]: "Les deux" },
+        translations: [
+          { locale: LOCALE, name: "Both" },
+          { locale: code, name: "Les deux" },
+        ],
       });
       expectDefined(created.data);
       const collection = api.collections({ id: created.data.id });
       const required = await collection.patch(
-        { name: { [LOCALE]: null } },
+        { translations: { delete: [LOCALE] } },
         { headers: { "x-version": created.data.version } },
       );
       expect(required.status).toBe(409);
@@ -263,7 +287,7 @@ describe.concurrent("Collection routes test", () => {
         code: "TRANSLATION_REQUIRED",
       });
       const { data, status } = await collection.patch(
-        { name: { [code]: null } },
+        { translations: { delete: [code] } },
         { headers: { "x-version": created.data.version } },
       );
       expect(status).toBe(200);
@@ -272,6 +296,68 @@ describe.concurrent("Collection routes test", () => {
         version: created.data.version + 1,
       });
       expect(Object.keys(data?.name ?? {})).toEqual([LOCALE]);
+    });
+
+    test("rejects creating a language the collection already has", async () => {
+      const created = await api.collections.post(fields(handle(), "Twice"));
+      expectDefined(created.data);
+      const { error } = await api
+        .collections({ id: created.data.id })
+        .patch(
+          { translations: { create: named("Again") } },
+          { headers: { "x-version": created.data.version } },
+        );
+      expect(error).toMatchObject({
+        status: 409,
+        value: {
+          code: "TRANSLATION_ALREADY_EXISTS",
+          detail:
+            'This collection already has a "fr" translation. Send it under update to change it.',
+        },
+      });
+      expect(
+        (await api.collections({ id: created.data.id }).get()).data,
+      ).toEqual(created.data);
+    });
+
+    test.each(["update", "delete"] as const)(
+      "rejects %s on a language the collection does not have",
+      async (operation) => {
+        const code = await disabledLocale("ga");
+        const created = await api.collections.post(fields(handle(), "Single"));
+        expectDefined(created.data);
+        const { error } = await api.collections({ id: created.data.id }).patch(
+          {
+            translations:
+              operation === "update"
+                ? { update: [{ locale: code, name: "Aon" }] }
+                : { delete: [code] },
+          },
+          { headers: { "x-version": created.data.version } },
+        );
+        expect(error).toMatchObject({
+          status: 404,
+          value: {
+            code: "TRANSLATION_NOT_FOUND",
+            detail:
+              'This collection has no "ga" translation to update or delete. Send it under create to add it.',
+          },
+        });
+      },
+    );
+
+    test("adds a disabled language with create", async () => {
+      const code = await disabledLocale("hu");
+      const created = await api.collections.post(fields(handle(), "Added"));
+      expectDefined(created.data);
+      const { data, status } = await api
+        .collections({ id: created.data.id })
+        .patch(
+          { translations: { create: [{ locale: code, name: "Hozzáadva" }] } },
+          { headers: { "x-version": created.data.version } },
+        );
+      expect(status).toBe(200);
+      expect(data?.name).toEqual({ [LOCALE]: "Added", [code]: "Hozzáadva" });
     });
   });
 
@@ -325,13 +411,13 @@ describe.concurrent("Collection routes test", () => {
       const { data, status } = await api
         .collections({ id: created.data.id })
         .patch(
-          { ...fields(newHandle, "Home"), productIds: [c.id, a.id] },
+          { ...edit(newHandle, "Home"), productIds: [c.id, a.id] },
           { headers: { "x-version": created.data.version } },
         );
       expect(status).toBe(200);
       expect(data).toEqual({
         id: created.data.id,
-        ...fields(newHandle, "Home"),
+        ...shown(newHandle, "Home"),
         productIds: [c.id, a.id],
         version: 2,
         createdAt: created.data.createdAt,
@@ -356,11 +442,11 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(created.data);
       const { data } = await api
         .collections({ id: created.data.id })
-        .patch(fields(h, "After"), {
+        .patch(edit(h, "After"), {
           headers: { "x-version": created.data.version },
         });
       expect(data).toMatchObject({
-        ...fields(h, "After"),
+        ...shown(h, "After"),
         productIds: [a.id],
         version: 2,
       });
@@ -379,11 +465,11 @@ describe.concurrent("Collection routes test", () => {
 
       const results = await Promise.all([
         collection.patch(
-          { ...fields(handle(), "A"), productIds: [a.id] },
+          { ...edit(handle(), "A"), productIds: [a.id] },
           { headers: { "x-version": version } },
         ),
         collection.patch(
-          { ...fields(handle(), "B"), productIds: [b.id] },
+          { ...edit(handle(), "B"), productIds: [b.id] },
           { headers: { "x-version": version } },
         ),
       ]);
@@ -404,7 +490,7 @@ describe.concurrent("Collection routes test", () => {
       });
       expectDefined(created.data);
       const collection = api.collections({ id: created.data.id });
-      const { error, status } = await collection.patch(fields(h, "Other"), {
+      const { error, status } = await collection.patch(edit(h, "Other"), {
         headers: { "x-version": created.data.version },
       });
       expect(status).toBe(409);
@@ -425,7 +511,7 @@ describe.concurrent("Collection routes test", () => {
       const { error, status } = await api
         .collections({ id: created.data.id })
         .patch(
-          { ...fields(handle(), "Renamed"), productIds: [missingId] },
+          { ...edit(handle(), "Renamed"), productIds: [missingId] },
           { headers: { "x-version": created.data.version } },
         );
       expect(status).toBe(400);
@@ -440,7 +526,7 @@ describe.concurrent("Collection routes test", () => {
       "rejects the invalid x-version %p",
       async (invalid) => {
         const { status } = await api.collections({ id: missingId }).patch(
-          fields(handle(), "Invalid"),
+          edit(handle(), "Invalid"),
           // @ts-expect-error: x-version must be a number
           { headers: { "x-version": invalid } },
         );
@@ -450,7 +536,7 @@ describe.concurrent("Collection routes test", () => {
 
     test("rejects a missing x-version", async () => {
       const { status } = await api.collections({ id: missingId }).patch(
-        fields(handle(), "Missing"),
+        edit(handle(), "Missing"),
         // @ts-expect-error: x-version is required
         { headers: {} },
       );
@@ -471,7 +557,7 @@ describe.concurrent("Collection routes test", () => {
     test("returns 404 for an unknown collection", async () => {
       const { status, error } = await api
         .collections({ id: missingId })
-        .patch(fields(handle(), "Nope"), { headers: { "x-version": 1 } });
+        .patch(edit(handle(), "Nope"), { headers: { "x-version": 1 } });
       expect(status).toBe(404);
       expect(error?.value).toMatchObject({ code: "COLLECTION_NOT_FOUND" });
     });
@@ -584,7 +670,9 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(created.data);
       const { error, status } = await productsApi.products({ id: a.id }).patch(
         {
-          translations: translated(`renamed ${randomLowerString(8)}`),
+          translations: {
+            update: translated(`renamed ${randomLowerString(8)}`),
+          },
           collectionIds: [created.data.id, missingId],
         },
         { headers: { "x-version": a.version } },

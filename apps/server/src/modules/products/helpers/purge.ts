@@ -1,6 +1,5 @@
 import { tag } from "@spice-world/server/lib/cdn";
 
-import { localeEntries } from "../../locales/model";
 import type * as ProductModel from "../model";
 
 export const productPurge = (
@@ -16,11 +15,10 @@ export const productPurge = (
 };
 
 export const renamed = (
-  translations: ProductModel.patchBody["translations"] = {},
+  translations: ProductModel.productTranslationEdits | undefined,
   current: ProductModel.productResult["translations"] = {},
 ) =>
-  localeEntries(translations).some(
-    ([locale, text]) =>
-      text === null ||
-      (text.name !== undefined && text.name !== current[locale]?.name),
+  Boolean(translations?.create?.length || translations?.delete?.length) ||
+  (translations?.update ?? []).some(
+    ({ locale, name }) => name !== undefined && name !== current[locale]?.name,
   );

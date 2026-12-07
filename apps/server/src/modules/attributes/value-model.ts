@@ -1,17 +1,17 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
-import { localized, localizedEdit, translated } from "../locales/model";
+import { textEdits, textTranslations, translated } from "../locales/model";
 import { nameLowerPatternWithNumber, uuid } from "../shared";
 
 export const postBody = t.Object(
-  { name: localized(nameLowerPatternWithNumber) },
+  { translations: textTranslations(nameLowerPatternWithNumber) },
   { additionalProperties: false },
 );
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Object(
-  { name: localizedEdit(nameLowerPatternWithNumber) },
+  { translations: textEdits(nameLowerPatternWithNumber) },
   { additionalProperties: false },
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;

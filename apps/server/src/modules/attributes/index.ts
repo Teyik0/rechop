@@ -52,7 +52,8 @@ export const attributeRouter = new Elysia({
       response: { 201: AttributeModel.attributeResult },
       mcp: {
         name: "create_attribute",
-        description: "Create an attribute with its values in a category.",
+        description:
+          'Create an attribute with its values in a category, one translation per language, e.g. { categoryId, translations: [{ locale: "fr", name: "origine" }], values: [{ translations: [{ locale: "fr", name: "inde" }] }] }.',
       },
     },
     async ({ body }) => await attributeService.post(body),
@@ -103,7 +104,8 @@ export const attributeRouter = new Elysia({
       },
       mcp: {
         name: "update_attribute",
-        description: "Rename an attribute.",
+        description:
+          "Rename an attribute: translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once.",
       },
     },
     async ({ params, body }) =>
@@ -128,7 +130,8 @@ export const attributeRouter = new Elysia({
       response: { 201: AttributeValueModel.attributeValueResult },
       mcp: {
         name: "create_attribute_value",
-        description: "Add a value to an attribute. id is the attribute id.",
+        description:
+          'Add a value to an attribute. id is the attribute id. e.g. { translations: [{ locale: "fr", name: "inde" }] }.',
       },
     },
     async ({ params, body }) =>
@@ -148,7 +151,7 @@ export const attributeRouter = new Elysia({
           mcp: {
             name: "update_attribute_value",
             description:
-              "Rename an attribute value. id is the value id from get_attribute.",
+              "Rename an attribute value. id is the value id from get_attribute. translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once.",
           },
         },
         async ({ params, body }) =>

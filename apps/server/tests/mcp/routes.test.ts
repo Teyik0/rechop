@@ -401,7 +401,9 @@ describe.concurrent("MCP", () => {
         callTool(token, "update_product", {
           id: variant.productId,
           x_version: product.version,
-          translations: { [LOCALE]: { name: "renamed spice" } },
+          translations: {
+            update: [{ locale: LOCALE, name: "renamed spice" }],
+          },
         }),
         callTool(token, "update_order_shipping", {
           id: order.id,
@@ -414,14 +416,16 @@ describe.concurrent("MCP", () => {
         }),
         callTool(token, "update_category", {
           id: category.id,
-          name: { [LOCALE]: "renamed category" },
+          translations: {
+            update: [{ locale: LOCALE, name: "renamed category" }],
+          },
         }),
       ]);
 
     const stale = await callTool(token, "update_product", {
       id: variant.productId,
       x_version: product.version,
-      translations: { [LOCALE]: { name: "stale spice" } },
+      translations: { update: [{ locale: LOCALE, name: "stale spice" }] },
     });
 
     expect(renamed).toMatchObject({

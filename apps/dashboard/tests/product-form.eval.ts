@@ -83,7 +83,8 @@ const productForm = () => {
         draft,
         await Promise.all(linkedIds(fields.stock).map(inventory)),
         spices.attributes,
-        fields.translations?.[LOCALE]?.name ?? "",
+        fields.translations?.find(({ locale }) => locale === LOCALE)?.name ??
+          "",
       );
     }
     return {

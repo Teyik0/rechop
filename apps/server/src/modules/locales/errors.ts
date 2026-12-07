@@ -86,11 +86,24 @@ export class TranslationRequired extends HTTPError.id(
   }
 }
 
-export class TranslationIncomplete extends HTTPError.id(
-  "TRANSLATION_INCOMPLETE",
-  "Unprocessable Content",
+export class TranslationExists extends HTTPError.id(
+  "TRANSLATION_ALREADY_EXISTS",
+  "Conflict",
 ) {
-  constructor(locale: string) {
-    super(`The new "${locale}" translation needs every field.`);
+  constructor(owner: string, locale: string) {
+    super(
+      `${owner} already has a "${locale}" translation. Send it under update to change it.`,
+    );
+  }
+}
+
+export class TranslationNotFound extends HTTPError.id(
+  "TRANSLATION_NOT_FOUND",
+  "Not Found",
+) {
+  constructor(owner: string, locale: string) {
+    super(
+      `${owner} has no "${locale}" translation to update or delete. Send it under create to add it.`,
+    );
   }
 }

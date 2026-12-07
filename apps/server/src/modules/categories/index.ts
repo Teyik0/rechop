@@ -118,7 +118,7 @@ export const categoryRouter = new Elysia({
       mcp: {
         name: "update_category",
         description:
-          "Rename a category, or create, rename and delete its attributes and their values, in one atomic call.",
+          'Rename a category, or create, rename and delete its attributes and their values, in one atomic call. Every name edit is translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. New attributes and values take translations: [{ locale, name }], e.g. { attributes: { update: [{ id, values: { create: [{ translations: [{ locale: "fr", name: "fumé" }] }], update: [{ id, translations: { update: [{ locale: "en", name: "smoked" }] } }] } }] } }.',
       },
     },
     async ({ body, params }) =>

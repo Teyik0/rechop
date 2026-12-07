@@ -94,7 +94,8 @@ import {
   writeStock,
 } from "./helpers/stock";
 import {
-  completed,
+  createdTranslations,
+  editedTranslations,
   firstName,
   nameTaken,
   writeProductTranslations,
@@ -383,12 +384,13 @@ export const productService = {
       return invalid;
     }
 
-    if (await nameTaken(translations)) {
+    const texts = createdTranslations(translations);
+    if (await nameTaken(texts)) {
       return new ProductNameTaken();
     }
 
     const { data: uploads, error } = await uploadFiles(
-      firstName(translations),
+      firstName(texts),
       images.map(({ file }) => file),
     );
     if (error || uploads?.length !== images.length) {
@@ -410,7 +412,7 @@ export const productService = {
       db.transaction(async (tx) => {
         const locales = await lockLocales(tx);
         const untranslated = translationProblem(locales, {
-          created: [translations],
+          created: [texts],
         });
         if (untranslated) {
           return untranslated;
@@ -429,7 +431,7 @@ export const productService = {
         });
         freed = await writeProductTranslations(
           tx,
-          [{ productId: id, texts: translations }],
+          [{ productId: id, texts }],
           locales,
         );
         const refs = await insertInventories(tx, id, inventories);
@@ -514,7 +516,7 @@ export const productService = {
     if (invalid) {
       return invalid;
     }
-    const texts = completed(current.translations, translations);
+    const texts = editedTranslations(current.translations, translations);
     if (texts instanceof Error) {
       return texts;
     }
@@ -570,7 +572,7 @@ export const productService = {
         StockInUse,
       ],
       db.transaction(async (tx) => {
-        const locales = await lockEdited(tx, translations);
+        const locales = await lockEdited(tx, translations && texts);
         if (locales instanceof Error) {
           return locales;
         }

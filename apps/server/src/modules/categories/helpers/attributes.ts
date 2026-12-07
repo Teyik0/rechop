@@ -9,12 +9,19 @@ import {
   writeAttributeValues,
 } from "../../attributes/helpers/translations";
 import type { Texts } from "../../locales/helpers/translations";
+import { createdTexts } from "../../locales/helpers/translations";
 import type * as CategoryModel from "../model";
+
+export const createdAttributes = (attributes: CategoryModel.postAttribute) =>
+  attributes.map(({ translations, values }) => ({
+    name: createdTexts(translations),
+    values: values.map((value) => createdTexts(value.translations)),
+  }));
 
 export async function insertAttributes(
   tx: Pick<Tx, "delete" | "insert">,
   categoryId: string,
-  attributes: CategoryModel.postAttribute,
+  attributes: ReturnType<typeof createdAttributes>,
 ) {
   const created = attributes.map(({ name, values: texts }) => ({
     id: Bun.randomUUIDv7(),

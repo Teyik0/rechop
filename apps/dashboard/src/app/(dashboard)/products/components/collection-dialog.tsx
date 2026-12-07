@@ -1,4 +1,8 @@
 import * as CollectionModel from "@spice-world/server/modules/collections/model";
+import {
+  localeEntries,
+  localized,
+} from "@spice-world/server/modules/locales/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
   Combobox,
@@ -36,14 +40,17 @@ import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
   LanguageSwitch,
-  textChanges,
+  nameEdits,
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
 
 type Collection = CollectionModel.collectionResult;
 
-const collectionBody = t.Omit(CollectionModel.postBody, ["productIds"]);
+const collectionBody = t.Object({
+  handle: CollectionModel.handle,
+  name: localized(CollectionModel.collectionName),
+});
 
 export function CollectionDialog({
   collection,
@@ -100,7 +107,13 @@ function CollectionForm({
     onSubmitInvalid: showFirstError,
     onSubmit: async ({ value }) => {
       if (!collection) {
-        const { data, error } = await api.collections.post(value);
+        const { data, error } = await api.collections.post({
+          handle: value.handle,
+          translations: localeEntries(value.name).map(([code, name]) => ({
+            locale: code,
+            name,
+          })),
+        });
         if (error) {
           toastProblem(error.value);
           return;
@@ -109,17 +122,17 @@ function CollectionForm({
         onSaved(data);
         return;
       }
-      const name = textChanges(collection.name, value.name);
+      const translations = nameEdits(collection.name, value.name);
       const handle =
         value.handle === collection.handle ? undefined : value.handle;
-      if (!(name || handle)) {
+      if (!(translations || handle)) {
         onSaved(collection);
         return;
       }
       const { data, error } = await api
         .collections({ id: collection.id })
         .patch(
-          { ...(handle && { handle }), ...(name && { name }) },
+          { ...(handle && { handle }), ...(translations && { translations }) },
           { headers: { "x-version": collection.version } },
         );
       if (error) {

@@ -37,7 +37,7 @@ export const collectionRouter = new Elysia({
       mcp: {
         name: "create_collection",
         description:
-          "Create a collection. The order of productIds is the display order.",
+          'Create a collection. The order of productIds is the display order. e.g. { handle: "summer", translations: [{ locale: "fr", name: "été" }], productIds: [] }.',
       },
     },
     async ({ body }) => await collectionService.post(body),
@@ -70,7 +70,7 @@ export const collectionRouter = new Elysia({
       mcp: {
         name: "update_collection",
         description:
-          "Change a collection's handle, name or ordered productIds. Pass x-version from get_collection; a stale version is rejected.",
+          "Change a collection's handle, name or ordered productIds. A name edit is translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. Pass x-version from get_collection; a stale version is rejected.",
       },
     },
     async ({ body, headers, params }) =>

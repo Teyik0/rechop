@@ -48,7 +48,9 @@ export const LOCALE = "fr" as const;
 export const translated = (
   name: string,
   description = "Test product description",
-) => ({ [LOCALE]: { name, description } });
+) => [{ locale: LOCALE, name, description }];
+
+export const named = (name: string) => [{ locale: LOCALE, name }];
 
 export const insertProducts = async (
   tx: Pick<TestDatabase["db"], "insert">,

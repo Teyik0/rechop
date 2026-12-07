@@ -6,9 +6,8 @@ import {
   productSlugRedirectTable,
   productTranslationTable,
 } from "../../../../drizzle/schema";
-import { TranslationIncomplete } from "../../locales/errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
-import { textTaken } from "../../locales/helpers/translations";
+import { editProblem, textTaken } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import { localeEntries } from "../../locales/model";
 import type * as ProductModel from "../model";
@@ -19,18 +18,42 @@ type Texts<T> = { [code in languageCode]?: T };
 export const firstName = (translations: Texts<{ name: string } | null>) =>
   Object.values(translations).find((text) => text)?.name as string;
 
-export function completed(
+export const createdTranslations = (
+  translations: ProductModel.postBody["translations"],
+) => {
+  const texts: Texts<ProductModel.productTranslation> = {};
+  for (const { locale, name, description } of translations) {
+    texts[locale] = { name, description };
+  }
+  return texts;
+};
+
+export function editedTranslations(
   current: ProductModel.productResult["translations"],
-  translations: ProductModel.patchBody["translations"] = {},
+  translations: ProductModel.productTranslationEdits | undefined,
 ) {
   const texts: TranslationChange["texts"] = {};
-  for (const [locale, text] of localeEntries(translations)) {
-    const { name, description } = { ...current[locale], ...text };
-    if (text && !(name && description)) {
-      return new TranslationIncomplete(locale);
+  if (!translations) {
+    return texts;
+  }
+  const problem = editProblem("This product", current, translations);
+  if (problem) {
+    return problem;
+  }
+  for (const { locale, name, description } of translations.create ?? []) {
+    texts[locale] = { name, description };
+  }
+  for (const { locale, name, description } of translations.update ?? []) {
+    const saved = current[locale];
+    if (saved) {
+      texts[locale] = {
+        name: name ?? saved.name,
+        description: description ?? saved.description,
+      };
     }
-    texts[locale] =
-      text && ({ name, description } as ProductModel.productTranslation);
+  }
+  for (const locale of translations.delete ?? []) {
+    texts[locale] = null;
   }
   return texts;
 }

@@ -15,12 +15,13 @@ import {
   file,
   LOCALE,
   mockUtapi,
+  named,
   ownStock,
   randomLowerString,
   translated,
 } from "../utils/helper";
 
-const OFFLINE = "de";
+const OFFLINE = "de" as const;
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
@@ -45,13 +46,19 @@ const read = async (id: string) => {
 };
 
 const german = (name: string) => ({
-  [OFFLINE]: { name: `de ${name}`, description: `Beschreibung ${name}` },
+  create: [
+    {
+      locale: OFFLINE,
+      name: `de ${name}`,
+      description: `Beschreibung ${name}`,
+    },
+  ],
 });
 
 const collection = async () => {
   const { data } = await collectionsApi.collections.post({
     handle: `bulk-${randomLowerString(10)}`,
-    name: { [LOCALE]: `bulk ${randomLowerString(8)}` },
+    translations: named(`bulk ${randomLowerString(8)}`),
   });
   expectDefined(data);
   return data;
@@ -189,7 +196,7 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
         {
           id: product.id,
           version: product.version,
-          translations: { [LOCALE]: { name } },
+          translations: { update: [{ locale: LOCALE, name }] },
         },
       ],
     });
@@ -206,10 +213,10 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
   });
 
   it("reports every problem of the batch, product by product, and saves nothing", async () => {
-    const [ok, partial, unknown, twinA, twinB, taken, owner] =
+    const [ok, existing, unknown, twinA, twinB, taken, owner] =
       await createTestProducts(testDb, 7, "DRAFT");
     expectDefined(ok);
-    expectDefined(partial);
+    expectDefined(existing);
     expectDefined(unknown);
     expectDefined(twinA);
     expectDefined(twinB);
@@ -220,29 +227,43 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
       products: [
         { id: ok.id, version: ok.version, translations: german(ok.name) },
         {
-          id: partial.id,
-          version: partial.version,
-          translations: { [OFFLINE]: { name: `de ${partial.name}` } },
+          id: existing.id,
+          version: existing.version,
+          translations: {
+            create: [
+              {
+                locale: LOCALE,
+                name: `again ${randomLowerString(8)}`,
+                description: "again",
+              },
+            ],
+          },
         },
         {
           id: unknown.id,
           version: unknown.version,
-          translations: { nl: { name: "nope", description: "nope" } },
+          translations: {
+            create: [{ locale: "nl", name: "nope", description: "nope" }],
+          },
         },
         {
           id: twinA.id,
           version: twinA.version,
-          translations: { [OFFLINE]: { name: twin, description: "a" } },
+          translations: {
+            create: [{ locale: OFFLINE, name: twin, description: "a" }],
+          },
         },
         {
           id: twinB.id,
           version: twinB.version,
-          translations: { [OFFLINE]: { name: twin, description: "b" } },
+          translations: {
+            create: [{ locale: OFFLINE, name: twin, description: "b" }],
+          },
         },
         {
           id: taken.id,
           version: taken.version,
-          translations: { [LOCALE]: { name: owner.name } },
+          translations: { update: [{ locale: LOCALE, name: owner.name }] },
         },
       ],
     });
@@ -263,7 +284,7 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
         .toSorted((a, b) => a.id.localeCompare(b.id)),
     ).toEqual(
       [
-        { id: partial.id, code: "TRANSLATION_INCOMPLETE" },
+        { id: existing.id, code: "TRANSLATION_ALREADY_EXISTS" },
         { id: unknown.id, code: "LOCALE_NOT_FOUND" },
         { id: twinA.id, code: "PRODUCT_NAME_ALREADY_EXISTS" },
         { id: twinB.id, code: "PRODUCT_NAME_ALREADY_EXISTS" },
@@ -273,10 +294,102 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
     expect(problems.find(({ id }) => id === taken.id)?.detail).toContain(
       owner.id,
     );
+    expect(problems.find(({ id }) => id === existing.id)?.detail).toBe(
+      `This product already has a "${LOCALE}" translation. Send it under update to change it.`,
+    );
     expect(problems.find(({ id }) => id === twinA.id)?.detail).toContain(
       twinB.id,
     );
     expect(Object.keys((await read(ok.id)).translations)).toEqual([LOCALE]);
+  });
+
+  it("reports an edit of a missing language and the removal of an enabled one, product by product", async () => {
+    const [updated, deleted, required] = await createTestProducts(
+      testDb,
+      3,
+      "DRAFT",
+    );
+    expectDefined(updated);
+    expectDefined(deleted);
+    expectDefined(required);
+    const { error } = await api.products.bulk.patch({
+      products: [
+        {
+          id: updated.id,
+          version: updated.version,
+          translations: {
+            update: [{ locale: OFFLINE, description: "neu" }],
+          },
+        },
+        {
+          id: deleted.id,
+          version: deleted.version,
+          translations: { delete: [OFFLINE] },
+        },
+        {
+          id: required.id,
+          version: required.version,
+          translations: { delete: [LOCALE] },
+        },
+      ],
+    });
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        code: "BULK_PRODUCTS_REJECTED",
+        details: {
+          products: expect.arrayContaining([
+            {
+              id: updated.id,
+              name: updated.name,
+              code: "TRANSLATION_NOT_FOUND",
+              detail: `This product has no "${OFFLINE}" translation to update or delete. Send it under create to add it.`,
+            },
+            {
+              id: deleted.id,
+              name: deleted.name,
+              code: "TRANSLATION_NOT_FOUND",
+              detail: `This product has no "${OFFLINE}" translation to update or delete. Send it under create to add it.`,
+            },
+            expect.objectContaining({
+              id: required.id,
+              code: "TRANSLATION_REQUIRED",
+            }),
+          ]),
+        },
+      },
+    });
+    const saved = await Promise.all(
+      [updated, deleted, required].map(({ id }) => read(id)),
+    );
+    expect(saved.map(({ version }) => version)).toEqual(
+      [updated, deleted, required].map(({ version }) => version),
+    );
+  });
+
+  it("removes an offline language from many products in one call", async () => {
+    const products = await createTestProducts(testDb, 2, "DRAFT");
+    const { status } = await api.products.bulk.patch({
+      products: products.map(({ id, version, name }) => ({
+        id,
+        version,
+        translations: german(name),
+      })),
+    });
+    expect(status).toBe(200);
+    const { data, status: removed } = await api.products.bulk.patch({
+      products: products.map(({ id, version }) => ({
+        id,
+        version: version + 1,
+        translations: { delete: [OFFLINE] },
+      })),
+    });
+    expect(removed).toBe(200);
+    expectDefined(data);
+    const saved = await Promise.all(products.map(({ id }) => read(id)));
+    expect(saved.map(({ translations }) => Object.keys(translations))).toEqual(
+      products.map(() => [LOCALE]),
+    );
   });
 
   it("lets two products of the batch swap names", async () => {
@@ -288,12 +401,14 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
         {
           id: first.id,
           version: first.version,
-          translations: { [LOCALE]: { name: `${first.name} old` } },
+          translations: {
+            update: [{ locale: LOCALE, name: `${first.name} old` }],
+          },
         },
         {
           id: second.id,
           version: second.version,
-          translations: { [LOCALE]: { name: first.name } },
+          translations: { update: [{ locale: LOCALE, name: first.name }] },
         },
       ],
     });

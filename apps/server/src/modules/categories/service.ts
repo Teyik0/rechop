@@ -33,6 +33,8 @@ import {
 } from "../attributes/helpers/translations";
 import { lockLocales } from "../locales/helpers/queries";
 import {
+  createdTexts,
+  editedTexts,
   nameTexts,
   textTaken,
   translationProblem,
@@ -48,7 +50,12 @@ import {
   CategoryNameTaken,
   CategoryNotFound,
 } from "./errors";
-import { insertAttributes, insertValues } from "./helpers/attributes";
+import {
+  createdAttributes,
+  insertAttributes,
+  insertValues,
+} from "./helpers/attributes";
+import { categoryEditProblem } from "./helpers/edits";
 import { findCategories, localize } from "./helpers/queries";
 import { writeCategoryName } from "./helpers/translations";
 import type * as CategoryModel from "./model";
@@ -92,7 +99,9 @@ export const categoryService = {
       : new CategoryNotFound();
   },
 
-  async post({ name, file, attributes = [] }: CategoryModel.postBody) {
+  async post({ translations, file, attributes = [] }: CategoryModel.postBody) {
+    const name = createdTexts(translations);
+    const created = createdAttributes(attributes);
     if (
       await textTaken(
         categoryTranslationTable,
@@ -120,7 +129,7 @@ export const categoryService = {
         const untranslated = translationProblem(locales, {
           created: [
             name,
-            ...attributes.flatMap((attribute) => [
+            ...created.flatMap((attribute) => [
               attribute.name,
               ...attribute.values,
             ]),
@@ -137,7 +146,7 @@ export const categoryService = {
         });
         await tx.insert(categoryTable).values({ id, imageId });
         await writeCategoryName(tx, id, name);
-        await insertAttributes(tx, id, attributes);
+        await insertAttributes(tx, id, created);
         return await this.getById({ id }, tx);
       }),
     );
@@ -152,10 +161,11 @@ export const categoryService = {
 
   async patch({
     id,
-    name,
+    translations,
     file,
     attributes,
   }: CategoryModel.patchBody & uuidGuard) {
+    const name = translations && editedTexts(translations);
     let newFile: MultiSizeUploadData | null = null;
 
     if (file) {
@@ -182,23 +192,27 @@ export const categoryService = {
 
     const imageUpdate = newFile && uploadColumns(newFile);
 
-    const created = attributes?.create ?? [];
+    const created = createdAttributes(attributes?.create ?? []);
     const updates = attributes?.update ?? [];
     const deleteIds = attributes?.delete ?? [];
     const valueUpdates = updates.flatMap(
       ({ id: attributeId, values: operations }) =>
-        operations?.update?.map(({ id: valueId, value }) => ({
+        operations?.update?.map(({ id: valueId, translations: texts }) => ({
           id: valueId,
           attributeId,
-          value,
+          value: editedTexts(texts),
         })) ?? [],
     );
     const valueCreates = updates.flatMap(
       ({ id: attributeId, values: operations }) =>
-        operations?.create?.map((value) => ({ attributeId, value })) ?? [],
+        operations?.create?.map((value) => ({
+          attributeId,
+          value: createdTexts(value.translations),
+        })) ?? [],
     );
-    const nameUpdates = updates.flatMap(({ id: attributeId, name: texts }) =>
-      texts ? [{ id: attributeId, name: texts }] : [],
+    const nameUpdates = updates.flatMap(
+      ({ id: attributeId, translations: texts }) =>
+        texts ? [{ id: attributeId, name: editedTexts(texts) }] : [],
     );
     const outcome = await catchConstraints(
       [
@@ -217,25 +231,7 @@ export const categoryService = {
               valueUpdates.length +
               valueCreates.length >
               0;
-          const untranslated =
-            translates &&
-            translationProblem(await lockLocales(tx), {
-              created: [
-                ...created.flatMap((attribute) => [
-                  attribute.name,
-                  ...attribute.values,
-                ]),
-                ...valueCreates.map(({ value }) => value),
-              ],
-              edited: [
-                ...(name ? [name] : []),
-                ...nameUpdates.map((attribute) => attribute.name),
-                ...valueUpdates.map(({ value }) => value),
-              ],
-            });
-          if (untranslated) {
-            return untranslated;
-          }
+          const locales = translates ? await lockLocales(tx) : [];
           const [lockedCategory] = await tx
             .select({ id: categoryTable.id })
             .from(categoryTable)
@@ -290,6 +286,27 @@ export const categoryService = {
             if (operations?.delete?.length && remainingValues < 1) {
               return new AttributeValueLastValue();
             }
+          }
+
+          const untranslated =
+            categoryEditProblem(current, { translations, attributes }) ??
+            (translates &&
+              translationProblem(locales, {
+                created: [
+                  ...created.flatMap((attribute) => [
+                    attribute.name,
+                    ...attribute.values,
+                  ]),
+                  ...valueCreates.map(({ value }) => value),
+                ],
+                edited: [
+                  ...(name ? [name] : []),
+                  ...nameUpdates.map((attribute) => attribute.name),
+                  ...valueUpdates.map(({ value }) => value),
+                ],
+              }));
+          if (untranslated) {
+            return untranslated;
           }
 
           await tx

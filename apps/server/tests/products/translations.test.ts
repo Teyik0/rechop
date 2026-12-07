@@ -3,7 +3,10 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { localeRouter } from "@spice-world/server/modules/locales";
+import type { languageCode } from "@spice-world/server/modules/locales/model";
+import { LANGUAGES } from "@spice-world/server/modules/locales/model";
 import { productsRouter } from "@spice-world/server/modules/products";
+import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { eq } from "drizzle-orm";
 
 import {
@@ -82,7 +85,7 @@ const words = () => ({
 });
 
 const create = async (
-  translations: Record<string, { name: string; description: string }>,
+  translations: { locale: languageCode; name: string; description: string }[],
 ) => {
   const category = await bilingualCategory();
   return await api.products.post({
@@ -102,10 +105,10 @@ const create = async (
 
 const bilingual = async () => {
   const names = words();
-  const { data } = await create({
-    [LOCALE]: { name: names.fr, description: "description française" },
-    [ENABLED]: { name: names.en, description: "english description" },
-  });
+  const { data } = await create([
+    { locale: LOCALE, name: names.fr, description: "description française" },
+    { locale: ENABLED, name: names.en, description: "english description" },
+  ]);
   expectDefined(data);
   return { product: data, names };
 };
@@ -199,9 +202,13 @@ describe.concurrent("Product translations", () => {
   });
 
   it("rejects a product missing an enabled language", async () => {
-    const { error } = await create({
-      [LOCALE]: { name: words().fr, description: "seulement en français" },
-    });
+    const { error } = await create([
+      {
+        locale: LOCALE,
+        name: words().fr,
+        description: "seulement en français",
+      },
+    ]);
     expect(error).toMatchObject({
       status: 422,
       value: { code: "TRANSLATION_MISSING" },
@@ -210,29 +217,70 @@ describe.concurrent("Product translations", () => {
 
   it("rejects a language that is not added to the shop", async () => {
     const names = words();
-    const { error } = await create({
-      [LOCALE]: { name: names.fr, description: "français" },
-      [ENABLED]: { name: names.en, description: "english" },
-      nl: { name: `nl ${randomLowerString(8)}`, description: "unknown" },
-    });
+    const { error } = await create([
+      { locale: LOCALE, name: names.fr, description: "français" },
+      { locale: ENABLED, name: names.en, description: "english" },
+      {
+        locale: "nl",
+        name: `nl ${randomLowerString(8)}`,
+        description: "unknown",
+      },
+    ]);
     expect(error).toMatchObject({
       status: 404,
       value: { code: "LOCALE_NOT_FOUND" },
     });
   });
 
-  it("rejects a code that is not a language", async () => {
+  it("rejects a code that is not a language and lists the valid ones", async () => {
+    const { product, names } = await bilingual();
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        translations: {
+          create: [
+            { locale: "zz", name: names.fr, description: "unknown" } as never,
+          ],
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expect(error).toMatchObject({
+      status: 422,
+      value: `Use the code of a language: ${Object.keys(LANGUAGES).join(", ")}.`,
+    });
+  });
+
+  it("rejects the same language twice in a new product", async () => {
     const names = words();
-    const { error } = await create({
-      [LOCALE]: { name: names.fr, description: "français" },
-      [ENABLED]: { name: names.en, description: "english" },
-      zz: { name: `zz ${randomLowerString(8)}`, description: "unknown" },
-    } as never);
+    const { error } = await create([
+      { locale: LOCALE, name: names.fr, description: "français" },
+      { locale: LOCALE, name: names.en, description: "encore" },
+    ]);
     expect(error).toMatchObject({
       status: 422,
       value: {
         property: "/translations",
-        detail: expect.stringContaining("No language zz."),
+        detail: 'Each language comes once: "fr" is sent twice.',
+      },
+    });
+  });
+
+  it("rejects a field a translation does not have", async () => {
+    const { product } = await bilingual();
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        translations: {
+          update: [{ locale: LOCALE, name: words().fr, slug: "x" } as never],
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        property: "/translations/update/0",
+        detail:
+          "A translation has no slug. Send locale with name, description.",
       },
     });
   });
@@ -248,29 +296,117 @@ describe.concurrent("Product translations", () => {
     "names a product %s in any script, lowercase only",
     async (name, expected) => {
       const names = words();
-      const { status } = await create({
-        [LOCALE]: { name: names.fr, description: "français" },
-        [ENABLED]: { name: names.en, description: "english" },
-        [DISABLED]: {
+      const { status } = await create([
+        { locale: LOCALE, name: names.fr, description: "français" },
+        { locale: ENABLED, name: names.en, description: "english" },
+        {
+          locale: DISABLED,
           name: `${name} ${randomLowerString(8)}`,
           description: "any script",
         },
-      });
+      ]);
       expect(status).toBe(expected);
     },
   );
 
-  it("rejects removing a language that does not exist", async () => {
+  it("rejects adding a language that is not added to the shop", async () => {
+    const { product } = await bilingual();
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        translations: {
+          create: [
+            {
+              locale: "nl",
+              name: `nl ${randomLowerString(8)}`,
+              description: "unknown",
+            },
+          ],
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expect(error).toMatchObject({
+      status: 404,
+      value: { code: "LOCALE_NOT_FOUND" },
+    });
+  });
+
+  it("rejects creating a language the product already has", async () => {
+    const { product } = await bilingual();
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        translations: {
+          create: [{ locale: ENABLED, name: words().en, description: "again" }],
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expect(error).toMatchObject({
+      status: 409,
+      value: {
+        code: "TRANSLATION_ALREADY_EXISTS",
+        detail:
+          'This product already has a "en" translation. Send it under update to change it.',
+      },
+    });
+  });
+
+  it.each([
+    ["update", { update: [{ locale: DISABLED, description: "neu" }] }],
+    ["delete", { delete: [DISABLED] }],
+  ] satisfies [string, ProductModel.productTranslationEdits][])(
+    "rejects %s on a language the product does not have",
+    async (_, translations) => {
+      const { product } = await bilingual();
+      const { error } = await api
+        .products({ id: product.id })
+        .patch({ translations }, { headers: { "x-version": product.version } });
+      expect(error).toMatchObject({
+        status: 404,
+        value: {
+          code: "TRANSLATION_NOT_FOUND",
+          detail:
+            'This product has no "de" translation to update or delete. Send it under create to add it.',
+        },
+      });
+    },
+  );
+
+  it("rejects one language in two operations", async () => {
+    const { product } = await bilingual();
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        translations: {
+          update: [{ locale: ENABLED, description: "changed" }],
+          delete: [ENABLED],
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        property: "/translations",
+        detail:
+          'A language comes once across create, update and delete: "en" is sent more than once.',
+      },
+    });
+  });
+
+  it("rejects an update that changes no field", async () => {
     const { product } = await bilingual();
     const { error } = await api
       .products({ id: product.id })
       .patch(
-        { translations: { nl: null } },
+        { translations: { update: [{ locale: ENABLED }] } },
         { headers: { "x-version": product.version } },
       );
     expect(error).toMatchObject({
-      status: 404,
-      value: { code: "LOCALE_NOT_FOUND" },
+      status: 422,
+      value: {
+        property: "/translations/update/0",
+        detail: "Send locale with at least one of name, description.",
+      },
     });
   });
 
@@ -283,7 +419,7 @@ describe.concurrent("Product translations", () => {
     const { data: added } = await api
       .products({ id: product.id })
       .patch(
-        { translations: { [DISABLED]: german } },
+        { translations: { create: [{ locale: DISABLED, ...german }] } },
         { headers: { "x-version": product.version } },
       );
     expectDefined(added);
@@ -292,7 +428,7 @@ describe.concurrent("Product translations", () => {
     const { error } = await api
       .products({ id: product.id })
       .patch(
-        { translations: { [ENABLED]: null } },
+        { translations: { delete: [ENABLED] } },
         { headers: { "x-version": added.version } },
       );
     expect(error).toMatchObject({
@@ -303,7 +439,7 @@ describe.concurrent("Product translations", () => {
     const { data: removed } = await api
       .products({ id: product.id })
       .patch(
-        { translations: { [DISABLED]: null } },
+        { translations: { delete: [DISABLED] } },
         { headers: { "x-version": added.version } },
       );
     expectDefined(removed);
@@ -314,12 +450,14 @@ describe.concurrent("Product translations", () => {
 
   it("edits one field of one language and keeps the others", async () => {
     const { product, names } = await bilingual();
-    const { data } = await api
-      .products({ id: product.id })
-      .patch(
-        { translations: { [ENABLED]: { description: "a new description" } } },
-        { headers: { "x-version": product.version } },
-      );
+    const { data } = await api.products({ id: product.id }).patch(
+      {
+        translations: {
+          update: [{ locale: ENABLED, description: "a new description" }],
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
     expectDefined(data);
     expect(data.translations).toEqual({
       ...product.translations,
@@ -335,13 +473,17 @@ describe.concurrent("Product translations", () => {
     const { product } = await bilingual();
     const { error } = await api.products({ id: product.id }).patch(
       {
-        translations: { [DISABLED]: { name: `neu ${randomLowerString(8)}` } },
+        translations: {
+          create: [
+            { locale: DISABLED, name: `neu ${randomLowerString(8)}` } as never,
+          ],
+        },
       },
       { headers: { "x-version": product.version } },
     );
     expect(error).toMatchObject({
       status: 422,
-      value: { code: "TRANSLATION_INCOMPLETE" },
+      value: "Use 1 to 5000 characters.",
     });
   });
 
@@ -351,7 +493,7 @@ describe.concurrent("Product translations", () => {
     const { data } = await api
       .products({ id: product.id })
       .patch(
-        { translations: { [LOCALE]: { name: renamed } } },
+        { translations: { update: [{ locale: LOCALE, name: renamed }] } },
         { headers: { "x-version": product.version } },
       );
     expectDefined(data);
@@ -367,6 +509,7 @@ describe.concurrent("Product translations", () => {
     expect(moved.data).toMatchObject({
       id: product.id,
       slug: renamed.replaceAll(" ", "-"),
+      description: "description française",
     });
     expect(elsewhere.error).toMatchObject({ status: 404 });
   });
@@ -376,16 +519,16 @@ describe.concurrent("Product translations", () => {
     const { data: renamed } = await api.products({ id: product.id }).patch(
       {
         translations: {
-          [LOCALE]: { name: `renomme ${randomLowerString(8)}` },
+          update: [{ locale: LOCALE, name: `renomme ${randomLowerString(8)}` }],
         },
       },
       { headers: { "x-version": product.version } },
     );
     expectDefined(renamed);
-    const { data: reused } = await create({
-      [LOCALE]: { name: names.fr, description: "reprend le nom" },
-      [ENABLED]: { name: words().en, description: "takes the name back" },
-    });
+    const { data: reused } = await create([
+      { locale: LOCALE, name: names.fr, description: "reprend le nom" },
+      { locale: ENABLED, name: words().en, description: "takes the name back" },
+    ]);
     expectDefined(reused);
     const { data } = await anyone.products
       .slug({ slug: names.fr.replaceAll(" ", "-") })
@@ -398,10 +541,10 @@ describe.concurrent("Product translations", () => {
     const results = await Promise.all(
       [0, 1].map(
         async () =>
-          await create({
-            [LOCALE]: { name: shared, description: "même nom" },
-            [ENABLED]: { name: words().en, description: "same name" },
-          }),
+          await create([
+            { locale: LOCALE, name: shared, description: "même nom" },
+            { locale: ENABLED, name: words().en, description: "same name" },
+          ]),
       ),
     );
     expect(results.map(({ status }) => status).sort()).toEqual([201, 409]);
@@ -409,10 +552,14 @@ describe.concurrent("Product translations", () => {
       value: { code: "PRODUCT_NAME_ALREADY_EXISTS" },
     });
 
-    const crossed = await create({
-      [LOCALE]: { name: words().fr, description: "autre nom" },
-      [ENABLED]: { name: shared, description: "the french name, in english" },
-    });
+    const crossed = await create([
+      { locale: LOCALE, name: words().fr, description: "autre nom" },
+      {
+        locale: ENABLED,
+        name: shared,
+        description: "the french name, in english",
+      },
+    ]);
     expect(crossed.status).toBe(201);
   });
 

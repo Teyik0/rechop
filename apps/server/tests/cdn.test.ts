@@ -29,6 +29,7 @@ import {
   LOCALE,
   mockStripe,
   mockUtapi,
+  named,
   ownStock,
   randomLowerString,
   shippingAddress,
@@ -231,7 +232,11 @@ describe.concurrent("CDN cache", () => {
     expectDefined(product);
     const { result, stale, all } = await recordPurges(() =>
       products({ id: product.id }).patch(
-        { translations: { [LOCALE]: { description: "repeated purge" } } },
+        {
+          translations: {
+            update: [{ locale: LOCALE, description: "repeated purge" }],
+          },
+        },
         { headers: { ...admin.headers, "x-version": product.version } },
       ),
     );
@@ -276,7 +281,11 @@ describe.concurrent("CDN cache", () => {
       expectDefined(product);
       const { result, stale, gone } = await recordPurges(() =>
         products({ id: product.id }).patch(
-          { translations: { [LOCALE]: { description: "new description" } } },
+          {
+            translations: {
+              update: [{ locale: LOCALE, description: "new description" }],
+            },
+          },
           { headers: { ...admin.headers, "x-version": product.version } },
         ),
       );
@@ -290,7 +299,9 @@ describe.concurrent("CDN cache", () => {
         "name",
         {
           translations: {
-            [LOCALE]: { name: `renamed ${randomLowerString(8)}` },
+            update: [
+              { locale: LOCALE, name: `renamed ${randomLowerString(8)}` },
+            ],
           },
         },
       ],
@@ -315,7 +326,13 @@ describe.concurrent("CDN cache", () => {
         products({ id: product.id }).patch(
           {
             translations: {
-              [LOCALE]: { name: product.name, description: "new description" },
+              update: [
+                {
+                  locale: LOCALE,
+                  name: product.name,
+                  description: "new description",
+                },
+              ],
             },
           },
           { headers: { ...admin.headers, "x-version": product.version } },
@@ -333,7 +350,7 @@ describe.concurrent("CDN cache", () => {
       const renamed = await products({ id: moved.id }).patch(
         {
           translations: {
-            [LOCALE]: { name: `moved ${randomLowerString(8)}` },
+            update: [{ locale: LOCALE, name: `moved ${randomLowerString(8)}` }],
           },
         },
         { headers: { ...admin.headers, "x-version": moved.version } },
@@ -341,7 +358,7 @@ describe.concurrent("CDN cache", () => {
       expect(renamed.status).toBe(200);
       const { result, stale, gone } = await recordPurges(() =>
         products({ id: taker.id }).patch(
-          { translations: { [LOCALE]: { name: moved.name } } },
+          { translations: { update: [{ locale: LOCALE, name: moved.name }] } },
           { headers: { ...admin.headers, "x-version": taker.version } },
         ),
       );
@@ -363,7 +380,7 @@ describe.concurrent("CDN cache", () => {
       await products({ id: moved.id }).patch(
         {
           translations: {
-            [LOCALE]: { name: `moved ${randomLowerString(8)}` },
+            update: [{ locale: LOCALE, name: `moved ${randomLowerString(8)}` }],
           },
         },
         { headers: { ...admin.headers, "x-version": moved.version } },
@@ -393,7 +410,11 @@ describe.concurrent("CDN cache", () => {
       expectDefined(product);
       const { result, stale, gone } = await recordPurges(() =>
         products({ id: product.id }).patch(
-          { translations: { [LOCALE]: { description: "stale version" } } },
+          {
+            translations: {
+              update: [{ locale: LOCALE, description: "stale version" }],
+            },
+          },
           { headers: { ...admin.headers, "x-version": product.version + 1 } },
         ),
       );
@@ -456,10 +477,13 @@ describe.concurrent("CDN cache", () => {
     test("a post refreshes the category and attribute listings", async () => {
       const { result, stale, gone } = await recordPurges(() =>
         categories.post({
-          name: { [LOCALE]: `new category ${randomLowerString(8)}` },
+          translations: named(`new category ${randomLowerString(8)}`),
           file: image,
           attributes: [
-            { name: { [LOCALE]: "origin" }, values: [{ [LOCALE]: "france" }] },
+            {
+              translations: named("origin"),
+              values: [{ translations: named("france") }],
+            },
           ],
         }),
       );
@@ -472,7 +496,9 @@ describe.concurrent("CDN cache", () => {
       const { category } = await catalog();
       const { result, stale } = await recordPurges(() =>
         categories({ id: category.id }).patch({
-          name: { [LOCALE]: `renamed ${randomLowerString(8)}` },
+          translations: {
+            update: named(`renamed ${randomLowerString(8)}`),
+          },
         }),
       );
       expect(result.status).toBe(200);
@@ -491,8 +517,8 @@ describe.concurrent("CDN cache", () => {
           attributes: {
             create: [
               {
-                name: { [LOCALE]: `origin ${randomLowerString(6)}` },
-                values: [{ [LOCALE]: "inde" }],
+                translations: named(`origin ${randomLowerString(6)}`),
+                values: [{ translations: named("inde") }],
               },
             ],
           },
@@ -547,31 +573,33 @@ describe.concurrent("CDN cache", () => {
         "post",
         ({ category }) =>
           attributes.post({
-            name: { [LOCALE]: `size ${randomLowerString(6)}` },
+            translations: named(`size ${randomLowerString(6)}`),
             categoryId: category.id,
-            values: [{ [LOCALE]: "small" }],
+            values: [{ translations: named("small") }],
           }),
       ],
       [
         "patch",
         ({ attribute }) =>
           attributes({ id: attribute.id }).patch({
-            name: { [LOCALE]: "renamed" },
+            translations: { update: named("renamed") },
           }),
       ],
       [
         "value post",
         ({ attribute }) =>
           attributes({ id: attribute.id }).values.post({
-            name: { [LOCALE]: `value ${randomLowerString(8)}` },
+            translations: named(`value ${randomLowerString(8)}`),
           }),
       ],
       [
         "value patch",
         ({ value }) =>
-          attributes
-            .values({ id: value.id })
-            .patch({ name: { [LOCALE]: `value ${randomLowerString(8)}` } }),
+          attributes.values({ id: value.id }).patch({
+            translations: {
+              update: named(`value ${randomLowerString(8)}`),
+            },
+          }),
       ],
       [
         "value delete",
@@ -604,13 +632,13 @@ describe.concurrent("CDN cache", () => {
   test("every collection write refreshes the product listings", async () => {
     const handle = `collection-${randomLowerString(8)}`;
     const created = await recordPurges(() =>
-      collections.post({ handle, name: { [LOCALE]: "collection" } }),
+      collections.post({ handle, translations: named("collection") }),
     );
     expectDefined(created.result.data);
     const { id, version } = created.result.data;
     const patched = await recordPurges(() =>
       collections({ id }).patch(
-        { name: { [LOCALE]: "renamed" } },
+        { translations: { update: named("renamed") } },
         { headers: { ...admin.headers, "x-version": version } },
       ),
     );

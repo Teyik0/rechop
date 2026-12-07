@@ -135,7 +135,9 @@ describe.concurrent("Image positions", () => {
     const { product, first, second, third } = await setup();
     const { status, data } = await api.products({ id: product.id }).patch(
       {
-        translations: { [LOCALE]: { description: "Updated description" } },
+        translations: {
+          update: [{ locale: LOCALE, description: "Updated description" }],
+        },
         images: {
           update: [{ id: second.id, file: file(filePath1) }],
         },
@@ -179,7 +181,9 @@ describe.concurrent("Image positions", () => {
     const { product, third } = await setup();
     const { status, error } = await api.products({ id: product.id }).patch(
       {
-        translations: { [LOCALE]: { description: "Must not be saved" } },
+        translations: {
+          update: [{ locale: LOCALE, description: "Must not be saved" }],
+        },
         images: { update: [{ id: third.id, position: 0 }] },
       },
       { headers: { "x-version": product.version } },

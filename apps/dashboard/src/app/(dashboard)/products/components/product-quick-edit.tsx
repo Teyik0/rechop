@@ -287,7 +287,7 @@ function QuickEditForm({
       const { error } = await api.products({ id: product.id }).patch(
         {
           ...(Object.keys(text).length && {
-            translations: { [locale]: text },
+            translations: { update: [{ locale, ...text }] },
           }),
           ...(value.status === product.status ? {} : { status: value.status }),
           ...(inventories && { inventories }),

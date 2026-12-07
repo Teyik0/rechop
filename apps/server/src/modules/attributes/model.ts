@@ -1,10 +1,11 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
+import type { textTranslation } from "../locales/model";
 import {
   localeCode,
-  localized,
-  localizedEdit,
+  textEdits,
+  textTranslations,
   translated,
   uniquePerLocale,
 } from "../locales/model";
@@ -30,14 +31,18 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const postBody = t.Object(
   {
-    name: localized(nameLowerPattern),
+    translations: textTranslations(nameLowerPattern),
     categoryId: t.String({ format: "uuid" }),
     values: t.Refine(
-      t.Array(localized(nameLowerPatternWithNumber), {
-        minItems: 1,
-        maxItems: MAX_ATTRIBUTE_VALUES,
-      }),
-      uniquePerLocale,
+      t.Array(
+        t.Object(
+          { translations: textTranslations(nameLowerPatternWithNumber) },
+          { additionalProperties: false },
+        ),
+        { minItems: 1, maxItems: MAX_ATTRIBUTE_VALUES },
+      ),
+      (values: { translations: textTranslation[] }[]) =>
+        uniquePerLocale(values.map(({ translations }) => translations)),
       () => "Attribute values must be unique in each language",
     ),
   },
@@ -46,7 +51,7 @@ export const postBody = t.Object(
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Object(
-  { name: localizedEdit(nameLowerPattern) },
+  { translations: textEdits(nameLowerPattern) },
   { additionalProperties: false },
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
