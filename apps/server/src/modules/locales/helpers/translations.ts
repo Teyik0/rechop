@@ -3,9 +3,11 @@ import { db } from "@spice-world/server/lib/db";
 import { and, eq, inArray, or } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 
+import { patchProblem } from "../../errors";
+import type { Translated } from "../errors";
 import {
-  LocaleNotFound,
   TranslationExists,
+  TranslationLocaleNotFound,
   TranslationMissing,
   TranslationNotFound,
   TranslationRequired,
@@ -38,50 +40,53 @@ export const valueTexts = {
   orderBy: { locale: "asc" },
 } as const;
 
-export function translationProblem(
-  locales: LockedLocales,
-  {
-    created = [],
-    edited = [],
-  }: {
-    created?: Record<string, unknown>[];
-    edited?: Record<string, unknown>[];
-  },
-) {
-  const unknown = [...created, ...edited]
-    .flatMap(Object.keys)
-    .find((code) => !locales.some((locale) => locale.code === code));
-  if (unknown) {
-    return new LocaleNotFound();
-  }
-  const enabled = locales.filter((locale) => locale.enabled);
-  for (const translations of created) {
-    const missing = enabled.find(({ code }) => !translations[code]);
-    if (missing) {
-      return new TranslationMissing(missing.code);
-    }
-  }
-  for (const translations of edited) {
-    const removed = enabled.find(({ code }) => translations[code] === null);
-    if (removed) {
-      return new TranslationRequired(removed.code);
-    }
-  }
+type Coded = { [code in languageCode]?: unknown };
+
+interface Written {
+  field: string;
+  texts: Coded;
 }
 
-export function editProblem(
-  owner: string,
-  current: { [code in languageCode]?: unknown },
+export function translationProblems(
+  locales: LockedLocales,
+  { created = [], edited = [] }: { created?: Written[]; edited?: Written[] },
+) {
+  const known = new Set(locales.map((locale) => locale.code));
+  const enabled = locales.flatMap((locale) =>
+    locale.enabled ? [locale.code] : [],
+  );
+  const unknown = [...created, ...edited].flatMap(({ field, texts }) => {
+    const codes = localeEntries(texts).flatMap(([code]) =>
+      known.has(code) ? [] : [code],
+    );
+    return codes.length ? [new TranslationLocaleNotFound(field, codes)] : [];
+  });
+  const missing = created.flatMap(({ field, texts }) => {
+    const codes = enabled.filter((code) => !texts[code]);
+    return codes.length ? [new TranslationMissing(field, codes)] : [];
+  });
+  const removed = edited.flatMap(({ field, texts }) => {
+    const codes = enabled.filter((code) => texts[code] === null);
+    return codes.length ? [new TranslationRequired(field, codes)] : [];
+  });
+  return [...unknown, ...missing, ...removed];
+}
+
+export function editProblems(
+  target: Translated,
+  current: Coded,
   { create = [], update = [], delete: removed = [] }: TranslationEdits,
 ) {
-  const added = create.find(({ locale }) => current[locale] !== undefined);
-  if (added) {
-    return new TranslationExists(owner, added.locale);
-  }
-  const missing = [...update.map(({ locale }) => locale), ...removed].find(
+  const added = create.flatMap(({ locale }) =>
+    current[locale] === undefined ? [] : [locale],
+  );
+  const absent = [...update.map(({ locale }) => locale), ...removed].filter(
     (locale) => current[locale] === undefined,
   );
-  return missing && new TranslationNotFound(owner, missing);
+  return [
+    ...(absent.length ? [new TranslationNotFound(target, absent)] : []),
+    ...(added.length ? [new TranslationExists(target, added)] : []),
+  ];
 }
 
 export const createdTexts = (translations: textTranslation[]) => {
@@ -104,24 +109,30 @@ export const editedTexts = ({
   return texts;
 };
 
-export const textEditProblem = (
-  owner: string,
+export const textEditProblems = (
+  target: Translated,
   locales: LockedLocales,
   current: { [code in languageCode]?: string },
   edits: textEdits,
-) =>
-  editProblem(owner, current, edits) ??
-  translationProblem(locales, { edited: [editedTexts(edits)] });
+) => [
+  ...editProblems(target, current, edits),
+  ...translationProblems(locales, {
+    edited: [{ field: target.field, texts: editedTexts(edits) }],
+  }),
+];
 
-export async function lockEdited(
-  tx: Tx,
-  edited: Record<string, unknown> | undefined,
-) {
+export async function lockEdited(tx: Tx, edited: Coded | undefined) {
   if (!edited) {
     return [] as LockedLocales;
   }
   const locales = await lockLocales(tx);
-  return translationProblem(locales, { edited: [edited] }) ?? locales;
+  return (
+    patchProblem(
+      translationProblems(locales, {
+        edited: [{ field: "translations", texts: edited }],
+      }),
+    ) ?? locales
+  );
 }
 
 export const textByLocale = <K extends string>(

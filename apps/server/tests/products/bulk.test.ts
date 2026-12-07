@@ -285,7 +285,7 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
     ).toEqual(
       [
         { id: existing.id, code: "TRANSLATION_ALREADY_EXISTS" },
-        { id: unknown.id, code: "LOCALE_NOT_FOUND" },
+        { id: unknown.id, code: "TRANSLATION_LOCALE_NOT_FOUND" },
         { id: twinA.id, code: "PRODUCT_NAME_ALREADY_EXISTS" },
         { id: twinB.id, code: "PRODUCT_NAME_ALREADY_EXISTS" },
         { id: taken.id, code: "PRODUCT_NAME_ALREADY_EXISTS" },

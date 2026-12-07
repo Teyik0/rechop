@@ -200,7 +200,6 @@ describe("Load Testing", () => {
       minRps: 1200,
     },
     { method: "GET", path: "/categories", minRps: 1200 },
-    { method: "GET", path: "/attributes", minRps: 1200 },
     {
       method: "GET",
       path: "/products",

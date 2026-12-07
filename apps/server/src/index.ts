@@ -3,7 +3,6 @@ import { opentelemetry } from "@elysia/opentelemetry";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-node";
 import { env } from "@spice-world/server/lib/env";
-import { attributeRouter } from "@spice-world/server/modules/attributes";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { collectionRouter } from "@spice-world/server/modules/collections";
@@ -28,7 +27,6 @@ const api = new Elysia({ normalize: false })
   .use(localeRouter)
   .use(categoryRouter)
   .use(collectionRouter)
-  .use(attributeRouter)
   .use(productsRouter)
   .use(inventoryRouter)
   .use(discountRouter)

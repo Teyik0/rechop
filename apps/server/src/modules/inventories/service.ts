@@ -189,6 +189,9 @@ export const inventoryService = {
   },
 
   async patch({ id, ...body }: InventoryModel.patchBody & uuidGuard) {
+    if (!Object.keys(body).length) {
+      return (await find(id)) ?? new InventoryNotFound();
+    }
     let moved: Purge = {};
     const outcome = await catchConstraints(
       [StockNameTaken, InsufficientStock, StockLimitExceeded],

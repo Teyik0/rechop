@@ -1,5 +1,16 @@
 import { HTTPError } from "elysia";
 
+import { unresolved } from "../errors";
+import type { languageCode } from "./model";
+
+const quoted = (codes: string[]) => codes.map((code) => `"${code}"`).join(", ");
+
+export interface Translated {
+  field: string;
+  id?: string;
+  owner: string;
+}
+
 export class LocaleNotFound extends HTTPError.id(
   "LOCALE_NOT_FOUND",
   "Not Found",
@@ -64,13 +75,34 @@ export class LocaleIncomplete extends HTTPError.id(
   }
 }
 
-export class TranslationMissing extends HTTPError.id(
-  "TRANSLATION_MISSING",
-  "Unprocessable Content",
+export class TranslationLocaleNotFound extends unresolved(
+  "TRANSLATION_LOCALE_NOT_FOUND",
 ) {
-  constructor(locale: string) {
+  constructor(field: string, locales: languageCode[]) {
     super(
-      `Add the "${locale}" translation: every enabled language must be translated.`,
+      field,
+      `This store has no ${quoted(locales)} language. Use a code from list_languages, or add the language with add_language first.`,
+      { locales },
+    );
+  }
+}
+
+export class TranslationMissing extends unresolved("TRANSLATION_MISSING") {
+  constructor(field: string, locales: languageCode[]) {
+    super(
+      field,
+      `Add the ${quoted(locales)} translation: every enabled language must be translated.`,
+      { locales },
+    );
+  }
+}
+
+export class TranslationNotFound extends unresolved("TRANSLATION_NOT_FOUND") {
+  constructor({ field, id, owner }: Translated, locales: languageCode[]) {
+    super(
+      field,
+      `${owner} has no ${quoted(locales)} translation to update or delete. Send it under create to add it.`,
+      { locales, ...(id && { ids: [id] }) },
     );
   }
 }
@@ -79,10 +111,19 @@ export class TranslationRequired extends HTTPError.id(
   "TRANSLATION_REQUIRED",
   "Conflict",
 ) {
-  constructor(locale: string) {
+  readonly field: string;
+  readonly locales: languageCode[];
+
+  constructor(field: string, locales: languageCode[]) {
     super(
-      `The "${locale}" translation cannot be removed while this language is enabled.`,
+      `The ${quoted(locales)} translation cannot be removed while this language is enabled.`,
     );
+    this.field = field;
+    this.locales = locales;
+  }
+
+  override extension() {
+    return { field: this.field, locales: this.locales };
   }
 }
 
@@ -90,20 +131,18 @@ export class TranslationExists extends HTTPError.id(
   "TRANSLATION_ALREADY_EXISTS",
   "Conflict",
 ) {
-  constructor(owner: string, locale: string) {
-    super(
-      `${owner} already has a "${locale}" translation. Send it under update to change it.`,
-    );
-  }
-}
+  readonly field: string;
+  readonly locales: languageCode[];
 
-export class TranslationNotFound extends HTTPError.id(
-  "TRANSLATION_NOT_FOUND",
-  "Not Found",
-) {
-  constructor(owner: string, locale: string) {
+  constructor({ field, owner }: Translated, locales: languageCode[]) {
     super(
-      `${owner} has no "${locale}" translation to update or delete. Send it under create to add it.`,
+      `${owner} already has a ${quoted(locales)} translation. Send it under update to change it.`,
     );
+    this.field = field;
+    this.locales = locales;
+  }
+
+  override extension() {
+    return { field: this.field, locales: this.locales };
   }
 }

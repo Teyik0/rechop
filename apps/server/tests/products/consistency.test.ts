@@ -330,7 +330,19 @@ describe.concurrent("products", () => {
     for (const { error } of [foreignUpdate, foreignDelete]) {
       expect(error).toMatchObject({
         status: 422,
-        value: { code: "INVALID_VARIANT_OPERATIONS", field: "variants" },
+        value: {
+          code: "PATCH_REJECTED",
+          details: {
+            problems: [
+              {
+                field: "variants",
+                code: "PRODUCT_VARIANT_NOT_FOUND",
+                ids: [foreign],
+                detail: `This product has no variant ${foreign} to update or delete. Use variant ids from get_product.`,
+              },
+            ],
+          },
+        },
       });
     }
     for (const { error } of [updatedAndDeleted, updatedTwice]) {
@@ -620,17 +632,26 @@ describe.concurrent("products", () => {
     expect(status).toBe(422);
   });
 
-  it("returns CATEGORY_NOT_FOUND for a missing category", async () => {
+  it("lists PRODUCT_CATEGORY_NOT_FOUND for a missing category", async () => {
     const { product } = await setup();
+    const categoryId = Bun.randomUUIDv7();
     const { error } = await api
       .products({ id: product.id })
-      .patch(
-        { categoryId: Bun.randomUUIDv7() },
-        { headers: { "x-version": product.version } },
-      );
+      .patch({ categoryId }, { headers: { "x-version": product.version } });
     expect(error).toMatchObject({
-      status: 404,
-      value: { code: "CATEGORY_NOT_FOUND" },
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            {
+              field: "categoryId",
+              code: "PRODUCT_CATEGORY_NOT_FOUND",
+              ids: [categoryId],
+            },
+          ],
+        },
+      },
     });
   });
 
@@ -687,8 +708,8 @@ describe.concurrent("products", () => {
       async () => undefined,
     );
     expect(error).toMatchObject({
-      status: 400,
-      value: { code: "PRODUCT_CATEGORY_NOT_FOUND" },
+      status: 422,
+      value: { code: "PRODUCT_CATEGORY_NOT_FOUND", field: "categoryId" },
     });
     const { data } = await api
       .products({ id: product.id })
@@ -726,8 +747,8 @@ describe.concurrent("products", () => {
       async () => undefined,
     );
     expect(error).toMatchObject({
-      status: 400,
-      value: { code: "VARIANT_ATTRIBUTE_VALUE_NOT_FOUND" },
+      status: 422,
+      value: { code: "VARIANT_ATTRIBUTE_VALUE_NOT_FOUND", field: "variants" },
     });
     const { data } = await api
       .products({ id: product.id })

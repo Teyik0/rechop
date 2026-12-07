@@ -430,17 +430,23 @@ describe.concurrent("Product stock", () => {
 
     it("rejects a link to a stock that does not exist, and writes nothing", async () => {
       const { id: categoryId, values } = await category();
+      const inventoryId = Bun.randomUUIDv7();
       const { status, error } = await post({
         categoryId,
         variants: [
           {
             attributeValueIds: [values[0] ?? ""],
-            stock: [{ inventoryId: Bun.randomUUIDv7(), quantityPerUnit: 1 }],
+            stock: [{ inventoryId, quantityPerUnit: 1 }],
           },
         ],
       });
-      expect(status).toBe(400);
-      expect(error?.value).toMatchObject({ code: "STOCK_NOT_FOUND" });
+      expect(status).toBe(422);
+      expect(error?.value).toMatchObject({
+        code: "STOCK_NOT_FOUND",
+        field: "variants",
+        ids: [inventoryId],
+        detail: `There is no stock ${inventoryId} to link a variant to. Use inventory ids from list_inventories.`,
+      });
       expect(
         await testDb.db.$count(
           productTable,
@@ -656,10 +662,19 @@ describe.concurrent("Product stock", () => {
       ]) {
         // biome-ignore lint/performance/noAwaitInLoops: the second request reads what the first left
         const { status, error } = await patch(product, { inventories });
-        expect(status).toBe(400);
+        expect(status).toBe(422);
         expect(error?.value).toMatchObject({
-          code: "INVALID_STOCK",
-          field: "inventories",
+          code: "PATCH_REJECTED",
+          details: {
+            problems: [
+              {
+                field: "inventories",
+                code: "PRODUCT_STOCK_NOT_FOUND",
+                ids: [foreign],
+                detail: `This product owns no stock ${foreign} to update, delete or release. Use the ids of its own stocks from get_product.`,
+              },
+            ],
+          },
         });
       }
       expect(await read(other)).toEqual(other);
@@ -777,6 +792,7 @@ describe.concurrent("Product stock", () => {
 
     it("rejects a link to a stock that does not exist, and writes nothing", async () => {
       const product = await units();
+      const missing = Bun.randomUUIDv7();
       const { status, error } = await patch(product, {
         translations: {
           update: [{ locale: LOCALE, name: `renamed ${randomLowerString(8)}` }],
@@ -790,14 +806,21 @@ describe.concurrent("Product stock", () => {
                   inventoryId: stockIdOf(product.variants[0] as Variant),
                   quantityPerUnit: 1,
                 },
-                { inventoryId: Bun.randomUUIDv7(), quantityPerUnit: 1 },
+                { inventoryId: missing, quantityPerUnit: 1 },
               ],
             },
           ],
         },
       });
-      expect(status).toBe(400);
-      expect(error?.value).toMatchObject({ code: "STOCK_NOT_FOUND" });
+      expect(status).toBe(422);
+      expect(error?.value).toMatchObject({
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            { field: "variants", code: "STOCK_NOT_FOUND", ids: [missing] },
+          ],
+        },
+      });
       expect(await read(product)).toEqual(product);
     });
   });

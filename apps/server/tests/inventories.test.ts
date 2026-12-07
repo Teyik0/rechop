@@ -218,10 +218,14 @@ describe.concurrent("Inventory routes", () => {
     expect(status).toBe(422);
   });
 
-  test("rejects an empty patch, and 404s on a missing stock", async () => {
+  test("changes nothing with an empty patch, and 404s on a missing stock", async () => {
     const stock = await sachets();
     const one = api.inventories({ id: stock.id });
-    expect((await one.patch({})).status).toBe(422);
+    const before = await one.get();
+    expectDefined(before.data);
+    const empty = await one.patch({});
+    expect(empty.status).toBe(200);
+    expect(empty.data).toEqual(before.data);
     const missing = api.inventories({ id: missingId });
     const results = await Promise.all([
       missing.get(),

@@ -8,6 +8,7 @@ import {
   productTable,
   productTranslationTable,
 } from "../../../../drizzle/schema";
+import { VersionConflict } from "../../errors";
 import type * as InventoryModel from "../../inventories/model";
 import { inDefaultLocale } from "../../locales/helpers/queries";
 import {
@@ -16,9 +17,20 @@ import {
   valueTexts,
 } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
+import { ProductNotFound } from "../errors";
 import type * as ProductModel from "../model";
 
 type ProductKey = { id: string } | { slug: string; locale: languageCode };
+
+export async function staleProduct(tx: Tx, id: string, sent: number) {
+  const [changed] = await tx
+    .select({ version: productTable.version })
+    .from(productTable)
+    .where(eq(productTable.id, id));
+  return changed
+    ? new VersionConflict("product", sent, changed.version)
+    : new ProductNotFound();
+}
 
 export const listedProduct = eq(productListingTable.productId, productTable.id);
 export const translatedIn = (locale: languageCode) =>

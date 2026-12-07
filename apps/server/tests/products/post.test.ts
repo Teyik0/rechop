@@ -268,9 +268,13 @@ describe.concurrent("POST /products - Integration Tests", () => {
         collectionIds: ["00000000-0000-4000-8000-000000000000"],
       });
 
-      expect(status).toBe(400);
+      expect(status).toBe(422);
       expect(error).toMatchObject({
-        value: { code: "PRODUCT_COLLECTION_NOT_FOUND" },
+        value: {
+          code: "PRODUCT_COLLECTION_NOT_FOUND",
+          field: "collectionIds",
+          ids: ["00000000-0000-4000-8000-000000000000"],
+        },
       });
       expect(
         (await api.products.get({ query: { locale: LOCALE, name } })).data
@@ -300,8 +304,12 @@ describe.concurrent("POST /products - Integration Tests", () => {
         images: [{ position: 0, file: file(filePath1) }],
       });
 
-      expect(status).toBe(404);
-      expectDefined(error);
+      expect(status).toBe(422);
+      expect(error?.value).toMatchObject({
+        code: "PRODUCT_CATEGORY_NOT_FOUND",
+        field: "categoryId",
+        ids: [nonExistentCategoryId],
+      });
     });
 
     it("should create multiple variants successfully", async () => {

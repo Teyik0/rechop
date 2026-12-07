@@ -2,7 +2,7 @@ import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
 import { textEdits, textTranslations, translated } from "../locales/model";
-import { uuid } from "../shared";
+import { closed, uuid } from "../shared";
 
 export const handle = t.String({
   pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
@@ -24,14 +24,11 @@ export const postBody = t.Object(
 );
 export type postBody = UnwrapSchema<typeof postBody>;
 
-export const patchBody = t.Object(
-  {
-    handle: t.Optional(handle),
-    translations: t.Optional(textEdits(collectionName)),
-    productIds: t.Optional(productIds),
-  },
-  { minProperties: 1, additionalProperties: false },
-);
+export const patchBody = closed("A collection update", {
+  handle: t.Optional(handle),
+  translations: t.Optional(textEdits(collectionName)),
+  productIds: t.Optional(productIds),
+});
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
 export const collectionResult = t.Object(

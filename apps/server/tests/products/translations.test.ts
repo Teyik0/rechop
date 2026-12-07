@@ -227,8 +227,14 @@ describe.concurrent("Product translations", () => {
       },
     ]);
     expect(error).toMatchObject({
-      status: 404,
-      value: { code: "LOCALE_NOT_FOUND" },
+      status: 422,
+      value: {
+        code: "TRANSLATION_LOCALE_NOT_FOUND",
+        field: "translations",
+        locales: ["nl"],
+        detail:
+          'This store has no "nl" language. Use a code from list_languages, or add the language with add_language first.',
+      },
     });
   });
 
@@ -326,8 +332,19 @@ describe.concurrent("Product translations", () => {
       { headers: { "x-version": product.version } },
     );
     expect(error).toMatchObject({
-      status: 404,
-      value: { code: "LOCALE_NOT_FOUND" },
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            {
+              field: "translations",
+              code: "TRANSLATION_LOCALE_NOT_FOUND",
+              locales: ["nl"],
+            },
+          ],
+        },
+      },
     });
   });
 
@@ -362,11 +379,20 @@ describe.concurrent("Product translations", () => {
         .products({ id: product.id })
         .patch({ translations }, { headers: { "x-version": product.version } });
       expect(error).toMatchObject({
-        status: 404,
+        status: 422,
         value: {
-          code: "TRANSLATION_NOT_FOUND",
-          detail:
-            'This product has no "de" translation to update or delete. Send it under create to add it.',
+          code: "PATCH_REJECTED",
+          details: {
+            problems: [
+              {
+                field: "translations",
+                code: "TRANSLATION_NOT_FOUND",
+                locales: ["de"],
+                detail:
+                  'This product has no "de" translation to update or delete. Send it under create to add it.',
+              },
+            ],
+          },
         },
       });
     },

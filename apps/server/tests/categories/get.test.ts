@@ -54,16 +54,19 @@ describe.concurrent("category GET", () => {
       query: { locale: LOCALE, name: prefix, take: 2 },
     });
     expectDefined(first.data?.[0]);
-    const patched = await api.categories({ id: first.data[0].id }).patch({
-      attributes: {
-        create: [
-          {
-            translations: named("origin"),
-            values: [{ translations: named("abc") }],
-          },
-        ],
+    const patched = await api.categories({ id: first.data[0].id }).patch(
+      {
+        attributes: {
+          create: [
+            {
+              translations: named("origin"),
+              values: [{ translations: named("abc") }],
+            },
+          ],
+        },
       },
-    });
+      { headers: { "x-version": first.data[0].version } },
+    );
     expect(patched.status).toBe(200);
     const second = await api.categories.get({
       query: { locale: LOCALE, name: prefix, take: 2, skip: 2 },
@@ -71,6 +74,52 @@ describe.concurrent("category GET", () => {
     expect(
       [...first.data, ...(second.data ?? [])].map(({ name }) => name),
     ).toEqual(names.toSorted());
+  });
+
+  test("should keep the order of attributes and values after a patch", async () => {
+    const category = await createTestCategory({
+      testDb,
+      attributeCount: 2,
+      attributeValueCount: 3,
+    });
+    const route = api.categories({ id: category.id });
+    const before = await route.get({ query: { locale: LOCALE } });
+    const [first] = before.data?.attributes ?? [];
+    expectDefined(first?.values[0]);
+    const ids = before.data?.attributes.map(({ id }) => id);
+    const valueIds = first.values.map(({ id }) => id);
+    expect(ids).toEqual(ids?.toSorted());
+    expect(valueIds).toEqual(valueIds.toSorted());
+
+    const patched = await route.patch(
+      {
+        attributes: {
+          update: [
+            {
+              id: first.id,
+              translations: { update: named("renamed attribute") },
+            },
+          ],
+        },
+        values: {
+          update: [
+            {
+              id: first.values[0].id,
+              translations: { update: named("renamed value") },
+            },
+          ],
+        },
+      },
+      { headers: { "x-version": category.version } },
+    );
+    expect(patched.status).toBe(200);
+    const after = await route.get({ query: { locale: LOCALE } });
+    for (const result of [patched.data, after.data]) {
+      expect(result?.attributes.map(({ id }) => id)).toEqual(ids);
+      expect(result?.attributes[0]?.values.map(({ id }) => id)).toEqual(
+        valueIds,
+      );
+    }
   });
 
   test("should resolve the public category in the requested language", async () => {

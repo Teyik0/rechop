@@ -7,7 +7,7 @@ import {
   productTranslationTable,
 } from "../../../../drizzle/schema";
 import type { LockedLocales } from "../../locales/helpers/queries";
-import { editProblem, textTaken } from "../../locales/helpers/translations";
+import { textTaken } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import { localeEntries } from "../../locales/model";
 import type * as ProductModel from "../model";
@@ -33,17 +33,10 @@ export function editedTranslations(
   translations: ProductModel.productTranslationEdits | undefined,
 ) {
   const texts: TranslationChange["texts"] = {};
-  if (!translations) {
-    return texts;
-  }
-  const problem = editProblem("This product", current, translations);
-  if (problem) {
-    return problem;
-  }
-  for (const { locale, name, description } of translations.create ?? []) {
+  for (const { locale, name, description } of translations?.create ?? []) {
     texts[locale] = { name, description };
   }
-  for (const { locale, name, description } of translations.update ?? []) {
+  for (const { locale, name, description } of translations?.update ?? []) {
     const saved = current[locale];
     if (saved) {
       texts[locale] = {
@@ -52,7 +45,7 @@ export function editedTranslations(
       };
     }
   }
-  for (const locale of translations.delete ?? []) {
+  for (const locale of translations?.delete ?? []) {
     texts[locale] = null;
   }
   return texts;

@@ -11,12 +11,13 @@ import {
   written,
 } from "../locales/model";
 import {
+  closed,
   imageResult,
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
   nameLowerPattern,
   nameLowerPatternWithNumber,
-  onceEach,
+  operations,
   skip,
   take,
   uuid,
@@ -33,27 +34,25 @@ export const getQuery = t.Object(
 );
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
-export const valueCreate = t.Object(
-  { translations: textTranslations(nameLowerPatternWithNumber) },
-  { additionalProperties: false },
-);
+const valueName = textTranslations(nameLowerPatternWithNumber);
 
 const attributeValues = t.Refine(
-  t.Array(valueCreate, { minItems: 1, maxItems: MAX_ATTRIBUTE_VALUES }),
+  t.Array(closed("A new attribute value", { translations: valueName }), {
+    minItems: 1,
+    maxItems: MAX_ATTRIBUTE_VALUES,
+  }),
   (values: { translations: textTranslation[] }[]) =>
     uniquePerLocale(values.map(({ translations }) => translations)),
   () => "Attribute values must be unique in each language",
 );
 
-export const postAttribute = t.Object(
-  {
-    translations: textTranslations(nameLowerPattern),
-    values: attributeValues,
-  },
-  { additionalProperties: false },
-);
+const postAttribute = closed("A new attribute", {
+  translations: textTranslations(nameLowerPattern),
+  values: attributeValues,
+});
+
 export const uniqueAttributeNames = (
-  attributes: { translations?: textTranslation[] | textEdits }[],
+  attributes: { translations: textTranslation[] | textEdits }[],
 ) =>
   uniquePerLocale(
     attributes.map(({ translations }) =>
@@ -70,111 +69,66 @@ export const postAttributes = t.Refine(
 );
 export type postAttribute = UnwrapSchema<typeof postAttributes>;
 
-export const postBody = t.Object(
-  {
-    translations: textTranslations(nameLowerPattern),
-    file: t.File({ type: "image/*", maxSize: "7m" }),
-    attributes: t.Optional(postAttributes),
-  },
-  { additionalProperties: false },
-);
+export const postBody = closed("A new category", {
+  translations: textTranslations(nameLowerPattern),
+  file: t.File({ type: "image/*", maxSize: "7m" }),
+  attributes: t.Optional(postAttributes),
+});
 export type postBody = UnwrapSchema<typeof postBody>;
 
-export const attributeValueOperations = t.Refine(
-  t.Object(
-    {
-      create: t.Optional(
-        t.Array(valueCreate, {
-          minItems: 1,
-          maxItems: MAX_ATTRIBUTE_VALUES,
-        }),
-      ),
-      update: t.Optional(
-        t.Array(
-          t.Object(
-            {
-              id: uuid,
-              translations: textEditsSchema(nameLowerPatternWithNumber),
-            },
-            { additionalProperties: false },
-          ),
-          {
-            minItems: 1,
-            maxItems: MAX_ATTRIBUTE_VALUES,
-          },
-        ),
-      ),
-      delete: t.Optional(
-        t.Array(uuid, {
-          minItems: 1,
-          maxItems: MAX_ATTRIBUTE_VALUES,
-          uniqueItems: true,
-        }),
-      ),
-    },
-    { additionalProperties: false },
-  ),
-  (operations) => {
-    const { create = [], update = [] } = operations;
-    return (
-      onceEach(operations) &&
-      uniquePerLocale([
-        ...create.map(({ translations }) => translations),
-        ...update.map(({ translations }) => written(translations)),
-      ])
-    );
-  },
-  () =>
-    "Attribute values must be unique in each language and can only be updated or deleted once per request",
-);
-export type attributeValueOperations = UnwrapSchema<
-  typeof attributeValueOperations
->;
-
 export const attributeOperations = t.Refine(
-  t.Object(
-    {
-      create: t.Optional(postAttributes),
-      update: t.Optional(
-        t.Array(
-          t.Object(
-            {
-              id: t.String({ format: "uuid" }),
-              translations: t.Optional(textEditsSchema(nameLowerPattern)),
-              values: t.Optional(attributeValueOperations),
-            },
-            { additionalProperties: false },
-          ),
-          { minItems: 1, maxItems: MAX_ATTRIBUTES },
-        ),
-      ),
-      delete: t.Optional(
-        t.Array(uuid, {
-          minItems: 1,
-          maxItems: MAX_ATTRIBUTES,
-          uniqueItems: true,
-        }),
-      ),
-    },
-    { additionalProperties: false },
+  operations(
+    "Attribute",
+    postAttribute,
+    closed("An attribute update", {
+      id: uuid,
+      translations: textEditsSchema(nameLowerPattern),
+    }),
+    MAX_ATTRIBUTES,
   ),
-  (operations) => {
-    const { create = [], update = [] } = operations;
-    return onceEach(operations) && uniqueAttributeNames([...create, ...update]);
-  },
-  () =>
-    "Attribute names must be unique in each language and attributes can only be updated or deleted once per request",
+  ({ create = [], update = [] }) =>
+    uniqueAttributeNames([...create, ...update]),
+  uniqueAttributeNamesMessage,
 );
 export type attributeOperations = UnwrapSchema<typeof attributeOperations>;
 
-export const patchBody = t.Object(
-  {
-    translations: t.Optional(textEditsSchema(nameLowerPattern)),
-    file: t.Optional(t.File({ type: "image/*", maxSize: "7m" })),
-    attributes: t.Optional(attributeOperations),
-  },
-  { additionalProperties: false },
+const sameAttributeValues = (
+  created: { attributeId: string; translations: textTranslation[] }[] = [],
+) =>
+  [...new Set(created.map(({ attributeId }) => attributeId))].find(
+    (attributeId) =>
+      !uniquePerLocale(
+        created.flatMap((value) =>
+          value.attributeId === attributeId ? [value.translations] : [],
+        ),
+      ),
+  );
+
+export const valueOperations = t.Refine(
+  operations(
+    "Attribute value",
+    closed("A new attribute value", {
+      attributeId: uuid,
+      translations: valueName,
+    }),
+    closed("An attribute value update", {
+      id: uuid,
+      translations: textEditsSchema(nameLowerPatternWithNumber),
+    }),
+    MAX_ATTRIBUTES * MAX_ATTRIBUTE_VALUES,
+  ),
+  ({ create }) => !sameAttributeValues(create),
+  ({ create }) =>
+    `The new values of attribute ${sameAttributeValues(create)} must be unique in each language.`,
 );
+export type valueOperations = UnwrapSchema<typeof valueOperations>;
+
+export const patchBody = closed("A category update", {
+  translations: t.Optional(textEditsSchema(nameLowerPattern)),
+  file: t.Optional(t.File({ type: "image/*", maxSize: "7m" })),
+  attributes: t.Optional(attributeOperations),
+  values: t.Optional(valueOperations),
+});
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
 const timestamps = { createdAt: t.Date(), updatedAt: t.Date() };
@@ -187,6 +141,7 @@ const categoryShape = <
   t.Object(
     {
       id: uuid,
+      version: t.Integer(),
       name: text,
       image: imageResult,
       attributes: t.Array(

@@ -1,17 +1,12 @@
 import { HTTPError } from "elysia";
 
+import { unresolved } from "../errors";
+
 export class CollectionNotFound extends HTTPError.id(
   "COLLECTION_NOT_FOUND",
   "Not Found",
 ) {
   override readonly detail = "Collection not found";
-}
-
-export class CollectionVersionConflict extends HTTPError.id(
-  "VERSION_CONFLICT",
-  "Conflict",
-) {
-  override readonly detail = "Collection modified. Reload and retry.";
 }
 
 export class CollectionHandleTaken extends HTTPError.id(
@@ -22,14 +17,22 @@ export class CollectionHandleTaken extends HTTPError.id(
   override readonly detail = "A collection with this handle already exists";
 }
 
-export class CollectionProductNotFound extends HTTPError.id(
+export class CollectionProductNotFound extends unresolved(
   "COLLECTION_PRODUCT_NOT_FOUND",
-  "Bad Request",
 ) {
   static readonly constraints = [
     "23503:CollectionProduct_productId_Product_id_fkey",
   ];
-  override readonly detail = "One or more products do not exist";
+
+  constructor(ids?: string[]) {
+    super(
+      "productIds",
+      ids
+        ? `There is no product ${ids.join(", ")}. Use product ids from list_products.`
+        : "One or more products do not exist. Use product ids from list_products.",
+      { ids },
+    );
+  }
 }
 
 export class CollectionFull extends HTTPError.id(

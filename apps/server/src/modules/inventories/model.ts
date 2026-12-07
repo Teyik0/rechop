@@ -157,7 +157,7 @@ export const postBody = t.Object(stockFields, { additionalProperties: false });
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Union([
-  t.Object(stockEdit, { additionalProperties: false, minProperties: 1 }),
+  t.Object(stockEdit, { additionalProperties: false }),
   t.Object({ count: stockAmount }, { additionalProperties: false }),
 ]);
 export type patchBody = UnwrapSchema<typeof patchBody>;

@@ -165,6 +165,11 @@ export const linkedIds = (
     ),
   );
 
+export const linkedBy = ({
+  create = [],
+  update = [],
+}: ProductModel.variantOperations = {}) => linkedIds([...create, ...update]);
+
 export const heldStock = (
   current: ProductModel.productResult,
   vOps: ProductModel.variantOperations = {},
@@ -308,8 +313,9 @@ export async function stockConflict(
   },
 ) {
   const locked = await lockStock(tx, [...held, ...linked]);
-  if (linked.some((inventoryId) => !locked.has(inventoryId))) {
-    return new StockNotFound();
+  const missing = linked.filter((inventoryId) => !locked.has(inventoryId));
+  if (missing.length) {
+    return new StockNotFound(missing);
   }
   const changedVariants = [...deletedVariants, ...relabeled, ...updated];
   if (changedVariants.length) {

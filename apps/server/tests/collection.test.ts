@@ -124,9 +124,12 @@ describe.concurrent("Collection routes test", () => {
         ...fields(h, "Atomic"),
         productIds: [missingId],
       });
-      expect(status).toBe(400);
+      expect(status).toBe(422);
       expect(error?.value).toMatchObject({
         code: "COLLECTION_PRODUCT_NOT_FOUND",
+        field: "productIds",
+        ids: [missingId],
+        detail: `There is no product ${missingId}. Use product ids from list_products.`,
       });
       const rows = await testDb.db
         .select()
@@ -185,8 +188,12 @@ describe.concurrent("Collection routes test", () => {
           { locale: "nl", name: "Unknown" },
         ],
       });
-      expect(status).toBe(404);
-      expect(error?.value).toMatchObject({ code: "LOCALE_NOT_FOUND" });
+      expect(status).toBe(422);
+      expect(error?.value).toMatchObject({
+        code: "TRANSLATION_LOCALE_NOT_FOUND",
+        field: "translations",
+        locales: ["nl"],
+      });
     });
 
     test("rejects a collection missing an enabled language", async () => {
@@ -336,11 +343,20 @@ describe.concurrent("Collection routes test", () => {
           { headers: { "x-version": created.data.version } },
         );
         expect(error).toMatchObject({
-          status: 404,
+          status: 422,
           value: {
-            code: "TRANSLATION_NOT_FOUND",
-            detail:
-              'This collection has no "ga" translation to update or delete. Send it under create to add it.',
+            code: "PATCH_REJECTED",
+            details: {
+              problems: [
+                {
+                  field: "translations",
+                  code: "TRANSLATION_NOT_FOUND",
+                  locales: ["ga"],
+                  detail:
+                    'This collection has no "ga" translation to update or delete. Send it under create to add it.',
+                },
+              ],
+            },
           },
         });
       },
@@ -514,12 +530,49 @@ describe.concurrent("Collection routes test", () => {
           { ...edit(handle(), "Renamed"), productIds: [missingId] },
           { headers: { "x-version": created.data.version } },
         );
-      expect(status).toBe(400);
+      expect(status).toBe(422);
       expect(error?.value).toMatchObject({
-        code: "COLLECTION_PRODUCT_NOT_FOUND",
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            {
+              field: "productIds",
+              code: "COLLECTION_PRODUCT_NOT_FOUND",
+              ids: [missingId],
+            },
+          ],
+        },
       });
       const after = await api.collections({ id: created.data.id }).get();
       expect(after.data).toEqual(created.data);
+    });
+
+    test("lists every unresolved reference of one patch", async () => {
+      const created = await api.collections.post(fields(handle(), "Listed"));
+      expectDefined(created.data);
+      const { error } = await api.collections({ id: created.data.id }).patch(
+        {
+          translations: { update: [{ locale: "en", name: "Missing" }] },
+          productIds: [missingId],
+        },
+        { headers: { "x-version": created.data.version } },
+      );
+      expect(error).toMatchObject({
+        status: 422,
+        value: {
+          code: "PATCH_REJECTED",
+          details: {
+            problems: [
+              { field: "translations", code: "TRANSLATION_NOT_FOUND" },
+              { field: "translations", code: "TRANSLATION_LOCALE_NOT_FOUND" },
+              { field: "productIds", code: "COLLECTION_PRODUCT_NOT_FOUND" },
+            ],
+          },
+        },
+      });
+      expect(
+        (await api.collections({ id: created.data.id }).get()).data,
+      ).toEqual(created.data);
     });
 
     test.each(["test", '"1"', "0", "-1", "1.5", "99999999999"])(
@@ -543,15 +596,37 @@ describe.concurrent("Collection routes test", () => {
       expect(status).toBe(422);
     });
 
-    test("rejects an empty patch", async () => {
+    test.each([
+      ["an empty patch", {}],
+      ["empty operations", { translations: { create: [], delete: [] } }],
+    ])("changes nothing with %s", async (_, body) => {
       const created = await api.collections.post({
         ...fields(handle(), "Empty patch"),
       });
       expectDefined(created.data);
       const empty = await api
         .collections({ id: created.data.id })
-        .patch({}, { headers: { "x-version": created.data.version } });
-      expect(empty.status).toBe(422);
+        .patch(body, { headers: { "x-version": created.data.version } });
+      expect(empty.status).toBe(200);
+      expect(empty.data).toEqual(created.data);
+      expect(
+        (await api.collections({ id: created.data.id }).get()).data,
+      ).toEqual(created.data);
+    });
+
+    test("names the field a patch does not take", async () => {
+      const { error } = await api.collections({ id: missingId }).patch(
+        // @ts-expect-error: name is not a field of a collection update
+        { name: "Renamed" },
+        { headers: { "x-version": 1 } },
+      );
+      expect(error).toMatchObject({
+        status: 422,
+        value: {
+          detail:
+            "A collection update has no name. It takes handle, translations, productIds.",
+        },
+      });
     });
 
     test("returns 404 for an unknown collection", async () => {
@@ -677,9 +752,20 @@ describe.concurrent("Collection routes test", () => {
         },
         { headers: { "x-version": a.version } },
       );
-      expect(status).toBe(400);
+      expect(status).toBe(422);
       expect(error).toMatchObject({
-        value: { code: "PRODUCT_COLLECTION_NOT_FOUND" },
+        value: {
+          code: "PATCH_REJECTED",
+          details: {
+            problems: [
+              {
+                field: "collectionIds",
+                code: "PRODUCT_COLLECTION_NOT_FOUND",
+                ids: [missingId],
+              },
+            ],
+          },
+        },
       });
       const after = await productsApi.products({ id: a.id }).get(query);
       expect(after.data).toMatchObject({

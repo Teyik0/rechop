@@ -7,12 +7,13 @@ import {
   collectionTable,
   collectionTranslationTable,
 } from "../../../drizzle/schema";
+import { patchProblem, VersionConflict } from "../errors";
 import { defaultLocale, lockLocales } from "../locales/helpers/queries";
 import {
   createdTexts,
   editedTexts,
-  textEditProblem,
-  translationProblem,
+  textEditProblems,
+  translationProblems,
 } from "../locales/helpers/translations";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import {
@@ -20,9 +21,16 @@ import {
   CollectionHandleTaken,
   CollectionNotFound,
   CollectionProductNotFound,
-  CollectionVersionConflict,
 } from "./errors";
-import { find, setProducts, shape, withItems } from "./helpers/queries";
+import {
+  find,
+  missingProducts,
+  setProducts,
+  shape,
+  staleCollection,
+  unchanged,
+  withItems,
+} from "./helpers/queries";
 import { writeCollectionName } from "./helpers/translations";
 import type * as CollectionModel from "./model";
 
@@ -62,11 +70,14 @@ export const collectionService = {
     const collection = await catchConstraints(
       [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
       db.transaction(async (tx) => {
-        const untranslated = translationProblem(await lockLocales(tx), {
-          created: [name],
-        });
-        if (untranslated) {
-          return untranslated;
+        const [invalid] = [
+          ...translationProblems(await lockLocales(tx), {
+            created: [{ field: "translations", texts: name }],
+          }),
+          ...(await missingProducts(tx, productIds)),
+        ];
+        if (invalid) {
+          return invalid;
         }
         await tx.insert(collectionTable).values({ id, handle });
         await writeCollectionName(tx, id, name);
@@ -99,18 +110,28 @@ export const collectionService = {
           return new CollectionNotFound();
         }
         if (current.version !== expectedVersion) {
-          return new CollectionVersionConflict();
-        }
-        const invalid =
-          translations &&
-          textEditProblem(
-            "This collection",
-            locales,
-            current.name,
-            translations,
+          return new VersionConflict(
+            "collection",
+            expectedVersion,
+            current.version,
           );
+        }
+        const invalid = patchProblem([
+          ...(translations
+            ? textEditProblems(
+                { field: "translations", owner: "This collection" },
+                locales,
+                current.name,
+                translations,
+              )
+            : []),
+          ...(await missingProducts(tx, productIds)),
+        ]);
         if (invalid) {
           return invalid;
+        }
+        if (unchanged(current, { handle, productIds, translations })) {
+          return current;
         }
         const [row] = await tx
           .update(collectionTable)
@@ -123,9 +144,7 @@ export const collectionService = {
           )
           .returning({ id: collectionTable.id });
         if (!row) {
-          return (await find(id, tx))
-            ? new CollectionVersionConflict()
-            : new CollectionNotFound();
+          return await staleCollection(tx, id, expectedVersion);
         }
         if (translations) {
           await writeCollectionName(tx, id, editedTexts(translations));

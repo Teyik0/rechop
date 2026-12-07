@@ -39,10 +39,11 @@ import {
 } from "../../../drizzle/schema";
 import { categoryService } from "../categories/service";
 import { CollectionFull } from "../collections/errors";
+import { patchProblem, VersionConflict } from "../errors";
 import { lockLocales } from "../locales/helpers/queries";
 import {
   lockEdited,
-  translationProblem,
+  translationProblems,
 } from "../locales/helpers/translations";
 import type * as LocaleModel from "../locales/model";
 import type { ExpectedVersion, uuidGuard } from "../shared";
@@ -57,7 +58,6 @@ import {
   ProductNotFound,
   ProductReserved,
   ProductStockShared,
-  ProductVersionConflict,
   StockInUse,
   StockLimitExceeded,
   StockNameTaken,
@@ -78,12 +78,15 @@ import {
   find,
   listedProduct,
   listingFilters,
+  staleProduct,
   translatedIn,
 } from "./helpers/queries";
+import { missingReferences } from "./helpers/references";
 import {
   adjustedConsumers,
   heldStock,
   insertInventories,
+  linkedBy,
   linkedIds,
   lockBulk,
   lockProducts,
@@ -104,7 +107,8 @@ import { insertVariants, lockVariants } from "./helpers/variants";
 import type * as ProductModel from "./model";
 import { validateChange } from "./validators/change";
 import { hasProductChanges } from "./validators/has-changes";
-import { validateOperations } from "./validators/patch";
+import { validateImages } from "./validators/images";
+import { referenceProblems } from "./validators/patch";
 import { validateStock } from "./validators/stock";
 
 export const productService = {
@@ -370,7 +374,14 @@ export const productService = {
   }: ProductModel.postBody) {
     const category = await categoryService.getById({ id: categoryId });
     if (category instanceof Error) {
-      return category;
+      return new ProductCategoryNotFound([categoryId]);
+    }
+    const [missing] = await missingReferences({
+      collectionIds,
+      inventoryIds: linkedIds(variants),
+    });
+    if (missing) {
+      return missing;
     }
 
     const invalid = validateChange({
@@ -411,8 +422,8 @@ export const productService = {
       ],
       db.transaction(async (tx) => {
         const locales = await lockLocales(tx);
-        const untranslated = translationProblem(locales, {
-          created: [texts],
+        const [untranslated] = translationProblems(locales, {
+          created: [{ field: "translations", texts }],
         });
         if (untranslated) {
           return untranslated;
@@ -470,15 +481,38 @@ export const productService = {
       return new ProductNotFound();
     }
     if (current.version !== expectedVersion) {
-      return new ProductVersionConflict();
+      return new VersionConflict("product", expectedVersion, current.version);
     }
-    const invalidOperations = validateOperations(current, {
-      iOps,
-      stockOps,
-      vOps,
+    const categoryChanged =
+      categoryId !== undefined && categoryId !== current.categoryId;
+    const category = categoryChanged
+      ? await categoryService.getById({ id: categoryId })
+      : current.category;
+    const linked = linkedBy(vOps);
+    const texts = editedTranslations(current.translations, translations);
+    const edited = translations && texts;
+    const rejected = patchProblem([
+      ...referenceProblems(current, { iOps, stockOps, translations, vOps }),
+      ...(await missingReferences({
+        category,
+        categoryId,
+        collectionIds,
+        inventoryIds: linked,
+        texts: edited,
+      })),
+    ]);
+    if (rejected) {
+      return rejected;
+    }
+    if (category instanceof Error) {
+      throw category;
+    }
+    const invalidImages = validateImages({
+      imagesOps: iOps,
+      currentImages: current.images,
     });
-    if (invalidOperations) {
-      return invalidOperations;
+    if (invalidImages) {
+      return invalidImages;
     }
     if (
       !hasProductChanges({
@@ -497,14 +531,6 @@ export const productService = {
       return current;
     }
 
-    const categoryChanged =
-      categoryId !== undefined && categoryId !== current.categoryId;
-    const category = categoryChanged
-      ? await categoryService.getById({ id: categoryId })
-      : current.category;
-    if (category instanceof Error) {
-      return category;
-    }
     const invalidChange = validateChange({
       product: current,
       category,
@@ -516,11 +542,6 @@ export const productService = {
     if (invalid) {
       return invalid;
     }
-    const texts = editedTranslations(current.translations, translations);
-    if (texts instanceof Error) {
-      return texts;
-    }
-
     const createdImages = iOps?.create ?? [];
     const updatedImages = iOps?.update ?? [];
     const replacedImages = updatedImages.flatMap(({ id: imageId, file }) =>
@@ -551,10 +572,6 @@ export const productService = {
     ).map((variant) => variant.id);
 
     const held = heldStock(current, vOps, stockOps, requestedStatus);
-    const linked = linkedIds([
-      ...(vOps?.create ?? []),
-      ...(vOps?.update ?? []),
-    ]);
     let consumers: string[] = [];
     let freed: string[] = [];
 
@@ -572,7 +589,7 @@ export const productService = {
         StockInUse,
       ],
       db.transaction(async (tx) => {
-        const locales = await lockEdited(tx, translations && texts);
+        const locales = await lockEdited(tx, edited);
         if (locales instanceof Error) {
           return locales;
         }
@@ -585,7 +602,7 @@ export const productService = {
           deletedStocks: stockOps?.delete,
         });
         if (conflict) {
-          return conflict;
+          return patchProblem([conflict]);
         }
         await lockProducts(tx, [
           id,
@@ -607,7 +624,7 @@ export const productService = {
           .returning({ id: productTable.id });
         // Everything above was validated against this version. Nothing written yet: safe to return.
         if (!updated) {
-          return new ProductVersionConflict();
+          return await staleProduct(tx, id, expectedVersion);
         }
 
         freed = await writeProductTranslations(

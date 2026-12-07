@@ -25,14 +25,6 @@ const kinds = {
   categories: () => [tag.categories],
   category: (_, category) =>
     typeof category.id === "string" ? [tag.category(category.id)] : undefined,
-  attributes: () => [tag.attributes],
-  attribute: (_, { id, category }) =>
-    typeof id === "string" &&
-    category instanceof Object &&
-    "id" in category &&
-    typeof category.id === "string"
-      ? [tag.attribute(id), tag.category(category.id)]
-      : undefined,
   locales: () => [tag.locales],
 } satisfies Record<string, Tags>;
 

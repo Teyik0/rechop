@@ -36,6 +36,7 @@ const listed = (fr: string, en: string) => [
 ];
 const english = (name: string) => [{ locale: OTHER, name }];
 const unique = (prefix: string) => `${prefix} ${randomLowerString(8)}`;
+const at = (version: number) => ({ headers: { "x-version": version } });
 
 const bilingual = async () => {
   const fr = unique("safran");
@@ -94,8 +95,8 @@ describe.concurrent("category translations", () => {
       file: file(filePath1),
       attributes: Array.from({ length: MAX_ATTRIBUTES }, (_, index) => ({
         translations: inAll(`attribut ${letters(index)}`),
-        values: Array.from({ length: MAX_ATTRIBUTE_VALUES }, (__, at) => ({
-          translations: inAll(`valeur ${at}`),
+        values: Array.from({ length: MAX_ATTRIBUTE_VALUES }, (__, nth) => ({
+          translations: inAll(`valeur ${nth}`),
         })),
       })),
     });
@@ -172,25 +173,26 @@ describe.concurrent("category translations", () => {
     expectDefined(attribute?.values[0]);
     const route = api.categories({ id: created.id });
 
-    const added = await route.patch({
-      translations: { create: english("nutmeg") },
-      attributes: {
-        update: [
-          {
-            id: attribute.id,
-            translations: { create: english("form") },
-            values: {
-              update: [
-                {
-                  id: attribute.values[0].id,
-                  translations: { create: english("ground") },
-                },
-              ],
+    const added = await route.patch(
+      {
+        translations: { create: english("nutmeg") },
+        attributes: {
+          update: [
+            { id: attribute.id, translations: { create: english("form") } },
+          ],
+        },
+        values: {
+          update: [
+            {
+              id: attribute.values[0].id,
+              translations: { create: english("ground") },
             },
-          },
-        ],
+          ],
+        },
       },
-    });
+      at(created.version),
+    );
+    expectDefined(added.data);
     expect(added.data).toMatchObject({
       name: both(fr, "nutmeg"),
       attributes: [
@@ -201,12 +203,15 @@ describe.concurrent("category translations", () => {
       ],
     });
 
-    const removed = await route.patch({
-      translations: { delete: [OTHER] },
-      attributes: {
-        update: [{ id: attribute.id, translations: { delete: [OTHER] } }],
+    const removed = await route.patch(
+      {
+        translations: { delete: [OTHER] },
+        attributes: {
+          update: [{ id: attribute.id, translations: { delete: [OTHER] } }],
+        },
       },
-    });
+      at(added.data.version),
+    );
     expect(removed.data).toMatchObject({
       name: { [LOCALE]: fr },
       attributes: [
@@ -243,7 +248,10 @@ describe.concurrent("category translations", () => {
     const { category, fr } = await bilingual();
     const { data } = await api
       .categories({ id: category.id })
-      .patch({ translations: { update: english("saffron renamed") } });
+      .patch(
+        { translations: { update: english("saffron renamed") } },
+        at(category.version),
+      );
     expect(data?.name).toEqual(both(fr, "saffron renamed"));
   });
 
@@ -251,7 +259,10 @@ describe.concurrent("category translations", () => {
     const { category } = await bilingual();
     const { error } = await api
       .categories({ id: category.id })
-      .patch({ translations: { create: named(unique("encore")) } });
+      .patch(
+        { translations: { create: named(unique("encore")) } },
+        at(category.version),
+      );
     expect(error).toMatchObject({
       status: 409,
       value: {
@@ -271,13 +282,22 @@ describe.concurrent("category translations", () => {
       const { category } = await bilingual();
       const { error } = await api
         .categories({ id: category.id })
-        .patch({ translations });
+        .patch({ translations }, at(category.version));
       expect(error).toMatchObject({
-        status: 404,
+        status: 422,
         value: {
-          code: "TRANSLATION_NOT_FOUND",
-          detail:
-            'This category has no "de" translation to update or delete. Send it under create to add it.',
+          code: "PATCH_REJECTED",
+          details: {
+            problems: [
+              {
+                field: "translations",
+                code: "TRANSLATION_NOT_FOUND",
+                locales: ["de"],
+                detail:
+                  'This category has no "de" translation to update or delete. Send it under create to add it.',
+              },
+            ],
+          },
         },
       });
     },
@@ -285,9 +305,12 @@ describe.concurrent("category translations", () => {
 
   test("should refuse one language in two operations", async () => {
     const { category } = await bilingual();
-    const { error } = await api.categories({ id: category.id }).patch({
-      translations: { update: english("saffron"), delete: [OTHER] },
-    });
+    const { error } = await api
+      .categories({ id: category.id })
+      .patch(
+        { translations: { update: english("saffron"), delete: [OTHER] } },
+        at(category.version),
+      );
     expect(error).toMatchObject({
       status: 422,
       value: {
@@ -301,52 +324,59 @@ describe.concurrent("category translations", () => {
     const { category, fr } = await bilingual();
     const { data, status } = await api
       .categories({ id: category.id })
-      .patch({ translations: { delete: [OTHER] } });
+      .patch({ translations: { delete: [OTHER] } }, at(category.version));
     expect(status).toBe(200);
     expect(data?.name).toEqual({ [LOCALE]: fr });
   });
 
-  test("should refuse to update a nested value in a language it lacks", async () => {
-    const { category, attribute, value } = await bilingual();
-    const { error } = await api.categories({ id: category.id }).patch({
-      attributes: {
-        update: [
-          {
-            id: attribute.id,
-            values: {
-              update: [
-                {
-                  id: value.id,
-                  translations: {
-                    update: [{ locale: "de", name: "gemahlen" }],
-                  },
-                },
-              ],
+  test("should refuse to update a value in a language it lacks", async () => {
+    const { category, value } = await bilingual();
+    const { error } = await api.categories({ id: category.id }).patch(
+      {
+        values: {
+          update: [
+            {
+              id: value.id,
+              translations: { update: [{ locale: "de", name: "gemahlen" }] },
             },
-          },
-        ],
+          ],
+        },
       },
-    });
+      at(category.version),
+    );
     expect(error).toMatchObject({
-      status: 404,
+      status: 422,
       value: {
-        code: "TRANSLATION_NOT_FOUND",
-        detail: expect.stringContaining(
-          `Attribute value ${value.id} has no "de" translation`,
-        ),
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            {
+              field: "values.update[0].translations",
+              code: "TRANSLATION_NOT_FOUND",
+              ids: [value.id],
+              locales: ["de"],
+              detail: expect.stringContaining(
+                `Attribute value ${value.id} has no "de" translation`,
+              ),
+            },
+          ],
+        },
       },
     });
   });
 
-  test("should refuse to create a nested attribute name it already has", async () => {
+  test("should refuse to create an attribute name it already has", async () => {
     const { category, attribute } = await bilingual();
-    const { error } = await api.categories({ id: category.id }).patch({
-      attributes: {
-        update: [
-          { id: attribute.id, translations: { create: named("aspect") } },
-        ],
+    const { error } = await api.categories({ id: category.id }).patch(
+      {
+        attributes: {
+          update: [
+            { id: attribute.id, translations: { create: named("aspect") } },
+          ],
+        },
       },
-    });
+      at(category.version),
+    );
     expect(error).toMatchObject({
       status: 409,
       value: {
@@ -360,16 +390,19 @@ describe.concurrent("category translations", () => {
 
   test("should create a value in two languages inside a category edit", async () => {
     const { category, attribute } = await bilingual();
-    const { data, status } = await api.categories({ id: category.id }).patch({
-      attributes: {
-        update: [
-          {
-            id: attribute.id,
-            values: { create: [{ translations: listed("entiere", "whole") }] },
-          },
-        ],
+    const { data, status } = await api.categories({ id: category.id }).patch(
+      {
+        values: {
+          create: [
+            {
+              attributeId: attribute.id,
+              translations: listed("entiere", "whole"),
+            },
+          ],
+        },
       },
-    });
+      at(category.version),
+    );
     expect(status).toBe(200);
     expect(data?.attributes[0]?.values.map(({ value }) => value)).toEqual([
       both("moulue", "ground"),

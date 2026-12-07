@@ -235,6 +235,7 @@ export const categoryTable = pgTable(
   {
     id: uuid().primaryKey(),
     imageId: uuid().notNull(),
+    version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

@@ -2,6 +2,8 @@ import type { AnySchema, UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import type { TProperties, TSchema } from "typebox";
 
+import { keyedProblem, listOf, operationsOf, repeated } from "../shared";
+
 export const LANGUAGES = {
   ar: "arabic",
   ca: "catalan",
@@ -77,26 +79,14 @@ export const localized = <T extends TSchema & AnySchema>(schema: T) =>
 
 export const translated = localized(t.String());
 
-const extraFields = (item: object, fields: string[]) =>
-  Object.keys(item).filter((key) => key !== "locale" && !fields.includes(key));
-
 export const translation = <T extends TProperties>(fields: T) => {
-  const names = Object.keys(fields);
+  const problem = keyedProblem("A translation", "locale", Object.keys(fields));
   return t.Refine(
     t.Object({ locale: localeCode, ...fields }, { additionalProperties: true }),
-    (item: object) =>
-      extraFields(item, names).length === 0 && Object.keys(item).length > 1,
-    (item: object) => {
-      const extra = extraFields(item, names);
-      return extra.length
-        ? `A translation has no ${extra.join(", ")}. Send locale with ${names.join(", ")}.`
-        : `Send locale with at least one of ${names.join(", ")}.`;
-    },
+    (item: object) => !problem(item),
+    problem,
   );
 };
-
-const repeated = (codes: languageCode[]) =>
-  codes.find((code, index) => codes.indexOf(code) !== index);
 
 export const translationList = <T extends TSchema>(item: T) =>
   t.Refine(
@@ -116,8 +106,6 @@ export interface TranslationEdits<
   update?: U[];
 }
 
-const OPERATIONS = ["create", "update", "delete"];
-
 export const editedLocales = ({
   create = [],
   update = [],
@@ -128,60 +116,29 @@ export const editedLocales = ({
   ...removed,
 ];
 
-const editsProblem = (edits: TranslationEdits) => {
-  const extra = Object.keys(edits).filter((key) => !OPERATIONS.includes(key));
-  if (extra.length) {
-    return `Translations take only create, update and delete, not ${extra.join(", ")}.`;
-  }
-  if (!Object.keys(edits).length) {
-    return "Send at least one of create, update and delete.";
-  }
-  const twice = repeated(editedLocales(edits));
-  return twice
-    ? `A language comes once across create, update and delete: "${twice}" is sent more than once.`
-    : "";
-};
-
-type AtLeastOneEdit<C, U> =
-  | { create: C[]; update?: U[]; delete?: languageCode[] }
-  | { create?: C[]; update: U[]; delete?: languageCode[] }
-  | { create?: C[]; update?: U[]; delete: languageCode[] };
-
-export const translationEdits = <
-  C extends TSchema & AnySchema,
-  U extends TSchema & AnySchema,
->(
+export const translationEdits = <C extends TSchema, U extends TSchema>(
   create: C,
   update: U,
 ) =>
-  t.Unsafe<AtLeastOneEdit<UnwrapSchema<C>, UnwrapSchema<U>>>(
-    t.Refine(
-      t.Object(
-        {
-          create: t.Optional(
-            t.Array(create, { minItems: 1, maxItems: LANGUAGE_CODES.length }),
-          ),
-          update: t.Optional(
-            t.Array(update, { minItems: 1, maxItems: LANGUAGE_CODES.length }),
-          ),
-          delete: t.Optional(
-            t.Array(localeCode, {
-              minItems: 1,
-              maxItems: LANGUAGE_CODES.length,
-            }),
-          ),
-        },
-        { additionalProperties: true },
-      ),
-      (edits: TranslationEdits) => !editsProblem(edits),
-      editsProblem,
-    ),
+  operationsOf(
+    "Translations",
+    {
+      create: listOf(create, LANGUAGE_CODES.length),
+      update: listOf(update, LANGUAGE_CODES.length),
+      delete: listOf(localeCode, LANGUAGE_CODES.length),
+    },
+    (edits) => {
+      const twice = repeated(editedLocales(edits as TranslationEdits));
+      return twice
+        ? `A language comes once across create, update and delete: "${twice}" is sent more than once.`
+        : "";
+    },
   );
 
 export const textTranslations = <T extends TSchema>(name: T) =>
   translationList(translation({ name }));
 
-export const textEdits = <T extends TSchema & AnySchema>(name: T) =>
+export const textEdits = <T extends TSchema>(name: T) =>
   translationEdits(translation({ name }), translation({ name }));
 
 export interface textTranslation {
@@ -214,7 +171,7 @@ export const patchBody = t.Object(
     enabled: t.Optional(t.Boolean()),
     isDefault: t.Optional(t.Literal(true)),
   },
-  { additionalProperties: false, minProperties: 1 },
+  { additionalProperties: false },
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 

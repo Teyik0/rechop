@@ -92,12 +92,15 @@ describe.concurrent("category images", () => {
       try {
         const result =
           operation === "patch"
-            ? await api.categories({ id: category.id }).patch({
-                translations: {
-                  update: named(`${category.name} renamed`),
+            ? await api.categories({ id: category.id }).patch(
+                {
+                  translations: {
+                    update: named(`${category.name} renamed`),
+                  },
+                  file: file(filePath2),
                 },
-                file: file(filePath2),
-              })
+                { headers: { "x-version": category.version } },
+              )
             : await api.categories({ id: category.id }).delete();
         expect(result.error).toMatchObject({ status: 500 });
         expect(
@@ -141,7 +144,10 @@ describe.concurrent("category images", () => {
         ? await api.categories.post({ translations: named(name), file: image })
         : await api
             .categories({ id: category.id })
-            .patch({ translations: { update: named(name) }, file: image });
+            .patch(
+              { translations: { update: named(name) }, file: image },
+              { headers: { "x-version": category.version } },
+            );
     expect(
       (
         await api

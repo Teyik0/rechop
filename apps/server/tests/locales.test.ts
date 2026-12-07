@@ -112,15 +112,19 @@ describe.concurrent("Locales", () => {
     expect(status).toBe(422);
   });
 
-  it.each([[{}], [{ searchConfig: "german" }]])(
-    "rejects the edit %o",
-    async (body) => {
-      const { status } = await api
-        .locales({ code: LOCALE })
-        .patch(body as Parameters<ReturnType<typeof api.locales>["patch"]>[0]);
-      expect(status).toBe(422);
-    },
-  );
+  it("rejects an edit of the search configuration", async () => {
+    const { status } = await api
+      .locales({ code: LOCALE })
+      .patch({ searchConfig: "german" } as never);
+    expect(status).toBe(422);
+  });
+
+  it("changes nothing with an empty edit", async () => {
+    const { data: before } = await api.locales.get();
+    const { data, status } = await api.locales({ code: LOCALE }).patch({});
+    expect(status).toBe(200);
+    expect(before).toContainEqual(data);
+  });
 
   it("returns LOCALE_NOT_FOUND for a language not added", async () => {
     const { error } = await api

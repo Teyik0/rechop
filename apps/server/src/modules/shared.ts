@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
+import type { TProperties, TSchema } from "typebox";
 
 import type { UploadError } from "../lib/images";
 import { InvalidImage, UploadFailed } from "./errors";
@@ -47,16 +48,105 @@ export type uuid = UnwrapSchema<typeof uuid>;
 export const uuidGuard = t.Object({ id: uuid });
 export type uuidGuard = UnwrapSchema<typeof uuidGuard>;
 
-export const onceEach = ({
-  update = [],
-  delete: deleted = [],
-}: {
-  update?: { id: string }[];
-  delete?: string[];
-}) => {
-  const ids = [...update.map(({ id }) => id), ...deleted];
-  return new Set(ids).size === ids.length;
+const unknownKeys = (value: object, names: string[]) =>
+  Object.keys(value).filter((key) => !names.includes(key));
+
+const conjunction = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+export const repeated = <T>(items: T[]) => {
+  const seen = new Set<T>();
+  return items.find((item) => seen.size === seen.add(item).size);
 };
+
+export const closed = <T extends TProperties>(label: string, properties: T) => {
+  const names = Object.keys(properties);
+  return t.Refine(
+    t.Object(properties, { additionalProperties: true }),
+    (value: object) => unknownKeys(value, names).length === 0,
+    (value: object) =>
+      `${label} has no ${unknownKeys(value, names).join(", ")}. It takes ${names.join(", ")}.`,
+  );
+};
+
+export const keyedProblem =
+  (label: string, key: string, names: string[]) => (item: object) => {
+    const extra = unknownKeys(item, [key, ...names]);
+    if (extra.length) {
+      return `${label} has no ${extra.join(", ")}. Send ${key} with ${names.join(", ")}.`;
+    }
+    return Object.keys(item).length > 1
+      ? ""
+      : `Send ${key} with at least one of ${names.join(", ")}.`;
+  };
+
+export const edit = <T extends TProperties>(label: string, fields: T) => {
+  const problem = keyedProblem(label, "id", Object.keys(fields));
+  return t.Refine(
+    t.Object({ id: uuid, ...fields }, { additionalProperties: true }),
+    (item: object) => !problem(item),
+    problem,
+  );
+};
+
+export const listOf = <T extends TSchema>(item: T, max: number) =>
+  t.Optional(t.Array(item, { maxItems: max }));
+
+export const operationsOf = <T extends TProperties>(
+  label: string,
+  properties: T,
+  problem: (sent: object) => string,
+) => {
+  const names = Object.keys(properties);
+  const misuse = (sent: object) => {
+    const extra = unknownKeys(sent, names);
+    return extra.length
+      ? `${label} take only ${conjunction.format(names)}, not ${extra.join(", ")}.`
+      : problem(sent);
+  };
+  return t.Refine(
+    t.Object(properties, { additionalProperties: true }),
+    (sent: object) => !misuse(sent),
+    misuse,
+  );
+};
+
+type IdOperations = Record<string, (string | { id?: string })[]>;
+
+const repeatedId = (sent: IdOperations) =>
+  repeated(
+    Object.entries(sent).flatMap(([name, items]) =>
+      name === "create"
+        ? []
+        : items.map((item) => (typeof item === "string" ? item : item.id)),
+    ),
+  );
+
+export const idOperations = <T extends TProperties>(
+  label: string,
+  properties: T,
+) => {
+  const targets = conjunction.format(
+    Object.keys(properties).filter((name) => name !== "create"),
+  );
+  return operationsOf(`${label} operations`, properties, (sent) => {
+    const twice = repeatedId(sent as IdOperations);
+    return twice
+      ? `${label} ${twice} is sent more than once across ${targets}: send it once.`
+      : "";
+  });
+};
+
+export const operations = <C extends TSchema, U extends TSchema>(
+  label: string,
+  create: C,
+  update: U,
+  max = 100,
+) =>
+  idOperations(label, {
+    create: listOf(create, max),
+    update: listOf(update, max),
+    delete: listOf(uuid, max),
+  });
 
 /** The `version` the client last read, to reject stale writes. */
 export const versionHeaders = t.Object({

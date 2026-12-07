@@ -4,8 +4,8 @@ import { treaty } from "@elysia/eden";
 import { MAX_CDN_AGE_MINUTES } from "@spice-world/server/lib/cdn";
 import { db } from "@spice-world/server/lib/db";
 import { origins } from "@spice-world/server/lib/env";
-import { attributeRouter } from "@spice-world/server/modules/attributes";
 import { categoryRouter } from "@spice-world/server/modules/categories";
+import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import { collectionRouter } from "@spice-world/server/modules/collections";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { orderService } from "@spice-world/server/modules/orders/service";
@@ -46,10 +46,12 @@ const visitor = {
 const bypass = { headers: { ...admin.headers, "x-cache-bypass": "1" } };
 const { products } = treaty(productsRouter, admin);
 const { categories } = treaty(categoryRouter, admin);
-const { attributes } = treaty(attributeRouter, admin);
 const { collections } = treaty(collectionRouter, admin);
 const { locales } = treaty(localeRouter, admin);
 const image = file(`${import.meta.dir}/public/cumin.webp`);
+const at = (version: number) => ({
+  headers: { ...admin.headers, "x-version": version },
+});
 
 const tagOf = ({ response }: { response: Response }) =>
   response.headers.get("vercel-cache-tag");
@@ -133,8 +135,8 @@ describe.concurrent("CDN cache", () => {
       ]);
     });
 
-    test("categories and attributes on success only", async () => {
-      const { category, attribute } = await catalog();
+    test("categories on success only", async () => {
+      const { category } = await catalog();
       const missing = Bun.randomUUIDv7();
       const results = await Promise.all([
         categories.get({ query: { locale: LOCALE }, ...visitor }),
@@ -147,36 +149,18 @@ describe.concurrent("CDN cache", () => {
           query: { locale: LOCALE },
           ...visitor,
         }),
-        attributes.get({ query: { locale: LOCALE }, ...visitor }),
-        attributes.count.get(visitor),
-        attributes({ id: attribute.id }).get({
-          query: { locale: LOCALE },
-          ...visitor,
-        }),
-        attributes({ id: missing }).get({
-          query: { locale: LOCALE },
-          ...visitor,
-        }),
         categories({ id: category.id }).get({ query: { locale: LOCALE } }),
-        attributes({ id: attribute.id }).get({ query: { locale: LOCALE } }),
       ]);
       expect(results.map(tagOf)).toEqual([
         `categories,locale:${LOCALE}`,
         "categories",
         `category:${category.id},locale:${LOCALE}`,
         null,
-        `attributes,locale:${LOCALE}`,
-        "attributes",
-        `attribute:${attribute.id},category:${category.id},locale:${LOCALE}`,
-        null,
-        null,
         null,
       ]);
-      expect(
-        results
-          .slice(-2)
-          .map(({ response }) => response.headers.get("cache-control")),
-      ).toEqual(["private, no-store", "private, no-store"]);
+      expect(results.at(-1)?.response.headers.get("cache-control")).toBe(
+        "private, no-store",
+      );
     });
 
     test("never with the bypass header, which the shared copies vary on", async () => {
@@ -254,7 +238,10 @@ describe.concurrent("CDN cache", () => {
       .where(eq(imageTable.id, category.imageId));
     expectDefined(old);
     const { result } = await recordPurges(() =>
-      categories({ id: category.id }).patch({ file: image }),
+      categories({ id: category.id }).patch(
+        { file: image },
+        at(category.version),
+      ),
     );
     expect(result.status).toBe(200);
     const queued = await db
@@ -495,11 +482,14 @@ describe.concurrent("CDN cache", () => {
     test("a rename also refreshes the product listings", async () => {
       const { category } = await catalog();
       const { result, stale } = await recordPurges(() =>
-        categories({ id: category.id }).patch({
-          translations: {
-            update: named(`renamed ${randomLowerString(8)}`),
+        categories({ id: category.id }).patch(
+          {
+            translations: {
+              update: named(`renamed ${randomLowerString(8)}`),
+            },
           },
-        }),
+          at(category.version),
+        ),
       );
       expect(result.status).toBe(200);
       expect(stale).toEqual([
@@ -510,10 +500,11 @@ describe.concurrent("CDN cache", () => {
       ]);
     });
 
-    test("a change without a new name leaves the product listings alone", async () => {
-      const { category } = await catalog();
-      const { result, stale, gone } = await recordPurges(() =>
-        categories({ id: category.id }).patch({
+    type Fixture = Awaited<ReturnType<typeof catalog>>;
+    test.each<[string, (fixture: Fixture) => CategoryModel.patchBody]>([
+      [
+        "new attribute",
+        () => ({
           attributes: {
             create: [
               {
@@ -523,22 +514,76 @@ describe.concurrent("CDN cache", () => {
             ],
           },
         }),
-      );
-      expect(result.status).toBe(200);
-      expect(stale).toEqual([
-        "attributes",
-        "categories",
-        `category:${category.id}`,
-      ]);
-      expect(gone).toEqual([]);
-    });
+      ],
+      [
+        "renamed attribute",
+        ({ attribute }) => ({
+          attributes: {
+            update: [
+              {
+                id: attribute.id,
+                translations: { update: named("renamed") },
+              },
+            ],
+          },
+        }),
+      ],
+      [
+        "new value",
+        ({ attribute }) => ({
+          values: {
+            create: [
+              {
+                attributeId: attribute.id,
+                translations: named(`value ${randomLowerString(8)}`),
+              },
+            ],
+          },
+        }),
+      ],
+      [
+        "renamed value",
+        ({ value }) => ({
+          values: {
+            update: [
+              {
+                id: value.id,
+                translations: {
+                  update: named(`value ${randomLowerString(8)}`),
+                },
+              },
+            ],
+          },
+        }),
+      ],
+      ["deleted value", ({ value }) => ({ values: { delete: [value.id] } })],
+    ])(
+      "a %s refreshes what embeds the category and leaves the product listings alone",
+      async (_, body) => {
+        const fixture = await catalog();
+        const { result, stale, gone } = await recordPurges(() =>
+          categories({ id: fixture.category.id }).patch(
+            body(fixture),
+            at(fixture.category.version),
+          ),
+        );
+        expect(result.status).toBe(200);
+        expect(stale).toEqual([
+          "attributes",
+          "categories",
+          `category:${fixture.category.id}`,
+        ]);
+        expect(gone).toEqual([]);
+      },
+    );
 
     test("a deleted attribute drops its page", async () => {
       const { category, attribute } = await catalog();
       const { result, stale, gone } = await recordPurges(() =>
-        categories({ id: category.id }).patch({
-          attributes: { delete: [attribute.id] },
-        }),
+        categories({ id: category.id }).patch(
+          { attributes: { delete: [attribute.id] } },
+          at(category.version),
+        ),
       );
       expect(result.status).toBe(200);
       expect(stale).toEqual([
@@ -557,75 +602,6 @@ describe.concurrent("CDN cache", () => {
       expect(result.status).toBe(200);
       expect(stale).toEqual(["attributes", "categories"]);
       expect(gone).toEqual([`category:${category.id}`]);
-    });
-  });
-
-  describe("purges after an attribute write", () => {
-    const embedding = (categoryId: string) => [
-      "attributes",
-      "categories",
-      `category:${categoryId}`,
-    ];
-
-    type Fixture = Awaited<ReturnType<typeof catalog>>;
-    test.each<[string, (fixture: Fixture) => Promise<{ status: number }>]>([
-      [
-        "post",
-        ({ category }) =>
-          attributes.post({
-            translations: named(`size ${randomLowerString(6)}`),
-            categoryId: category.id,
-            values: [{ translations: named("small") }],
-          }),
-      ],
-      [
-        "patch",
-        ({ attribute }) =>
-          attributes({ id: attribute.id }).patch({
-            translations: { update: named("renamed") },
-          }),
-      ],
-      [
-        "value post",
-        ({ attribute }) =>
-          attributes({ id: attribute.id }).values.post({
-            translations: named(`value ${randomLowerString(8)}`),
-          }),
-      ],
-      [
-        "value patch",
-        ({ value }) =>
-          attributes.values({ id: value.id }).patch({
-            translations: {
-              update: named(`value ${randomLowerString(8)}`),
-            },
-          }),
-      ],
-      [
-        "value delete",
-        ({ value }) => attributes.values({ id: value.id }).delete(),
-      ],
-    ])(
-      "a %s refreshes what embeds the category attributes",
-      async (_, write) => {
-        const fixture = await catalog();
-        const { result, stale, gone } = await recordPurges(() =>
-          write(fixture),
-        );
-        expect(result.status).toBeLessThan(300);
-        expect(stale).toEqual(embedding(fixture.category.id));
-        expect(gone).toEqual([]);
-      },
-    );
-
-    test("a delete drops its page", async () => {
-      const { category, attribute } = await catalog();
-      const { result, stale, gone } = await recordPurges(() =>
-        attributes({ id: attribute.id }).delete(),
-      );
-      expect(result.status).toBe(200);
-      expect(stale).toEqual(embedding(category.id));
-      expect(gone).toEqual([`attribute:${attribute.id}`]);
     });
   });
 

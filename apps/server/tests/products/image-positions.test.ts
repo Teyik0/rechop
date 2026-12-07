@@ -283,7 +283,19 @@ describe.concurrent("Image positions", () => {
     ]);
     for (const { status, error } of results) {
       expect(status).toBe(422);
-      expect(error?.value).toMatchObject({ code: "INVALID_IMAGE_OPERATIONS" });
+      expect(error?.value).toMatchObject({
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            {
+              field: "images",
+              code: "PRODUCT_IMAGE_NOT_FOUND",
+              ids: [other.second.id],
+              detail: `This product has no image ${other.second.id} to update or delete. Use image ids from get_product.`,
+            },
+          ],
+        },
+      });
     }
     await expectUnchanged(product);
     await expectUnchanged(other.product);

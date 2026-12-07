@@ -45,7 +45,7 @@ Load testing suite using Bombardier for API performance benchmarking.
 
 - `/products` endpoint under high load
 - `/products?sortBy=priceMin` with sorting
-- `/categories` and `/attributes` endpoints
+- `/categories` endpoint
 - Stress test with 500 concurrent connections
 
 **Metrics measured:**

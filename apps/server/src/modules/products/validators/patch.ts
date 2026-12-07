@@ -1,24 +1,43 @@
+import { editProblems } from "../../locales/helpers/translations";
+import {
+  ProductImageNotFound,
+  ProductStockNotFound,
+  ProductVariantNotFound,
+} from "../errors";
 import type * as ProductModel from "../model";
-import { validateImages } from "./images";
-import { validateStockIds } from "./stock";
-import { validateVariantIds } from "./variants";
+import { unknownIds } from "./operations";
+import { ownedBy } from "./stock";
 
-export function validateOperations(
+export function referenceProblems(
   current: ProductModel.productResult,
   {
     iOps,
     stockOps,
+    translations,
     vOps,
   }: {
     iOps?: ProductModel.imageOperations;
     stockOps?: ProductModel.inventoryOperations;
+    translations?: ProductModel.productTranslationEdits;
     vOps?: ProductModel.variantOperations;
   },
 ) {
-  return (
-    (iOps &&
-      validateImages({ imagesOps: iOps, currentImages: current.images })) ??
-    (vOps && validateVariantIds(current.variants, vOps)) ??
-    (stockOps && validateStockIds(current, stockOps))
-  );
+  const variants = unknownIds(current.variants, vOps);
+  const images = unknownIds(current.images, iOps);
+  const stocks = unknownIds(ownedBy(current), {
+    update: stockOps?.update,
+    delete: [...(stockOps?.delete ?? []), ...(stockOps?.release ?? [])],
+  });
+  return [
+    ...(translations
+      ? editProblems(
+          { field: "translations", owner: "This product" },
+          current.translations,
+          translations,
+        )
+      : []),
+    ...(variants.length ? [new ProductVariantNotFound(variants)] : []),
+    ...(images.length ? [new ProductImageNotFound(images)] : []),
+    ...(stocks.length ? [new ProductStockNotFound(stocks)] : []),
+  ];
 }

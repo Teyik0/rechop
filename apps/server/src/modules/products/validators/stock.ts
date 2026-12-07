@@ -1,6 +1,5 @@
 import { InvalidStock } from "../errors";
 import type * as ProductModel from "../model";
-import { hasUnknownIds } from "./operations";
 
 interface Current {
   id: string;
@@ -33,29 +32,8 @@ const linkedAfter = (
   );
 };
 
-const ownedBy = (current: Current) =>
+export const ownedBy = (current: Current) =>
   current.inventories.filter(({ productId }) => productId === current.id);
-
-export function validateStockIds(
-  current: Current,
-  {
-    update,
-    delete: deleted = [],
-    release = [],
-  }: ProductModel.inventoryOperations,
-) {
-  if (
-    hasUnknownIds(ownedBy(current), {
-      update,
-      delete: [...deleted, ...release],
-    })
-  ) {
-    return new InvalidStock(
-      "inventories",
-      "Stocks to update, delete or release must belong to this product",
-    );
-  }
-}
 
 export function validateStock(
   current: Current,

@@ -11,41 +11,32 @@ import {
   uploadColumns,
   uploadFiles,
 } from "@spice-world/server/lib/images";
-import { and, asc, eq, ilike, inArray } from "drizzle-orm";
+import { and, asc, eq, ilike, sql } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
   attributeTable,
-  attributeValueTable,
   categoryTable,
   categoryTranslationTable,
   imageTable,
 } from "../../../drizzle/schema";
-import {
-  AttributeNameTaken,
-  AttributeValueInUse,
-  AttributeValueLastValue,
-  AttributeValueTaken,
-} from "../attributes/errors";
-import {
-  writeAttributeNames,
-  writeAttributeValues,
-} from "../attributes/helpers/translations";
+import { patchProblem, VersionConflict } from "../errors";
 import { lockLocales } from "../locales/helpers/queries";
 import {
   createdTexts,
   editedTexts,
   nameTexts,
   textTaken,
-  translationProblem,
+  translationProblems,
 } from "../locales/helpers/translations";
 import { localeEntries } from "../locales/model";
 import { resolveCategory } from "../locales/resolve";
-import type { uuidGuard } from "../shared";
+import type { ExpectedVersion, uuidGuard } from "../shared";
 import { likePattern, uploadFileErrStatus } from "../shared";
 import {
-  CategoryAttributeNotFound,
-  CategoryAttributeValueNotFound,
+  AttributeNameTaken,
+  AttributeValueInUse,
+  AttributeValueTaken,
   CategoryInUse,
   CategoryNameTaken,
   CategoryNotFound,
@@ -53,9 +44,9 @@ import {
 import {
   createdAttributes,
   insertAttributes,
-  insertValues,
+  writeAttributeEdits,
 } from "./helpers/attributes";
-import { categoryEditProblem } from "./helpers/edits";
+import { categoryProblems, emptiedAttribute, isEmpty } from "./helpers/edits";
 import { findCategories, localize } from "./helpers/queries";
 import { writeCategoryName } from "./helpers/translations";
 import type * as CategoryModel from "./model";
@@ -126,12 +117,18 @@ export const categoryService = {
       [CategoryNameTaken, AttributeNameTaken, AttributeValueTaken],
       db.transaction(async (tx) => {
         const locales = await lockLocales(tx);
-        const untranslated = translationProblem(locales, {
+        const [untranslated] = translationProblems(locales, {
           created: [
-            name,
-            ...created.flatMap((attribute) => [
-              attribute.name,
-              ...attribute.values,
+            { field: "translations", texts: name },
+            ...created.flatMap((attribute, at) => [
+              {
+                field: `attributes[${at}].translations`,
+                texts: attribute.name,
+              },
+              ...attribute.values.map((texts, index) => ({
+                field: `attributes[${at}].values[${index}].translations`,
+                texts,
+              })),
             ]),
           ],
         });
@@ -164,18 +161,28 @@ export const categoryService = {
     translations,
     file,
     attributes,
-  }: CategoryModel.patchBody & uuidGuard) {
+    values,
+    expectedVersion,
+  }: CategoryModel.patchBody & uuidGuard & ExpectedVersion) {
     const name = translations && editedTexts(translations);
+    const edits = { translations, attributes, values };
     let newFile: MultiSizeUploadData | null = null;
 
     if (file) {
       const existing = await db.query.category.findFirst({
         where: { id },
-        columns: { id: true },
+        columns: { id: true, version: true },
         with: { translations: nameTexts },
       });
       if (!existing) {
         return new CategoryNotFound();
+      }
+      if (existing.version !== expectedVersion) {
+        return new VersionConflict(
+          "category",
+          expectedVersion,
+          existing.version,
+        );
       }
       const { data: images, error: fileError } = await uploadFiles(
         [
@@ -191,29 +198,13 @@ export const categoryService = {
     }
 
     const imageUpdate = newFile && uploadColumns(newFile);
-
-    const created = createdAttributes(attributes?.create ?? []);
-    const updates = attributes?.update ?? [];
-    const deleteIds = attributes?.delete ?? [];
-    const valueUpdates = updates.flatMap(
-      ({ id: attributeId, values: operations }) =>
-        operations?.update?.map(({ id: valueId, translations: texts }) => ({
-          id: valueId,
-          attributeId,
-          value: editedTexts(texts),
-        })) ?? [],
-    );
-    const valueCreates = updates.flatMap(
-      ({ id: attributeId, values: operations }) =>
-        operations?.create?.map((value) => ({
-          attributeId,
-          value: createdTexts(value.translations),
-        })) ?? [],
-    );
-    const nameUpdates = updates.flatMap(
-      ({ id: attributeId, translations: texts }) =>
-        texts ? [{ id: attributeId, name: editedTexts(texts) }] : [],
-    );
+    const translates = [
+      translations,
+      attributes?.create,
+      attributes?.update,
+      values?.create,
+      values?.update,
+    ].some((written) => Object.keys(written ?? {}).length);
     const outcome = await catchConstraints(
       [
         CategoryNameTaken,
@@ -222,23 +213,22 @@ export const categoryService = {
         AttributeValueInUse,
       ],
       db.transaction(
-        // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: Keep validation and ordered writes together in this atomic operation.
         async (tx) => {
-          const translates =
-            name !== undefined ||
-            created.length +
-              nameUpdates.length +
-              valueUpdates.length +
-              valueCreates.length >
-              0;
           const locales = translates ? await lockLocales(tx) : [];
-          const [lockedCategory] = await tx
-            .select({ id: categoryTable.id })
+          const [locked] = await tx
+            .select({ version: categoryTable.version })
             .from(categoryTable)
             .where(eq(categoryTable.id, id))
             .for("update");
-          if (!lockedCategory) {
+          if (!locked) {
             return new CategoryNotFound();
+          }
+          if (locked.version !== expectedVersion) {
+            return new VersionConflict(
+              "category",
+              expectedVersion,
+              locked.version,
+            );
           }
           await tx
             .select({ id: attributeTable.id })
@@ -251,67 +241,22 @@ export const categoryService = {
           if (current instanceof Error) {
             return current;
           }
-
-          const currentAttributes = new Map(
-            current.attributes.map((attribute) => [attribute.id, attribute]),
-          );
-          for (const requestedAttributeId of [
-            ...updates.map(({ id: attributeId }) => attributeId),
-            ...deleteIds,
-          ]) {
-            if (!currentAttributes.has(requestedAttributeId)) {
-              return new CategoryAttributeNotFound();
-            }
+          const invalid =
+            patchProblem(categoryProblems(current, locales, edits)) ??
+            emptiedAttribute(current, edits);
+          if (invalid) {
+            return invalid;
           }
-
-          for (const { id: attributeId, values: operations } of updates) {
-            const attribute = currentAttributes.get(attributeId);
-            if (!attribute) {
-              return new CategoryAttributeNotFound();
-            }
-            const existingValueIds = new Set(
-              attribute.values.map(({ id: valueId }) => valueId),
-            );
-            const valueIds = [
-              ...(operations?.update?.map(({ id: valueId }) => valueId) ?? []),
-              ...(operations?.delete ?? []),
-            ];
-            if (valueIds.some((valueId) => !existingValueIds.has(valueId))) {
-              return new CategoryAttributeValueNotFound();
-            }
-            const remainingValues =
-              attribute.values.length -
-              new Set(operations?.delete ?? []).size +
-              (operations?.create?.length ?? 0);
-            if (operations?.delete?.length && remainingValues < 1) {
-              return new AttributeValueLastValue();
-            }
-          }
-
-          const untranslated =
-            categoryEditProblem(current, { translations, attributes }) ??
-            (translates &&
-              translationProblem(locales, {
-                created: [
-                  ...created.flatMap((attribute) => [
-                    attribute.name,
-                    ...attribute.values,
-                  ]),
-                  ...valueCreates.map(({ value }) => value),
-                ],
-                edited: [
-                  ...(name ? [name] : []),
-                  ...nameUpdates.map((attribute) => attribute.name),
-                  ...valueUpdates.map(({ value }) => value),
-                ],
-              }));
-          if (untranslated) {
-            return untranslated;
+          if (!imageUpdate && isEmpty(edits)) {
+            return current;
           }
 
           await tx
             .update(categoryTable)
-            .set({ updatedAt: new Date() })
+            .set({
+              updatedAt: new Date(),
+              version: sql`${categoryTable.version} + 1`,
+            })
             .where(eq(categoryTable.id, id));
 
           if (imageUpdate) {
@@ -325,60 +270,15 @@ export const categoryService = {
               ],
               MAX_CDN_AGE_MINUTES,
             );
-          }
-
-          if (imageUpdate) {
             await tx
               .update(imageTable)
               .set(imageUpdate)
               .where(eq(imageTable.id, current.image.id));
           }
-
-          if (deleteIds.length) {
-            await tx
-              .delete(attributeTable)
-              .where(inArray(attributeTable.id, deleteIds));
-          }
-
-          const valueDeleteIds = updates.flatMap(
-            ({ values: operations }) => operations?.delete ?? [],
-          );
-          if (valueDeleteIds.length) {
-            await tx
-              .delete(attributeValueTable)
-              .where(inArray(attributeValueTable.id, valueDeleteIds));
-          }
-
           if (name) {
             await writeCategoryName(tx, id, name);
           }
-          const now = new Date();
-          if (nameUpdates.length) {
-            await tx
-              .update(attributeTable)
-              .set({ updatedAt: now })
-              .where(
-                inArray(
-                  attributeTable.id,
-                  nameUpdates.map((attribute) => attribute.id),
-                ),
-              );
-          }
-          if (valueUpdates.length) {
-            await tx
-              .update(attributeValueTable)
-              .set({ updatedAt: now })
-              .where(
-                inArray(
-                  attributeValueTable.id,
-                  valueUpdates.map((value) => value.id),
-                ),
-              );
-          }
-          await writeAttributeNames(tx, id, nameUpdates);
-          await writeAttributeValues(tx, valueUpdates);
-          await insertAttributes(tx, id, created);
-          await insertValues(tx, valueCreates);
+          await writeAttributeEdits(tx, current, edits);
 
           return await this.getById({ id }, tx);
         },
@@ -392,7 +292,7 @@ export const categoryService = {
         tag.category(id),
         ...(name === undefined ? [] : [tag.products]),
       ],
-      gone: deleteIds.map(tag.attribute),
+      gone: (attributes?.delete ?? []).map(tag.attribute),
     });
   },
 

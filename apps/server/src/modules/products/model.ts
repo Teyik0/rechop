@@ -18,10 +18,23 @@ import {
   translationEdits,
   translationList,
 } from "../locales/model";
-import { imageResult, onceEach, skip, take, uuid, WORD } from "../shared";
+import {
+  closed,
+  edit,
+  idOperations,
+  imageResult,
+  listOf,
+  operations,
+  repeated,
+  skip,
+  take,
+  uuid,
+  WORD,
+} from "../shared";
 
 export const MAX_IMAGES_PER_PRODUCT = 10;
 export const MAX_BULK_PRODUCTS = 100;
+const MAX_OPERATIONS = 100;
 const MAX_DESCRIPTION = 5000;
 
 const productName = t.String({
@@ -73,36 +86,17 @@ const stockRef = t.String({
 export const MAX_PRICE = 99_999_999;
 const price = t.Integer({ minimum: 0, maximum: MAX_PRICE });
 
-const inventoryCreate = t.Object(
-  { ref: stockRef, ...stockFields },
-  { additionalProperties: false },
-);
+const inventoryCreate = closed("A new stock", {
+  ref: stockRef,
+  ...stockFields,
+});
 
-export const inventoryOperations = t.Refine(
-  t.Object(
-    {
-      create: t.Optional(t.Array(inventoryCreate, { minItems: 1 })),
-      update: t.Optional(
-        t.Array(
-          t.Object(
-            { id: uuid, ...stockEdit },
-            { additionalProperties: false, minProperties: 2 },
-          ),
-          { minItems: 1 },
-        ),
-      ),
-      delete: t.Optional(t.Array(uuid, { minItems: 1 })),
-      release: t.Optional(t.Array(uuid, { minItems: 1 })),
-    },
-    { additionalProperties: false },
-  ),
-  ({ release = [], ...operations }) =>
-    onceEach({
-      ...operations,
-      delete: [...(operations.delete ?? []), ...release],
-    }),
-  () => "A stock can only be updated, deleted or released once per request",
-);
+export const inventoryOperations = idOperations("Stock", {
+  create: listOf(inventoryCreate, MAX_OPERATIONS),
+  update: listOf(edit("A stock update", stockEdit), MAX_OPERATIONS),
+  delete: listOf(uuid, MAX_OPERATIONS),
+  release: listOf(uuid, MAX_OPERATIONS),
+});
 export type inventoryOperations = UnwrapSchema<typeof inventoryOperations>;
 
 const stockLink = t.Union([
@@ -128,9 +122,9 @@ export const stockRefsProblem = (
       (stock ?? []).flatMap((link) => ("ref" in link ? [link.ref] : [])),
     ),
   );
-  const repeated = refs.find((ref, index) => refs.indexOf(ref) !== index);
-  if (repeated) {
-    return `Stock ref "${repeated}" is declared twice`;
+  const twice = repeated(refs);
+  if (twice) {
+    return `Stock ref "${twice}" is declared twice`;
   }
   const unknown = [...used].find((ref) => !refs.includes(ref));
   if (unknown) {
@@ -244,80 +238,43 @@ const imagePosition = t.Integer({
   maximum: MAX_IMAGES_PER_PRODUCT - 1,
 });
 
-export const imageCreate = t.Object(
-  {
-    file: t.File({ type: "image/*", maxSize: "7m" }),
-    position: imagePosition,
-  },
-  { additionalProperties: false },
-);
+const imageFile = t.File({ type: "image/*", maxSize: "7m" });
 
-export const imageOperations = t.Refine(
-  t.Object(
-    {
-      create: t.Optional(
-        t.Array(imageCreate, {
-          minItems: 1,
-          maxItems: MAX_IMAGES_PER_PRODUCT,
-        }),
-      ),
-      update: t.Optional(
-        t.Array(
-          t.Object(
-            {
-              id: uuid,
-              file: t.Optional(t.File({ type: "image/*", maxSize: "7m" })),
-              position: t.Optional(imagePosition),
-            },
-            { additionalProperties: false },
-          ),
-          { minItems: 1, maxItems: MAX_IMAGES_PER_PRODUCT },
-        ),
-      ),
-      delete: t.Optional(t.Array(uuid, { minItems: 1 })),
-    },
-    { additionalProperties: false },
-  ),
-  onceEach,
-  () => "An image can only be updated or deleted once per request",
+export const imageCreate = closed("A new image", {
+  file: imageFile,
+  position: imagePosition,
+});
+
+export const imageOperations = operations(
+  "Image",
+  imageCreate,
+  edit("An image update", {
+    file: t.Optional(imageFile),
+    position: t.Optional(imagePosition),
+  }),
+  MAX_IMAGES_PER_PRODUCT,
 );
 export type imageOperations = UnwrapSchema<typeof imageOperations>;
 
-const variantCreateBase = {
+export const variantCreate = closed("A new variant", {
   price,
   sku: t.Optional(t.String({ minLength: 3 })),
   currency: t.Optional(currency),
   attributeValueIds: t.Array(uuid),
   stock: variantStock,
-};
-
-export const variantCreate = t.Object(variantCreateBase, {
-  additionalProperties: false,
 });
 
-const variantUpdate = t.Object(
-  {
-    id: uuid,
+export const variantOperations = operations(
+  "Variant",
+  variantCreate,
+  edit("A variant update", {
     price: t.Optional(price),
     sku: t.Optional(t.String({ minLength: 3 })),
     currency: t.Optional(currency),
     attributeValueIds: t.Optional(t.Array(uuid)),
     stock: t.Optional(variantStock),
-  },
-  { additionalProperties: false },
-);
-
-export const variantOperations = t.Refine(
-  t.Object(
-    {
-      create: t.Optional(t.Array(variantCreate, { minItems: 1 })),
-      update: t.Optional(t.Array(variantUpdate, { minItems: 1 })),
-      delete: t.Optional(t.Array(uuid, { minItems: 1 })),
-    },
-    { additionalProperties: false },
-  ),
-  onceEach,
-  () => "A variant can only be updated or deleted once per request",
+  }),
+  MAX_OPERATIONS,
 );
 export type variantOperations = UnwrapSchema<typeof variantOperations>;
 
@@ -341,14 +298,11 @@ const productCreate = {
 };
 
 export const postBody = t.Refine(
-  t.Object(
-    {
-      ...productCreate,
-      inventories: t.Optional(t.Array(inventoryCreate, { minItems: 1 })),
-      variants: t.Array(variantCreate, { minItems: 1 }),
-    },
-    { additionalProperties: false },
-  ),
+  closed("A new product", {
+    ...productCreate,
+    inventories: t.Optional(t.Array(inventoryCreate, { minItems: 1 })),
+    variants: t.Array(variantCreate, { minItems: 1 }),
+  }),
   ({ inventories, variants }) => !stockRefsProblem(inventories, variants),
   ({ inventories, variants }) => stockRefsProblem(inventories, variants),
 );
@@ -365,18 +319,15 @@ const patchRefsProblem = ({
     ...(variants?.update ?? []),
   ]);
 export const patchBody = t.Refine(
-  t.Object(
-    {
-      translations: t.Optional(productTranslationEdits),
-      status: t.Optional(productStatus),
-      categoryId: t.Optional(uuid),
-      inventories: t.Optional(inventoryOperations),
-      images: t.Optional(imageOperations),
-      variants: t.Optional(variantOperations),
-      collectionIds: t.Optional(t.Array(uuid, { uniqueItems: true })),
-    },
-    { additionalProperties: false },
-  ),
+  closed("A product update", {
+    translations: t.Optional(productTranslationEdits),
+    status: t.Optional(productStatus),
+    categoryId: t.Optional(uuid),
+    inventories: t.Optional(inventoryOperations),
+    images: t.Optional(imageOperations),
+    variants: t.Optional(variantOperations),
+    collectionIds: t.Optional(t.Array(uuid, { uniqueItems: true })),
+  }),
   (body) => !patchRefsProblem(body),
   patchRefsProblem,
 );
@@ -404,8 +355,9 @@ export const bulkPatchBody = t.Refine(
     },
     { additionalProperties: false },
   ),
-  ({ products }) => onceEach({ update: products }),
-  () => "A product can only appear once per request",
+  ({ products }) => !repeated(products.map(({ id }) => id)),
+  ({ products }) =>
+    `Product ${repeated(products.map(({ id }) => id))} is sent twice: send it once.`,
 );
 export type bulkPatchBody = UnwrapSchema<typeof bulkPatchBody>;
 

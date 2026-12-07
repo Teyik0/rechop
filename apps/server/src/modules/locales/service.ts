@@ -52,11 +52,19 @@ export const localeService = {
     enabled,
     isDefault,
   }: LocaleModel.localeParams & LocaleModel.patchBody) {
+    const unchanged = enabled === undefined && isDefault === undefined;
     const outcome = await db.transaction(async (tx) => {
       const locked = await lockLocalesForChange(tx);
       const current = locked.find((locale) => locale.code === code);
       if (!current) {
         return new LocaleNotFound();
+      }
+      if (unchanged) {
+        return {
+          code,
+          enabled: current.enabled,
+          isDefault: current.isDefault,
+        };
       }
       if (enabled === false && current.isDefault) {
         return new LocaleIsDefault();
@@ -83,6 +91,9 @@ export const localeService = {
         .returning(listedColumns);
       return updated as LocaleModel.localeResult;
     });
+    if (unchanged) {
+      return outcome;
+    }
     return purgeOnSuccess(
       outcome,
       enabled === false

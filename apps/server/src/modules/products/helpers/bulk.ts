@@ -5,17 +5,20 @@ import {
   collectionTable,
   productTranslationTable,
 } from "../../../../drizzle/schema";
-import { LocaleNotFound, TranslationRequired } from "../../locales/errors";
+import { VersionConflict } from "../../errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
 import { defaultLocale } from "../../locales/helpers/queries";
+import {
+  editProblems,
+  translationProblems,
+} from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
-import { editedLocales, localeEntries } from "../../locales/model";
+import { localeEntries } from "../../locales/model";
 import {
   BulkProductsRejected,
   ProductCollectionNotFound,
   ProductNameTaken,
   ProductNotFound,
-  ProductVersionConflict,
 } from "../errors";
 import type * as ProductModel from "../model";
 import { validateChange } from "../validators/change";
@@ -92,20 +95,25 @@ function changeProblems(
     return {
       problems: [
         {
-          error: new ProductVersionConflict(),
-          detail: `Sent version ${product.version}, but the product is at version ${found.version}: someone changed it. Read it again, then resend it with version ${found.version}.`,
+          error: new VersionConflict("product", product.version, found.version),
           version: found.version,
         },
       ],
     };
   }
-  const unknown = editedLocales(product.translations ?? {}).find(
-    (code) => !locales.some((locale) => locale.code === code),
-  );
-  const required = product.translations?.delete?.find((code) =>
-    locales.some((locale) => locale.code === code && locale.enabled),
-  );
   const texts = editedTranslations(found.translations, product.translations);
+  const untranslated = product.translations
+    ? [
+        ...editProblems(
+          { field: "translations", owner: "This product" },
+          found.translations,
+          product.translations,
+        ),
+        ...translationProblems(locales, {
+          edited: [{ field: "translations", texts }],
+        }),
+      ]
+    : [];
   const invalid = validateChange({
     product: found,
     category: found.category,
@@ -116,29 +124,13 @@ function changeProblems(
     (id) => !collections.has(id),
   );
   const problems: Problem[] = [
-    ...(unknown
-      ? [
-          {
-            error: new LocaleNotFound(),
-            detail: `There is no "${unknown}" language. Add it first.`,
-          },
-        ]
-      : []),
-    ...(required ? [{ error: new TranslationRequired(required) }] : []),
-    ...(texts instanceof Error ? [{ error: texts }] : []),
+    ...untranslated.map((error) => ({ error })),
     ...(invalid ? [{ error: invalid }] : []),
     ...(missing.length
-      ? [
-          {
-            error: new ProductCollectionNotFound(),
-            detail: `No collection ${missing.join(", ")}.`,
-          },
-        ]
+      ? [{ error: new ProductCollectionNotFound(missing) }]
       : []),
   ];
-  return texts instanceof Error || problems.length
-    ? { problems }
-    : { problems, texts };
+  return problems.length ? { problems } : { problems, texts };
 }
 
 async function knownCollections(

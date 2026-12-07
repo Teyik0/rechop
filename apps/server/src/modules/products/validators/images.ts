@@ -1,18 +1,13 @@
-import {
-  ImagesValidationFailed,
-  InvalidImageOperations,
-  InvalidImagePositions,
-} from "../errors";
+import { ImagesValidationFailed, InvalidImagePositions } from "../errors";
 import type * as ProductModel from "../model";
-import { hasUnknownIds } from "./operations";
 
 interface ValidateImages {
   currentImages?: { id: string; position: number }[];
-  imagesOps: ProductModel.imageOperations;
+  imagesOps?: ProductModel.imageOperations;
 }
 
 export function validateImages({
-  imagesOps,
+  imagesOps = {},
   currentImages = [],
 }: ValidateImages) {
   const { create = [], update = [], delete: deleted = [] } = imagesOps;
@@ -34,10 +29,6 @@ export function validateImages({
       `Found ${subErrors.length} validation error(s) in image operations`,
       subErrors,
     );
-  }
-
-  if (hasUnknownIds(currentImages, imagesOps)) {
-    return new InvalidImageOperations();
   }
 
   const updates = new Map(update.map((op) => [op.id, op.position]));

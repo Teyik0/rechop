@@ -1,5 +1,6 @@
 import { HTTPError } from "elysia";
 
+import { unresolved } from "../errors";
 import type * as ProductModel from "./model";
 
 export class ProductNotFound extends HTTPError.id(
@@ -7,13 +8,6 @@ export class ProductNotFound extends HTTPError.id(
   "Not Found",
 ) {
   override readonly detail = "Product not found";
-}
-
-export class ProductVersionConflict extends HTTPError.id(
-  "VERSION_CONFLICT",
-  "Conflict",
-) {
-  override readonly detail = "Product modified. Reload and retry.";
 }
 
 export class ProductNameTaken extends HTTPError.id(
@@ -35,32 +29,53 @@ export class VariantSkuTaken extends HTTPError.id(
   override readonly detail = "A variant with this SKU already exists";
 }
 
-export class ProductCategoryNotFound extends HTTPError.id(
+export class ProductCategoryNotFound extends unresolved(
   "PRODUCT_CATEGORY_NOT_FOUND",
-  "Bad Request",
 ) {
   static readonly constraints = ["23503:Product_categoryId_fkey"];
-  override readonly detail = "The selected category does not exist";
+
+  constructor(ids?: string[]) {
+    super(
+      "categoryId",
+      ids
+        ? `There is no category ${ids.join(", ")}. Use a category id from list_categories.`
+        : "The selected category does not exist. Use a category id from list_categories.",
+      { ids },
+    );
+  }
 }
 
-export class ProductCollectionNotFound extends HTTPError.id(
+export class ProductCollectionNotFound extends unresolved(
   "PRODUCT_COLLECTION_NOT_FOUND",
-  "Bad Request",
 ) {
   static readonly constraints = [
     "23503:CollectionProduct_collectionId_Collection_id_fkey",
   ];
-  override readonly detail = "One or more collections do not exist";
+
+  constructor(ids?: string[]) {
+    super(
+      "collectionIds",
+      ids
+        ? `There is no collection ${ids.join(", ")}. Use collection ids from list_collections.`
+        : "One or more collections do not exist. Use collection ids from list_collections.",
+      { ids },
+    );
+  }
 }
 
-export class VariantAttributeValueNotFound extends HTTPError.id(
+export class VariantAttributeValueNotFound extends unresolved(
   "VARIANT_ATTRIBUTE_VALUE_NOT_FOUND",
-  "Bad Request",
 ) {
   static readonly constraints = [
     "23503:_AttributeValueToProductVariant_A_fkey",
   ];
-  override readonly detail = "One or more attribute values do not exist";
+
+  constructor() {
+    super(
+      "variants",
+      "One or more attribute values do not exist. Use value ids from the product's category.",
+    );
+  }
 }
 
 export class InsufficientStock extends HTTPError.id(
@@ -116,11 +131,50 @@ export class StockOwnedByProduct extends HTTPError.id(
     "This stock belongs to a product: change it from that product";
 }
 
-export class StockNotFound extends HTTPError.id(
-  "STOCK_NOT_FOUND",
-  "Bad Request",
+export class StockNotFound extends unresolved("STOCK_NOT_FOUND") {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `There is no stock ${ids.join(", ")} to link a variant to. Use inventory ids from list_inventories.`,
+      { ids },
+    );
+  }
+}
+
+export class ProductStockNotFound extends unresolved(
+  "PRODUCT_STOCK_NOT_FOUND",
 ) {
-  override readonly detail = "One or more linked stocks do not exist";
+  constructor(ids: string[]) {
+    super(
+      "inventories",
+      `This product owns no stock ${ids.join(", ")} to update, delete or release. Use the ids of its own stocks from get_product.`,
+      { ids },
+    );
+  }
+}
+
+export class ProductVariantNotFound extends unresolved(
+  "PRODUCT_VARIANT_NOT_FOUND",
+) {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `This product has no variant ${ids.join(", ")} to update or delete. Use variant ids from get_product.`,
+      { ids },
+    );
+  }
+}
+
+export class ProductImageNotFound extends unresolved(
+  "PRODUCT_IMAGE_NOT_FOUND",
+) {
+  constructor(ids: string[]) {
+    super(
+      "images",
+      `This product has no image ${ids.join(", ")} to update or delete. Use image ids from get_product.`,
+      { ids },
+    );
+  }
 }
 
 export class StockInUse extends HTTPError.id("STOCK_IN_USE", "Conflict") {
@@ -176,34 +230,6 @@ export class InvalidStock extends HTTPError.id("INVALID_STOCK", "Bad Request") {
     super(detail);
     this.field = field;
   }
-
-  override extension() {
-    return { field: this.field };
-  }
-}
-
-export class InvalidVariantOperations extends HTTPError.id(
-  "INVALID_VARIANT_OPERATIONS",
-  "Unprocessable Content",
-) {
-  override readonly detail =
-    "Variant IDs to update or delete must belong to this product.";
-
-  readonly field = "variants";
-
-  override extension() {
-    return { field: this.field };
-  }
-}
-
-export class InvalidImageOperations extends HTTPError.id(
-  "INVALID_IMAGE_OPERATIONS",
-  "Unprocessable Content",
-) {
-  override readonly detail =
-    "Image IDs to update or delete must belong to this product.";
-
-  readonly field = "images";
 
   override extension() {
     return { field: this.field };

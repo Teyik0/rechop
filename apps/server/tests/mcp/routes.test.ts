@@ -416,6 +416,7 @@ describe.concurrent("MCP", () => {
         }),
         callTool(token, "update_category", {
           id: category.id,
+          x_version: category.version,
           translations: {
             update: [{ locale: LOCALE, name: "renamed category" }],
           },
@@ -447,7 +448,10 @@ describe.concurrent("MCP", () => {
     });
     expect(recategorized).toMatchObject({
       isError: false,
-      body: { name: { [LOCALE]: "renamed category" } },
+      body: {
+        name: { [LOCALE]: "renamed category" },
+        version: category.version + 1,
+      },
     });
   });
 

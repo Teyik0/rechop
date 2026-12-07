@@ -348,8 +348,12 @@ describe.concurrent("category POST", () => {
     });
 
     expect(error).toMatchObject({
-      status: 404,
-      value: { code: "LOCALE_NOT_FOUND" },
+      status: 422,
+      value: {
+        code: "TRANSLATION_LOCALE_NOT_FOUND",
+        field: "translations",
+        locales: ["nl"],
+      },
     });
   });
 
