@@ -1,0 +1,21 @@
+apps/server/tests/discounts.test.ts
+  s_2a5d8afe3b6201::t_7f1eb9a8c22b6b 248-251
+apps/server/src/modules/discounts/service.ts
+  s_2a5d8afe3b6201::t_7f1eb9a8c22b6b 21,223-225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e318f55c42b5751868f671c3d4e20f6d28c1e483",
+  "prompts": {},
+  "sessions": {
+    "s_2a5d8afe3b6201": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7cd776cc-a9d3-4d51-891e-8a4d98250daa",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
