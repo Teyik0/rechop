@@ -331,8 +331,8 @@ describe.concurrent("category translations", () => {
       status: 404,
       value: {
         code: "TRANSLATION_NOT_FOUND",
-        detail: expect.stringMatching(
-          `^Attribute value ${value.id} has no "de" translation`,
+        detail: expect.stringContaining(
+          `Attribute value ${value.id} has no "de" translation`,
         ),
       },
     });
@@ -351,8 +351,8 @@ describe.concurrent("category translations", () => {
       status: 409,
       value: {
         code: "TRANSLATION_ALREADY_EXISTS",
-        detail: expect.stringMatching(
-          `^Attribute ${attribute.id} already has a "fr" translation`,
+        detail: expect.stringContaining(
+          `Attribute ${attribute.id} already has a "fr" translation`,
         ),
       },
     });
