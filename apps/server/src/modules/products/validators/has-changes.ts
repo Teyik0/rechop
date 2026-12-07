@@ -1,3 +1,4 @@
+import { localeEntries } from "../../locales/model";
 import type * as ProductModel from "../model";
 
 export function hasProductChanges({
@@ -162,7 +163,7 @@ function hasTranslationChanges(
   translations: ProductModel.patchBody["translations"],
   current: ProductModel.productResult["translations"],
 ) {
-  return Object.entries(translations ?? {}).some(([locale, text]) => {
+  return localeEntries(translations ?? {}).some(([locale, text]) => {
     const saved = current[locale];
     return (
       !(text && saved) ||

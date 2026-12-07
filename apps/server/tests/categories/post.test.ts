@@ -311,9 +311,9 @@ describe.concurrent("category POST", () => {
     },
   );
 
-  test("should reject an unknown language", async () => {
+  test("should reject a language not added to the shop", async () => {
     const { error } = await api.categories.post({
-      name: { [LOCALE]: "unknown language", zz: "unknown language" },
+      name: { [LOCALE]: "unknown language", nl: "unknown language" },
       file: file(filePath1),
     });
 

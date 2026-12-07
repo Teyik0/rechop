@@ -1,4 +1,5 @@
 import type { cart as Cart } from "@spice-world/server/modules/carts/model";
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import { FREE_SHIPPING_ABOVE } from "@spice-world/server/modules/orders/constants";
 import { LockIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -67,7 +68,7 @@ export function Summary({
   signedIn,
 }: {
   cart: Cart;
-  locale: string;
+  locale: languageCode;
   pending: boolean;
   signedIn: boolean;
 }) {
@@ -198,7 +199,7 @@ function Discount({
   locale,
 }: {
   discount: Cart["discount"];
-  locale: string;
+  locale: languageCode;
 }) {
   const [state, submit, pending] = useActionState<
     { draft?: string; error?: string },

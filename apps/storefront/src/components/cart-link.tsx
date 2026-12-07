@@ -1,3 +1,4 @@
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import { useEffect, useState } from "react";
 
 import { api } from "../lib/api";
@@ -28,7 +29,7 @@ export function CartLink({ className }: { className: string }) {
         setCount(countOf((await guestItems()) ?? []));
         return;
       }
-      let query: { locale: string };
+      let query: { locale: languageCode };
       try {
         query = { locale: await storeLocale() };
       } catch {

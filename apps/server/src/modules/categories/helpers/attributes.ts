@@ -8,6 +8,7 @@ import {
   writeAttributeNames,
   writeAttributeValues,
 } from "../../attributes/helpers/translations";
+import type { Texts } from "../../locales/helpers/translations";
 import type * as CategoryModel from "../model";
 
 export async function insertAttributes(
@@ -37,7 +38,7 @@ export async function insertAttributes(
 
 export async function insertValues(
   tx: Pick<Tx, "delete" | "insert">,
-  created: { attributeId: string; value: Record<string, string> }[],
+  created: { attributeId: string; value: Texts }[],
 ) {
   const rows = created.map((value) => ({ ...value, id: Bun.randomUUIDv7() }));
   if (!rows.length) {

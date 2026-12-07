@@ -8,6 +8,7 @@ import type { categoryTranslationTable } from "../../../../drizzle/schema";
 import { localeTable } from "../../../../drizzle/schema";
 import { TRANSLATED } from "../constants";
 import { LocaleNotAvailable } from "../errors";
+import type { languageCode } from "../model";
 
 export const localeColumns = {
   code: localeTable.code,
@@ -38,7 +39,7 @@ export const lockLocales = async (tx: Pick<Tx, "select">) =>
 
 export type LockedLocales = Awaited<ReturnType<typeof lockLocales>>;
 
-export async function availableLocale(code: string) {
+export async function availableLocale(code: languageCode) {
   const [locale] = await db
     .select({ code: localeTable.code })
     .from(localeTable)
@@ -54,7 +55,7 @@ export const defaultLocale = db
 export const inDefaultLocale = (translation: { locale: AnyPgColumn }): SQL =>
   sql`${translation.locale} = (${defaultLocale})`;
 
-export async function untranslated(tx: Tx, code: string) {
+export async function untranslated(tx: Tx, code: languageCode) {
   const counts = await Promise.all(
     TRANSLATED.map(
       async ([kind, table, id, translations, owner]) =>

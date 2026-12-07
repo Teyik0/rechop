@@ -13,6 +13,7 @@ import {
   refreshPerUnit,
 } from "../../src/modules/products/helpers/listing";
 import type { TestDatabase } from "./db-manager";
+import { LOCALE } from "./helper";
 
 const categoriesData = [
   {
@@ -265,7 +266,7 @@ export async function createDummyProducts({ db }: Pick<TestDatabase, "db">) {
     await tx.insert(categoryTranslationTable).values(
       categories.map(({ id, name }) => ({
         categoryId: id,
-        locale: "fr",
+        locale: LOCALE,
         name,
       })),
     );
@@ -279,7 +280,7 @@ export async function createDummyProducts({ db }: Pick<TestDatabase, "db">) {
     await tx.insert(productTranslationTable).values(
       products.map(({ id, name, slug, description }) => ({
         productId: id,
-        locale: "fr",
+        locale: LOCALE,
         searchConfig: "french",
         name,
         slug,

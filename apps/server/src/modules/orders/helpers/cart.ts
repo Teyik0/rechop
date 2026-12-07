@@ -12,6 +12,7 @@ import {
 } from "../../../../drizzle/schema";
 import { DiscountNotApplicable } from "../../discounts/errors";
 import type { readDiscount } from "../../discounts/helpers/redeem";
+import type { languageCode } from "../../locales/model";
 import { InsufficientStock } from "../../products/errors";
 import { available } from "../../products/helpers/listing";
 import { variantLabel } from "../../products/helpers/variants";
@@ -33,7 +34,7 @@ export type CartLine = Omit<
 export const readCart = (
   tx: Tx | typeof db,
   variantIds: string[],
-  locale: string,
+  locale: languageCode,
 ) =>
   tx
     .select({

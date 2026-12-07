@@ -1,42 +1,6 @@
-import type { UnwrapSchema } from "elysia";
+import type { AnySchema, UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import type { TSchema } from "typebox";
-
-export const LOCALE_CODE = /^[a-z]{2}$/u;
-
-export const localeCode = t.String({
-  pattern: LOCALE_CODE.source,
-  error: "Use a two-letter language code in lowercase.",
-});
-
-export const localeQuery = t.Object(
-  { locale: localeCode },
-  { additionalProperties: false },
-);
-export type localeQuery = UnwrapSchema<typeof localeQuery>;
-
-export const localized = <T extends TSchema>(schema: T) =>
-  t.Record(localeCode, schema, {
-    minProperties: 1,
-    additionalProperties: false,
-  });
-
-export const localizedEdit = <T extends TSchema>(schema: T) =>
-  t.Record(localeCode, t.Nullable(schema), {
-    minProperties: 1,
-    additionalProperties: false,
-  });
-
-export const translated = t.Record(t.String(), t.String());
-
-export const uniquePerLocale = (texts: Record<string, string | null>[]) => {
-  const pairs = texts.flatMap((text) =>
-    Object.entries(text).flatMap(([locale, value]) =>
-      value === null ? [] : [`${locale}:${value}`],
-    ),
-  );
-  return new Set(pairs).size === pairs.length;
-};
 
 export const LANGUAGES = {
   ar: "arabic",
@@ -70,11 +34,64 @@ export const LANGUAGES = {
 } as const;
 export type languageCode = keyof typeof LANGUAGES;
 
+const LANGUAGE_CODES = Object.keys(LANGUAGES) as [
+  languageCode,
+  ...languageCode[],
+];
+
+export const localeEntries = <V>(texts: { [code in languageCode]?: V }) =>
+  LANGUAGE_CODES.flatMap((code) => {
+    const text = texts[code];
+    return text === undefined ? [] : [[code, text] as const];
+  });
+
+export const LOCALE_CODE = new RegExp(`^(?:${LANGUAGE_CODES.join("|")})$`, "u");
+
+export const localeCode = t.UnionEnum(LANGUAGE_CODES, {
+  error: "Use the code of a language from the list.",
+});
+
+export const localeQuery = t.Object(
+  { locale: localeCode },
+  { additionalProperties: false },
+);
+export type localeQuery = UnwrapSchema<typeof localeQuery>;
+
+const unknownCodes = (texts: object) =>
+  Object.keys(texts).filter((code) => !LOCALE_CODE.test(code));
+
+export const localized = <T extends TSchema & AnySchema>(schema: T) =>
+  t.Unsafe<{ [code in languageCode]?: UnwrapSchema<T> }>(
+    t.Refine(
+      t.Record(t.String({ pattern: LOCALE_CODE.source }), schema, {
+        minProperties: 1,
+        additionalProperties: true,
+      }),
+      (texts: object) => unknownCodes(texts).length === 0,
+      (texts: object) =>
+        `No language ${unknownCodes(texts).join(", ")}. Use one of ${LANGUAGE_CODES.join(", ")}.`,
+    ),
+  );
+
+export const localizedEdit = <T extends TSchema>(schema: T) =>
+  localized(t.Nullable(schema));
+
+export const translated = localized(t.String());
+
+export const uniquePerLocale = (
+  texts: { [code in languageCode]?: string | null }[],
+) => {
+  const pairs = texts.flatMap((text) =>
+    Object.entries(text).flatMap(([locale, value]) =>
+      value === null ? [] : [`${locale}:${value}`],
+    ),
+  );
+  return new Set(pairs).size === pairs.length;
+};
+
 export const postBody = t.Object(
   {
-    code: t.UnionEnum(
-      Object.keys(LANGUAGES) as [languageCode, ...languageCode[]],
-    ),
+    code: localeCode,
   },
   { additionalProperties: false },
 );
@@ -94,7 +111,7 @@ export type localeParams = UnwrapSchema<typeof localeParams>;
 
 export const localeResult = t.Object(
   {
-    code: t.String(),
+    code: localeCode,
     enabled: t.Boolean(),
     isDefault: t.Boolean(),
   },

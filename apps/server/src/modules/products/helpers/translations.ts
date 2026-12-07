@@ -9,19 +9,22 @@ import {
 import { TranslationIncomplete } from "../../locales/errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
 import { textTaken } from "../../locales/helpers/translations";
+import type { languageCode } from "../../locales/model";
+import { localeEntries } from "../../locales/model";
 import type * as ProductModel from "../model";
 import { slugOf } from "./slug";
 
-export const firstName = (
-  translations: Record<string, { name: string } | null | undefined>,
-) => Object.values(translations).find((text) => text)?.name as string;
+type Texts<T> = { [code in languageCode]?: T };
+
+export const firstName = (translations: Texts<{ name: string } | null>) =>
+  Object.values(translations).find((text) => text)?.name as string;
 
 export function completed(
   current: ProductModel.productResult["translations"],
   translations: ProductModel.patchBody["translations"] = {},
 ) {
-  const texts: Record<string, ProductModel.productTranslation | null> = {};
-  for (const [locale, text] of Object.entries(translations)) {
+  const texts: TranslationChange["texts"] = {};
+  for (const [locale, text] of localeEntries(translations)) {
     const { name, description } = { ...current[locale], ...text };
     if (text && !(name && description)) {
       return new TranslationIncomplete(locale);
@@ -33,20 +36,20 @@ export function completed(
 }
 
 export const nameTaken = (
-  translations: Record<string, ProductModel.productTranslation>,
+  translations: Texts<ProductModel.productTranslation>,
 ) =>
   textTaken(
     productTranslationTable,
     productTranslationTable.name,
-    Object.fromEntries(
-      Object.entries(translations).map(([code, { name }]) => [code, name]),
+    localeEntries(translations).map(
+      ([code, { name }]) => [code, name] as const,
     ),
   );
 
 export interface TranslationChange {
   current?: ProductModel.productResult["translations"];
   productId: string;
-  texts: Record<string, ProductModel.productTranslation | null>;
+  texts: Texts<ProductModel.productTranslation | null>;
 }
 
 export async function writeProductTranslations(
@@ -55,13 +58,13 @@ export async function writeProductTranslations(
   locales: LockedLocales,
 ): Promise<string[]> {
   const removed = changes.flatMap(({ productId, texts }) => {
-    const codes = Object.entries(texts).flatMap(([locale, text]) =>
+    const codes = localeEntries(texts).flatMap(([locale, text]) =>
       text ? [] : [locale],
     );
     return codes.length ? [{ productId, codes }] : [];
   });
   const rows = changes.flatMap(({ productId, texts }) =>
-    Object.entries(texts).flatMap(([locale, text]) =>
+    localeEntries(texts).flatMap(([locale, text]) =>
       text
         ? [
             {

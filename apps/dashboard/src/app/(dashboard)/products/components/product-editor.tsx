@@ -1,6 +1,8 @@
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
 import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
+import type { languageCode } from "@spice-world/server/modules/locales/model";
+import { localeEntries } from "@spice-world/server/modules/locales/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   AlertDialog,
@@ -54,6 +56,7 @@ import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
+import type { Texts } from "../../../../lib/locales";
 import {
   LanguageSwitch,
   textChanges,
@@ -166,16 +169,19 @@ const withPicks = (
   })),
 });
 
-type Texts = Record<string, ProductModel.productTranslation>;
+type Translations = Texts<ProductModel.productTranslation>;
 
-const textsOf = (product?: Product): Texts =>
-  Object.fromEntries(
-    Object.entries(product?.translations ?? {}).map(
-      ([code, { name, description }]) => [code, { name, description }],
-    ),
-  );
+const textsOf = (product?: Product): Translations => {
+  const texts: Translations = {};
+  for (const [code, { name, description }] of localeEntries(
+    product?.translations ?? {},
+  )) {
+    texts[code] = { name, description };
+  }
+  return texts;
+};
 
-const fieldsOf = (translations: Texts, product?: Product) => ({
+const fieldsOf = (translations: Translations, product?: Product) => ({
   translations,
   status: product?.status ?? "DRAFT",
   categoryId: product?.categoryId ?? "",
@@ -497,14 +503,14 @@ export function ProductEditor({
   const productName = () =>
     form.getFieldValue("translations")[locale]?.name ?? "";
   const defaultText = (
-    code: string,
+    code: languageCode,
     key: keyof ProductModel.productTranslation,
   ) =>
     code === locale
       ? undefined
       : form.getFieldValue("translations")[locale]?.[key];
   const setText = (
-    code: string,
+    code: languageCode,
     key: keyof ProductModel.productTranslation,
     text: string,
   ) => {

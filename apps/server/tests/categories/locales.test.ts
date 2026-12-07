@@ -17,8 +17,8 @@ import {
 } from "../utils/helper";
 import { api, filePath1 } from "./setup";
 
-const OTHER = "en";
-const DRAFTS = ["de", "es", "it"];
+const OTHER = "en" as const;
+const DRAFTS = ["de", "es", "it"] as const;
 await db.insert(localeTable).values(
   [OTHER, ...DRAFTS].map((code) => ({
     code,

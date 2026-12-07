@@ -1,3 +1,4 @@
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type {
   commentsResult,
   publicProductResult,
@@ -229,7 +230,7 @@ function ProductView({
   product,
 }: {
   comments: commentsResult;
-  locale: string;
+  locale: languageCode;
   product: publicProductResult;
 }) {
   const [variant, setVariant] = useState(

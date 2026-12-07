@@ -43,7 +43,7 @@ import {
   usageDrift,
 } from "./drift";
 
-export const LOCALE = "fr";
+export const LOCALE = "fr" as const;
 
 export const translated = (
   name: string,

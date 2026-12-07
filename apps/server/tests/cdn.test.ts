@@ -622,7 +622,7 @@ describe.concurrent("CDN cache", () => {
   });
 
   test("disabling a language drops its pages", async () => {
-    const code = "qy";
+    const code = "yi";
     await testDb.db
       .insert(localeTable)
       .values({ code, searchConfig: "simple" })

@@ -1,3 +1,4 @@
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type { orderResult } from "@spice-world/server/modules/orders/model";
 import { shippingAddress } from "@spice-world/server/modules/orders/model";
 import { focusFirstError, submitOnce } from "@spice-world/ui/components/form";
@@ -35,7 +36,7 @@ export function AddressForm({
   name: fullName,
   saved,
 }: {
-  locale: string;
+  locale: languageCode;
   mapsKey: string | null;
   name?: string;
   saved: orderResult["shippingAddress"];

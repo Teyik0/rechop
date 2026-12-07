@@ -529,8 +529,7 @@ const variantResult = t.Object(
 export const productResult = t.Object(
   {
     ...productColumns,
-    translations: t.Record(
-      t.String(),
+    translations: localized(
       t.Object(
         { name: t.String(), slug: t.String(), description: t.String() },
         { additionalProperties: false },

@@ -239,9 +239,10 @@ describe.concurrent("Attribute routes test", () => {
       { take: 1.5 },
       { skip: -1 },
       { locale: "FR" },
+      { locale: "zz" },
     ])("should reject out of bounds query %j", async (bounds) => {
       const { error } = await api.attributes.get({
-        query: { ...query, ...bounds },
+        query: { ...query, ...bounds } as never,
       });
       expect(error).toMatchObject({ status: 422 });
     });
@@ -301,7 +302,7 @@ describe.concurrent("Attribute routes test", () => {
       });
     });
 
-    test.each(["zz", "en"])(
+    test.each(["nl", "en"] as const)(
       "should reject the unavailable language %p",
       async (locale) => {
         const [testAttr] = testAttributes;
@@ -427,9 +428,9 @@ describe.concurrent("Attribute routes test", () => {
       },
     );
 
-    test("should reject an unknown language", async () => {
+    test("should reject a language not added to the shop", async () => {
       const { error } = await api.attributes.post({
-        name: { ...fr("form"), zz: "form" },
+        name: { ...fr("form"), nl: "form" },
         categoryId: testCategory.id,
         values: [fr("abc")],
       });

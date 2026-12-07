@@ -8,6 +8,8 @@ import {
 import { LocaleNotFound } from "../../locales/errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
 import { defaultLocale } from "../../locales/helpers/queries";
+import type { languageCode } from "../../locales/model";
+import { localeEntries } from "../../locales/model";
 import {
   BulkProductsRejected,
   ProductCollectionNotFound,
@@ -154,7 +156,7 @@ async function knownCollections(
 
 async function nameClashes(tx: Tx, changes: TranslationChange[]) {
   const wanted = changes.flatMap(({ productId, texts, current }) =>
-    Object.entries(texts).flatMap(([locale, text]) =>
+    localeEntries(texts).flatMap(([locale, text]) =>
       text && text.name !== current?.[locale]?.name
         ? [{ productId, locale, name: text.name, slug: slugOf(text.name) }]
         : [],
@@ -163,11 +165,11 @@ async function nameClashes(tx: Tx, changes: TranslationChange[]) {
   if (!wanted.length) {
     return [];
   }
-  const keyOf = (row: { locale: string; slug: string }) =>
+  const keyOf = (row: { locale: languageCode; slug: string }) =>
     `${row.locale}:${row.slug}`;
   const nextSlug = new Map(
     changes.flatMap(({ productId, texts }) =>
-      Object.entries(texts).flatMap(([locale, text]) =>
+      localeEntries(texts).flatMap(([locale, text]) =>
         text ? [[`${productId}:${locale}`, slugOf(text.name)] as const] : [],
       ),
     ),

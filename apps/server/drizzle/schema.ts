@@ -22,6 +22,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type { languageCode } from "../src/modules/locales/model";
+import { LOCALE_CODE } from "../src/modules/locales/model";
 import type { orderResult } from "../src/modules/orders/model";
 
 export const attributeConstraintNames = {
@@ -53,7 +55,7 @@ const tsvector = customType<{ data: string }>({
 export const localeTable = pgTable(
   "Locale",
   {
-    code: text().primaryKey(),
+    code: text().$type<languageCode>().primaryKey(),
     searchConfig: regconfig().notNull(),
     enabled: boolean().default(false).notNull(),
     isDefault: boolean().default(false).notNull(),
@@ -71,6 +73,10 @@ export const localeTable = pgTable(
     check(
       "Locale_default_enabled_check",
       sql`not ${table.isDefault} or ${table.enabled}`,
+    ),
+    check(
+      "Locale_code_check",
+      sql`${table.code} ~ ${sql.raw(`'${LOCALE_CODE.source}'`)}`,
     ),
   ],
 );
@@ -335,7 +341,7 @@ export const orderTable = pgTable(
     number: integer().generatedAlwaysAsIdentity({ startWith: 1001 }),
     status: orderStatus().default("PENDING").notNull(),
     userId: text().notNull(),
-    locale: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     paidAt: timestamp({ precision: 3, withTimezone: true }),
@@ -1318,7 +1324,7 @@ export const productTranslationTable = pgTable(
   "ProductTranslation",
   {
     productId: uuid().notNull(),
-    locale: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
     searchConfig: regconfig("c_searchConfig").notNull(),
     name: text().notNull(),
     slug: text().notNull(),
@@ -1372,7 +1378,7 @@ export const productTranslationTable = pgTable(
 export const productSlugRedirectTable = pgTable(
   "ProductSlugRedirect",
   {
-    locale: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
     slug: text().notNull(),
     productId: uuid().notNull(),
     createdAt: createdAt(),
@@ -1398,7 +1404,7 @@ export const categoryTranslationTable = pgTable(
   "CategoryTranslation",
   {
     categoryId: uuid().notNull(),
-    locale: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
     name: text().notNull(),
   },
   (table) => [
@@ -1426,7 +1432,7 @@ export const attributeTranslationTable = pgTable(
   {
     attributeId: uuid().notNull(),
     categoryId: uuid("c_categoryId").notNull(),
-    locale: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
     name: text().notNull(),
   },
   (table) => [
@@ -1455,7 +1461,7 @@ export const attributeValueTranslationTable = pgTable(
   {
     attributeValueId: uuid().notNull(),
     attributeId: uuid("c_attributeId").notNull(),
-    locale: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
     value: text().notNull(),
   },
   (table) => [
@@ -1483,7 +1489,7 @@ export const collectionTranslationTable = pgTable(
   "CollectionTranslation",
   {
     collectionId: uuid().notNull(),
-    locale: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
     name: text().notNull(),
   },
   (table) => [

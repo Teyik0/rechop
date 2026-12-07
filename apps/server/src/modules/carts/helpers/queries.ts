@@ -12,6 +12,7 @@ import {
 } from "../../../../drizzle/schema";
 import { DiscountNotApplicable } from "../../discounts/errors";
 import { readDiscount } from "../../discounts/helpers/redeem";
+import type { languageCode } from "../../locales/model";
 import type { CartLine } from "../../orders/helpers/cart";
 import {
   checkLines,
@@ -72,7 +73,7 @@ export const readCode = async (tx: Tx | typeof db, userId: string) => {
 export async function checkItems(
   tx: Tx | typeof db,
   items: { variantId: string; quantity: number }[],
-  locale: string,
+  locale: languageCode,
 ) {
   const variantIds = items.map(({ variantId }) => variantId);
   if (!variantIds.length) {
@@ -88,7 +89,7 @@ export async function checkItems(
 const readProducts = (
   tx: Tx | typeof db,
   productIds: string[],
-  locale: string,
+  locale: languageCode,
 ) =>
   tx
     .select({
@@ -150,7 +151,7 @@ async function quoteCode(
 export async function readPricedCart(
   tx: Tx | typeof db,
   userId: string,
-  locale: string,
+  locale: languageCode,
 ): Promise<CartModel.cart> {
   const code = await readCode(tx, userId);
   return await priceItems(
@@ -164,7 +165,7 @@ export async function readPricedCart(
 export async function priceItems(
   tx: Tx | typeof db,
   items: { variantId: string; quantity: number; addedBy: string | null }[],
-  locale: string,
+  locale: languageCode,
   applied?: { code: string; userId: string },
 ): Promise<CartModel.cart> {
   const { lines, issues } = await checkItems(tx, items, locale);

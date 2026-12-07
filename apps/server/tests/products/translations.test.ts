@@ -25,9 +25,9 @@ import {
   randomLowerString,
 } from "../utils/helper";
 
-const ENABLED = "en";
+const ENABLED = "en" as const;
 const MISSING_CATALOG = /\d+ products, \d+ categories/u;
-const DISABLED = "de";
+const DISABLED = "de" as const;
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
@@ -208,16 +208,32 @@ describe.concurrent("Product translations", () => {
     });
   });
 
-  it("rejects a language that does not exist", async () => {
+  it("rejects a language that is not added to the shop", async () => {
+    const names = words();
+    const { error } = await create({
+      [LOCALE]: { name: names.fr, description: "français" },
+      [ENABLED]: { name: names.en, description: "english" },
+      nl: { name: `nl ${randomLowerString(8)}`, description: "unknown" },
+    });
+    expect(error).toMatchObject({
+      status: 404,
+      value: { code: "LOCALE_NOT_FOUND" },
+    });
+  });
+
+  it("rejects a code that is not a language", async () => {
     const names = words();
     const { error } = await create({
       [LOCALE]: { name: names.fr, description: "français" },
       [ENABLED]: { name: names.en, description: "english" },
       zz: { name: `zz ${randomLowerString(8)}`, description: "unknown" },
-    });
+    } as never);
     expect(error).toMatchObject({
-      status: 404,
-      value: { code: "LOCALE_NOT_FOUND" },
+      status: 422,
+      value: {
+        property: "/translations",
+        detail: expect.stringContaining("No language zz."),
+      },
     });
   });
 
@@ -249,7 +265,7 @@ describe.concurrent("Product translations", () => {
     const { error } = await api
       .products({ id: product.id })
       .patch(
-        { translations: { zz: null } },
+        { translations: { nl: null } },
         { headers: { "x-version": product.version } },
       );
     expect(error).toMatchObject({
@@ -412,7 +428,7 @@ describe.concurrent("Product translations", () => {
     expect(french.data).toEqual([]);
   });
 
-  it.each([DISABLED, "zz"])(
+  it.each([DISABLED, "nl"] as const)(
     "refuses to serve the unavailable language %s",
     async (locale) => {
       const { product } = await bilingual();

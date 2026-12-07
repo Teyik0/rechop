@@ -8,10 +8,12 @@ import {
   TranslationMissing,
   TranslationRequired,
 } from "../errors";
+import type { languageCode } from "../model";
+import { localeEntries } from "../model";
 import type { LockedLocales } from "./queries";
 import { lockLocales } from "./queries";
 
-export type Texts = Record<string, string | null>;
+export type Texts = { [code in languageCode]?: string | null };
 interface Edit {
   id: string;
   texts: Texts;
@@ -72,19 +74,19 @@ export async function lockEdited(
 }
 
 export const textByLocale = <K extends string>(
-  rows: ({ locale: string } & Record<K, string>)[],
+  rows: ({ locale: languageCode } & Record<K, string>)[],
   key: K,
 ) => Object.fromEntries(rows.map((row) => [row.locale, row[key]]));
 
 export const textTaken = (
   table: TranslationTable,
   column: AnyPgColumn,
-  texts: Record<string, string>,
+  texts: (readonly [languageCode, string])[],
 ) =>
   db.$count(
     table,
     or(
-      ...Object.entries(texts).map(([code, text]) =>
+      ...texts.map(([code, text]) =>
         and(eq(table.locale, code), eq(column, text)),
       ),
     ),
@@ -96,7 +98,7 @@ export async function replaceTexts<E extends Edit>(
   owner: AnyPgColumn,
   edits: E[],
   insert: (
-    rows: { edit: E; locale: string; text: string }[],
+    rows: { edit: E; locale: languageCode; text: string }[],
   ) => Promise<unknown>,
 ) {
   for (let from = 0; from < edits.length; from += EDITS_PER_STATEMENT) {
@@ -112,7 +114,7 @@ export async function replaceTexts<E extends Edit>(
         ),
       );
     const rows = batch.flatMap((edit) =>
-      Object.entries(edit.texts).flatMap(([locale, text]) =>
+      localeEntries(edit.texts).flatMap(([locale, text]) =>
         text === null ? [] : [{ edit, locale, text }],
       ),
     );

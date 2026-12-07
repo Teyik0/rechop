@@ -4,6 +4,7 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { localeRouter } from "@spice-world/server/modules/locales";
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { and, eq } from "drizzle-orm";
 
@@ -27,9 +28,9 @@ import {
   shopOrigin,
 } from "../utils/helper";
 
-const ENABLED = "en";
-const DISABLED = "de";
-const RETIRED = "es";
+const ENABLED = "en" as const;
+const DISABLED = "de" as const;
+const RETIRED = "es" as const;
 
 const admin = treaty(localeRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
@@ -48,7 +49,7 @@ const shopper = treaty(cartRouter, {
   },
 });
 
-const translatedVariant = async (locale = ENABLED) => {
+const translatedVariant = async (locale: languageCode = ENABLED) => {
   const variant = await createTestVariant(testDb);
   const category = await createTestCategory({
     testDb,
@@ -131,7 +132,7 @@ describe.concurrent("checkout locale", () => {
   test("rejects a language that does not exist or is disabled", async () => {
     const { id: variantId } = await createTestVariant(testDb);
     const results = await Promise.all(
-      ["zz", DISABLED].map((locale) =>
+      (["nl", DISABLED] as const).map((locale) =>
         user.orders.checkout.post({
           items: [{ variantId, quantity: 1 }],
           shippingAddress,
@@ -177,23 +178,23 @@ describe.concurrent("checkout locale", () => {
     expectDefined(kept);
   });
 
-  test("rejects a language code that is not ISO 639-1", async () => {
+  test("rejects a code that is not a supported language", async () => {
     const { id: variantId } = await createTestVariant(testDb);
     const results = await Promise.all(
-      ["FR", "fra", ""].map((locale) =>
+      ["FR", "fra", "zz", ""].map((locale) =>
         user.orders.checkout.post({
           items: [{ variantId, quantity: 1 }],
           shippingAddress,
-          locale,
+          locale: locale as never,
         }),
       ),
     );
-    expect(results.map(({ status }) => status)).toEqual([422, 422, 422]);
+    expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
   });
 
   test("snapshots the names in the checkout language and links the default slug", async () => {
     const { variant, fr, en, label } = await translatedVariant();
-    const checkout = (locale: string) =>
+    const checkout = (locale: languageCode) =>
       user.orders.checkout.post({
         items: [{ variantId: variant.id, quantity: 1 }],
         shippingAddress,
@@ -248,7 +249,7 @@ describe.concurrent("checkout locale", () => {
       { query: { locale: ENABLED } },
     );
     expect(error).toBeNull();
-    const read = (locale: string) =>
+    const read = (locale: languageCode) =>
       shopper.account.cart.get({ query: { locale } });
     const [english, french, disabled] = await Promise.all([
       read(ENABLED),
@@ -282,7 +283,7 @@ describe.concurrent("checkout locale", () => {
 
   test("quotes a guest cart in the requested language", async () => {
     const { variant, en, label } = await translatedVariant();
-    const quote = (locale: string) =>
+    const quote = (locale: languageCode) =>
       treaty(cartRouter).cart.quote.post(
         { items: [{ variantId: variant.id, quantity: 1 }] },
         { query: { locale } },

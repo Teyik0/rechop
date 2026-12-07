@@ -6,6 +6,7 @@ import {
   textByLocale,
   valueTexts,
 } from "../../locales/helpers/translations";
+import type { languageCode } from "../../locales/model";
 import {
   resolveAttribute as resolveNamed,
   resolveText,
@@ -49,7 +50,7 @@ export const find = async (id: string, tx: Pick<Tx, "query"> = db) => {
 
 export const resolveAttribute = (
   { category, ...attribute }: AttributeModel.attributeResult,
-  locale: string,
+  locale: languageCode,
 ): AttributeModel.publicAttributeResult => ({
   ...resolveNamed(attribute, locale),
   category: { ...category, name: resolveText(category.name, locale) },

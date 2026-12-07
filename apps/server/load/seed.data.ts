@@ -91,7 +91,7 @@ const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)] as T;
 const plain = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-const LOCALE = "en";
+const LOCALE = "en" as const;
 const LOCALES = [LOCALE, "fr"] as const;
 type Text = Record<(typeof LOCALES)[number], string>;
 const texts = (en: string, fr: string) => {

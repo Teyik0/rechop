@@ -7,6 +7,7 @@ import {
   productTable,
 } from "../../../../drizzle/schema";
 import { nameTexts, textByLocale } from "../../locales/helpers/translations";
+import type { languageCode } from "../../locales/model";
 
 export const withItems = {
   items: {
@@ -22,7 +23,7 @@ export const shape = ({
   ...collection
 }: {
   items: { productId: string }[];
-  translations: { locale: string; name: string }[];
+  translations: { locale: languageCode; name: string }[];
   id: string;
   handle: string;
   version: number;

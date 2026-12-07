@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c4527544-8a67-42c5-9e2e-20a69c1ce520",
+  "prevIds": [
+    "ccf56b59-8324-49f4-b3a1-2dd353fcb1d7"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Locale"
+      ],
+      "writes": [
+        "s|ck|public.Locale.Locale_code_check",
+        "n|ck|public.Locale.Locale_code_check",
+        "e|ck|public.Locale.Locale_code_check",
+        "n|con|public.Locale.Locale_code_check"
+      ],
+      "reads": [
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.Locale.code"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "Locale_code_check",
+        "value": "\"code\" ~ '^(?:ar|ca|da|de|el|en|es|eu|fi|fr|ga|hi|hu|hy|id|it|lt|nb|ne|nl|pt|ro|ru|sr|sv|ta|tr|yi)$'",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

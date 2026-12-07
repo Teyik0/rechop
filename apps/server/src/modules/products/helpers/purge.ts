@@ -1,5 +1,6 @@
 import { tag } from "@spice-world/server/lib/cdn";
 
+import { localeEntries } from "../../locales/model";
 import type * as ProductModel from "../model";
 
 export const productPurge = (
@@ -18,7 +19,7 @@ export const renamed = (
   translations: ProductModel.patchBody["translations"] = {},
   current: ProductModel.productResult["translations"] = {},
 ) =>
-  Object.entries(translations).some(
+  localeEntries(translations).some(
     ([locale, text]) =>
       text === null ||
       (text.name !== undefined && text.name !== current[locale]?.name),

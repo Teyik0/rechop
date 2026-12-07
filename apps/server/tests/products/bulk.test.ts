@@ -227,7 +227,7 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
         {
           id: unknown.id,
           version: unknown.version,
-          translations: { xx: { name: "nope", description: "nope" } },
+          translations: { nl: { name: "nope", description: "nope" } },
         },
         {
           id: twinA.id,

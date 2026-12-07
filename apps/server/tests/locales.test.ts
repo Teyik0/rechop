@@ -14,8 +14,9 @@ const api = treaty(localeRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
 
+const NOT_ADDED = "ar";
 const unusedCodes = (Object.keys(LANGUAGES) as languageCode[]).filter(
-  (code) => code !== LOCALE,
+  (code) => code !== LOCALE && code !== NOT_ADDED,
 );
 
 const newLocale = async (enabled = false) => {
@@ -123,12 +124,19 @@ describe.concurrent("Locales", () => {
 
   it("returns LOCALE_NOT_FOUND for a language not added", async () => {
     const { error } = await api
-      .locales({ code: "ja" })
+      .locales({ code: NOT_ADDED })
       .patch({ enabled: true });
     expect(error).toMatchObject({
       status: 404,
       value: { code: "LOCALE_NOT_FOUND" },
     });
+  });
+
+  it("rejects a code that is not a supported language", async () => {
+    const { error } = await api
+      .locales({ code: "ja" })
+      .patch({ enabled: true });
+    expect(error).toMatchObject({ status: 422 });
   });
 
   it("enables and disables a language when nothing is left to translate", async () => {

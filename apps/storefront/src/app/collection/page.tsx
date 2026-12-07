@@ -1,3 +1,4 @@
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type { publicListItem } from "@spice-world/server/modules/products/model";
 import { getQuery } from "@spice-world/server/modules/products/model";
 import { defineRoute } from "@teyik0/furin";
@@ -235,7 +236,7 @@ const familyIds = (
 
 const listQuery = (
   query: CatalogQuery,
-  locale: string,
+  locale: languageCode,
   categories: string[] | undefined,
   index: number,
 ) => ({
@@ -259,7 +260,7 @@ function Results({
   categoryIds: string[] | undefined;
   families: Map<string, string>;
   first: publicListItem[];
-  locale: string;
+  locale: languageCode;
   query: CatalogQuery;
   since: number;
 }) {

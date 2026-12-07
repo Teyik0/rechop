@@ -1,3 +1,4 @@
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type { publicProductResult } from "@spice-world/server/modules/products/model";
 import { useActionState, useState } from "react";
 
@@ -32,7 +33,7 @@ const tooMany = (available: number, held: number): Refusal => ({
 async function addToAccount(
   variantId: string,
   quantity: number,
-  locale: string,
+  locale: languageCode,
 ): Promise<Refusal> {
   const { error } = await api.account.cart.patch(
     { items: { add: [{ variantId, quantity }] } },
@@ -56,7 +57,7 @@ async function addToAccount(
 async function addAsGuest(
   variantId: string,
   quantity: number,
-  locale: string,
+  locale: languageCode,
 ): Promise<Refusal> {
   const guest = await guestItems();
   if (!guest) {
@@ -88,7 +89,7 @@ export function AddToCart({
   name,
   variant,
 }: {
-  locale: string;
+  locale: languageCode;
   name: string;
   variant?: publicProductResult["variants"][number];
 }) {

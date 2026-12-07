@@ -132,11 +132,11 @@ describe.concurrent("category PATCH", () => {
     },
   );
 
-  test("should reject an unknown language", async () => {
+  test("should reject a language not added to the shop", async () => {
     const category = await createTestCategory({ testDb });
     const { error } = await api
       .categories({ id: category.id })
-      .patch({ name: { zz: "unknown language" } });
+      .patch({ name: { nl: "unknown language" } });
     expect(error).toMatchObject({
       status: 404,
       value: { code: "LOCALE_NOT_FOUND" },

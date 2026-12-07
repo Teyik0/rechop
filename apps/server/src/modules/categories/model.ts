@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
+import type { languageCode } from "../locales/model";
 import {
   localeCode,
   localized,
@@ -48,7 +49,7 @@ export const postAttribute = t.Object(
   { additionalProperties: false },
 );
 export const uniqueAttributeNames = (
-  attributes: { name?: Record<string, string | null> }[],
+  attributes: { name?: { [code in languageCode]?: string | null } }[],
 ) => uniquePerLocale(attributes.flatMap(({ name }) => (name ? [name] : [])));
 export const uniqueAttributeNamesMessage = () =>
   "Attribute names must be unique within a category, in each language";
@@ -204,5 +205,5 @@ export function adminCategory<T extends { name: unknown }>(category: T) {
   if (typeof category.name !== "object") {
     throw new Error("This view has a single language: sign in as an admin.");
   }
-  return category as Extract<T, { name: Record<string, string> }>;
+  return category as Extract<T, { name: object }>;
 }

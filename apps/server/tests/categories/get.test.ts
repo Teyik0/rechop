@@ -102,7 +102,7 @@ describe.concurrent("category GET", () => {
     expect(data).toMatchObject({ name: { [LOCALE]: category.name } });
   });
 
-  test.each(["zz", "de"])(
+  test.each(["nl", "de"] as const)(
     "should reject the unavailable language %p",
     async (locale) => {
       const category = await createTestCategory({ testDb });

@@ -3,6 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { collectionRouter } from "@spice-world/server/modules/collections";
 import { localeRouter } from "@spice-world/server/modules/locales";
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { eq, inArray } from "drizzle-orm";
 
@@ -159,7 +160,7 @@ describe.concurrent("Collection routes test", () => {
   });
 
   describe("collection translations", () => {
-    const disabledLocale = async (code: string) => {
+    const disabledLocale = async (code: languageCode) => {
       await testDb.db
         .insert(localeTable)
         .values({ code, searchConfig: "simple" })
@@ -167,17 +168,17 @@ describe.concurrent("Collection routes test", () => {
       return code;
     };
 
-    test("rejects an unknown language", async () => {
+    test("rejects a language not added to the shop", async () => {
       const { error, status } = await api.collections.post({
         handle: handle(),
-        name: { [LOCALE]: "Known", zz: "Unknown" },
+        name: { [LOCALE]: "Known", nl: "Unknown" },
       });
       expect(status).toBe(404);
       expect(error?.value).toMatchObject({ code: "LOCALE_NOT_FOUND" });
     });
 
     test("rejects a collection missing an enabled language", async () => {
-      const code = await disabledLocale("qa");
+      const code = await disabledLocale("ca");
       const { error, status } = await api.collections.post({
         handle: handle(),
         name: { [code]: "Only draft" },
@@ -187,7 +188,7 @@ describe.concurrent("Collection routes test", () => {
     });
 
     test("loses a translation with its language", async () => {
-      const code = await disabledLocale("qr");
+      const code = await disabledLocale("da");
       const { data: created } = await api.collections.post({
         handle: handle(),
         name: { [LOCALE]: "Kept", [code]: "Dropped" },
@@ -202,7 +203,7 @@ describe.concurrent("Collection routes test", () => {
     });
 
     test("keeps one handle for every language", async () => {
-      const code = await disabledLocale("qb");
+      const code = await disabledLocale("el");
       const created = await api.collections.post({
         handle: handle(),
         name: { [LOCALE]: "First", [code]: "Premier" },
@@ -224,7 +225,7 @@ describe.concurrent("Collection routes test", () => {
     });
 
     test("renames one language and keeps the others", async () => {
-      const code = await disabledLocale("qd");
+      const code = await disabledLocale("eu");
       const h = handle();
       const created = await api.collections.post({
         handle: h,
@@ -246,7 +247,7 @@ describe.concurrent("Collection routes test", () => {
     });
 
     test("removes a disabled language but never an enabled one", async () => {
-      const code = await disabledLocale("qc");
+      const code = await disabledLocale("fi");
       const created = await api.collections.post({
         handle: handle(),
         name: { [LOCALE]: "Both", [code]: "Les deux" },

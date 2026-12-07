@@ -1,4 +1,6 @@
-type Texts = Record<string, string>;
+import type { languageCode } from "./model";
+
+type Texts = { [code in languageCode]?: string };
 interface Value {
   value: Texts;
 }
@@ -12,7 +14,7 @@ interface Category {
 }
 
 export const defaultLocaleOf = (
-  locales: { code: string; isDefault: boolean }[],
+  locales: { code: languageCode; isDefault: boolean }[],
 ) => {
   const found = locales.find(({ isDefault }) => isDefault);
   if (!found) {
@@ -21,10 +23,13 @@ export const defaultLocaleOf = (
   return found.code;
 };
 
-export const resolveText = (texts: Texts, locale: string) =>
+export const resolveText = (texts: Texts, locale: languageCode) =>
   texts[locale] as string;
 
-export const resolveValues = <V extends Value>(values: V[], locale: string) =>
+export const resolveValues = <V extends Value>(
+  values: V[],
+  locale: languageCode,
+) =>
   values.map(({ value, ...rest }) => ({
     ...rest,
     value: resolveText(value, locale),
@@ -32,7 +37,7 @@ export const resolveValues = <V extends Value>(values: V[], locale: string) =>
 
 export const resolveAttribute = <A extends Attribute>(
   { name, values, ...rest }: A,
-  locale: string,
+  locale: languageCode,
 ) => ({
   ...rest,
   name: resolveText(name, locale),
@@ -41,7 +46,7 @@ export const resolveAttribute = <A extends Attribute>(
 
 export const resolveCategory = <C extends Category>(
   { name, attributes, ...rest }: C,
-  locale: string,
+  locale: languageCode,
 ) => ({
   ...rest,
   name: resolveText(name, locale),
@@ -52,16 +57,18 @@ export const resolveCategory = <C extends Category>(
 
 export const resolveProduct = <
   P extends {
-    translations: Record<string, object>;
+    translations: { [code in languageCode]?: object };
     category: Category;
     variants: { attributeValues: Value[] }[];
   },
 >(
   { category, variants, ...rest }: P,
-  locale: string,
+  locale: languageCode,
 ) => ({
   ...rest,
-  ...(rest.translations[locale] as P["translations"][string]),
+  ...(rest.translations[locale] as NonNullable<
+    P["translations"][languageCode]
+  >),
   category: resolveCategory<P["category"]>(category, locale),
   variants: variants.map(
     ({ attributeValues, ...variant }: P["variants"][number]) => ({

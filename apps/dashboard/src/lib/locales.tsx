@@ -1,4 +1,5 @@
 import type * as LocaleModel from "@spice-world/server/modules/locales/model";
+import { localeEntries } from "@spice-world/server/modules/locales/model";
 import { defaultLocaleOf } from "@spice-world/server/modules/locales/resolve";
 import { focusFirstError } from "@spice-world/ui/components/form";
 import {
@@ -9,6 +10,8 @@ import { createContext, use, useState } from "react";
 import { flushSync } from "react-dom";
 
 type Locale = LocaleModel.localeResult;
+type Code = LocaleModel.languageCode;
+export type Texts<T> = { [code in Code]?: T };
 
 const names = new Intl.DisplayNames(["en"], { type: "language" });
 
@@ -24,18 +27,18 @@ const blank = (text: unknown): boolean =>
 export const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-export function textChanges<T>(
-  before: Record<string, T>,
-  after: Record<string, T>,
-) {
-  const changes: Record<string, T | null> = Object.fromEntries([
-    ...Object.entries(after).filter(
-      ([code, text]) => !same(text, before[code]),
-    ),
-    ...Object.keys(before)
-      .filter((code) => !(code in after))
-      .map((code) => [code, null]),
-  ]);
+export function textChanges<T>(before: Texts<T>, after: Texts<T>) {
+  const changes: Texts<T | null> = {};
+  for (const [code, text] of localeEntries(after)) {
+    if (!same(text, before[code])) {
+      changes[code] = text;
+    }
+  }
+  for (const [code] of localeEntries(before)) {
+    if (after[code] === undefined) {
+      changes[code] = null;
+    }
+  }
   return Object.keys(changes).length ? changes : undefined;
 }
 
@@ -49,18 +52,22 @@ export function useLocales() {
         Number(b.isDefault) - Number(a.isDefault) ||
         Number(b.enabled) - Number(a.enabled),
     ),
-    inDefault: (text: Record<string, string>) => text[locale] ?? "",
-    draftOf: <T,>(empty: T, saved: Record<string, T> = {}) =>
-      Object.fromEntries(
-        locales.flatMap(({ code, enabled }) =>
-          enabled || code in saved ? [[code, saved[code] ?? empty]] : [],
-        ),
-      ),
-    withText: <T,>(texts: Record<string, T>, code: string, text: T) => {
-      const { [code]: _, ...others } = texts;
+    inDefault: (text: Texts<string>) => text[locale] ?? "",
+    draftOf: <T,>(empty: T, saved: Texts<T> = {}) => {
+      const draft: Texts<T> = {};
+      for (const { code, enabled } of locales) {
+        const text = saved[code];
+        if (enabled || text !== undefined) {
+          draft[code] = text ?? empty;
+        }
+      }
+      return draft;
+    },
+    withText: <T,>(texts: Texts<T>, code: Code, text: T): Texts<T> => {
       const enabled = locales.some(
         (language) => language.code === code && language.enabled,
       );
+      const { [code]: _, ...others } = texts;
       return enabled || !blank(text) ? { ...others, [code]: text } : others;
     },
   };
@@ -102,8 +109,8 @@ export function LanguageSwitch({
   value,
 }: {
   fieldMeta: FieldMetas;
-  onChange: (code: string) => void;
-  value: string;
+  onChange: (code: Code) => void;
+  value: Code;
 }) {
   const { locales } = useLocales();
   if (locales.length < 2) {
@@ -118,7 +125,12 @@ export function LanguageSwitch({
     <ToggleGroup
       aria-label="Language"
       className="bg-muted p-0.5"
-      onValueChange={([code]) => code && onChange(code)}
+      onValueChange={([picked]) => {
+        const language = locales.find(({ code }) => code === picked);
+        if (language) {
+          onChange(language.code);
+        }
+      }}
       spacing={0.5}
       value={[value]}
     >

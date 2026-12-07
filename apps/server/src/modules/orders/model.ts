@@ -196,7 +196,7 @@ export const orderResult = t.Object(
     number: t.Integer(),
     status: OrderStatus,
     userId: t.String(),
-    locale: t.String(),
+    locale: localeCode,
     user: t.Object(
       {
         id: t.String(),

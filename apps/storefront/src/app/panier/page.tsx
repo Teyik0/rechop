@@ -1,4 +1,5 @@
 import type { cart as Cart } from "@spice-world/server/modules/carts/model";
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type { appItem } from "@spice-world/server/modules/users/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import type { ReactNode } from "react";
@@ -88,7 +89,7 @@ function Basket({
   locale,
 }: {
   account: { apps: appItem[]; cart: Cart } | null;
-  locale: string;
+  locale: languageCode;
 }) {
   const signedIn = Boolean(account);
   const [cart, setCart] = useState(account?.cart);

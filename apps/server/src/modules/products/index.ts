@@ -9,6 +9,7 @@ import { furinInvalidate } from "@teyik0/furin";
 import { Elysia, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import type { languageCode } from "../locales/model";
 import { localeQuery } from "../locales/model";
 import { localePlugin } from "../locales/plugin";
 import { resolveProduct } from "../locales/resolve";
@@ -39,7 +40,7 @@ const publicProduct = (
     inventories: _inventories,
     ...product
   }: ProductModel.productResult,
-  locale: string,
+  locale: languageCode,
 ): ProductModel.publicProductResult => {
   const {
     translations: _translations,

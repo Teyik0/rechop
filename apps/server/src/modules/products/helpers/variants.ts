@@ -11,12 +11,13 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
+import type { languageCode } from "../../locales/model";
 import { VariantReserved } from "../errors";
 import type * as ProductModel from "../model";
 
 export type StockRefs = Map<string, string>;
 
-export const variantLabel = (locale: string | SQL) =>
+export const variantLabel = (locale: languageCode | SQL) =>
   sql<string | null>`${db
     .select({
       label: sql`string_agg(${attributeValueTranslationTable.value}, ' · ' order by ${attributeValueTranslationTable.attributeValueId})`,

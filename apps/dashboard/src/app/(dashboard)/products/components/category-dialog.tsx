@@ -52,6 +52,7 @@ import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { label as capitalized } from "../../../../lib/format";
+import type { Texts } from "../../../../lib/locales";
 import {
   languageName,
   LanguageSwitch,
@@ -63,7 +64,7 @@ import { useObjectUrl } from "./product-images";
 
 type Category = CategoryModel.categoryResult;
 type Listed = CategoryModel.publicCategoryResult;
-type Texts = Record<string, string>;
+type Names = Texts<string>;
 
 const draftBody = (file: typeof CategoryModel.postBody.properties.file) =>
   t.Object({
@@ -85,7 +86,7 @@ type Draft = UnwrapSchema<typeof CategoryModel.postAttribute> & {
 };
 const valueSchema = standardSchema(nameLowerPatternWithNumber)["~standard"];
 
-const emptyAttribute = (name: Texts): Draft => ({
+const emptyAttribute = (name: Names): Draft => ({
   key: crypto.randomUUID(),
   name,
   values: [],

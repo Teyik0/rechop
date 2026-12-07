@@ -15,12 +15,13 @@ import {
   textByLocale,
   valueTexts,
 } from "../../locales/helpers/translations";
+import type { languageCode } from "../../locales/model";
 import type * as ProductModel from "../model";
 
-type ProductKey = { id: string } | { slug: string; locale: string };
+type ProductKey = { id: string } | { slug: string; locale: languageCode };
 
 export const listedProduct = eq(productListingTable.productId, productTable.id);
-export const translatedIn = (locale: string) =>
+export const translatedIn = (locale: languageCode) =>
   and(
     eq(productTranslationTable.productId, productTable.id),
     eq(productTranslationTable.locale, locale),

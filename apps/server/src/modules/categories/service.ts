@@ -37,6 +37,7 @@ import {
   textTaken,
   translationProblem,
 } from "../locales/helpers/translations";
+import { localeEntries } from "../locales/model";
 import { resolveCategory } from "../locales/resolve";
 import type { uuidGuard } from "../shared";
 import { likePattern, uploadFileErrStatus } from "../shared";
@@ -96,7 +97,7 @@ export const categoryService = {
       await textTaken(
         categoryTranslationTable,
         categoryTranslationTable.name,
-        name,
+        localeEntries(name),
       )
     ) {
       return new CategoryNameTaken();
