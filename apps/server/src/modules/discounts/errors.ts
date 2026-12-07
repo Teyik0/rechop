@@ -75,13 +75,6 @@ export class DiscountInUse extends HTTPError.id("DISCOUNT_IN_USE", "Conflict") {
     "Orders used this code: deactivate the discount instead of deleting it";
 }
 
-export class DiscountVersionConflict extends HTTPError.id(
-  "VERSION_CONFLICT",
-  "Conflict",
-) {
-  override readonly detail = "Discount modified. Reload and retry.";
-}
-
 export class DiscountTargetNotFound extends HTTPError.id(
   "DISCOUNT_TARGET_NOT_FOUND",
   "Bad Request",

@@ -245,7 +245,10 @@ describe.concurrent("Discount routes", () => {
       .patch(ruleOf(created) as DiscountModel.patchBody, {
         headers: { "x-version": 1 },
       });
-    expect(stale.error?.value).toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(stale.error?.value).toMatchObject({
+      code: "VERSION_CONFLICT",
+      version: 2,
+    });
     const missing = await api
       .discounts({ id: missingId })
       .patch(ruleOf(created) as DiscountModel.patchBody, {
