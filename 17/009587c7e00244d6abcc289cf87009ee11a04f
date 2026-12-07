@@ -1,0 +1,19 @@
+AGENTS.md
+  s_2a5d8afe3b6201::t_b4bb1abc24ffe0 17-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "17009587c7e00244d6abcc289cf87009ee11a04f",
+  "prompts": {},
+  "sessions": {
+    "s_2a5d8afe3b6201": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7cd776cc-a9d3-4d51-891e-8a4d98250daa",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
