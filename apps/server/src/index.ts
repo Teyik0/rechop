@@ -20,10 +20,12 @@ import { fileTypeFromBlob } from "file-type";
 import { authHandler } from "./plugins/auth.plugin.tsx";
 import { loggerPlugin } from "./plugins/logger.plugin";
 import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
+import { validationPlugin } from "./plugins/validation.plugin";
 
 setFileTypeDetector(fileTypeFromBlob);
 
-const api = new Elysia({ normalize: false })
+const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
+  .use(validationPlugin)
   .use(localeRouter)
   .use(categoryRouter)
   .use(collectionRouter)
@@ -35,7 +37,7 @@ const api = new Elysia({ normalize: false })
   .use(accountRouter)
   .use(cartRouter);
 
-const app = new Elysia({ normalize: false })
+const app = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(
     opentelemetry({
       spanProcessors: [
