@@ -1,0 +1,66 @@
+apps/storefront/src/app/(auth)/inscription/verification/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 9,18-22
+apps/storefront/src/app/(auth)/mot-de-passe-oublie/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 6,10-19
+apps/storefront/src/app/compte/components/security.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 4-5
+apps/storefront/src/app/commande/confirmee/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 10-13
+apps/storefront/src/app/compte/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 6-7,84-88
+apps/storefront/src/app/(auth)/autorisation/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 7,54-57
+apps/storefront/src/app/collection/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 160,164
+apps/storefront/src/app/panier/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 14,19,51-54,59-70,72-73,119-123,138,152-158,266
+  s_d46fae757a1f7d::t_7c9bdc760268d7 71
+apps/storefront/src/app/(auth)/connexion/email/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 6,15-23
+apps/storefront/src/app/(auth)/reinitialiser-mot-de-passe/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 7,14-18
+apps/storefront/src/components/add-to-cart.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 61-64
+apps/storefront/src/lib/auth.ts
+  s_d46fae757a1f7d::t_8a5c78893b90c5 1-49
+apps/storefront/src/components/cart-link.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 13-21,40-42,45,47-50
+  s_d46fae757a1f7d::t_7c9bdc760268d7 27-30
+apps/storefront/src/app/commande/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 3-4,50-54
+apps/storefront/src/app/(auth)/inscription/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 8,17-26
+apps/storefront/src/app/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 57-66,105-114
+apps/storefront/src/lib/cart.ts
+  s_d46fae757a1f7d::t_8a5c78893b90c5 1,9,11-40,60-69
+  s_d46fae757a1f7d::t_2433134c7e07ff 70
+apps/storefront/src/app/(auth)/connexion/2fa/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 6,12-19
+apps/storefront/src/app/layout.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 23-35
+apps/storefront/src/app/produits/[slug]/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 312
+apps/storefront/src/app/compte/components/profile.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 5
+apps/storefront/src/lib/sign-in.ts
+  s_d46fae757a1f7d::t_8a5c78893b90c5 4
+apps/storefront/src/app/(auth)/connexion/page.tsx
+  s_d46fae757a1f7d::t_8a5c78893b90c5 12,27-36
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "87fbf7cb6eb5554d3099aab3700f4a6042601901",
+  "prompts": {},
+  "sessions": {
+    "s_d46fae757a1f7d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8d8ea28-8f6f-4b78-99bd-8a4658d7b483",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
