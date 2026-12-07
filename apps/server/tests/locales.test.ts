@@ -39,20 +39,24 @@ const defaults = async () =>
     .where(eq(localeTable.isDefault, true));
 
 describe.concurrent("Locales", () => {
-  it("lists the languages to anyone", async () => {
-    const code = await newLocale();
-    const { data, status } = await treaty(localeRouter).locales.get();
-    expect(status).toBe(200);
-    expect(data).toContainEqual(
-      expect.objectContaining({
-        code: LOCALE,
-        searchConfig: "french",
-        enabled: true,
-      }),
+  it("lists the live languages to anyone and every language to an admin", async () => {
+    const [draft, live] = await Promise.all([newLocale(), newLocale(true)]);
+    const [visitor, owner] = await Promise.all([
+      treaty(localeRouter).locales.get(),
+      api.locales.get(),
+    ]);
+    expect(visitor.status).toBe(200);
+    expect(visitor.data).toContainEqual(
+      expect.objectContaining({ code: LOCALE, enabled: true }),
     );
-    expect(data).toContainEqual({
-      code,
-      searchConfig: LANGUAGES[code],
+    expect(visitor.data).toContainEqual({
+      code: live,
+      enabled: true,
+      isDefault: false,
+    });
+    expect(visitor.data?.map(({ code }) => code)).not.toContain(draft);
+    expect(owner.data).toContainEqual({
+      code: draft,
       enabled: false,
       isDefault: false,
     });
@@ -68,12 +72,14 @@ describe.concurrent("Locales", () => {
           ? { cookie: await createSessionCookie(testDb, "user") }
           : {},
     });
-    const [created, edited] = await Promise.all([
+    const [created, edited, removed] = await Promise.all([
       client.locales.post({ code: "en" }),
       client.locales({ code: LOCALE }).patch({ enabled: false }),
+      client.locales({ code: LOCALE }).delete(),
     ]);
     expect(created.status).toBe(expected);
     expect(edited.status).toBe(expected);
+    expect(removed.status).toBe(expected);
   });
 
   it("creates a language disabled", async () => {
@@ -81,12 +87,7 @@ describe.concurrent("Locales", () => {
     expectDefined(code);
     const { data, status } = await api.locales.post({ code });
     expect(status).toBe(201);
-    expect(data).toEqual({
-      code,
-      searchConfig: LANGUAGES[code],
-      enabled: false,
-      isDefault: false,
-    });
+    expect(data).toEqual({ code, enabled: false, isDefault: false });
   });
 
   it("rejects a language that already exists", async () => {
@@ -136,12 +137,38 @@ describe.concurrent("Locales", () => {
       .locales({ code })
       .patch({ enabled: false });
     expect(status).toBe(200);
-    expect(data).toEqual({
-      code,
-      searchConfig: LANGUAGES[code],
-      enabled: false,
-      isDefault: false,
+    expect(data).toEqual({ code, enabled: false, isDefault: false });
+  });
+
+  it("removes a language that is not live", async () => {
+    const code = await newLocale();
+    const { status } = await api.locales({ code }).delete();
+    expect(status).toBe(200);
+
+    const [{ data: listed }, again] = await Promise.all([
+      api.locales.get(),
+      api.locales({ code }).delete(),
+    ]);
+    expect(listed?.map((locale) => locale.code)).not.toContain(code);
+    expect(again.error).toMatchObject({
+      status: 404,
+      value: { code: "LOCALE_NOT_FOUND" },
     });
+  });
+
+  it("refuses to remove a live language", async () => {
+    const code = await newLocale(true);
+    const results = await Promise.all(
+      [code, LOCALE].map(
+        async (live) => await api.locales({ code: live }).delete(),
+      ),
+    );
+    for (const { error } of results) {
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "LOCALE_LIVE" },
+      });
+    }
   });
 
   it("refuses to make a disabled language the default", async () => {

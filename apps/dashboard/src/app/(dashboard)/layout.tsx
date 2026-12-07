@@ -1,3 +1,4 @@
+import { defaultLocaleOf } from "@spice-world/server/modules/locales/resolve";
 import {
   SidebarInset,
   SidebarProvider,
@@ -9,7 +10,7 @@ import { AppSidebar } from "../../components/app-sidebar";
 import { ChatPanel, ChatProvider } from "../../components/chat";
 import { Toaster } from "../../components/toaster";
 import { api, authClient } from "../../lib/api";
-import { defaultLocaleOf, LocalesContext } from "../../lib/locales";
+import { LocalesContext } from "../../lib/locales";
 
 export const route = defineRoute("/(dashboard)")
   .config({ mode: "ssr" })

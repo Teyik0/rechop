@@ -30,10 +30,10 @@ export const ON_DARK =
   "text-background hover:bg-background/15 hover:text-background dark:hover:bg-background/15 aria-expanded:bg-background/15 aria-expanded:text-background";
 
 export function BulkActions({
-  ids,
+  products,
   onDone,
 }: {
-  ids: string[];
+  products: { id: string; version: number }[];
   onDone: () => void;
 }) {
   const [change, setChange] = useState<{
@@ -48,11 +48,32 @@ export function BulkActions({
         return;
       }
       const { data, error } = await api.products.bulk.patch({
-        ids,
-        status: change.status,
+        products: products.map(({ id, version }) => ({
+          id,
+          version,
+          status: change.status,
+        })),
       });
       setChange(null);
       if (error) {
+        if ("details" in error.value) {
+          const { products: rejected } = error.value.details;
+          toast.error(
+            `No product was updated: ${rejected.length} need a fix first.`,
+            {
+              description: (
+                <ul className="list-disc pl-4">
+                  {rejected.map((problem) => (
+                    <li key={problem.id}>
+                      {problem.name ?? "Unknown product"}: {problem.detail}
+                    </li>
+                  ))}
+                </ul>
+              ),
+            },
+          );
+          return;
+        }
         toastProblem(error.value);
         return;
       }
@@ -67,7 +88,7 @@ export function BulkActions({
       role="toolbar"
     >
       <span className="mr-2 text-sm font-medium whitespace-nowrap tabular-nums">
-        {ids.length} selected
+        {products.length} selected
         <span className="text-background/60 font-normal">
           {" "}
           · loaded rows only
@@ -114,7 +135,9 @@ export function BulkActions({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Update {ids.length} products?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Update {products.length} products?
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {change?.label}. This applies to every selected product at once.
             </AlertDialogDescription>

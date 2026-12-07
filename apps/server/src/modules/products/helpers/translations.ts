@@ -1,5 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db, rowColumn } from "@spice-world/server/lib/db";
+import { rowColumn } from "@spice-world/server/lib/db";
 import { and, eq, inArray, or } from "drizzle-orm";
 
 import {
@@ -8,6 +8,7 @@ import {
 } from "../../../../drizzle/schema";
 import { TranslationIncomplete } from "../../locales/errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
+import { textTaken } from "../../locales/helpers/translations";
 import type * as ProductModel from "../model";
 import { slugOf } from "./slug";
 
@@ -31,51 +32,62 @@ export function completed(
   return texts;
 }
 
-export async function nameTaken(
+export const nameTaken = (
   translations: Record<string, ProductModel.productTranslation>,
-) {
-  const { locale, name } = productTranslationTable;
-  return await db.$count(
+) =>
+  textTaken(
     productTranslationTable,
-    or(
-      ...Object.entries(translations).map(([code, text]) =>
-        and(eq(locale, code), eq(name, text.name)),
-      ),
+    productTranslationTable.name,
+    Object.fromEntries(
+      Object.entries(translations).map(([code, { name }]) => [code, name]),
     ),
   );
+
+export interface TranslationChange {
+  current?: ProductModel.productResult["translations"];
+  productId: string;
+  texts: Record<string, ProductModel.productTranslation | null>;
 }
 
 export async function writeProductTranslations(
   tx: Tx,
-  productId: string,
-  translations: Record<string, ProductModel.productTranslation | null>,
+  changes: TranslationChange[],
   locales: LockedLocales,
-  current: ProductModel.productResult["translations"] = {},
 ): Promise<string[]> {
-  const entries = Object.entries(translations);
-  const removed = entries.flatMap(([locale, text]) => (text ? [] : [locale]));
-  const rows = entries.flatMap(([locale, text]) =>
-    text
-      ? [
-          {
-            productId,
-            locale,
-            searchConfig: locales.find((l) => l.code === locale)
-              ?.searchConfig as string,
-            name: text.name,
-            slug: slugOf(text.name),
-            description: text.description,
-          },
-        ]
-      : [],
+  const removed = changes.flatMap(({ productId, texts }) => {
+    const codes = Object.entries(texts).flatMap(([locale, text]) =>
+      text ? [] : [locale],
+    );
+    return codes.length ? [{ productId, codes }] : [];
+  });
+  const rows = changes.flatMap(({ productId, texts }) =>
+    Object.entries(texts).flatMap(([locale, text]) =>
+      text
+        ? [
+            {
+              productId,
+              locale,
+              searchConfig: locales.find((l) => l.code === locale)
+                ?.searchConfig as string,
+              name: text.name,
+              slug: slugOf(text.name),
+              description: text.description,
+            },
+          ]
+        : [],
+    ),
   );
   if (removed.length) {
     await tx
       .delete(productTranslationTable)
       .where(
-        and(
-          eq(productTranslationTable.productId, productId),
-          inArray(productTranslationTable.locale, removed),
+        or(
+          ...removed.map(({ productId, codes }) =>
+            and(
+              eq(productTranslationTable.productId, productId),
+              inArray(productTranslationTable.locale, codes),
+            ),
+          ),
         ),
       );
   }
@@ -95,10 +107,14 @@ export async function writeProductTranslations(
       ),
     )
     .returning({ owner: productSlugRedirectTable.productId });
+  const taken = new Set(rows.map((row) => `${row.locale}:${row.slug}`));
   const moved = rows.flatMap((row) => {
-    const before = current[row.locale]?.slug;
-    return before && before !== row.slug
-      ? [{ locale: row.locale, slug: before, productId }]
+    const before = changes.find((change) => change.productId === row.productId)
+      ?.current?.[row.locale]?.slug;
+    return before &&
+      before !== row.slug &&
+      !taken.has(`${row.locale}:${before}`)
+      ? [{ locale: row.locale, slug: before, productId: row.productId }]
       : [];
   });
   if (moved.length) {
@@ -129,9 +145,10 @@ export async function writeProductTranslations(
         description: rowColumn("excluded", productTranslationTable.description),
       },
     });
+  const written = new Set(changes.map((change) => change.productId));
   return [
     ...new Set(
-      freed.flatMap(({ owner }) => (owner === productId ? [] : [owner])),
+      freed.flatMap(({ owner }) => (written.has(owner) ? [] : [owner])),
     ),
   ];
 }

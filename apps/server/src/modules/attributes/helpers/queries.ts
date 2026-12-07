@@ -1,19 +1,26 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { db } from "@spice-world/server/lib/db";
 
-import { textByLocale } from "../../locales/helpers/translations";
+import {
+  nameTexts,
+  textByLocale,
+  valueTexts,
+} from "../../locales/helpers/translations";
+import {
+  resolveAttribute as resolveNamed,
+  resolveText,
+} from "../../locales/resolve";
 import type * as AttributeModel from "../model";
-import { names, values } from "./translations";
 
 export const findOptions = {
   columns: { categoryId: false as const },
   with: {
-    translations: names,
+    translations: nameTexts,
     values: {
       orderBy: { id: "asc" as const },
-      with: { translations: values },
+      with: { translations: valueTexts },
     },
-    category: { with: { translations: names } },
+    category: { with: { translations: nameTexts } },
   },
 };
 
@@ -41,27 +48,17 @@ export const find = async (id: string, tx: Pick<Tx, "query"> = db) => {
 };
 
 export const resolveAttribute = (
-  {
-    name,
-    category,
-    values: attributeValues,
-    ...attribute
-  }: AttributeModel.attributeResult,
+  { category, ...attribute }: AttributeModel.attributeResult,
   locale: string,
 ): AttributeModel.publicAttributeResult => ({
-  ...attribute,
-  name: name[locale] as string,
-  category: { ...category, name: category.name[locale] as string },
-  values: attributeValues.map((value) => ({
-    ...value,
-    value: value.value[locale] as string,
-  })),
+  ...resolveNamed(attribute, locale),
+  category: { ...category, name: resolveText(category.name, locale) },
 });
 
 export async function findValue(id: string, tx: Pick<Tx, "query"> = db) {
   const value = await tx.query.attributeValue.findFirst({
     where: { id },
-    with: { translations: values },
+    with: { translations: valueTexts },
   });
   if (!value) {
     return;

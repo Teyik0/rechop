@@ -1,22 +1,25 @@
 import { db } from "@spice-world/server/lib/db";
 
-import { names, values } from "../../attributes/helpers/translations";
-import { textByLocale } from "../../locales/helpers/translations";
+import {
+  nameTexts,
+  textByLocale,
+  valueTexts,
+} from "../../locales/helpers/translations";
 
 export const findOptions = {
   columns: { imageId: false as const },
   with: {
-    translations: names,
+    translations: nameTexts,
     image: { columns: { productId: false as const } },
     attributes: {
       columns: { categoryId: false as const },
       orderBy: { id: "asc" as const },
       with: {
-        translations: names,
+        translations: nameTexts,
         values: {
           columns: { attributeId: false as const },
           orderBy: { id: "asc" as const },
-          with: { translations: values },
+          with: { translations: valueTexts },
         },
       },
     },

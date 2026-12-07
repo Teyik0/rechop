@@ -1,6 +1,7 @@
 import { Elysia, ElysiaStatus } from "elysia";
 
 import { BYPASS_HEADER, CACHE_CONTROL, tag } from "../lib/cdn";
+import { LOCALE_CODE } from "../modules/locales/model";
 
 type Tags = (
   query: Record<string, unknown>,
@@ -53,7 +54,7 @@ export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
       if (!tags) {
         return;
       }
-      if (typeof query.locale === "string") {
+      if (typeof query.locale === "string" && LOCALE_CODE.test(query.locale)) {
         tags.push(tag.locale(query.locale));
       }
       set.headers["cache-control"] = CACHE_CONTROL;

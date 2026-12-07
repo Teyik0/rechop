@@ -200,22 +200,6 @@ export type categoryResult = UnwrapSchema<typeof categoryResult>;
 export const publicCategoryResult = categoryShape(t.String());
 export type publicCategoryResult = UnwrapSchema<typeof publicCategoryResult>;
 
-export const resolveCategory = (
-  { name, attributes, ...category }: categoryResult,
-  locale: string,
-): publicCategoryResult => ({
-  ...category,
-  name: name[locale] as string,
-  attributes: attributes.map((attribute) => ({
-    ...attribute,
-    name: attribute.name[locale] as string,
-    values: attribute.values.map((value) => ({
-      ...value,
-      value: value.value[locale] as string,
-    })),
-  })),
-});
-
 export function adminCategory<T extends { name: unknown }>(category: T) {
   if (typeof category.name !== "object") {
     throw new Error("This view has a single language: sign in as an admin.");

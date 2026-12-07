@@ -1,25 +1,33 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 
 import {
   collectionProductTable,
   collectionTable,
 } from "../../../../drizzle/schema";
 
+interface Membership {
+  collectionId: string;
+  productId: string;
+}
+
 export async function setCollections(
   tx: Tx,
-  productId: string,
-  collectionIds: string[],
+  wanted: { productId: string; collectionIds: string[] }[],
 ) {
-  const { collectionId, position } = collectionProductTable;
-  const memberships = async () => {
-    const rows = await tx
-      .select({ collectionId })
-      .from(collectionProductTable)
-      .where(eq(collectionProductTable.productId, productId));
-    return rows.map((row) => row.collectionId);
-  };
-  const involved = new Set([...collectionIds, ...(await memberships())]);
+  const { collectionId, position, productId } = collectionProductTable;
+  const productIds = wanted.map((entry) => entry.productId);
+  const memberships = async (): Promise<Membership[]> =>
+    productIds.length
+      ? await tx
+          .select({ productId, collectionId })
+          .from(collectionProductTable)
+          .where(inArray(productId, productIds))
+      : [];
+  const involved = new Set([
+    ...wanted.flatMap((entry) => entry.collectionIds),
+    ...(await memberships()).map((row) => row.collectionId),
+  ]);
   if (!involved.size) {
     return;
   }
@@ -30,37 +38,63 @@ export async function setCollections(
     .orderBy(asc(collectionTable.id))
     .for("update");
   const current = await memberships();
-  const added = collectionIds.filter((id) => !current.includes(id));
-  const removed = current.filter((id) => !collectionIds.includes(id));
-  const changed = [...added, ...removed];
-  if (!changed.length) {
+  const isMember = (row: Membership) =>
+    current.some(
+      (member) =>
+        member.productId === row.productId &&
+        member.collectionId === row.collectionId,
+    );
+  const added = wanted.flatMap((entry) =>
+    entry.collectionIds
+      .map((id) => ({ productId: entry.productId, collectionId: id }))
+      .filter((row) => !isMember(row)),
+  );
+  const removed = current.filter(
+    (row) =>
+      !wanted
+        .find((entry) => entry.productId === row.productId)
+        ?.collectionIds.includes(row.collectionId),
+  );
+  const changed = new Set(
+    [...added, ...removed].map((row) => row.collectionId),
+  );
+  if (!changed.size) {
     return;
   }
   await tx
     .update(collectionTable)
     .set({ version: sql`${collectionTable.version} + 1` })
-    .where(inArray(collectionTable.id, changed));
-  await tx
-    .delete(collectionProductTable)
-    .where(
-      and(
-        eq(collectionProductTable.productId, productId),
-        inArray(collectionId, removed),
-      ),
-    );
+    .where(inArray(collectionTable.id, [...changed]));
+  if (removed.length) {
+    await tx
+      .delete(collectionProductTable)
+      .where(
+        or(
+          ...removed.map((row) =>
+            and(
+              eq(productId, row.productId),
+              eq(collectionId, row.collectionId),
+            ),
+          ),
+        ),
+      );
+  }
   if (!added.length) {
     return;
   }
   const tails = await tx
     .select({ collectionId, next: sql<number>`max(${position}) + 1` })
     .from(collectionProductTable)
-    .where(inArray(collectionId, added))
+    .where(
+      inArray(collectionId, [...new Set(added.map((row) => row.collectionId))]),
+    )
     .groupBy(collectionId);
+  const next = new Map(tails.map((tail) => [tail.collectionId, tail.next]));
   await tx.insert(collectionProductTable).values(
-    added.map((id) => ({
-      collectionId: id,
-      productId,
-      position: tails.find((tail) => tail.collectionId === id)?.next ?? 0,
-    })),
+    added.map((row) => {
+      const at = next.get(row.collectionId) ?? 0;
+      next.set(row.collectionId, at + 1);
+      return { ...row, position: at };
+    }),
   );
 }

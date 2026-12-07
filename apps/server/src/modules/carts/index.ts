@@ -9,6 +9,7 @@ import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia } from "elysia";
 
 import * as LocaleModel from "../locales/model";
+import { localePlugin } from "../locales/plugin";
 import { mcpPlugin } from "../mcp/tools";
 import * as OrderModel from "../orders/model";
 import * as CartModel from "./model";
@@ -22,11 +23,13 @@ const accountCartRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
+  .use(localePlugin)
   .use(mcpPlugin)
   .get(
     "/",
     {
       access: "login",
+      liveLocale: true,
       query: LocaleModel.localeQuery,
       response: { 200: CartModel.cart },
       mcp: {
@@ -46,6 +49,7 @@ const accountCartRouter = new Elysia({
     {
       access: "login",
       body: CartModel.patchBody,
+      liveLocale: true,
       query: LocaleModel.localeQuery,
       response: { 200: CartModel.cart },
       mcp: {
@@ -74,6 +78,7 @@ const accountCartRouter = new Elysia({
     {
       access: "login",
       body: CartModel.itemsBody,
+      liveLocale: true,
       query: LocaleModel.localeQuery,
       response: { 200: CartModel.mergeResult },
     },
@@ -109,11 +114,13 @@ const quoteRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
+  .use(localePlugin)
   .post(
     "/quote",
     {
       access: "optional",
       body: CartModel.itemsBody,
+      liveLocale: true,
       query: LocaleModel.localeQuery,
       response: { 200: CartModel.cart },
     },

@@ -6,17 +6,14 @@ import {
   collectionProductTable,
   productTable,
 } from "../../../../drizzle/schema";
-import { textByLocale } from "../../locales/helpers/translations";
+import { nameTexts, textByLocale } from "../../locales/helpers/translations";
 
 export const withItems = {
   items: {
     columns: { productId: true },
     orderBy: { position: "asc" },
   },
-  translations: {
-    columns: { locale: true, name: true },
-    orderBy: { locale: "asc" },
-  },
+  translations: nameTexts,
 } as const;
 
 export const shape = ({

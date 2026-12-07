@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "09ced046-feaa-4b21-96d0-b499669e8449",
+  "id": "ccf56b59-8324-49f4-b3a1-2dd353fcb1d7",
   "prevIds": [
     "d18bea26-9ca1-4be1-8c3f-0aa6f5a12949"
   ],
@@ -517,7 +517,7 @@
       "reads": [
         "n|tbl|public.AttributeTranslation",
         "n|sch|public",
-        "n|col|public.AttributeTranslation.categoryId",
+        "n|col|public.AttributeTranslation.c_categoryId",
         "n|col|public.AttributeTranslation.locale",
         "n|col|public.AttributeTranslation.name"
       ]
@@ -560,7 +560,7 @@
       "reads": [
         "n|tbl|public.AttributeValueTranslation",
         "n|sch|public",
-        "n|col|public.AttributeValueTranslation.attributeId",
+        "n|col|public.AttributeValueTranslation.c_attributeId",
         "n|col|public.AttributeValueTranslation.locale",
         "n|col|public.AttributeValueTranslation.value"
       ]
@@ -749,7 +749,7 @@
         "n|tbl|public.Attribute",
         "n|sch|public",
         "n|col|public.AttributeTranslation.attributeId",
-        "n|col|public.AttributeTranslation.categoryId",
+        "n|col|public.AttributeTranslation.c_categoryId",
         "n|col|public.Attribute.id",
         "n|col|public.Attribute.categoryId",
         "e|uniqueness|public.Attribute.categoryId.id"
@@ -797,7 +797,7 @@
         "n|tbl|public.AttributeValue",
         "n|sch|public",
         "n|col|public.AttributeValueTranslation.attributeValueId",
-        "n|col|public.AttributeValueTranslation.attributeId",
+        "n|col|public.AttributeValueTranslation.c_attributeId",
         "n|col|public.AttributeValue.id",
         "n|col|public.AttributeValue.attributeId",
         "e|uniqueness|public.AttributeValue.attributeId.id"
@@ -1121,7 +1121,7 @@
       "row": {
         "schema": "public",
         "table": "AttributeTranslation",
-        "name": "categoryId",
+        "name": "c_categoryId",
         "type": "uuid",
         "typeSchema": null,
         "notNull": true,
@@ -1185,7 +1185,7 @@
       "row": {
         "schema": "public",
         "table": "AttributeValueTranslation",
-        "name": "attributeId",
+        "name": "c_attributeId",
         "type": "uuid",
         "typeSchema": null,
         "notNull": true,
@@ -1608,7 +1608,7 @@
         "dimensions": 0,
         "default": null,
         "generated": {
-          "as": "setweight(to_tsvector(\"ProductTranslation\".\"c_searchConfig\", \"ProductTranslation\".\"name\"), 'A') || setweight(to_tsvector(\"ProductTranslation\".\"c_searchConfig\", \"ProductTranslation\".\"description\"), 'B')",
+          "as": "to_tsvector(\"ProductTranslation\".\"c_searchConfig\", \"ProductTranslation\".\"name\")",
           "type": "stored"
         },
         "identity": null,
@@ -1687,7 +1687,7 @@
         "nameExplicit": true,
         "columns": [
           {
-            "value": "categoryId",
+            "value": "c_categoryId",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,
@@ -1756,7 +1756,7 @@
         "nameExplicit": true,
         "columns": [
           {
-            "value": "attributeId",
+            "value": "c_attributeId",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,
@@ -2024,7 +2024,7 @@
         "nameExplicit": true,
         "columns": [
           "attributeId",
-          "categoryId"
+          "c_categoryId"
         ],
         "schemaTo": "public",
         "tableTo": "Attribute",
@@ -2066,7 +2066,7 @@
         "nameExplicit": true,
         "columns": [
           "attributeValueId",
-          "attributeId"
+          "c_attributeId"
         ],
         "schemaTo": "public",
         "tableTo": "AttributeValue",

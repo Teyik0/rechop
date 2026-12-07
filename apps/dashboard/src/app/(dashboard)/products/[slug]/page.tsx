@@ -1,4 +1,5 @@
-import * as CategoryModel from "@spice-world/server/modules/categories/model";
+import { adminCategory } from "@spice-world/server/modules/categories/model";
+import { resolveCategory } from "@spice-world/server/modules/locales/resolve";
 import { adminView } from "@spice-world/server/modules/products/model";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
@@ -61,10 +62,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       return {
         categories: [
           ...categories.data,
-          CategoryModel.resolveCategory(
-            CategoryModel.adminCategory(current.data),
-            locale,
-          ),
+          resolveCategory(adminCategory(current.data), locale),
         ],
         collections: collections.data,
       };

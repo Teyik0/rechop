@@ -27,6 +27,8 @@ import { toast } from "sonner";
 
 import { api } from "../lib/api";
 import { languageName, useLocales } from "../lib/locales";
+import { useAsk } from "./chat";
+import { ConfirmDelete } from "./confirm-delete";
 import { toastProblem } from "./toaster";
 
 type Locale = LocaleModel.localeResult;
@@ -38,14 +40,36 @@ function statusOf({ enabled, isDefault }: Locale) {
   return enabled ? "Live" : "Not live";
 }
 
-function LanguageRow({ language }: { language: Locale }) {
+function LanguageRow({
+  language,
+  onClose,
+}: {
+  language: Locale;
+  onClose: () => void;
+}) {
   const { refresh } = useRouter();
+  const ask = useAsk();
   const [pending, startTransition] = useTransition();
   const name = languageName(language.code);
   const update = (body: LocaleModel.patchBody, done: string) =>
     startTransition(async () => {
       const { error } = await api.locales({ code: language.code }).patch(body);
       if (error) {
+        if ("code" in error.value && error.value.code === "LOCALE_INCOMPLETE") {
+          toast.error(error.value.detail, {
+            duration: 15_000,
+            action: {
+              label: "Translate with AI",
+              onClick: () => {
+                onClose();
+                ask(
+                  `Translate the catalog into ${name} (${language.code}), then put ${name} live. The store said: "${error.value.detail}"`,
+                );
+              },
+            },
+          });
+          return;
+        }
         toastProblem(error.value);
         return;
       }
@@ -90,6 +114,27 @@ function LanguageRow({ language }: { language: Locale }) {
           >
             {language.enabled ? "Take Offline" : "Go Live"}
           </Button>
+          {language.enabled ? null : (
+            <ConfirmDelete
+              aria-label={`Delete ${name}`}
+              description="Every translation written in this language is deleted with it. This cannot be undone."
+              disabled={pending}
+              kind="Language"
+              name={name}
+              onConfirm={async () => {
+                const { error } = await api
+                  .locales({ code: language.code })
+                  .delete();
+                if (error) {
+                  toastProblem(error.value);
+                  return;
+                }
+                toast.success(`${name} deleted.`);
+                await refresh();
+              }}
+              size="sm"
+            />
+          )}
         </div>
       )}
     </li>
@@ -175,7 +220,11 @@ export function LanguagesDialog({
         </DialogHeader>
         <ul aria-label="Languages" className="divide-y border-y">
           {locales.map((language) => (
-            <LanguageRow key={language.code} language={language} />
+            <LanguageRow
+              key={language.code}
+              language={language}
+              onClose={() => onOpenChange(false)}
+            />
           ))}
         </ul>
         <AddLanguage />

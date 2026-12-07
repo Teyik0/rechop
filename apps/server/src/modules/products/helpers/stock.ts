@@ -22,7 +22,7 @@ import {
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { RELINKED } from "../constants";
-import { ProductNotFound, StockNotFound, StockReserved } from "../errors";
+import { StockNotFound, StockReserved } from "../errors";
 import type * as ProductModel from "../model";
 import type { StockMove } from "./listing";
 import {
@@ -247,10 +247,9 @@ export async function lockBulk(tx: Tx, ids: string[]) {
     .where(inArray(productTable.id, ids))
     .orderBy(productTable.id)
     .for("update");
-  if (locked.length !== ids.length) {
-    return new ProductNotFound();
-  }
-  return (await relinkedStock(tx, ids, stocks)) ? RELINKED : stocks;
+  return (await relinkedStock(tx, ids, stocks))
+    ? RELINKED
+    : { stocks, found: locked.map((row) => row.id) };
 }
 
 export async function lockProducts(

@@ -179,8 +179,8 @@ export function ProductsTable({
     >
       {selected.size ? (
         <BulkActions
-          ids={[...selected]}
           onDone={() => setSelected(new Set())}
+          products={products.filter((product) => selected.has(product.id))}
         />
       ) : null}
       <div className="bg-card overflow-hidden rounded-xl border">

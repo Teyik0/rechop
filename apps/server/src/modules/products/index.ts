@@ -10,6 +10,8 @@ import { Elysia, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
 import { localeQuery } from "../locales/model";
+import { localePlugin } from "../locales/plugin";
+import { resolveProduct } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard, versionHeaders } from "../shared";
 import { StockSortForbidden } from "./errors";
@@ -35,44 +37,22 @@ const publicProduct = (
     stockDimension: _dimension,
     version: _version,
     inventories: _inventories,
-    translations,
-    category,
-    variants,
     ...product
   }: ProductModel.productResult,
   locale: string,
-): ProductModel.publicProductResult => ({
-  ...product,
-  ...(translations[
-    locale
-  ] as ProductModel.productResult["translations"][string]),
-  category: {
-    id: category.id,
-    name: category.name[locale] as string,
-    attributes: category.attributes.map((attribute) => ({
-      id: attribute.id,
-      name: attribute.name[locale] as string,
-      values: attribute.values.map((value) => ({
-        id: value.id,
-        value: value.value[locale] as string,
-      })),
-    })),
-  },
-  variants: variants.map(
-    ({
-      available: _available,
-      stock: _stock,
-      attributeValues,
-      ...variant
-    }) => ({
-      ...variant,
-      attributeValues: attributeValues.map((value) => ({
-        ...value,
-        value: value.value[locale] as string,
-      })),
-    }),
-  ),
-});
+): ProductModel.publicProductResult => {
+  const {
+    translations: _translations,
+    variants,
+    ...resolved
+  } = resolveProduct(product, locale);
+  return {
+    ...resolved,
+    variants: variants.map(
+      ({ available: _available, stock: _stock, ...variant }) => variant,
+    ),
+  };
+};
 
 export const productsRouter = new Elysia({
   normalize: false,
@@ -84,12 +64,14 @@ export const productsRouter = new Elysia({
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)
+  .use(localePlugin)
   .use(furinInvalidate())
   .use(mcpPlugin)
   .get(
     "/",
     {
       access: "optional",
+      liveLocale: true,
       cdn: "products",
       query: ProductModel.getQuery,
       response: {
@@ -101,7 +83,7 @@ export const productsRouter = new Elysia({
         name: "list_products",
         audience: ["admin", "shop"],
         description:
-          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. Example: { locale: "fr", take: 5 }.',
+          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
       },
     },
     async ({ query, user }) => {
@@ -138,6 +120,7 @@ export const productsRouter = new Elysia({
     "/facets",
     {
       access: "admin",
+      liveLocale: true,
       query: ProductModel.facetsQuery,
       response: { 200: ProductModel.facets },
       mcp: {
@@ -176,9 +159,9 @@ export const productsRouter = new Elysia({
         200: ProductModel.bulkPatchResult,
       },
       mcp: {
-        name: "update_products_status",
+        name: "update_products",
         description:
-          "Set one status (DRAFT, PUBLISHED or ARCHIVED) on several products at once. ids come from list_products.",
+          'Update up to 100 products in one atomic call: names and descriptions per language, status, collections. Each product needs its id and its version from list_products. collectionIds replaces the product\'s collections. To translate into a language that is not live yet, list the source texts with list_products { locale: <default>, untranslated: <new code>, take: 20 } and send them translated in batches of about 20, e.g. { products: [{ id, version, translations: { en: { name: "smoked paprika", description: "…" } } }] }. If anything is wrong nothing is saved and details.products lists every product to fix with its problem; resend the whole batch once fixed.',
       },
     },
     async ({ body, invalidate }) => {
@@ -187,6 +170,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories");
       invalidate("/inventories/facets");
       invalidate("/inventories/:id");
+      invalidate("/inventories/:id/products");
       return await productService.bulkPatch(body);
     },
   )
@@ -194,6 +178,7 @@ export const productsRouter = new Elysia({
     "/slug/:slug",
     {
       access: "optional",
+      liveLocale: true,
       params: t.Object({ slug: t.String({ minLength: 1 }) }),
       cdn: "product",
       query: localeQuery,
@@ -225,6 +210,7 @@ export const productsRouter = new Elysia({
     "/:id",
     {
       access: "optional",
+      liveLocale: true,
       query: localeQuery,
       response: {
         200: t.Union([
@@ -241,7 +227,6 @@ export const productsRouter = new Elysia({
     async ({ params, query, user }) => {
       const product = await productService.getById({
         ...params,
-        ...query,
         ...visibility(user),
       });
       return product instanceof Error || isAdmin(user)

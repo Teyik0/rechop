@@ -39,11 +39,7 @@ import {
 } from "../../../drizzle/schema";
 import { categoryService } from "../categories/service";
 import { CollectionFull } from "../collections/errors";
-import {
-  availableLocale,
-  inDefaultLocale,
-  lockLocales,
-} from "../locales/helpers/queries";
+import { lockLocales } from "../locales/helpers/queries";
 import {
   lockEdited,
   translationProblem,
@@ -68,6 +64,7 @@ import {
   VariantAttributeValueNotFound,
   VariantSkuTaken,
 } from "./errors";
+import { readBulk, reviewBulk } from "./helpers/bulk";
 import { setCollections } from "./helpers/collections";
 import { insertImages, updateImages } from "./helpers/images";
 import {
@@ -112,10 +109,6 @@ import { validateStock } from "./validators/stock";
 export const productService = {
   async get(query: ProductModel.getQuery) {
     const { locale, skip, take, collection, sortBy, sortDir, stock } = query;
-    const unavailable = await availableLocale(locale);
-    if (unavailable) {
-      return unavailable;
-    }
     return await db.transaction(
       async (tx) => {
         const page = tx
@@ -256,15 +249,8 @@ export const productService = {
     return visible ? { comments, total } : new ProductNotFound();
   },
 
-  async getById({
-    locale,
-    ...query
-  }: uuidGuard & LocaleModel.localeQuery & ProductModel.countQuery) {
-    return (
-      (await availableLocale(locale)) ??
-      (await find(query)) ??
-      new ProductNotFound()
-    );
+  async getById(query: uuidGuard & ProductModel.countQuery) {
+    return (await find(query)) ?? new ProductNotFound();
   },
 
   async getBySlug({
@@ -272,10 +258,6 @@ export const productService = {
     locale,
     status: productStatus,
   }: { slug: string } & LocaleModel.localeQuery & ProductModel.countQuery) {
-    const unavailable = await availableLocale(locale);
-    if (unavailable) {
-      return unavailable;
-    }
     const product = await find({ slug, locale, status: productStatus });
     if (product) {
       return product;
@@ -303,10 +285,6 @@ export const productService = {
   },
 
   async facets(query: ProductModel.facetsQuery) {
-    const unavailable = await availableLocale(query.locale);
-    if (unavailable) {
-      return unavailable;
-    }
     const translated = translatedIn(query.locale);
     const state = productListingTable.stockState;
     const counted = (where: SQL) =>
@@ -449,14 +427,18 @@ export const productService = {
           categoryId,
           status: requestedStatus,
         });
-        freed = await writeProductTranslations(tx, id, translations, locales);
+        freed = await writeProductTranslations(
+          tx,
+          [{ productId: id, texts: translations }],
+          locales,
+        );
         const refs = await insertInventories(tx, id, inventories);
         await insertImages(tx, id, images, uploads);
         await insertVariants(tx, id, variants, refs);
         await refreshPerUnit(tx, [...refs.values(), ...linkedIds(variants)]);
         await refreshListing(tx, [id]);
         if (collectionIds) {
-          await setCollections(tx, id, collectionIds);
+          await setCollections(tx, [{ productId: id, collectionIds }]);
         }
         return await find({ id }, tx);
       }),
@@ -628,10 +610,8 @@ export const productService = {
 
         freed = await writeProductTranslations(
           tx,
-          id,
-          texts,
+          [{ productId: id, texts, current: current.translations }],
           locales,
-          current.translations,
         );
         if (uploads.length) {
           await claimUploads(tx, uploads);
@@ -667,7 +647,7 @@ export const productService = {
           touched: [...held, ...linked],
         });
         if (collectionIds) {
-          await setCollections(tx, id, collectionIds);
+          await setCollections(tx, [{ productId: id, collectionIds }]);
         }
 
         return (await find({ id }, tx)) as ProductModel.productResult;
@@ -688,73 +668,67 @@ export const productService = {
     });
   },
 
-  async bulkPatch({
-    ids,
-    status: requestedStatus,
-  }: ProductModel.bulkPatchBody) {
+  async bulkPatch({ products }: ProductModel.bulkPatchBody) {
+    const ids = products.map((product) => product.id);
+    const translating = products.some((product) => product.translations);
+    let freed: string[] = [];
+    let pagesMayMove = false;
     const attempt = () =>
-      db.transaction(async (tx) => {
-        const stocks = await lockBulk(tx, ids);
-        if (!Array.isArray(stocks)) {
-          return stocks;
-        }
-        const products = await tx.query.product.findMany({
-          where: { id: { in: ids } },
-          columns: { id: true, categoryId: true, status: true },
-          with: {
-            translations: {
-              columns: { name: true },
-              where: {
-                RAW: inDefaultLocale,
-              },
-            },
-            category: {
-              with: {
-                attributes: {
-                  columns: { id: true },
-                  with: { values: { columns: { id: true } } },
-                },
-              },
-            },
-            variants: {
-              columns: { id: true, price: true },
-              with: { attributeValues: { columns: { id: true } } },
-            },
-          },
-        });
-
-        for (const product of products) {
-          const invalid = validateChange({
-            product,
-            category: product.category,
-            categoryChanged: false,
-            requestedStatus,
-            label: `Product "${product.translations[0]?.name}": `,
-          });
-          if (invalid) {
-            return invalid;
+      catchConstraints(
+        [ProductNameTaken, ProductCollectionNotFound, CollectionFull],
+        db.transaction(async (tx) => {
+          const locales = translating ? await lockLocales(tx) : [];
+          const locked = await lockBulk(tx, ids);
+          if (locked === RELINKED) {
+            return RELINKED;
           }
-        }
-
-        await tx
-          .update(productTable)
-          .set({
-            status: requestedStatus,
-            version: sql`${productTable.version} + 1`,
-          })
-          .where(inArray(productTable.id, ids));
-        await refreshPerUnit(
-          tx,
-          stocks.map((stock) => stock.id),
-        );
-        return { count: products.length };
-      });
+          const reviewed = await reviewBulk(
+            tx,
+            products,
+            await readBulk(tx, locked.found),
+            locales,
+          );
+          if (reviewed instanceof Error) {
+            return reviewed;
+          }
+          const statuses = products.flatMap(({ id, status: next }) =>
+            next ? [sql`when ${id}::uuid then ${next}::"ProductStatus"`] : [],
+          );
+          await tx
+            .update(productTable)
+            .set({
+              status: statuses.length
+                ? sql`case ${productTable.id} ${sql.join(statuses, sql` `)} else ${productTable.status} end`
+                : undefined,
+              version: sql`${productTable.version} + 1`,
+            })
+            .where(inArray(productTable.id, ids));
+          freed = await writeProductTranslations(
+            tx,
+            reviewed.translations,
+            locales,
+          );
+          await setCollections(tx, reviewed.memberships);
+          await refreshPerUnit(
+            tx,
+            locked.stocks.map((stock) => stock.id),
+          );
+          ({ pagesMayMove } = reviewed);
+          return {
+            count: products.length,
+            products: products.map(({ id, version }) => ({
+              id,
+              version: version + 1,
+            })),
+          };
+        }),
+      );
     let outcome = await attempt();
     while (outcome === RELINKED) {
       // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
       outcome = await attempt();
     }
-    return purgeOnSuccess(outcome, productPurge(ids, true));
+    return purgeOnSuccess(outcome, productPurge(ids, pagesMayMove, freed));
   },
 
   async delete({ id }: uuidGuard) {

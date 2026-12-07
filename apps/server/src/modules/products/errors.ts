@@ -261,3 +261,21 @@ export class StockSortForbidden extends HTTPError.id(
 ) {
   override readonly detail = "Only admins can sort products by stock";
 }
+
+export class BulkProductsRejected extends HTTPError.id(
+  "BULK_PRODUCTS_REJECTED",
+  "Unprocessable Content",
+) {
+  readonly products: ProductModel.bulkProblem[];
+
+  constructor(products: ProductModel.bulkProblem[]) {
+    super(
+      `Nothing was saved: ${products.length} ${products.length === 1 ? "product has" : "products have"} a problem. Fix each one listed in details.products, then send the whole batch again.`,
+    );
+    this.products = products;
+  }
+
+  override extension() {
+    return { details: { products: this.products } };
+  }
+}

@@ -1,6 +1,6 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { db } from "@spice-world/server/lib/db";
-import { and, EmptyFilter, eq, inArray, sql } from "drizzle-orm";
+import { and, EmptyFilter, eq, inArray, notExists, sql } from "drizzle-orm";
 
 import {
   localeTable,
@@ -10,7 +10,11 @@ import {
 } from "../../../../drizzle/schema";
 import type * as InventoryModel from "../../inventories/model";
 import { inDefaultLocale } from "../../locales/helpers/queries";
-import { textByLocale } from "../../locales/helpers/translations";
+import {
+  nameTexts,
+  textByLocale,
+  valueTexts,
+} from "../../locales/helpers/translations";
 import type * as ProductModel from "../model";
 
 type ProductKey = { id: string } | { slug: string; locale: string };
@@ -28,9 +32,10 @@ export const listingFilters = ({
   status: productStatus,
   categories,
   stock,
+  untranslated,
 }: Pick<
   ProductModel.getQuery,
-  "locale" | "name" | "status" | "categories" | "stock"
+  "locale" | "name" | "status" | "categories" | "stock" | "untranslated"
 >) =>
   and(
     productStatus && eq(productTable.status, productStatus),
@@ -44,6 +49,19 @@ export const listingFilters = ({
       ? inArray(productTable.categoryId, categories)
       : undefined,
     stock && eq(productListingTable.stockState, stock),
+    untranslated
+      ? notExists(
+          db
+            .select({ productId: productTranslationTable.productId })
+            .from(productTranslationTable)
+            .where(
+              and(
+                eq(productTranslationTable.productId, productTable.id),
+                eq(productTranslationTable.locale, untranslated),
+              ),
+            ),
+        )
+      : undefined,
   );
 
 export async function find(
@@ -68,26 +86,17 @@ export async function find(
       category: {
         columns: { id: true },
         with: {
-          translations: {
-            columns: { locale: true, name: true },
-            orderBy: { locale: "asc" },
-          },
+          translations: nameTexts,
           attributes: {
             columns: { id: true },
             orderBy: { id: "asc" },
             with: {
-              translations: {
-                columns: { locale: true, name: true },
-                orderBy: { locale: "asc" },
-              },
+              translations: nameTexts,
               values: {
                 columns: { id: true },
                 orderBy: { id: "asc" },
                 with: {
-                  translations: {
-                    columns: { locale: true, value: true },
-                    orderBy: { locale: "asc" },
-                  },
+                  translations: valueTexts,
                 },
               },
             },
@@ -138,10 +147,7 @@ export async function find(
             columns: { id: true, attributeId: true },
             orderBy: { id: "asc" },
             with: {
-              translations: {
-                columns: { locale: true, value: true },
-                orderBy: { locale: "asc" },
-              },
+              translations: valueTexts,
             },
           },
         },

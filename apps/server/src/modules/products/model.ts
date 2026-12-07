@@ -151,6 +151,7 @@ export const getQuery = t.Object(
     status: t.Optional(productStatus),
     categories: t.Optional(t.Array(uuid)),
     collection: t.Optional(t.String()),
+    untranslated: t.Optional(localeCode),
     stock: t.Optional(t.Union([t.Literal("low"), t.Literal("out")])),
     sortBy: t.Optional(
       t.Union([
@@ -371,24 +372,64 @@ export const patchBody = t.Refine(
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
-export const bulkPatchBody = t.Object(
+const bulkProduct = t.Object(
   {
-    ids: t.Array(uuid, {
-      minItems: 1,
-      maxItems: MAX_BULK_PRODUCTS,
-      uniqueItems: true,
-      error: `Send 1 to ${MAX_BULK_PRODUCTS} distinct product UUIDs.`,
-    }),
-    status: productStatus,
+    id: uuid,
+    version: t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
+    translations: t.Optional(
+      localized(
+        t.Partial(productTranslation, {
+          additionalProperties: false,
+          minProperties: 1,
+        }),
+      ),
+    ),
+    status: t.Optional(productStatus),
+    collectionIds: t.Optional(t.Array(uuid, { uniqueItems: true })),
   },
-  { additionalProperties: false },
+  { additionalProperties: false, minProperties: 3 },
+);
+
+export const bulkPatchBody = t.Refine(
+  t.Object(
+    {
+      products: t.Array(bulkProduct, {
+        minItems: 1,
+        maxItems: MAX_BULK_PRODUCTS,
+        error: `Send 1 to ${MAX_BULK_PRODUCTS} products, each with its id, its version and at least one change.`,
+      }),
+    },
+    { additionalProperties: false },
+  ),
+  ({ products }) => onceEach({ update: products }),
+  () => "A product can only appear once per request",
 );
 export type bulkPatchBody = UnwrapSchema<typeof bulkPatchBody>;
 
 export const bulkPatchResult = t.Object(
-  { count: t.Integer() },
+  {
+    count: t.Integer(),
+    products: t.Array(
+      t.Object(
+        { id: uuid, version: t.Integer() },
+        { additionalProperties: false },
+      ),
+    ),
+  },
   { additionalProperties: false },
 );
+
+export const bulkProblem = t.Object(
+  {
+    id: uuid,
+    name: t.Optional(t.String()),
+    code: t.String(),
+    detail: t.String(),
+    version: t.Optional(t.Integer()),
+  },
+  { additionalProperties: false },
+);
+export type bulkProblem = UnwrapSchema<typeof bulkProblem>;
 
 const productColumns = {
   id: uuid,
@@ -429,6 +470,40 @@ export const productListItem = t.Object(
 );
 export type productListItem = UnwrapSchema<typeof productListItem>;
 
+type Text = typeof translated | ReturnType<typeof t.String>;
+
+const variantValues = <T extends Text>(text: T) =>
+  t.Array(
+    t.Object(
+      { id: uuid, value: text, attributeId: uuid },
+      { additionalProperties: false },
+    ),
+  );
+
+const categoryTree = <T extends Text>(text: T) =>
+  t.Object(
+    {
+      id: uuid,
+      name: text,
+      attributes: t.Array(
+        t.Object(
+          {
+            id: uuid,
+            name: text,
+            values: t.Array(
+              t.Object(
+                { id: uuid, value: text },
+                { additionalProperties: false },
+              ),
+            ),
+          },
+          { additionalProperties: false },
+        ),
+      ),
+    },
+    { additionalProperties: false },
+  );
+
 const variantResult = t.Object(
   {
     id: uuid,
@@ -446,12 +521,7 @@ const variantResult = t.Object(
         { minItems: 1 },
       ),
     ),
-    attributeValues: t.Array(
-      t.Object(
-        { id: uuid, value: translated, attributeId: uuid },
-        { additionalProperties: false },
-      ),
-    ),
+    attributeValues: variantValues(translated),
   },
   { additionalProperties: false },
 );
@@ -466,28 +536,7 @@ export const productResult = t.Object(
         { additionalProperties: false },
       ),
     ),
-    category: t.Object(
-      {
-        id: uuid,
-        name: translated,
-        attributes: t.Array(
-          t.Object(
-            {
-              id: uuid,
-              name: translated,
-              values: t.Array(
-                t.Object(
-                  { id: uuid, value: translated },
-                  { additionalProperties: false },
-                ),
-              ),
-            },
-            { additionalProperties: false },
-          ),
-        ),
-      },
-      { additionalProperties: false },
-    ),
+    category: categoryTree(translated),
     images: t.Array(imageResult),
     inventories: t.Array(stockResult),
     variants: t.Array(variantResult),
@@ -521,39 +570,13 @@ export const publicProductResult = t.Object(
     name: t.String(),
     slug: t.String(),
     description: t.String(),
-    category: t.Object(
-      {
-        id: uuid,
-        name: t.String(),
-        attributes: t.Array(
-          t.Object(
-            {
-              id: uuid,
-              name: t.String(),
-              values: t.Array(
-                t.Object(
-                  { id: uuid, value: t.String() },
-                  { additionalProperties: false },
-                ),
-              ),
-            },
-            { additionalProperties: false },
-          ),
-        ),
-      },
-      { additionalProperties: false },
-    ),
+    category: categoryTree(t.String()),
     variants: t.Array(
       t.Object(
         {
           ...t.Omit(variantResult, ["available", "stock", "attributeValues"])
             .properties,
-          attributeValues: t.Array(
-            t.Object(
-              { id: uuid, value: t.String(), attributeId: uuid },
-              { additionalProperties: false },
-            ),
-          ),
+          attributeValues: variantValues(t.String()),
         },
         { additionalProperties: false },
       ),

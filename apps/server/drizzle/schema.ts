@@ -1325,7 +1325,7 @@ export const productTranslationTable = pgTable(
     description: text().notNull(),
     searchVector: tsvector().generatedAlwaysAs(
       (): SQL =>
-        sql`setweight(to_tsvector(${productTranslationTable.searchConfig}, ${productTranslationTable.name}), 'A') || setweight(to_tsvector(${productTranslationTable.searchConfig}, ${productTranslationTable.description}), 'B')`,
+        sql`to_tsvector(${productTranslationTable.searchConfig}, ${productTranslationTable.name})`,
     ),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1425,7 +1425,7 @@ export const attributeTranslationTable = pgTable(
   "AttributeTranslation",
   {
     attributeId: uuid().notNull(),
-    categoryId: uuid().notNull(),
+    categoryId: uuid("c_categoryId").notNull(),
     locale: text().notNull(),
     name: text().notNull(),
   },
@@ -1454,7 +1454,7 @@ export const attributeValueTranslationTable = pgTable(
   "AttributeValueTranslation",
   {
     attributeValueId: uuid().notNull(),
-    attributeId: uuid().notNull(),
+    attributeId: uuid("c_attributeId").notNull(),
     locale: text().notNull(),
     value: text().notNull(),
   },

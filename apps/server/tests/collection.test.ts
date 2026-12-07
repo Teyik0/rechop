@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { collectionRouter } from "@spice-world/server/modules/collections";
+import { localeRouter } from "@spice-world/server/modules/locales";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { eq, inArray } from "drizzle-orm";
 
@@ -22,6 +23,7 @@ await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(collectionRouter, { headers });
 const productsApi = treaty(productsRouter, { headers });
+const { locales } = treaty(localeRouter, { headers });
 
 describe.concurrent("Collection routes test", () => {
   const missingId = "00000000-0000-4000-8000-000000000000";
@@ -182,6 +184,21 @@ describe.concurrent("Collection routes test", () => {
       });
       expect(status).toBe(422);
       expect(error?.value).toMatchObject({ code: "TRANSLATION_MISSING" });
+    });
+
+    test("loses a translation with its language", async () => {
+      const code = await disabledLocale("qr");
+      const { data: created } = await api.collections.post({
+        handle: handle(),
+        name: { [LOCALE]: "Kept", [code]: "Dropped" },
+      });
+      expectDefined(created);
+      expect(created.name).toEqual({ [LOCALE]: "Kept", [code]: "Dropped" });
+
+      const { status } = await locales({ code }).delete();
+      expect(status).toBe(200);
+      const { data } = await api.collections({ id: created.id }).get();
+      expect(data?.name).toEqual({ [LOCALE]: "Kept" });
     });
 
     test("keeps one handle for every language", async () => {

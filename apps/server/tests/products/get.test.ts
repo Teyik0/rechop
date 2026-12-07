@@ -351,8 +351,9 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expect(await list()).toEqual([product.id]);
 
       const { status } = await api.products.bulk.patch({
-        ids: [product.id],
-        status: "ARCHIVED",
+        products: [
+          { id: product.id, version: product.version, status: "ARCHIVED" },
+        ],
       });
       expect(status).toBe(200);
       expect(await list()).toEqual([]);

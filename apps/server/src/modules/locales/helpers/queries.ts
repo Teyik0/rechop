@@ -16,6 +16,19 @@ export const localeColumns = {
   isDefault: localeTable.isDefault,
 };
 
+export const listedColumns = {
+  code: localeTable.code,
+  enabled: localeTable.enabled,
+  isDefault: localeTable.isDefault,
+};
+
+export const lockLocalesForChange = async (tx: Pick<Tx, "select">) =>
+  await tx
+    .select(localeColumns)
+    .from(localeTable)
+    .orderBy(asc(localeTable.code))
+    .for("no key update");
+
 export const lockLocales = async (tx: Pick<Tx, "select">) =>
   await tx
     .select(localeColumns)

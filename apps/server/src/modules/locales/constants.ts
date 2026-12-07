@@ -10,6 +10,7 @@ import {
   categoryTranslationTable,
   collectionTable,
   collectionTranslationTable,
+  productSlugRedirectTable,
   productTable,
   productTranslationTable,
 } from "../../../drizzle/schema";
@@ -56,6 +57,13 @@ export const TRANSLATED: [
     collectionTranslationTable,
     collectionTranslationTable.collectionId,
   ],
+];
+
+export const LOCALIZED: (PgTable & { locale: AnyPgColumn })[] = [
+  ...TRANSLATED.map(
+    ([, , , translations]) => translations as PgTable & { locale: AnyPgColumn },
+  ),
+  productSlugRedirectTable,
 ];
 
 export const CATALOG = [tag.products, tag.categories, tag.attributes];

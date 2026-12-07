@@ -4,7 +4,7 @@ import { EmptyFilter, eq } from "drizzle-orm";
 import { status } from "elysia";
 
 import { attributeTable, attributeValueTable } from "../../../drizzle/schema";
-import { availableLocale, lockLocales } from "../locales/helpers/queries";
+import { lockLocales } from "../locales/helpers/queries";
 import { translationProblem } from "../locales/helpers/translations";
 import type { uuidGuard } from "../shared";
 import {
@@ -34,10 +34,6 @@ import type * as AttributeValueModel from "./value-model";
 
 export const attributeService = {
   async get({ locale, categoryId, skip, take }: AttributeModel.getQuery) {
-    const unavailable = await availableLocale(locale);
-    if (unavailable) {
-      return unavailable;
-    }
     const attributes = await db.query.attribute.findMany({
       where: categoryId ? { categoryId } : EmptyFilter,
       offset: skip,
@@ -53,12 +49,8 @@ export const attributeService = {
     );
   },
 
-  async getById({ id, locale }: uuidGuard & { locale: string }) {
-    return (
-      (await availableLocale(locale)) ??
-      (await find(id)) ??
-      new AttributeNotFound()
-    );
+  async getById({ id }: uuidGuard) {
+    return (await find(id)) ?? new AttributeNotFound();
   },
 
   async post({ name, categoryId, values: created }: AttributeModel.postBody) {

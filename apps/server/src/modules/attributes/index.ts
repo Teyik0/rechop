@@ -7,6 +7,7 @@ import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia, t } from "elysia";
 
 import { localeQuery } from "../locales/model";
+import { localePlugin } from "../locales/plugin";
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
 import { resolveAttribute } from "./helpers/queries";
@@ -23,12 +24,14 @@ export const attributeRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)
+  .use(localePlugin)
   .use(mcpPlugin)
   .get(
     "/",
     {
       access: "optional",
       cdn: "attributes",
+      liveLocale: true,
       query: AttributeModel.getQuery,
       response: {
         200: t.Array(AttributeModel.publicAttributeResult),
@@ -69,6 +72,7 @@ export const attributeRouter = new Elysia({
     {
       access: "optional",
       cdn: "attribute",
+      liveLocale: true,
       query: localeQuery,
       response: {
         200: t.Union([
@@ -83,10 +87,7 @@ export const attributeRouter = new Elysia({
       },
     },
     async ({ params, query, user }) => {
-      const attribute = await attributeService.getById({
-        ...params,
-        ...query,
-      });
+      const attribute = await attributeService.getById(params);
       return attribute instanceof Error || isAdmin(user)
         ? attribute
         : resolveAttribute(attribute, query.locale);

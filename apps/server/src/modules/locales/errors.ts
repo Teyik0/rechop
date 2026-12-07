@@ -38,6 +38,17 @@ export class LocaleDisabled extends HTTPError.id(
     "Only an enabled language can become the default. Enable it first.";
 }
 
+export class LocaleLive extends HTTPError.id("LOCALE_LIVE", "Conflict") {
+  override readonly detail =
+    "A live language cannot be removed. Take it offline first.";
+}
+
+export class LocaleInUse extends HTTPError.id("LOCALE_IN_USE", "Conflict") {
+  static readonly constraints = ["23001:Order_locale_fkey"];
+  override readonly detail =
+    "Orders were placed in this language: it cannot be removed.";
+}
+
 export class LocaleIncomplete extends HTTPError.id(
   "LOCALE_INCOMPLETE",
   "Conflict",

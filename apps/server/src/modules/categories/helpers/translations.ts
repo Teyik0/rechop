@@ -1,28 +1,24 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { and, eq, inArray } from "drizzle-orm";
 
 import { categoryTranslationTable } from "../../../../drizzle/schema";
-
-export type Texts = Record<string, string | null>;
+import type { Texts } from "../../locales/helpers/translations";
+import { replaceTexts } from "../../locales/helpers/translations";
 
 export async function writeCategoryName(
   tx: Pick<Tx, "delete" | "insert">,
   categoryId: string,
   name: Texts,
 ) {
-  const { locale } = categoryTranslationTable;
-  await tx
-    .delete(categoryTranslationTable)
-    .where(
-      and(
-        eq(categoryTranslationTable.categoryId, categoryId),
-        inArray(locale, Object.keys(name)),
-      ),
-    );
-  const rows = Object.entries(name).flatMap(([code, text]) =>
-    text === null ? [] : [{ categoryId, locale: code, name: text }],
+  await replaceTexts(
+    tx,
+    categoryTranslationTable,
+    categoryTranslationTable.categoryId,
+    [{ id: categoryId, texts: name }],
+    (rows) =>
+      tx
+        .insert(categoryTranslationTable)
+        .values(
+          rows.map(({ locale, text }) => ({ categoryId, locale, name: text })),
+        ),
   );
-  if (rows.length) {
-    await tx.insert(categoryTranslationTable).values(rows);
-  }
 }

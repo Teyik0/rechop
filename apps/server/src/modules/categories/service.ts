@@ -11,7 +11,7 @@ import {
   uploadColumns,
   uploadFiles,
 } from "@spice-world/server/lib/images";
-import { and, asc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
@@ -28,12 +28,16 @@ import {
   AttributeValueTaken,
 } from "../attributes/errors";
 import {
-  names,
   writeAttributeNames,
   writeAttributeValues,
 } from "../attributes/helpers/translations";
-import { availableLocale, lockLocales } from "../locales/helpers/queries";
-import { translationProblem } from "../locales/helpers/translations";
+import { lockLocales } from "../locales/helpers/queries";
+import {
+  nameTexts,
+  textTaken,
+  translationProblem,
+} from "../locales/helpers/translations";
+import { resolveCategory } from "../locales/resolve";
 import type { uuidGuard } from "../shared";
 import { likePattern, uploadFileErrStatus } from "../shared";
 import {
@@ -46,14 +50,10 @@ import {
 import { insertAttributes, insertValues } from "./helpers/attributes";
 import { findCategories, localize } from "./helpers/queries";
 import { writeCategoryName } from "./helpers/translations";
-import * as CategoryModel from "./model";
+import type * as CategoryModel from "./model";
 
 export const categoryService = {
   async get({ locale, skip, take, name }: CategoryModel.getQuery) {
-    const unavailable = await availableLocale(locale);
-    if (unavailable) {
-      return unavailable;
-    }
     const translation = categoryTranslationTable;
     const page = await db
       .select({ id: translation.categoryId })
@@ -75,7 +75,7 @@ export const categoryService = {
       const row = rows.get(id);
       return row
         ? [
-            CategoryModel.resolveCategory(
+            resolveCategory(
               localize(row) as CategoryModel.categoryResult,
               locale,
             ),
@@ -92,15 +92,11 @@ export const categoryService = {
   },
 
   async post({ name, file, attributes = [] }: CategoryModel.postBody) {
-    const { locale, name: label } = categoryTranslationTable;
     if (
-      await db.$count(
+      await textTaken(
         categoryTranslationTable,
-        or(
-          ...Object.entries(name).map(([code, text]) =>
-            and(eq(locale, code), eq(label, text)),
-          ),
-        ),
+        categoryTranslationTable.name,
+        name,
       )
     ) {
       return new CategoryNameTaken();
@@ -165,7 +161,7 @@ export const categoryService = {
       const existing = await db.query.category.findFirst({
         where: { id },
         columns: { id: true },
-        with: { translations: names },
+        with: { translations: nameTexts },
       });
       if (!existing) {
         return new CategoryNotFound();

@@ -3,6 +3,10 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { db } from "@spice-world/server/lib/db";
 import { categoryRouter } from "@spice-world/server/modules/categories";
+import {
+  MAX_ATTRIBUTE_VALUES,
+  MAX_ATTRIBUTES,
+} from "@spice-world/server/modules/shared";
 
 import { localeTable } from "../../drizzle/schema";
 import {
@@ -14,9 +18,14 @@ import {
 import { api, filePath1 } from "./setup";
 
 const OTHER = "en";
-await db
-  .insert(localeTable)
-  .values({ code: OTHER, searchConfig: "english", enabled: false });
+const DRAFTS = ["de", "es", "it"];
+await db.insert(localeTable).values(
+  [OTHER, ...DRAFTS].map((code) => ({
+    code,
+    searchConfig: "simple",
+    enabled: false,
+  })),
+);
 
 const both = (fr: string, en: string) => ({ [LOCALE]: fr, [OTHER]: en });
 const unique = (prefix: string) => `${prefix} ${randomLowerString(8)}`;
@@ -42,6 +51,31 @@ describe.concurrent("category translations", () => {
         },
       ],
     });
+  });
+
+  test("should store the largest attribute set in four languages", async () => {
+    const everywhere = (text: string) =>
+      Object.fromEntries(
+        [LOCALE, OTHER, ...DRAFTS].map((code) => [code, text]),
+      );
+    const letters = (index: number) =>
+      String.fromCodePoint(97 + Math.floor(index / 26), 97 + (index % 26));
+    const { data, status } = await api.categories.post({
+      name: everywhere(unique("vaste")),
+      file: file(filePath1),
+      attributes: Array.from({ length: MAX_ATTRIBUTES }, (_, index) => ({
+        name: everywhere(`attribut ${letters(index)}`),
+        values: Array.from({ length: MAX_ATTRIBUTE_VALUES }, (__, at) =>
+          everywhere(`valeur ${at}`),
+        ),
+      })),
+    });
+    expect(status).toBe(201);
+    expect(data?.attributes).toHaveLength(MAX_ATTRIBUTES);
+    expect(data?.attributes.at(-1)?.values).toHaveLength(MAX_ATTRIBUTE_VALUES);
+    expect(data?.attributes.at(-1)?.values.at(-1)?.value).toEqual(
+      everywhere(`valeur ${MAX_ATTRIBUTE_VALUES - 1}`),
+    );
   });
 
   test.each([

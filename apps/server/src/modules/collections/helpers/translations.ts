@@ -1,41 +1,26 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { rowColumn } from "@spice-world/server/lib/db";
-import { and, eq, inArray } from "drizzle-orm";
 
 import { collectionTranslationTable } from "../../../../drizzle/schema";
+import type { Texts } from "../../locales/helpers/translations";
+import { replaceTexts } from "../../locales/helpers/translations";
 
 export async function writeCollectionName(
-  tx: Tx,
+  tx: Pick<Tx, "delete" | "insert">,
   collectionId: string,
-  name: Record<string, string | null>,
+  name: Texts,
 ) {
-  const entries = Object.entries(name);
-  const removed = entries.flatMap(([locale, text]) =>
-    text === null ? [locale] : [],
+  await replaceTexts(
+    tx,
+    collectionTranslationTable,
+    collectionTranslationTable.collectionId,
+    [{ id: collectionId, texts: name }],
+    (rows) =>
+      tx.insert(collectionTranslationTable).values(
+        rows.map(({ locale, text }) => ({
+          collectionId,
+          locale,
+          name: text,
+        })),
+      ),
   );
-  const rows = entries.flatMap(([locale, text]) =>
-    text === null ? [] : [{ collectionId, locale, name: text }],
-  );
-  if (removed.length) {
-    await tx
-      .delete(collectionTranslationTable)
-      .where(
-        and(
-          eq(collectionTranslationTable.collectionId, collectionId),
-          inArray(collectionTranslationTable.locale, removed),
-        ),
-      );
-  }
-  if (rows.length) {
-    await tx
-      .insert(collectionTranslationTable)
-      .values(rows)
-      .onConflictDoUpdate({
-        target: [
-          collectionTranslationTable.collectionId,
-          collectionTranslationTable.locale,
-        ],
-        set: { name: rowColumn("excluded", collectionTranslationTable.name) },
-      });
-  }
 }

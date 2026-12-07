@@ -511,8 +511,9 @@ describe.concurrent("Inventory routes", () => {
       .patch({ status: "DRAFT" }, { headers: { "x-version": first.version } });
     expect(await selling()).toBe(true);
     await productsApi.products.bulk.patch({
-      ids: [second.id],
-      status: "ARCHIVED",
+      products: [
+        { id: second.id, version: second.version, status: "ARCHIVED" },
+      ],
     });
     expect(await selling()).toBe(false);
 
@@ -530,8 +531,10 @@ describe.concurrent("Inventory routes", () => {
     });
 
     await productsApi.products.bulk.patch({
-      ids: [first.id, second.id],
-      status: "PUBLISHED",
+      products: [
+        { id: first.id, version: first.version + 1, status: "PUBLISHED" },
+        { id: second.id, version: second.version + 1, status: "PUBLISHED" },
+      ],
     });
     expect(await selling()).toBe(true);
     await expectNoDrift(testDb);
@@ -548,8 +551,11 @@ describe.concurrent("Inventory routes", () => {
     expectDefined(variant);
     const [bulk, relinked, ...archived] = await Promise.all([
       productsApi.products.bulk.patch({
-        ids: products.map((product) => product.id),
-        status: "DRAFT",
+        products: products.map(({ id, version }) => ({
+          id,
+          version,
+          status: "DRAFT",
+        })),
       }),
       productsApi.products({ id: moved.id }).patch(
         {
@@ -573,15 +579,22 @@ describe.concurrent("Inventory routes", () => {
           ),
       ),
     ]);
-    expect(bulk.status).toBe(200);
+    expect([200, 422]).toContain(bulk.status);
     for (const { status } of [relinked, ...archived]) {
       expect([200, 409]).toContain(status);
     }
     expect((await read(moved.id)).variants[0]?.stock).toMatchObject([
       { inventoryId: relinked.status === 200 ? other.id : stock.id },
     ]);
+    const final = await Promise.all(products.map(({ id }) => read(id)));
     expect((await api.inventories({ id: stock.id }).get()).data?.selling).toBe(
-      false,
+      final.some(
+        (product) =>
+          product.status === "PUBLISHED" &&
+          product.variants.some(({ stock: links }) =>
+            links?.some((link) => link.inventoryId === stock.id),
+          ),
+      ),
     );
     await expectNoDrift(testDb);
   });

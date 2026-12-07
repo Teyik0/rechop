@@ -739,38 +739,67 @@ describe.concurrent("products", () => {
 });
 
 describe.concurrent("products bulk", () => {
-  it("rejects missing products, repeated ids and oversized batches", async () => {
-    const [product] = await createTestProducts(testDb, 1);
+  it("lists every product it cannot update and saves nothing", async () => {
+    const [product, stale] = await createTestProducts(testDb, 2);
     expectDefined(product);
-    const [missing, repeated, oversized] = await Promise.all([
-      api.products.bulk.patch({
-        ids: [product.id, Bun.randomUUIDv7()],
-        status: "ARCHIVED",
-      }),
-      api.products.bulk.patch({
-        ids: [product.id, product.id],
-        status: "ARCHIVED",
-      }),
-      api.products.bulk.patch({
-        ids: [
-          product.id,
-          ...Array.from({ length: MAX_BULK_PRODUCTS }, () =>
-            Bun.randomUUIDv7(),
-          ),
-        ],
-        status: "ARCHIVED",
-      }),
-    ]);
-    expect(missing.error).toMatchObject({
-      status: 404,
-      value: { code: "PRODUCT_NOT_FOUND" },
+    expectDefined(stale);
+    const absent = Bun.randomUUIDv7();
+    const { error } = await api.products.bulk.patch({
+      products: [
+        { id: product.id, version: product.version, status: "ARCHIVED" },
+        { id: absent, version: 1, status: "ARCHIVED" },
+        { id: stale.id, version: stale.version + 4, status: "ARCHIVED" },
+      ],
     });
-    expect(repeated.status).toBe(422);
-    expect(oversized.status).toBe(422);
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        code: "BULK_PRODUCTS_REJECTED",
+        details: {
+          products: [
+            { id: absent, code: "PRODUCT_NOT_FOUND" },
+            {
+              id: stale.id,
+              name: stale.name,
+              code: "VERSION_CONFLICT",
+              version: stale.version,
+            },
+          ],
+        },
+      },
+    });
     const { data } = await api
       .products({ id: product.id })
       .get({ query: { locale: LOCALE } });
-    expect(data?.status).toBe(product.status);
+    expect(data).toMatchObject({
+      status: product.status,
+      version: product.version,
+    });
+  });
+
+  it("rejects repeated ids, empty changes and oversized batches", async () => {
+    const [product] = await createTestProducts(testDb, 1);
+    expectDefined(product);
+    const change = {
+      id: product.id,
+      version: product.version,
+      status: "ARCHIVED" as const,
+    };
+    const [repeated, empty, oversized] = await Promise.all([
+      api.products.bulk.patch({ products: [change, change] }),
+      api.products.bulk.patch({
+        products: [{ id: product.id, version: product.version }],
+      }),
+      api.products.bulk.patch({
+        products: Array.from({ length: MAX_BULK_PRODUCTS + 1 }, () => ({
+          ...change,
+          id: Bun.randomUUIDv7(),
+        })),
+      }),
+    ]);
+    expect(repeated.status).toBe(422);
+    expect(empty.status).toBe(422);
+    expect(oversized.status).toBe(422);
   });
 
   it("publishes nothing when one product cannot be published", async () => {
@@ -778,14 +807,20 @@ describe.concurrent("products bulk", () => {
     const [free] = await createTestProducts(testDb, 1, "DRAFT");
     expectDefined(free);
     const { error } = await api.products.bulk.patch({
-      ids: [product.id, free.id],
-      status: "PUBLISHED",
+      products: [
+        { id: product.id, version: product.version, status: "PUBLISHED" },
+        { id: free.id, version: free.version, status: "PUBLISHED" },
+      ],
     });
     expect(error).toMatchObject({
-      status: 400,
+      status: 422,
       value: {
-        code: "PUBLISH_PRICE_REQUIRED",
-        detail: expect.stringContaining(free.name),
+        code: "BULK_PRODUCTS_REJECTED",
+        details: {
+          products: [
+            { id: free.id, name: free.name, code: "PUBLISH_PRICE_REQUIRED" },
+          ],
+        },
       },
     });
     const { data } = await api
@@ -794,13 +829,17 @@ describe.concurrent("products bulk", () => {
     expect(data).toEqual(product);
   });
 
-  it("makes the version read before it stale", async () => {
+  it("returns the new versions and makes the old ones stale", async () => {
     const { product } = await setup();
     const { data } = await api.products.bulk.patch({
-      ids: [product.id],
-      status: "ARCHIVED",
+      products: [
+        { id: product.id, version: product.version, status: "ARCHIVED" },
+      ],
     });
-    expect(data).toEqual({ count: 1 });
+    expect(data).toEqual({
+      count: 1,
+      products: [{ id: product.id, version: product.version + 1 }],
+    });
     const { error } = await api
       .products({ id: product.id })
       .patch(

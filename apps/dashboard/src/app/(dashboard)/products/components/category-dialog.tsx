@@ -1,4 +1,5 @@
 import * as CategoryModel from "@spice-world/server/modules/categories/model";
+import { resolveCategory } from "@spice-world/server/modules/locales/resolve";
 import {
   MAX_ATTRIBUTES,
   nameLowerPatternWithNumber,
@@ -168,9 +169,7 @@ export function CategoryActions({
           onSaved={(saved) => {
             onCategories((list) =>
               list.map((c) =>
-                c.id === saved.id
-                  ? CategoryModel.resolveCategory(saved, locale)
-                  : c,
+                c.id === saved.id ? resolveCategory(saved, locale) : c,
               ),
             );
             onValues(
@@ -191,10 +190,7 @@ export function CategoryActions({
       ) : null}
       <CategoryDialog
         onSaved={(created) => {
-          onCategories((list) => [
-            ...list,
-            CategoryModel.resolveCategory(created, locale),
-          ]);
+          onCategories((list) => [...list, resolveCategory(created, locale)]);
           onSelect(created.id);
         }}
         trigger={

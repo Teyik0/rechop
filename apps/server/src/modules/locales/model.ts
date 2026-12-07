@@ -2,8 +2,10 @@ import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import type { TSchema } from "typebox";
 
+export const LOCALE_CODE = /^[a-z]{2}$/u;
+
 export const localeCode = t.String({
-  pattern: "^[a-z]{2}$",
+  pattern: LOCALE_CODE.source,
   error: "Use a two-letter language code in lowercase.",
 });
 
@@ -93,7 +95,6 @@ export type localeParams = UnwrapSchema<typeof localeParams>;
 export const localeResult = t.Object(
   {
     code: t.String(),
-    searchConfig: t.String(),
     enabled: t.Boolean(),
     isDefault: t.Boolean(),
   },

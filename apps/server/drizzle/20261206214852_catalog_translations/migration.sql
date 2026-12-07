@@ -1,7 +1,7 @@
 CREATE EXTENSION IF NOT EXISTS btree_gin;--> statement-breakpoint
 CREATE TABLE "AttributeTranslation" (
 	"attributeId" uuid,
-	"categoryId" uuid NOT NULL,
+	"c_categoryId" uuid NOT NULL,
 	"locale" text,
 	"name" text NOT NULL,
 	CONSTRAINT "AttributeTranslation_pkey" PRIMARY KEY("attributeId","locale")
@@ -9,7 +9,7 @@ CREATE TABLE "AttributeTranslation" (
 --> statement-breakpoint
 CREATE TABLE "AttributeValueTranslation" (
 	"attributeValueId" uuid,
-	"attributeId" uuid NOT NULL,
+	"c_attributeId" uuid NOT NULL,
 	"locale" text,
 	"value" text NOT NULL,
 	CONSTRAINT "AttributeValueTranslation_pkey" PRIMARY KEY("attributeValueId","locale")
@@ -54,7 +54,7 @@ CREATE TABLE "ProductTranslation" (
 	"name" text NOT NULL,
 	"slug" text NOT NULL,
 	"description" text NOT NULL,
-	"searchVector" tsvector GENERATED ALWAYS AS (setweight(to_tsvector("ProductTranslation"."c_searchConfig", "ProductTranslation"."name"), 'A') || setweight(to_tsvector("ProductTranslation"."c_searchConfig", "ProductTranslation"."description"), 'B')) STORED,
+	"searchVector" tsvector GENERATED ALWAYS AS (to_tsvector("ProductTranslation"."c_searchConfig", "ProductTranslation"."name")) STORED,
 	"createdAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	"updatedAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
 	CONSTRAINT "ProductTranslation_pkey" PRIMARY KEY("productId","locale")
@@ -64,8 +64,8 @@ LOCK TABLE "Product", "Category", "Attribute", "AttributeValue", "Collection" IN
 INSERT INTO "Locale" ("code", "searchConfig", "enabled", "isDefault") VALUES ('fr', 'french', true, true);--> statement-breakpoint
 INSERT INTO "ProductTranslation" ("productId", "locale", "c_searchConfig", "name", "slug", "description") SELECT "id", 'fr', 'french', "name", "slug", "description" FROM "Product";--> statement-breakpoint
 INSERT INTO "CategoryTranslation" ("categoryId", "locale", "name") SELECT "id", 'fr', "name" FROM "Category";--> statement-breakpoint
-INSERT INTO "AttributeTranslation" ("attributeId", "categoryId", "locale", "name") SELECT "id", "categoryId", 'fr', "name" FROM "Attribute";--> statement-breakpoint
-INSERT INTO "AttributeValueTranslation" ("attributeValueId", "attributeId", "locale", "value") SELECT "id", "attributeId", 'fr', "value" FROM "AttributeValue";--> statement-breakpoint
+INSERT INTO "AttributeTranslation" ("attributeId", "c_categoryId", "locale", "name") SELECT "id", "categoryId", 'fr', "name" FROM "Attribute";--> statement-breakpoint
+INSERT INTO "AttributeValueTranslation" ("attributeValueId", "c_attributeId", "locale", "value") SELECT "id", "attributeId", 'fr', "value" FROM "AttributeValue";--> statement-breakpoint
 INSERT INTO "CollectionTranslation" ("collectionId", "locale", "name") SELECT "id", 'fr', "name" FROM "Collection";--> statement-breakpoint
 ALTER TABLE "Image" DROP COLUMN "altText";--> statement-breakpoint
 ALTER TABLE "Order" ADD COLUMN "locale" text NOT NULL DEFAULT 'fr';--> statement-breakpoint
@@ -86,9 +86,9 @@ ALTER TABLE "Product" DROP COLUMN "name";--> statement-breakpoint
 ALTER TABLE "Product" DROP COLUMN "slug";--> statement-breakpoint
 ALTER TABLE "Product" DROP COLUMN "description";--> statement-breakpoint
 CREATE UNIQUE INDEX "Attribute_id_categoryId_key" ON "Attribute" ("id","categoryId");--> statement-breakpoint
-CREATE UNIQUE INDEX "AttributeTranslation_categoryId_locale_name_key" ON "AttributeTranslation" ("categoryId","locale","name");--> statement-breakpoint
+CREATE UNIQUE INDEX "AttributeTranslation_categoryId_locale_name_key" ON "AttributeTranslation" ("c_categoryId","locale","name");--> statement-breakpoint
 CREATE UNIQUE INDEX "AttributeValue_id_attributeId_key" ON "AttributeValue" ("id","attributeId");--> statement-breakpoint
-CREATE UNIQUE INDEX "AttributeValueTranslation_attributeId_locale_value_key" ON "AttributeValueTranslation" ("attributeId","locale","value");--> statement-breakpoint
+CREATE UNIQUE INDEX "AttributeValueTranslation_attributeId_locale_value_key" ON "AttributeValueTranslation" ("c_attributeId","locale","value");--> statement-breakpoint
 CREATE UNIQUE INDEX "CategoryTranslation_locale_name_key" ON "CategoryTranslation" ("locale","name");--> statement-breakpoint
 CREATE UNIQUE INDEX "Locale_code_searchConfig_key" ON "Locale" ("code","searchConfig");--> statement-breakpoint
 CREATE UNIQUE INDEX "Locale_isDefault_key" ON "Locale" ("isDefault") WHERE "isDefault";--> statement-breakpoint
@@ -97,9 +97,9 @@ CREATE UNIQUE INDEX "ProductTranslation_locale_name_key" ON "ProductTranslation"
 CREATE UNIQUE INDEX "ProductTranslation_locale_slug_key" ON "ProductTranslation" ("locale","slug");--> statement-breakpoint
 CREATE INDEX "ProductTranslation_locale_search_idx" ON "ProductTranslation" USING gin ("locale","searchVector");--> statement-breakpoint
 CREATE INDEX "ProductTranslation_name_trgm_idx" ON "ProductTranslation" USING gin ("name" gin_trgm_ops);--> statement-breakpoint
-ALTER TABLE "AttributeTranslation" ADD CONSTRAINT "AttributeTranslation_attributeId_fkey" FOREIGN KEY ("attributeId","categoryId") REFERENCES "Attribute"("id","categoryId") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
+ALTER TABLE "AttributeTranslation" ADD CONSTRAINT "AttributeTranslation_attributeId_fkey" FOREIGN KEY ("attributeId","c_categoryId") REFERENCES "Attribute"("id","categoryId") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "AttributeTranslation" ADD CONSTRAINT "AttributeTranslation_locale_fkey" FOREIGN KEY ("locale") REFERENCES "Locale"("code") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
-ALTER TABLE "AttributeValueTranslation" ADD CONSTRAINT "AttributeValueTranslation_attributeValueId_fkey" FOREIGN KEY ("attributeValueId","attributeId") REFERENCES "AttributeValue"("id","attributeId") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
+ALTER TABLE "AttributeValueTranslation" ADD CONSTRAINT "AttributeValueTranslation_attributeValueId_fkey" FOREIGN KEY ("attributeValueId","c_attributeId") REFERENCES "AttributeValue"("id","attributeId") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "AttributeValueTranslation" ADD CONSTRAINT "AttributeValueTranslation_locale_fkey" FOREIGN KEY ("locale") REFERENCES "Locale"("code") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "CategoryTranslation" ADD CONSTRAINT "CategoryTranslation_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "Category"("id") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "CategoryTranslation" ADD CONSTRAINT "CategoryTranslation_locale_fkey" FOREIGN KEY ("locale") REFERENCES "Locale"("code") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint

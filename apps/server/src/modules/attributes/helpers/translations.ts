@@ -1,84 +1,55 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { and, eq, inArray, or } from "drizzle-orm";
 
 import {
   attributeTranslationTable,
   attributeValueTranslationTable,
 } from "../../../../drizzle/schema";
-
-export type Texts = Record<string, string | null>;
-
-export const names = {
-  columns: { locale: true as const, name: true as const },
-  orderBy: { locale: "asc" as const },
-};
-export const values = {
-  columns: { locale: true as const, value: true as const },
-  orderBy: { locale: "asc" as const },
-};
-
-export const entries = (texts: Texts) =>
-  Object.entries(texts).flatMap(([locale, text]) =>
-    text === null ? [] : [{ locale, text }],
-  );
+import type { Texts } from "../../locales/helpers/translations";
+import { replaceTexts } from "../../locales/helpers/translations";
 
 export async function writeAttributeNames(
   tx: Pick<Tx, "delete" | "insert">,
   categoryId: string,
   edits: { id: string; name: Texts }[],
 ) {
-  const { attributeId, locale } = attributeTranslationTable;
-  if (!edits.length) {
-    return;
-  }
-  await tx
-    .delete(attributeTranslationTable)
-    .where(
-      or(
-        ...edits.map(({ id, name }) =>
-          and(eq(attributeId, id), inArray(locale, Object.keys(name))),
-        ),
+  await replaceTexts(
+    tx,
+    attributeTranslationTable,
+    attributeTranslationTable.attributeId,
+    edits.map(({ id, name }) => ({ id, texts: name })),
+    (rows) =>
+      tx.insert(attributeTranslationTable).values(
+        rows.map(({ edit, locale, text }) => ({
+          attributeId: edit.id,
+          categoryId,
+          locale,
+          name: text,
+        })),
       ),
-    );
-  const rows = edits.flatMap(({ id, name }) =>
-    entries(name).map(({ locale: code, text }) => ({
-      attributeId: id,
-      categoryId,
-      locale: code,
-      name: text,
-    })),
   );
-  if (rows.length) {
-    await tx.insert(attributeTranslationTable).values(rows);
-  }
 }
 
 export async function writeAttributeValues(
   tx: Pick<Tx, "delete" | "insert">,
   edits: { id: string; attributeId: string; value: Texts }[],
 ) {
-  const { attributeValueId, locale } = attributeValueTranslationTable;
-  if (!edits.length) {
-    return;
-  }
-  await tx
-    .delete(attributeValueTranslationTable)
-    .where(
-      or(
-        ...edits.map(({ id, value }) =>
-          and(eq(attributeValueId, id), inArray(locale, Object.keys(value))),
-        ),
-      ),
-    );
-  const rows = edits.flatMap(({ id, attributeId, value }) =>
-    entries(value).map(({ locale: code, text }) => ({
-      attributeValueId: id,
+  await replaceTexts(
+    tx,
+    attributeValueTranslationTable,
+    attributeValueTranslationTable.attributeValueId,
+    edits.map(({ id, attributeId, value }) => ({
+      id,
       attributeId,
-      locale: code,
-      value: text,
+      texts: value,
     })),
+    (rows) =>
+      tx.insert(attributeValueTranslationTable).values(
+        rows.map(({ edit, locale, text }) => ({
+          attributeValueId: edit.id,
+          attributeId: edit.attributeId,
+          locale,
+          value: text,
+        })),
+      ),
   );
-  if (rows.length) {
-    await tx.insert(attributeValueTranslationTable).values(rows);
-  }
 }

@@ -431,7 +431,9 @@ describe.concurrent("CDN cache", () => {
       const ids = variants.map(({ productId }) => productId);
       const pages = ids.map((id) => `product:${id}`).sort();
       const status = await recordPurges(() =>
-        products.bulk.patch({ ids, status: "ARCHIVED" }),
+        products.bulk.patch({
+          products: ids.map((id) => ({ id, version: 1, status: "ARCHIVED" })),
+        }),
       );
       expect(status.result.status).toBe(200);
       expect(status.stale).toEqual(["products"]);
@@ -631,6 +633,19 @@ describe.concurrent("CDN cache", () => {
     expect(result.status).toBe(200);
     expect(stale).not.toContain(`locale:${code}`);
     expect(gone).toEqual([`locale:${code}`]);
+
+    const removed = await recordPurges(() => locales({ code }).delete());
+    expect(removed.result.status).toBe(200);
+    expect(removed.stale).toEqual(["locales"]);
+    expect(removed.gone).toEqual([`locale:${code}`]);
+  });
+
+  test("only a language code becomes a locale tag", async () => {
+    const response = await new Elysia()
+      .use(localeRouter)
+      .handle(new Request("http://localhost/locales?locale=fr%2Cproducts"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("vercel-cache-tag")).toBe("locales");
   });
 
   describe("purges after a stock move", () => {

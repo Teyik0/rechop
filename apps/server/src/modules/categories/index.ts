@@ -7,8 +7,9 @@ import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { Elysia, status, t } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
-import { availableLocale } from "../locales/helpers/queries";
 import { localeQuery } from "../locales/model";
+import { localePlugin } from "../locales/plugin";
+import { resolveCategory } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
 import * as CategoryModel from "./model";
@@ -24,12 +25,14 @@ export const categoryRouter = new Elysia({
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)
+  .use(localePlugin)
   .use(mcpPlugin)
   .get(
     "/",
     {
       access: "optional",
       cdn: "categories",
+      liveLocale: true,
       query: CategoryModel.getQuery,
       response: { 200: t.Array(CategoryModel.publicCategoryResult) },
       mcp: {
@@ -67,6 +70,7 @@ export const categoryRouter = new Elysia({
     {
       access: "optional",
       cdn: "category",
+      liveLocale: true,
       query: localeQuery,
       response: {
         200: t.Union([
@@ -81,12 +85,10 @@ export const categoryRouter = new Elysia({
       },
     },
     async ({ params, query, user }) => {
-      const category =
-        (await availableLocale(query.locale)) ??
-        (await categoryService.getById(params));
+      const category = await categoryService.getById(params);
       return category instanceof Error || isAdmin(user)
         ? category
-        : CategoryModel.resolveCategory(category, query.locale);
+        : resolveCategory(category, query.locale);
     },
   )
   .delete(

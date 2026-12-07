@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { cartRouter } from "@spice-world/server/modules/carts";
+import { localeRouter } from "@spice-world/server/modules/locales";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { and, eq } from "drizzle-orm";
 
@@ -28,6 +29,11 @@ import {
 
 const ENABLED = "en";
 const DISABLED = "de";
+const RETIRED = "es";
+
+const admin = treaty(localeRouter, {
+  headers: { cookie: await createSessionCookie(testDb) },
+});
 
 const user = treaty(ordersRouter, {
   headers: {
@@ -42,7 +48,7 @@ const shopper = treaty(cartRouter, {
   },
 });
 
-const translatedVariant = async () => {
+const translatedVariant = async (locale = ENABLED) => {
   const variant = await createTestVariant(testDb);
   const category = await createTestCategory({
     testDb,
@@ -69,13 +75,13 @@ const translatedVariant = async () => {
       values.map(({ attributeValueId, attributeId, en }) => ({
         attributeValueId,
         attributeId,
-        locale: ENABLED,
+        locale,
         value: en,
       })),
     );
     await tx.insert(productTranslationTable).values({
       productId: variant.productId,
-      locale: ENABLED,
+      locale,
       searchConfig: "english",
       name,
       slug: name.replaceAll(" ", "-"),
@@ -95,10 +101,10 @@ const translatedVariant = async () => {
       ),
     );
   expectDefined(fr);
-  const label = (locale: "fr" | "en") =>
+  const label = (language: "fr" | "en") =>
     values
       .toSorted((a, b) => a.attributeValueId.localeCompare(b.attributeValueId))
-      .map((value) => value[locale])
+      .map((value) => value[language])
       .join(" · ");
   return { variant, fr, en: { name }, label };
 };
@@ -113,6 +119,7 @@ describe.concurrent("checkout locale", () => {
       .values([
         { code: ENABLED, searchConfig: "english", enabled: true },
         { code: DISABLED, searchConfig: "german", enabled: false },
+        { code: RETIRED, searchConfig: "english", enabled: true },
       ])
       .onConflictDoNothing();
   });
@@ -138,6 +145,36 @@ describe.concurrent("checkout locale", () => {
         value: { code: "LOCALE_NOT_AVAILABLE" },
       });
     }
+  });
+
+  test("keeps a language orders were placed in", async () => {
+    const { variant } = await translatedVariant(RETIRED);
+    const { status } = await user.orders.checkout.post({
+      items: [{ variantId: variant.id, quantity: 1 }],
+      shippingAddress,
+      locale: RETIRED,
+    });
+    expect(status).toBe(201);
+    const offline = await admin.locales({ code: RETIRED }).patch({
+      enabled: false,
+    });
+    expect(offline.status).toBe(200);
+
+    const { error } = await admin.locales({ code: RETIRED }).delete();
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "LOCALE_IN_USE" },
+    });
+    const [kept] = await testDb.db
+      .select({ name: productTranslationTable.name })
+      .from(productTranslationTable)
+      .where(
+        and(
+          eq(productTranslationTable.productId, variant.productId),
+          eq(productTranslationTable.locale, RETIRED),
+        ),
+      );
+    expectDefined(kept);
   });
 
   test("rejects a language code that is not ISO 639-1", async () => {

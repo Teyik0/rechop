@@ -4,6 +4,7 @@ const guidance = (writes: string) =>
   [
     'Catalog texts are translated: call list_languages once, then pass a live language code as locale to list and search tools. Single products and categories return every language. Product writes take texts under translations keyed by language code, e.g. translations: { fr: { name } }; category and collection writes take name keyed by language code, e.g. name: { fr: "épices" }; a collection handle is the same in every language.',
     "Product questions: start with list_products; call get_product only with an id from it.",
+    "Translating the catalog into a language: translate products with update_products in batches of about 20, taking the source texts and versions from list_products with untranslated set to the new code, until it returns nothing; then translate the categories, attributes, attribute values and collections that lack it, and finally put the language live with update_language. Keep the source meaning and the lowercase product name rules.",
     "Order questions: start with list_orders; call get_order only with an id from it.",
     "Discount questions: start with list_discounts; call get_discount only with an id from it. Find discount targets with search_discount_targets.",
     "Money over a period: revenue. Counts, backlog or shipping delay: order_facets.",

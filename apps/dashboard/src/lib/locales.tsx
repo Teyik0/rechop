@@ -1,4 +1,5 @@
 import type * as LocaleModel from "@spice-world/server/modules/locales/model";
+import { defaultLocaleOf } from "@spice-world/server/modules/locales/resolve";
 import { focusFirstError } from "@spice-world/ui/components/form";
 import {
   ToggleGroup,
@@ -12,14 +13,6 @@ type Locale = LocaleModel.localeResult;
 const names = new Intl.DisplayNames(["en"], { type: "language" });
 
 export const languageName = (code: string) => names.of(code) ?? code;
-
-export const defaultLocaleOf = (locales: Locale[]) => {
-  const defaultLocale = locales.find(({ isDefault }) => isDefault);
-  if (!defaultLocale) {
-    throw new Error("The store has no default language.");
-  }
-  return defaultLocale.code;
-};
 
 export const LocalesContext = createContext<Locale[]>([]);
 
@@ -75,12 +68,13 @@ export function useLocales() {
 
 type FieldMetas = Record<string, { isValid: boolean } | undefined>;
 
-const FIELD_PATH_SEPARATOR = /[.[\]]/u;
+const FIELD_LANGUAGE =
+  /(?:^|\.)(?:name|translations)\.(?<keyed>[a-z]{2})(?:\.|$)|\.values\[\d+\]\.(?<listed>[a-z]{2})$/u;
 
-const languageOfField = (name: string, locales: Locale[]) =>
-  name
-    .split(FIELD_PATH_SEPARATOR)
-    .find((part) => locales.some(({ code }) => code === part));
+const languageOfField = (name: string, locales: Locale[]) => {
+  const { keyed, listed } = FIELD_LANGUAGE.exec(name)?.groups ?? {};
+  return locales.find(({ code }) => code === (keyed ?? listed))?.code;
+};
 
 const failingField = (fieldMeta: FieldMetas) =>
   Object.entries(fieldMeta).find(([, meta]) => meta && !meta.isValid)?.[0];

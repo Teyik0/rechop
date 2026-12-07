@@ -8,7 +8,6 @@ import {
 } from "../../../drizzle/schema";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readDiscount } from "../discounts/helpers/redeem";
-import { availableLocale } from "../locales/helpers/queries";
 import type * as LocaleModel from "../locales/model";
 import { orderService } from "../orders/service";
 import { CartEmpty, CartFull } from "./errors";
@@ -25,20 +24,13 @@ import type * as CartModel from "./model";
 
 export const cartService = {
   async get({ userId, locale }: LocaleModel.localeQuery & { userId: string }) {
-    return (
-      (await availableLocale(locale)) ??
-      (await readPricedCart(db, userId, locale))
-    );
+    return await readPricedCart(db, userId, locale);
   },
 
   async quote({
     items,
     locale,
   }: CartModel.itemsBody & LocaleModel.localeQuery) {
-    const unavailable = await availableLocale(locale);
-    if (unavailable) {
-      return unavailable;
-    }
     const live = new Set(
       (
         await liveVariants(
@@ -69,10 +61,6 @@ export const cartService = {
       ip?: string | null;
       addedBy: string | null;
     }) {
-    const unavailable = await availableLocale(locale);
-    if (unavailable) {
-      return unavailable;
-    }
     if (discountCode) {
       const limited = await limitAttempts(userId, ip);
       if (limited) {
@@ -136,10 +124,6 @@ export const cartService = {
     items,
     locale,
   }: CartModel.itemsBody & LocaleModel.localeQuery & { userId: string }) {
-    const unavailable = await availableLocale(locale);
-    if (unavailable) {
-      return unavailable;
-    }
     return await catchConstraints(
       [CartFull],
       db.transaction(async (tx) => {

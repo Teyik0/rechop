@@ -721,7 +721,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         totalStock: null,
       });
       expect(
-        await productService.getById({ id: bundle.productId, locale: LOCALE }),
+        await productService.getById({ id: bundle.productId }),
       ).toMatchObject({ stockState: "out", totalStock: null, priceMin: 1000 });
       expect(purges.stale).toContain(`product:${bundle.productId}`);
       expect(purges.stale).toContain(`product:${component.productId}`);
@@ -871,7 +871,6 @@ describe.concurrent("Order checkout amounts and stock", () => {
       );
       const current = await productService.getById({
         id: product.id,
-        locale: LOCALE,
       });
       if (!("version" in current)) {
         throw new Error("product not found");
@@ -1032,7 +1031,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       return { productId, variantId, values };
     };
     const versionOf = async (id: string) => {
-      const product = await productService.getById({ id, locale: LOCALE });
+      const product = await productService.getById({ id });
       if (!("version" in product)) {
         throw product;
       }
@@ -1282,7 +1281,6 @@ describe.concurrent("Order checkout amounts and stock", () => {
         async (productId: string) => {
           const current = await productService.getById({
             id: productId,
-            locale: LOCALE,
           });
           if (!("version" in current)) {
             throw new Error("product not found");
@@ -1301,13 +1299,24 @@ describe.concurrent("Order checkout amounts and stock", () => {
     ];
     test("makes a bulk unpublish wait for a checkout holding the stock, then stops selling it", async () => {
       const variant = await createVariant(1000);
+      const current = await productService.getById({
+        id: variant.productId,
+      });
+      if (!("version" in current)) {
+        throw new Error("product not found");
+      }
       const result = await runBlocked(
         testDb,
         lockInventory(variant.inventoryId),
         () =>
           productService.bulkPatch({
-            ids: [variant.productId],
-            status: "DRAFT",
+            products: [
+              {
+                id: variant.productId,
+                version: current.version,
+                status: "DRAFT",
+              },
+            ],
           }),
         () => Promise.resolve(),
       );

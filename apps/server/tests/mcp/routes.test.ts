@@ -217,6 +217,7 @@ describe.concurrent("MCP", () => {
       "list_products",
       "order_facets",
       "product_facets",
+      "remove_language",
       "revenue",
       "search_discount_targets",
       "update_category",
@@ -225,7 +226,7 @@ describe.concurrent("MCP", () => {
       "update_order_shipping",
       "update_order_status",
       "update_product",
-      "update_products_status",
+      "update_products",
     ]);
     expect(tools.get("delete_product")).toMatchObject({
       annotations: { readOnlyHint: false, destructiveHint: true },
@@ -301,12 +302,7 @@ describe.concurrent("MCP", () => {
     const added = await callTool(token, "add_language", { code: "nb" });
     expect(added).toEqual({
       isError: false,
-      body: {
-        code: "nb",
-        searchConfig: "norwegian",
-        enabled: false,
-        isDefault: false,
-      },
+      body: { code: "nb", enabled: false, isDefault: false },
     });
     const refused = await callTool(token, "update_language", {
       code: "nb",
