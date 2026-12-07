@@ -447,6 +447,115 @@ describe.concurrent("Collection routes test", () => {
       expect(byId.data).toEqual(data);
     });
 
+    test("adds products at the end and removes others, keeping the order", async () => {
+      const [a, b, c, d] = await createTestProducts(testDb, 4);
+      expectDefined(a);
+      expectDefined(b);
+      expectDefined(c);
+      expectDefined(d);
+      const created = await api.collections.post({
+        ...fields(handle(), "Members"),
+        productIds: [a.id, b.id, c.id],
+      });
+      expectDefined(created.data);
+      const collection = api.collections({ id: created.data.id });
+      const { data, status } = await collection.patch(
+        { products: { add: [d.id, a.id], remove: [b.id] } },
+        { headers: { "x-version": created.data.version } },
+      );
+      expect(status).toBe(200);
+      expect(data).toMatchObject({
+        productIds: [a.id, c.id, d.id],
+        version: 2,
+      });
+      expect((await collection.get()).data).toEqual(data);
+    });
+
+    test("adding a member or removing a stranger writes nothing", async () => {
+      const [a, b] = await createTestProducts(testDb, 2);
+      expectDefined(a);
+      expectDefined(b);
+      const created = await api.collections.post({
+        ...fields(handle(), "Idempotent"),
+        productIds: [a.id],
+      });
+      expectDefined(created.data);
+      const { data } = await api
+        .collections({ id: created.data.id })
+        .patch(
+          { products: { add: [a.id], remove: [b.id] } },
+          { headers: { "x-version": created.data.version } },
+        );
+      expect(data).toEqual(created.data);
+    });
+
+    test("with an unknown product to add or remove writes nothing", async () => {
+      const [a] = await createTestProducts(testDb, 1);
+      expectDefined(a);
+      const created = await api.collections.post(fields(handle(), "Unknown"));
+      expectDefined(created.data);
+      const collection = api.collections({ id: created.data.id });
+      const { error } = await collection.patch(
+        { products: { add: [a.id], remove: [missingId] } },
+        { headers: { "x-version": created.data.version } },
+      );
+      expect(error).toMatchObject({
+        status: 422,
+        value: {
+          code: "PATCH_REJECTED",
+          details: {
+            problems: [
+              {
+                field: "products",
+                code: "COLLECTION_PRODUCT_NOT_FOUND",
+                ids: [missingId],
+              },
+            ],
+          },
+        },
+      });
+      expect((await collection.get()).data).toEqual(created.data);
+    });
+
+    test("refuses to add a product to a collection that already holds 100", async () => {
+      const products = await createTestProducts(testDb, 101);
+      const [joining, ...members] = products;
+      expectDefined(joining);
+      const created = await api.collections.post({
+        ...fields(handle(), "Full"),
+        productIds: members.map(({ id }) => id),
+      });
+      expectDefined(created.data);
+      const collection = api.collections({ id: created.data.id });
+      const { error } = await collection.patch(
+        { products: { add: [joining.id] } },
+        { headers: { "x-version": created.data.version } },
+      );
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "COLLECTION_FULL" },
+      });
+      expect((await collection.get()).data).toEqual(created.data);
+    });
+
+    test.each([
+      [
+        "a product sent twice across add and remove",
+        { products: { add: [missingId], remove: [missingId] } },
+        `Product ${missingId} is sent more than once across add and remove: send it once.`,
+      ],
+      [
+        "products together with productIds",
+        { products: { add: [missingId] }, productIds: [missingId] },
+        "Send products to add and remove some, or productIds to set the whole ordered list, not both.",
+      ],
+    ])("rejects %s", async (_, body, detail) => {
+      const { error } = await api
+        .collections({ id: missingId })
+        .patch(body, { headers: { "x-version": 1 } });
+      expect(error).toMatchObject({ status: 422, value: { detail } });
+    });
+
     test("with only a translation keeps the products", async () => {
       const [a] = await createTestProducts(testDb, 1);
       expectDefined(a);
@@ -599,6 +708,7 @@ describe.concurrent("Collection routes test", () => {
     test.each([
       ["an empty patch", {}],
       ["empty operations", { translations: { create: [], delete: [] } }],
+      ["empty references", { products: { add: [], remove: [] } }],
     ])("changes nothing with %s", async (_, body) => {
       const created = await api.collections.post({
         ...fields(handle(), "Empty patch"),
@@ -624,7 +734,7 @@ describe.concurrent("Collection routes test", () => {
         status: 422,
         value: {
           detail:
-            "A collection update has no name. It takes handle, translations, productIds.",
+            "A collection update has no name. It takes handle, translations, products, productIds.",
         },
       });
     });
@@ -670,19 +780,16 @@ describe.concurrent("Collection routes test", () => {
     });
   });
 
-  describe("products PATCH collectionIds", () => {
+  describe("products PATCH collections", () => {
     const patchCollections = (
       product: { id: string; version: number },
-      collectionIds: string[],
+      collections: { add?: string[]; remove?: string[] },
     ) =>
       productsApi
         .products({ id: product.id })
-        .patch(
-          { collectionIds },
-          { headers: { "x-version": product.version } },
-        );
+        .patch({ collections }, { headers: { "x-version": product.version } });
 
-    test("appends to new collections, leaves removed ones, the same object as getById", async () => {
+    test("appends to added collections, leaves removed ones, the same object as getById", async () => {
       const [a, b] = await createTestProducts(testDb, 2);
       expectDefined(a);
       expectDefined(b);
@@ -697,7 +804,10 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(kept.data);
       expectDefined(left.data);
 
-      const { data, status } = await patchCollections(a, [kept.data.id]);
+      const { data, status } = await patchCollections(a, {
+        add: [kept.data.id],
+        remove: [left.data.id],
+      });
       expect(status).toBe(200);
       expectDefined(data);
       expect(data).toMatchObject({
@@ -721,7 +831,7 @@ describe.concurrent("Collection routes test", () => {
       });
     });
 
-    test("an unchanged selection writes nothing", async () => {
+    test("adding a collection it is in, or removing one it is not in, writes nothing", async () => {
       const [a] = await createTestProducts(testDb, 1);
       expectDefined(a);
       const created = await api.collections.post({
@@ -729,11 +839,22 @@ describe.concurrent("Collection routes test", () => {
         productIds: [a.id],
       });
       expectDefined(created.data);
-      const { data } = await patchCollections(a, [created.data.id]);
-      expect(data).toMatchObject({ version: a.version });
+      const other = await api.collections.post(fields(handle(), "Other"));
+      expectDefined(other.data);
+      const { data } = await patchCollections(a, {
+        add: [created.data.id],
+        remove: [other.data.id],
+      });
+      expect(data).toMatchObject({
+        version: a.version,
+        collectionIds: [created.data.id],
+      });
       expect(
         (await api.collections({ id: created.data.id }).get()).data,
       ).toEqual(created.data);
+      expect((await api.collections({ id: other.data.id }).get()).data).toEqual(
+        other.data,
+      );
     });
 
     test("with an unknown collection writes nothing", async () => {
@@ -748,7 +869,7 @@ describe.concurrent("Collection routes test", () => {
           translations: {
             update: translated(`renamed ${randomLowerString(8)}`),
           },
-          collectionIds: [created.data.id, missingId],
+          collections: { add: [created.data.id, missingId] },
         },
         { headers: { "x-version": a.version } },
       );
@@ -759,7 +880,7 @@ describe.concurrent("Collection routes test", () => {
           details: {
             problems: [
               {
-                field: "collectionIds",
+                field: "collections",
                 code: "PRODUCT_COLLECTION_NOT_FOUND",
                 ids: [missingId],
               },
@@ -778,11 +899,18 @@ describe.concurrent("Collection routes test", () => {
       ).toEqual(created.data);
     });
 
-    test("rejects duplicate collection ids", async () => {
+    test("rejects a collection sent twice across add and remove", async () => {
       const [a] = await createTestProducts(testDb, 1);
       expectDefined(a);
-      const { status } = await patchCollections(a, [missingId, missingId]);
+      const { error, status } = await patchCollections(a, {
+        add: [missingId],
+        remove: [missingId],
+      });
       expect(status).toBe(422);
+      expect(error?.value).toMatchObject({
+        detail: `Collection ${missingId} is sent more than once across add and remove: send it once.`,
+        property: "/collections",
+      });
     });
 
     test("concurrent products join the same collection in distinct positions", async () => {
@@ -793,7 +921,9 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(created.data);
       const collectionId = created.data.id;
       const results = await Promise.all(
-        products.map((product) => patchCollections(product, [collectionId])),
+        products.map((product) =>
+          patchCollections(product, { add: [collectionId] }),
+        ),
       );
       expect(results.map(({ status }) => status)).toEqual(
         new Array(products.length).fill(200),
@@ -813,9 +943,9 @@ describe.concurrent("Collection routes test", () => {
         productIds: members.map(({ id }) => id),
       });
       expectDefined(created.data);
-      const { error, status } = await patchCollections(joining, [
-        created.data.id,
-      ]);
+      const { error, status } = await patchCollections(joining, {
+        add: [created.data.id],
+      });
       expect(status).toBe(409);
       expect(error).toMatchObject({ value: { code: "COLLECTION_FULL" } });
       expect(
@@ -834,7 +964,9 @@ describe.concurrent("Collection routes test", () => {
       expectDefined(created.data);
       const collectionId = created.data.id;
       const results = await Promise.all(
-        joining.map((product) => patchCollections(product, [collectionId])),
+        joining.map((product) =>
+          patchCollections(product, { add: [collectionId] }),
+        ),
       );
       expect(results.map(({ status }) => status).toSorted()).toEqual([
         200, 409, 409, 409,

@@ -416,7 +416,7 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
     expect((await read(second.id)).translations[LOCALE]?.name).toBe(first.name);
   });
 
-  it("sets each product's own collections", async () => {
+  it("adds and removes each product's own collections", async () => {
     const [first, second] = await createTestProducts(testDb, 2, "DRAFT");
     expectDefined(first);
     expectDefined(second);
@@ -426,9 +426,13 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
         {
           id: first.id,
           version: first.version,
-          collectionIds: [spring.id, summer.id],
+          collections: { add: [spring.id, summer.id] },
         },
-        { id: second.id, version: second.version, collectionIds: [summer.id] },
+        {
+          id: second.id,
+          version: second.version,
+          collections: { add: [summer.id] },
+        },
       ],
     });
     expect(status).toBe(200);
@@ -443,11 +447,15 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
 
     const { status: cleared } = await api.products.bulk.patch({
       products: [
-        { id: first.id, version: first.version + 1, collectionIds: [] },
+        {
+          id: first.id,
+          version: first.version + 1,
+          collections: { remove: [summer.id] },
+        },
       ],
     });
     expect(cleared).toBe(200);
-    expect((await read(first.id)).collectionIds).toEqual([]);
+    expect((await read(first.id)).collectionIds).toEqual([spring.id]);
   });
 
   it("names the unknown collection of the product that asked for it", async () => {
@@ -456,7 +464,11 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
     const absent = Bun.randomUUIDv7();
     const { error } = await api.products.bulk.patch({
       products: [
-        { id: product.id, version: product.version, collectionIds: [absent] },
+        {
+          id: product.id,
+          version: product.version,
+          collections: { add: [absent] },
+        },
       ],
     });
     expect(error?.value).toMatchObject({

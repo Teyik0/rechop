@@ -70,7 +70,7 @@ export const collectionRouter = new Elysia({
       mcp: {
         name: "update_collection",
         description:
-          "Change a collection's handle, name or ordered productIds. A name edit is translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. productIds replaces the whole ordered list. Pass x-version from get_collection; a stale version is rejected with the current one. If products or languages do not resolve nothing is saved and details.problems lists every one to fix.",
+          "Change a collection's handle, name or products. A name edit is translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. products: { add: [id], remove: [id] } adds products at the end and removes others, keeping the order; productIds instead sets the whole ordered list, to reorder. Send one or the other. Pass x-version from get_collection; a stale version is rejected with the current one. If products or languages do not resolve nothing is saved and details.problems lists every one to fix.",
       },
     },
     async ({ body, headers, params }) =>

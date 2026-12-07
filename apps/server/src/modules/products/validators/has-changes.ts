@@ -1,3 +1,4 @@
+import type { References } from "../../shared";
 import type * as ProductModel from "../model";
 
 export function hasProductChanges({
@@ -11,7 +12,7 @@ export function hasProductChanges({
     stockOps?: ProductModel.inventoryOperations;
     iOps?: ProductModel.imageOperations;
     vOps?: ProductModel.variantOperations;
-    collectionIds?: string[];
+    collections?: References;
   };
   currentProduct: ProductModel.productResult;
 }): boolean {
@@ -21,8 +22,7 @@ export function hasProductChanges({
       newData.requestedStatus !== currentProduct.status) ||
     (newData.categoryId !== undefined &&
       newData.categoryId !== currentProduct.categoryId) ||
-    (newData.collectionIds !== undefined &&
-      !arraysEqual(newData.collectionIds, currentProduct.collectionIds)) ||
+    hasCollectionChanges(currentProduct.collectionIds, newData.collections) ||
     hasStockChanges(newData.stockOps, currentProduct.inventories);
 
   return (
@@ -174,5 +174,15 @@ function hasTranslationChanges(
         (description ?? saved.description) !== saved.description
       );
     })
+  );
+}
+
+function hasCollectionChanges(
+  current: string[],
+  { add = [], remove = [] }: References = {},
+) {
+  return (
+    add.some((id) => !current.includes(id)) ||
+    remove.some((id) => current.includes(id))
   );
 }

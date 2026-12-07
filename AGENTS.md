@@ -19,7 +19,8 @@ Keep derived (denormalized) data exact by design, never by repair:
 A PATCH edits a nested collection with `{ create?, update?, delete? }`, built by `operations()` in `modules/shared.ts` (`translationEdits()` for texts keyed by locale):
 
 - Use it for items that have their own id or locale and their own fields: variants, stocks, images, attributes, attribute values, translations.
-- Do not use it for a plain scalar field, which is an optional property, nor for a small set of references, which is replaced whole (`collectionIds`). Responses keep maps (`name: { fr: "épices" }`).
+- Do not use it for a plain scalar field, which is an optional property. Responses keep maps (`name: { fr: "épices" }`).
+- A set of references to resources that live elsewhere takes `{ add?, remove? }`, built by `references()`: `collections` on a product, `products` on a collection. Adding one already there, or removing one that is not, is a no-op. Only an ordered list is replaced whole, to reorder it (`productIds` on a collection).
 - Empty is a no-op: `{}`, an omitted operation or an empty list changes nothing, and a PATCH that changes nothing returns the resource without bumping its version.
 - An id or a locale appears once across the operations, and an update changes at least one field.
 - 404 is for the resource in the URL, 422 for a body reference that does not resolve, with its ids or locales, and 409 for a state conflict (stale version, language already there).

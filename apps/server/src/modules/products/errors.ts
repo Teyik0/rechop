@@ -52,9 +52,9 @@ export class ProductCollectionNotFound extends unresolved(
     "23503:CollectionProduct_collectionId_Collection_id_fkey",
   ];
 
-  constructor(ids?: string[]) {
+  constructor(ids?: string[], field = "collections") {
     super(
-      "collectionIds",
+      field,
       ids
         ? `There is no collection ${ids.join(", ")}. Use collection ids from list_collections.`
         : "One or more collections do not exist. Use collection ids from list_collections.",

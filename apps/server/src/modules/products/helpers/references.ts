@@ -34,12 +34,14 @@ export async function missingReferences({
   category,
   categoryId,
   collectionIds = [],
+  collectionsField,
   inventoryIds = [],
   texts,
 }: {
   category?: unknown;
   categoryId?: string;
   collectionIds?: string[];
+  collectionsField?: string;
   inventoryIds?: string[];
   texts?: { [code in languageCode]?: unknown };
 }) {
@@ -57,7 +59,9 @@ export async function missingReferences({
     ...(category instanceof Error && categoryId
       ? [new ProductCategoryNotFound([categoryId])]
       : []),
-    ...(collections.length ? [new ProductCollectionNotFound(collections)] : []),
+    ...(collections.length
+      ? [new ProductCollectionNotFound(collections, collectionsField)]
+      : []),
     ...(inventories.length ? [new StockNotFound(inventories)] : []),
   ];
 }

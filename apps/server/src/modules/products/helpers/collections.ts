@@ -5,6 +5,7 @@ import {
   collectionProductTable,
   collectionTable,
 } from "../../../../drizzle/schema";
+import { referenced } from "../../shared";
 
 interface Membership {
   collectionId: string;
@@ -13,47 +14,46 @@ interface Membership {
 
 export async function setCollections(
   tx: Tx,
-  wanted: { productId: string; collectionIds: string[] }[],
+  changes: { productId: string; add?: string[]; remove?: string[] }[],
 ) {
   const { collectionId, position, productId } = collectionProductTable;
-  const productIds = wanted.map((entry) => entry.productId);
-  const memberships = async (): Promise<Membership[]> =>
-    productIds.length
-      ? await tx
-          .select({ productId, collectionId })
-          .from(collectionProductTable)
-          .where(inArray(productId, productIds))
-      : [];
-  const involved = new Set([
-    ...wanted.flatMap((entry) => entry.collectionIds),
-    ...(await memberships()).map((row) => row.collectionId),
-  ]);
-  if (!involved.size) {
+  const involved = [
+    ...new Set(changes.flatMap((change) => referenced(change))),
+  ];
+  if (!involved.length) {
     return;
   }
   await tx
     .select({ id: collectionTable.id })
     .from(collectionTable)
-    .where(inArray(collectionTable.id, [...involved]))
+    .where(inArray(collectionTable.id, involved))
     .orderBy(asc(collectionTable.id))
     .for("update");
-  const current = await memberships();
+  const current: Membership[] = await tx
+    .select({ productId, collectionId })
+    .from(collectionProductTable)
+    .where(
+      and(
+        inArray(
+          productId,
+          changes.map((change) => change.productId),
+        ),
+        inArray(collectionId, involved),
+      ),
+    );
   const isMember = (row: Membership) =>
     current.some(
       (member) =>
         member.productId === row.productId &&
         member.collectionId === row.collectionId,
     );
-  const added = wanted.flatMap((entry) =>
-    entry.collectionIds
-      .map((id) => ({ productId: entry.productId, collectionId: id }))
-      .filter((row) => !isMember(row)),
+  const rowsOf = (change: { productId: string }, ids: string[] = []) =>
+    ids.map((id) => ({ productId: change.productId, collectionId: id }));
+  const added = changes.flatMap((change) =>
+    rowsOf(change, change.add).filter((row) => !isMember(row)),
   );
-  const removed = current.filter(
-    (row) =>
-      !wanted
-        .find((entry) => entry.productId === row.productId)
-        ?.collectionIds.includes(row.collectionId),
+  const removed = changes.flatMap((change) =>
+    rowsOf(change, change.remove).filter(isMember),
   );
   const changed = new Set(
     [...added, ...removed].map((row) => row.collectionId),

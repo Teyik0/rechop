@@ -10,6 +10,7 @@ import { VersionConflict } from "../../errors";
 import { nameTexts, textByLocale } from "../../locales/helpers/translations";
 import type { languageCode, textEdits } from "../../locales/model";
 import { editedLocales } from "../../locales/model";
+import type { References } from "../../shared";
 import { CollectionNotFound, CollectionProductNotFound } from "../errors";
 
 export const withItems = {
@@ -46,7 +47,11 @@ export async function find(id: string, tx: Tx | typeof db = db) {
   return row && shape(row);
 }
 
-export async function missingProducts(tx: Tx, productIds: string[] = []) {
+export async function missingProducts(
+  tx: Tx,
+  productIds: string[] = [],
+  field?: string,
+) {
   if (!productIds.length) {
     return [];
   }
@@ -58,7 +63,7 @@ export async function missingProducts(tx: Tx, productIds: string[] = []) {
     .for("key share");
   const found = new Set(rows.map((row) => row.id));
   const missing = productIds.filter((id) => !found.has(id));
-  return missing.length ? [new CollectionProductNotFound(missing)] : [];
+  return missing.length ? [new CollectionProductNotFound(missing, field)] : [];
 }
 
 export async function staleCollection(tx: Tx, id: string, sent: number) {
@@ -86,6 +91,14 @@ export async function setProducts(
     );
   }
 }
+
+export const membersAfter = (
+  current: string[],
+  { add = [], remove = [] }: References,
+) => [
+  ...current.filter((id) => !remove.includes(id)),
+  ...add.filter((id) => !current.includes(id)),
+];
 
 export const unchanged = (
   current: { handle: string; productIds: string[] },

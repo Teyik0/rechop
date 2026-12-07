@@ -151,7 +151,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         [
           { name: "renamed" } as never,
           "root",
-          "A product update has no name. It takes translations, status, categoryId, inventories, images, variants, collectionIds.",
+          "A product update has no name. It takes translations, status, categoryId, inventories, images, variants, collections.",
         ],
       ];
       for (const [body, property, detail] of cases) {
@@ -178,7 +178,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
             update: [{ locale: "en", name: "missing" }],
           },
           categoryId: missing,
-          collectionIds: [missing],
+          collections: { add: [missing] },
           inventories: { delete: [missing] },
           images: { delete: [missing] },
           variants: { delete: [missing] },
@@ -207,11 +207,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
               { locales: ["nl"] },
             ],
             ["categoryId", "PRODUCT_CATEGORY_NOT_FOUND", { ids: [missing] }],
-            [
-              "collectionIds",
-              "PRODUCT_COLLECTION_NOT_FOUND",
-              { ids: [missing] },
-            ],
+            ["collections", "PRODUCT_COLLECTION_NOT_FOUND", { ids: [missing] }],
             ["inventories", "PRODUCT_STOCK_NOT_FOUND", { ids: [missing] }],
             ["images", "PRODUCT_IMAGE_NOT_FOUND", { ids: [missing] }],
             [

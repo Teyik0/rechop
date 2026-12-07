@@ -215,8 +215,11 @@ const translationEdits = (
   ),
 });
 
-const sameIds = (a: string[], b: string[]) =>
-  a.length === b.length && a.every((id) => b.includes(id));
+const collectionChanges = (before: string[], after: string[]) => {
+  const add = after.filter((id) => !before.includes(id));
+  const remove = before.filter((id) => !after.includes(id));
+  return add.length || remove.length ? { add, remove } : undefined;
+};
 
 function patchOf(
   saved: Product,
@@ -229,9 +232,7 @@ function patchOf(
       ...fields,
       translations: translationEdits(textsOf(saved), translations),
       ...stockOperations(saved, stock),
-      collectionIds: sameIds(collectionIds, saved.collectionIds)
-        ? undefined
-        : collectionIds,
+      collections: collectionChanges(saved.collectionIds, collectionIds),
       images: imageOperations(saved.images, value.images),
     }).filter(
       ([key, field]) =>
@@ -503,7 +504,7 @@ export function ProductEditor({
       formApi.reset(fields(view));
       toast.success(saved ? "Product saved." : "Product created.");
 
-      if (changed?.collectionIds) {
+      if (changed?.collections) {
         const list = await api.collections.get();
         if (list.error) {
           toastProblem(list.error.value);

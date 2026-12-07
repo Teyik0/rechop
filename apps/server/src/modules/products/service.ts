@@ -47,7 +47,7 @@ import {
 } from "../locales/helpers/translations";
 import type * as LocaleModel from "../locales/model";
 import type { ExpectedVersion, uuidGuard } from "../shared";
-import { uploadFileErrStatus } from "../shared";
+import { referenced, uploadFileErrStatus } from "../shared";
 import { RELINKED } from "./constants";
 import {
   InsufficientStock,
@@ -378,6 +378,7 @@ export const productService = {
     }
     const [missing] = await missingReferences({
       collectionIds,
+      collectionsField: "collectionIds",
       inventoryIds: linkedIds(variants),
     });
     if (missing) {
@@ -451,7 +452,7 @@ export const productService = {
         await refreshPerUnit(tx, [...refs.values(), ...linkedIds(variants)]);
         await refreshListing(tx, [id]);
         if (collectionIds) {
-          await setCollections(tx, [{ productId: id, collectionIds }]);
+          await setCollections(tx, [{ productId: id, add: collectionIds }]);
         }
         return await find({ id }, tx);
       }),
@@ -473,7 +474,7 @@ export const productService = {
     inventories: stockOps,
     images: iOps,
     variants: vOps,
-    collectionIds,
+    collections,
     expectedVersion,
   }: ProductModel.patchBody & uuidGuard & ExpectedVersion) {
     const current = await find({ id });
@@ -496,7 +497,7 @@ export const productService = {
       ...(await missingReferences({
         category,
         categoryId,
-        collectionIds,
+        collectionIds: referenced(collections),
         inventoryIds: linked,
         texts: edited,
       })),
@@ -523,7 +524,7 @@ export const productService = {
           stockOps,
           iOps,
           vOps,
-          collectionIds,
+          collections,
         },
         currentProduct: current,
       })
@@ -665,8 +666,8 @@ export const productService = {
           relinked: relinkedVariants,
           touched: [...held, ...linked],
         });
-        if (collectionIds) {
-          await setCollections(tx, [{ productId: id, collectionIds }]);
+        if (collections) {
+          await setCollections(tx, [{ productId: id, ...collections }]);
         }
 
         return (await find({ id }, tx)) as ProductModel.productResult;

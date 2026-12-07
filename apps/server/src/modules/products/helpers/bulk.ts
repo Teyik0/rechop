@@ -14,6 +14,8 @@ import {
 } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import { localeEntries } from "../../locales/model";
+import type { References } from "../../shared";
+import { referenced } from "../../shared";
 import {
   BulkProductsRejected,
   ProductCollectionNotFound,
@@ -120,7 +122,7 @@ function changeProblems(
     categoryChanged: false,
     requestedStatus: product.status,
   });
-  const missing = (product.collectionIds ?? []).filter(
+  const missing = referenced(product.collections).filter(
     (id) => !collections.has(id),
   );
   const problems: Problem[] = [
@@ -138,7 +140,7 @@ async function knownCollections(
   products: ProductModel.bulkPatchBody["products"],
 ) {
   const ids = [
-    ...new Set(products.flatMap((product) => product.collectionIds ?? [])),
+    ...new Set(products.flatMap((product) => referenced(product.collections))),
   ];
   if (!ids.length) {
     return new Set<string>();
@@ -227,7 +229,7 @@ export async function reviewBulk(
   const problems: ProductModel.bulkProblem[] = [];
   const collections = await knownCollections(tx, products);
   const translations: TranslationChange[] = [];
-  const memberships: { productId: string; collectionIds: string[] }[] = [];
+  const memberships: ({ productId: string } & References)[] = [];
   const fallback =
     locales.find((locale) => locale.isDefault)?.code ??
     (await defaultLocale)[0]?.code;
@@ -263,11 +265,8 @@ export async function reviewBulk(
         current: found.translations,
       });
     }
-    if (product.collectionIds) {
-      memberships.push({
-        productId: product.id,
-        collectionIds: product.collectionIds,
-      });
+    if (product.collections) {
+      memberships.push({ productId: product.id, ...product.collections });
     }
     pagesMayMove ||=
       product.status !== undefined ||

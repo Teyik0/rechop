@@ -16,6 +16,7 @@ import {
   translationProblems,
 } from "../locales/helpers/translations";
 import type { ExpectedVersion, uuidGuard } from "../shared";
+import { referenced } from "../shared";
 import {
   CollectionFull,
   CollectionHandleTaken,
@@ -24,6 +25,7 @@ import {
 } from "./errors";
 import {
   find,
+  membersAfter,
   missingProducts,
   setProducts,
   shape,
@@ -98,7 +100,8 @@ export const collectionService = {
     id,
     handle,
     translations,
-    productIds,
+    products,
+    productIds: ordered,
     expectedVersion,
   }: uuidGuard & CollectionModel.patchBody & ExpectedVersion) {
     const result = await catchConstraints(
@@ -125,11 +128,15 @@ export const collectionService = {
                 translations,
               )
             : []),
-          ...(await missingProducts(tx, productIds)),
+          ...(await missingProducts(tx, ordered)),
+          ...(await missingProducts(tx, referenced(products), "products")),
         ]);
         if (invalid) {
           return invalid;
         }
+        const productIds = products
+          ? membersAfter(current.productIds, products)
+          : ordered;
         if (unchanged(current, { handle, productIds, translations })) {
           return current;
         }

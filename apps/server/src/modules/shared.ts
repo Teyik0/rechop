@@ -148,6 +148,29 @@ export const operations = <C extends TSchema, U extends TSchema>(
     delete: listOf(uuid, max),
   });
 
+export interface References {
+  add?: string[];
+  remove?: string[];
+}
+
+export const references = (label: string, max = 100) =>
+  operationsOf(
+    `${label} references`,
+    { add: listOf(uuid, max), remove: listOf(uuid, max) },
+    (sent) => {
+      const { add = [], remove = [] } = sent as References;
+      const twice = repeated([...add, ...remove]);
+      return twice
+        ? `${label} ${twice} is sent more than once across add and remove: send it once.`
+        : "";
+    },
+  );
+
+export const referenced = ({ add = [], remove = [] }: References = {}) => [
+  ...add,
+  ...remove,
+];
+
 /** The `version` the client last read, to reject stale writes. */
 export const versionHeaders = t.Object({
   "x-version": t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
