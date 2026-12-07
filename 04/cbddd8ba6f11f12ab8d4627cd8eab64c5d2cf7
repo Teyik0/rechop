@@ -1,0 +1,65 @@
+apps/server/src/modules/collections/helpers/queries.ts
+  s_5a37b76f6cf10a::t_285d14edde5ab6 50-54,66,95-101
+  s_5a37b76f6cf10a::t_dd7ec4a7472cfe 13
+  s_5a37b76f6cf10a::t_9d185d2381f7ad 102
+apps/server/src/modules/products/helpers/bulk.ts
+  s_5a37b76f6cf10a::t_d1a2c9a065044b 125,143,232,268-269
+  s_5a37b76f6cf10a::t_7636830e6e19f0 17-18
+apps/server/src/modules/shared.ts
+  s_5a37b76f6cf10a::t_d1a2c9a065044b 151-173
+apps/server/tests/products/bulk.test.ts
+  s_5a37b76f6cf10a::t_029a40f68a3a0f 419,429-434,450-454,458,467-471
+apps/server/src/modules/products/model.ts
+  s_5a37b76f6cf10a::t_d1a2c9a065044b 330,343
+  s_5a37b76f6cf10a::t_285d14edde5ab6 28
+apps/server/src/modules/products/errors.ts
+  s_5a37b76f6cf10a::t_d1a2c9a065044b 55,57
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_5a37b76f6cf10a::t_029a40f68a3a0f 218-222,235,507
+apps/server/src/modules/collections/service.ts
+  s_5a37b76f6cf10a::t_dd7ec4a7472cfe 28
+  s_5a37b76f6cf10a::t_285d14edde5ab6 19,103-104,131-132,137-139
+apps/server/src/modules/collections/model.ts
+  s_5a37b76f6cf10a::t_285d14edde5ab6 5,14-15,17-20,32-42
+AGENTS.md
+  s_5a37b76f6cf10a::t_f1a098a194b0c2 22-23
+apps/server/src/modules/products/index.ts
+  s_5a37b76f6cf10a::t_f1a098a194b0c2 165,273
+apps/server/src/modules/products/validators/has-changes.ts
+  s_5a37b76f6cf10a::t_a27145780a880f 25,182
+  s_5a37b76f6cf10a::t_d1a2c9a065044b 15,179-181,183-186
+  s_5a37b76f6cf10a::t_8ea856c8bc80bd 1,187-188
+apps/server/src/modules/products/service.ts
+  s_5a37b76f6cf10a::t_285d14edde5ab6 50,381,455,477,500,527,669-670
+apps/server/src/modules/collections/errors.ts
+  s_5a37b76f6cf10a::t_285d14edde5ab6 27,29
+apps/server/tests/products/patch.test.ts
+  s_5a37b76f6cf10a::t_029a40f68a3a0f 154,181
+  s_5a37b76f6cf10a::t_7fd916950735a6 210
+apps/server/src/modules/collections/index.ts
+  s_5a37b76f6cf10a::t_f1a098a194b0c2 73
+apps/server/src/modules/products/helpers/references.ts
+  s_5a37b76f6cf10a::t_285d14edde5ab6 37,44,62-64
+apps/server/src/modules/products/helpers/collections.ts
+  s_5a37b76f6cf10a::t_d1a2c9a065044b 8,17,20-23,29,32-43,50-53,55-56
+apps/server/tests/collection.test.ts
+  s_5a37b76f6cf10a::t_2db87dd75e23e8 967-969
+  s_5a37b76f6cf10a::t_029a40f68a3a0f 737,783,786,790,792,807-810,834,842-851,855-857,872,883,902,905-908,910-913,924-926,946-948
+  s_5a37b76f6cf10a::t_f1a098a194b0c2 450-558,711
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "04cbddd8ba6f11f12ab8d4627cd8eab64c5d2cf7",
+  "prompts": {},
+  "sessions": {
+    "s_5a37b76f6cf10a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d615a1ba-4a09-4d3b-8d14-fdd3896fec86",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
