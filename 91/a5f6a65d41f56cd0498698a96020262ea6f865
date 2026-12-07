@@ -1,0 +1,117 @@
+apps/server/tests/categories/patch.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 20,33-35,81,110,115,120,123-125,143-147,162,186,189-190,194,230,237-241,289,301-302,313-314,320-323,331,348-350,357,395,432,437-440,505,509-511,565-566,578,585,587,589,591,610-611,614,616,626-627,630,652-653,656-657,670-684,693-695,697-702,705,721-728,730-731,733-735,739,741,748-763,778-779,783-784,790-791,798,803,815-827,829-836,847-848,850,867-868,871,887-888,892,913,916-919,924,926-932,992,1021,1049,1056,1070,1078,1089,1109,1117,1130,1142-1143,1160,1164-1165,1168-1169,1172-1173,1196-1197,1203,1233,1237-1238,1254,1269,1273-1274,1277-1278,1308,1312-1313,1326-1327,1339,1343-1344,1347-1348,1366,1378,1382-1383,1393,1397-1398,1412,1416-1417,1434,1452,1456-1457,1495,1499-1500,1521,1539,1543-1544,1561,1578,1582-1583,1617,1621-1622,1638,1640,1658,1662-1663,1680
+apps/server/src/modules/products/helpers/purge.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 18,21-23
+apps/server/src/modules/categories/index.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 121
+apps/server/tests/attribute.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 24,33-35,81,83,85,87-88,103,105,168,170-172,358,360,376,383,385,387,397,401-405,408-419,424-425,430-454,470,472,483,485,487,491,496,498,518,520,522,524-526,530,565,579,597,614,622,629-680,726,740,754,762,782,799,805,824,832-872,880,888
+apps/server/tests/categories/post.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 21,28-29,34-37,55-57,60,62,67,71,73,77,79,105,158,180,203,215,222,244-247,274,289,301,308-322,327-330,334-337,343-346,359,377-383,386,388,398-403,408,418,427,449,459
+apps/server/src/modules/products/helpers/bulk.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 8,12,25,102,105-108,127
+apps/dashboard/src/app/(dashboard)/products/components/product-quick-edit.tsx
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 290
+apps/dashboard/src/app/(dashboard)/products/components/collection-dialog.tsx
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 2-5,43,50-53,110-116,125,128,135
+apps/server/src/modules/categories/helpers/attributes.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 12,15-20,24
+apps/server/src/modules/categories/helpers/edits.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 1-31
+apps/server/src/modules/categories/model.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 4,7-8,11,36-40,42-44,50,56-62,75,87,95-98,121-124,143,172
+apps/server/tests/mcp/routes.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 404-406,419-421,428
+apps/server/src/modules/attributes/value-model.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 4,8,14
+apps/server/tests/products/consistency.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 154,190,617,650-652
+apps/server/tests/categories/locales.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 12,17,33-37,40-57,60-61,63,66-69,75,86,88-89,93,96-99,111,116-119,125,139,144,149,161,164-167,176,181,184-187,205,207,224,241-378
+apps/server/tests/utils/helper.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 51-53
+apps/server/src/modules/attributes/model.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 4,7-8,34,37-45,54
+apps/server/src/modules/locales/model.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 3,50-51,53,80-177,180-200
+apps/server/src/modules/collections/model.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 4,12,20,30
+apps/server/tests/products/image-positions.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 138-140,184-186
+apps/dashboard/tests/product-form.eval.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 86-87
+apps/server/src/modules/collections/service.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 12-14,55-59,61,89,96-113,130-131
+apps/server/src/modules/locales/helpers/translations.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 8,10,13-18,72-114
+  s_5a37b76f6cf10a::t_419b74129ea77f 115
+apps/server/src/modules/locales/errors.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 89-91,93-107
+apps/server/src/modules/products/validators/has-changes.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 8,162,165-177
+apps/server/tests/products/bulk.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 18,24,49-55,61,199,216,219,230-240,245-247,252-254,259-261,266,287,297-299,306-394,404-406,411
+apps/server/tests/products/stock.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 546-548,781-783
+apps/server/src/modules/attributes/service.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 8-13,61,63-64,98,103,105-106,108-110,113-128,162,164,196,201,203-204,206-208,211-223,225-229
+apps/server/tests/categories/get.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 12,60-63,165,188
+apps/server/tests/categories/delete.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 14,95
+apps/server/src/modules/products/service.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 97-98,387-388,393,415,434,519,575
+apps/server/src/modules/products/model.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 17-19,35-40,42,47-62,325,370,389
+apps/server/src/modules/mcp/instructions.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 5
+apps/server/tests/products/patch.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 42-48,141-143,277,304-306,324,760-766,1043-1049
+apps/server/src/modules/attributes/index.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 55-56,107-108,133-134,154
+apps/server/src/modules/products/helpers/translations.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 10,21-31,33,36-52,54-56
+apps/server/src/modules/products/index.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 165,273
+apps/server/tests/collection.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 19,34-41,64,93,183-186,196,206-209,224-227,250-253,259,274-277,282,290,300-361,414,420,445,449,468,472,493,514,529,539,560,673-675
+apps/server/src/modules/collections/index.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 40,73
+apps/server/tests/orders/checkout.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 1292-1297
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 5-8,131,197-237,250,280,284-291,598-604
+apps/server/tests/mcp/tools.eval.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 191-193
+apps/server/tests/categories/images.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 18,96-98,141,144
+apps/server/tests/products/translations.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 6-7,9,88,108-111,205-211,220-228,235-253,255-258,263-283,299-303,307,312-396,401,405-409,422,431,442,453-460,476-480,486,496,512,522,528-531,544-547,555-562
+apps/dashboard/src/app/(dashboard)/products/components/category-dialog.tsx
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 2-6,9,11,65,77,80-110,115,118,120-121,138-153,160-171,175-178,185,190,399-402,405-414,427,433
+apps/server/tests/cdn.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 32,235-239,284-288,302-304,329-335,353,361,383,413-417,480,483-486,499-501,520-521,576,578,585,592,598-602,635,641
+apps/server/tests/products/post.test.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 19,219
+apps/server/src/modules/categories/service.ts
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 36-37,53-58,102-104,132,149,164,168,195,200,203,208-211,213-215,234,291-309
+  s_5a37b76f6cf10a::t_a2f3ffde362533 310-311
+apps/dashboard/src/lib/locales.tsx
+  s_5a37b76f6cf10a::t_a29cc003cf0f20 27-44,46-47,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "91a5f6a65d41f56cd0498698a96020262ea6f865",
+  "prompts": {},
+  "sessions": {
+    "s_5a37b76f6cf10a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d615a1ba-4a09-4d3b-8d14-fdd3896fec86",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
