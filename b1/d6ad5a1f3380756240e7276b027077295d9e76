@@ -1,0 +1,24 @@
+apps/server/src/plugins/validation.plugin.ts
+  s_5a37b76f6cf10a::t_c4d2bcf6f6477c 6,11-20
+  s_5a37b76f6cf10a::t_6347d3a9d7bd6e 1-5,7-10,21
+apps/server/src/index.ts
+  s_5a37b76f6cf10a::t_a154926afd29fc 23,27-28,40
+apps/server/tests/validation.test.ts
+  s_5a37b76f6cf10a::t_2cc83f9a9806a2 1-92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b1d6ad5a1f3380756240e7276b027077295d9e76",
+  "prompts": {},
+  "sessions": {
+    "s_5a37b76f6cf10a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d615a1ba-4a09-4d3b-8d14-fdd3896fec86",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
