@@ -24,30 +24,24 @@ const blank = (text: unknown): boolean =>
     ? text.trim() === ""
     : Object.values(text as object).every(blank);
 
-export function nameEdits(before: Texts<string>, after: Texts<string>) {
-  const create = localeEntries(after).flatMap(([locale, name]) =>
-    before[locale] === undefined ? [{ locale, name }] : [],
-  );
-  const update = localeEntries(after).flatMap(([locale, name]) =>
-    before[locale] === undefined || before[locale] === name
-      ? []
-      : [{ locale, name }],
-  );
-  const removed = localeEntries(before).flatMap(([locale]) =>
+export const translationsOf = (texts: Texts<string>) =>
+  localeEntries(texts).map(([locale, name]) => ({ locale, name }));
+
+export const nameEdits = (before: Texts<string>, after: Texts<string>) => ({
+  create: translationsOf(after).filter(
+    ({ locale }) => before[locale] === undefined,
+  ),
+  update: translationsOf(after).filter(
+    ({ locale, name }) =>
+      before[locale] !== undefined && before[locale] !== name,
+  ),
+  delete: localeEntries(before).flatMap(([locale]) =>
     after[locale] === undefined ? [locale] : [],
-  );
-  if (create.length) {
-    return {
-      create,
-      ...(update.length && { update }),
-      ...(removed.length && { delete: removed }),
-    };
-  }
-  if (update.length) {
-    return { update, ...(removed.length && { delete: removed }) };
-  }
-  return removed.length ? { delete: removed } : undefined;
-}
+  ),
+});
+
+export const hasEdits = (edits: Record<string, unknown[]>) =>
+  Object.values(edits).some((list) => list.length);
 
 export function useLocales() {
   const locales = use(LocalesContext);

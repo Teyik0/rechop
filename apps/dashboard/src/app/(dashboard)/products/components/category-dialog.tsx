@@ -1,6 +1,5 @@
 import * as CategoryModel from "@spice-world/server/modules/categories/model";
 import {
-  localeEntries,
   localized,
   uniquePerLocale,
 } from "@spice-world/server/modules/locales/model";
@@ -60,9 +59,11 @@ import { api } from "../../../../lib/api";
 import { label as capitalized } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import {
+  hasEdits,
   languageName,
   LanguageSwitch,
   nameEdits,
+  translationsOf,
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
@@ -85,29 +86,14 @@ const draftBody = (file: typeof CategoryModel.postBody.properties.file) =>
               minItems: 1,
               maxItems: MAX_ATTRIBUTE_VALUES,
             }),
-            (values: Names[]) =>
-              uniquePerLocale(
-                values.map((value) =>
-                  localeEntries(value).map(([locale, name]) => ({
-                    locale,
-                    name,
-                  })),
-                ),
-              ),
+            (values: Names[]) => uniquePerLocale(values.map(translationsOf)),
             () => "Attribute values must be unique in each language",
           ),
         }),
         { maxItems: MAX_ATTRIBUTES },
       ),
       (attributes: { name: Names }[]) =>
-        uniquePerLocale(
-          attributes.map(({ name }) =>
-            localeEntries(name).map(([locale, text]) => ({
-              locale,
-              name: text,
-            })),
-          ),
-        ),
+        uniquePerLocale(attributes.map(({ name }) => translationsOf(name))),
       CategoryModel.uniqueAttributeNamesMessage,
     ),
   });
@@ -130,77 +116,63 @@ const emptyAttribute = (name: Names): Draft => ({
 const ROW =
   "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_2rem] items-start gap-2";
 
-function attributeOperations(
-  saved: Category["attributes"],
-  drafts: Draft[],
-): CategoryModel.attributeOperations | undefined {
-  const create = drafts.flatMap(({ id, name, values }) =>
-    id
-      ? []
-      : [
-          {
-            translations: localeEntries(name).map(([locale, text]) => ({
-              locale,
-              name: text,
-            })),
-            values: values.map((value) => ({
-              translations: localeEntries(value).map(([locale, text]) => ({
-                locale,
-                name: text,
-              })),
-            })),
-          },
-        ],
-  );
-  const update = drafts.flatMap(({ id, name, values, valueIds }) => {
-    const attribute = saved.find((a) => a.id === id);
-    if (!attribute) {
-      return [];
-    }
-    const added = values.flatMap((value, index) =>
-      valueIds[index]
-        ? []
-        : [
-            {
-              translations: localeEntries(value).map(([locale, text]) => ({
-                locale,
-                name: text,
-              })),
-            },
-          ],
-    );
-    const removed = attribute.values.filter((v) => !valueIds.includes(v.id));
-    const edited = values.flatMap((value, index) => {
-      const before = attribute.values.find((v) => v.id === valueIds[index]);
-      const changes = before && nameEdits(before.value, value);
-      return before && changes
-        ? [{ id: before.id, translations: changes }]
-        : [];
-    });
-    const ops = {
-      ...(added.length && { create: added }),
-      ...(edited.length && { update: edited }),
-      ...(removed.length && { delete: removed.map((v) => v.id) }),
-    };
-    const renamed = nameEdits(attribute.name, name);
-    return renamed || Object.keys(ops).length
-      ? [
-          {
-            id: attribute.id,
-            ...(renamed && { translations: renamed }),
-            ...(Object.keys(ops).length && { values: ops }),
-          },
-        ]
-      : [];
+function attributeEdits(saved: Category["attributes"], drafts: Draft[]) {
+  const kept = drafts.flatMap((draft) => {
+    const attribute = saved.find(({ id }) => id === draft.id);
+    return attribute ? [{ attribute, draft }] : [];
   });
-  const kept = new Set(drafts.map(({ id }) => id));
-  const remove = saved.filter(({ id }) => !kept.has(id)).map(({ id }) => id);
-  const ops = {
-    ...(create.length && { create }),
-    ...(update.length && { update }),
-    ...(remove.length && { delete: remove }),
-  };
-  return Object.keys(ops).length ? ops : undefined;
+  const ids = new Set(kept.map(({ attribute }) => attribute.id));
+  return {
+    attributes: {
+      create: drafts.flatMap(({ id, name, values }) =>
+        id
+          ? []
+          : [
+              {
+                translations: translationsOf(name),
+                values: values.map((value) => ({
+                  translations: translationsOf(value),
+                })),
+              },
+            ],
+      ),
+      update: kept
+        .map(({ attribute, draft }) => ({
+          id: attribute.id,
+          translations: nameEdits(attribute.name, draft.name),
+        }))
+        .filter(({ translations }) => hasEdits(translations)),
+      delete: saved.filter(({ id }) => !ids.has(id)).map(({ id }) => id),
+    },
+    values: {
+      create: kept.flatMap(({ attribute, draft }) =>
+        draft.values.flatMap((value, index) =>
+          draft.valueIds[index]
+            ? []
+            : [
+                {
+                  attributeId: attribute.id,
+                  translations: translationsOf(value),
+                },
+              ],
+        ),
+      ),
+      update: kept.flatMap(({ attribute, draft }) =>
+        attribute.values.flatMap(({ id, value }) => {
+          const edited = draft.values[draft.valueIds.indexOf(id)];
+          const translations = edited && nameEdits(value, edited);
+          return translations && hasEdits(translations)
+            ? [{ id, translations }]
+            : [];
+        }),
+      ),
+      delete: kept.flatMap(({ attribute, draft }) =>
+        attribute.values
+          .filter(({ id }) => !draft.valueIds.includes(id))
+          .map(({ id }) => id),
+      ),
+    },
+  } satisfies Pick<CategoryModel.patchBody, "attributes" | "values">;
 }
 
 export function CategoryActions({
@@ -396,21 +368,13 @@ function CategoryForm({
     onSubmit: async ({ value: { attributes, file, name } }) => {
       if (!category) {
         const { data, error } = await api.categories.post({
-          translations: localeEntries(name).map(([code, text]) => ({
-            locale: code,
-            name: text,
-          })),
+          translations: translationsOf(name),
           file: file as File,
           ...(attributes.length && {
             attributes: attributes.map((attribute) => ({
-              translations: localeEntries(attribute.name).map(
-                ([code, text]) => ({ locale: code, name: text }),
-              ),
+              translations: translationsOf(attribute.name),
               values: attribute.values.map((value) => ({
-                translations: localeEntries(value).map(([code, text]) => ({
-                  locale: code,
-                  name: text,
-                })),
+                translations: translationsOf(value),
               })),
             })),
           }),
@@ -423,17 +387,14 @@ function CategoryForm({
         onSaved(data);
         return;
       }
-      const operations = attributeOperations(category.attributes, attributes);
-      const renamed = nameEdits(category.name, name);
-      if (!(renamed || file || operations)) {
-        onSaved(category);
-        return;
-      }
-      const { data, error } = await api.categories({ id: category.id }).patch({
-        ...(renamed && { translations: renamed }),
-        ...(file && { file }),
-        ...(operations && { attributes: operations }),
-      });
+      const { data, error } = await api.categories({ id: category.id }).patch(
+        {
+          translations: nameEdits(category.name, name),
+          ...(file && { file }),
+          ...attributeEdits(category.attributes, attributes),
+        },
+        { headers: { "x-version": category.version } },
+      );
       if (error) {
         toastProblem(error.value);
         return;

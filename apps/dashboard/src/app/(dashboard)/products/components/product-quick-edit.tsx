@@ -48,6 +48,7 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
+import { problemLines } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatCount, label } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
@@ -277,31 +278,27 @@ function QuickEditForm({
     },
     onSubmit: async ({ value }) => {
       setFailure([]);
-      const { inventories, variants } = stockOperations(product, value.stock);
-      const text = {
-        ...(value.name === product.name ? {} : { name: value.name }),
-        ...(value.description === product.description
-          ? {}
-          : { description: value.description }),
-      };
+      const name = value.name === product.name ? undefined : value.name;
+      const description =
+        value.description === product.description
+          ? undefined
+          : value.description;
       const { error } = await api.products({ id: product.id }).patch(
         {
-          ...(Object.keys(text).length && {
-            translations: { update: [{ locale, ...text }] },
-          }),
-          ...(value.status === product.status ? {} : { status: value.status }),
-          ...(inventories && { inventories }),
-          ...(variants && { variants }),
+          translations: {
+            update:
+              (name ?? description) === undefined
+                ? []
+                : [{ locale, name, description }],
+          },
+          status: value.status,
+          ...stockOperations(product, value.stock),
         },
         { headers: { "x-version": product.version } },
       );
       if (error) {
         flushSync(() =>
-          setFailure(
-            "details" in error.value
-              ? error.value.details.subErrors
-              : [{ message: error.value.detail ?? error.value.title }],
-          ),
+          setFailure(problemLines(error.value).map((message) => ({ message }))),
         );
         failureRef.current?.scrollIntoView({ block: "nearest" });
         return;

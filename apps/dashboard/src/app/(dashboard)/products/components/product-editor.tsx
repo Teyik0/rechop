@@ -56,7 +56,7 @@ import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
-import { toastProblem } from "../../../../components/toaster";
+import { problemLines, toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
@@ -194,46 +194,26 @@ const fieldsOf = (translations: Translations, product?: Product) => ({
   collectionIds: product?.collectionIds ?? [],
 });
 
-function translationEdits(
+const translationEdits = (
   before: Translations,
   after: Translations,
-): ProductModel.productTranslationEdits | undefined {
-  const create = localeEntries(after).flatMap(([locale, text]) =>
+): ProductModel.productTranslationEdits => ({
+  create: localeEntries(after).flatMap(([locale, text]) =>
     before[locale] ? [] : [{ locale, ...text }],
-  );
-  const update = localeEntries(after).flatMap(([locale, text]) => {
+  ),
+  update: localeEntries(after).flatMap(([locale, text]) => {
     const saved = before[locale];
-    if (
-      !saved ||
-      (saved.name === text.name && saved.description === text.description)
-    ) {
-      return [];
-    }
-    return [
-      {
-        locale,
-        ...(saved.name !== text.name && { name: text.name }),
-        ...(saved.description !== text.description && {
-          description: text.description,
-        }),
-      },
-    ];
-  });
-  const removed = localeEntries(before).flatMap(([locale]) =>
+    const name = saved?.name === text.name ? undefined : text.name;
+    const description =
+      saved?.description === text.description ? undefined : text.description;
+    return saved && (name ?? description) !== undefined
+      ? [{ locale, name, description }]
+      : [];
+  }),
+  delete: localeEntries(before).flatMap(([locale]) =>
     after[locale] ? [] : [locale],
-  );
-  if (create.length) {
-    return {
-      create,
-      ...(update.length && { update }),
-      ...(removed.length && { delete: removed }),
-    };
-  }
-  if (update.length) {
-    return { update, ...(removed.length && { delete: removed }) };
-  }
-  return removed.length ? { delete: removed } : undefined;
-}
+  ),
+});
 
 const sameIds = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
@@ -261,18 +241,8 @@ function patchOf(
 }
 
 export const problemMessage = (
-  problem:
-    | string
-    | { detail?: string; title: string }
-    | { details: { subErrors: { message: string }[] } },
-) => {
-  if (typeof problem === "string") {
-    return problem;
-  }
-  return "details" in problem
-    ? problem.details.subErrors.map((sub) => sub.message).join("\n")
-    : (problem.detail ?? problem.title);
-};
+  problem: string | Parameters<typeof problemLines>[0],
+) => (typeof problem === "string" ? problem : problemLines(problem).join("\n"));
 
 function postOf({
   images,
@@ -287,7 +257,7 @@ function postOf({
         locale,
         ...text,
       })),
-      images: imageOperations([], images)?.create ?? [],
+      images: imageOperations([], images).create,
     },
     stock,
   );

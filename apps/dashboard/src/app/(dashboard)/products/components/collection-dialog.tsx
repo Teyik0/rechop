@@ -1,8 +1,5 @@
 import * as CollectionModel from "@spice-world/server/modules/collections/model";
-import {
-  localeEntries,
-  localized,
-} from "@spice-world/server/modules/locales/model";
+import { localized } from "@spice-world/server/modules/locales/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
   Combobox,
@@ -41,6 +38,7 @@ import { api } from "../../../../lib/api";
 import {
   LanguageSwitch,
   nameEdits,
+  translationsOf,
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
@@ -109,10 +107,7 @@ function CollectionForm({
       if (!collection) {
         const { data, error } = await api.collections.post({
           handle: value.handle,
-          translations: localeEntries(value.name).map(([code, name]) => ({
-            locale: code,
-            name,
-          })),
+          translations: translationsOf(value.name),
         });
         if (error) {
           toastProblem(error.value);
@@ -122,17 +117,13 @@ function CollectionForm({
         onSaved(data);
         return;
       }
-      const translations = nameEdits(collection.name, value.name);
-      const handle =
-        value.handle === collection.handle ? undefined : value.handle;
-      if (!(translations || handle)) {
-        onSaved(collection);
-        return;
-      }
       const { data, error } = await api
         .collections({ id: collection.id })
         .patch(
-          { ...(handle && { handle }), ...(translations && { translations }) },
+          {
+            handle: value.handle,
+            translations: nameEdits(collection.name, value.name),
+          },
           { headers: { "x-version": collection.version } },
         );
       if (error) {

@@ -18,7 +18,6 @@ import { useState } from "react";
 import { Value } from "typebox/value";
 
 import { unitsOf } from "../../../../lib/format";
-import { compact } from "./operations";
 import type { Product } from "./product-view";
 
 type Attribute = Product["category"]["attributes"][number];
@@ -577,7 +576,7 @@ export function stockOperations(product: Product, draft: StockDraft) {
     return Object.keys(fields).length ? [{ id: row.id, ...fields }] : [];
   });
   return {
-    inventories: compact({
+    inventories: {
       create,
       update: stocks.flatMap((stock) => {
         const was = savedStocks.get(stock.key);
@@ -592,8 +591,8 @@ export function stockOperations(product: Product, draft: StockDraft) {
       release: draft.stocks.flatMap(({ id, released: moved }) =>
         id && moved ? [id] : [],
       ),
-    }),
-    variants: compact({
+    },
+    variants: {
       update,
       create: activeOf(draft)
         .filter((row) => !row.id)
@@ -605,8 +604,8 @@ export function stockOperations(product: Product, draft: StockDraft) {
       delete: draft.variants.flatMap(({ id, deleted }) =>
         id && deleted ? [id] : [],
       ),
-    }),
-  };
+    },
+  } satisfies Pick<ProductModel.patchBody, "inventories" | "variants">;
 }
 
 export const postBodyOf = (
