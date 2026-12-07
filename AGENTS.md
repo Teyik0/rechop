@@ -14,6 +14,17 @@ Keep derived (denormalized) data exact by design, never by repair:
 - One exception: a counter that a single function moves by a delta, under its row lock, exactly once per status-guarded order transition. `moveStock` moves `Inventory.reserved` (reserve, release, fulfil), since recomputing it would rescan every open order line of a shared stock on each checkout; `moveUses` moves `DiscountCode.used` the same way. A migration or the seed may set such a counter once in bulk from the orders, the same sums `reservedDrift` and `discountUsedDrift` check after every test file.
 - Add each new derived table or `c_` column to `lint/derived-data-writers.grit`, which rejects writes from any other function.
 
+## Operations in a PATCH body
+
+A PATCH edits a nested collection with `{ create?, update?, delete? }`, built by `operations()` in `modules/shared.ts` (`translationEdits()` for texts keyed by locale):
+
+- Use it for items that have their own id or locale and their own fields: variants, stocks, images, attributes, attribute values, translations.
+- Do not use it for a plain scalar field, which is an optional property, nor for a small set of references, which is replaced whole (`collectionIds`). Responses keep maps (`name: { fr: "épices" }`).
+- Empty is a no-op: `{}`, an omitted operation or an empty list changes nothing, and a PATCH that changes nothing returns the resource without bumping its version.
+- An id or a locale appears once across the operations, and an update changes at least one field.
+- 404 is for the resource in the URL, 422 for a body reference that does not resolve, with its ids or locales, and 409 for a state conflict (stale version, language already there).
+- A single PATCH lists every unresolved reference at once in `PATCH_REJECTED` (`details.problems`), through `patchProblem()`.
+
 ## Rules no lint can check
 
 - Tests use no mocks, except for third-party services (email, UploadThing, Stripe).
