@@ -2,6 +2,7 @@ import type { Tx } from "@spice-world/server/lib/db";
 import { asc, inArray } from "drizzle-orm";
 
 import { productVariantTable } from "../../../../drizzle/schema";
+import type { languageCode } from "../../locales/model";
 import { MAX_QUANTITY } from "../../orders/constants";
 import { VariantNotAvailable } from "../../orders/errors";
 import { refusal, sumLines } from "../../orders/helpers/cart";
@@ -13,6 +14,7 @@ export async function patchedItems(
   tx: Tx,
   userId: string,
   items: CartModel.patchBody["items"],
+  locale: languageCode,
 ) {
   const changed = [...(items?.add ?? []), ...(items?.set ?? [])];
   const removed = new Set(items?.remove);
@@ -62,7 +64,7 @@ export async function patchedItems(
   if (!set.length) {
     return { next, set };
   }
-  const { lines, issues } = await checkItems(tx, next);
+  const { lines, issues } = await checkItems(tx, next, locale);
   const issue = set.map(({ variantId }) => issues.get(variantId)).find(Boolean);
   return (
     issue ??

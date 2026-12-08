@@ -52,6 +52,7 @@ import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatCount, formatStock, label } from "../../../../lib/format";
 import { variantName } from "./product-quick-edit";
+import type { Product } from "./product-view";
 import type { Layout, Stock, StockDraft } from "./stock";
 import {
   availableOf,
@@ -68,7 +69,6 @@ import {
   switchLayout,
 } from "./stock";
 
-type Product = ProductModel.productResult;
 type Row = StockDraft["variants"][number];
 type Attribute = Product["category"]["attributes"][number];
 

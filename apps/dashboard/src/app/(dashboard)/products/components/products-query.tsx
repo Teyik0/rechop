@@ -10,7 +10,8 @@ import { useQueryState } from "../../../../components/filters";
 
 export const productsQuery = t.Object(
   {
-    ...t.Omit(ProductModel.getQuery, ["skip", "take", "collection"]).properties,
+    ...t.Omit(ProductModel.getQuery, ["skip", "take", "collection", "locale"])
+      .properties,
     edit: t.Optional(uuid),
   },
   { additionalProperties: false },

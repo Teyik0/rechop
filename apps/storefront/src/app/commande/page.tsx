@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { authClient } from "../../lib/auth";
 import { countOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
+import { storeLocale } from "../../lib/locale";
 import { readMapsKey } from "../../lib/maps";
 import { textLink } from "../../lib/styles";
 import { LISTED } from "../compte/components/orders";
@@ -13,9 +14,10 @@ import { AddressForm } from "./components/address-form";
 export const route = defineRoute("/commande/")
   .config({ mode: "ssr" })
   .loader(async ({ headers, redirect }) => {
+    const locale = await storeLocale();
     const cookie = { cookie: headers.cookie ?? "" };
     const [cart, session] = await Promise.all([
-      api.account.cart.get({ headers: cookie }),
+      api.account.cart.get({ headers: cookie, query: { locale } }),
       authClient.getSession({ fetchOptions: { headers: cookie } }),
     ]);
     if (cart.error?.status === 401) {
@@ -36,6 +38,7 @@ export const route = defineRoute("/commande/")
     });
     return {
       cart: cart.data,
+      locale,
       name: session.data?.user.name,
       saved: last.data?.[0]?.shippingAddress ?? null,
       mapsKey: readMapsKey(),
@@ -52,7 +55,7 @@ export const route = defineRoute("/commande/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ cart, mapsKey, name, saved }) => (
+  .page(({ cart, locale, mapsKey, name, saved }) => (
     <section
       aria-labelledby="titre"
       className="px-gutter grid gap-10 pt-30 md:grid-cols-[minmax(0,7fr)_minmax(320px,4fr)] md:gap-14 md:pt-36"
@@ -70,7 +73,12 @@ export const route = defineRoute("/commande/")
             Livraison
           </h1>
         </header>
-        <AddressForm mapsKey={mapsKey} name={name} saved={saved} />
+        <AddressForm
+          locale={locale}
+          mapsKey={mapsKey}
+          name={name}
+          saved={saved}
+        />
       </div>
       <aside
         aria-labelledby="recap"

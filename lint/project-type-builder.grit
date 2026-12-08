@@ -1,0 +1,8 @@
+language js
+
+`import { $names } from "elysia"` as $import where {
+  $filename <: r".*apps/server/src/modules/.*",
+  $filename <: not r".*modules/shared\.ts",
+  $names <: contains `t`,
+  register_diagnostic(span=$import, message="Import t from modules/shared: it adds t.ObjectClosed and the project's schema builders to Elysia's t")
+}

@@ -3,13 +3,14 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { discountRouter } from "@spice-world/server/modules/discounts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import {
   collectionTable,
+  collectionTranslationTable,
   discountCodeTable,
   discountTable,
-  productTable,
+  productTranslationTable,
 } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
@@ -19,6 +20,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  LOCALE,
   mockStripe,
   randomLowerString,
   runBlocked,
@@ -175,9 +177,14 @@ describe.concurrent("Discount routes", () => {
       ],
     });
     const [product] = await testDb.db
-      .select({ name: productTable.name })
-      .from(productTable)
-      .where(eq(productTable.id, other.productId));
+      .select({ name: productTranslationTable.name })
+      .from(productTranslationTable)
+      .where(
+        and(
+          eq(productTranslationTable.productId, other.productId),
+          eq(productTranslationTable.locale, LOCALE),
+        ),
+      );
     expect(created.targets).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ type: "variant", id: variant.id }),
@@ -238,7 +245,10 @@ describe.concurrent("Discount routes", () => {
       .patch(ruleOf(created) as DiscountModel.patchBody, {
         headers: { "x-version": 1 },
       });
-    expect(stale.error?.value).toMatchObject({ code: "VERSION_CONFLICT" });
+    expect(stale.error?.value).toMatchObject({
+      code: "VERSION_CONFLICT",
+      version: 2,
+    });
     const missing = await api
       .discounts({ id: missingId })
       .patch(ruleOf(created) as DiscountModel.patchBody, {
@@ -297,6 +307,7 @@ describe.concurrent("Discount routes", () => {
     const order = await orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 1 }],
       shippingAddress,
+      locale: LOCALE,
       discountCode: used.code,
     });
     expect(order.status).toBe(201);
@@ -348,10 +359,15 @@ describe.concurrent("Discount routes", () => {
 
   test("replacing the targets while one is deleted fails cleanly instead of deadlocking", async () => {
     const collectionId = Bun.randomUUIDv7();
-    await testDb.db.insert(collectionTable).values({
-      id: collectionId,
-      handle: `c-${randomLowerString()}`,
-      name: "collection",
+    await testDb.db.transaction(async (tx) => {
+      await tx
+        .insert(collectionTable)
+        .values({ id: collectionId, handle: `c-${randomLowerString()}` });
+      await tx.insert(collectionTranslationTable).values({
+        collectionId,
+        locale: LOCALE,
+        name: "collection",
+      });
     });
     const created = await create({
       appliesTo: "ITEMS",
@@ -379,6 +395,7 @@ describe.concurrent("Discount routes", () => {
     const order = await orders.checkout.post({
       items: [{ variantId: (await createTestVariant(testDb)).id, quantity: 1 }],
       shippingAddress,
+      locale: LOCALE,
       discountCode: created.codes[0]?.code,
     });
     expect(order.error?.value).toMatchObject({

@@ -1,5 +1,4 @@
 import type { UnwrapSchema } from "elysia";
-import { t } from "elysia";
 
 import { discountCode } from "../discounts/model";
 import { MAX_QUANTITY } from "../orders/constants";
@@ -7,21 +6,18 @@ import {
   checkoutBody as orderCheckoutBody,
   checkoutItems,
 } from "../orders/model";
-import { uuid } from "../shared";
+import { t, uuid } from "../shared";
 
-const line = t.Object(
-  {
-    variantId: uuid,
-    quantity: t.Integer({ minimum: 1, maximum: MAX_QUANTITY }),
-  },
-  { additionalProperties: false },
-);
+const line = t.ObjectClosed({
+  variantId: uuid,
+  quantity: t.Integer({ minimum: 1, maximum: MAX_QUANTITY }),
+});
 
 export const patchBody = t.Refine(
-  t.Object(
+  t.ObjectClosed(
     {
       items: t.Optional(
-        t.Object(
+        t.ObjectClosed(
           {
             add: t.Optional(t.Array(line, { minItems: 1, maxItems: 100 })),
             set: t.Optional(t.Array(line, { minItems: 1, maxItems: 100 })),
@@ -29,12 +25,15 @@ export const patchBody = t.Refine(
               t.Array(uuid, { minItems: 1, maxItems: 100, uniqueItems: true }),
             ),
           },
-          { additionalProperties: false, minProperties: 1 },
+          { minProperties: 1 },
         ),
       ),
       discountCode: t.Optional(t.Nullable(discountCode)),
     },
-    { additionalProperties: false, minProperties: 1 },
+    {
+      minProperties: 1,
+      description: "Each variant at most once across add, set and remove.",
+    },
   ),
   ({ items }) => {
     const ids = [
@@ -48,15 +47,12 @@ export const patchBody = t.Refine(
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
-export const itemsBody = t.Object(
-  { items: checkoutItems },
-  { additionalProperties: false },
-);
+export const itemsBody = t.ObjectClosed({ items: checkoutItems });
 export type itemsBody = UnwrapSchema<typeof itemsBody>;
 
 export const checkoutBody = t.Pick(
   orderCheckoutBody,
-  ["shippingAddress", "addressConfirmed"],
+  ["shippingAddress", "addressConfirmed", "locale"],
   { additionalProperties: false },
 );
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
@@ -67,51 +63,42 @@ export const LineIssue = t.Union([
 ]);
 export type LineIssue = UnwrapSchema<typeof LineIssue>;
 
-export const cart = t.Object(
-  {
-    lines: t.Array(
-      t.Object(
-        {
-          variantId: uuid,
-          productId: uuid,
-          productName: t.String(),
-          productSlug: t.String(),
-          productImage: t.Nullable(t.String()),
-          variantName: t.Nullable(t.String()),
-          variantSku: t.Nullable(t.String()),
-          unitPrice: t.Integer(),
-          quantity: t.Integer(),
-          totalPrice: t.Integer(),
-          discountAmount: t.Integer(),
-          issue: t.Nullable(LineIssue),
-          available: t.Nullable(t.Integer({ minimum: 0 })),
-          addedBy: t.Nullable(t.String()),
-        },
-        { additionalProperties: false },
-      ),
-    ),
-    discount: t.Nullable(
-      t.Object(
-        {
-          code: t.String(),
-          problem: t.Nullable(t.String()),
-          missing: t.Nullable(t.Integer({ minimum: 0 })),
-        },
-        { additionalProperties: false },
-      ),
-    ),
-    subtotalAmount: t.Integer(),
-    discountAmount: t.Integer(),
-    shippingAmount: t.Integer(),
-    totalAmount: t.Integer(),
-    blockedBy: t.Nullable(t.String()),
-  },
-  { additionalProperties: false },
-);
+export const cart = t.ObjectClosed({
+  lines: t.ArrayUnbounded(
+    t.ObjectClosed({
+      variantId: uuid,
+      productId: uuid,
+      productName: t.String(),
+      productSlug: t.String(),
+      productImage: t.Nullable(t.String()),
+      variantName: t.Nullable(t.String()),
+      variantSku: t.Nullable(t.String()),
+      unitPrice: t.Integer(),
+      quantity: t.Integer(),
+      totalPrice: t.Integer(),
+      discountAmount: t.Integer(),
+      issue: t.Nullable(LineIssue),
+      available: t.Nullable(t.Integer({ minimum: 0 })),
+      addedBy: t.Nullable(t.String()),
+    }),
+  ),
+  discount: t.Nullable(
+    t.ObjectClosed({
+      code: t.String(),
+      problem: t.Nullable(t.String()),
+      missing: t.Nullable(t.Integer({ minimum: 0 })),
+    }),
+  ),
+  subtotalAmount: t.Integer(),
+  discountAmount: t.Integer(),
+  shippingAmount: t.Integer(),
+  totalAmount: t.Integer(),
+  blockedBy: t.Nullable(t.String()),
+});
 export type cart = UnwrapSchema<typeof cart>;
 
-export const mergeResult = t.Object(
-  { cart, skipped: t.Array(uuid) },
-  { additionalProperties: false },
-);
+export const mergeResult = t.ObjectClosed({
+  cart,
+  skipped: t.ArrayUnbounded(uuid),
+});
 export type mergeResult = UnwrapSchema<typeof mergeResult>;

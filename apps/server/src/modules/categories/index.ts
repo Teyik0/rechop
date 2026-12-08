@@ -1,11 +1,17 @@
-import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
+import {
+  betterAuthPlugin,
+  isAdmin,
+} from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { Elysia, status, t } from "elysia";
+import { Elysia, status } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import { localeQuery } from "../locales/model";
+import { localePlugin } from "../locales/plugin";
+import { resolveCategory } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
-import { uuidGuard } from "../shared";
+import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
 import * as CategoryModel from "./model";
 import { categoryService } from "./service";
 
@@ -19,18 +25,24 @@ export const categoryRouter = new Elysia({
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)
+  .use(localePlugin)
   .use(mcpPlugin)
   .get(
     "/",
     {
       access: "optional",
       cdn: "categories",
+      liveLocale: true,
       query: CategoryModel.getQuery,
-      response: { 200: t.Array(CategoryModel.categoryResult) },
+      response: {
+        200: t.Array(CategoryModel.publicCategoryResult, {
+          maxItems: TAKE_MAX,
+        }),
+      },
       mcp: {
         name: "list_categories",
         description:
-          "List categories with their attributes and values. Filter by name.",
+          "List categories with their version, attributes and values in one language. Filter by name.",
       },
     },
     async ({ query }) => await categoryService.get(query),
@@ -62,16 +74,26 @@ export const categoryRouter = new Elysia({
     {
       access: "optional",
       cdn: "category",
+      liveLocale: true,
+      query: localeQuery,
       response: {
-        200: CategoryModel.categoryResult,
+        200: t.Union([
+          CategoryModel.categoryResult,
+          CategoryModel.publicCategoryResult,
+        ]),
       },
       mcp: {
         name: "get_category",
         description:
-          "Return one category with its attributes and values. Use an id from list_categories.",
+          "Return one category with its version, attributes and values in every language. Use an id from list_categories.",
       },
     },
-    async ({ params }) => await categoryService.getById(params),
+    async ({ params, query, user }) => {
+      const category = await categoryService.getById(params);
+      return category instanceof Error || isAdmin(user)
+        ? category
+        : resolveCategory(category, query.locale);
+    },
   )
   .delete(
     "/:id",
@@ -93,6 +115,7 @@ export const categoryRouter = new Elysia({
     {
       access: "admin",
       body: CategoryModel.patchBody,
+      headers: versionHeaders,
       response: {
         200: CategoryModel.categoryResult,
       },
@@ -100,9 +123,13 @@ export const categoryRouter = new Elysia({
       mcp: {
         name: "update_category",
         description:
-          "Rename a category, or create, rename and delete its attributes and their values, in one atomic call.",
+          'Rename a category and create, rename or delete its attributes and their values, in one atomic call: this is the only way to edit attributes and values. Pass x-version from get_category or list_categories; a stale version is rejected. Every operation list is optional and an empty one changes nothing. attributes: { create: [{ translations, values: [{ translations }] }] with its first values, update: [{ id, translations }], delete: [id] }. values, for attributes that already exist: { create: [{ attributeId, translations }], update: [{ id, translations }], delete: [id] }. A new name takes translations: [{ locale, name }]; a name edit takes translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. e.g. { x_version: 3, values: { create: [{ attributeId, translations: [{ locale: "fr", name: "fumé" }] }], update: [{ id, translations: { update: [{ locale: "en", name: "smoked" }] } }] } }. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.',
       },
     },
-    async ({ body, params }) =>
-      await categoryService.patch({ ...params, ...body }),
+    async ({ body, headers, params }) =>
+      await categoryService.patch({
+        ...params,
+        ...body,
+        expectedVersion: headers["x-version"],
+      }),
   );

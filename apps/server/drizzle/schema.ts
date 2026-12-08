@@ -1,6 +1,6 @@
 import type { SQL } from "drizzle-orm";
 import { sql } from "drizzle-orm";
-import type { PgTableExtraConfigValue } from "drizzle-orm/pg-core";
+import type { AnyPgColumn, PgTableExtraConfigValue } from "drizzle-orm/pg-core";
 import {
   bigint,
   boolean,
@@ -22,11 +22,13 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type { languageCode } from "../src/modules/locales/model";
+import { LOCALE_CODE } from "../src/modules/locales/model";
 import type { orderResult } from "../src/modules/orders/model";
 
 export const attributeConstraintNames = {
-  namePerCategory: "Attribute_categoryId_name_key",
-  valuePerAttribute: "AttributeValue_attributeId_value_key",
+  namePerCategory: "AttributeTranslation_categoryId_locale_name_key",
+  valuePerAttribute: "AttributeValueTranslation_attributeId_locale_value_key",
   categoryReference: "Attribute_categoryId_fkey",
   attributeReference: "AttributeValue_attributeId_fkey",
   variantValueReference: "_AttributeValueToProductVariant_A_fkey",
@@ -37,15 +39,56 @@ const createdAt = () =>
     .default(sql`CURRENT_TIMESTAMP`)
     .notNull();
 
-const tsvector = customType<{ data: string }>({
-  dataType: () => "tsvector",
-});
-
 const updatedAt = () =>
   timestamp({ precision: 3, withTimezone: true })
     .default(sql`CURRENT_TIMESTAMP`)
     .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
     .notNull();
+
+const regconfig = customType<{ data: string }>({
+  dataType: () => "regconfig",
+});
+const tsvector = customType<{ data: string }>({
+  dataType: () => "tsvector",
+});
+
+export const localeTable = pgTable(
+  "Locale",
+  {
+    code: text().$type<languageCode>().primaryKey(),
+    searchConfig: regconfig().notNull(),
+    enabled: boolean().default(false).notNull(),
+    isDefault: boolean().default(false).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    uniqueIndex("Locale_code_searchConfig_key").on(
+      table.code,
+      table.searchConfig,
+    ),
+    uniqueIndex("Locale_isDefault_key")
+      .on(table.isDefault)
+      .where(sql`${table.isDefault}`),
+    check(
+      "Locale_default_enabled_check",
+      sql`not ${table.isDefault} or ${table.enabled}`,
+    ),
+    check(
+      "Locale_code_check",
+      sql`${table.code} ~ ${sql.raw(`'${LOCALE_CODE.source}'`)}`,
+    ),
+  ],
+);
+
+const localeReference = (table: { locale: AnyPgColumn }, owner: string) =>
+  foreignKey({
+    columns: [table.locale],
+    foreignColumns: [localeTable.code],
+    name: `${owner}_locale_fkey`,
+  })
+    .onUpdate("cascade")
+    .onDelete("restrict");
 
 export const productStatus = pgEnum("ProductStatus", [
   "DRAFT",
@@ -148,7 +191,6 @@ export const attributeTable = pgTable(
   "Attribute",
   {
     id: uuid().primaryKey(),
-    name: text().notNull(),
     categoryId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -161,11 +203,7 @@ export const attributeTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    uniqueIndex(attributeConstraintNames.namePerCategory).using(
-      "btree",
-      table.categoryId.asc().nullsLast(),
-      table.name.asc().nullsLast(),
-    ),
+    uniqueIndex("Attribute_id_categoryId_key").on(table.id, table.categoryId),
   ],
 );
 
@@ -173,7 +211,6 @@ export const attributeValueTable = pgTable(
   "AttributeValue",
   {
     id: uuid().primaryKey(),
-    value: text().notNull(),
     attributeId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -186,10 +223,9 @@ export const attributeValueTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    uniqueIndex(attributeConstraintNames.valuePerAttribute).using(
-      "btree",
-      table.attributeId.asc().nullsLast(),
-      table.value.asc().nullsLast(),
+    uniqueIndex("AttributeValue_id_attributeId_key").on(
+      table.id,
+      table.attributeId,
     ),
   ],
 );
@@ -198,8 +234,8 @@ export const categoryTable = pgTable(
   "Category",
   {
     id: uuid().primaryKey(),
-    name: text().notNull(),
     imageId: uuid().notNull(),
+    version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -214,10 +250,6 @@ export const categoryTable = pgTable(
     uniqueIndex("Category_imageId_key").using(
       "btree",
       table.imageId.asc().nullsLast(),
-    ),
-    uniqueIndex("Category_name_key").using(
-      "btree",
-      table.name.asc().nullsLast(),
     ),
   ],
 );
@@ -254,7 +286,6 @@ export const imageTable = pgTable(
   "Image",
   {
     id: uuid().primaryKey(),
-    altText: text(),
     position: integer().notNull(),
     productId: uuid(),
     keyThumb: text().notNull(),
@@ -311,6 +342,7 @@ export const orderTable = pgTable(
     number: integer().generatedAlwaysAsIdentity({ startWith: 1001 }),
     status: orderStatus().default("PENDING").notNull(),
     userId: text().notNull(),
+    locale: text().$type<languageCode>().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     paidAt: timestamp({ precision: 3, withTimezone: true }),
@@ -358,6 +390,8 @@ export const orderTable = pgTable(
       "Order_discount_check",
       sql`${table.discountAmount} between 0 and ${table.subtotalAmount} and (${table.discountCodeId} is null) = (${table.discountCode} is null) and (${table.discountCodeId} is not null or ${table.discountAmount} = 0)`,
     ),
+    localeReference(table, "Order"),
+    index("Order_locale_idx").on(table.locale),
     index("Order_createdAt_idx").using(
       "btree",
       table.createdAt.asc().nullsLast(),
@@ -444,17 +478,9 @@ export const productTable = pgTable(
   "Product",
   {
     id: uuid().primaryKey(),
-    name: text().notNull(),
-    slug: text().notNull(),
-    description: text().notNull(),
     version: integer().notNull().default(1),
     status: productStatus().default("DRAFT").notNull(),
     categoryId: uuid().notNull(),
-    nameSearch: tsvector()
-      .generatedAlwaysAs(
-        (): SQL => sql`to_tsvector('french'::regconfig, "name")`,
-      )
-      .notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -469,16 +495,6 @@ export const productTable = pgTable(
     index("Product_categoryId_idx").using(
       "btree",
       table.categoryId.asc().nullsLast(),
-    ),
-    index("Product_nameSearch_idx").using("gin", table.nameSearch),
-    index("Product_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
-    uniqueIndex("Product_name_key").using(
-      "btree",
-      table.name.asc().nullsLast(),
-    ),
-    uniqueIndex("Product_slug_key").using(
-      "btree",
-      table.slug.asc().nullsLast(),
     ),
     index("Product_createdAt_id_idx").on(table.createdAt, table.id),
     index("Product_updatedAt_id_idx").on(table.updatedAt, table.id),
@@ -917,7 +933,6 @@ export const collectionTable = pgTable(
   {
     id: uuid().primaryKey(),
     handle: text().notNull(),
-    name: text().notNull(),
     version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -1306,6 +1321,194 @@ export const oauthClientAssertionTable = pgTable("oauth_client_assertion", {
     withTimezone: true,
   }).notNull(),
 });
+
+export const productTranslationTable = pgTable(
+  "ProductTranslation",
+  {
+    productId: uuid().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    searchConfig: regconfig("c_searchConfig").notNull(),
+    name: text().notNull(),
+    slug: text().notNull(),
+    description: text().notNull(),
+    searchVector: tsvector().generatedAlwaysAs(
+      (): SQL =>
+        sql`to_tsvector(${productTranslationTable.searchConfig}, ${productTranslationTable.name})`,
+    ),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.productId, table.locale],
+      name: "ProductTranslation_pkey",
+    }),
+    foreignKey({
+      columns: [table.productId],
+      foreignColumns: [productTable.id],
+      name: "ProductTranslation_productId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.locale, table.searchConfig],
+      foreignColumns: [localeTable.code, localeTable.searchConfig],
+      name: "ProductTranslation_locale_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    uniqueIndex("ProductTranslation_locale_name_key").on(
+      table.locale,
+      table.name,
+    ),
+    uniqueIndex("ProductTranslation_locale_slug_key").on(
+      table.locale,
+      table.slug,
+    ),
+    index("ProductTranslation_locale_search_idx").using(
+      "gin",
+      table.locale,
+      table.searchVector,
+    ),
+    index("ProductTranslation_name_trgm_idx").using(
+      "gin",
+      table.name.op("gin_trgm_ops"),
+    ),
+  ],
+);
+
+export const productSlugRedirectTable = pgTable(
+  "ProductSlugRedirect",
+  {
+    locale: text().$type<languageCode>().notNull(),
+    slug: text().notNull(),
+    productId: uuid().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.locale, table.slug],
+      name: "ProductSlugRedirect_pkey",
+    }),
+    foreignKey({
+      columns: [table.productId],
+      foreignColumns: [productTable.id],
+      name: "ProductSlugRedirect_productId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    localeReference(table, "ProductSlugRedirect"),
+    index("ProductSlugRedirect_productId_idx").on(table.productId),
+  ],
+);
+
+export const categoryTranslationTable = pgTable(
+  "CategoryTranslation",
+  {
+    categoryId: uuid().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    name: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.categoryId, table.locale],
+      name: "CategoryTranslation_pkey",
+    }),
+    foreignKey({
+      columns: [table.categoryId],
+      foreignColumns: [categoryTable.id],
+      name: "CategoryTranslation_categoryId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    localeReference(table, "CategoryTranslation"),
+    uniqueIndex("CategoryTranslation_locale_name_key").on(
+      table.locale,
+      table.name,
+    ),
+  ],
+);
+
+export const attributeTranslationTable = pgTable(
+  "AttributeTranslation",
+  {
+    attributeId: uuid().notNull(),
+    categoryId: uuid("c_categoryId").notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    name: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.attributeId, table.locale],
+      name: "AttributeTranslation_pkey",
+    }),
+    foreignKey({
+      columns: [table.attributeId, table.categoryId],
+      foreignColumns: [attributeTable.id, attributeTable.categoryId],
+      name: "AttributeTranslation_attributeId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    localeReference(table, "AttributeTranslation"),
+    uniqueIndex(attributeConstraintNames.namePerCategory).on(
+      table.categoryId,
+      table.locale,
+      table.name,
+    ),
+  ],
+);
+
+export const attributeValueTranslationTable = pgTable(
+  "AttributeValueTranslation",
+  {
+    attributeValueId: uuid().notNull(),
+    attributeId: uuid("c_attributeId").notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    value: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.attributeValueId, table.locale],
+      name: "AttributeValueTranslation_pkey",
+    }),
+    foreignKey({
+      columns: [table.attributeValueId, table.attributeId],
+      foreignColumns: [attributeValueTable.id, attributeValueTable.attributeId],
+      name: "AttributeValueTranslation_attributeValueId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    localeReference(table, "AttributeValueTranslation"),
+    uniqueIndex(attributeConstraintNames.valuePerAttribute).on(
+      table.attributeId,
+      table.locale,
+      table.value,
+    ),
+  ],
+);
+
+export const collectionTranslationTable = pgTable(
+  "CollectionTranslation",
+  {
+    collectionId: uuid().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    name: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.collectionId, table.locale],
+      name: "CollectionTranslation_pkey",
+    }),
+    foreignKey({
+      columns: [table.collectionId],
+      foreignColumns: [collectionTable.id],
+      name: "CollectionTranslation_collectionId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    localeReference(table, "CollectionTranslation"),
+  ],
+);
 
 export const cartTable = pgTable(
   "Cart",

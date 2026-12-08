@@ -8,6 +8,7 @@ import {
 } from "../../../drizzle/schema";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readDiscount } from "../discounts/helpers/redeem";
+import type * as LocaleModel from "../locales/model";
 import { orderService } from "../orders/service";
 import { CartEmpty, CartFull } from "./errors";
 import { patchedItems } from "./helpers/patch";
@@ -22,11 +23,14 @@ import {
 import type * as CartModel from "./model";
 
 export const cartService = {
-  async get(userId: string) {
-    return await readPricedCart(db, userId);
+  async get({ userId, locale }: LocaleModel.localeQuery & { userId: string }) {
+    return await readPricedCart(db, userId, locale);
   },
 
-  async quote({ items }: CartModel.itemsBody) {
+  async quote({
+    items,
+    locale,
+  }: CartModel.itemsBody & LocaleModel.localeQuery) {
     const live = new Set(
       (
         await liveVariants(
@@ -40,6 +44,7 @@ export const cartService = {
       items
         .filter(({ variantId }) => live.has(variantId))
         .map((item) => ({ ...item, addedBy: null })),
+      locale,
     );
   },
 
@@ -49,11 +54,13 @@ export const cartService = {
     addedBy,
     items,
     discountCode,
-  }: CartModel.patchBody & {
-    userId: string;
-    ip?: string | null;
-    addedBy: string | null;
-  }) {
+    locale,
+  }: CartModel.patchBody &
+    LocaleModel.localeQuery & {
+      userId: string;
+      ip?: string | null;
+      addedBy: string | null;
+    }) {
     if (discountCode) {
       const limited = await limitAttempts(userId, ip);
       if (limited) {
@@ -63,7 +70,7 @@ export const cartService = {
     return await catchConstraints(
       [CartFull],
       db.transaction(async (tx) => {
-        const patched = await patchedItems(tx, userId, items);
+        const patched = await patchedItems(tx, userId, items, locale);
         if (patched instanceof Error) {
           return patched;
         }
@@ -107,12 +114,16 @@ export const cartService = {
             .set({ discountCodeId: discount?.codeId ?? null })
             .where(eq(cartTable.userId, userId));
         }
-        return await readPricedCart(tx, userId);
+        return await readPricedCart(tx, userId, locale);
       }),
     );
   },
 
-  async merge({ userId, items }: CartModel.itemsBody & { userId: string }) {
+  async merge({
+    userId,
+    items,
+    locale,
+  }: CartModel.itemsBody & LocaleModel.localeQuery & { userId: string }) {
     return await catchConstraints(
       [CartFull],
       db.transaction(async (tx) => {
@@ -135,7 +146,7 @@ export const cartService = {
             });
         }
         return {
-          cart: await readPricedCart(tx, userId),
+          cart: await readPricedCart(tx, userId, locale),
           skipped: items
             .filter(({ variantId }) => !liveIds.has(variantId))
             .map(({ variantId }) => variantId),
@@ -150,6 +161,7 @@ export const cartService = {
     shippingAddress,
     addressConfirmed,
     origin,
+    locale,
   }: CartModel.checkoutBody & {
     userId: string;
     ip?: string | null;
@@ -173,6 +185,7 @@ export const cartService = {
       items: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
       discountCode,
       origin,
+      locale,
     });
   },
 };

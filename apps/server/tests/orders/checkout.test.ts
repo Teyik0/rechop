@@ -32,7 +32,9 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  insertProducts,
   insertVariant,
+  LOCALE,
   mockStripe,
   runBlocked,
   shippingAddress,
@@ -60,7 +62,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     createTestVariant(testDb, { price, stock });
 
   const tryCheckout = (items: { variantId: string; quantity: number }[]) =>
-    shopper.orders.checkout.post({ items, shippingAddress });
+    shopper.orders.checkout.post({ items, shippingAddress, locale: LOCALE });
 
   const checkout = async (...args: Parameters<typeof tryCheckout>) => {
     const { data } = await tryCheckout(...args);
@@ -345,8 +347,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
   test("reserves nothing when Stripe is unavailable", async () => {
     const variant = await createVariant(1234);
-    const product = await testDb.db.query.product.findFirst({
-      where: { id: variant.productId },
+    const product = await testDb.db.query.productTranslation.findFirst({
+      where: { productId: variant.productId, locale: LOCALE },
     });
     expectDefined(product);
     stripe.beforeCreate.set(product.name, () =>
@@ -429,8 +431,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
   test("holds the stock for a short Stripe session, in the currency of the variants", async () => {
     const variant = await createVariant(1000);
-    const product = await testDb.db.query.product.findFirst({
-      where: { id: variant.productId },
+    const product = await testDb.db.query.productTranslation.findFirst({
+      where: { productId: variant.productId, locale: LOCALE },
     });
     expectDefined(product);
     const before = Math.floor(Date.now() / 1000);
@@ -510,8 +512,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
 
   test("never holds the stock lock during the Stripe call", async () => {
     const variant = await createVariant(1000);
-    const product = await testDb.db.query.product.findFirst({
-      where: { id: variant.productId },
+    const product = await testDb.db.query.productTranslation.findFirst({
+      where: { productId: variant.productId, locale: LOCALE },
     });
     expectDefined(product);
     let lockable: boolean | undefined;
@@ -774,17 +776,15 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const values = category.attributes[0]?.values ?? [];
       const id = Bun.randomUUIDv7();
       const product = await testDb.db.transaction(async (tx) => {
-        const [inserted] = await tx
-          .insert(productTable)
-          .values({
+        const [inserted] = await insertProducts(tx, [
+          {
             id,
             name: `listing product ${id}`,
-            slug: id,
             description: "listing under concurrency",
             status: "PUBLISHED",
             categoryId: category.id,
-          })
-          .returning();
+          },
+        ]);
         await refreshListing(tx, [id]);
         return inserted;
       });
@@ -869,7 +869,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
         [100, 200, 300],
         [5, 5, 1],
       );
-      const current = await productService.getById({ id: product.id });
+      const current = await productService.getById({
+        id: product.id,
+      });
       if (!("version" in current)) {
         throw new Error("product not found");
       }
@@ -1009,14 +1011,15 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const productId = Bun.randomUUIDv7();
       const variantId = Bun.randomUUIDv7();
       await testDb.db.transaction(async (tx) => {
-        await tx.insert(productTable).values({
-          id: productId,
-          name: `race ${productId}`,
-          slug: productId,
-          description: "races a checkout",
-          status: "PUBLISHED",
-          categoryId: category.id,
-        });
+        await insertProducts(tx, [
+          {
+            id: productId,
+            name: `race ${productId}`,
+            description: "races a checkout",
+            status: "PUBLISHED",
+            categoryId: category.id,
+          },
+        ]);
         await tx
           .insert(productVariantTable)
           .values({ id: variantId, productId, price: 1000 });
@@ -1184,8 +1187,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
         status: 409,
         error: { value: { code: "VARIANT_NOT_AVAILABLE" } },
       });
-      const product = await testDb.db.query.product.findFirst({
-        where: { id: small.productId },
+      const product = await testDb.db.query.productTranslation.findFirst({
+        where: { productId: small.productId, locale: LOCALE },
       });
       expectDefined(product);
       expect(await sessionsOf(product.name)).toEqual(["expired"]);
@@ -1232,8 +1235,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
         status: 409,
         error: { value: { code: "PRICE_CHANGED" } },
       });
-      const product = await testDb.db.query.product.findFirst({
-        where: { id: variant.productId },
+      const product = await testDb.db.query.productTranslation.findFirst({
+        where: { productId: variant.productId, locale: LOCALE },
       });
       expectDefined(product);
       expect(await sessionsOf(product.name)).toEqual(["expired"]);
@@ -1276,27 +1279,47 @@ describe.concurrent("Order checkout amounts and stock", () => {
       [
         "a product edit",
         async (productId: string) => {
-          const current = await productService.getById({ id: productId });
+          const current = await productService.getById({
+            id: productId,
+          });
           if (!("version" in current)) {
             throw new Error("product not found");
           }
           return await productService.patch({
             id: productId,
             expectedVersion: current.version,
-            description: "edited while a checkout holds the stock",
+            translations: {
+              update: [
+                {
+                  locale: LOCALE,
+                  description: "edited while a checkout holds the stock",
+                },
+              ],
+            },
           });
         },
       ],
     ];
     test("makes a bulk unpublish wait for a checkout holding the stock, then stops selling it", async () => {
       const variant = await createVariant(1000);
+      const current = await productService.getById({
+        id: variant.productId,
+      });
+      if (!("version" in current)) {
+        throw new Error("product not found");
+      }
       const result = await runBlocked(
         testDb,
         lockInventory(variant.inventoryId),
         () =>
           productService.bulkPatch({
-            ids: [variant.productId],
-            status: "DRAFT",
+            products: [
+              {
+                id: variant.productId,
+                version: current.version,
+                status: "DRAFT",
+              },
+            ],
           }),
         () => Promise.resolve(),
       );

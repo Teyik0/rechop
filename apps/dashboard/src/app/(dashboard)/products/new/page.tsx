@@ -7,10 +7,14 @@ import { ProductEditor } from "../components/product-editor";
 
 export const route = defineRoute("/(dashboard)/products/new/")
   .config({ mode: "ssr" })
-  .loader(({ headers: { cookie } }) => {
+  .loader(({ headers: { cookie }, locale: defaultLocale }) => {
     const options = (async () => {
+      const locale = await defaultLocale;
       const [categories, collections] = await Promise.all([
-        api.categories.get({ query: { take: 100 }, headers: { cookie } }),
+        api.categories.get({
+          query: { locale, take: 100 },
+          headers: { cookie },
+        }),
         api.collections.get({ headers: { cookie } }),
       ]);
       if (categories.error) {

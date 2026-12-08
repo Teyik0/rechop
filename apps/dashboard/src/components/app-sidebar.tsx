@@ -27,6 +27,7 @@ import {
   ChartSplineIcon,
   ChevronsUpDownIcon,
   CircleUserIcon,
+  LanguagesIcon,
   LogOutIcon,
   MoonIcon,
   ReceiptTextIcon,
@@ -35,9 +36,11 @@ import {
   UsersIcon,
   WarehouseIcon,
 } from "lucide-react";
+import { useState } from "react";
 
 import { authClient } from "../lib/api";
 import { chatStorage } from "./chat";
+import { LanguagesDialog } from "./languages-dialog";
 import { Logo } from "./logo";
 import { useTheme } from "./theme";
 
@@ -58,6 +61,7 @@ export function AppSidebar({
   const [path] = useRouter().currentHref.split("?");
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
+  const [languagesOpen, setLanguagesOpen] = useState(false);
   const initials = user.name
     .split(" ")
     .map((part) => part[0])
@@ -146,6 +150,13 @@ export function AppSidebar({
                     Account
                   </DropdownMenuItem>
                   <DropdownMenuItem
+                    disabled={!user.twoFactorEnabled}
+                    onClick={() => setLanguagesOpen(true)}
+                  >
+                    <LanguagesIcon />
+                    Languages
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
                     onClick={() =>
                       setTheme(theme === "dark" ? "light" : "dark")
                     }
@@ -170,6 +181,7 @@ export function AppSidebar({
         </SidebarMenu>
       </SidebarFooter>
       <SidebarRail />
+      <LanguagesDialog onOpenChange={setLanguagesOpen} open={languagesOpen} />
     </Sidebar>
   );
 }

@@ -8,9 +8,10 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
-  productTable,
+  productTranslationTable,
   userTable,
 } from "../../../../drizzle/schema";
+import { defaultLocale } from "../../locales/helpers/queries";
 import { likePattern } from "../../shared";
 import {
   MAX_ORDER_NUMBER,
@@ -44,10 +45,14 @@ export const findOptions = {
       extras: {
         productSlug: (item: typeof orderItemTable) =>
           sql<string | null>`${db
-            .select({ slug: productTable.slug })
-            .from(productTable)
-            .where(eq(productTable.id, item.productId))
-            .limit(1)}`,
+            .select({ slug: productTranslationTable.slug })
+            .from(productTranslationTable)
+            .where(
+              and(
+                eq(productTranslationTable.productId, item.productId),
+                eq(productTranslationTable.locale, sql`${defaultLocale}`),
+              ),
+            )}`,
         productImage: (item: typeof orderItemTable) =>
           sql<string | null>`${db
             .select({ urlThumb: imageTable.urlThumb })

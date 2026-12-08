@@ -1,0 +1,1 @@
+ALTER TABLE "Locale" ADD CONSTRAINT "Locale_code_check" CHECK ("code" ~ '^(?:ar|ca|da|de|el|en|es|eu|fi|fr|ga|hi|hu|hy|id|it|lt|nb|ne|nl|pt|ro|ru|sr|sv|ta|tr|yi)$');

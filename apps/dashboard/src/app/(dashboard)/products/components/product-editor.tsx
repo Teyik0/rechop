@@ -1,6 +1,11 @@
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
 import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
+import type { languageCode } from "@spice-world/server/modules/locales/model";
+import {
+  localeEntries,
+  localized,
+} from "@spice-world/server/modules/locales/model";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   AlertDialog,
@@ -24,7 +29,6 @@ import {
 } from "@spice-world/ui/components/card";
 import { FieldGroup } from "@spice-world/ui/components/field";
 import {
-  focusFirstError,
   SelectField,
   SubmitButton,
   submitOnce,
@@ -52,9 +56,15 @@ import { toast } from "sonner";
 
 import { AiFilled, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
-import { toastProblem } from "../../../../components/toaster";
+import { problemLines, toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
+import type { Texts } from "../../../../lib/locales";
+import {
+  LanguageSwitch,
+  useLocales,
+  useShownLanguage,
+} from "../../../../lib/locales";
 import { ON_DARK } from "./bulk-actions";
 import { CategoryActions, CategoryAttributes } from "./category-dialog";
 import type { ProductForm } from "./chat-form";
@@ -72,6 +82,8 @@ import {
   replacedText,
   StockLayoutMenu,
 } from "./product-variants";
+import type { Product } from "./product-view";
+import { productView } from "./product-view";
 import { STATUSES } from "./products-query";
 import { Price, STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
@@ -93,7 +105,7 @@ const STATUS_HINTS = {
   DRAFT: "Hidden from the store.",
   PUBLISHED: "Visible in the store.",
   ARCHIVED: "Hidden, kept for past orders.",
-} satisfies Record<ProductModel.productResult["status"], string>;
+} satisfies Record<Product["status"], string>;
 const AVAILABILITY = {
   in: ["text-success", "In stock"],
   low: ["text-warning", "Low stock"],
@@ -116,6 +128,7 @@ const editorBody = t.Object({
     "variants",
     "inventories",
   ]).properties,
+  translations: localized(ProductModel.productTranslation),
   categoryId: t.String({ format: "uuid", error: "Pick a category." }),
   stock: stockDraft,
 });
@@ -142,10 +155,7 @@ const sentSchema: typeof editorSchema = {
   },
 };
 
-const categoryHint = (
-  product: ProductModel.productResult | undefined,
-  categoryId: string,
-) =>
+const categoryHint = (product: Product | undefined, categoryId: string) =>
   !product || categoryId === product.categoryId
     ? "Sets the attributes its variants can use."
     : "Its variants take values of this category: pick them below.";
@@ -161,9 +171,20 @@ const withPicks = (
   })),
 });
 
-const fieldsOf = (product?: ProductModel.productResult) => ({
-  name: product?.name ?? "",
-  description: product?.description ?? "",
+type Translations = Texts<ProductModel.productTranslation>;
+
+const textsOf = (product?: Product): Translations => {
+  const texts: Translations = {};
+  for (const [code, { name, description }] of localeEntries(
+    product?.translations ?? {},
+  )) {
+    texts[code] = { name, description };
+  }
+  return texts;
+};
+
+const fieldsOf = (translations: Translations, product?: Product) => ({
+  translations,
   status: product?.status ?? "DRAFT",
   categoryId: product?.categoryId ?? "",
   images: draftsOf(product?.images ?? []),
@@ -173,22 +194,45 @@ const fieldsOf = (product?: ProductModel.productResult) => ({
   collectionIds: product?.collectionIds ?? [],
 });
 
-const sameIds = (a: string[], b: string[]) =>
-  a.length === b.length && a.every((id) => b.includes(id));
+const translationEdits = (
+  before: Translations,
+  after: Translations,
+): ProductModel.productTranslationEdits => ({
+  create: localeEntries(after).flatMap(([locale, text]) =>
+    before[locale] ? [] : [{ locale, ...text }],
+  ),
+  update: localeEntries(after).flatMap(([locale, text]) => {
+    const saved = before[locale];
+    const name = saved?.name === text.name ? undefined : text.name;
+    const description =
+      saved?.description === text.description ? undefined : text.description;
+    return saved && (name ?? description) !== undefined
+      ? [{ locale, name, description }]
+      : [];
+  }),
+  delete: localeEntries(before).flatMap(([locale]) =>
+    after[locale] ? [] : [locale],
+  ),
+});
+
+const collectionChanges = (before: string[], after: string[]) => {
+  const add = after.filter((id) => !before.includes(id));
+  const remove = before.filter((id) => !after.includes(id));
+  return add.length || remove.length ? { add, remove } : undefined;
+};
 
 function patchOf(
-  saved: ProductModel.productResult,
+  saved: Product,
   value: ReturnType<typeof fieldsOf>,
 ): ProductModel.patchBody {
-  const initial = fieldsOf(saved);
-  const { collectionIds, stock, ...fields } = value;
+  const initial = fieldsOf(textsOf(saved), saved);
+  const { collectionIds, stock, translations, ...fields } = value;
   return Object.fromEntries(
     Object.entries({
       ...fields,
+      translations: translationEdits(textsOf(saved), translations),
       ...stockOperations(saved, stock),
-      collectionIds: sameIds(collectionIds, saved.collectionIds)
-        ? undefined
-        : collectionIds,
+      collections: collectionChanges(saved.collectionIds, collectionIds),
       images: imageOperations(saved.images, value.images),
     }).filter(
       ([key, field]) =>
@@ -198,26 +242,24 @@ function patchOf(
 }
 
 export const problemMessage = (
-  problem:
-    | string
-    | { detail?: string; title: string }
-    | { details: { subErrors: { message: string }[] } },
-) => {
-  if (typeof problem === "string") {
-    return problem;
-  }
-  return "details" in problem
-    ? problem.details.subErrors.map((sub) => sub.message).join("\n")
-    : (problem.detail ?? problem.title);
-};
+  problem: string | Parameters<typeof problemLines>[0],
+) => (typeof problem === "string" ? problem : problemLines(problem).join("\n"));
 
 function postOf({
   images,
   stock,
+  translations,
   ...fields
 }: ReturnType<typeof fieldsOf>): ProductModel.postBody {
   return postBodyOf(
-    { ...fields, images: imageOperations([], images)?.create ?? [] },
+    {
+      ...fields,
+      translations: localeEntries(translations).map(([locale, text]) => ({
+        locale,
+        ...text,
+      })),
+      images: imageOperations([], images).create,
+    },
     stock,
   );
 }
@@ -227,7 +269,7 @@ function ProductHeader({
   product,
 }: {
   categoryName: string;
-  product: ProductModel.productResult;
+  product: Product;
 }) {
   const [cover] = product.images;
   return (
@@ -262,7 +304,7 @@ function ProductHeader({
   );
 }
 
-function ListingSummary({ product }: { product: ProductModel.productResult }) {
+function ListingSummary({ product }: { product: Product }) {
   const { layout } = stockDraftOf(product);
   const [tone, availability] = AVAILABILITY[product.stockState];
   const soldOut = product.variants.filter((v) => v.stockState === "out").length;
@@ -319,11 +361,15 @@ function Readiness({
   product,
   values,
 }: {
-  product?: ProductModel.productResult;
+  product?: Product;
   values: ReturnType<typeof fieldsOf>;
 }) {
-  const { description, images, name, stock } = values;
-  const missingAlt = images.filter(({ altText }) => !altText).length;
+  const { locale } = useLocales();
+  const { images, stock } = values;
+  const { name, description } = values.translations[locale] ?? {
+    name: "",
+    description: "",
+  };
   const checks = [
     {
       label: "Name",
@@ -342,13 +388,6 @@ function Readiness({
       label: "Cover image",
       ok: images.length > 0,
       detail: "Shown in listings and search",
-    },
-    {
-      label: "Alt text",
-      ok: missingAlt === 0,
-      detail: missingAlt
-        ? `${missingAlt} of ${images.length} images have none`
-        : "Every image has one",
     },
     {
       label: "Prices",
@@ -416,27 +455,31 @@ export function ProductEditor({
   initialCollections,
   product,
 }: {
-  initialCategories: CategoryModel.categoryResult[];
+  initialCategories: CategoryModel.publicCategoryResult[];
   initialCollections: CollectionModel.collectionResult[];
-  product?: ProductModel.productResult;
+  product?: Product;
 }) {
   const navigate = useNavigate();
+  const { draftOf, locale, locales, withText } = useLocales();
+  const { shown, setShown, showFirstError } = useShownLanguage();
+  const fields = (current?: Product) =>
+    fieldsOf(draftOf({ name: "", description: "" }, textsOf(current)), current);
   const [saved, setSaved] = useState(product);
   const [categories, setCategories] = useState(initialCategories);
   const [collections, setCollections] = useState(initialCollections);
   const [confirming, setConfirming] = useState(false);
-  const [blank] = useState(() => fieldsOf());
+  const [blank] = useState(() => fields());
   const [discards, setDiscards] = useState(0);
   const confirmed = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   const form = useAppForm({
-    defaultValues: saved ? fieldsOf(saved) : blank,
+    defaultValues: saved ? fields(saved) : blank,
     validationLogic: validateOnSubmitThenChange,
     validators: {
       onDynamic: sentSchema,
     },
-    onSubmitInvalid: focusFirstError,
+    onSubmitInvalid: showFirstError,
     onSubmit: async ({ value, formApi }) => {
       if (replacedStocks(saved, value.stock).length && !confirmed.current) {
         setConfirming(true);
@@ -456,11 +499,12 @@ export function ProductEditor({
         return;
       }
 
-      setSaved(data);
-      formApi.reset(fieldsOf(data));
+      const view = productView(data, locale);
+      setSaved(view);
+      formApi.reset(fields(view));
       toast.success(saved ? "Product saved." : "Product created.");
 
-      if (changed?.collectionIds) {
+      if (changed?.collections) {
         const list = await api.collections.get();
         if (list.error) {
           toastProblem(list.error.value);
@@ -469,15 +513,51 @@ export function ProductEditor({
         }
       }
 
-      if (data.slug !== saved?.slug) {
+      if (view.slug !== saved?.slug) {
         await navigate({
           to: "/products/:slug",
-          params: { slug: data.slug },
+          params: { slug: view.slug },
           replace: true,
         });
       }
     },
   });
+  const productName = () =>
+    form.getFieldValue("translations")[locale]?.name ?? "";
+  const defaultText = (
+    code: languageCode,
+    key: keyof ProductModel.productTranslation,
+  ) =>
+    code === locale
+      ? undefined
+      : form.getFieldValue("translations")[locale]?.[key];
+  const setText = (
+    code: languageCode,
+    key: keyof ProductModel.productTranslation,
+    text: string,
+  ) => {
+    form.setFieldValue("translations", (texts) =>
+      withText(texts, code, {
+        name: "",
+        description: "",
+        ...texts[code],
+        [key]: text,
+      }),
+    );
+    if (code === locale && key === "name") {
+      form.setFieldValue("stock", (stock) =>
+        settle(
+          stock,
+          (
+            categories.find(
+              ({ id }) => id === form.getFieldValue("categoryId"),
+            ) ?? saved?.category
+          )?.attributes ?? [],
+          text,
+        ),
+      );
+    }
+  };
 
   const attributesOf = useCallback(
     (categoryId: string) =>
@@ -485,9 +565,17 @@ export function ProductEditor({
     [categories],
   );
   const toForm = useCallback(
-    async ({ stock, ...fields }: Partial<ProductForm>) => {
+    async ({ stock, translations, ...rest }: Partial<ProductForm>) => {
+      let texts: Translations | undefined;
+      if (translations) {
+        texts = { ...form.getFieldValue("translations") };
+        for (const { locale: code, name, description } of translations) {
+          texts[code] = { name, description };
+        }
+      }
+      const filled = texts ? { ...rest, translations: texts } : rest;
       if (!stock) {
-        return fields;
+        return filled;
       }
       const draft = form.getFieldValue("stock");
       const linked = await Promise.all(
@@ -506,17 +594,17 @@ export function ProductEditor({
         }),
       );
       return {
-        ...fields,
+        ...filled,
         stock: filledDraft(
           stock,
           draft,
           linked,
-          attributesOf(fields.categoryId ?? form.getFieldValue("categoryId")),
-          fields.name ?? form.getFieldValue("name"),
+          attributesOf(filled.categoryId ?? form.getFieldValue("categoryId")),
+          (texts ?? form.getFieldValue("translations"))[locale]?.name ?? "",
         ),
       };
     },
-    [form, attributesOf],
+    [form, attributesOf, locale],
   );
   const recap = useCallback(
     () =>
@@ -561,56 +649,77 @@ export function ProductEditor({
           <CardHeader>
             <CardTitle>Details</CardTitle>
             <CardDescription>What customers read in the store.</CardDescription>
+            <CardAction>
+              <form.Subscribe selector={(state) => state.fieldMeta}>
+                {(fieldMeta) => (
+                  <LanguageSwitch
+                    fieldMeta={fieldMeta}
+                    onChange={setShown}
+                    value={shown}
+                  />
+                )}
+              </form.Subscribe>
+            </CardAction>
           </CardHeader>
           <CardContent>
             <FieldGroup>
-              <form.AppField
-                listeners={{
-                  onChange: ({ value: name }) =>
-                    form.setFieldValue("stock", (stock) =>
-                      settle(
-                        stock,
-                        (
-                          categories.find(
-                            ({ id }) => id === form.getFieldValue("categoryId"),
-                          ) ?? saved?.category
-                        )?.attributes ?? [],
-                        name,
-                      ),
-                    ),
-                }}
-                name="name"
-              >
-                {(field) => (
-                  <field.TextField
-                    autoComplete="off"
-                    description="Lowercase. The product URL follows the name."
-                    label={
-                      <>
-                        Name
-                        <AiFilled when={aiFilled.has("name")} />
-                      </>
-                    }
-                    onChange={(e) =>
-                      field.handleChange(e.target.value.toLowerCase())
-                    }
-                    spellCheck={false}
-                  />
-                )}
-              </form.AppField>
-              <form.AppField name="description">
-                {(field) => (
-                  <field.TextareaField
-                    className="min-h-40"
-                    label={
-                      <>
-                        Description
-                        <AiFilled when={aiFilled.has("description")} />
-                      </>
-                    }
-                  />
-                )}
-              </form.AppField>
+              {locales.map((language) => (
+                <fieldset
+                  className="grid gap-4"
+                  hidden={language.code !== shown}
+                  key={language.code}
+                  lang={language.code}
+                >
+                  <form.AppField name={`translations.${language.code}.name`}>
+                    {(field) => (
+                      <field.TextField
+                        autoComplete="off"
+                        description={
+                          language.enabled
+                            ? "Lowercase. The product URL follows the name."
+                            : "Optional until this language goes live."
+                        }
+                        label={
+                          <>
+                            Name
+                            <AiFilled when={aiFilled.has("translations")} />
+                          </>
+                        }
+                        onChange={(e) =>
+                          setText(
+                            language.code,
+                            "name",
+                            e.target.value.toLowerCase(),
+                          )
+                        }
+                        placeholder={defaultText(language.code, "name")}
+                        spellCheck={false}
+                        value={field.state.value ?? ""}
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField
+                    name={`translations.${language.code}.description`}
+                  >
+                    {(field) => (
+                      <field.TextareaField
+                        className="min-h-40"
+                        label={
+                          <>
+                            Description
+                            <AiFilled when={aiFilled.has("translations")} />
+                          </>
+                        }
+                        onChange={(e) =>
+                          setText(language.code, "description", e.target.value)
+                        }
+                        placeholder={defaultText(language.code, "description")}
+                        value={field.state.value ?? ""}
+                      />
+                    )}
+                  </form.AppField>
+                </fieldset>
+              ))}
             </FieldGroup>
           </CardContent>
         </Card>
@@ -639,12 +748,12 @@ export function ProductEditor({
           selector={(state) =>
             [
               state.values.categoryId,
-              state.values.name,
+              state.values.translations[locale]?.name ?? "",
               state.submissionAttempts,
             ] as const
           }
         >
-          {([categoryId, productName, attempts]) => (
+          {([categoryId, name, attempts]) => (
             <form.Field name="stock">
               {(field) => (
                 <VariantsCard
@@ -655,7 +764,7 @@ export function ProductEditor({
                   filled={aiFilled.has("stock")}
                   onChange={field.handleChange}
                   product={saved}
-                  productName={productName}
+                  productName={name}
                   resetKey={`${saved?.version}:${discards}`}
                   showErrors={attempts > 0}
                   value={field.state.value}
@@ -701,10 +810,10 @@ export function ProductEditor({
                       saved,
                       picked,
                       attributes,
-                      form.getFieldValue("name"),
+                      productName(),
                       "VARIANT",
                     )
-                  : settle(picked, attributes, form.getFieldValue("name"));
+                  : settle(picked, attributes, productName());
               });
             },
           }}
@@ -861,7 +970,7 @@ function CategoryCard({
   savedId,
   value,
 }: Omit<ComponentProps<typeof CategoryActions>, "category"> & {
-  categories: CategoryModel.categoryResult[];
+  categories: CategoryModel.publicCategoryResult[];
   filled: boolean;
   hint: string;
   value: string;
@@ -888,6 +997,7 @@ function CategoryCard({
               savedId={savedId}
             />
           }
+          placeholder="Pick a category…"
         />
         {selected ? <CategoryAttributes category={selected} /> : null}
       </CardContent>
@@ -953,7 +1063,7 @@ function CollectionsCard({
   );
 }
 
-type Status = ProductModel.productResult["status"];
+type Status = Product["status"];
 
 function StatusCard({
   filled,
@@ -1004,11 +1114,7 @@ function StatusCard({
   );
 }
 
-function DeleteProductCard({
-  product,
-}: {
-  product: ProductModel.productResult;
-}) {
+function DeleteProductCard({ product }: { product: Product }) {
   const navigate = useNavigate();
   return (
     <Card className="ring-destructive/25">

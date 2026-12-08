@@ -48,16 +48,19 @@ import { createContext, use, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
+import { problemLines } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatCount, label } from "../../../../lib/format";
+import { useLocales } from "../../../../lib/locales";
+import type { Product } from "./product-view";
+import { productView } from "./product-view";
 import type { ProductsQuery } from "./products-query";
 import { STATUSES, useProductsQuery } from "./products-query";
 import { stockDraft, stockDraftOf, StockInput, stockOperations } from "./stock";
 
 const quickEditBody = t.Object({
-  ...t.Required(
-    t.Pick(ProductModel.patchBody, ["name", "description", "status"]),
-  ).properties,
+  ...ProductModel.productTranslation.properties,
+  ...t.Required(t.Pick(ProductModel.patchBody, ["status"])).properties,
   stock: stockDraft,
 });
 
@@ -190,8 +193,11 @@ function Loaded({
   id: string;
   onDone: () => void;
 }) {
-  const { data, error } = useQuery(api.products({ id }).get.live());
-  const live = data && ProductModel.adminView(data);
+  const { locale } = useLocales();
+  const { data, error } = useQuery(
+    api.products({ id }).get.live({ query: { locale } }),
+  );
+  const live = data && productView(ProductModel.adminView(data), locale);
   const [held, setHeld] = useState(live);
   if (live && live.version !== held?.version && !(held && dirty.current)) {
     setHeld(live);
@@ -228,14 +234,12 @@ function Loaded({
   );
 }
 
-export const variantName = (
-  variant: ProductModel.productResult["variants"][number],
-) =>
+export const variantName = (variant: Product["variants"][number]) =>
   variant.attributeValues.map((v) => v.value).join(" · ") ||
   variant.sku ||
   "Default";
 
-const fieldsOf = (product: ProductModel.productResult) => ({
+const fieldsOf = (product: Product) => ({
   name: product.name,
   description: product.description,
   status: product.status,
@@ -250,9 +254,10 @@ function QuickEditForm({
 }: {
   dirty: RefObject<boolean>;
   onDone: () => void;
-  product: ProductModel.productResult;
+  product: Product;
   stale: boolean;
 }) {
+  const { locale } = useLocales();
   const [failure, setFailure] = useState<{ message: string }[]>([]);
   const failureRef = useRef<HTMLDivElement>(null);
   const form = useAppForm({
@@ -273,26 +278,27 @@ function QuickEditForm({
     },
     onSubmit: async ({ value }) => {
       setFailure([]);
-      const { inventories, variants } = stockOperations(product, value.stock);
+      const name = value.name === product.name ? undefined : value.name;
+      const description =
+        value.description === product.description
+          ? undefined
+          : value.description;
       const { error } = await api.products({ id: product.id }).patch(
         {
-          ...(value.name === product.name ? {} : { name: value.name }),
-          ...(value.description === product.description
-            ? {}
-            : { description: value.description }),
-          ...(value.status === product.status ? {} : { status: value.status }),
-          ...(inventories && { inventories }),
-          ...(variants && { variants }),
+          translations: {
+            update:
+              (name ?? description) === undefined
+                ? []
+                : [{ locale, name, description }],
+          },
+          status: value.status,
+          ...stockOperations(product, value.stock),
         },
         { headers: { "x-version": product.version } },
       );
       if (error) {
         flushSync(() =>
-          setFailure(
-            "details" in error.value
-              ? error.value.details.subErrors
-              : [{ message: error.value.detail ?? error.value.title }],
-          ),
+          setFailure(problemLines(error.value).map((message) => ({ message }))),
         );
         failureRef.current?.scrollIntoView({ block: "nearest" });
         return;
@@ -335,7 +341,7 @@ function QuickEditForm({
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             {thumbnail ? (
               <img
-                alt={thumbnail.altText ?? ""}
+                alt=""
                 className="bg-muted size-28 shrink-0 rounded-lg object-contain"
                 height={112}
                 src={thumbnail.urlMedium}

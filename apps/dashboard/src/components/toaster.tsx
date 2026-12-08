@@ -21,10 +21,20 @@ export function Toaster() {
   );
 }
 
-export const toastProblem = ({
-  detail,
-  title,
-}: {
+interface Problem {
   detail?: string;
+  details?: {
+    problems?: { detail: string }[];
+    subErrors?: { message: string }[];
+  };
   title?: string;
-}) => toast.error(detail ?? title ?? "Something went wrong. Try again.");
+}
+
+export const problemLines = ({ detail, details, title }: Problem) =>
+  details?.problems?.map((problem) => problem.detail) ??
+  details?.subErrors?.map((sub) => sub.message) ?? [
+    detail ?? title ?? "Something went wrong. Try again.",
+  ];
+
+export const toastProblem = (problem: Problem) =>
+  toast.error(problemLines(problem).join("\n"));

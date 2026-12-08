@@ -42,6 +42,7 @@ import {
   formatTotalStock,
   label,
 } from "../../../../lib/format";
+import { useLocales } from "../../../../lib/locales";
 import { BulkActions } from "./bulk-actions";
 import { useQuickEditContext } from "./product-quick-edit";
 import type { ProductsQuery } from "./products-query";
@@ -139,11 +140,13 @@ export function ProductsTable({
     onSort: update,
   };
   const { isNavigating } = useRouter();
+  const { locale } = useLocales();
   const infinite = useInfiniteQuery(
     (index) =>
       api.products.get.live({
         query: {
           ...listQuery(query),
+          locale,
           skip: index * PAGE_SIZE,
           take: PAGE_SIZE,
         },
@@ -176,8 +179,8 @@ export function ProductsTable({
     >
       {selected.size ? (
         <BulkActions
-          ids={[...selected]}
           onDone={() => setSelected(new Set())}
+          products={products.filter((product) => selected.has(product.id))}
         />
       ) : null}
       <div className="bg-card overflow-hidden rounded-xl border">

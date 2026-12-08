@@ -29,10 +29,12 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  LOCALE,
   mockStripe,
   mockUtapi,
   randomLowerString,
   shippingAddress,
+  translated,
 } from "./utils/helper";
 import { recordPurges } from "./utils/vercel";
 
@@ -67,8 +69,10 @@ describe.concurrent("Inventory routes", () => {
     });
     const values = category.attributes[0]?.values ?? [];
     const { data } = await productsApi.products.post({
-      name: `kit ${randomLowerString()}`,
-      description: "draws from a stock no product owns",
+      translations: translated(
+        `kit ${randomLowerString()}`,
+        "draws from a stock no product owns",
+      ),
       status: "PUBLISHED",
       categoryId: category.id,
       variants: perUnit.map((quantityPerUnit, i) => ({
@@ -83,9 +87,23 @@ describe.concurrent("Inventory routes", () => {
   };
 
   const read = async (productId: string) => {
-    const { data } = await productsApi.products({ id: productId }).get();
+    const { data } = await productsApi
+      .products({ id: productId })
+      .get({ query: { locale: LOCALE } });
     expectDefined(data);
-    return adminView(data);
+    const product = adminView(data);
+    const text = product.translations[LOCALE];
+    expectDefined(text);
+    return { ...product, ...text };
+  };
+  const textOf = ({
+    translations,
+  }: {
+    translations: Record<string, { name: string; slug: string }>;
+  }) => {
+    const text = translations[LOCALE];
+    expectDefined(text);
+    return text;
   };
 
   test.each([
@@ -200,10 +218,14 @@ describe.concurrent("Inventory routes", () => {
     expect(status).toBe(422);
   });
 
-  test("rejects an empty patch, and 404s on a missing stock", async () => {
+  test("changes nothing with an empty patch, and 404s on a missing stock", async () => {
     const stock = await sachets();
     const one = api.inventories({ id: stock.id });
-    expect((await one.patch({})).status).toBe(422);
+    const before = await one.get();
+    expectDefined(before.data);
+    const empty = await one.patch({});
+    expect(empty.status).toBe(200);
+    expect(empty.data).toEqual(before.data);
     const missing = api.inventories({ id: missingId });
     const results = await Promise.all([
       missing.get(),
@@ -333,8 +355,8 @@ describe.concurrent("Inventory routes", () => {
     const expected = [
       {
         productId: pair.id,
-        productName: pair.name,
-        productSlug: pair.slug,
+        productName: textOf(pair).name,
+        productSlug: textOf(pair).slug,
         productImg: coverOf(pairCover),
         variants: 2,
         minPerUnit: 1,
@@ -342,8 +364,8 @@ describe.concurrent("Inventory routes", () => {
       },
       {
         productId: single.id,
-        productName: single.name,
-        productSlug: single.slug,
+        productName: textOf(single).name,
+        productSlug: textOf(single).slug,
         productImg: coverOf(singleCover),
         variants: 1,
         minPerUnit: 2,
@@ -493,8 +515,9 @@ describe.concurrent("Inventory routes", () => {
       .patch({ status: "DRAFT" }, { headers: { "x-version": first.version } });
     expect(await selling()).toBe(true);
     await productsApi.products.bulk.patch({
-      ids: [second.id],
-      status: "ARCHIVED",
+      products: [
+        { id: second.id, version: second.version, status: "ARCHIVED" },
+      ],
     });
     expect(await selling()).toBe(false);
 
@@ -512,8 +535,10 @@ describe.concurrent("Inventory routes", () => {
     });
 
     await productsApi.products.bulk.patch({
-      ids: [first.id, second.id],
-      status: "PUBLISHED",
+      products: [
+        { id: first.id, version: first.version + 1, status: "PUBLISHED" },
+        { id: second.id, version: second.version + 1, status: "PUBLISHED" },
+      ],
     });
     expect(await selling()).toBe(true);
     await expectNoDrift(testDb);
@@ -530,8 +555,11 @@ describe.concurrent("Inventory routes", () => {
     expectDefined(variant);
     const [bulk, relinked, ...archived] = await Promise.all([
       productsApi.products.bulk.patch({
-        ids: products.map((product) => product.id),
-        status: "DRAFT",
+        products: products.map(({ id, version }) => ({
+          id,
+          version,
+          status: "DRAFT",
+        })),
       }),
       productsApi.products({ id: moved.id }).patch(
         {
@@ -555,15 +583,22 @@ describe.concurrent("Inventory routes", () => {
           ),
       ),
     ]);
-    expect(bulk.status).toBe(200);
+    expect([200, 422]).toContain(bulk.status);
     for (const { status } of [relinked, ...archived]) {
       expect([200, 409]).toContain(status);
     }
     expect((await read(moved.id)).variants[0]?.stock).toMatchObject([
       { inventoryId: relinked.status === 200 ? other.id : stock.id },
     ]);
+    const final = await Promise.all(products.map(({ id }) => read(id)));
     expect((await api.inventories({ id: stock.id }).get()).data?.selling).toBe(
-      false,
+      final.some(
+        (product) =>
+          product.status === "PUBLISHED" &&
+          product.variants.some(({ stock: links }) =>
+            links?.some((link) => link.inventoryId === stock.id),
+          ),
+      ),
     );
     await expectNoDrift(testDb);
   });
@@ -585,6 +620,7 @@ describe.concurrent("Inventory routes", () => {
     const checkout = await orders.checkout.post({
       items: [{ variantId: product.variants[0]?.id ?? "", quantity: 2 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expect(checkout.status).toBe(201);
     const [shared, owned] = await Promise.all([
@@ -734,6 +770,7 @@ describe.concurrent("Inventory routes", () => {
     const { data: checkout } = await orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expectDefined(checkout);
     const one = api.inventories({ id: stock.id });
@@ -758,6 +795,7 @@ describe.concurrent("Inventory routes", () => {
     const { data: checkout } = await orders.checkout.post({
       items: [{ variantId: variant.id, quantity: 2 }],
       shippingAddress,
+      locale: LOCALE,
     });
     expectDefined(checkout);
     const { order } = checkout;

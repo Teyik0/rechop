@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 
 import { testDb } from "../setup";
@@ -7,9 +8,13 @@ import {
   createTestCategory,
   expectDefined,
   file,
+  LOCALE,
+  named,
   randomLowerString,
 } from "../utils/helper";
 import { api, filePath1 } from "./setup";
+
+const publicApi = treaty(categoryRouter);
 
 describe.concurrent("category GET", () => {
   test("should filter and paginate categories", async () => {
@@ -21,7 +26,7 @@ describe.concurrent("category GET", () => {
       attributeValueCount: 1,
     });
     const { data, status } = await api.categories.get({
-      query: { name: "FILTERED CATEGORY", take: 1, skip: 0 },
+      query: { locale: LOCALE, name: "FILTERED CATEGORY", take: 1, skip: 0 },
     });
     expect(status).toBe(200);
     expectDefined(data);
@@ -33,7 +38,7 @@ describe.concurrent("category GET", () => {
     });
     expect(data[0]).not.toHaveProperty("imageId");
     const next = await api.categories.get({
-      query: { name, take: 1, skip: 1 },
+      query: { locale: LOCALE, name, take: 1, skip: 1 },
     });
     expect(next.status).toBe(200);
     expect(next.data).toEqual([]);
@@ -46,36 +51,146 @@ describe.concurrent("category GET", () => {
       names.map((name) => createTestCategory({ testDb, name })),
     );
     const first = await api.categories.get({
-      query: { name: prefix, take: 2 },
+      query: { locale: LOCALE, name: prefix, take: 2 },
     });
     expectDefined(first.data?.[0]);
-    const patched = await api
-      .categories({ id: first.data[0].id })
-      .patch({ attributes: { create: [{ name: "origin", values: ["abc"] }] } });
+    const patched = await api.categories({ id: first.data[0].id }).patch(
+      {
+        attributes: {
+          create: [
+            {
+              translations: named("origin"),
+              values: [{ translations: named("abc") }],
+            },
+          ],
+        },
+      },
+      { headers: { "x-version": first.data[0].version } },
+    );
     expect(patched.status).toBe(200);
     const second = await api.categories.get({
-      query: { name: prefix, take: 2, skip: 2 },
+      query: { locale: LOCALE, name: prefix, take: 2, skip: 2 },
     });
     expect(
       [...first.data, ...(second.data ?? [])].map(({ name }) => name),
     ).toEqual(names.toSorted());
   });
 
+  test("should keep the order of attributes and values after a patch", async () => {
+    const category = await createTestCategory({
+      testDb,
+      attributeCount: 2,
+      attributeValueCount: 3,
+    });
+    const route = api.categories({ id: category.id });
+    const before = await route.get({ query: { locale: LOCALE } });
+    const [first] = before.data?.attributes ?? [];
+    expectDefined(first?.values[0]);
+    const ids = before.data?.attributes.map(({ id }) => id);
+    const valueIds = first.values.map(({ id }) => id);
+    expect(ids).toEqual(ids?.toSorted());
+    expect(valueIds).toEqual(valueIds.toSorted());
+
+    const patched = await route.patch(
+      {
+        attributes: {
+          update: [
+            {
+              id: first.id,
+              translations: { update: named("renamed attribute") },
+            },
+          ],
+        },
+        values: {
+          update: [
+            {
+              id: first.values[0].id,
+              translations: { update: named("renamed value") },
+            },
+          ],
+        },
+      },
+      { headers: { "x-version": category.version } },
+    );
+    expect(patched.status).toBe(200);
+    const after = await route.get({ query: { locale: LOCALE } });
+    for (const result of [patched.data, after.data]) {
+      expect(result?.attributes.map(({ id }) => id)).toEqual(ids);
+      expect(result?.attributes[0]?.values.map(({ id }) => id)).toEqual(
+        valueIds,
+      );
+    }
+  });
+
+  test("should resolve the public category in the requested language", async () => {
+    const category = await createTestCategory({
+      testDb,
+      attributeCount: 1,
+      attributeValueCount: 1,
+    });
+    const [attribute] = category.attributes;
+    expectDefined(attribute);
+    const { data, status } = await publicApi
+      .categories({ id: category.id })
+      .get({ query: { locale: LOCALE } });
+    expect(status).toBe(200);
+    expect(data).toMatchObject({
+      id: category.id,
+      name: category.name,
+      attributes: [
+        {
+          id: attribute.id,
+          name: attribute.name,
+          values: [{ value: attribute.values[0]?.value }],
+        },
+      ],
+    });
+  });
+
+  test("should return every translation to an admin", async () => {
+    const category = await createTestCategory({ testDb });
+    const { data } = await api
+      .categories({ id: category.id })
+      .get({ query: { locale: LOCALE } });
+    expect(data).toMatchObject({ name: { [LOCALE]: category.name } });
+  });
+
+  test.each(["nl", "de"] as const)(
+    "should reject the unavailable language %p",
+    async (locale) => {
+      const category = await createTestCategory({ testDb });
+      const list = await api.categories.get({ query: { locale } });
+      const one = await publicApi
+        .categories({ id: category.id })
+        .get({ query: { locale } });
+      for (const { error } of [list, one]) {
+        expect(error).toMatchObject({
+          status: 404,
+          value: { code: "LOCALE_NOT_AVAILABLE" },
+        });
+      }
+    },
+  );
+
   test.each(["%", "_", "\\"])("should search %p literally", async (name) => {
     await createTestCategory({ testDb });
-    const { data, status } = await api.categories.get({ query: { name } });
+    const { data, status } = await api.categories.get({
+      query: { locale: LOCALE, name },
+    });
     expect(status).toBe(200);
     expect(data).toEqual([]);
   });
 
   test.each([
-    "name=%00",
-    `name=${"a".repeat(101)}`,
-    "skip=99999999999999999999",
-    "skip=-1",
-    "take=1.5",
-    "take=0",
-    "take=101",
+    "",
+    "name=epices",
+    "locale=fr&name=%00",
+    `locale=fr&name=${"a".repeat(101)}`,
+    "locale=fr&skip=99999999999999999999",
+    "locale=fr&skip=-1",
+    "locale=fr&take=1.5",
+    "locale=fr&take=0",
+    "locale=fr&take=101",
   ])("should reject the query %s", async (query) => {
     const { status } = await categoryRouter.handle(`/categories?${query}`);
     expect(status).toBe(422);
@@ -84,7 +199,7 @@ describe.concurrent("category GET", () => {
   test("should return 404 for a non-existent category", async () => {
     const result = await api
       .categories({ id: "00000000-0000-0000-0000-000000000000" })
-      .get();
+      .get({ query: { locale: LOCALE } });
     expect(result.error).toMatchObject({
       status: 404,
       value: { code: "CATEGORY_NOT_FOUND", detail: "Category not found" },
@@ -96,17 +211,16 @@ describe.concurrent("category GET", () => {
 
     const { data: createdCategory, status: postStatus } =
       await api.categories.post({
-        name,
+        translations: named(name),
         file: file(filePath1),
       });
 
     expect(postStatus).toBe(201);
     expectDefined(createdCategory);
 
-    // Now, get the category by its id
     const { data, status, error } = await api
       .categories({ id: createdCategory.id })
-      .get();
+      .get({ query: { locale: LOCALE } });
 
     expect(error).toBeNull();
     expect(status).toBe(200);
@@ -120,7 +234,7 @@ describe.concurrent("category GET", () => {
   test("should return the product count", async () => {
     const { data: createdCategory, status: postStatus } =
       await api.categories.post({
-        name: "created category to count",
+        translations: named("created category to count"),
         file: file(filePath1),
       });
 

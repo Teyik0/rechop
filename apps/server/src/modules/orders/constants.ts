@@ -1,3 +1,5 @@
+import type Stripe from "stripe";
+
 import type * as OrderModel from "./model";
 
 export const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
@@ -16,6 +18,43 @@ export const PERIODS = {
   "90d": "90 days",
   "365d": "365 days",
 } satisfies Record<OrderModel.OrderPeriod, string>;
+
+export const STRIPE_LOCALES: ReadonlySet<string> =
+  new Set<Stripe.Checkout.SessionCreateParams.Locale>([
+    "bg",
+    "cs",
+    "da",
+    "de",
+    "el",
+    "en",
+    "es",
+    "et",
+    "fi",
+    "fr",
+    "hr",
+    "hu",
+    "id",
+    "it",
+    "ja",
+    "ko",
+    "lt",
+    "lv",
+    "ms",
+    "mt",
+    "nb",
+    "nl",
+    "pl",
+    "pt",
+    "ro",
+    "ru",
+    "sk",
+    "sl",
+    "sv",
+    "th",
+    "tr",
+    "vi",
+    "zh",
+  ]);
 
 export const ORDER_NUMBER = /^[1-9]\d{0,9}$/u;
 export const MAX_ORDER_NUMBER = 2_147_483_647;

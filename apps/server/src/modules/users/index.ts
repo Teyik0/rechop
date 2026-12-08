@@ -1,8 +1,9 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
+import { t, TAKE_MAX } from "../shared";
 import * as UserModel from "./model";
 import { userService } from "./service";
 
@@ -20,7 +21,9 @@ export const userRouter = new Elysia({
     {
       access: "admin",
       query: UserModel.getQuery,
-      response: { 200: t.Array(UserModel.userListItem) },
+      response: {
+        200: t.Array(UserModel.userListItem, { maxItems: TAKE_MAX }),
+      },
       mcp: {
         name: "list_users",
         description:
@@ -69,7 +72,7 @@ export const accountRouter = new Elysia({
     "/sessions",
     {
       access: "login",
-      response: { 200: t.Array(UserModel.sessionItem) },
+      response: { 200: t.ArrayUnbounded(UserModel.sessionItem) },
     },
     async ({ set, user }) => {
       set.headers["cache-control"] = "private, no-store";
@@ -92,7 +95,7 @@ export const accountRouter = new Elysia({
     "/apps",
     {
       access: "login",
-      response: { 200: t.Array(UserModel.appItem) },
+      response: { 200: t.ArrayUnbounded(UserModel.appItem) },
     },
     async ({ set, user }) => {
       set.headers["cache-control"] = "private, no-store";

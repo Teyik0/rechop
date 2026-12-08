@@ -30,10 +30,11 @@ import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
 import { and, eq, getTableColumns, lt } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 import { log } from "evlog";
 
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
+import { t } from "../shared";
 import {
   CHAT_INSTRUCTIONS,
   MCP_INSTRUCTIONS,

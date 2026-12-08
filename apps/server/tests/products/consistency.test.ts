@@ -25,10 +25,13 @@ import {
   expectNoDrift,
   expireCdnCopies,
   file,
+  inLocale,
+  LOCALE,
   mockUtapi,
   ownStock,
   randomLowerString,
   runBlocked,
+  translated,
   waitFor,
 } from "../utils/helper";
 
@@ -88,8 +91,7 @@ describe.concurrent("products", () => {
   it("returns the same object from post, patch, getById and getBySlug", async () => {
     const { product, category } = await setup();
     const { data: posted } = await api.products.post({
-      name: `same shape ${randomLowerString()}`,
-      description: "shape",
+      translations: translated(`same shape ${randomLowerString()}`, "shape"),
       status: "DRAFT",
       categoryId: category.id,
       ...ownStock([
@@ -99,9 +101,11 @@ describe.concurrent("products", () => {
     });
     expectDefined(posted);
     const [byId, bySlug, postedById] = await Promise.all([
-      api.products({ id: product.id }).get(),
-      api.products.slug({ slug: product.slug }).get(),
-      api.products({ id: posted.id }).get(),
+      api.products({ id: product.id }).get({ query: { locale: LOCALE } }),
+      api.products
+        .slug({ slug: inLocale(product.translations).slug })
+        .get({ query: { locale: LOCALE } }),
+      api.products({ id: posted.id }).get({ query: { locale: LOCALE } }),
     ]);
     expect(byId.data).toEqual(product);
     expect(bySlug.data).toEqual(product);
@@ -112,8 +116,10 @@ describe.concurrent("products", () => {
   it("rejects a duplicate name without uploading", async () => {
     const { product, category } = await setup();
     const { error } = await api.products.post({
-      name: product.name,
-      description: "duplicate",
+      translations: translated(
+        inLocale(product.translations).name,
+        "duplicate",
+      ),
       status: "DRAFT",
       categoryId: category.id,
       ...ownStock([
@@ -130,7 +136,9 @@ describe.concurrent("products", () => {
       .map((upload) => (upload as unknown as File).name);
     expect(
       uploaded.filter((name) =>
-        name.startsWith(product.name.replaceAll(" ", "-")),
+        name.startsWith(
+          inLocale(product.translations).name.replaceAll(" ", "-"),
+        ),
       ),
     ).toHaveLength(6); // the 2 images of setup()
   });
@@ -140,19 +148,25 @@ describe.concurrent("products", () => {
       setup(),
       setup(),
     ]);
-    const { error } = await api
-      .products({ id: product.id })
-      .patch(
-        { name: other.name },
-        { headers: { "x-version": product.version } },
-      );
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        translations: {
+          update: [{ locale: LOCALE, name: inLocale(other.translations).name }],
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
     expect(error).toMatchObject({
       status: 409,
       value: { code: "PRODUCT_NAME_ALREADY_EXISTS" },
     });
-    expect((await api.products({ id: product.id }).get()).data).toEqual(
-      product,
-    );
+    expect(
+      (
+        await api
+          .products({ id: product.id })
+          .get({ query: { locale: LOCALE } })
+      ).data,
+    ).toEqual(product);
   });
 
   it("rolls back everything on a SKU conflict and leaves the uploads to the cleanup", async () => {
@@ -160,8 +174,7 @@ describe.concurrent("products", () => {
     const sku = crypto.randomUUID();
     const variant = { price: 1, sku };
     const { data: owner } = await api.products.post({
-      name: `sku owner ${randomLowerString()}`,
-      description: "owner",
+      translations: translated(`sku owner ${randomLowerString()}`, "owner"),
       status: "DRAFT",
       categoryId: category.id,
       ...ownStock([
@@ -174,7 +187,7 @@ describe.concurrent("products", () => {
     const name = `sku conflict ${randomLowerString()}`;
     const { error } = await api.products({ id: product.id }).patch(
       {
-        name,
+        translations: { update: [{ locale: LOCALE, name }] },
         variants: {
           create: [
             { ...variant, stock: null, attributeValueIds: values.slice(1, 2) },
@@ -188,9 +201,13 @@ describe.concurrent("products", () => {
       status: 409,
       value: { code: "VARIANT_SKU_ALREADY_EXISTS" },
     });
-    expect((await api.products({ id: product.id }).get()).data).toEqual(
-      product,
-    );
+    expect(
+      (
+        await api
+          .products({ id: product.id })
+          .get({ query: { locale: LOCALE } })
+      ).data,
+    ).toEqual(product);
     const uploaded = uploadFiles.mock.calls
       .flat(2)
       .map((upload) => upload as unknown as File & { customId: string })
@@ -222,9 +239,7 @@ describe.concurrent("products", () => {
       { headers: { "x-version": product.version } },
     );
     expectDefined(data);
-    expect(data.images).toMatchObject([
-      { id: first.id, position: 0, altText: first.altText },
-    ]);
+    expect(data.images).toMatchObject([{ id: first.id, position: 0 }]);
     expect(data.images[0]?.keyLarge).not.toBe(first.keyLarge);
 
     const keys = [first, second].flatMap(imageKeys);
@@ -279,9 +294,13 @@ describe.concurrent("products", () => {
       status: 409,
       value: { code: "PRODUCT_HAS_COMMENTS" },
     });
-    expect((await api.products({ id: product.id }).get()).data).toEqual(
-      product,
-    );
+    expect(
+      (
+        await api
+          .products({ id: product.id })
+          .get({ query: { locale: LOCALE } })
+      ).data,
+    ).toEqual(product);
     expect(await queued(product.images.flatMap(imageKeys))).toBe(0);
   });
 
@@ -311,7 +330,19 @@ describe.concurrent("products", () => {
     for (const { error } of [foreignUpdate, foreignDelete]) {
       expect(error).toMatchObject({
         status: 422,
-        value: { code: "INVALID_VARIANT_OPERATIONS", field: "variants" },
+        value: {
+          code: "PATCH_REJECTED",
+          details: {
+            problems: [
+              {
+                field: "variants",
+                code: "PRODUCT_VARIANT_NOT_FOUND",
+                ids: [foreign],
+                detail: `This product has no variant ${foreign} to update or delete. Use variant ids from get_product.`,
+              },
+            ],
+          },
+        },
       });
     }
     for (const { error } of [updatedAndDeleted, updatedTwice]) {
@@ -320,7 +351,10 @@ describe.concurrent("products", () => {
         value: { type: "validation", property: "/variants" },
       });
     }
-    expect((await api.products({ id: other.id }).get()).data).toEqual(other);
+    expect(
+      (await api.products({ id: other.id }).get({ query: { locale: LOCALE } }))
+        .data,
+    ).toEqual(other);
   });
 
   it("detects a combination duplicated with a variant whose values are not updated", async () => {
@@ -476,9 +510,13 @@ describe.concurrent("products", () => {
         },
       },
     });
-    expect((await api.products({ id: product.id }).get()).data).toEqual(
-      product,
-    );
+    expect(
+      (
+        await api
+          .products({ id: product.id })
+          .get({ query: { locale: LOCALE } })
+      ).data,
+    ).toEqual(product);
   });
 
   it("rejects an unpublishable product instead of drafting it", async () => {
@@ -493,8 +531,7 @@ describe.concurrent("products", () => {
     const headers = { "x-version": product.version };
     const results = await Promise.all([
       api.products.post({
-        name,
-        description: "free",
+        translations: translated(name, "free"),
         status: "PUBLISHED",
         categoryId: category.id,
         ...ownStock([
@@ -527,11 +564,15 @@ describe.concurrent("products", () => {
         value: { code: "PUBLISH_PRICE_REQUIRED" },
       });
     }
-    expect((await api.products({ id: product.id }).get()).data).toEqual(
-      product,
-    );
     expect(
-      await db.query.product.findFirst({ where: { name } }),
+      (
+        await api
+          .products({ id: product.id })
+          .get({ query: { locale: LOCALE } })
+      ).data,
+    ).toEqual(product);
+    expect(
+      await db.query.product.findFirst({ where: { translations: { name } } }),
     ).toBeUndefined();
   });
 
@@ -585,23 +626,32 @@ describe.concurrent("products", () => {
     const { status } = await api
       .products({ id: product.id })
       .patch(
-        { description: "" },
+        { translations: { update: [{ locale: LOCALE, description: "" }] } },
         { headers: { "x-version": product.version } },
       );
     expect(status).toBe(422);
   });
 
-  it("returns CATEGORY_NOT_FOUND for a missing category", async () => {
+  it("lists PRODUCT_CATEGORY_NOT_FOUND for a missing category", async () => {
     const { product } = await setup();
+    const categoryId = Bun.randomUUIDv7();
     const { error } = await api
       .products({ id: product.id })
-      .patch(
-        { categoryId: Bun.randomUUIDv7() },
-        { headers: { "x-version": product.version } },
-      );
+      .patch({ categoryId }, { headers: { "x-version": product.version } });
     expect(error).toMatchObject({
-      status: 404,
-      value: { code: "CATEGORY_NOT_FOUND" },
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            {
+              field: "categoryId",
+              code: "PRODUCT_CATEGORY_NOT_FOUND",
+              ids: [categoryId],
+            },
+          ],
+        },
+      },
     });
   });
 
@@ -618,7 +668,9 @@ describe.concurrent("products", () => {
       () =>
         api.products({ id: product.id }).patch(
           {
-            description: "stale",
+            translations: {
+              update: [{ locale: LOCALE, description: "stale" }],
+            },
             images: { create: [{ position: 2, file: file(filePath) }] },
           },
           { headers: { "x-version": product.version } },
@@ -633,8 +685,10 @@ describe.concurrent("products", () => {
       status: 409,
       value: { code: "VERSION_CONFLICT" },
     });
-    const { data } = await api.products({ id: product.id }).get();
-    expect(data?.description).toBe(product.description);
+    const { data } = await api
+      .products({ id: product.id })
+      .get({ query: { locale: LOCALE } });
+    expect(data).toMatchObject({ translations: product.translations });
     expect(data?.images).toEqual(product.images);
   });
 
@@ -654,10 +708,12 @@ describe.concurrent("products", () => {
       async () => undefined,
     );
     expect(error).toMatchObject({
-      status: 400,
-      value: { code: "PRODUCT_CATEGORY_NOT_FOUND" },
+      status: 422,
+      value: { code: "PRODUCT_CATEGORY_NOT_FOUND", field: "categoryId" },
     });
-    const { data } = await api.products({ id: product.id }).get();
+    const { data } = await api
+      .products({ id: product.id })
+      .get({ query: { locale: LOCALE } });
     expect(data).toEqual(product);
     await expectNoDrift(testDb);
   });
@@ -691,10 +747,12 @@ describe.concurrent("products", () => {
       async () => undefined,
     );
     expect(error).toMatchObject({
-      status: 400,
-      value: { code: "VARIANT_ATTRIBUTE_VALUE_NOT_FOUND" },
+      status: 422,
+      value: { code: "VARIANT_ATTRIBUTE_VALUE_NOT_FOUND", field: "variants" },
     });
-    const { data } = await api.products({ id: product.id }).get();
+    const { data } = await api
+      .products({ id: product.id })
+      .get({ query: { locale: LOCALE } });
     expect(data).toMatchObject({
       version: product.version,
       variants: product.variants,
@@ -704,36 +762,67 @@ describe.concurrent("products", () => {
 });
 
 describe.concurrent("products bulk", () => {
-  it("rejects missing products, repeated ids and oversized batches", async () => {
+  it("lists every product it cannot update and saves nothing", async () => {
+    const [product, stale] = await createTestProducts(testDb, 2);
+    expectDefined(product);
+    expectDefined(stale);
+    const absent = Bun.randomUUIDv7();
+    const { error } = await api.products.bulk.patch({
+      products: [
+        { id: product.id, version: product.version, status: "ARCHIVED" },
+        { id: absent, version: 1, status: "ARCHIVED" },
+        { id: stale.id, version: stale.version + 4, status: "ARCHIVED" },
+      ],
+    });
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        code: "BULK_PRODUCTS_REJECTED",
+        details: {
+          products: [
+            { id: absent, code: "PRODUCT_NOT_FOUND" },
+            {
+              id: stale.id,
+              name: stale.name,
+              code: "VERSION_CONFLICT",
+              version: stale.version,
+            },
+          ],
+        },
+      },
+    });
+    const { data } = await api
+      .products({ id: product.id })
+      .get({ query: { locale: LOCALE } });
+    expect(data).toMatchObject({
+      status: product.status,
+      version: product.version,
+    });
+  });
+
+  it("rejects repeated ids, empty changes and oversized batches", async () => {
     const [product] = await createTestProducts(testDb, 1);
     expectDefined(product);
-    const [missing, repeated, oversized] = await Promise.all([
+    const change = {
+      id: product.id,
+      version: product.version,
+      status: "ARCHIVED" as const,
+    };
+    const [repeated, empty, oversized] = await Promise.all([
+      api.products.bulk.patch({ products: [change, change] }),
       api.products.bulk.patch({
-        ids: [product.id, Bun.randomUUIDv7()],
-        status: "ARCHIVED",
+        products: [{ id: product.id, version: product.version }],
       }),
       api.products.bulk.patch({
-        ids: [product.id, product.id],
-        status: "ARCHIVED",
-      }),
-      api.products.bulk.patch({
-        ids: [
-          product.id,
-          ...Array.from({ length: MAX_BULK_PRODUCTS }, () =>
-            Bun.randomUUIDv7(),
-          ),
-        ],
-        status: "ARCHIVED",
+        products: Array.from({ length: MAX_BULK_PRODUCTS + 1 }, () => ({
+          ...change,
+          id: Bun.randomUUIDv7(),
+        })),
       }),
     ]);
-    expect(missing.error).toMatchObject({
-      status: 404,
-      value: { code: "PRODUCT_NOT_FOUND" },
-    });
     expect(repeated.status).toBe(422);
+    expect(empty.status).toBe(422);
     expect(oversized.status).toBe(422);
-    const { data } = await api.products({ id: product.id }).get();
-    expect(data?.status).toBe(product.status);
   });
 
   it("publishes nothing when one product cannot be published", async () => {
@@ -741,27 +830,39 @@ describe.concurrent("products bulk", () => {
     const [free] = await createTestProducts(testDb, 1, "DRAFT");
     expectDefined(free);
     const { error } = await api.products.bulk.patch({
-      ids: [product.id, free.id],
-      status: "PUBLISHED",
+      products: [
+        { id: product.id, version: product.version, status: "PUBLISHED" },
+        { id: free.id, version: free.version, status: "PUBLISHED" },
+      ],
     });
     expect(error).toMatchObject({
-      status: 400,
+      status: 422,
       value: {
-        code: "PUBLISH_PRICE_REQUIRED",
-        detail: expect.stringContaining(free.name),
+        code: "BULK_PRODUCTS_REJECTED",
+        details: {
+          products: [
+            { id: free.id, name: free.name, code: "PUBLISH_PRICE_REQUIRED" },
+          ],
+        },
       },
     });
-    const { data } = await api.products({ id: product.id }).get();
+    const { data } = await api
+      .products({ id: product.id })
+      .get({ query: { locale: LOCALE } });
     expect(data).toEqual(product);
   });
 
-  it("makes the version read before it stale", async () => {
+  it("returns the new versions and makes the old ones stale", async () => {
     const { product } = await setup();
     const { data } = await api.products.bulk.patch({
-      ids: [product.id],
-      status: "ARCHIVED",
+      products: [
+        { id: product.id, version: product.version, status: "ARCHIVED" },
+      ],
     });
-    expect(data).toEqual({ count: 1 });
+    expect(data).toEqual({
+      count: 1,
+      products: [{ id: product.id, version: product.version + 1 }],
+    });
     const { error } = await api
       .products({ id: product.id })
       .patch(

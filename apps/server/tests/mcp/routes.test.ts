@@ -10,6 +10,7 @@ import {
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { discountRouter } from "@spice-world/server/modules/discounts";
+import { localeRouter } from "@spice-world/server/modules/locales";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { mcpPlugin, routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
@@ -33,6 +34,7 @@ import {
   createTestUser,
   createTestVariant,
   expectDefined,
+  LOCALE,
 } from "../utils/helper";
 
 const echoRouter = new Elysia().use(mcpPlugin).post(
@@ -49,6 +51,7 @@ const echoRouter = new Elysia().use(mcpPlugin).post(
 );
 
 const api = new Elysia()
+  .use(localeRouter)
   .use(categoryRouter)
   .use(productsRouter)
   .use(ordersRouter)
@@ -190,6 +193,7 @@ describe.concurrent("MCP", () => {
 
     expect([...tools.keys()].sort()).toEqual([
       "add_discount_codes",
+      "add_language",
       "count_categories",
       "count_products",
       "create_discount",
@@ -207,19 +211,22 @@ describe.concurrent("MCP", () => {
       "list_categories",
       "list_discount_codes",
       "list_discounts",
+      "list_languages",
       "list_orders",
       "list_product_comments",
       "list_products",
       "order_facets",
       "product_facets",
+      "remove_language",
       "revenue",
       "search_discount_targets",
       "update_category",
       "update_discount",
+      "update_language",
       "update_order_shipping",
       "update_order_status",
       "update_product",
-      "update_products_status",
+      "update_products",
     ]);
     expect(tools.get("delete_product")).toMatchObject({
       annotations: { readOnlyHint: false, destructiveHint: true },
@@ -290,11 +297,29 @@ describe.concurrent("MCP", () => {
     });
   });
 
+  test("adds a language offline and keeps it from being the default", async () => {
+    const { token } = await connect({ scope: "mcp:write" });
+    const added = await callTool(token, "add_language", { code: "nb" });
+    expect(added).toEqual({
+      isError: false,
+      body: { code: "nb", enabled: false, isDefault: false },
+    });
+    const refused = await callTool(token, "update_language", {
+      code: "nb",
+      isDefault: true,
+    });
+    expect(refused.isError).toBe(true);
+    expect(JSON.stringify(refused.body)).toContain("LOCALE_DISABLED");
+    const { body: languages } = await callTool(token, "list_languages", {});
+    expect(languages).toContainEqual(added.body);
+  });
+
   test("keeps the shop tools out of the admin server, with shop scopes", () => {
     const shop = routeTools(api, "shop");
     expect(
       Object.fromEntries(shop.map(({ name, scope }) => [name, scope])),
     ).toEqual({
+      list_languages: "shop:read",
       list_products: "shop:read",
       get_product_by_slug: "shop:read",
       get_product: "shop:read",
@@ -344,7 +369,7 @@ describe.concurrent("MCP", () => {
     const { token } = await connect();
 
     const [byStock, byStatus, oneStatus] = await Promise.all([
-      callTool(token, "list_products", { sortBy: "stock" }),
+      callTool(token, "list_products", { locale: LOCALE, sortBy: "stock" }),
       callTool(token, "list_orders", { status: ["PAID", "PENDING"] }),
       callTool(token, "list_orders", { status: ["PAID"] }),
     ]);
@@ -364,9 +389,11 @@ describe.concurrent("MCP", () => {
     const order = await createTestOrder(testDb, userId, "FULFILLED");
     const { body: product } = await callTool(token, "get_product", {
       id: variant.productId,
+      locale: LOCALE,
     });
     const bySlug = await callTool(token, "get_product_by_slug", {
-      slug: product.slug,
+      slug: product.translations[LOCALE].slug,
+      locale: LOCALE,
     });
 
     const [renamed, missingTracking, shipped, recategorized] =
@@ -374,7 +401,9 @@ describe.concurrent("MCP", () => {
         callTool(token, "update_product", {
           id: variant.productId,
           x_version: product.version,
-          name: "renamed spice",
+          translations: {
+            update: [{ locale: LOCALE, name: "renamed spice" }],
+          },
         }),
         callTool(token, "update_order_shipping", {
           id: order.id,
@@ -387,19 +416,25 @@ describe.concurrent("MCP", () => {
         }),
         callTool(token, "update_category", {
           id: category.id,
-          name: "renamed category",
+          x_version: category.version,
+          translations: {
+            update: [{ locale: LOCALE, name: "renamed category" }],
+          },
         }),
       ]);
 
     const stale = await callTool(token, "update_product", {
       id: variant.productId,
       x_version: product.version,
-      name: "stale spice",
+      translations: { update: [{ locale: LOCALE, name: "stale spice" }] },
     });
 
     expect(renamed).toMatchObject({
       isError: false,
-      body: { name: "renamed spice", version: product.version + 1 },
+      body: {
+        translations: { [LOCALE]: { name: "renamed spice" } },
+        version: product.version + 1,
+      },
     });
     expect(stale).toMatchObject({ isError: true, body: { status: 409 } });
     expect(bySlug).toMatchObject({ isError: false, body: { id: product.id } });
@@ -413,7 +448,10 @@ describe.concurrent("MCP", () => {
     });
     expect(recategorized).toMatchObject({
       isError: false,
-      body: { name: "renamed category" },
+      body: {
+        name: { [LOCALE]: "renamed category" },
+        version: category.version + 1,
+      },
     });
   });
 
@@ -422,8 +460,11 @@ describe.concurrent("MCP", () => {
 
     const [invalid, missing, tooMany] = await Promise.all([
       callTool(token, "get_order", { id: "not-a-uuid" }),
-      callTool(token, "get_product", { id: crypto.randomUUID() }),
-      callTool(token, "list_products", { take: 1000 }),
+      callTool(token, "get_product", {
+        id: crypto.randomUUID(),
+        locale: LOCALE,
+      }),
+      callTool(token, "list_products", { locale: LOCALE, take: 1000 }),
     ]);
 
     expect(invalid).toMatchObject({ isError: true, body: { status: 422 } });

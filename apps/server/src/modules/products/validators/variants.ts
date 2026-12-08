@@ -1,6 +1,5 @@
-import { InvalidVariantOperations, VariantsValidationFailed } from "../errors";
+import { VariantsValidationFailed } from "../errors";
 import type * as ProductModel from "../model";
-import { hasUnknownIds } from "./operations";
 
 export interface VariantCategory {
   attributes: { id: string; values: { id: string }[] }[];
@@ -30,15 +29,6 @@ export function applyVariantOperations(
       })),
     ...(vOps.create ?? []),
   ];
-}
-
-export function validateVariantIds(
-  current: { id: string }[],
-  vOps: ProductModel.variantOperations,
-) {
-  if (hasUnknownIds(current, vOps)) {
-    return new InvalidVariantOperations();
-  }
 }
 
 export function validateVariants({

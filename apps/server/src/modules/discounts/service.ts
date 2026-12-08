@@ -18,6 +18,7 @@ import {
   discountTable,
   orderTable,
 } from "../../../drizzle/schema";
+import { VersionConflict } from "../errors";
 import { PAID_STATUSES } from "../orders/constants";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { writeFailures } from "./constants";
@@ -26,7 +27,6 @@ import {
   DiscountCodeTaken,
   DiscountInUse,
   DiscountNotFound,
-  DiscountVersionConflict,
 } from "./errors";
 import { addCodes } from "./helpers/codes";
 import {
@@ -220,8 +220,9 @@ export const discountService = {
           )
           .returning({ id: discountTable.id });
         if (!updated) {
-          return (await find(id, tx))
-            ? new DiscountVersionConflict()
+          const current = await find(id, tx);
+          return current
+            ? new VersionConflict("discount", expectedVersion, current.version)
             : new DiscountNotFound();
         }
         await setTargets(tx, id, targets);

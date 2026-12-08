@@ -1,10 +1,10 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { furinInvalidate } from "@teyik0/furin";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
-import { uuidGuard, versionHeaders } from "../shared";
+import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
 import * as DiscountModel from "./model";
 import { discountService } from "./service";
 
@@ -23,7 +23,9 @@ export const discountRouter = new Elysia({
     {
       access: "admin",
       query: DiscountModel.getQuery,
-      response: { 200: t.Array(DiscountModel.discountRow) },
+      response: {
+        200: t.Array(DiscountModel.discountRow, { maxItems: TAKE_MAX }),
+      },
       mcp: {
         name: "list_discounts",
         description:
@@ -51,7 +53,7 @@ export const discountRouter = new Elysia({
     {
       access: "admin",
       query: DiscountModel.targetsQuery,
-      response: { 200: t.Array(DiscountModel.targetResult) },
+      response: { 200: t.ArrayUnbounded(DiscountModel.targetResult) },
       mcp: {
         name: "search_discount_targets",
         description:
@@ -146,7 +148,11 @@ export const discountRouter = new Elysia({
     {
       access: "admin",
       query: DiscountModel.codesQuery,
-      response: { 200: t.Array(DiscountModel.codeResult) },
+      response: {
+        200: t.Array(DiscountModel.codeResult, {
+          maxItems: DiscountModel.CODES_SHOWN,
+        }),
+      },
       mcp: {
         name: "list_discount_codes",
         description:

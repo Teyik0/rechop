@@ -10,9 +10,21 @@ Keep derived (denormalized) data exact by design, never by repair:
 
 - It lives in a derived table written only by its single refresh function (`ProductListing`, written only by `refreshListing`).
 - A derived column that must sit on its source table, because an index or a generated column reads it, carries the `c_` prefix in its database name (`Inventory.c_minPerUnit`, written only by `refreshPerUnit`).
-- Refresh it in the same transaction as every write to the source, after taking the locks in the shared order: inventories, then variants, then products, each by id, all up front. No periodic sync job.
+- Refresh it in the same transaction as every write to the source, after taking the locks in the shared order: locales, then inventories, then variants, then products, each by id, all up front. `lockLocales` takes the languages FOR SHARE in every write that creates, edits or removes a translation; a write that touches no translation, like a delete or a product-only collection edit, cannot change what a language is missing and skips it. No periodic sync job.
 - One exception: a counter that a single function moves by a delta, under its row lock, exactly once per status-guarded order transition. `moveStock` moves `Inventory.reserved` (reserve, release, fulfil), since recomputing it would rescan every open order line of a shared stock on each checkout; `moveUses` moves `DiscountCode.used` the same way. A migration or the seed may set such a counter once in bulk from the orders, the same sums `reservedDrift` and `discountUsedDrift` check after every test file.
 - Add each new derived table or `c_` column to `lint/derived-data-writers.grit`, which rejects writes from any other function.
+
+## Operations in a PATCH body
+
+A PATCH edits a nested collection with `{ create?, update?, delete? }`, built by `operations()` in `modules/shared.ts` (`translationEdits()` for texts keyed by locale):
+
+- Use it for items that have their own id or locale and their own fields: variants, stocks, images, attributes, attribute values, translations.
+- Do not use it for a plain scalar field, which is an optional property. Responses keep maps (`name: { fr: "épices" }`).
+- A set of references to resources that live elsewhere takes `{ add?, remove? }`, built by `references()`: `collections` on a product, `products` on a collection. Adding one already there, or removing one that is not, is a no-op. Only an ordered list is replaced whole, to reorder it (`productIds` on a collection).
+- Empty is a no-op: `{}`, an omitted operation or an empty list changes nothing, and a PATCH that changes nothing returns the resource without bumping its version.
+- An id or a locale appears once across the operations, and an update changes at least one field.
+- 404 is for the resource in the URL, 422 for a body reference that does not resolve, with its ids or locales, and 409 for a state conflict (stale version, language already there).
+- A single PATCH lists every unresolved reference at once in `PATCH_REJECTED` (`details.problems`), through `patchProblem()`.
 
 ## Rules no lint can check
 

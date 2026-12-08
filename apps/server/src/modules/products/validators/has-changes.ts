@@ -1,3 +1,4 @@
+import type { References } from "../../shared";
 import type * as ProductModel from "../model";
 
 export function hasProductChanges({
@@ -5,27 +6,23 @@ export function hasProductChanges({
   currentProduct,
 }: {
   newData: {
-    name?: string;
-    description?: string;
+    translations?: ProductModel.productTranslationEdits;
     requestedStatus?: string;
     categoryId?: string;
     stockOps?: ProductModel.inventoryOperations;
     iOps?: ProductModel.imageOperations;
     vOps?: ProductModel.variantOperations;
-    collectionIds?: string[];
+    collections?: References;
   };
   currentProduct: ProductModel.productResult;
 }): boolean {
   const hasProductFieldsChange =
-    (newData.name !== undefined && newData.name !== currentProduct.name) ||
-    (newData.description !== undefined &&
-      newData.description !== currentProduct.description) ||
+    hasTranslationChanges(newData.translations, currentProduct.translations) ||
     (newData.requestedStatus !== undefined &&
       newData.requestedStatus !== currentProduct.status) ||
     (newData.categoryId !== undefined &&
       newData.categoryId !== currentProduct.categoryId) ||
-    (newData.collectionIds !== undefined &&
-      !arraysEqual(newData.collectionIds, currentProduct.collectionIds)) ||
+    hasCollectionChanges(currentProduct.collectionIds, newData.collections) ||
     hasStockChanges(newData.stockOps, currentProduct.inventories);
 
   return (
@@ -48,7 +45,6 @@ function hasImageChanges({
   imagesOps?: ProductModel.imageOperations;
   currentImages: Array<{
     id: string;
-    altText: string | null;
     position: number;
   }>;
 }): boolean {
@@ -70,8 +66,6 @@ function hasImageChanges({
         return false;
       }
       return (
-        (imgToUpdate.altText !== undefined &&
-          imgToUpdate.altText !== current.altText) ||
         (imgToUpdate.position !== undefined &&
           imgToUpdate.position !== current.position) ||
         imgToUpdate.file !== undefined
@@ -162,4 +156,33 @@ function hasStockChanges(
 
 function arraysEqual(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((v) => b.includes(v));
+}
+
+function hasTranslationChanges(
+  translations: ProductModel.productTranslationEdits | undefined,
+  current: ProductModel.productResult["translations"],
+) {
+  const { create = [], update = [], delete: removed = [] } = translations ?? {};
+  return (
+    create.length > 0 ||
+    removed.length > 0 ||
+    update.some(({ locale, name, description }) => {
+      const saved = current[locale];
+      return (
+        !saved ||
+        (name ?? saved.name) !== saved.name ||
+        (description ?? saved.description) !== saved.description
+      );
+    })
+  );
+}
+
+function hasCollectionChanges(
+  current: string[],
+  { add = [], remove = [] }: References = {},
+) {
+  return (
+    add.some((id) => !current.includes(id)) ||
+    remove.some((id) => current.includes(id))
+  );
 }

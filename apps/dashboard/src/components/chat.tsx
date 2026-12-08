@@ -50,12 +50,18 @@ const ChatContext = createContext<{
   setOpen: Dispatch<SetStateAction<boolean>>;
   tools: AnyClientTool[];
   setTools: Dispatch<SetStateAction<AnyClientTool[]>>;
+  asked: string | null;
+  ask: (prompt: string | null) => void;
 }>({
   open: false,
   setOpen: () => undefined,
   tools: [],
   setTools: () => undefined,
+  asked: null,
+  ask: () => undefined,
 });
+
+export const useAsk = () => use(ChatContext).ask;
 
 const connection = fetchServerSentEvents("/api/chat");
 const NO_CLEARS: Record<string, string[]> = {};
@@ -82,9 +88,22 @@ export function ChatProvider({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [tools, setTools] = useState<AnyClientTool[]>([]);
+  const [asked, setAsked] = useState<string | null>(null);
   const chat = useMemo(
-    () => ({ open, setOpen, tools, setTools }),
-    [open, tools],
+    () => ({
+      open,
+      setOpen,
+      tools,
+      setTools,
+      asked,
+      ask: (prompt: string | null) => {
+        setAsked(prompt);
+        if (prompt) {
+          setOpen(true);
+        }
+      },
+    }),
+    [open, tools, asked],
   );
 
   useEffect(() => {
@@ -213,7 +232,7 @@ export function ChatTrigger() {
 }
 
 export function ChatPanel({ userId }: { userId: string }) {
-  const { open, setOpen, tools } = use(ChatContext);
+  const { open, setOpen, tools, asked, ask } = use(ChatContext);
   const isMobile = useIsMobile();
   const {
     messages,
@@ -248,6 +267,12 @@ export function ChatPanel({ userId }: { userId: string }) {
     }
   };
   const [draft, setDraft] = useState("");
+  useEffect(() => {
+    if (open && asked && !isLoading) {
+      ask(null);
+      sendMessage(asked);
+    }
+  }, [open, asked, isLoading, ask, sendMessage]);
   const last = messages.at(-1);
   const thinking =
     isLoading && (last?.role === "user" || last?.parts.at(-1)?.type !== "text");

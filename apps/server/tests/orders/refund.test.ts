@@ -15,6 +15,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  LOCALE,
   mockStripe,
   shippingAddress,
   stockOf,
@@ -43,6 +44,7 @@ describe.concurrent("order refunds", () => {
     const { data } = await shopper.orders.checkout.post({
       items: [{ variantId: variant.id, quantity }],
       shippingAddress,
+      locale: LOCALE,
     });
     expectDefined(data);
     const { order } = data;

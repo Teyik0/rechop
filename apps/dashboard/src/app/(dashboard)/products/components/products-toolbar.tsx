@@ -54,21 +54,21 @@ export function CategoryFilter({
     <FilterGroup>
       {categories.map(({ id, name }) => (
         <DropdownMenuCheckboxItem
-          checked={picked.has(name)}
+          checked={picked.has(id)}
           className={MENU_ITEM}
           key={id}
           onCheckedChange={(checked) => {
             const next = new Set(picked);
             if (checked) {
-              next.add(name);
+              next.add(id);
             } else {
-              next.delete(name);
+              next.delete(id);
             }
             update({ categories: next.size ? [...next] : undefined });
           }}
         >
           {name}
-          <MenuCount value={counts[name] ?? 0} />
+          <MenuCount value={counts[id] ?? 0} />
         </DropdownMenuCheckboxItem>
       ))}
       {picked.size ? (
@@ -185,7 +185,7 @@ export function ProductsToolbar({
             : []),
           ...(query.categories ?? []).map((category) => ({
             key: category,
-            text: `Category: ${category}`,
+            text: `Category: ${categories.find(({ id }) => id === category)?.name ?? category}`,
             onRemove: () => {
               const next = query.categories?.filter((c) => c !== category);
               update({ categories: next?.length ? next : undefined });

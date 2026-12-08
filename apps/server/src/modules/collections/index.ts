@@ -1,9 +1,9 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
-import { uuidGuard, versionHeaders } from "../shared";
+import { t, uuidGuard, versionHeaders } from "../shared";
 import * as CollectionModel from "./model";
 import { collectionService } from "./service";
 
@@ -20,7 +20,7 @@ export const collectionRouter = new Elysia({
     "/",
     {
       access: "admin",
-      response: { 200: t.Array(CollectionModel.collectionResult) },
+      response: { 200: t.ArrayUnbounded(CollectionModel.collectionResult) },
       mcp: {
         name: "list_collections",
         description: "List curated collections with their ordered product ids.",
@@ -37,7 +37,7 @@ export const collectionRouter = new Elysia({
       mcp: {
         name: "create_collection",
         description:
-          "Create a collection. The order of productIds is the display order.",
+          'Create a collection. The order of productIds is the display order. e.g. { handle: "summer", translations: [{ locale: "fr", name: "été" }], productIds: [] }.',
       },
     },
     async ({ body }) => await collectionService.post(body),
@@ -70,7 +70,7 @@ export const collectionRouter = new Elysia({
       mcp: {
         name: "update_collection",
         description:
-          "Change a collection's handle, name or ordered productIds. Pass x-version from get_collection; a stale version is rejected.",
+          "Change a collection's handle, name or products. A name edit is translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. products: { add: [id], remove: [id] } adds products at the end and removes others, keeping the order; productIds instead sets the whole ordered list, to reorder. Send one or the other. Pass x-version from get_collection; a stale version is rejected with the current one. If products or languages do not resolve nothing is saved and details.problems lists every one to fix.",
       },
     },
     async ({ body, headers, params }) =>

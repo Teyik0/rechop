@@ -1,0 +1,1 @@
+CREATE INDEX "Order_locale_idx" ON "Order" ("locale");

@@ -2,7 +2,11 @@ import { apiUrl } from "@spice-world/server/lib/env";
 
 const guidance = (writes: string) =>
   [
+    'Catalog texts are translated: call list_languages once, then pass a live language code as locale to list and search tools. Single products and categories return every language. Writes take texts under translations, one item per language code: creating takes a list, e.g. translations: [{ locale: "fr", name: "épices" }] (products also take description); editing takes translations: { create: [...] for a language the item lacks, update: [...] for one it has, delete: ["en"] }, each language once. Reads keep texts keyed by language code, e.g. name: { fr: "épices" }; a collection handle is the same in every language.',
     "Product questions: start with list_products; call get_product only with an id from it.",
+    "Attributes and their values belong to a category: read them with get_category and change them only with update_category. Nested lists take { create, update, delete }, each optional and empty allowed; an id or a language comes once across them, and an update changes at least one field.",
+    "Updates of a product, a category or a collection need its current version as x_version, from the matching get tool. When ids or languages in the request do not resolve, nothing is saved and details.problems lists every problem with its field and ids: fix them all, then send the request again.",
+    "Translating the catalog into a language: translate products with update_products in batches of about 20, taking the source texts and versions from list_products with untranslated set to the new code, until it returns nothing; then translate the categories that lack it with update_category, each call carrying the category name with its attributes (attributes.update) and their values (values.update), then the collections with update_collection, and finally put the language live with update_language. Keep the source meaning and the lowercase product name rules.",
     "Order questions: start with list_orders; call get_order only with an id from it.",
     "Discount questions: start with list_discounts; call get_discount only with an id from it. Find discount targets with search_discount_targets.",
     "Money over a period: revenue. Counts, backlog or shipping delay: order_facets.",
@@ -22,6 +26,7 @@ export const CHAT_INSTRUCTIONS = guidance(
 
 export const SHOP_MCP_INSTRUCTIONS = [
   "You shop for the signed-in customer of Spice World, a spice store. Prices are in euro cents.",
+  "Call list_languages once and pass the default language's code as locale to every tool, unless the user speaks another live language.",
   "Find products with list_products, then call get_product with an id from it to see its variants and their ids; list_product_comments shows customer reviews.",
   "Change the cart with update_cart, several lines in one call, with items.set for the total quantity wanted or items.add for the units to add to what the cart already holds. get_cart and update_cart return the whole cart: a line issue or blockedBy tells what to fix before checkout.",
   "Apply a discount code only when the user gave it to you; never guess codes.",

@@ -1,3 +1,4 @@
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type {
   commentsResult,
   publicProductResult,
@@ -15,27 +16,38 @@ import {
   formatPrice,
   freeShippingAbove,
 } from "../../../lib/format";
+import { storeLocale } from "../../../lib/locale";
 import { chip, shot } from "../../../lib/styles";
 
 export const route = defineRoute("/produits/$slug/")
   .config({
     mode: "isr",
     revalidate: 600,
-    tags: ["products"],
+    tags: ["products", "locales"],
     params: t.Object({ slug: t.String({ minLength: 1 }) }),
   })
-  .loader(async ({ params }) => {
-    const { data: product, error } = await api.products.slug(params).get();
+  .loader(async ({ params, redirect }) => {
+    const locale = await storeLocale();
+    const { data: product, error } = await api.products
+      .slug(params)
+      .get({ query: { locale } });
     if (error) {
       if (error.status === 404) {
         notFound();
       }
       throw error;
     }
+    if ("translations" in product) {
+      throw new Error("The storefront reads products without a session");
+    }
+    if (product.slug !== params.slug) {
+      throw redirect(`/produits/${encodeURIComponent(product.slug)}/`, 301);
+    }
     const [related, comments] = await Promise.all([
       api.products.get({
         query: {
-          categories: [product.category.name],
+          locale,
+          categories: [product.category.id],
           status: "PUBLISHED",
           take: 5,
         },
@@ -50,6 +62,7 @@ export const route = defineRoute("/produits/$slug/")
     }
     return {
       comments: comments.data,
+      locale,
       product,
       related: related.data.filter(({ id }) => id !== product.id).slice(0, 4),
     };
@@ -83,9 +96,14 @@ export const route = defineRoute("/produits/$slug/")
       },
     ],
   }))
-  .page(({ comments, product, related }) => (
+  .page(({ comments, locale, product, related }) => (
     <>
-      <ProductView comments={comments} key={product.id} product={product} />
+      <ProductView
+        comments={comments}
+        key={product.id}
+        locale={locale}
+        product={product}
+      />
       {related.length ? (
         <section aria-labelledby="related-title" className="px-gutter pt-24">
           <h2 className="text-title mb-6" id="related-title">
@@ -154,7 +172,11 @@ function Gallery({
               key={image.id}
             >
               <img
-                alt={image.altText ?? name}
+                alt={
+                  many
+                    ? `${name}, photo ${index + 1} sur ${images.length}`
+                    : name
+                }
                 className="size-full object-cover mix-blend-multiply"
                 fetchPriority={index ? undefined : "high"}
                 height={1200}
@@ -207,9 +229,11 @@ function Gallery({
 
 function ProductView({
   comments,
+  locale,
   product,
 }: {
   comments: commentsResult;
+  locale: languageCode;
   product: publicProductResult;
 }) {
   const [variant, setVariant] = useState(
@@ -316,7 +340,7 @@ function ProductView({
               ))}
             </div>
           ) : null}
-          <AddToCart name={product.name} variant={variant} />
+          <AddToCart locale={locale} name={product.name} variant={variant} />
           {variant ? (
             <p
               className={`text-label flex items-center gap-2 uppercase before:size-[7px] before:rounded-full ${STOCK[variant.stockState][1]}`}

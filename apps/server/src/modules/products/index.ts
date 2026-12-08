@@ -6,11 +6,15 @@ import {
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { furinInvalidate } from "@teyik0/furin";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
+import type { languageCode } from "../locales/model";
+import { localeQuery } from "../locales/model";
+import { localePlugin } from "../locales/plugin";
+import { resolveProduct } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
-import { uuidGuard, versionHeaders } from "../shared";
+import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
 import { StockSortForbidden } from "./errors";
 import * as ProductModel from "./model";
 import { productService } from "./service";
@@ -27,20 +31,29 @@ const publicItem = ({
   ...item
 }: ProductModel.productListItem): ProductModel.publicListItem => item;
 
-const publicProduct = ({
-  totalStock: _,
-  stockCount: _count,
-  stockDimension: _dimension,
-  version: _version,
-  inventories: _inventories,
-  variants,
-  ...product
-}: ProductModel.productResult): ProductModel.publicProductResult => ({
-  ...product,
-  variants: variants.map(
-    ({ available: _available, stock: _stock, ...variant }) => variant,
-  ),
-});
+const publicProduct = (
+  {
+    totalStock: _,
+    stockCount: _count,
+    stockDimension: _dimension,
+    version: _version,
+    inventories: _inventories,
+    ...product
+  }: ProductModel.productResult,
+  locale: languageCode,
+): ProductModel.publicProductResult => {
+  const {
+    translations: _translations,
+    variants,
+    ...resolved
+  } = resolveProduct(product, locale);
+  return {
+    ...resolved,
+    variants: variants.map(
+      ({ available: _available, stock: _stock, ...variant }) => variant,
+    ),
+  };
+};
 
 export const productsRouter = new Elysia({
   normalize: false,
@@ -52,24 +65,27 @@ export const productsRouter = new Elysia({
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)
+  .use(localePlugin)
   .use(furinInvalidate())
   .use(mcpPlugin)
   .get(
     "/",
     {
       access: "optional",
+      liveLocale: true,
       cdn: "products",
       query: ProductModel.getQuery,
       response: {
         200: t.Array(
           t.Union([ProductModel.productListItem, ProductModel.publicListItem]),
+          { maxItems: TAKE_MAX },
         ),
       },
       mcp: {
         name: "list_products",
         audience: ["admin", "shop"],
         description:
-          "List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. Example: { take: 5 }.",
+          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
       },
     },
     async ({ query, user }) => {
@@ -83,7 +99,9 @@ export const productsRouter = new Elysia({
         ...query,
         ...(isAdmin(user) ? {} : { status: "PUBLISHED" }),
       });
-      return isAdmin(user) ? products : products.map(publicItem);
+      return products instanceof Error || isAdmin(user)
+        ? products
+        : products.map(publicItem);
     },
   )
   .get(
@@ -104,6 +122,7 @@ export const productsRouter = new Elysia({
     "/facets",
     {
       access: "admin",
+      liveLocale: true,
       query: ProductModel.facetsQuery,
       response: { 200: ProductModel.facets },
       mcp: {
@@ -142,9 +161,9 @@ export const productsRouter = new Elysia({
         200: ProductModel.bulkPatchResult,
       },
       mcp: {
-        name: "update_products_status",
+        name: "update_products",
         description:
-          "Set one status (DRAFT, PUBLISHED or ARCHIVED) on several products at once. ids come from list_products.",
+          'Update up to 100 products in one atomic call: names and descriptions per language, status, collections. Each product needs its id and its version from list_products. collections takes { add: [id], remove: [id] } with ids from list_collections: a collection it is already in, or one to remove it is not in, changes nothing. translations takes create for a language the product lacks, update for one it has (only the fields to change; a new name keeps the old URL as a redirect) and delete for one to remove, each language once: { create: [{ locale, name, description }], update: [{ locale, name?, description? }], delete: [locale] }. To translate into a language that is not live yet, list the source texts with list_products { locale: <default>, untranslated: <new code>, take: 20 } and send them translated in batches of about 20, e.g. { products: [{ id, version, translations: { create: [{ locale: "en", name: "smoked paprika", description: "…" }] } }] }. If anything is wrong nothing is saved and details.products lists every product to fix with its problem; resend the whole batch once fixed.',
       },
     },
     async ({ body, invalidate }) => {
@@ -153,6 +172,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories");
       invalidate("/inventories/facets");
       invalidate("/inventories/:id");
+      invalidate("/inventories/:id/products");
       return await productService.bulkPatch(body);
     },
   )
@@ -160,8 +180,10 @@ export const productsRouter = new Elysia({
     "/slug/:slug",
     {
       access: "optional",
+      liveLocale: true,
       params: t.Object({ slug: t.String({ minLength: 1 }) }),
       cdn: "product",
+      query: localeQuery,
       response: {
         200: t.Union([
           ProductModel.productResult,
@@ -174,14 +196,15 @@ export const productsRouter = new Elysia({
         description: "Return one product by its URL slug.",
       },
     },
-    async ({ params, user }) => {
+    async ({ params, query, user }) => {
       const product = await productService.getBySlug({
         ...params,
+        ...query,
         ...visibility(user),
       });
       return product instanceof Error || isAdmin(user)
         ? product
-        : publicProduct(product);
+        : publicProduct(product, query.locale);
     },
   )
   .guard({ schema: "merge", params: uuidGuard })
@@ -189,6 +212,8 @@ export const productsRouter = new Elysia({
     "/:id",
     {
       access: "optional",
+      liveLocale: true,
+      query: localeQuery,
       response: {
         200: t.Union([
           ProductModel.productResult,
@@ -201,14 +226,14 @@ export const productsRouter = new Elysia({
         description: "Return one product by id. Use after list_products.",
       },
     },
-    async ({ params, user }) => {
+    async ({ params, query, user }) => {
       const product = await productService.getById({
         ...params,
         ...visibility(user),
       });
       return product instanceof Error || isAdmin(user)
         ? product
-        : publicProduct(product);
+        : publicProduct(product, query.locale);
     },
   )
   .get(
@@ -246,7 +271,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "update_product",
         description:
-          "Update a product's fields, variants, inventories and collections in one atomic call. Prices are in euro cents. Pass x-version from get_product; a stale version is rejected.",
+          "Update a product's fields, translations, variants, inventories and collections in one atomic call. Prices are in euro cents. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.",
       },
     },
     async ({ params, body, headers, invalidate }) => {

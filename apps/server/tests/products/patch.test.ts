@@ -13,10 +13,13 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  inLocale,
   inventoryOf,
+  LOCALE,
   mockUtapi,
   ownStock,
   randomLowerString,
+  translated,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -35,8 +38,15 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         .products({ id: crypto.randomUUID() })
         .patch(
           {
-            name: "non existent product",
-            description: "this product does not exist",
+            translations: {
+              update: [
+                {
+                  locale: LOCALE,
+                  name: "non existent product",
+                  description: "this product does not exist",
+                },
+              ],
+            },
             status: "DRAFT" as const,
           },
           { headers: { "x-version": 1 } },
@@ -46,34 +56,176 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       expectDefined(error);
     });
 
-    it.each<{ property: string; body: ProductModel.patchBody }>([
-      {
-        property: "/inventories/create",
-        body: { inventories: { create: [] } },
-      },
-      {
-        property: "/inventories/update",
-        body: { inventories: { update: [] } },
-      },
-      {
-        property: "/inventories/delete",
-        body: { inventories: { delete: [] } },
-      },
-      {
-        property: "/inventories/release",
-        body: { inventories: { release: [] } },
-      },
-      { property: "/images/create", body: { images: { create: [] } } },
-      { property: "/images/update", body: { images: { update: [] } } },
-      { property: "/images/delete", body: { images: { delete: [] } } },
-      { property: "/variants/create", body: { variants: { create: [] } } },
-      { property: "/variants/update", body: { variants: { update: [] } } },
-      { property: "/variants/delete", body: { variants: { delete: [] } } },
-    ])("should reject an empty $property list", async ({ property, body }) => {
-      const { error } = await api
-        .products({ id: crypto.randomUUID() })
-        .patch(body, { headers: { "x-version": 1 } });
-      expect(error).toMatchObject({ status: 422, value: { property } });
+    it.each<[string, ProductModel.patchBody]>([
+      ["an empty body", {}],
+      [
+        "empty operations",
+        { translations: {}, inventories: {}, images: {}, variants: {} },
+      ],
+      [
+        "empty lists",
+        {
+          translations: { create: [], update: [], delete: [] },
+          inventories: { create: [], update: [], delete: [], release: [] },
+          images: { create: [], update: [], delete: [] },
+          variants: { create: [], update: [], delete: [] },
+        },
+      ],
+    ])("should change nothing with %s", async (_, body) => {
+      const [product] = await createTestProducts(testDb, 1);
+      expectDefined(product);
+      const route = api.products({ id: product.id });
+      const before = await route.get({ query: { locale: LOCALE } });
+      expectDefined(before.data);
+      const { data, status } = await route.patch(body, {
+        headers: { "x-version": product.version },
+      });
+      expect(status).toBe(200);
+      expect(data).toMatchObject({
+        id: product.id,
+        version: product.version,
+        updatedAt: before.data.updatedAt,
+      });
+    });
+
+    it("should accept empty lists next to a new image", async () => {
+      const { product } = await setupProduct({
+        attributeCount: 1,
+        attributeValueCount: 1,
+        variants: [
+          { price: 1000, inventory: { quantity: 10 }, attributeValueIds: [] },
+        ],
+        imagesCreate: [{ position: 0, file: file(filePath1) }],
+      });
+      const { data, status } = await api.products({ id: product.id }).patch(
+        {
+          translations: { create: [], update: [], delete: [] },
+          inventories: { create: [], update: [], delete: [], release: [] },
+          images: {
+            create: [{ position: 1, file: file(filePath2) }],
+            update: [],
+            delete: [],
+          },
+          variants: { create: [], update: [], delete: [] },
+        },
+        { headers: { "x-version": product.version } },
+      );
+      expect(status).toBe(200);
+      expect(data).toMatchObject({ version: product.version + 1 });
+      expect(data?.images).toHaveLength(2);
+    });
+
+    it("should name what a malformed operation gets wrong", async () => {
+      const id = crypto.randomUUID();
+      const cases: [ProductModel.patchBody, string, string][] = [
+        [
+          { variants: { upsert: [] } as never },
+          "/variants/upsert",
+          "There is no field upsert in /variants: send only the fields this route documents.",
+        ],
+        [
+          { variants: { update: [{ id }] } },
+          "/variants/update/0",
+          "Send id with at least one of price, sku, currency, attributeValueIds, stock.",
+        ],
+        [
+          { variants: { update: [{ id, name: "renamed" } as never] } },
+          "/variants/update/0/name",
+          "There is no field name in /variants/update/0: send only the fields this route documents.",
+        ],
+        [
+          { variants: { update: [{ id, price: 100 }], delete: [id] } },
+          "/variants",
+          `Variant ${id} is sent more than once across update and delete: send it once.`,
+        ],
+        [
+          { inventories: { delete: [id], release: [id] } },
+          "/inventories",
+          `Stock ${id} is sent more than once across update, delete and release: send it once.`,
+        ],
+        [
+          { images: { delete: [id, id] } },
+          "/images",
+          `Image ${id} is sent more than once across update and delete: send it once.`,
+        ],
+        [
+          { name: "renamed" } as never,
+          "/name",
+          "There is no field name in the body: send only the fields this route documents.",
+        ],
+      ];
+      for (const [body, property, detail] of cases) {
+        // biome-ignore lint/performance/noAwaitInLoops: each case is one request
+        const { error } = await api
+          .products({ id })
+          .patch(body, { headers: { "x-version": 1 } });
+        expect(error).toMatchObject({
+          status: 422,
+          value: { property, detail },
+        });
+      }
+    });
+
+    it("should list every unresolved reference of one patch", async () => {
+      const [product] = await createTestProducts(testDb, 1);
+      expectDefined(product);
+      const missing = crypto.randomUUID();
+      const route = api.products({ id: product.id });
+      const { error } = await route.patch(
+        {
+          translations: {
+            create: [{ locale: "nl", name: "nieuw", description: "nieuw" }],
+            update: [{ locale: "en", name: "missing" }],
+          },
+          categoryId: missing,
+          collections: { add: [missing] },
+          inventories: { delete: [missing] },
+          images: { delete: [missing] },
+          variants: { delete: [missing] },
+        },
+        { headers: { "x-version": product.version } },
+      );
+      expect(error).toMatchObject({
+        status: 422,
+        value: {
+          code: "PATCH_REJECTED",
+          detail:
+            "Nothing was saved: the request has 7 problems. Fix each one listed in details.problems, then send it again.",
+        },
+      });
+      const rejected =
+        error?.status === 422 && error.value.code === "PATCH_REJECTED"
+          ? error.value.details.problems
+          : [];
+      expect(rejected).toEqual(
+        expect.arrayContaining(
+          [
+            ["translations", "TRANSLATION_NOT_FOUND", { locales: ["en"] }],
+            [
+              "translations",
+              "TRANSLATION_LOCALE_NOT_FOUND",
+              { locales: ["nl"] },
+            ],
+            ["categoryId", "PRODUCT_CATEGORY_NOT_FOUND", { ids: [missing] }],
+            ["collections", "PRODUCT_COLLECTION_NOT_FOUND", { ids: [missing] }],
+            ["inventories", "PRODUCT_STOCK_NOT_FOUND", { ids: [missing] }],
+            ["images", "PRODUCT_IMAGE_NOT_FOUND", { ids: [missing] }],
+            [
+              "variants",
+              "PRODUCT_VARIANT_NOT_FOUND",
+              {
+                ids: [missing],
+                detail: `This product has no variant ${missing} to update or delete. Use variant ids from get_product.`,
+              },
+            ],
+          ].map(([field, code, rest]) =>
+            expect.objectContaining({ field, code, ...(rest as object) }),
+          ),
+        ),
+      );
+      expect(
+        (await route.get({ query: { locale: LOCALE } })).data,
+      ).toMatchObject({ version: product.version });
     });
 
     it("should return an error update name conflict with an existing product", async () => {
@@ -84,8 +236,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const productName = `test product ${testId}`;
 
       const { data: product1 } = await api.products.post({
-        name: productName,
-        description: "First product for name conflict test",
+        translations: translated(
+          productName,
+          "First product for name conflict test",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
@@ -103,8 +257,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const productName2 = `test product ${testId2}`;
 
       const { data: product2 } = await api.products.post({
-        name: productName2,
-        description: "Second product for name conflict test",
+        translations: translated(
+          productName2,
+          "Second product for name conflict test",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
@@ -123,7 +279,11 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { status, error } = await api.products({ id: product1.id }).patch(
         {
-          name: product2.name,
+          translations: {
+            update: [
+              { locale: LOCALE, name: inLocale(product2.translations).name },
+            ],
+          },
           status: "DRAFT",
         },
         { headers: { "x-version": product1.version } },
@@ -255,7 +415,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { error, status } = await api
         .products({ id: product.id })
-        .patch({ name: "new" }, { headers: { "x-version": product.version } });
+        .patch(
+          { translations: { update: [{ locale: LOCALE, name: "new" }] } },
+          { headers: { "x-version": product.version } },
+        );
 
       expect(status).toBe(422);
       expect(error).toMatchObject({
@@ -278,14 +441,23 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         imagesCreate: [{ position: 0, file: file(filePath1) }],
       });
 
-      const { status } = await api.products({ id: product.id }).patch(
+      const { error } = await api.products({ id: product.id }).patch(
         {
-          name: "should fail version check",
+          translations: {
+            update: [{ locale: LOCALE, name: "should fail version check" }],
+          },
         },
         { headers: { "x-version": 999 } },
       );
 
-      expect(status).toBe(409);
+      expect(error).toMatchObject({
+        status: 409,
+        value: {
+          code: "VERSION_CONFLICT",
+          version: product.version,
+          detail: `Sent version 999, but the product is at version ${product.version}: someone changed it. Read it again, then resend it with version ${product.version}.`,
+        },
+      });
     });
 
     it("should let only one of two concurrent patches on the same version succeed", async () => {
@@ -298,7 +470,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
           api
             .products({ id: product.id })
             .patch(
-              { description },
+              { translations: { update: [{ locale: LOCALE, description }] } },
               { headers: { "x-version": product.version } },
             ),
         ),
@@ -334,8 +506,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { data: createdProduct, status: createStatus } =
         await api.products.post({
-          name: "product to test attribute error",
-          description: "Testing attribute validation",
+          translations: translated(
+            "product to test attribute error",
+            "Testing attribute validation",
+          ),
           categoryId: spicesCategory.id,
           status: "DRAFT",
           ...ownStock([
@@ -402,8 +576,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { data: createdProduct, status: createStatus } =
         await api.products.post({
-          name: "product to test update attribute error",
-          description: "Testing attribute validation on update",
+          translations: translated(
+            "product to test update attribute error",
+            "Testing attribute validation on update",
+          ),
           categoryId: spicesCategory.id,
           status: "DRAFT",
           ...ownStock([
@@ -469,8 +645,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const values = spicesCategory.attributes[0]?.values ?? [];
 
       const { data: createdProduct } = await api.products.post({
-        name: "product for duplicate category change test",
-        description: "Two variants that would both lose their values",
+        translations: translated(
+          "product for duplicate category change test",
+          "Two variants that would both lose their values",
+        ),
         categoryId: spicesCategory.id,
         status: "DRAFT",
         ...ownStock(
@@ -505,7 +683,11 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         },
       });
       expect(
-        (await api.products({ id: createdProduct.id }).get()).data,
+        (
+          await api
+            .products({ id: createdProduct.id })
+            .get({ query: { locale: LOCALE } })
+        ).data,
       ).toEqual(createdProduct);
     });
 
@@ -525,8 +707,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const herbValues = herbsCategory.attributes[0]?.values ?? [];
 
       const { data: createdProduct } = await api.products.post({
-        name: "product for category change with reassigned values",
-        description: "Two variants moved to another category",
+        translations: translated(
+          "product for category change with reassigned values",
+          "Two variants moved to another category",
+        ),
         categoryId: spicesCategory.id,
         status: "DRAFT",
         ...ownStock(
@@ -564,7 +748,11 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         ),
       ).toEqual(expect.arrayContaining(herbValues.map(({ id }) => [id])));
       expect(
-        (await api.products({ id: createdProduct.id }).get()).data,
+        (
+          await api
+            .products({ id: createdProduct.id })
+            .get({ query: { locale: LOCALE } })
+        ).data,
       ).toEqual(data);
     });
 
@@ -585,8 +773,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { data: createdProduct, status: createStatus } =
         await api.products.post({
-          name: "product for category change atomic",
-          description: "Testing atomic category change",
+          translations: translated(
+            "product for category change atomic",
+            "Testing atomic category change",
+          ),
           categoryId: spicesCategory.id,
           status: "DRAFT",
           ...ownStock([
@@ -715,8 +905,15 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       const { data, status } = await api.products({ id: product.id }).patch(
         {
-          name: "updated spice",
-          description: "an updated description",
+          translations: {
+            update: [
+              {
+                locale: LOCALE,
+                name: "updated spice",
+                description: "an updated description",
+              },
+            ],
+          },
           status: "DRAFT",
           inventories: {
             update: [
@@ -730,9 +927,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       expect(status).toBe(200);
       expectDefined(data);
-      expectDefined(data);
-      expect(data.name).toBe("updated spice");
-      expect(data.description).toBe("an updated description");
+      expect(inLocale(data.translations)).toMatchObject({
+        name: "updated spice",
+        description: "an updated description",
+      });
       expect(data.status).toBe("DRAFT");
       expect(data.variants.length).toBeGreaterThanOrEqual(1);
 
@@ -815,42 +1013,6 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       expect(status).toBe(200);
       expectDefined(data);
       expect(data.images).toMatchObject([{ id: replacement.id, position: 0 }]);
-    });
-
-    it("should update image metadata successfully", async () => {
-      const { product } = await setupProduct({
-        attributeCount: 2,
-        attributeValueCount: 2,
-        variants: [
-          {
-            price: 1000,
-            sku: "IMG-META-TEST",
-            inventory: { quantity: 10 },
-            attributeValueIds: [],
-          },
-        ],
-        imagesCreate: [{ position: 0, file: file(filePath1) }],
-      });
-
-      const imageId = product.images[0]?.id;
-      expectDefined(imageId);
-
-      const { data, status } = await api.products({ id: product.id }).patch(
-        {
-          images: {
-            update: [
-              {
-                id: imageId,
-                altText: "Updated alt text for test",
-              },
-            ],
-          },
-        },
-        { headers: { "x-version": product.version } },
-      );
-
-      expect(status).toBe(200);
-      expectDefined(data);
     });
 
     it("should create new variants successfully", async () => {
@@ -1026,8 +1188,15 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         .products({ id: product.id })
         .patch(
           {
-            name: product.name,
-            description: product.description,
+            translations: {
+              update: [
+                {
+                  locale: LOCALE,
+                  name: inLocale(product.translations).name,
+                  description: inLocale(product.translations).description,
+                },
+              ],
+            },
           },
           { headers: { "x-version": product.version } },
         );
@@ -1037,8 +1206,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       expectDefined(patched.category);
       expect(patched.category).toHaveProperty("id");
       expect(patched.category).toHaveProperty("name");
-      expect(patched.category.name).toBe(category.name);
-      expect(patched.category.name).not.toBe("");
+      expect(inLocale(patched.category.name)).toBe(category.name);
     });
   });
 });

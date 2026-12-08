@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
 import { db } from "@spice-world/server/lib/db";
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
-import { imageDeletionTable } from "../../drizzle/schema";
+import {
+  categoryTranslationTable,
+  imageDeletionTable,
+} from "../../drizzle/schema";
 import type { MultiSizeUploadData, utapi } from "../../src/lib/images";
 import { testDb } from "../setup";
 import {
@@ -11,6 +14,8 @@ import {
   expectDefined,
   expireCdnCopies,
   file,
+  LOCALE,
+  named,
   waitFor,
 } from "../utils/helper";
 import {
@@ -70,7 +75,9 @@ describe.concurrent("category images", () => {
     "should rollback %s when image deletion enqueue fails",
     async (operation) => {
       const category = await createTestCategory({ testDb, attributeCount: 1 });
-      const before = await api.categories({ id: category.id }).get();
+      const before = await api
+        .categories({ id: category.id })
+        .get({ query: { locale: LOCALE } });
       expectDefined(before.data);
       const keys = [
         before.data.image.keyThumb,
@@ -85,15 +92,24 @@ describe.concurrent("category images", () => {
       try {
         const result =
           operation === "patch"
-            ? await api.categories({ id: category.id }).patch({
-                name: `${category.name} renamed`,
-                file: file(filePath2),
-              })
+            ? await api.categories({ id: category.id }).patch(
+                {
+                  translations: {
+                    update: named(`${category.name} renamed`),
+                  },
+                  file: file(filePath2),
+                },
+                { headers: { "x-version": category.version } },
+              )
             : await api.categories({ id: category.id }).delete();
         expect(result.error).toMatchObject({ status: 500 });
-        expect((await api.categories({ id: category.id }).get()).data).toEqual(
-          before.data,
-        );
+        expect(
+          (
+            await api
+              .categories({ id: category.id })
+              .get({ query: { locale: LOCALE } })
+          ).data,
+        ).toEqual(before.data);
         expect(
           await db
             .select()
@@ -120,19 +136,31 @@ describe.concurrent("category images", () => {
     image: File | ReturnType<typeof file>,
   ) => {
     const category = await createTestCategory({ testDb });
-    const before = await api.categories({ id: category.id }).get();
+    const before = await api
+      .categories({ id: category.id })
+      .get({ query: { locale: LOCALE } });
     const { error } =
       operation === "post"
-        ? await api.categories.post({ name, file: image })
+        ? await api.categories.post({ translations: named(name), file: image })
         : await api
             .categories({ id: category.id })
-            .patch({ name, file: image });
-    expect((await api.categories({ id: category.id }).get()).data).toEqual(
-      before.data,
-    );
-    expect(await db.query.category.findFirst({ where: { name } })).toBe(
-      undefined,
-    );
+            .patch(
+              { translations: { update: named(name) }, file: image },
+              { headers: { "x-version": category.version } },
+            );
+    expect(
+      (
+        await api
+          .categories({ id: category.id })
+          .get({ query: { locale: LOCALE } })
+      ).data,
+    ).toEqual(before.data);
+    expect(
+      await db.$count(
+        categoryTranslationTable,
+        eq(categoryTranslationTable.name, name),
+      ),
+    ).toBe(0);
     return error;
   };
 

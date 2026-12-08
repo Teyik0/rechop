@@ -1,3 +1,4 @@
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type { orderResult } from "@spice-world/server/modules/orders/model";
 import { shippingAddress } from "@spice-world/server/modules/orders/model";
 import { focusFirstError, submitOnce } from "@spice-world/ui/components/form";
@@ -30,10 +31,12 @@ const addressForm = standardSchema(
 const NOT_CART = ["ADDRESS_NOT_FOUND", "STRIPE_UNAVAILABLE"];
 
 export function AddressForm({
+  locale,
   mapsKey,
   name: fullName,
   saved,
 }: {
+  locale: languageCode;
   mapsKey: string | null;
   name?: string;
   saved: orderResult["shippingAddress"];
@@ -61,6 +64,7 @@ export function AddressForm({
           ...(line2 ? { line2 } : {}),
           country: "FR",
         },
+        locale,
         ...(doubtful === typed && { addressConfirmed: true }),
       });
       if (error) {

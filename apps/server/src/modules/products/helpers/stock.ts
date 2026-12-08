@@ -22,7 +22,7 @@ import {
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { RELINKED } from "../constants";
-import { ProductNotFound, StockNotFound, StockReserved } from "../errors";
+import { StockNotFound, StockReserved } from "../errors";
 import type * as ProductModel from "../model";
 import type { StockMove } from "./listing";
 import {
@@ -165,6 +165,11 @@ export const linkedIds = (
     ),
   );
 
+export const linkedBy = ({
+  create = [],
+  update = [],
+}: ProductModel.variantOperations = {}) => linkedIds([...create, ...update]);
+
 export const heldStock = (
   current: ProductModel.productResult,
   vOps: ProductModel.variantOperations = {},
@@ -247,10 +252,9 @@ export async function lockBulk(tx: Tx, ids: string[]) {
     .where(inArray(productTable.id, ids))
     .orderBy(productTable.id)
     .for("update");
-  if (locked.length !== ids.length) {
-    return new ProductNotFound();
-  }
-  return (await relinkedStock(tx, ids, stocks)) ? RELINKED : stocks;
+  return (await relinkedStock(tx, ids, stocks))
+    ? RELINKED
+    : { stocks, found: locked.map((row) => row.id) };
 }
 
 export async function lockProducts(
@@ -309,8 +313,9 @@ export async function stockConflict(
   },
 ) {
   const locked = await lockStock(tx, [...held, ...linked]);
-  if (linked.some((inventoryId) => !locked.has(inventoryId))) {
-    return new StockNotFound();
+  const missing = linked.filter((inventoryId) => !locked.has(inventoryId));
+  if (missing.length) {
+    return new StockNotFound(missing);
   }
   const changedVariants = [...deletedVariants, ...relabeled, ...updated];
   if (changedVariants.length) {

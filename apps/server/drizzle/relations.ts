@@ -35,6 +35,13 @@ const tables = {
   oauthClientAssertion: schema.oauthClientAssertionTable,
   collection: schema.collectionTable,
   collectionProduct: schema.collectionProductTable,
+  locale: schema.localeTable,
+  productTranslation: schema.productTranslationTable,
+  productSlugRedirect: schema.productSlugRedirectTable,
+  categoryTranslation: schema.categoryTranslationTable,
+  attributeTranslation: schema.attributeTranslationTable,
+  attributeValueTranslation: schema.attributeValueTranslationTable,
+  collectionTranslation: schema.collectionTranslationTable,
 };
 
 export const relations = defineRelations(tables, (r) => ({
@@ -47,6 +54,10 @@ export const relations = defineRelations(tables, (r) => ({
     attribute: r.one.attribute({
       from: r.attributeValue.attributeId,
       to: r.attribute.id,
+    }),
+    translations: r.many.attributeValueTranslation({
+      from: r.attributeValue.id,
+      to: r.attributeValueTranslation.attributeValueId,
     }),
   },
   productVariant: {
@@ -111,6 +122,10 @@ export const relations = defineRelations(tables, (r) => ({
       optional: false,
     }),
     values: r.many.attributeValue(),
+    translations: r.many.attributeTranslation({
+      from: r.attribute.id,
+      to: r.attributeTranslation.attributeId,
+    }),
   },
   category: {
     attributes: r.many.attribute(),
@@ -120,6 +135,10 @@ export const relations = defineRelations(tables, (r) => ({
       optional: false,
     }),
     products: r.many.product(),
+    translations: r.many.categoryTranslation({
+      from: r.category.id,
+      to: r.categoryTranslation.categoryId,
+    }),
   },
   image: {
     categories: r.one.category(),
@@ -147,6 +166,10 @@ export const relations = defineRelations(tables, (r) => ({
       from: r.product.id,
       to: r.productListing.productId,
       optional: false,
+    }),
+    translations: r.many.productTranslation({
+      from: r.product.id,
+      to: r.productTranslation.productId,
     }),
   },
   comment: {
@@ -209,6 +232,10 @@ export const relations = defineRelations(tables, (r) => ({
   },
   collection: {
     items: r.many.collectionProduct(),
+    translations: r.many.collectionTranslation({
+      from: r.collection.id,
+      to: r.collectionTranslation.collectionId,
+    }),
   },
   collectionProduct: {
     collection: r.one.collection({

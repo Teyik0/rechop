@@ -1,6 +1,7 @@
 import { Elysia, ElysiaStatus } from "elysia";
 
 import { BYPASS_HEADER, CACHE_CONTROL, tag } from "../lib/cdn";
+import { LOCALE_CODE } from "../modules/locales/model";
 
 type Tags = (
   query: Record<string, unknown>,
@@ -24,14 +25,7 @@ const kinds = {
   categories: () => [tag.categories],
   category: (_, category) =>
     typeof category.id === "string" ? [tag.category(category.id)] : undefined,
-  attributes: () => [tag.attributes],
-  attribute: (_, { id, category }) =>
-    typeof id === "string" &&
-    category instanceof Object &&
-    "id" in category &&
-    typeof category.id === "string"
-      ? [tag.attribute(id), tag.category(category.id)]
-      : undefined,
+  locales: () => [tag.locales],
 } satisfies Record<string, Tags>;
 
 /** `cdn` lets the shared CDN keep a successful response, tagged for `purgeOnSuccess`. */
@@ -51,6 +45,9 @@ export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
       );
       if (!tags) {
         return;
+      }
+      if (typeof query.locale === "string" && LOCALE_CODE.test(query.locale)) {
+        tags.push(tag.locale(query.locale));
       }
       set.headers["cache-control"] = CACHE_CONTROL;
       set.headers["vercel-cache-tag"] = tags.join(",");

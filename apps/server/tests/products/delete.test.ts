@@ -13,8 +13,10 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  LOCALE,
   mockUtapi,
   ownStock,
+  translated,
 } from "../utils/helper";
 
 await mockUtapi();
@@ -34,8 +36,10 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
 
     const { data: createdProduct, status: createStatus } =
       await api.products.post({
-        name: "product to delete",
-        description: "This product will be deleted",
+        translations: translated(
+          "product to delete",
+          "This product will be deleted",
+        ),
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
@@ -68,7 +72,7 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
 
     const { data: deletedProduct, status: getStatus } = await api
       .products({ id: createdProduct.id })
-      .get();
+      .get({ query: { locale: LOCALE } });
     expect(getStatus).toBe(404);
     expect(deletedProduct).toBeNull();
 

@@ -1,3 +1,4 @@
+import type { languageCode } from "@spice-world/server/modules/locales/model";
 import { useEffect, useState } from "react";
 
 import { api } from "../lib/api";
@@ -8,6 +9,7 @@ import {
   saveGuestItems,
   withGuestCart,
 } from "../lib/cart";
+import { storeLocale } from "../lib/locale";
 
 const signedOut = async () => {
   try {
@@ -27,7 +29,14 @@ export function CartLink({ className }: { className: string }) {
         setCount(countOf((await guestItems()) ?? []));
         return;
       }
-      const { data, error } = await api.account.cart.get();
+      let query: { locale: languageCode };
+      try {
+        query = { locale: await storeLocale() };
+      } catch {
+        setCount(0);
+        return;
+      }
+      const { data, error } = await api.account.cart.get({ query });
       if (error) {
         setCount(
           error.status === 401 ? countOf((await guestItems()) ?? []) : 0,
@@ -44,11 +53,11 @@ export function CartLink({ className }: { className: string }) {
           return data.lines;
         }
         if (!guest.length) {
-          const { data: fresh } = await api.account.cart.get();
+          const { data: fresh } = await api.account.cart.get({ query });
           return fresh?.lines ?? data.lines;
         }
         const { data: merged, error: refused } =
-          await api.account.cart.merge.post({ items: guest });
+          await api.account.cart.merge.post({ items: guest }, { query });
         if (refused) {
           return data.lines;
         }

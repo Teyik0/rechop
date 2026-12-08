@@ -4,16 +4,27 @@ import { Link } from "@teyik0/furin/link";
 import { ProductCard } from "../components/product-card";
 import { api } from "../lib/api";
 import { freeShippingAbove } from "../lib/format";
+import { storeLocale } from "../lib/locale";
 import { btn } from "../lib/styles";
 
 export const route = defineRoute("/")
-  .config({ mode: "isr", revalidate: 600, tags: ["products", "categories"] })
+  .config({
+    mode: "isr",
+    revalidate: 600,
+    tags: ["products", "categories", "locales"],
+  })
   .loader(async () => {
+    const locale = await storeLocale();
     const [products, categories] = await Promise.all([
       api.products.get({
-        query: { collection: "featured", status: "PUBLISHED", take: 4 },
+        query: {
+          locale,
+          collection: "featured",
+          status: "PUBLISHED",
+          take: 4,
+        },
       }),
-      api.categories.get({ query: { take: 3 } }),
+      api.categories.get({ query: { locale, take: 3 } }),
     ]);
     if (products.error) {
       throw products.error;
