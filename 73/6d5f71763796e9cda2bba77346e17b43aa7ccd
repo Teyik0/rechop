@@ -1,0 +1,19 @@
+package.json
+  s_97a4266d1f6ef3::t_1b7e68b19a15a7 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "736d5f71763796e9cda2bba77346e17b43aa7ccd",
+  "prompts": {},
+  "sessions": {
+    "s_97a4266d1f6ef3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5fb52939-5787-4399-8d9b-49b503003c34",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
