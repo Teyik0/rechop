@@ -28,6 +28,7 @@ A PATCH edits a nested collection with `{ create?, update?, delete? }`, built by
 
 ## Rules no lint can check
 
+- Production deploys the server first, then the storefront and the dashboard of the same commit (`.github/workflows/deploy-fronts.yaml`): until they are live, the previous fronts call the new server. Change the API in two PRs (expand, then contract): the first accepts the old requests and keeps the fields the fronts read, the second drops them once the fronts no longer use them.
 - Tests use no mocks, except for third-party services (email, UploadThing, Stripe).
 - Never wrap Eden calls in helpers (`unwrap`, etc.): destructure `{ data, error }` and handle the error where the call is made.
 - Tests run in `describe.concurrent` and stay isolated from each other, unless they share a global spy.
