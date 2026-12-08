@@ -1,8 +1,7 @@
 import type { UnwrapSchema } from "elysia";
-import { t } from "elysia";
 
 import { textEdits, textTranslations, translated } from "../locales/model";
-import { closed, references, uuid } from "../shared";
+import { t, uuid } from "../shared";
 
 export const handle = t.String({
   pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
@@ -19,39 +18,36 @@ const productIds = t.Array(uuid, {
   maxItems: MAX_COLLECTION_PRODUCTS,
 });
 
-export const postBody = t.Object(
-  {
-    handle,
-    translations: textTranslations(collectionName),
-    productIds: t.Optional(productIds),
-  },
-  { additionalProperties: false },
-);
+export const postBody = t.ObjectClosed({
+  handle,
+  translations: textTranslations(collectionName),
+  productIds: t.Optional(productIds),
+});
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Refine(
-  closed({
-    handle: t.Optional(handle),
-    translations: t.Optional(textEdits(collectionName)),
-    products: t.Optional(references("Product", MAX_COLLECTION_PRODUCTS)),
-    productIds: t.Optional(productIds),
-  }),
+  t.ObjectClosed(
+    {
+      handle: t.Optional(handle),
+      translations: t.Optional(textEdits(collectionName)),
+      products: t.Optional(t.References("Product", MAX_COLLECTION_PRODUCTS)),
+      productIds: t.Optional(productIds),
+    },
+    { description: "Send products or productIds, not both." },
+  ),
   ({ productIds: ordered, products }) => !(ordered && products),
   () =>
     "Send products to add and remove some, or productIds to set the whole ordered list, not both.",
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
-export const collectionResult = t.Object(
-  {
-    id: uuid,
-    handle,
-    name: translated,
-    productIds: t.Array(uuid),
-    version: t.Integer(),
-    createdAt: t.Date(),
-    updatedAt: t.Date(),
-  },
-  { additionalProperties: false },
-);
+export const collectionResult = t.ObjectClosed({
+  id: uuid,
+  handle,
+  name: translated,
+  productIds: t.ArrayUnbounded(uuid),
+  version: t.Integer(),
+  createdAt: t.Date(),
+  updatedAt: t.Date(),
+});
 export type collectionResult = UnwrapSchema<typeof collectionResult>;

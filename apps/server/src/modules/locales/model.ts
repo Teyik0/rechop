@@ -1,8 +1,7 @@
 import type { AnySchema, UnwrapSchema } from "elysia";
-import { t } from "elysia";
 import type { TProperties, TSchema } from "typebox";
 
-import { closed, listOf, operationsOf, repeated, someField } from "../shared";
+import { fieldHint, repeated, someField, t } from "../shared";
 
 export const LANGUAGES = {
   ar: "arabic",
@@ -41,6 +40,8 @@ const LANGUAGE_CODES = Object.keys(LANGUAGES) as [
   ...languageCode[],
 ];
 
+export const MAX_LOCALES = LANGUAGE_CODES.length;
+
 export const localeEntries = <V>(texts: { [code in languageCode]?: V }) =>
   LANGUAGE_CODES.flatMap((code) => {
     const text = texts[code];
@@ -49,40 +50,29 @@ export const localeEntries = <V>(texts: { [code in languageCode]?: V }) =>
 
 export const LOCALE_CODE = new RegExp(`^(?:${LANGUAGE_CODES.join("|")})$`, "u");
 
-const CODE_LIST = LANGUAGE_CODES.join(", ");
+export const localeCode = t.UnionEnum(LANGUAGE_CODES);
 
-export const localeCode = t.UnionEnum(LANGUAGE_CODES, {
-  error: `Use the code of a language: ${CODE_LIST}.`,
-});
-
-export const localeQuery = t.Object(
-  { locale: localeCode },
-  { additionalProperties: false },
-);
+export const localeQuery = t.ObjectClosed({ locale: localeCode });
 export type localeQuery = UnwrapSchema<typeof localeQuery>;
-
-const unknownCodes = (texts: object) =>
-  Object.keys(texts).filter((code) => !LOCALE_CODE.test(code));
 
 export const localized = <T extends TSchema & AnySchema>(schema: T) =>
   t.Unsafe<{ [code in languageCode]?: UnwrapSchema<T> }>(
-    t.Refine(
-      t.Record(t.String({ pattern: LOCALE_CODE.source }), schema, {
-        minProperties: 1,
-        additionalProperties: true,
-      }),
-      (texts: object) => unknownCodes(texts).length === 0,
-      (texts: object) =>
-        `No language ${unknownCodes(texts).join(", ")}. Use one of ${LANGUAGE_CODES.join(", ")}.`,
+    t.Partial(
+      t.Record(t.Union(LANGUAGE_CODES.map((code) => t.Literal(code))), schema),
+      { additionalProperties: false, minProperties: 1 },
     ),
   );
 
 export const translated = localized(t.String());
 
 export const translation = <T extends TProperties>(fields: T) => {
-  const empty = someField("locale", Object.keys(fields));
+  const names = Object.keys(fields);
+  const empty = someField("locale", names);
   return t.Refine(
-    closed({ locale: localeCode, ...fields }),
+    t.ObjectClosed(
+      { locale: localeCode, ...fields },
+      { description: fieldHint("locale", names) },
+    ),
     (item: object) => !empty(item),
     empty,
   );
@@ -90,7 +80,11 @@ export const translation = <T extends TProperties>(fields: T) => {
 
 export const translationList = <T extends TSchema>(item: T) =>
   t.Refine(
-    t.Array(item, { minItems: 1, maxItems: LANGUAGE_CODES.length }),
+    t.Array(item, {
+      minItems: 1,
+      maxItems: LANGUAGE_CODES.length,
+      description: "Each language at most once.",
+    }),
     (items: { locale: languageCode }[]) =>
       !repeated(items.map(({ locale }) => locale)),
     (items: { locale: languageCode }[]) =>
@@ -120,11 +114,11 @@ export const translationEdits = <C extends TSchema, U extends TSchema>(
   create: C,
   update: U,
 ) =>
-  operationsOf(
+  t.Operations(
     {
-      create: listOf(create, LANGUAGE_CODES.length),
-      update: listOf(update, LANGUAGE_CODES.length),
-      delete: listOf(localeCode, LANGUAGE_CODES.length),
+      create: t.OptionalArray(create, LANGUAGE_CODES.length),
+      update: t.OptionalArray(update, LANGUAGE_CODES.length),
+      delete: t.OptionalArray(localeCode, LANGUAGE_CODES.length),
     },
     (edits) => {
       const twice = repeated(editedLocales(edits as TranslationEdits));
@@ -132,6 +126,7 @@ export const translationEdits = <C extends TSchema, U extends TSchema>(
         ? `A language comes once across create, update and delete: "${twice}" is sent more than once.`
         : "";
     },
+    "Each language at most once across create, update and delete.",
   );
 
 export const textTranslations = <T extends TSchema>(name: T) =>
@@ -157,32 +152,23 @@ export const uniquePerLocale = (lists: textTranslation[][]) => {
   return new Set(pairs).size === pairs.length;
 };
 
-export const postBody = t.Object(
-  {
-    code: localeCode,
-  },
-  { additionalProperties: false },
-);
+export const postBody = t.ObjectClosed({
+  code: localeCode,
+});
 export type postBody = UnwrapSchema<typeof postBody>;
 
-export const patchBody = t.Object(
-  {
-    enabled: t.Optional(t.Boolean()),
-    isDefault: t.Optional(t.Literal(true)),
-  },
-  { additionalProperties: false },
-);
+export const patchBody = t.ObjectClosed({
+  enabled: t.Optional(t.Boolean()),
+  isDefault: t.Optional(t.Literal(true)),
+});
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
 export const localeParams = t.Object({ code: localeCode });
 export type localeParams = UnwrapSchema<typeof localeParams>;
 
-export const localeResult = t.Object(
-  {
-    code: localeCode,
-    enabled: t.Boolean(),
-    isDefault: t.Boolean(),
-  },
-  { additionalProperties: false },
-);
+export const localeResult = t.ObjectClosed({
+  code: localeCode,
+  enabled: t.Boolean(),
+  isDefault: t.Boolean(),
+});
 export type localeResult = UnwrapSchema<typeof localeResult>;

@@ -1,6 +1,6 @@
 import type { UnwrapSchema } from "elysia";
-import { t } from "elysia";
-import type { TProperties, TSchema } from "typebox";
+import { t as base } from "elysia";
+import type { TObjectOptions, TProperties, TSchema } from "typebox";
 
 import type { UploadError } from "../lib/images";
 import "../lib/validation";
@@ -10,14 +10,14 @@ export const WORD = "[\\p{Ll}\\p{Lo}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}]*";
 const WORD_OR_NUMBER =
   "[\\p{Ll}\\p{Lo}\\p{Nd}][\\p{Ll}\\p{Lo}\\p{Lm}\\p{M}\\p{Nd}]*";
 
-export const nameLowerPattern = t.String({
+export const nameLowerPattern = base.String({
   pattern: `^${WORD}(?: ${WORD})*$`,
   minLength: 3,
   maxLength: 100,
   error: "Use 3 to 100 lowercase letters, with single spaces between words.",
 });
 
-export const nameLowerPatternWithNumber = t.String({
+export const nameLowerPatternWithNumber = base.String({
   pattern: `^${WORD_OR_NUMBER}(?: ${WORD_OR_NUMBER})*$`,
   minLength: 3,
   maxLength: 100,
@@ -34,19 +34,21 @@ export const MAX_ATTRIBUTES = 50;
 export const MAX_ATTRIBUTE_VALUES = 100;
 
 export const SKIP_MAX = 10_000;
-export const skip = t.Optional(
-  t.Integer({ default: 0, minimum: 0, maximum: SKIP_MAX }),
+export const TAKE_MAX = 100;
+export const MAX_FILTER_VALUES = 100;
+export const skip = base.Optional(
+  base.Integer({ default: 0, minimum: 0, maximum: SKIP_MAX }),
 );
-export const take = (fallback: number, maximum = 100) =>
-  t.Optional(t.Integer({ default: fallback, minimum: 1, maximum }));
+export const take = (fallback: number, maximum = TAKE_MAX) =>
+  base.Optional(base.Integer({ default: fallback, minimum: 1, maximum }));
 
-export const uuid = t.String({
+export const uuid = base.String({
   format: "uuid",
   pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
 });
 export type uuid = UnwrapSchema<typeof uuid>;
 
-export const uuidGuard = t.Object({ id: uuid });
+export const uuidGuard = base.Object({ id: uuid });
 export type uuidGuard = UnwrapSchema<typeof uuidGuard>;
 
 const conjunction = new Intl.ListFormat("en-GB", { type: "conjunction" });
@@ -56,30 +58,57 @@ export const repeated = <T>(items: T[]) => {
   return items.find((item) => seen.size === seen.add(item).size);
 };
 
-export const closed = <T extends TProperties>(properties: T) =>
-  t.Object(properties, { additionalProperties: false });
-
-export const someField = (key: string, names: string[]) => (item: object) =>
-  Object.keys(item).length > 1
-    ? ""
+export const fieldHint = (key: string, names: string[]) =>
+  names.length === 1
+    ? `Send ${key} with ${names[0]}.`
     : `Send ${key} with at least one of ${names.join(", ")}.`;
 
-export const edit = <T extends TProperties>(fields: T) => {
-  const empty = someField("id", Object.keys(fields));
-  return t.Refine(
-    closed({ id: uuid, ...fields }),
+export const someField = (key: string, names: string[]) => (item: object) =>
+  Object.keys(item).length > 1 ? "" : fieldHint(key, names);
+
+const ObjectClosed = <T extends TProperties>(
+  properties: T,
+  options?: TObjectOptions,
+) => base.Object(properties, { ...options, additionalProperties: false });
+
+const Edit = <T extends TProperties>(fields: T) => {
+  const names = Object.keys(fields);
+  const empty = someField("id", names);
+  return base.Refine(
+    ObjectClosed(
+      { id: uuid, ...fields },
+      { description: fieldHint("id", names) },
+    ),
     (item: object) => !empty(item),
     empty,
   );
 };
 
-export const listOf = <T extends TSchema>(item: T, max: number) =>
-  t.Optional(t.Array(item, { maxItems: max }));
+type ArrayOptions = NonNullable<Parameters<typeof base.Array>[1]> & {
+  maxItems: number;
+};
 
-export const operationsOf = <T extends TProperties>(
+const ArrayBounded = <T extends TSchema>(items: T, options: ArrayOptions) =>
+  base.Array(items, options);
+
+const ArrayUnbounded = <T extends TSchema>(
+  items: T,
+  options?: Parameters<typeof base.Array>[1],
+) => base.Array(items, options);
+
+const OptionalArray = <T extends TSchema>(item: T, max: number) =>
+  base.Optional(ArrayBounded(item, { maxItems: max }));
+
+const Operations = <T extends TProperties>(
   properties: T,
   problem: (sent: object) => string,
-) => t.Refine(closed(properties), (sent: object) => !problem(sent), problem);
+  description: string,
+) =>
+  base.Refine(
+    ObjectClosed(properties, { description }),
+    (sent: object) => !problem(sent),
+    problem,
+  );
 
 type IdOperations = Record<string, (string | { id?: string })[]>;
 
@@ -92,41 +121,51 @@ const repeatedId = (sent: IdOperations) =>
     ),
   );
 
-export const idOperations = <T extends TProperties>(
+const IdOperations = <T extends TProperties>(
   label: string,
   properties: T,
+  rule = "",
 ) => {
   const targets = conjunction.format(
     Object.keys(properties).filter((name) => name !== "create"),
   );
-  return operationsOf(properties, (sent) => {
-    const twice = repeatedId(sent as IdOperations);
-    return twice
-      ? `${label} ${twice} is sent more than once across ${targets}: send it once.`
-      : "";
-  });
+  return Operations(
+    properties,
+    (sent) => {
+      const twice = repeatedId(sent as IdOperations);
+      return twice
+        ? `${label} ${twice} is sent more than once across ${targets}: send it once.`
+        : "";
+    },
+    `Each ${label.toLowerCase()} id at most once across ${targets}.${rule && ` ${rule}`}`,
+  );
 };
 
-export const operations = <C extends TSchema, U extends TSchema>(
+const CrudOperations = <C extends TSchema, U extends TSchema>(
   label: string,
   create: C,
   update: U,
   max = 100,
+  rule = "",
 ) =>
-  idOperations(label, {
-    create: listOf(create, max),
-    update: listOf(update, max),
-    delete: listOf(uuid, max),
-  });
+  IdOperations(
+    label,
+    {
+      create: OptionalArray(create, max),
+      update: OptionalArray(update, max),
+      delete: OptionalArray(uuid, max),
+    },
+    rule,
+  );
 
 export interface References {
   add?: string[];
   remove?: string[];
 }
 
-export const references = (label: string, max = 100) =>
-  operationsOf(
-    { add: listOf(uuid, max), remove: listOf(uuid, max) },
+const References = (label: string, max = 100) =>
+  Operations(
+    { add: OptionalArray(uuid, max), remove: OptionalArray(uuid, max) },
     (sent) => {
       const { add = [], remove = [] } = sent as References;
       const twice = repeated([...add, ...remove]);
@@ -134,7 +173,21 @@ export const references = (label: string, max = 100) =>
         ? `${label} ${twice} is sent more than once across add and remove: send it once.`
         : "";
     },
+    `Each ${label.toLowerCase()} id at most once across add and remove.`,
   );
+
+export const t = {
+  ...base,
+  Array: ArrayBounded,
+  ArrayUnbounded,
+  ObjectClosed,
+  Edit,
+  OptionalArray,
+  Operations,
+  IdOperations,
+  CrudOperations,
+  References,
+};
 
 export const referenced = ({ add = [], remove = [] }: References = {}) => [
   ...add,
@@ -142,15 +195,15 @@ export const referenced = ({ add = [], remove = [] }: References = {}) => [
 ];
 
 /** The `version` the client last read, to reject stale writes. */
-export const versionHeaders = t.Object({
-  "x-version": t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
+export const versionHeaders = base.Object({
+  "x-version": base.Integer({ minimum: 1, maximum: 2_147_483_647 }),
 });
 export interface ExpectedVersion {
   expectedVersion: number;
 }
 
-export const imageKey = t.String({ minLength: 1 });
-export const imageUrl = t.String({
+export const imageKey = base.String({ minLength: 1 });
+export const imageUrl = base.String({
   format: "url",
   pattern: "^https://",
 });
@@ -158,19 +211,16 @@ export const imageUrl = t.String({
 export const uploadFileErrStatus = (error: UploadError | null) =>
   error === "INVALID_IMAGE" ? new InvalidImage() : new UploadFailed();
 
-export const imageResult = t.Object(
-  {
-    id: uuid,
-    position: t.Integer({ minimum: 0 }),
-    keyThumb: imageKey,
-    keyMedium: imageKey,
-    keyLarge: imageKey,
-    urlThumb: imageUrl,
-    urlMedium: imageUrl,
-    urlLarge: imageUrl,
-    createdAt: t.Date(),
-    updatedAt: t.Date(),
-  },
-  { additionalProperties: false },
-);
+export const imageResult = ObjectClosed({
+  id: uuid,
+  position: base.Integer({ minimum: 0 }),
+  keyThumb: imageKey,
+  keyMedium: imageKey,
+  keyLarge: imageKey,
+  urlThumb: imageUrl,
+  urlMedium: imageUrl,
+  urlLarge: imageUrl,
+  createdAt: base.Date(),
+  updatedAt: base.Date(),
+});
 export type ImageResult = UnwrapSchema<typeof imageResult>;

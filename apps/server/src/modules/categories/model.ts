@@ -1,5 +1,4 @@
 import type { UnwrapSchema } from "elysia";
-import { t } from "elysia";
 
 import type { textEdits, textTranslation } from "../locales/model";
 import {
@@ -11,42 +10,39 @@ import {
   written,
 } from "../locales/model";
 import {
-  closed,
   imageResult,
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
   nameLowerPattern,
   nameLowerPatternWithNumber,
-  operations,
   skip,
+  t,
   take,
   uuid,
 } from "../shared";
 
-export const getQuery = t.Object(
-  {
-    locale: localeCode,
-    skip,
-    take: take(25),
-    name: t.Optional(t.String({ maxLength: 100, pattern: "^[^\\u0000]*$" })),
-  },
-  { additionalProperties: false },
-);
+export const getQuery = t.ObjectClosed({
+  locale: localeCode,
+  skip,
+  take: take(25),
+  name: t.Optional(t.String({ maxLength: 100, pattern: "^[^\\u0000]*$" })),
+});
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
 const valueName = textTranslations(nameLowerPatternWithNumber);
 
 const attributeValues = t.Refine(
-  t.Array(closed({ translations: valueName }), {
+  t.Array(t.ObjectClosed({ translations: valueName }), {
     minItems: 1,
     maxItems: MAX_ATTRIBUTE_VALUES,
+    description: "Values are unique in each language.",
   }),
   (values: { translations: textTranslation[] }[]) =>
     uniquePerLocale(values.map(({ translations }) => translations)),
   () => "Attribute values must be unique in each language",
 );
 
-const postAttribute = closed({
+const postAttribute = t.ObjectClosed({
   translations: textTranslations(nameLowerPattern),
   values: attributeValues,
 });
@@ -63,13 +59,17 @@ export const uniqueAttributeNamesMessage = () =>
   "Attribute names must be unique within a category, in each language";
 
 export const postAttributes = t.Refine(
-  t.Array(postAttribute, { minItems: 1, maxItems: MAX_ATTRIBUTES }),
+  t.Array(postAttribute, {
+    minItems: 1,
+    maxItems: MAX_ATTRIBUTES,
+    description: "Attribute names are unique in each language.",
+  }),
   uniqueAttributeNames,
   uniqueAttributeNamesMessage,
 );
 export type postAttribute = UnwrapSchema<typeof postAttributes>;
 
-export const postBody = closed({
+export const postBody = t.ObjectClosed({
   translations: textTranslations(nameLowerPattern),
   file: t.File({ type: "image/*", maxSize: "7m" }),
   attributes: t.Optional(postAttributes),
@@ -77,14 +77,15 @@ export const postBody = closed({
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const attributeOperations = t.Refine(
-  operations(
+  t.CrudOperations(
     "Attribute",
     postAttribute,
-    closed({
+    t.ObjectClosed({
       id: uuid,
       translations: textEditsSchema(nameLowerPattern),
     }),
     MAX_ATTRIBUTES,
+    "Attribute names are unique in each language.",
   ),
   ({ create = [], update = [] }) =>
     uniqueAttributeNames([...create, ...update]),
@@ -105,17 +106,18 @@ const sameAttributeValues = (
   );
 
 export const valueOperations = t.Refine(
-  operations(
+  t.CrudOperations(
     "Attribute value",
-    closed({
+    t.ObjectClosed({
       attributeId: uuid,
       translations: valueName,
     }),
-    closed({
+    t.ObjectClosed({
       id: uuid,
       translations: textEditsSchema(nameLowerPatternWithNumber),
     }),
     MAX_ATTRIBUTES * MAX_ATTRIBUTE_VALUES,
+    "New values of one attribute are unique in each language.",
   ),
   ({ create }) => !sameAttributeValues(create),
   ({ create }) =>
@@ -123,7 +125,7 @@ export const valueOperations = t.Refine(
 );
 export type valueOperations = UnwrapSchema<typeof valueOperations>;
 
-export const patchBody = closed({
+export const patchBody = t.ObjectClosed({
   translations: t.Optional(textEditsSchema(nameLowerPattern)),
   file: t.Optional(t.File({ type: "image/*", maxSize: "7m" })),
   attributes: t.Optional(attributeOperations),
@@ -138,32 +140,23 @@ const categoryShape = <
 >(
   text: T,
 ) =>
-  t.Object(
-    {
-      id: uuid,
-      version: t.Integer(),
-      name: text,
-      image: imageResult,
-      attributes: t.Array(
-        t.Object(
-          {
-            id: uuid,
-            name: text,
-            values: t.Array(
-              t.Object(
-                { id: uuid, value: text, ...timestamps },
-                { additionalProperties: false },
-              ),
-            ),
-            ...timestamps,
-          },
-          { additionalProperties: false },
+  t.ObjectClosed({
+    id: uuid,
+    version: t.Integer(),
+    name: text,
+    image: imageResult,
+    attributes: t.ArrayUnbounded(
+      t.ObjectClosed({
+        id: uuid,
+        name: text,
+        values: t.ArrayUnbounded(
+          t.ObjectClosed({ id: uuid, value: text, ...timestamps }),
         ),
-      ),
-      ...timestamps,
-    },
-    { additionalProperties: false },
-  );
+        ...timestamps,
+      }),
+    ),
+    ...timestamps,
+  });
 
 export const categoryResult = categoryShape(translated);
 export type categoryResult = UnwrapSchema<typeof categoryResult>;

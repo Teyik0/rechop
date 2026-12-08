@@ -45,7 +45,7 @@ export const openApiLogin = new Elysia({ normalize: false })
     {
       access: "optional",
       detail: { hide: true },
-      query: t.Object({ state: t.String() }),
+      query: t.Object({ state: t.String() }, { additionalProperties: true }),
     },
     async ({ query, request: { headers }, redirect, set, user }) => {
       const state = encodeURIComponent(query.state);

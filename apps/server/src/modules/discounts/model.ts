@@ -1,8 +1,7 @@
 import type { UnwrapSchema } from "elysia";
-import { t } from "elysia";
 
 import { MAX_PRICE } from "../products/model";
-import { skip, take, uuid } from "../shared";
+import { skip, t, take, uuid } from "../shared";
 
 export const discountKind = t.Union([
   t.Literal("PERCENT"),
@@ -43,28 +42,22 @@ export const CODES_SHOWN = 500;
 const usageLimit = t.Integer({ minimum: 1, maximum: 1_000_000 });
 
 const target = t.Union([
-  t.Object({ productId: uuid }, { additionalProperties: false }),
-  t.Object({ variantId: uuid }, { additionalProperties: false }),
-  t.Object({ categoryId: uuid }, { additionalProperties: false }),
-  t.Object({ collectionId: uuid }, { additionalProperties: false }),
-  t.Object({ inventoryId: uuid }, { additionalProperties: false }),
+  t.ObjectClosed({ productId: uuid }),
+  t.ObjectClosed({ variantId: uuid }),
+  t.ObjectClosed({ categoryId: uuid }),
+  t.ObjectClosed({ collectionId: uuid }),
+  t.ObjectClosed({ inventoryId: uuid }),
 ]);
 export type target = UnwrapSchema<typeof target>;
 
 export const codesBody = t.Union([
-  t.Object(
-    { code: discountCode, usageLimit: t.Optional(usageLimit) },
-    { additionalProperties: false },
-  ),
-  t.Object(
-    {
-      count: t.Integer({ minimum: 1, maximum: 500 }),
-      prefix: t.String({ pattern: "^[A-Z0-9_-]{0,16}$" }),
-      length: t.Integer({ minimum: 6, maximum: 16 }),
-      usageLimit: t.Optional(usageLimit),
-    },
-    { additionalProperties: false },
-  ),
+  t.ObjectClosed({ code: discountCode, usageLimit: t.Optional(usageLimit) }),
+  t.ObjectClosed({
+    count: t.Integer({ minimum: 1, maximum: 500 }),
+    prefix: t.String({ pattern: "^[A-Z0-9_-]{0,16}$" }),
+    length: t.Integer({ minimum: 6, maximum: 16 }),
+    usageLimit: t.Optional(usageLimit),
+  }),
 ]);
 export type codesBody = UnwrapSchema<typeof codesBody>;
 
@@ -108,6 +101,9 @@ const ruleBreak = ({
   return "";
 };
 
+const DISCOUNT_RULES =
+  "PERCENT takes a value from 1 to 100, AMOUNT a value in cents, FREE_SHIPPING none. ITEMS needs at least one target, ORDER none; each target once. endsAt comes after startsAt.";
+
 export const ruleFields = {
   name: t.String({
     minLength: 1,
@@ -127,7 +123,7 @@ export const ruleFields = {
 };
 
 export const postBody = t.Refine(
-  t.Object(
+  t.ObjectClosed(
     {
       ...ruleFields,
       minSubtotal: t.Optional(ruleFields.minSubtotal),
@@ -137,7 +133,7 @@ export const postBody = t.Refine(
       endsAt: t.Optional(ruleFields.endsAt),
       codes: codesBody,
     },
-    { additionalProperties: false },
+    { description: DISCOUNT_RULES },
   ),
   (body) => !ruleBreak(body),
   ruleBreak,
@@ -145,7 +141,7 @@ export const postBody = t.Refine(
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Refine(
-  t.Object(ruleFields, { additionalProperties: false }),
+  t.ObjectClosed(ruleFields, { description: DISCOUNT_RULES }),
   (body) => !ruleBreak(body),
   ruleBreak,
 );
@@ -154,31 +150,25 @@ export type patchBody = UnwrapSchema<typeof patchBody>;
 export const codeParams = t.Object({ id: uuid, codeId: uuid });
 export type codeParams = UnwrapSchema<typeof codeParams>;
 
-export const codesQuery = t.Object(
-  { after: t.Optional(uuid), take: take(CODES_SHOWN, CODES_SHOWN) },
-  { additionalProperties: false },
-);
+export const codesQuery = t.ObjectClosed({
+  after: t.Optional(uuid),
+  take: take(CODES_SHOWN, CODES_SHOWN),
+});
 export type codesQuery = UnwrapSchema<typeof codesQuery>;
 
-export const codeResult = t.Object(
-  {
-    id: uuid,
-    code: t.String(),
-    usageLimit: t.Nullable(t.Integer()),
-    used: t.Integer(),
-  },
-  { additionalProperties: false },
-);
+export const codeResult = t.ObjectClosed({
+  id: uuid,
+  code: t.String(),
+  usageLimit: t.Nullable(t.Integer()),
+  used: t.Integer(),
+});
 
-export const getQuery = t.Object(
-  {
-    q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
-    state: t.Optional(discountState),
-    skip,
-    take: take(25),
-  },
-  { additionalProperties: false },
-);
+export const getQuery = t.ObjectClosed({
+  q: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
+  state: t.Optional(discountState),
+  skip,
+  take: take(25),
+});
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const facetsQuery = t.Pick(getQuery, ["q"], {
@@ -186,21 +176,17 @@ export const facetsQuery = t.Pick(getQuery, ["q"], {
 });
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
 
-export const targetsQuery = t.Object(
-  { q: t.String({ minLength: 1, maxLength: 100 }) },
-  { additionalProperties: false },
-);
+export const targetsQuery = t.ObjectClosed({
+  q: t.String({ minLength: 1, maxLength: 100 }),
+});
 export type targetsQuery = UnwrapSchema<typeof targetsQuery>;
 
-export const targetResult = t.Object(
-  {
-    type: targetType,
-    id: uuid,
-    name: t.String(),
-    detail: t.Nullable(t.String()),
-  },
-  { additionalProperties: false },
-);
+export const targetResult = t.ObjectClosed({
+  type: targetType,
+  id: uuid,
+  name: t.String(),
+  detail: t.Nullable(t.String()),
+});
 export type targetResult = UnwrapSchema<typeof targetResult>;
 
 const discountFields = {
@@ -217,67 +203,49 @@ const discountFields = {
   state: discountState,
 };
 
-export const discountRow = t.Object(
-  {
-    ...discountFields,
-    codes: t.Object(
-      {
-        count: t.Integer(),
-        first: t.Nullable(t.String()),
-        used: t.Integer(),
-        limit: t.Nullable(t.Integer()),
-      },
-      { additionalProperties: false },
-    ),
-    targets: t.Array(
-      t.Object(
-        { type: targetType, count: t.Integer(), name: t.String() },
-        { additionalProperties: false },
-      ),
-    ),
-  },
-  { additionalProperties: false },
-);
+export const discountRow = t.ObjectClosed({
+  ...discountFields,
+  codes: t.ObjectClosed({
+    count: t.Integer(),
+    first: t.Nullable(t.String()),
+    used: t.Integer(),
+    limit: t.Nullable(t.Integer()),
+  }),
+  targets: t.ArrayUnbounded(
+    t.ObjectClosed({ type: targetType, count: t.Integer(), name: t.String() }),
+  ),
+});
 export type discountRow = UnwrapSchema<typeof discountRow>;
 
-export const discountResult = t.Object(
-  {
-    ...discountFields,
-    version: t.Integer(),
-    createdAt: t.Date(),
-    updatedAt: t.Date(),
-    targets: t.Array(targetResult),
-    codes: t.Array(codeResult),
-    codeCount: t.Integer(),
-    reach: t.Object(
-      { products: t.Nullable(t.Integer()), variants: t.Integer() },
-      { additionalProperties: false },
-    ),
-    stats: t.Object(
-      {
-        orders: t.Integer(),
-        pending: t.Integer(),
-        discountGiven: t.Integer(),
-        revenue: t.Integer(),
-      },
-      { additionalProperties: false },
-    ),
-  },
-  { additionalProperties: false },
-);
-export type discountResult = UnwrapSchema<typeof discountResult>;
-
-export const facets = t.Object(
-  {
-    state: t.Record(
-      t.Union([t.Literal("all"), ...discountState.anyOf]),
-      t.Integer(),
-    ),
-    redemptions: t.Integer(),
+export const discountResult = t.ObjectClosed({
+  ...discountFields,
+  version: t.Integer(),
+  createdAt: t.Date(),
+  updatedAt: t.Date(),
+  targets: t.ArrayUnbounded(targetResult),
+  codes: t.Array(codeResult, { maxItems: CODES_SHOWN }),
+  codeCount: t.Integer(),
+  reach: t.ObjectClosed({
+    products: t.Nullable(t.Integer()),
+    variants: t.Integer(),
+  }),
+  stats: t.ObjectClosed({
+    orders: t.Integer(),
+    pending: t.Integer(),
     discountGiven: t.Integer(),
     revenue: t.Integer(),
-    endingSoon: t.Integer(),
-  },
-  { additionalProperties: false },
-);
+  }),
+});
+export type discountResult = UnwrapSchema<typeof discountResult>;
+
+export const facets = t.ObjectClosed({
+  state: t.Record(
+    t.Union([t.Literal("all"), ...discountState.anyOf]),
+    t.Integer(),
+  ),
+  redemptions: t.Integer(),
+  discountGiven: t.Integer(),
+  revenue: t.Integer(),
+  endingSoon: t.Integer(),
+});
 export type facets = UnwrapSchema<typeof facets>;

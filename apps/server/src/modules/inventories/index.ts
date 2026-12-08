@@ -1,10 +1,10 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { furinInvalidate } from "@teyik0/furin";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
-import { uuidGuard } from "../shared";
+import { t, TAKE_MAX, uuidGuard } from "../shared";
 import * as InventoryModel from "./model";
 import { inventoryService } from "./service";
 
@@ -23,7 +23,9 @@ export const inventoryRouter = new Elysia({
     {
       access: "admin",
       query: InventoryModel.getQuery,
-      response: { 200: t.Array(InventoryModel.inventoryResult) },
+      response: {
+        200: t.Array(InventoryModel.inventoryResult, { maxItems: TAKE_MAX }),
+      },
       mcp: {
         name: "list_inventories",
         description:
@@ -85,7 +87,9 @@ export const inventoryRouter = new Elysia({
     {
       access: "admin",
       query: InventoryModel.productsQuery,
-      response: { 200: t.Array(InventoryModel.stockProduct) },
+      response: {
+        200: t.Array(InventoryModel.stockProduct, { maxItems: TAKE_MAX }),
+      },
       mcp: {
         name: "list_inventory_products",
         description: "List the products that draw from an inventory.",

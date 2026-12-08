@@ -4,9 +4,10 @@ import {
 } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
+import { t } from "../shared";
 import * as LocaleModel from "./model";
 import { localeService } from "./service";
 
@@ -25,7 +26,11 @@ export const localeRouter = new Elysia({
     {
       access: "optional",
       cdn: "locales",
-      response: { 200: t.Array(LocaleModel.localeResult) },
+      response: {
+        200: t.Array(LocaleModel.localeResult, {
+          maxItems: LocaleModel.MAX_LOCALES,
+        }),
+      },
       mcp: {
         name: "list_languages",
         audience: ["admin", "shop"],

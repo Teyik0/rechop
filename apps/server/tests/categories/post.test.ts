@@ -333,7 +333,10 @@ describe.concurrent("category POST", () => {
 
       expect(error).toMatchObject({
         status: 422,
-        value: expect.stringContaining("Use the code of a language: ar, ca,"),
+        value: {
+          property: "/translations/1/locale",
+          detail: expect.stringContaining("Use one of ar, ca,"),
+        },
       });
     },
   );

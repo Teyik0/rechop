@@ -1,9 +1,9 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
-import { uuidGuard, versionHeaders } from "../shared";
+import { t, uuidGuard, versionHeaders } from "../shared";
 import * as CollectionModel from "./model";
 import { collectionService } from "./service";
 
@@ -20,7 +20,7 @@ export const collectionRouter = new Elysia({
     "/",
     {
       access: "admin",
-      response: { 200: t.Array(CollectionModel.collectionResult) },
+      response: { 200: t.ArrayUnbounded(CollectionModel.collectionResult) },
       mcp: {
         name: "list_collections",
         description: "List curated collections with their ordered product ids.",

@@ -1,7 +1,6 @@
 import type { UnwrapSchema } from "elysia";
-import { t } from "elysia";
 
-import { skip, take, uuid } from "../shared";
+import { skip, t, take, uuid } from "../shared";
 
 export const stockDimension = t.Union([
   t.Literal("COUNT"),
@@ -53,32 +52,26 @@ export const stockEdit = {
   lowStockAt: t.Optional(stockAmount),
 };
 
-export const stockResult = t.Object(
-  {
-    id: uuid,
-    productId: t.Nullable(uuid),
-    productName: t.Nullable(t.String()),
-    name: stockName,
-    dimension: stockDimension,
-    quantity: stockAmount,
-    reserved: stockAmount,
-    lowStockAt: stockAmount,
-  },
-  { additionalProperties: false },
-);
+export const stockResult = t.ObjectClosed({
+  id: uuid,
+  productId: t.Nullable(uuid),
+  productName: t.Nullable(t.String()),
+  name: stockName,
+  dimension: stockDimension,
+  quantity: stockAmount,
+  reserved: stockAmount,
+  lowStockAt: stockAmount,
+});
 export type stockResult = UnwrapSchema<typeof stockResult>;
 
-export const getQuery = t.Object(
-  {
-    name: t.Optional(t.String({ maxLength: 100 })),
-    state: t.Optional(t.Union([t.Literal("out"), t.Literal("low")])),
-    owner: t.Optional(t.Union([t.Literal("shared"), t.Literal("product")])),
-    sale: t.Optional(t.Union([t.Literal("selling"), t.Literal("idle")])),
-    skip,
-    take: take(25),
-  },
-  { additionalProperties: false },
-);
+export const getQuery = t.ObjectClosed({
+  name: t.Optional(t.String({ maxLength: 100 })),
+  state: t.Optional(t.Union([t.Literal("out"), t.Literal("low")])),
+  owner: t.Optional(t.Union([t.Literal("shared"), t.Literal("product")])),
+  sale: t.Optional(t.Union([t.Literal("selling"), t.Literal("idle")])),
+  skip,
+  take: take(25),
+});
 export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const facetsQuery = t.Pick(
@@ -90,74 +83,51 @@ export const facetsQuery = t.Pick(
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
 
-export const facets = t.Object(
-  {
-    state: t.Object(
-      { all: t.Integer(), out: t.Integer(), low: t.Integer() },
-      { additionalProperties: false },
-    ),
-    owner: t.Object(
-      { shared: t.Integer(), product: t.Integer() },
-      { additionalProperties: false },
-    ),
-    sale: t.Object(
-      { selling: t.Integer(), idle: t.Integer() },
-      { additionalProperties: false },
-    ),
-    restock: t.Object(
-      { out: t.Integer(), low: t.Integer() },
-      { additionalProperties: false },
-    ),
-    reserved: t.Integer(),
-    unused: t.Integer(),
-    openOrders: t.Integer(),
-  },
-  { additionalProperties: false },
-);
+export const facets = t.ObjectClosed({
+  state: t.ObjectClosed({
+    all: t.Integer(),
+    out: t.Integer(),
+    low: t.Integer(),
+  }),
+  owner: t.ObjectClosed({ shared: t.Integer(), product: t.Integer() }),
+  sale: t.ObjectClosed({ selling: t.Integer(), idle: t.Integer() }),
+  restock: t.ObjectClosed({ out: t.Integer(), low: t.Integer() }),
+  reserved: t.Integer(),
+  unused: t.Integer(),
+  openOrders: t.Integer(),
+});
 export type facets = UnwrapSchema<typeof facets>;
 
-export const inventoryResult = t.Object(
-  {
-    ...stockResult.properties,
-    productSlug: t.Nullable(t.String()),
-    productImg: t.Nullable(t.String()),
-    maxPerUnit: t.Nullable(stockAmount),
-    state: stockState,
-    selling: t.Boolean(),
-    usedBy: t.Object(
-      { products: t.Integer(), variants: t.Integer() },
-      { additionalProperties: false },
-    ),
-  },
-  { additionalProperties: false },
-);
+export const inventoryResult = t.ObjectClosed({
+  ...stockResult.properties,
+  productSlug: t.Nullable(t.String()),
+  productImg: t.Nullable(t.String()),
+  maxPerUnit: t.Nullable(stockAmount),
+  state: stockState,
+  selling: t.Boolean(),
+  usedBy: t.ObjectClosed({ products: t.Integer(), variants: t.Integer() }),
+});
 export type inventoryResult = UnwrapSchema<typeof inventoryResult>;
 
-export const productsQuery = t.Object(
-  { skip, take: take(50) },
-  { additionalProperties: false },
-);
+export const productsQuery = t.ObjectClosed({ skip, take: take(50) });
 export type productsQuery = UnwrapSchema<typeof productsQuery>;
 
-export const stockProduct = t.Object(
-  {
-    productId: uuid,
-    productName: t.String(),
-    productSlug: t.String(),
-    productImg: t.Nullable(t.String()),
-    variants: t.Integer(),
-    minPerUnit: quantityPerUnit,
-    maxPerUnit: quantityPerUnit,
-  },
-  { additionalProperties: false },
-);
+export const stockProduct = t.ObjectClosed({
+  productId: uuid,
+  productName: t.String(),
+  productSlug: t.String(),
+  productImg: t.Nullable(t.String()),
+  variants: t.Integer(),
+  minPerUnit: quantityPerUnit,
+  maxPerUnit: quantityPerUnit,
+});
 export type stockProduct = UnwrapSchema<typeof stockProduct>;
 
-export const postBody = t.Object(stockFields, { additionalProperties: false });
+export const postBody = t.ObjectClosed(stockFields);
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Union([
-  t.Object(stockEdit, { additionalProperties: false }),
-  t.Object({ count: stockAmount }, { additionalProperties: false }),
+  t.ObjectClosed(stockEdit),
+  t.ObjectClosed({ count: stockAmount }),
 ]);
 export type patchBody = UnwrapSchema<typeof patchBody>;

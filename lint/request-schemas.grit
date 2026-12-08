@@ -1,0 +1,47 @@
+language js
+
+pattern open_input() {
+  and {
+    not contains `additionalProperties: true`,
+    not within `$_.macro($_)`
+  }
+}
+
+or {
+  `t.Object($props, $options)` as $call where {
+    $filename <: r".*apps/server/src/.*",
+    $options <: contains `additionalProperties: false`,
+    register_diagnostic(span=$call, message="Use t.ObjectClosed(properties, options) instead of t.Object with additionalProperties: false")
+  },
+  `t.Object($props)` as $call where {
+    $filename <: r".*apps/server/src/.*",
+    $call <: within `t.ObjectClosed($_)`,
+    $call <: open_input(),
+    register_diagnostic(span=$call, message="An open t.Object inside t.ObjectClosed accepts unknown keys: use t.ObjectClosed, or pass additionalProperties: true to keep it open on purpose")
+  },
+  `export const $name = $schema` where {
+    $filename <: r".*apps/server/src/.*",
+    $name <: or { r".*Body$", r".*Query$" },
+    $schema <: contains `t.Object($_)` as $call,
+    $call <: open_input(),
+    register_diagnostic(span=$call, message="Request bodies and queries reject unknown keys: use t.ObjectClosed, or pass additionalProperties: true to keep it open on purpose")
+  },
+  `$key: t.Object($_)` as $call where {
+    $filename <: r".*apps/server/src/.*",
+    $key <: or { `body`, `query` },
+    $call <: open_input(),
+    register_diagnostic(span=$call, message="Request bodies and queries reject unknown keys: use t.ObjectClosed, or pass additionalProperties: true to keep it open on purpose")
+  },
+  `export const $name = $schema` where {
+    $filename <: r".*apps/server/src/.*",
+    $name <: or { r".*Body$", r".*Query$" },
+    $schema <: contains `t.ArrayUnbounded($_)` as $call,
+    register_diagnostic(span=$call, message="Request arrays need a bound: use t.Array with maxItems")
+  },
+  `$key: $value` where {
+    $filename <: r".*apps/server/src/.*",
+    $key <: or { `body`, `query` },
+    $value <: contains `t.ArrayUnbounded($_)` as $call,
+    register_diagnostic(span=$call, message="Request arrays need a bound: use t.Array with maxItems")
+  }
+}

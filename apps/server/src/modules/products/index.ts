@@ -6,7 +6,7 @@ import {
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { furinInvalidate } from "@teyik0/furin";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
 import type { languageCode } from "../locales/model";
@@ -14,7 +14,7 @@ import { localeQuery } from "../locales/model";
 import { localePlugin } from "../locales/plugin";
 import { resolveProduct } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
-import { uuidGuard, versionHeaders } from "../shared";
+import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
 import { StockSortForbidden } from "./errors";
 import * as ProductModel from "./model";
 import { productService } from "./service";
@@ -78,6 +78,7 @@ export const productsRouter = new Elysia({
       response: {
         200: t.Array(
           t.Union([ProductModel.productListItem, ProductModel.publicListItem]),
+          { maxItems: TAKE_MAX },
         ),
       },
       mcp: {

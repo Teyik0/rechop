@@ -252,7 +252,10 @@ describe.concurrent("Product translations", () => {
     );
     expect(error).toMatchObject({
       status: 422,
-      value: `Use the code of a language: ${Object.keys(LANGUAGES).join(", ")}.`,
+      value: {
+        property: "/translations/create/0/locale",
+        detail: `Use one of ${Object.keys(LANGUAGES).join(", ")}.`,
+      },
     });
   });
 
@@ -509,7 +512,10 @@ describe.concurrent("Product translations", () => {
     );
     expect(error).toMatchObject({
       status: 422,
-      value: "Use 1 to 5000 characters.",
+      value: {
+        property: "/translations/create/0",
+        detail: "must have required properties description",
+      },
     });
   });
 

@@ -4,14 +4,14 @@ import {
 } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { Elysia, status, t } from "elysia";
+import { Elysia, status } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
 import { localeQuery } from "../locales/model";
 import { localePlugin } from "../locales/plugin";
 import { resolveCategory } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
-import { uuidGuard, versionHeaders } from "../shared";
+import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
 import * as CategoryModel from "./model";
 import { categoryService } from "./service";
 
@@ -34,7 +34,11 @@ export const categoryRouter = new Elysia({
       cdn: "categories",
       liveLocale: true,
       query: CategoryModel.getQuery,
-      response: { 200: t.Array(CategoryModel.publicCategoryResult) },
+      response: {
+        200: t.Array(CategoryModel.publicCategoryResult, {
+          maxItems: TAKE_MAX,
+        }),
+      },
       mcp: {
         name: "list_categories",
         description:
