@@ -120,8 +120,8 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       const cases: [ProductModel.patchBody, string, string][] = [
         [
           { variants: { upsert: [] } as never },
-          "/variants",
-          "Variant operations take only create, update and delete, not upsert.",
+          "/variants/upsert",
+          "There is no field upsert in /variants: send only the fields this route documents.",
         ],
         [
           { variants: { update: [{ id }] } },
@@ -130,8 +130,8 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         ],
         [
           { variants: { update: [{ id, name: "renamed" } as never] } },
-          "/variants/update/0",
-          "A variant update has no name. Send id with price, sku, currency, attributeValueIds, stock.",
+          "/variants/update/0/name",
+          "There is no field name in /variants/update/0: send only the fields this route documents.",
         ],
         [
           { variants: { update: [{ id, price: 100 }], delete: [id] } },
@@ -150,8 +150,8 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         ],
         [
           { name: "renamed" } as never,
-          "root",
-          "A product update has no name. It takes translations, status, categoryId, inventories, images, variants, collections.",
+          "/name",
+          "There is no field name in the body: send only the fields this route documents.",
         ],
       ];
       for (const [body, property, detail] of cases) {

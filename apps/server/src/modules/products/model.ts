@@ -87,14 +87,14 @@ const stockRef = t.String({
 export const MAX_PRICE = 99_999_999;
 const price = t.Integer({ minimum: 0, maximum: MAX_PRICE });
 
-const inventoryCreate = closed("A new stock", {
+const inventoryCreate = closed({
   ref: stockRef,
   ...stockFields,
 });
 
 export const inventoryOperations = idOperations("Stock", {
   create: listOf(inventoryCreate, MAX_OPERATIONS),
-  update: listOf(edit("A stock update", stockEdit), MAX_OPERATIONS),
+  update: listOf(edit(stockEdit), MAX_OPERATIONS),
   delete: listOf(uuid, MAX_OPERATIONS),
   release: listOf(uuid, MAX_OPERATIONS),
 });
@@ -241,7 +241,7 @@ const imagePosition = t.Integer({
 
 const imageFile = t.File({ type: "image/*", maxSize: "7m" });
 
-export const imageCreate = closed("A new image", {
+export const imageCreate = closed({
   file: imageFile,
   position: imagePosition,
 });
@@ -249,7 +249,7 @@ export const imageCreate = closed("A new image", {
 export const imageOperations = operations(
   "Image",
   imageCreate,
-  edit("An image update", {
+  edit({
     file: t.Optional(imageFile),
     position: t.Optional(imagePosition),
   }),
@@ -257,7 +257,7 @@ export const imageOperations = operations(
 );
 export type imageOperations = UnwrapSchema<typeof imageOperations>;
 
-export const variantCreate = closed("A new variant", {
+export const variantCreate = closed({
   price,
   sku: t.Optional(t.String({ minLength: 3 })),
   currency: t.Optional(currency),
@@ -268,7 +268,7 @@ export const variantCreate = closed("A new variant", {
 export const variantOperations = operations(
   "Variant",
   variantCreate,
-  edit("A variant update", {
+  edit({
     price: t.Optional(price),
     sku: t.Optional(t.String({ minLength: 3 })),
     currency: t.Optional(currency),
@@ -299,7 +299,7 @@ const productCreate = {
 };
 
 export const postBody = t.Refine(
-  closed("A new product", {
+  closed({
     ...productCreate,
     inventories: t.Optional(t.Array(inventoryCreate, { minItems: 1 })),
     variants: t.Array(variantCreate, { minItems: 1 }),
@@ -320,7 +320,7 @@ const patchRefsProblem = ({
     ...(variants?.update ?? []),
   ]);
 export const patchBody = t.Refine(
-  closed("A product update", {
+  closed({
     translations: t.Optional(productTranslationEdits),
     status: t.Optional(productStatus),
     categoryId: t.Optional(uuid),

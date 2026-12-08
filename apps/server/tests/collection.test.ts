@@ -733,8 +733,9 @@ describe.concurrent("Collection routes test", () => {
       expect(error).toMatchObject({
         status: 422,
         value: {
+          property: "/name",
           detail:
-            "A collection update has no name. It takes handle, translations, products, productIds.",
+            "There is no field name in the body: send only the fields this route documents.",
         },
       });
     });

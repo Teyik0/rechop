@@ -2,7 +2,7 @@ import type { AnySchema, UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import type { TProperties, TSchema } from "typebox";
 
-import { keyedProblem, listOf, operationsOf, repeated } from "../shared";
+import { closed, listOf, operationsOf, repeated, someField } from "../shared";
 
 export const LANGUAGES = {
   ar: "arabic",
@@ -80,11 +80,11 @@ export const localized = <T extends TSchema & AnySchema>(schema: T) =>
 export const translated = localized(t.String());
 
 export const translation = <T extends TProperties>(fields: T) => {
-  const problem = keyedProblem("A translation", "locale", Object.keys(fields));
+  const empty = someField("locale", Object.keys(fields));
   return t.Refine(
-    t.Object({ locale: localeCode, ...fields }, { additionalProperties: true }),
-    (item: object) => !problem(item),
-    problem,
+    closed({ locale: localeCode, ...fields }),
+    (item: object) => !empty(item),
+    empty,
   );
 };
 
@@ -121,7 +121,6 @@ export const translationEdits = <C extends TSchema, U extends TSchema>(
   update: U,
 ) =>
   operationsOf(
-    "Translations",
     {
       create: listOf(create, LANGUAGE_CODES.length),
       update: listOf(update, LANGUAGE_CODES.length),

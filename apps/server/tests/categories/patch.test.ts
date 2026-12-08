@@ -513,8 +513,8 @@ describe.concurrent("category PATCH", () => {
       ],
       [
         { attributes: { upsert: [] } as never },
-        "/attributes",
-        "Attribute operations take only create, update and delete, not upsert.",
+        "/attributes/upsert",
+        "There is no field upsert in /attributes: send only the fields this route documents.",
       ],
       [
         {
@@ -528,18 +528,18 @@ describe.concurrent("category PATCH", () => {
             ],
           },
         },
-        "/attributes/update/0",
-        "An attribute update has no values. It takes id, translations.",
+        "/attributes/update/0/values",
+        "There is no field values in /attributes/update/0: send only the fields this route documents.",
       ],
       [
         { name: "renamed" } as never,
-        "root",
-        "A category update has no name. It takes translations, file, attributes, values.",
+        "/name",
+        "There is no field name in the body: send only the fields this route documents.",
       ],
       [
         { translations: { rename: [] } as never },
-        "/translations",
-        "Translations take only create, update and delete, not rename.",
+        "/translations/rename",
+        "There is no field rename in /translations: send only the fields this route documents.",
       ],
     ];
     for (const [body, property, detail] of cases) {

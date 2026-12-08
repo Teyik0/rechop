@@ -284,9 +284,9 @@ describe.concurrent("Product translations", () => {
     expect(error).toMatchObject({
       status: 422,
       value: {
-        property: "/translations/update/0",
+        property: "/translations/update/0/slug",
         detail:
-          "A translation has no slug. Send locale with name, description.",
+          "There is no field slug in /translations/update/0: send only the fields this route documents.",
       },
     });
   });

@@ -37,7 +37,7 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 const valueName = textTranslations(nameLowerPatternWithNumber);
 
 const attributeValues = t.Refine(
-  t.Array(closed("A new attribute value", { translations: valueName }), {
+  t.Array(closed({ translations: valueName }), {
     minItems: 1,
     maxItems: MAX_ATTRIBUTE_VALUES,
   }),
@@ -46,7 +46,7 @@ const attributeValues = t.Refine(
   () => "Attribute values must be unique in each language",
 );
 
-const postAttribute = closed("A new attribute", {
+const postAttribute = closed({
   translations: textTranslations(nameLowerPattern),
   values: attributeValues,
 });
@@ -69,7 +69,7 @@ export const postAttributes = t.Refine(
 );
 export type postAttribute = UnwrapSchema<typeof postAttributes>;
 
-export const postBody = closed("A new category", {
+export const postBody = closed({
   translations: textTranslations(nameLowerPattern),
   file: t.File({ type: "image/*", maxSize: "7m" }),
   attributes: t.Optional(postAttributes),
@@ -80,7 +80,7 @@ export const attributeOperations = t.Refine(
   operations(
     "Attribute",
     postAttribute,
-    closed("An attribute update", {
+    closed({
       id: uuid,
       translations: textEditsSchema(nameLowerPattern),
     }),
@@ -107,11 +107,11 @@ const sameAttributeValues = (
 export const valueOperations = t.Refine(
   operations(
     "Attribute value",
-    closed("A new attribute value", {
+    closed({
       attributeId: uuid,
       translations: valueName,
     }),
-    closed("An attribute value update", {
+    closed({
       id: uuid,
       translations: textEditsSchema(nameLowerPatternWithNumber),
     }),
@@ -123,7 +123,7 @@ export const valueOperations = t.Refine(
 );
 export type valueOperations = UnwrapSchema<typeof valueOperations>;
 
-export const patchBody = closed("A category update", {
+export const patchBody = closed({
   translations: t.Optional(textEditsSchema(nameLowerPattern)),
   file: t.Optional(t.File({ type: "image/*", maxSize: "7m" })),
   attributes: t.Optional(attributeOperations),

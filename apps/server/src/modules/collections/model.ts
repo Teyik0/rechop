@@ -30,7 +30,7 @@ export const postBody = t.Object(
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Refine(
-  closed("A collection update", {
+  closed({
     handle: t.Optional(handle),
     translations: t.Optional(textEdits(collectionName)),
     products: t.Optional(references("Product", MAX_COLLECTION_PRODUCTS)),
