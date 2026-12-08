@@ -1304,6 +1304,34 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expect(await stockOf(large.id)).toBe(1000 * 1000);
     });
 
+    test("sells a bundle while an edit holds its item and then waits on the bundle", async () => {
+      const item = await createLinkedVariant(testDb, []);
+      const bundle = await createLinkedVariant(testDb, [], 1500, [
+        { variantId: item.id, quantity: 1 },
+      ]);
+      expect(item.id < bundle.id).toBe(true);
+      const lockVariant =
+        (variantId: string) => (tx: { select: typeof testDb.db.select }) =>
+          tx
+            .select({ id: productVariantTable.id })
+            .from(productVariantTable)
+            .where(eq(productVariantTable.id, variantId))
+            .for("update");
+      const result = await runBlocked(
+        testDb,
+        lockVariant(item.id),
+        () => tryCheckout([{ variantId: bundle.id, quantity: 1 }]),
+        lockVariant(bundle.id),
+      );
+      expect(result.status).toBe(201);
+      expectDefined(result.data);
+      const { order } = result.data;
+      expect(order.items[0]?.contents).toMatchObject([
+        { variantId: item.id, quantity: 1 },
+      ]);
+      await orderService.cancelPending(order.stripeSessionId, order.id);
+    });
+
     test("refuses a product unpublished meanwhile", async () => {
       const variant = await createVariant(1000);
       const result = await runBlocked(

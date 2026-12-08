@@ -115,7 +115,12 @@ export const listingFilters = ({
       : undefined,
   );
 
-export const searchItems = ({ locale, q, take }: ProductModel.itemsQuery) => {
+export const searchItems = ({
+  locale,
+  q,
+  skip,
+  take,
+}: ProductModel.itemsQuery) => {
   const pattern = q && likePattern(q);
   return db
     .select({
@@ -143,6 +148,16 @@ export const searchItems = ({ locale, q, take }: ProductModel.itemsQuery) => {
         .where(
           eq(variantInventoryTable.variantId, productVariantTable.id),
         )})`.mapWith((units) => (units === null ? null : Number(units))),
+      stock: sql<ProductModel.itemHit["stock"]>`(${db
+        .select({
+          draws: sql`coalesce(json_agg(json_build_object('inventoryId', ${variantInventoryTable.inventoryId}, 'quantityPerUnit', ${variantInventoryTable.quantityPerUnit}, 'available', ${inventoryTable.onHand} - ${inventoryTable.reserved}) order by ${variantInventoryTable.inventoryId}), '[]')`,
+        })
+        .from(variantInventoryTable)
+        .innerJoin(
+          inventoryTable,
+          eq(inventoryTable.id, variantInventoryTable.inventoryId),
+        )
+        .where(eq(variantInventoryTable.variantId, productVariantTable.id))})`,
     })
     .from(productVariantTable)
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
@@ -159,6 +174,7 @@ export const searchItems = ({ locale, q, take }: ProductModel.itemsQuery) => {
       ),
     )
     .orderBy(asc(productTranslationTable.name), asc(productVariantTable.id))
+    .offset(skip ?? 0)
     .limit(take ?? 20);
 };
 
@@ -414,6 +430,13 @@ export async function find(
                       ...inventory,
                       quantityPerUnit,
                     })),
+                  ),
+                  stock: links.map(
+                    ({ inventoryId, quantityPerUnit, inventory }) => ({
+                      inventoryId,
+                      quantityPerUnit,
+                      available: inventory.onHand - inventory.reserved,
+                    }),
                   ),
                   attributeValues: values.map(
                     ({ translations: texts, ...value }) => ({

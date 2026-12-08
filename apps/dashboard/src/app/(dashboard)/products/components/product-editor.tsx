@@ -627,6 +627,11 @@ export function ProductEditor({
           return linkedStock(data);
         }),
       );
+      if (form.getFieldValue("stock") !== draft) {
+        throw new Error(
+          "The stock changed while its stocks loaded: fill it again from the current form.",
+        );
+      }
       return {
         ...filled,
         stock: filledDraft(
@@ -1174,7 +1179,21 @@ function BundlesCard({
   bundles: Promise<ProductModel.productListItem[]>;
 }) {
   return (
-    <Await fallback={null} resolve={bundles}>
+    <Await
+      errorElement={
+        <Card>
+          <CardHeader>
+            <CardTitle>In Bundles</CardTitle>
+            <CardDescription>
+              We couldn’t load the bundles holding it. Reload the page to try
+              again.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      }
+      fallback={null}
+      resolve={bundles}
+    >
       {(holding) =>
         holding.length ? (
           <Card>

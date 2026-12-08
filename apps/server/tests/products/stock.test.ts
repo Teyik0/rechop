@@ -1332,9 +1332,12 @@ describe.concurrent("Product stock", () => {
       const bundle = await bundleOf([
         { variantId: firstOf(cumin).id, quantity: 1 },
       ]);
-      const search = async (q: string) => {
+      const search = async (
+        q: string,
+        page: { skip?: number; take?: number } = {},
+      ) => {
         const { data, error } = await api.products.items.get({
-          query: { locale: LOCALE, q },
+          query: { locale: LOCALE, q, ...page },
         });
         expect(error).toBeNull();
         expectDefined(data);
@@ -1351,8 +1354,22 @@ describe.concurrent("Product stock", () => {
           price: variant.price,
           image: cumin.images[0]?.urlThumb ?? null,
           available: variant.available,
+          stock: (variant.stock ?? []).map(
+            ({ inventoryId, quantityPerUnit }) => ({
+              inventoryId,
+              quantityPerUnit,
+              available: 300 * g,
+            }),
+          ),
         })),
       );
+      const { name } = inLocale(cumin.translations);
+      const pages = [
+        await search(name, { take: 2 }),
+        await search(name, { skip: 2, take: 2 }),
+      ];
+      expect(pages.flat()).toEqual(hits);
+      expect(pages.map((page) => page.length)).toEqual([2, 1]);
       expect(await search(inLocale(bundle.translations).name)).toEqual([]);
       const anyone = await treaty(productsRouter).products.items.get({
         query: { locale: LOCALE },

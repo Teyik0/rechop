@@ -52,7 +52,9 @@ const publicProduct = (
     variants: variants.map(
       ({ available: _available, stock: _stock, items, ...variant }) => ({
         ...variant,
-        items: items?.map(({ available: _held, ...item }) => item) ?? null,
+        items:
+          items?.map(({ available: _held, stock: _drawn, ...item }) => item) ??
+          null,
       }),
     ),
   };

@@ -19,11 +19,13 @@ import { api } from "../../../../lib/api";
 import { formatCount, formatPrice } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import type { BundleItem, Stock, StockDraft } from "./stock";
-import { availableOf, withItem } from "./stock";
+import { withItem } from "./stock";
 
 type Row = StockDraft["variants"][number];
 
 const QUANTITY = ProductModel.itemQuantity;
+
+const PAGE = 20;
 
 const itemName = ({
   productName,
@@ -63,22 +65,27 @@ function AddItem({
   const [found, setFound] = useState<{
     query: string;
     hits: ProductModel.itemHit[];
-  }>({ query: "", hits: [] });
+    more: boolean;
+  }>({ query: "", hits: [], more: false });
   const request = useRef(0);
   const debounce = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(debounce.current), []);
-  const search = async (text: string) => {
+  const search = async (text: string, skip = 0) => {
     request.current += 1;
     const sent = request.current;
     const { data, error } = await api.products.items.get({
-      query: { locale, take: 20, ...(text && { q: text }) },
+      query: { locale, skip, take: PAGE, ...(text && { q: text }) },
     });
     if (error) {
       toastProblem(error.value);
       return;
     }
     if (sent === request.current) {
-      setFound({ query: text, hits: data });
+      setFound((previous) => ({
+        query: text,
+        hits: skip ? [...previous.hits, ...data] : data,
+        more: data.length === PAGE,
+      }));
     }
   };
   const searched = found.query === query;
@@ -147,28 +154,64 @@ function AddItem({
             </ComboboxItem>
           )}
         </ComboboxList>
+        {searched && found.more ? (
+          <Button
+            className="w-full"
+            onClick={() => search(query, found.hits.length)}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            Show More
+          </Button>
+        ) : null}
       </ComboboxContent>
     </Combobox>
   );
 }
 
 const sellable = (row: Row, stocks: Stock[]) => {
-  const limits = [
+  const draws = [
+    ...row.links.map(({ stock, quantityPerUnit }) => {
+      const packaging = stocks.find(({ key }) => key === stock);
+      return {
+        key: stock,
+        by: packaging?.name || "its packaging",
+        need: quantityPerUnit,
+        available: packaging?.quantity ?? Number.NaN,
+      };
+    }),
     ...row.items.flatMap((item) =>
-      item.available === null
-        ? []
-        : [
-            {
-              by: itemName(item),
-              units: Math.floor(item.available / item.quantity),
-            },
-          ],
+      item.stock.map(({ inventoryId, quantityPerUnit, available }) => ({
+        key: inventoryId,
+        by: itemName(item),
+        need: item.quantity * quantityPerUnit,
+        available,
+      })),
     ),
-    ...(row.links.length
-      ? [{ by: "its packaging", units: availableOf(row, stocks) ?? 0 }]
-      : []),
-  ].filter(({ units }) => !Number.isNaN(units));
-  return limits.toSorted((a, b) => a.units - b.units)[0];
+  ];
+  const limits = [...Map.groupBy(draws, ({ key }) => key).values()].map(
+    (shared) => ({
+      by: [...new Set(shared.map(({ by }) => by))].join(" and "),
+      units: Math.floor(
+        (shared[0]?.available ?? Number.NaN) /
+          shared.reduce((sum, { need }) => sum + need, 0),
+      ),
+    }),
+  );
+  if (limits.some(({ units }) => Number.isNaN(units))) {
+    return "unknown";
+  }
+  return limits.toSorted((a, b) => a.units - b.units)[0] ?? null;
+};
+
+const sellableText = (limit: ReturnType<typeof sellable>) => {
+  if (limit === "unknown") {
+    return "Can sell: set every quantity to know";
+  }
+  return limit
+    ? `Can sell ${formatCount(Math.max(limit.units, 0))}, limited by ${limit.by}`
+    : "Not tracked: always available";
 };
 
 function Summary({ row, stocks }: { row: Row; stocks: Stock[] }) {
@@ -191,11 +234,7 @@ function Summary({ row, stocks }: { row: Row; stocks: Stock[] }) {
           {saving ? ` (−${saving} %)` : ""}
         </span>
       ) : null}
-      <span>
-        {limit
-          ? `Can sell ${formatCount(Math.max(limit.units, 0))}, limited by ${limit.by}`
-          : "Not tracked: always available"}
-      </span>
+      <span>{sellableText(limit)}</span>
     </p>
   );
 }

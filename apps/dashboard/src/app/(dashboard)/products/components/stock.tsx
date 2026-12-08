@@ -54,6 +54,13 @@ const bundleItem = t.Object({
   price: t.Number(),
   image: t.Nullable(t.String()),
   available: t.Nullable(t.Number()),
+  stock: t.Array(
+    t.Object({
+      inventoryId: t.String(),
+      quantityPerUnit: t.Number(),
+      available: t.Number(),
+    }),
+  ),
 });
 export type BundleItem = UnwrapSchema<typeof bundleItem>;
 
@@ -200,6 +207,7 @@ export const stockDraftOf = (product?: Product): StockDraft => {
         price: item.price,
         image: item.image?.urlThumb ?? null,
         available: item.available,
+        stock: item.stock,
       })),
     }),
   );
@@ -289,6 +297,7 @@ export const withItem = (row: Row, hit: ProductModel.itemHit): Row["items"] =>
           price: hit.price,
           image: hit.image,
           available: hit.available,
+          stock: hit.stock,
         },
       ];
 

@@ -21,6 +21,7 @@ import { status } from "elysia";
 import { log } from "evlog";
 
 import {
+  bundleItemTable,
   discountCodeTable,
   discountTable,
   inventoryTable,
@@ -214,7 +215,18 @@ export const orderService = {
           await tx
             .select({ id: productVariantTable.id })
             .from(productVariantTable)
-            .where(inArray(productVariantTable.id, variantIds))
+            .where(
+              or(
+                inArray(productVariantTable.id, variantIds),
+                inArray(
+                  productVariantTable.id,
+                  tx
+                    .select({ id: bundleItemTable.itemId })
+                    .from(bundleItemTable)
+                    .where(inArray(bundleItemTable.variantId, variantIds)),
+                ),
+              ),
+            )
             .orderBy(asc(productVariantTable.id))
             .for("key share");
           const discount = await readCode(tx, true);

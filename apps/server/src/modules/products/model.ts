@@ -211,6 +211,7 @@ export const getQuery = t.ObjectClosed({
 export type getQuery = UnwrapSchema<typeof getQuery>;
 export const itemsQuery = t.ObjectClosed({
   locale: localeCode,
+  skip,
   q: t.Optional(
     t.String({
       minLength: 1,
@@ -222,6 +223,19 @@ export const itemsQuery = t.ObjectClosed({
 });
 export type itemsQuery = UnwrapSchema<typeof itemsQuery>;
 
+const itemDraws = t.Array(
+  t.ObjectClosed({
+    inventoryId: uuid,
+    quantityPerUnit,
+    available: stockAmount,
+  }),
+  {
+    maxItems: MAX_OPERATIONS,
+    description:
+      "What one unit of the item takes from each stock it draws from; empty when it counts no stock",
+  },
+);
+
 export const itemHit = t.ObjectClosed({
   variantId: uuid,
   productId: uuid,
@@ -231,6 +245,7 @@ export const itemHit = t.ObjectClosed({
   price: t.Integer(),
   image: t.Nullable(t.String()),
   available: t.Nullable(stockAmount),
+  stock: itemDraws,
 });
 export type itemHit = UnwrapSchema<typeof itemHit>;
 
@@ -523,6 +538,7 @@ const variantResult = t.ObjectClosed({
     t.ObjectClosed({
       ...bundleItemOf(translated).properties,
       available: t.Nullable(stockAmount),
+      stock: itemDraws,
     }),
   ),
   attributeValues: variantValues(translated),
