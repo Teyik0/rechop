@@ -1,0 +1,25 @@
+.github/workflows/deploy-fronts.yaml
+  s_c957ea37b4bccb::t_6a01038546798f 1-73
+apps/dashboard/vercel.json
+  s_c957ea37b4bccb::t_c244ba1fb91f6e 7
+AGENTS.md
+  s_c957ea37b4bccb::t_b11404dcbbf48a 31
+apps/storefront/vercel.json
+  s_c957ea37b4bccb::t_c244ba1fb91f6e 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b7d51125aaef354fc6cde3ad832d49b5aee98343",
+  "prompts": {},
+  "sessions": {
+    "s_c957ea37b4bccb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1287699f-4657-4637-bba4-9d281b78c4cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
