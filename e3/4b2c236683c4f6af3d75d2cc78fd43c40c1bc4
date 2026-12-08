@@ -1,0 +1,29 @@
+apps/storefront/src/app/produits/[slug]/page.tsx
+  s_97a4266d1f6ef3::t_519c7431aa5471 29,43
+  s_97a4266d1f6ef3::t_76e71a6db253cb 44
+  s_da43327eb804ad::t_ce68526224abb9 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e34b2c236683c4f6af3d75d2cc78fd43c40c1bc4",
+  "prompts": {},
+  "sessions": {
+    "s_97a4266d1f6ef3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5fb52939-5787-4399-8d9b-49b503003c34",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_da43327eb804ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c854d09-7328-43b6-9449-f23a29d22bd4",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
