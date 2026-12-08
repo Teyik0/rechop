@@ -31,6 +31,8 @@ import {
   bundlesOf,
   crossedConsumers,
   drawsOf,
+  lowCrossed,
+  lowReaders,
   refreshListing,
   refreshPerUnit,
 } from "./listing";
@@ -266,6 +268,12 @@ export async function lockConsumers(
   await lockProducts(tx, [
     productId,
     ...(await adjustedConsumers(tx, updates)),
+    ...(await lowReaders(
+      tx,
+      updates.flatMap(({ id, adjust, lowStockAt }) =>
+        adjust || lowStockAt !== undefined ? [id] : [],
+      ),
+    )),
     ...bundles,
   ]);
   return bundles;
@@ -483,6 +491,9 @@ export async function writeStock(
   await insertVariants(tx, productId, vOps.create ?? [], refs, owners);
   await refreshPerUnit(tx, [...touched, ...refs.values()]);
   const crossed = await crossedConsumers(tx, moves);
-  await refreshListing(tx, [...new Set([productId, ...crossed, ...bundles])]);
-  return [...crossed, ...bundles];
+  const lowered = await lowReaders(tx, lowCrossed(moves));
+  await refreshListing(tx, [
+    ...new Set([productId, ...crossed, ...lowered, ...bundles]),
+  ]);
+  return [...crossed, ...lowered, ...bundles];
 }

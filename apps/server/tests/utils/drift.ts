@@ -26,7 +26,13 @@ const drawsOf = (db: Reader["db"]) => {
   const { variantId, inventoryId, productId, quantityPerUnit } =
     variantInventoryTable;
   const linked = db
-    .select({ productId, variantId, inventoryId, quantityPerUnit })
+    .select({
+      productId,
+      variantId,
+      inventoryId,
+      quantityPerUnit,
+      holderId: sql<string>`${productId}`.as("holderId"),
+    })
     .from(variantInventoryTable)
     .unionAll(
       db
@@ -38,6 +44,7 @@ const drawsOf = (db: Reader["db"]) => {
             sql<number>`${bundleItemTable.quantity} * ${quantityPerUnit}`.as(
               "quantityPerUnit",
             ),
+          holderId: bundleItemTable.itemProductId,
         })
         .from(bundleItemTable)
         .innerJoin(
@@ -52,6 +59,7 @@ const drawsOf = (db: Reader["db"]) => {
       variantId: linked.variantId,
       inventoryId: linked.inventoryId,
       quantityPerUnit: sql<number>`sum(${linked.quantityPerUnit})`.as("drawn"),
+      holderIds: sql<string[]>`array_agg(${linked.holderId})`.as("holderIds"),
     })
     .from(linked)
     .groupBy(linked.productId, linked.variantId, linked.inventoryId)
@@ -63,6 +71,8 @@ export const listingDrift = async ({ db }: Reader) => {
   const available = sql`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
   const own = (aggregate: SQL) =>
     sql`${aggregate} filter (where ${eq(inventoryTable.productId, productTable.id)})`;
+  const held = (aggregate: SQL) =>
+    sql`${aggregate} filter (where ${inventoryTable.productId} = any(${draws.holderIds}))`;
   const variants = db
     .select({
       price: productVariantTable.price,
@@ -70,7 +80,7 @@ export const listingDrift = async ({ db }: Reader) => {
         sql<boolean>`coalesce(bool_and(${available} >= ${draws.quantityPerUnit}), true)`.as(
           "sellable",
         ),
-      low: sql<boolean>`coalesce(${own(sql`bool_or(${available} <= ${inventoryTable.lowStockAt})`)}, false)`.as(
+      low: sql<boolean>`coalesce(${held(sql`bool_or(${available} <= ${inventoryTable.lowStockAt})`)}, false)`.as(
         "low",
       ),
     })

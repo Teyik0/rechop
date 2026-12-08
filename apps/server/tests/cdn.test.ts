@@ -474,6 +474,43 @@ describe.concurrent("CDN cache", () => {
       );
     });
 
+    test("an item crossing its low threshold purges the bundles holding it", async () => {
+      const item = await createTestVariant(testDb, {
+        stock: 10,
+        lowStockAt: 3,
+      });
+      const bundle = await createLinkedVariant(testDb, [], 1000, [
+        { variantId: item.id, quantity: 1 },
+      ]);
+      const bundlePage = `product:${bundle.productId}`;
+      const { data } = await products({ id: item.productId }).get({
+        query: { locale: LOCALE },
+      });
+      expectDefined(data);
+      const { version } = adminView(data);
+      const edit = (adjust: number, sent: number) =>
+        recordPurges(() =>
+          products({ id: item.productId }).patch(
+            { inventories: { update: [{ id: item.inventoryId, adjust }] } },
+            at(sent),
+          ),
+        );
+
+      const above = await edit(-6, version);
+      expect(above.result.status).toBe(200);
+      expect(above.stale).not.toContain(bundlePage);
+
+      const below = await edit(-2, version + 1);
+      expect(below.result.status).toBe(200);
+      expect(below.stale).toContain(bundlePage);
+      expect(
+        await testDb.db.query.productListing.findFirst({
+          where: { productId: bundle.productId },
+          columns: { stockState: true },
+        }),
+      ).toEqual({ stockState: "low" });
+    });
+
     test("a stock change of an item refreshes the bundles holding it", async () => {
       const item = await createTestVariant(testDb, { stock: 3 });
       const bundle = await createLinkedVariant(testDb, [], 1000, [

@@ -16,6 +16,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import {
   bundleItemTable,
@@ -51,9 +52,17 @@ export const drawsOf = (
     variantId: bundleItemTable.variantId,
     inventoryId,
   };
+  const stock = alias(inventoryTable, "drawnStock");
+  const ownedBy = (holder: SQLWrapper) =>
+    sql<boolean>`${stock.productId} is not distinct from ${holder}`.as("owned");
   const linked = tx
-    .select({ ...own, quantityPerUnit })
+    .select({
+      ...own,
+      quantityPerUnit,
+      owned: ownedBy(variantInventoryTable.productId),
+    })
     .from(variantInventoryTable)
+    .innerJoin(stock, eq(stock.id, inventoryId))
     .where(where(own))
     .unionAll(
       tx
@@ -63,12 +72,14 @@ export const drawsOf = (
             sql<number>`${bundleItemTable.quantity} * ${quantityPerUnit}`.as(
               "quantityPerUnit",
             ),
+          owned: ownedBy(bundleItemTable.itemProductId),
         })
         .from(bundleItemTable)
         .innerJoin(
           variantInventoryTable,
           eq(variantInventoryTable.variantId, bundleItemTable.itemId),
         )
+        .innerJoin(stock, eq(stock.id, inventoryId))
         .where(where(bundled)),
     )
     .as("linked");
@@ -80,6 +91,7 @@ export const drawsOf = (
       quantityPerUnit: sql<number>`sum(${linked.quantityPerUnit})::bigint`
         .mapWith(Number)
         .as("drawnPerUnit"),
+      owned: sql<boolean>`bool_or(${linked.owned})`.as("drawnOwned"),
     })
     .from(linked)
     .groupBy(linked.productId, linked.variantId, linked.inventoryId)
@@ -127,7 +139,7 @@ export async function refreshListing(
         sql<boolean>`coalesce(bool_and(${available} >= ${draws.quantityPerUnit}), true)`.as(
           "sellable",
         ),
-      low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId}), false)`.as(
+      low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${draws.owned}), false)`.as(
         "low",
       ),
     })
@@ -294,19 +306,39 @@ export const crossedConsumers = async (
   return consumers.map((consumer) => consumer.productId);
 };
 
+export const lowCrossed = (moves: StockMove[]) =>
+  moves.flatMap(
+    ({ id, before, after, lowStockAt, lowStockBefore = lowStockAt }) =>
+      before <= lowStockBefore === after <= lowStockAt ? [] : [id],
+  );
+
+export const lowReaders = async (
+  tx: Pick<Tx, "select" | "selectDistinct">,
+  inventoryIds: string[],
+) => {
+  if (!inventoryIds.length) {
+    return [];
+  }
+  const draws = drawsOf(tx, ({ inventoryId }) =>
+    inArray(inventoryId, inventoryIds),
+  );
+  const readers = await tx
+    .selectDistinct({ productId: draws.productId })
+    .from(draws)
+    .where(sql`${draws.owned}`);
+  return readers.map((reader) => reader.productId);
+};
+
 export async function refreshMoved(
   tx: Pick<Tx, "select" | "selectDistinct" | "insert">,
   moves: StockMove[],
 ) {
   const crossed = await crossedConsumers(tx, moves);
+  const lowered = await lowReaders(tx, lowCrossed(moves));
   const owners = moves.flatMap(({ productId }) => productId ?? []);
-  const shown = await refreshListing(tx, [...new Set([...owners, ...crossed])]);
-  const lowered = moves.flatMap(
-    ({ productId, before, after, lowStockAt, lowStockBefore = lowStockAt }) =>
-      productId && before <= lowStockBefore !== after <= lowStockAt
-        ? [productId]
-        : [],
-  );
+  const shown = await refreshListing(tx, [
+    ...new Set([...owners, ...crossed, ...lowered]),
+  ]);
   return {
     stale: [
       ...(shown.length ? [tag.products] : []),

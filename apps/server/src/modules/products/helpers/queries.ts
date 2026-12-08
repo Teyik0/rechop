@@ -347,11 +347,15 @@ export async function find(
         const drawn = [
           ...Map.groupBy(
             [
-              ...stock,
+              ...stock.map((link) => ({
+                ...link,
+                owned: link.inventory.productId === product.id,
+              })),
               ...items.flatMap(({ quantity, item }) =>
                 item.stock.map((link) => ({
                   ...link,
                   quantityPerUnit: quantity * link.quantityPerUnit,
+                  owned: link.inventory.productId === item.product.id,
                 })),
               ),
             ],
@@ -363,6 +367,7 @@ export async function find(
             (sum, link) => sum + link.quantityPerUnit,
             0,
           ),
+          owned: links.some((link) => link.owned),
         }));
         const units = unitsOf(drawn);
         return {
@@ -423,8 +428,8 @@ export async function find(
           stockState: variantState(
             units,
             drawn.some(
-              ({ productId, onHand, reserved, lowStockAt }) =>
-                productId === product.id && onHand - reserved <= lowStockAt,
+              ({ owned, onHand, reserved, lowStockAt }) =>
+                owned && onHand - reserved <= lowStockAt,
             ),
           ),
         };

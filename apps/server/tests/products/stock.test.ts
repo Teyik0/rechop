@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { MAX_STOCK } from "@spice-world/server/modules/inventories/model";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
@@ -45,9 +46,9 @@ import {
 } from "../utils/helper";
 
 await mockUtapi();
-const api = treaty(productsRouter, {
-  headers: { cookie: await createSessionCookie(testDb) },
-});
+const headers = { cookie: await createSessionCookie(testDb) };
+const api = treaty(productsRouter, { headers });
+const stocksApi = treaty(inventoryRouter, { headers });
 
 const g = 1000;
 const image = `${import.meta.dir}/../public/cumin.webp`;
@@ -1183,6 +1184,33 @@ describe.concurrent("Product stock", () => {
       expect(await read(cumin)).toMatchObject({
         variants: [{ available: 3 }, { available: 1 }, { available: 0 }],
       });
+    });
+
+    it("runs low with the stock of an item, as the item does", async () => {
+      const cumin = await sachets(1000 * g, 200 * g);
+      const powderId = stockIdOf(firstOf(cumin));
+      const bundle = await bundleOf([
+        { variantId: firstOf(cumin).id, quantity: 1 },
+      ]);
+      const states = async () => ({
+        listed: (await listed(bundle))?.stockState,
+        page: firstOf(await read(bundle)).stockState,
+      });
+      expect(await states()).toEqual({ listed: "in", page: "in" });
+
+      const lowered = await patch(cumin, {
+        inventories: { update: [{ id: powderId, adjust: -850 * g }] },
+      });
+      expect(lowered.status).toBe(200);
+      expect(await states()).toEqual({ listed: "low", page: "low" });
+      expect(await listed(cumin)).toMatchObject({ stockState: "low" });
+
+      const raised = await stocksApi
+        .inventories({ id: powderId })
+        .patch({ lowStockAt: 100 * g });
+      expect(raised.status).toBe(200);
+      expect(await states()).toEqual({ listed: "in", page: "in" });
+      expect(await listingDrift(testDb)).not.toContain(bundle.id);
     });
 
     it("keeps the items in the order sent, and a new order is a change", async () => {
