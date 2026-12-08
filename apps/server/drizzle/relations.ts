@@ -17,8 +17,9 @@ const tables = {
   productVariant: schema.productVariantTable,
   inventory: schema.inventoryTable,
   variantInventory: schema.variantInventoryTable,
-  variantComponent: schema.variantComponentTable,
+  bundleItem: schema.bundleItemTable,
   orderItemInventory: schema.orderItemInventoryTable,
+  orderItemContent: schema.orderItemContentTable,
   apikey: schema.apikeyTable,
   passkey: schema.passkeyTable,
   session: schema.sessionTable,
@@ -72,14 +73,14 @@ export const relations = defineRelations(tables, (r) => ({
       optional: false,
     }),
     stock: r.many.variantInventory(),
-    components: r.many.variantComponent({
+    items: r.many.bundleItem({
       from: r.productVariant.id,
-      to: r.variantComponent.variantId,
+      to: r.bundleItem.variantId,
     }),
   },
-  variantComponent: {
-    component: r.one.productVariant({
-      from: r.variantComponent.componentId,
+  bundleItem: {
+    item: r.one.productVariant({
+      from: r.bundleItem.itemId,
       to: r.productVariant.id,
       optional: false,
     }),
@@ -217,6 +218,10 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.productVariant.id,
     }),
     stock: r.many.orderItemInventory(),
+    contents: r.many.orderItemContent({
+      from: r.orderItem.id,
+      to: r.orderItemContent.orderItemId,
+    }),
   },
   orderItemInventory: {
     item: r.one.orderItem({

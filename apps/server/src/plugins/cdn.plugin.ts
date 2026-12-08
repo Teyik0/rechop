@@ -13,14 +13,10 @@ const strings = (items: unknown[]) =>
 
 const listOf = (value: unknown) => (Array.isArray(value) ? value : []);
 
-const heldCategories = (variants: unknown) =>
-  strings(
-    listOf(variants).flatMap((variant) =>
-      listOf(variant?.components).map(
-        (component) => component?.productCategoryId,
-      ),
-    ),
-  );
+const itemsOf = (variants: unknown) =>
+  listOf(variants).flatMap((variant) => listOf(variant?.items));
+
+const unique = (tags: string[]) => [...new Set(tags)];
 
 /**
  * The tags of a response the CDN may share, or `undefined` when it must not be shared.
@@ -34,12 +30,16 @@ const kinds = {
     product.status === "PUBLISHED" &&
     typeof product.id === "string" &&
     typeof product.categoryId === "string"
-      ? [
+      ? unique([
           tag.product(product.id),
-          ...new Set([product.categoryId, ...heldCategories(product.variants)])
-            .values()
-            .map(tag.category),
-        ]
+          tag.category(product.categoryId),
+          ...strings(
+            itemsOf(product.variants).map((item) => item?.productId),
+          ).map(tag.product),
+          ...strings(
+            itemsOf(product.variants).map((item) => item?.productCategoryId),
+          ).map(tag.category),
+        ])
       : undefined,
   categories: () => [tag.categories],
   category: (_, category) =>

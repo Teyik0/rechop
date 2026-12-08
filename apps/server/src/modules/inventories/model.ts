@@ -37,7 +37,7 @@ export const quantityPerUnit = t.Integer({
 export const drawPerUnit = t.Integer({
   minimum: 1,
   description:
-    "Amount drawn from the stock per unit sold, directly and through the variants a pack holds, in the stock's base unit",
+    "Amount drawn from the stock per unit sold, directly and through the items of a bundle, in the stock's base unit",
 });
 export const stockName = t.String({ minLength: 1, maxLength: 100 });
 

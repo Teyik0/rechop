@@ -24,6 +24,7 @@ import {
   discountCodeTable,
   discountTable,
   inventoryTable,
+  orderItemContentTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
@@ -59,7 +60,13 @@ import {
   ShopOriginRequired,
   StripeUnavailable,
 } from "./errors";
-import { priceCart, readCart, readCovers, readStock } from "./helpers/cart";
+import {
+  priceCart,
+  readCart,
+  readContents,
+  readCovers,
+  readStock,
+} from "./helpers/cart";
 import { moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
 import {
@@ -137,6 +144,7 @@ export const orderService = {
         items,
         await readCart(db, variantIds, locale),
         await readStock(db, variantIds),
+        await readContents(db, variantIds, locale),
         undefined,
         discount,
       );
@@ -217,6 +225,7 @@ export const orderService = {
             items,
             await readCart(tx, variantIds, locale),
             await readStock(tx, variantIds),
+            await readContents(tx, variantIds, locale),
             new Set(locked.map(({ id }) => id)),
             discount,
           );
@@ -256,7 +265,9 @@ export const orderService = {
           }));
           await tx
             .insert(orderItemTable)
-            .values(lines.map(({ stock, currency, ...line }) => line));
+            .values(
+              lines.map(({ stock, currency, contents: _, ...line }) => line),
+            );
           const reserved = lines.flatMap(({ id, stock }) =>
             stock.map((link) => ({
               ...link,
@@ -266,6 +277,16 @@ export const orderService = {
           );
           if (reserved.length) {
             await tx.insert(orderItemInventoryTable).values(reserved);
+          }
+          const contents = lines.flatMap(({ id, contents: held }) =>
+            held.map((content) => ({
+              ...content,
+              id: Bun.randomUUIDv7(),
+              orderItemId: id,
+            })),
+          );
+          if (contents.length) {
+            await tx.insert(orderItemContentTable).values(contents);
           }
           restocked = await moveStock(tx, orderId, "reserve");
           await moveUses(tx, orderId, 1);

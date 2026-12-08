@@ -1,4 +1,5 @@
 import type { UnwrapSchema } from "elysia";
+import type { TSchema } from "typebox";
 
 import {
   quantityPerUnit,
@@ -31,7 +32,8 @@ import {
 
 export const MAX_IMAGES_PER_PRODUCT = 10;
 export const MAX_BULK_PRODUCTS = 100;
-export const MAX_COMPONENT_QUANTITY = 1000;
+export const MAX_BUNDLE_ITEMS = 30;
+export const MAX_ITEM_QUANTITY = 1000;
 const MAX_OPERATIONS = 100;
 const MAX_DESCRIPTION = 5000;
 
@@ -105,24 +107,26 @@ const variantStock = t.Nullable(
   t.Array(stockLink, { minItems: 1, maxItems: MAX_OPERATIONS }),
 );
 
-export const componentQuantity = t.Integer({
+export const itemQuantity = t.Integer({
   minimum: 1,
-  maximum: MAX_COMPONENT_QUANTITY,
-  description: "Units of the component variant in one unit of the pack",
+  maximum: MAX_ITEM_QUANTITY,
+  description: "Units of the item variant in one unit of the bundle",
 });
-const componentLink = t.ObjectClosed({
+const bundleItem = t.ObjectClosed({
   variantId: uuid,
-  quantity: componentQuantity,
+  quantity: itemQuantity,
 });
-export type componentLink = UnwrapSchema<typeof componentLink>;
-const variantComponents = t.Nullable(
-  t.Refine(
-    t.Array(componentLink, { minItems: 1, maxItems: MAX_OPERATIONS }),
-    (components) =>
-      new Set(components.map(({ variantId }) => variantId)).size ===
-      components.length,
-    () => "A variant holds the same component twice",
-  ),
+export type bundleItem = UnwrapSchema<typeof bundleItem>;
+const bundleItems = t.Refine(
+  t.Array(bundleItem, {
+    minItems: 1,
+    maxItems: MAX_BUNDLE_ITEMS,
+    description:
+      "The variants of standard products a bundle variant holds, in display order, each once. Sending it replaces the whole list.",
+  }),
+  (items) =>
+    new Set(items.map(({ variantId }) => variantId)).size === items.length,
+  () => "A bundle holds the same variant twice",
 );
 
 export const stockKey = (link: stockLink) =>
@@ -169,12 +173,24 @@ export const productStatus = t.Union(
 );
 export type productStatus = UnwrapSchema<typeof productStatus>;
 
+export const productKind = t.Union(
+  [t.Literal("STANDARD"), t.Literal("BUNDLE")],
+  {
+    additionalProperties: false,
+    description:
+      "BUNDLE sells a fixed set of other products' variants as one product; set at creation, it never changes",
+  },
+);
+export type productKind = UnwrapSchema<typeof productKind>;
+
 export const getQuery = t.ObjectClosed({
   locale: localeCode,
   name: t.Optional(t.String({ maxLength: 100 })),
   skip,
   take: take(25),
   status: t.Optional(productStatus),
+  kind: t.Optional(productKind),
+  contains: t.Optional(uuid),
   categories: t.Optional(t.Array(uuid, { maxItems: MAX_FILTER_VALUES })),
   collection: t.Optional(t.String()),
   untranslated: t.Optional(localeCode),
@@ -193,6 +209,31 @@ export const getQuery = t.ObjectClosed({
   sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
 });
 export type getQuery = UnwrapSchema<typeof getQuery>;
+export const itemsQuery = t.ObjectClosed({
+  locale: localeCode,
+  q: t.Optional(
+    t.String({
+      minLength: 1,
+      maxLength: 100,
+      description: "Part of a product name or of a SKU",
+    }),
+  ),
+  take: take(20, 50),
+});
+export type itemsQuery = UnwrapSchema<typeof itemsQuery>;
+
+export const itemHit = t.ObjectClosed({
+  variantId: uuid,
+  productId: uuid,
+  productName: t.String(),
+  variantName: t.Nullable(t.String()),
+  sku: t.Nullable(t.String()),
+  price: t.Integer(),
+  image: t.Nullable(t.String()),
+  available: t.Nullable(stockAmount),
+});
+export type itemHit = UnwrapSchema<typeof itemHit>;
+
 export const commentsQuery = t.ObjectClosed({
   skip,
   take: take(15, 50),
@@ -204,7 +245,7 @@ export const countQuery = t.ObjectClosed({
 export type countQuery = UnwrapSchema<typeof countQuery>;
 export const facetsQuery = t.Pick(
   getQuery,
-  ["locale", "name", "categories", "status", "stock"],
+  ["locale", "name", "categories", "status", "stock", "kind"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -257,7 +298,7 @@ export const variantCreate = t.ObjectClosed({
   currency: t.Optional(currency),
   attributeValueIds: t.Array(uuid, { maxItems: MAX_ATTRIBUTES }),
   stock: variantStock,
-  components: t.Optional(variantComponents),
+  items: t.Optional(bundleItems),
 });
 
 export const variantOperations = t.CrudOperations(
@@ -269,7 +310,7 @@ export const variantOperations = t.CrudOperations(
     currency: t.Optional(currency),
     attributeValueIds: t.Optional(t.Array(uuid, { maxItems: MAX_ATTRIBUTES })),
     stock: t.Optional(variantStock),
-    components: t.Optional(variantComponents),
+    items: t.Optional(bundleItems),
   }),
   MAX_OPERATIONS,
 );
@@ -278,6 +319,7 @@ export type variantOperations = UnwrapSchema<typeof variantOperations>;
 const productCreate = {
   translations: translationList(productTranslationCreate),
   status: productStatus,
+  kind: t.Optional(productKind),
   categoryId: uuid,
   images: t.Refine(
     t.Array(imageCreate, {
@@ -394,6 +436,7 @@ export type bulkProblem = UnwrapSchema<typeof bulkProblem>;
 const productColumns = {
   id: uuid,
   status: productStatus,
+  kind: productKind,
   stockState,
   stockDimension: t.Nullable(stockDimension),
   totalStock: t.Nullable(t.Integer({ minimum: 0 })),
@@ -444,21 +487,24 @@ const categoryTree = <T extends Text>(text: T) =>
     ),
   });
 
-const variantComponentsOf = <T extends Text>(text: T) =>
-  t.Nullable(
-    t.Array(
-      t.ObjectClosed({
-        variantId: uuid,
-        quantity: componentQuantity,
-        productName: text,
-        productSlug: t.Nullable(text),
-        productCategoryId: uuid,
-        sku: t.Nullable(t.String()),
-        attributeValues: variantValues(text),
-      }),
-      { minItems: 1, maxItems: MAX_OPERATIONS },
+const bundleItemOf = <T extends Text>(text: T) =>
+  t.ObjectClosed({
+    variantId: uuid,
+    productId: uuid,
+    quantity: itemQuantity,
+    productName: text,
+    productSlug: t.Nullable(text),
+    productCategoryId: uuid,
+    sku: t.Nullable(t.String()),
+    price: t.Integer(),
+    image: t.Nullable(
+      t.ObjectClosed({ urlThumb: t.String(), urlMedium: t.String() }),
     ),
-  );
+    attributeValues: variantValues(text),
+  });
+
+const bundleItemList = <T extends TSchema>(item: T) =>
+  t.Nullable(t.Array(item, { minItems: 1, maxItems: MAX_BUNDLE_ITEMS }));
 
 const variantResult = t.ObjectClosed({
   id: uuid,
@@ -473,7 +519,12 @@ const variantResult = t.ObjectClosed({
       maxItems: MAX_OPERATIONS,
     }),
   ),
-  components: variantComponentsOf(translated),
+  items: bundleItemList(
+    t.ObjectClosed({
+      ...bundleItemOf(translated).properties,
+      available: t.Nullable(stockAmount),
+    }),
+  ),
   attributeValues: variantValues(translated),
 });
 
@@ -523,10 +574,10 @@ export const publicProductResult = t.ObjectClosed({
       ...t.Omit(variantResult, [
         "available",
         "stock",
-        "components",
+        "items",
         "attributeValues",
       ]).properties,
-      components: variantComponentsOf(t.String()),
+      items: bundleItemList(bundleItemOf(t.String())),
       attributeValues: variantValues(t.String()),
     }),
   ),

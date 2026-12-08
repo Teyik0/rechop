@@ -50,7 +50,10 @@ const publicProduct = (
   return {
     ...resolved,
     variants: variants.map(
-      ({ available: _available, stock: _stock, ...variant }) => variant,
+      ({ available: _available, stock: _stock, items, ...variant }) => ({
+        ...variant,
+        items: items?.map(({ available: _held, ...item }) => item) ?? null,
+      }),
     ),
   };
 };
@@ -85,7 +88,7 @@ export const productsRouter = new Elysia({
         name: "list_products",
         audience: ["admin", "shop"],
         description:
-          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
+          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. untranslated: "<code>" keeps only products not yet translated into that language. kind: "BUNDLE" keeps the bundles; contains: <product id> keeps the bundles holding one of its variants. Example: { locale: "fr", take: 5 }.',
       },
     },
     async ({ query, user }) => {
@@ -103,6 +106,22 @@ export const productsRouter = new Elysia({
         ? products
         : products.map(publicItem);
     },
+  )
+  .get(
+    "/items",
+    {
+      access: "admin",
+      query: ProductModel.itemsQuery,
+      response: {
+        200: t.Array(ProductModel.itemHit, { maxItems: TAKE_MAX }),
+      },
+      mcp: {
+        name: "search_bundle_items",
+        description:
+          "Search the variants a bundle can hold: the variants of standard products, by product name or SKU, with their price and the units their stock can still sell. Use their variantId in a bundle variant's items.",
+      },
+    },
+    async ({ query }) => await productService.items(query),
   )
   .get(
     "/count",
@@ -271,7 +290,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "update_product",
         description:
-          "Update a product's fields, translations, variants, inventories and collections in one atomic call. Prices are in euro cents. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.",
+          "Update a product's fields, translations, variants, inventories and collections in one atomic call. Prices are in euro cents. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. A bundle variant's items, [{ variantId, quantity }] with variant ids of standard products in display order, replace its whole list when sent. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.",
       },
     },
     async ({ params, body, headers, invalidate }) => {

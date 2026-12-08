@@ -1,15 +1,15 @@
 import { db } from "@spice-world/server/lib/db";
 import type { Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import {
   attributeValueToProductVariantTable,
   attributeValueTranslationTable,
+  bundleItemTable,
   orderItemTable,
   orderTable,
   productVariantTable,
-  variantComponentTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
@@ -18,7 +18,10 @@ import type * as ProductModel from "../model";
 
 export type StockRefs = Map<string, string>;
 
-export const variantLabel = (locale: languageCode | SQL) =>
+export const variantLabel = (
+  locale: languageCode | SQL,
+  variantId: SQLWrapper = productVariantTable.id,
+) =>
   sql<string | null>`${db
     .select({
       label: sql`string_agg(${attributeValueTranslationTable.value}, ' · ' order by ${attributeValueTranslationTable.attributeValueId})`,
@@ -34,7 +37,7 @@ export const variantLabel = (locale: languageCode | SQL) =>
         eq(attributeValueTranslationTable.locale, locale),
       ),
     )
-    .where(eq(attributeValueToProductVariantTable.b, productVariantTable.id))}`;
+    .where(eq(attributeValueToProductVariantTable.b, variantId))}`;
 
 export async function linkAttributeValues(
   tx: Tx,
@@ -74,23 +77,24 @@ export async function linkStock(
   }
 }
 
-export async function linkComponents(
+export async function linkItems(
   tx: Tx,
   productId: string,
-  variants: { id: string; components?: ProductModel.componentLink[] | null }[],
+  variants: { id: string; items?: ProductModel.bundleItem[] }[],
   owners: Map<string, string>,
 ) {
-  const links = variants.flatMap(({ id, components }) =>
-    (components ?? []).map(({ variantId, quantity }) => ({
+  const rows = variants.flatMap(({ id, items }) =>
+    (items ?? []).map(({ variantId, quantity }, position) => ({
       variantId: id,
       productId,
-      componentId: variantId,
-      componentProductId: owners.get(variantId) as string,
+      itemId: variantId,
+      itemProductId: owners.get(variantId) as string,
       quantity,
+      position,
     })),
   );
-  if (links.length) {
-    await tx.insert(variantComponentTable).values(links);
+  if (rows.length) {
+    await tx.insert(bundleItemTable).values(rows);
   }
 }
 
@@ -111,12 +115,10 @@ export async function insertVariants(
   }
   await tx
     .insert(productVariantTable)
-    .values(
-      rows.map(({ attributeValueIds, stock, components, ...row }) => row),
-    );
+    .values(rows.map(({ attributeValueIds, stock, items, ...row }) => row));
   await linkAttributeValues(tx, rows);
   await linkStock(tx, productId, rows, refs);
-  await linkComponents(tx, productId, rows, owners);
+  await linkItems(tx, productId, rows, owners);
 }
 
 export async function pendingVariants(tx: Tx, variantIds: string[]) {
@@ -190,16 +192,14 @@ export async function updateVariants(
       ),
     );
   }
-  const recomposed = updates.filter(
-    ({ components }) => components !== undefined,
-  );
-  if (recomposed.length) {
-    await tx.delete(variantComponentTable).where(
+  const refilled = updates.filter(({ items }) => items !== undefined);
+  if (refilled.length) {
+    await tx.delete(bundleItemTable).where(
       inArray(
-        variantComponentTable.variantId,
-        recomposed.map(({ id }) => id),
+        bundleItemTable.variantId,
+        refilled.map(({ id }) => id),
       ),
     );
   }
-  return { restocked, recomposed };
+  return { restocked, refilled };
 }

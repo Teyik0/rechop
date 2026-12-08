@@ -109,6 +109,7 @@ export const stockDimension = pgEnum("StockDimension", [
   "AREA",
 ]);
 /** In this order, so that sorting by it lists sold out products first. */
+export const productKind = pgEnum("ProductKind", ["STANDARD", "BUNDLE"]);
 export const stockState = pgEnum("StockState", ["out", "low", "in"]);
 export const currency = pgEnum("Currency", ["EUR"]);
 export const orderStatus = pgEnum("OrderStatus", [
@@ -480,11 +481,13 @@ export const productTable = pgTable(
     id: uuid().primaryKey(),
     version: integer().notNull().default(1),
     status: productStatus().default("DRAFT").notNull(),
+    kind: productKind().default("STANDARD").notNull(),
     categoryId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
+    unique("Product_id_kind_key").on(table.id, table.kind),
     foreignKey({
       columns: [table.categoryId],
       foreignColumns: [categoryTable.id],
@@ -715,55 +718,122 @@ export const variantInventoryTable = pgTable(
   ],
 );
 
-export const variantComponentTable = pgTable(
-  "VariantComponent",
+export const bundleItemTable = pgTable(
+  "BundleItem",
   {
     variantId: uuid().notNull(),
     productId: uuid().notNull(),
-    componentId: uuid().notNull(),
-    componentProductId: uuid().notNull(),
+    kind: productKind().default("BUNDLE").notNull(),
+    itemId: uuid().notNull(),
+    itemProductId: uuid().notNull(),
+    itemKind: productKind().default("STANDARD").notNull(),
     quantity: integer().notNull(),
+    position: smallint().notNull(),
   },
   (table) => [
     primaryKey({
-      columns: [table.variantId, table.componentId],
-      name: "VariantComponent_pkey",
+      columns: [table.variantId, table.itemId],
+      name: "BundleItem_pkey",
     }),
+    unique("BundleItem_variantId_position_key").on(
+      table.variantId,
+      table.position,
+    ),
     foreignKey({
       columns: [table.variantId, table.productId],
       foreignColumns: [productVariantTable.id, productVariantTable.productId],
-      name: "VariantComponent_variantId_fkey",
+      name: "BundleItem_variantId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.componentId, table.componentProductId],
+      columns: [table.itemId, table.itemProductId],
       foreignColumns: [productVariantTable.id, productVariantTable.productId],
-      name: "VariantComponent_componentId_fkey",
+      name: "BundleItem_itemId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("no action"),
-    index("VariantComponent_componentId_idx").on(
-      table.componentId,
+    foreignKey({
+      columns: [table.productId, table.kind],
+      foreignColumns: [productTable.id, productTable.kind],
+      name: "BundleItem_kind_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.itemProductId, table.itemKind],
+      foreignColumns: [productTable.id, productTable.kind],
+      name: "BundleItem_itemKind_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("no action"),
+    index("BundleItem_itemId_idx").on(
+      table.itemId,
       table.variantId,
       table.productId,
       table.quantity,
     ),
-    index("VariantComponent_productId_idx").on(
-      table.productId,
-      table.variantId,
-    ),
-    index("VariantComponent_componentProductId_idx").on(
-      table.componentProductId,
+    index("BundleItem_productId_idx").on(table.productId, table.variantId),
+    index("BundleItem_itemProductId_idx").on(
+      table.itemProductId,
       table.productId,
     ),
     check(
-      "VariantComponent_quantity_check",
+      "BundleItem_kind_check",
+      sql`${table.kind} = 'BUNDLE' and ${table.itemKind} = 'STANDARD'`,
+    ),
+    check(
+      "BundleItem_quantity_check",
       sql`${table.quantity} between 1 and 1000`,
     ),
+    check("BundleItem_position_check", sql`${table.position} >= 0`),
+  ],
+);
+
+export const orderItemContentTable = pgTable(
+  "OrderItemContent",
+  {
+    id: uuid().primaryKey(),
+    orderItemId: uuid().notNull(),
+    position: smallint().notNull(),
+    productId: uuid(),
+    variantId: uuid(),
+    productName: text().notNull(),
+    variantName: text(),
+    variantSku: text(),
+    quantity: integer().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.orderItemId],
+      foreignColumns: [orderItemTable.id],
+      name: "OrderItemContent_orderItemId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.productId],
+      foreignColumns: [productTable.id],
+      name: "OrderItemContent_productId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
+    foreignKey({
+      columns: [table.variantId],
+      foreignColumns: [productVariantTable.id],
+      name: "OrderItemContent_variantId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("set null"),
+    unique("OrderItemContent_orderItemId_position_key").on(
+      table.orderItemId,
+      table.position,
+    ),
+    index("OrderItemContent_productId_idx").on(table.productId),
+    index("OrderItemContent_variantId_idx").on(table.variantId),
     check(
-      "VariantComponent_product_check",
-      sql`${table.productId} <> ${table.componentProductId}`,
+      "OrderItemContent_quantity_check",
+      sql`${table.quantity} between 1 and 1000`,
     ),
   ],
 );

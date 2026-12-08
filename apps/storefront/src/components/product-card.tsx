@@ -13,7 +13,10 @@ export function ProductCard({
   product: publicListItem;
 }) {
   const out = product.stockState === "out";
-  const badge = (out && "Épuisé") || (fresh && "Nouveau");
+  const badge =
+    (out && "Épuisé") ||
+    (product.kind === "BUNDLE" && "Coffret") ||
+    (fresh && "Nouveau");
   return (
     <li>
       <a className="group block" href={`/produits/${product.slug}`}>

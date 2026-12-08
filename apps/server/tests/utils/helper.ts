@@ -21,6 +21,7 @@ import {
   attributeValueTable,
   attributeValueToProductVariantTable,
   attributeValueTranslationTable,
+  bundleItemTable,
   categoryTable,
   categoryTranslationTable,
   imageDeletionTable,
@@ -33,7 +34,6 @@ import {
   productTranslationTable,
   productVariantTable,
   userTable,
-  variantComponentTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
 import type { createTestDatabase, TestDatabase } from "./db-manager";
@@ -782,11 +782,11 @@ export const createLinkedVariant = async (
   testDb: TestDatabase,
   links: { inventoryId: string; quantityPerUnit: number }[],
   price = 1000,
-  components: ProductModel.componentLink[] = [],
+  items: ProductModel.bundleItem[] = [],
 ) => {
   const [product] = await createTestProducts(testDb, 1);
   expectDefined(product);
-  const held = components.map(({ variantId }) => variantId);
+  const held = items.map(({ variantId }) => variantId);
   return await testDb.db.transaction(async (tx) => {
     const locked = await tx
       .select({ id: inventoryTable.id })
@@ -835,14 +835,19 @@ export const createLinkedVariant = async (
         })),
       );
     }
-    if (components.length) {
-      await tx.insert(variantComponentTable).values(
-        components.map(({ variantId, quantity }) => ({
+    if (items.length) {
+      await tx
+        .update(productTable)
+        .set({ kind: "BUNDLE" })
+        .where(eq(productTable.id, product.id));
+      await tx.insert(bundleItemTable).values(
+        items.map(({ variantId, quantity }, position) => ({
           variantId: variant.id,
           productId: product.id,
-          componentId: variantId,
-          componentProductId: owners.get(variantId) ?? "",
+          itemId: variantId,
+          itemProductId: owners.get(variantId) ?? "",
           quantity,
+          position,
         })),
       );
     }

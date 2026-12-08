@@ -5,6 +5,8 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   MENU_CONTENT,
@@ -40,6 +42,12 @@ const SORTS = {
 } satisfies Record<NonNullable<ProductsQuery["sortBy"]>, string>;
 
 const STOCK_LABELS = { low: "Low", out: "Out of Stock" } as const;
+const KIND_LABELS = {
+  ALL: "All Types",
+  STANDARD: "Products",
+  BUNDLE: "Bundles",
+} as const;
+const KINDS = ["STANDARD", "BUNDLE"] as const;
 
 export function CategoryFilter({
   categories,
@@ -156,6 +164,30 @@ export function ProductsToolbar({
             <CategoryFilter categories={categories} counts={facets.category} />
           </DropdownMenuContent>
         </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" />}>
+            <ListFilterIcon data-icon="inline-start" />
+            {KIND_LABELS[query.kind ?? "ALL"]}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className={MENU_CONTENT}>
+            <DropdownMenuRadioGroup
+              onValueChange={(value) =>
+                update({ kind: KINDS.find((kind) => kind === value) })
+              }
+              value={query.kind ?? "ALL"}
+            >
+              {(["ALL", ...KINDS] as const).map((kind) => (
+                <DropdownMenuRadioItem
+                  className={MENU_ITEM}
+                  key={kind}
+                  value={kind}
+                >
+                  {KIND_LABELS[kind]}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <SortMenu
           onChange={update}
           sortBy={query.sortBy ?? "name"}
@@ -191,6 +223,15 @@ export function ProductsToolbar({
               update({ categories: next?.length ? next : undefined });
             },
           })),
+          ...(query.kind
+            ? [
+                {
+                  key: "kind",
+                  text: `Type: ${KIND_LABELS[query.kind]}`,
+                  onRemove: () => update({ kind: undefined }),
+                },
+              ]
+            : []),
           ...(query.stock
             ? [
                 {
@@ -202,7 +243,12 @@ export function ProductsToolbar({
             : []),
         ]}
         onClear={() =>
-          update({ name: undefined, categories: undefined, stock: undefined })
+          update({
+            name: undefined,
+            categories: undefined,
+            kind: undefined,
+            stock: undefined,
+          })
         }
       >
         <span className="tabular-nums">{formatCount(facets.status.ALL)}</span>{" "}

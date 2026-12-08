@@ -80,6 +80,19 @@ export const cart = t.ObjectClosed({
       issue: t.Nullable(LineIssue),
       available: t.Nullable(t.Integer({ minimum: 0 })),
       addedBy: t.Nullable(t.String()),
+      contents: t.ArrayUnbounded(
+        t.ObjectClosed({
+          productId: uuid,
+          variantId: uuid,
+          productName: t.String(),
+          productSlug: t.Nullable(t.String()),
+          variantName: t.Nullable(t.String()),
+          quantity: t.Integer({ minimum: 1 }),
+        }),
+        {
+          description: "What one unit of a bundle holds; empty for other lines",
+        },
+      ),
     }),
   ),
   discount: t.Nullable(

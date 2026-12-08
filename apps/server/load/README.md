@@ -18,7 +18,7 @@ Resets the catalog and orders (identities included), then seeds a fine-food spic
   - one shared MASS stock for products whose variants carry a `weight` value (`VariantInventory.quantityPerUnit` from the weight)
   - one stock per `harvest` value for half the products of chillies and vanilla
   - kits (~5%): each variant also draws one unit from a shared, ownerless packaging stock (`kraft pouch`, `glass jar`, `gift box`)
-  - bundles (~2%): each variant holds one variant of two other products (`VariantComponent`), tracked or not, and draws from their stocks through them
+  - bundles (~2%): `BUNDLE` products whose variants each hold one variant of two standard products (`BundleItem`), tracked or not, and draw from their stocks through them
   - untracked (~3%): variants without stock
 - two live languages: English (`en`, the default) and French (`fr`); every category, attribute, value and product is written in both, stocks and orders use English
 - 1 customer per product (100,000) and a dev admin (`admin@seed.spiceworld.test` / `spice-world-admin`, two-factor setup on first sign-in), all under `@seed.spiceworld.test` and recreated on each run; other users are kept

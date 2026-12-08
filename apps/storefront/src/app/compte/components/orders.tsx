@@ -226,6 +226,26 @@ function OrderDetail({ order }: { order: orderResult }) {
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
+                {item.contents.length ? (
+                  <ul
+                    aria-label={`Contenu de ${item.productName}`}
+                    className="text-mute mt-1 grid gap-0.5 text-[13px]"
+                  >
+                    {item.contents.map((content) => (
+                      <li
+                        key={
+                          content.variantId ??
+                          `${content.productName} ${content.variantName}`
+                        }
+                      >
+                        {content.quantity} × {content.productName}
+                        {content.variantName
+                          ? ` — ${content.variantName}`
+                          : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </span>
               <span className="tabular-nums">
                 {formatPrice(item.totalPrice)}

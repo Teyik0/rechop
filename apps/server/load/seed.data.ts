@@ -26,11 +26,13 @@ import {
   attributeValueTable,
   attributeValueToProductVariantTable,
   attributeValueTranslationTable,
+  bundleItemTable,
   categoryTable,
   categoryTranslationTable,
   imageTable,
   inventoryTable,
   localeTable,
+  orderItemContentTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
@@ -41,7 +43,6 @@ import {
   sessionTable,
   twoFactorTable,
   userTable,
-  variantComponentTable,
   variantInventoryTable,
   verificationTable,
   verificationTokenTable,
@@ -51,6 +52,7 @@ import { LANGUAGES } from "../src/modules/locales/model";
 import {
   priceCart,
   readCart,
+  readContents,
   readStock,
 } from "../src/modules/orders/helpers/cart";
 import {
@@ -382,7 +384,7 @@ const analyze = (tx: Pick<typeof db, "execute">) =>
   step(
     "statistics",
     tx.execute(
-      sql`analyze ${productTable}, ${productTranslationTable}, ${productVariantTable}, ${variantInventoryTable}, ${variantComponentTable}, ${inventoryTable}, ${attributeValueToProductVariantTable}, ${attributeValueTranslationTable}`,
+      sql`analyze ${productTable}, ${productTranslationTable}, ${productVariantTable}, ${variantInventoryTable}, ${bundleItemTable}, ${inventoryTable}, ${attributeValueToProductVariantTable}, ${attributeValueTranslationTable}`,
     ),
   );
 
@@ -673,6 +675,10 @@ async function seedOrders(
       .map((link) => ({ ...link, left: Number.POSITIVE_INFINITY })),
     ({ variantId }) => variantId,
   );
+  const contentRows = Map.groupBy(
+    await readContents(tx, variantIds, LOCALE),
+    ({ bundleId }) => bundleId,
+  );
   const orders = Array.from({ length: NUM_ORDERS }, () => {
     const items = [
       ...new Set(
@@ -688,6 +694,7 @@ async function seedOrders(
       items,
       items.flatMap(({ variantId }) => cartRows.get(variantId) ?? []),
       items.flatMap(({ variantId }) => stockRows.get(variantId) ?? []),
+      items.flatMap(({ variantId }) => contentRows.get(variantId) ?? []),
     );
     if (cart instanceof Error) {
       throw cart;
@@ -719,7 +726,14 @@ async function seedOrders(
         shippingAmount: cart.shippingAmount,
         totalAmount: cart.subtotalAmount + cart.shippingAmount,
       },
-      items: lines.map(({ stock, currency, ...line }) => line),
+      items: lines.map(({ stock, currency, contents, ...line }) => line),
+      contents: lines.flatMap(({ id: orderItemId, contents }) =>
+        contents.map((content) => ({
+          ...content,
+          id: nextId(),
+          orderItemId,
+        })),
+      ),
       stock: lines.flatMap(({ id: orderItemId, stock }) =>
         stock.map((link) => ({
           ...link,
@@ -737,6 +751,10 @@ async function seedOrders(
     const links = chunk.flatMap(({ stock }) => stock);
     if (links.length) {
       await tx.insert(orderItemInventoryTable).values(links);
+    }
+    const held = chunk.flatMap(({ contents }) => contents);
+    if (held.length) {
+      await tx.insert(orderItemContentTable).values(held);
     }
   });
   return orders.length;
@@ -1137,18 +1155,31 @@ async function seedCatalog(
       .crossJoin(total),
   );
   await step(
+    "bundle products",
+    tx
+      .update(productTable)
+      .set({ kind: "BUNDLE" })
+      .where(inLayout(productTable.id, STOCK_LAYOUTS.bundle)),
+  );
+  await step(
     "bundles",
     tx
       .with(bundled, partners, picks)
-      .insert(variantComponentTable)
+      .insert(bundleItemTable)
       .select((qb) =>
         qb
           .select({
             variantId: picks.variantId,
             productId: picks.productId,
-            componentId: partners.id,
-            componentProductId: partners.productId,
+            kind: sql<"BUNDLE">`'BUNDLE'::"ProductKind"`.as("kind"),
+            itemId: partners.id,
+            itemProductId: partners.productId,
+            itemKind: sql<"STANDARD">`'STANDARD'::"ProductKind"`.as("itemKind"),
             quantity: sql<number>`1`.as("quantity"),
+            position:
+              sql<number>`(row_number() over (partition by ${picks.variantId} order by ${picks.rank}) - 1)::smallint`.as(
+                "position",
+              ),
           })
           .from(picks)
           .innerJoin(partners, eq(partners.rank, picks.rank)),

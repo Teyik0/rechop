@@ -68,6 +68,7 @@ type Variant = Product["variants"][number];
 
 const post = async (body: {
   categoryId?: string;
+  kind?: PostBody["kind"];
   inventories?: PostBody["inventories"];
   variants: (Partial<UnwrapSchema<typeof ProductModel.variantCreate>> &
     Pick<UnwrapSchema<typeof ProductModel.variantCreate>, "stock">)[];
@@ -144,8 +145,8 @@ const firstOf = (product: Product) => {
   return variant;
 };
 
-const holding = (components: ProductModel.componentLink[]) =>
-  post({ variants: [{ price: 999, stock: null, components }] });
+const holding = (items: ProductModel.bundleItem[]) =>
+  post({ kind: "BUNDLE", variants: [{ price: 999, stock: null, items }] });
 
 const inventoriesOf = (productId: string) =>
   testDb.db
@@ -1067,18 +1068,23 @@ describe.concurrent("Product stock", () => {
     });
   });
 
-  describe("packs", () => {
-    const packOf = async (components: ProductModel.componentLink[]) => {
-      const { data } = await holding(components);
+  describe("bundles", () => {
+    const bundleOf = async (items: ProductModel.bundleItem[]) => {
+      const { data } = await holding(items);
       expectDefined(data);
       return data;
     };
+    const fill = (bundle: Product, items: ProductModel.bundleItem[]) =>
+      patch(bundle, {
+        variants: { update: [{ id: firstOf(bundle).id, items }] },
+      });
 
     it("holds a variant that counts no stock, and draws from its stock once it counts one", async () => {
       const salt = await created({ variants: [{ stock: null }] });
       const grain = firstOf(salt);
-      const pack = await packOf([{ variantId: grain.id, quantity: 2 }]);
-      expect(pack).toMatchObject({
+      const bundle = await bundleOf([{ variantId: grain.id, quantity: 2 }]);
+      expect(bundle).toMatchObject({
+        kind: "BUNDLE",
         stockState: "in",
         stockCount: 0,
         variants: [
@@ -1086,20 +1092,28 @@ describe.concurrent("Product stock", () => {
             stock: null,
             available: null,
             stockState: "in",
-            components: [
+            items: [
               {
                 variantId: grain.id,
+                productId: salt.id,
                 quantity: 2,
                 productName: { [LOCALE]: inLocale(salt.translations).name },
                 productSlug: { [LOCALE]: inLocale(salt.translations).slug },
+                productCategoryId: salt.categoryId,
                 sku: null,
+                price: grain.price,
+                image: {
+                  urlThumb: salt.images[0]?.urlThumb,
+                  urlMedium: salt.images[0]?.urlMedium,
+                },
+                available: null,
                 attributeValues: grain.attributeValues,
               },
             ],
           },
         ],
       });
-      expect(await read(pack)).toEqual(pack);
+      expect(await read(bundle)).toEqual(bundle);
 
       const { data: counted } = await patch(salt, {
         inventories: {
@@ -1115,11 +1129,11 @@ describe.concurrent("Product stock", () => {
       });
       expectDefined(counted);
       const jar = counted.inventories[0]?.id ?? "";
-      expect(await read(pack)).toMatchObject({
-        version: pack.version,
+      expect(await read(bundle)).toMatchObject({
+        version: bundle.version,
         stockState: "in",
         stockCount: 1,
-        variants: [{ stock: null, available: 1 }],
+        variants: [{ stock: null, available: 1, items: [{ available: 3 }] }],
       });
       expect(await usageDrift(testDb)).not.toContain(jar);
 
@@ -1127,7 +1141,7 @@ describe.concurrent("Product stock", () => {
         inventories: { update: [{ id: jar, adjust: -2 }] },
       });
       expectDefined(emptied);
-      expect(await read(pack)).toMatchObject({
+      expect(await read(bundle)).toMatchObject({
         stockState: "out",
         variants: [{ available: 0, stockState: "out" }],
       });
@@ -1137,47 +1151,75 @@ describe.concurrent("Product stock", () => {
         variants: { update: [{ id: grain.id, stock: null }] },
       });
       expectDefined(uncounted);
-      expect(await read(pack)).toMatchObject({
+      expect(await read(bundle)).toMatchObject({
         stockState: "in",
         stockCount: 0,
         variants: [{ available: null, stockState: "in" }],
       });
-      expect(await listingDrift(testDb)).not.toContain(pack.id);
+      expect(await listingDrift(testDb)).not.toContain(bundle.id);
     });
 
-    it("adds up the components drawing from one stock", async () => {
+    it("adds up the items drawing from one stock", async () => {
       const cumin = await sachets(300 * g);
       const [small, medium] = cumin.variants;
       expectDefined(small);
       expectDefined(medium);
-      const pack = await packOf([
+      const bundle = await bundleOf([
         { variantId: small.id, quantity: 2 },
         { variantId: medium.id, quantity: 1 },
       ]);
-      expect(firstOf(pack)).toMatchObject({ stock: null, available: 1 });
+      expect(firstOf(bundle)).toMatchObject({ stock: null, available: 1 });
       expect(await usageDrift(testDb)).not.toContain(stockIdOf(small));
 
       const emptied = await patch(cumin, {
         inventories: { update: [{ id: stockIdOf(small), adjust: -150 * g }] },
       });
       expect(emptied.status).toBe(200);
-      expect(await read(pack)).toMatchObject({
+      expect(await read(bundle)).toMatchObject({
         stockState: "out",
         variants: [{ available: 0 }],
       });
-      expect(await listed(pack)).toMatchObject({ stockState: "out" });
+      expect(await listed(bundle)).toMatchObject({ stockState: "out" });
       expect(await read(cumin)).toMatchObject({
         variants: [{ available: 3 }, { available: 1 }, { available: 0 }],
       });
     });
 
-    it("follows a component that moves to another stock", async () => {
-      const component = await units();
-      const variant = firstOf(component);
-      const pack = await packOf([{ variantId: variant.id, quantity: 1 }]);
-      expect(firstOf(pack).available).toBe(5);
+    it("keeps the items in the order sent, and a new order is a change", async () => {
+      const cumin = await sachets(500 * g);
+      const [small, medium] = cumin.variants;
+      expectDefined(small);
+      expectDefined(medium);
+      const bundle = await bundleOf([
+        { variantId: medium.id, quantity: 1 },
+        { variantId: small.id, quantity: 2 },
+      ]);
+      const ids = (product: Product) =>
+        firstOf(product).items?.map(({ variantId }) => variantId);
+      expect(ids(bundle)).toEqual([medium.id, small.id]);
 
-      const moved = await patch(component, {
+      const same = await fill(bundle, [
+        { variantId: medium.id, quantity: 1 },
+        { variantId: small.id, quantity: 2 },
+      ]);
+      expect(same.data?.version).toBe(bundle.version);
+
+      const { data: reordered } = await fill(bundle, [
+        { variantId: small.id, quantity: 2 },
+        { variantId: medium.id, quantity: 1 },
+      ]);
+      expectDefined(reordered);
+      expect(reordered.version).toBe(bundle.version + 1);
+      expect(ids(reordered)).toEqual([small.id, medium.id]);
+    });
+
+    it("follows an item that moves to another stock", async () => {
+      const item = await units();
+      const variant = firstOf(item);
+      const bundle = await bundleOf([{ variantId: variant.id, quantity: 1 }]);
+      expect(firstOf(bundle).available).toBe(5);
+
+      const moved = await patch(item, {
         inventories: {
           create: [
             { ref: "new", name: "new", dimension: "COUNT", quantity: 2 },
@@ -1191,16 +1233,16 @@ describe.concurrent("Product stock", () => {
         },
       });
       expect(moved.status).toBe(200);
-      expect(await read(pack)).toMatchObject({
+      expect(await read(bundle)).toMatchObject({
         stockCount: 1,
         variants: [{ available: 2 }],
       });
       expect(await usageDrift(testDb)).not.toContain(stockIdOf(variant));
     });
 
-    it("shows anyone what a pack holds, and the page of a component only while it is published", async () => {
+    it("shows anyone what a bundle holds, and the page of an item only while it is published", async () => {
       const cumin = await sachets(500 * g);
-      const pack = await packOf([
+      const bundle = await bundleOf([
         { variantId: firstOf(cumin).id, quantity: 1 },
       ]);
       const name = `renamed ${randomLowerString(8)}`;
@@ -1211,69 +1253,150 @@ describe.concurrent("Product stock", () => {
       const anyone = treaty(productsRouter);
       const page = () =>
         anyone.products
-          .slug({ slug: inLocale(pack.translations).slug })
+          .slug({ slug: inLocale(bundle.translations).slug })
           .get({ query: { locale: LOCALE } });
       const published = await page();
+      expect(published.data).toMatchObject({ kind: "BUNDLE" });
       expect(published.data?.variants[0]).toMatchObject({
-        components: [
+        items: [
           {
+            productId: cumin.id,
             productName: name,
             productSlug: inLocale(renamed.translations).slug,
+            price: firstOf(cumin).price,
             quantity: 1,
           },
         ],
       });
       expect(published.data?.variants[0]).not.toHaveProperty("available");
+      expect(published.data?.variants[0]?.items?.[0]).not.toHaveProperty(
+        "available",
+      );
 
       expect((await patch(renamed, { status: "DRAFT" })).status).toBe(200);
       const drafted = await page();
-      expect(drafted.data?.variants[0]?.components).toMatchObject([
+      expect(drafted.data?.variants[0]?.items).toMatchObject([
         { productName: name, productSlug: null },
       ]);
     });
 
-    it("refuses a component that is missing, twice, of the pack itself, or a pack", async () => {
+    it("lists the bundles, and the bundles holding a product", async () => {
+      const cumin = await sachets(500 * g);
+      const bundle = await bundleOf([
+        { variantId: firstOf(cumin).id, quantity: 1 },
+      ]);
+      const list = async (query: { kind?: "BUNDLE"; contains?: string }) => {
+        const { data } = await api.products.get({
+          query: { locale: LOCALE, take: 100, ...query },
+        });
+        expectDefined(data);
+        return data.map(({ id }) => id);
+      };
+      expect(await list({ contains: cumin.id })).toEqual([bundle.id]);
+      expect(await list({ contains: bundle.id })).toEqual([]);
+      const bundles = await list({ kind: "BUNDLE" });
+      expect(bundles).toContain(bundle.id);
+      expect(bundles).not.toContain(cumin.id);
+    });
+
+    it("finds the variants of standard products a bundle can hold, with what they can still sell", async () => {
+      const cumin = await sachets(300 * g);
+      const bundle = await bundleOf([
+        { variantId: firstOf(cumin).id, quantity: 1 },
+      ]);
+      const search = async (q: string) => {
+        const { data, error } = await api.products.items.get({
+          query: { locale: LOCALE, q },
+        });
+        expect(error).toBeNull();
+        expectDefined(data);
+        return data;
+      };
+      const hits = await search(inLocale(cumin.translations).name);
+      expect(hits).toEqual(
+        cumin.variants.map((variant) => ({
+          variantId: variant.id,
+          productId: cumin.id,
+          productName: inLocale(cumin.translations).name,
+          variantName: variant.attributeValues[0]?.value[LOCALE] ?? null,
+          sku: null,
+          price: variant.price,
+          image: cumin.images[0]?.urlThumb ?? null,
+          available: variant.available,
+        })),
+      );
+      expect(await search(inLocale(bundle.translations).name)).toEqual([]);
+      const anyone = await treaty(productsRouter).products.items.get({
+        query: { locale: LOCALE },
+      });
+      expect(anyone.status).toBe(401);
+    });
+
+    it("refuses an item that is missing or a bundle's own, and items on a standard product", async () => {
       const cumin = await sachets(500 * g);
       const [small, medium] = cumin.variants;
       expectDefined(small);
       expectDefined(medium);
-      const pack = await packOf([{ variantId: small.id, quantity: 1 }]);
+      const bundle = await bundleOf([{ variantId: small.id, quantity: 1 }]);
       const missing = Bun.randomUUIDv7();
       const unknown = await holding([{ variantId: missing, quantity: 1 }]);
       expect(unknown.status).toBe(422);
       expect(unknown.error?.value).toMatchObject({
-        code: "COMPONENT_NOT_FOUND",
+        code: "BUNDLE_ITEM_NOT_FOUND",
         ids: [missing],
       });
-      const refusals = [
-        await holding([{ variantId: firstOf(pack).id, quantity: 1 }]),
+      const nested = await holding([
+        { variantId: firstOf(bundle).id, quantity: 1 },
+      ]);
+      expect(nested.status).toBe(422);
+      expect(nested.error?.value).toMatchObject({
+        code: "BUNDLE_ITEM_INVALID",
+        ids: [firstOf(bundle).id],
+      });
+      const both = await fill(bundle, [
+        { variantId: missing, quantity: 1 },
+        { variantId: firstOf(bundle).id, quantity: 1 },
+      ]);
+      expect(both.status).toBe(422);
+      expect(both.error?.value).toMatchObject({
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            { code: "BUNDLE_ITEM_NOT_FOUND", ids: [missing] },
+            { code: "BUNDLE_ITEM_INVALID", ids: [firstOf(bundle).id] },
+          ],
+        },
+      });
+
+      const misfits = [
+        await post({
+          variants: [
+            {
+              stock: null,
+              items: [{ variantId: small.id, quantity: 1 }],
+            },
+          ],
+        }),
+        await post({ kind: "BUNDLE", variants: [{ stock: null }] }),
         await patch(cumin, {
           variants: {
             update: [
-              {
-                id: medium.id,
-                components: [{ variantId: small.id, quantity: 1 }],
-              },
+              { id: medium.id, items: [{ variantId: small.id, quantity: 1 }] },
             ],
           },
         }),
-        await patch(cumin, {
+        await patch(bundle, {
           variants: {
-            update: [
-              {
-                id: small.id,
-                components: [{ variantId: firstOf(pack).id, quantity: 1 }],
-              },
-            ],
+            create: [{ price: 100, attributeValueIds: [], stock: null }],
           },
         }),
       ];
-      for (const { status, error } of refusals) {
+      for (const { status, error } of misfits) {
         expect(status).toBe(400);
-        expect(error?.value).toMatchObject({ code: "INVALID_COMPONENT" });
+        expect(error?.value).toMatchObject({ code: "INVALID_BUNDLE" });
       }
-      const malformed = await Promise.all(
-        [
+      const malformed = await Promise.all([
+        ...[
           [
             { variantId: small.id, quantity: 1 },
             { variantId: small.id, quantity: 2 },
@@ -1281,39 +1404,40 @@ describe.concurrent("Product stock", () => {
           [{ variantId: small.id, quantity: 0 }],
           [],
         ].map(holding),
-      );
-      expect(malformed.map(({ status }) => status)).toEqual([422, 422, 422]);
+        patch(bundle, { kind: "STANDARD" } as never),
+      ]);
+      expect(malformed.map(({ status }) => status)).toEqual([
+        422, 422, 422, 422,
+      ]);
       expect(await read(cumin)).toEqual(cumin);
-      expect(await read(pack)).toEqual(pack);
+      expect(await read(bundle)).toEqual(bundle);
     });
 
-    it("refuses to delete a component or its product while a pack holds it, and lets it go once out", async () => {
-      const component = await units();
-      const variant = firstOf(component);
-      const pack = await packOf([{ variantId: variant.id, quantity: 1 }]);
+    it("refuses to delete an item or its product while a bundle holds it, and lets it go once out", async () => {
+      const [item, other] = await Promise.all([units(), units()]);
+      const variant = firstOf(item);
+      const bundle = await bundleOf([{ variantId: variant.id, quantity: 1 }]);
       const refusals = [
-        await patch(component, {
+        await patch(item, {
           inventories: { delete: [stockIdOf(variant)] },
           variants: { delete: [variant.id] },
         }),
-        await api.products({ id: component.id }).delete(),
+        await api.products({ id: item.id }).delete(),
       ];
       for (const { status, error } of refusals) {
         expect(status).toBe(409);
-        expect(error?.value).toMatchObject({ code: "VARIANT_IN_PACK" });
+        expect(error?.value).toMatchObject({ code: "VARIANT_IN_BUNDLE" });
       }
-      expect(await read(component)).toEqual(component);
+      expect(await read(item)).toEqual(item);
 
-      const { data: emptied } = await patch(pack, {
-        variants: { update: [{ id: firstOf(pack).id, components: null }] },
+      const { data: swapped } = await fill(bundle, [
+        { variantId: firstOf(other).id, quantity: 1 },
+      ]);
+      expect(swapped).toMatchObject({
+        stockCount: 1,
+        variants: [{ items: [{ productId: other.id }], available: 5 }],
       });
-      expect(emptied).toMatchObject({
-        stockCount: 0,
-        variants: [{ components: null, available: null }],
-      });
-      expect((await api.products({ id: component.id }).delete()).status).toBe(
-        200,
-      );
+      expect((await api.products({ id: item.id }).delete()).status).toBe(200);
     });
   });
 
@@ -1612,9 +1736,9 @@ describe.concurrent("Product stock", () => {
   });
 
   describe("concurrent writes", () => {
-    it("lets a pack take a component moving to another stock meanwhile, and draws from the new one", async () => {
-      const component = await units();
-      const variant = firstOf(component);
+    it("lets a bundle take an item moving to another stock meanwhile, and draws from the new one", async () => {
+      const item = await units();
+      const variant = firstOf(item);
       const moved = Bun.randomUUIDv7();
       const { status, data } = await runBlocked(
         testDb,
@@ -1628,7 +1752,7 @@ describe.concurrent("Product stock", () => {
         async (tx) => {
           await tx.insert(inventoryTable).values({
             id: moved,
-            productId: component.id,
+            productId: item.id,
             name: "moved",
             onHand: 2,
           });
@@ -1637,7 +1761,7 @@ describe.concurrent("Product stock", () => {
             .set({ inventoryId: moved })
             .where(eq(variantInventoryTable.variantId, variant.id));
           await refreshPerUnit(tx, [stockIdOf(variant), moved]);
-          await refreshListing(tx, [component.id]);
+          await refreshListing(tx, [item.id]);
         },
       );
       expect(status).toBe(201);
@@ -1645,38 +1769,16 @@ describe.concurrent("Product stock", () => {
       expect(await usageDrift(testDb)).not.toContain(moved);
     });
 
-    it("never lets two products hold each other's variants", async () => {
-      const [first, second] = await Promise.all([units(), units()]);
-      const hold = (pack: Product, component: Product) =>
-        patch(pack, {
-          variants: {
-            update: [
-              {
-                id: firstOf(pack).id,
-                components: [{ variantId: firstOf(component).id, quantity: 1 }],
-              },
-            ],
-          },
-        });
-      const results = await Promise.all([
-        hold(first, second),
-        hold(second, first),
-      ]);
-      expect(results.map(({ status }) => status).toSorted()).toEqual([
-        200, 400,
-      ]);
-    });
-
-    it("either deletes a component or packs it, never both", async () => {
-      const component = await units();
-      const [deleted, packed] = await Promise.all([
-        api.products({ id: component.id }).delete(),
-        holding([{ variantId: firstOf(component).id, quantity: 1 }]),
+    it("either deletes an item or bundles it, never both", async () => {
+      const item = await units();
+      const [deleted, bundled] = await Promise.all([
+        api.products({ id: item.id }).delete(),
+        holding([{ variantId: firstOf(item).id, quantity: 1 }]),
       ]);
       expect([
         [200, 422],
         [409, 201],
-      ]).toContainEqual([deleted.status, packed.status]);
+      ]).toContainEqual([deleted.status, bundled.status]);
     });
 
     it("refreshes the stock a variant moves to while its product is being deleted", async () => {

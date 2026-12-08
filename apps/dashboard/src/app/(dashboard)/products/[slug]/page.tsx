@@ -37,7 +37,17 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       }
       throw product.error;
     }
-    const { categoryId } = product.data;
+    const { categoryId, id: productId } = product.data;
+    const bundles = (async () => {
+      const { data, error } = await api.products.get({
+        query: { locale, contains: productId, take: 100 },
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
+      }
+      return data.map(adminView);
+    })();
     const options = (async () => {
       const settled = await lists;
       if ("error" in settled) {
@@ -68,6 +78,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       };
     })();
     return defer({
+      bundles,
       options,
       product: productView(adminView(product.data), locale),
     });
@@ -75,7 +86,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
   .head(({ product }) => ({
     meta: [{ title: `${product.name} — Spice World` }],
   }))
-  .page(({ options, product }) => (
+  .page(({ bundles, options, product }) => (
     <Page
       parents={[{ label: "Products", to: "/products" }]}
       title={product.name}
@@ -83,6 +94,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       <Await fallback={<EditorSkeleton />} key={product.id} resolve={options}>
         {({ categories, collections }) => (
           <ProductEditor
+            bundles={bundles}
             initialCategories={categories}
             initialCollections={collections}
             product={product}

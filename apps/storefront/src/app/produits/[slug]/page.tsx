@@ -18,6 +18,7 @@ import {
 } from "../../../lib/format";
 import { storeLocale } from "../../../lib/locale";
 import { chip, shot } from "../../../lib/styles";
+import { BundleContents } from "./components/bundle-contents";
 
 export const route = defineRoute("/produits/$slug/")
   .config({
@@ -43,7 +44,7 @@ export const route = defineRoute("/produits/$slug/")
     if (product.slug !== params.slug) {
       throw redirect(`/produits/${encodeURIComponent(product.slug)}/`, 301);
     }
-    const [related, comments] = await Promise.all([
+    const [related, bundles, comments] = await Promise.all([
       api.products.get({
         query: {
           locale,
@@ -52,15 +53,24 @@ export const route = defineRoute("/produits/$slug/")
           take: 5,
         },
       }),
+      product.kind === "BUNDLE"
+        ? { data: [], error: null }
+        : api.products.get({
+            query: { locale, contains: product.id, take: 4 },
+          }),
       api.products({ id: product.id }).comments.get({ query: { take: 15 } }),
     ]);
     if (related.error) {
       throw related.error;
     }
+    if (bundles.error) {
+      throw bundles.error;
+    }
     if (comments.error) {
       throw comments.error;
     }
     return {
+      bundles: bundles.data,
       comments: comments.data,
       locale,
       product,
@@ -96,7 +106,7 @@ export const route = defineRoute("/produits/$slug/")
       },
     ],
   }))
-  .page(({ comments, locale, product, related }) => (
+  .page(({ bundles, comments, locale, product, related }) => (
     <>
       <ProductView
         comments={comments}
@@ -104,6 +114,18 @@ export const route = defineRoute("/produits/$slug/")
         locale={locale}
         product={product}
       />
+      {bundles.length ? (
+        <section aria-labelledby="bundles-title" className="px-gutter pt-24">
+          <h2 className="text-title mb-6" id="bundles-title">
+            Aussi dans nos coffrets
+          </h2>
+          <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
+            {bundles.map((item) => (
+              <ProductCard key={item.id} product={item} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {related.length ? (
         <section aria-labelledby="related-title" className="px-gutter pt-24">
           <h2 className="text-title mb-6" id="related-title">
@@ -297,6 +319,9 @@ function ProductView({
             </p>
           ) : null}
           <p className="text-mute max-w-[52ch]">{product.description}</p>
+          {variant?.items ? (
+            <BundleContents items={variant.items} price={variant.price} />
+          ) : null}
           {attributes.length ? (
             <div className="border-line grid gap-[18px] border-y py-[22px]">
               {attributes.map((attribute) => (

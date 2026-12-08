@@ -229,7 +229,7 @@ const cases: Case[] = [
   },
   {
     id: "linked existing stock",
-    name: "spice gift box",
+    name: "spice jar duo",
     request:
       'one 250g variant at 24.90 € that takes one jar from our existing "cumin jars" stock and one from our existing "paprika jars" stock',
     values: ["250g"],

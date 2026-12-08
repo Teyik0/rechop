@@ -1,8 +1,9 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 
 import type { orderItemTable } from "../../../../drizzle/schema";
 import {
+  bundleItemTable,
   imageTable,
   inventoryTable,
   productTable,
@@ -11,6 +12,7 @@ import {
 } from "../../../../drizzle/schema";
 import { DiscountNotApplicable } from "../../discounts/errors";
 import type { readDiscount } from "../../discounts/helpers/redeem";
+import { inDefaultLocale } from "../../locales/helpers/queries";
 import type { languageCode } from "../../locales/model";
 import { InsufficientStock } from "../../products/errors";
 import { available, drawsOf } from "../../products/helpers/listing";
@@ -28,7 +30,13 @@ export type CartLine = Omit<
   variantId: string;
   currency: (typeof productVariantTable.$inferSelect)["currency"];
   stock: { inventoryId: string; quantityPerUnit: number }[];
+  contents: Content[];
 };
+
+export type Content = Omit<
+  Awaited<ReturnType<typeof readContents>>[number],
+  "bundleId"
+>;
 
 export const readCart = (
   tx: Tx | typeof db,
@@ -56,6 +64,48 @@ export const readCart = (
       ),
     )
     .where(inArray(productVariantTable.id, variantIds));
+
+export const readContents = (
+  tx: Tx | typeof db,
+  variantIds: string[],
+  locale: languageCode,
+) =>
+  tx
+    .selectDistinctOn([bundleItemTable.variantId, bundleItemTable.position], {
+      bundleId: bundleItemTable.variantId,
+      position: bundleItemTable.position,
+      productId: bundleItemTable.itemProductId,
+      variantId: bundleItemTable.itemId,
+      productName: productTranslationTable.name,
+      productSlug: sql<
+        string | null
+      >`case when ${productTable.status} = 'PUBLISHED' and ${productTranslationTable.locale} = ${locale} then ${productTranslationTable.slug} end`,
+      variantName: variantLabel(locale, bundleItemTable.itemId),
+      variantSku: productVariantTable.sku,
+      quantity: bundleItemTable.quantity,
+    })
+    .from(bundleItemTable)
+    .innerJoin(
+      productVariantTable,
+      eq(productVariantTable.id, bundleItemTable.itemId),
+    )
+    .innerJoin(productTable, eq(productTable.id, bundleItemTable.itemProductId))
+    .innerJoin(
+      productTranslationTable,
+      and(
+        eq(productTranslationTable.productId, bundleItemTable.itemProductId),
+        or(
+          eq(productTranslationTable.locale, locale),
+          inDefaultLocale(productTranslationTable),
+        ),
+      ),
+    )
+    .where(inArray(bundleItemTable.variantId, variantIds))
+    .orderBy(
+      asc(bundleItemTable.variantId),
+      asc(bundleItemTable.position),
+      desc(sql`${productTranslationTable.locale} = ${locale}`),
+    );
 
 export const readCovers = (tx: Tx | typeof db, productIds: string[]) =>
   tx
@@ -126,10 +176,12 @@ export function checkLines(
   items: OrderModel.checkoutBody["items"],
   rows: Awaited<ReturnType<typeof readCart>>,
   links: Awaited<ReturnType<typeof readStock>>,
+  held: Awaited<ReturnType<typeof readContents>>,
   lockedIds?: Set<string>,
 ) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const stockOf = Map.groupBy(links, (link) => link.variantId);
+  const contentsOf = Map.groupBy(held, (content) => content.bundleId);
   const demand = new Map<string, number>();
   const lines: CartLine[] = [];
   const issues = new Map<string, VariantNotAvailable | InsufficientStock>();
@@ -157,6 +209,9 @@ export function checkLines(
         inventoryId,
         quantityPerUnit,
       })),
+      contents: (contentsOf.get(variantId) ?? []).map(
+        ({ bundleId: _, ...content }) => content,
+      ),
       unitPrice: variant.price,
       quantity,
       totalPrice: variant.price * quantity,
@@ -253,10 +308,11 @@ export function priceCart(
   items: OrderModel.checkoutBody["items"],
   rows: Awaited<ReturnType<typeof readCart>>,
   links: Awaited<ReturnType<typeof readStock>>,
+  held: Awaited<ReturnType<typeof readContents>>,
   lockedIds?: Set<string>,
   discount?: CartDiscount,
 ) {
-  const { lines, issues } = checkLines(items, rows, links, lockedIds);
+  const { lines, issues } = checkLines(items, rows, links, held, lockedIds);
   const [issue] = issues.values();
   if (issue) {
     return issue;

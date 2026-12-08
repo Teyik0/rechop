@@ -728,42 +728,42 @@ describe.concurrent("Order checkout amounts and stock", () => {
       await expectNoDrift(testDb);
     });
 
-    test("keeps a component exact while packs holding it twice and itself sell concurrently", async () => {
-      const component = await createVariant(1000, 9);
-      const pack = await createLinkedVariant(testDb, [], 1500, [
-        { variantId: component.id, quantity: 2 },
+    test("keeps an item exact while bundles holding it twice and itself sell concurrently", async () => {
+      const item = await createVariant(1000, 9);
+      const bundle = await createLinkedVariant(testDb, [], 1500, [
+        { variantId: item.id, quantity: 2 },
       ]);
       await Promise.all(
         Array.from({ length: 6 }, (_, i) =>
-          checkout([
-            { variantId: i % 2 ? pack.id : component.id, quantity: 1 },
-          ]),
+          checkout([{ variantId: i % 2 ? bundle.id : item.id, quantity: 1 }]),
         ),
       );
-      expect(await stockOf(component.id)).toBe(0);
-      const refused = await tryCheckout([{ variantId: pack.id, quantity: 1 }]);
+      expect(await stockOf(item.id)).toBe(0);
+      const refused = await tryCheckout([
+        { variantId: bundle.id, quantity: 1 },
+      ]);
       expect(refused.status).toBe(409);
       expect(refused.error?.value).toMatchObject({
         code: "INSUFFICIENT_STOCK",
       });
       expect(
-        await productService.getById({ id: pack.productId }),
+        await productService.getById({ id: bundle.productId }),
       ).toMatchObject({ stockState: "out", variants: [{ available: 0 }] });
       await expectNoDrift(testDb);
     });
 
-    test("draws a pack's own link and its component's from one stock as one allocation", async () => {
-      const packOn = async (stock: number) => {
+    test("draws a bundle's own link and its item's from one stock as one allocation", async () => {
+      const bundleOn = async (stock: number) => {
         const { id, inventoryId } = await createVariant(1000, stock);
-        const pack = await createLinkedVariant(
+        const bundle = await createLinkedVariant(
           testDb,
           [{ inventoryId, quantityPerUnit: 1 }],
           1500,
           [{ variantId: id, quantity: 2 }],
         );
-        return { id: pack.id, inventoryId };
+        return { id: bundle.id, inventoryId };
       };
-      const [short, enough] = await Promise.all([packOn(2), packOn(3)]);
+      const [short, enough] = await Promise.all([bundleOn(2), bundleOn(3)]);
       const refused = await tryCheckout([{ variantId: short.id, quantity: 1 }]);
       expect(refused.status).toBe(409);
       expect(refused.error?.value).toMatchObject({
@@ -785,19 +785,54 @@ describe.concurrent("Order checkout amounts and stock", () => {
       await expectNoDrift(testDb);
     });
 
-    test("sells a pack of a variant counting no stock, without moving any", async () => {
-      const untracked = await createLinkedVariant(testDb, []);
-      const pack = await createLinkedVariant(testDb, [], 1500, [
+    test("sells a bundle of a variant counting no stock, and keeps what it held on the order", async () => {
+      const [untracked, counted] = await Promise.all([
+        createLinkedVariant(testDb, []),
+        createVariant(1000, 10),
+      ]);
+      const bundle = await createLinkedVariant(testDb, [], 1500, [
+        { variantId: counted.id, quantity: 1 },
         { variantId: untracked.id, quantity: 3 },
       ]);
-      const { order } = await checkout([{ variantId: pack.id, quantity: 50 }]);
-      expect(order.items).toMatchObject([{ variantId: pack.id, quantity: 50 }]);
+      const names = await testDb.db.query.productTranslation.findMany({
+        where: {
+          productId: { in: [counted.productId, untracked.productId] },
+          locale: LOCALE,
+        },
+        columns: { productId: true, name: true },
+      });
+      const nameOf = (id: string) =>
+        names.find(({ productId }) => productId === id)?.name;
+      const { order } = await checkout([{ variantId: bundle.id, quantity: 5 }]);
+      expect(order.items).toMatchObject([
+        {
+          variantId: bundle.id,
+          quantity: 5,
+          contents: [
+            {
+              productId: counted.productId,
+              variantId: counted.id,
+              productName: nameOf(counted.productId),
+              quantity: 1,
+            },
+            {
+              productId: untracked.productId,
+              variantId: untracked.id,
+              productName: nameOf(untracked.productId),
+              quantity: 3,
+            },
+          ],
+        },
+      ]);
+      expect(await stockOf(counted.id)).toBe(5);
       expect(
-        await testDb.db.$count(
-          orderItemInventoryTable,
-          eq(orderItemInventoryTable.orderItemId, order.items[0]?.id ?? ""),
-        ),
-      ).toBe(0);
+        await testDb.db
+          .select({ inventoryId: orderItemInventoryTable.inventoryId })
+          .from(orderItemInventoryTable)
+          .where(
+            eq(orderItemInventoryTable.orderItemId, order.items[0]?.id ?? ""),
+          ),
+      ).toEqual([{ inventoryId: counted.inventoryId }]);
       await orderService.cancelPending(order.stripeSessionId, order.id);
     });
   });

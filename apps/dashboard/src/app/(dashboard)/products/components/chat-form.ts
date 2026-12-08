@@ -24,7 +24,7 @@ const stockPlan = t.Refine(
     {
       additionalProperties: false,
       description:
-        "Every variant of the product and the stocks they draw from. Declare each stock once in inventories under a ref, then list in each variant's stock the refs it draws from with the amount taken per unit sold, in the stock's base unit. Its own stock per variant: one COUNT stock each, quantityPerUnit 1. One stock shared by every variant, e.g. a 5 kg sack sold as 50g and 100g pouches: one MASS stock of 5000000 mg, each variant taking its weight in mg. A variant may draw from several stocks, e.g. a gift box taking one jar of each spice. A stock that already exists, such as another product's, is not declared: link it by its inventoryId from list_inventories, and omit inventories when every stock already exists. A variant whose stock is null sells without counting stock",
+        "Every variant of the product and the stocks they draw from. Declare each stock once in inventories under a ref, then list in each variant's stock the refs it draws from with the amount taken per unit sold, in the stock's base unit. Its own stock per variant: one COUNT stock each, quantityPerUnit 1. One stock shared by every variant, e.g. a 5 kg sack sold as 50g and 100g pouches: one MASS stock of 5000000 mg, each variant taking its weight in mg. A variant may draw from several stocks, e.g. a pouch of spice also taking one kraft bag from a packaging stock. A stock that already exists, such as another product's, is not declared: link it by its inventoryId from list_inventories, and omit inventories when every stock already exists. A variant whose stock is null sells without counting stock",
     },
   ),
   ({ inventories, variants }) =>
@@ -36,8 +36,12 @@ type StockPlan = UnwrapSchema<typeof stockPlan>;
 
 const productForm = t.Object(
   {
-    ...t.Omit(ProductModel.postBody, ["images", "inventories", "variants"])
-      .properties,
+    ...t.Omit(ProductModel.postBody, [
+      "images",
+      "inventories",
+      "variants",
+      "kind",
+    ]).properties,
     stock: stockPlan,
   },
   { additionalProperties: false },
@@ -47,7 +51,7 @@ export type ProductForm = UnwrapSchema<typeof productForm>;
 export const productFormTool = {
   name: "fill_product_form",
   description:
-    "Fill the product form open in the dashboard. It does not save: the user reviews and saves it, and the product, its variants and their stocks are created together. Take categoryId, collectionIds and attributeValueIds from list_categories and list_collections, and the inventoryId of an existing stock from list_inventories. stock replaces every variant of the form. The result shows what the form now holds: check each variant's values, price and stock against the request, and call again only if one differs.",
+    "Fill the product form open in the dashboard. It does not save: the user reviews and saves it, and the product, its variants and their stocks are created together. It fills a standard product: a bundle's contents are picked by hand. Take categoryId, collectionIds and attributeValueIds from list_categories and list_collections, and the inventoryId of an existing stock from list_inventories. stock replaces every variant of the form. The result shows what the form now holds: check each variant's values, price and stock against the request, and call again only if one differs.",
   schema: productForm,
 };
 

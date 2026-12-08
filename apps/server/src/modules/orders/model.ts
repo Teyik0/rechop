@@ -192,6 +192,20 @@ export const orderResult = t.ObjectClosed({
       quantity: t.Integer(),
       totalPrice: t.Integer(),
       discountAmount: t.Integer(),
+      contents: t.ArrayUnbounded(
+        t.ObjectClosed({
+          productId: t.Nullable(uuid),
+          variantId: t.Nullable(uuid),
+          productName: t.String(),
+          variantName: t.Nullable(t.String()),
+          variantSku: t.Nullable(t.String()),
+          quantity: t.Integer({ minimum: 1 }),
+        }),
+        {
+          description:
+            "What one unit of a bundle line held when the order was placed; empty for other lines",
+        },
+      ),
       createdAt: t.Date(),
       updatedAt: t.Date(),
     }),

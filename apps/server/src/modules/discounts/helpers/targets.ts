@@ -14,9 +14,9 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
+  variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { defaultLocale, inDefaultLocale } from "../../locales/helpers/queries";
-import { drawsOf } from "../../products/helpers/listing";
 import { variantLabel } from "../../products/helpers/variants";
 import { likePattern } from "../../shared";
 import { targetTables, TRIGRAM_LENGTH } from "../constants";
@@ -94,9 +94,6 @@ export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
       .where(
         and(eq(discountTargetTable.discountId, discountId), isNotNull(column)),
       );
-  const stocked = drawsOf(tx, ({ inventoryId }) =>
-    inArray(inventoryId, targeted(discountTargetTable.inventoryId)),
-  );
   const variants = (where: SQL) =>
     tx
       .select({
@@ -146,7 +143,15 @@ export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
     variants(
       inArray(
         productVariantTable.id,
-        tx.select({ id: stocked.variantId }).from(stocked),
+        tx
+          .select({ id: variantInventoryTable.variantId })
+          .from(variantInventoryTable)
+          .where(
+            inArray(
+              variantInventoryTable.inventoryId,
+              targeted(discountTargetTable.inventoryId),
+            ),
+          ),
       ),
     ),
   ).as("eligible");

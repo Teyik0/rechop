@@ -13,38 +13,32 @@ import {
 } from "drizzle-orm";
 
 import {
+  bundleItemTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
   productTable,
   productVariantTable,
-  variantComponentTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { RELINKED } from "../constants";
-import {
-  ComponentNotFound,
-  InvalidComponent,
-  StockNotFound,
-  StockReserved,
-} from "../errors";
+import { BundleItemNotFound, StockNotFound, StockReserved } from "../errors";
 import type * as ProductModel from "../model";
 import type { StockMove } from "./listing";
 import {
   available,
+  bundlesOf,
   crossedConsumers,
   drawsOf,
-  packsOf,
   refreshListing,
   refreshPerUnit,
 } from "./listing";
-import { renamed } from "./purge";
 import type { StockRefs } from "./variants";
 import {
   insertVariants,
   linkAttributeValues,
-  linkComponents,
+  linkItems,
   linkStock,
   lockVariants,
   pendingVariants,
@@ -180,21 +174,21 @@ export const linkedBy = ({
   update = [],
 }: ProductModel.variantOperations = {}) => linkedIds([...create, ...update]);
 
-export const componentIds = (
-  variants: { components?: { variantId: string }[] | null }[],
+export const itemIds = (
+  variants: { items?: { variantId: string }[] | null }[],
 ) =>
-  variants.flatMap(({ components }) =>
-    (components ?? []).map(({ variantId }) => variantId),
+  variants.flatMap(({ items }) =>
+    (items ?? []).map(({ variantId }) => variantId),
   );
 
 export const heldBy = ({
   create = [],
   update = [],
-}: ProductModel.variantOperations = {}) => componentIds([...create, ...update]);
+}: ProductModel.variantOperations = {}) => itemIds([...create, ...update]);
 
 const changedVariants = (
   current: ProductModel.productResult,
-  key: "stock" | "components",
+  key: "stock" | "items",
   vOps: ProductModel.variantOperations = {},
   requestedStatus?: ProductModel.productStatus,
 ) => {
@@ -231,9 +225,7 @@ export const stockScope = (
     vOps,
     stockOps,
     requestedStatus,
-    translations,
-    categoryId,
-  }: Pick<ProductModel.patchBody, "translations" | "categoryId"> & {
+  }: {
     requestedStatus?: ProductModel.productStatus;
     stockOps?: ProductModel.inventoryOperations;
     vOps?: ProductModel.variantOperations;
@@ -241,24 +233,15 @@ export const stockScope = (
 ) => {
   const { update = [] } = vOps ?? {};
   return {
-    packsStale: Boolean(
-      renamed(translations, current.translations) ||
-      requestedStatus !== undefined ||
-      vOps ||
-      categoryId,
-    ),
     deletedVariants: vOps?.delete,
     deletedStocks: stockOps?.delete,
     updated: update.map(({ id }) => id),
     held: heldStock(current, vOps, stockOps, requestedStatus),
     linked: linkedBy(vOps),
-    components: [
+    items: [
       ...heldBy(vOps),
-      ...componentIds(
-        changedVariants(current, "components", vOps, requestedStatus),
-      ),
+      ...itemIds(changedVariants(current, "items", vOps, requestedStatus)),
     ],
-    packs: update.flatMap(({ id, components }) => (components ? [id] : [])),
     restocked: update.flatMap(({ id, stock }) =>
       stock === undefined ? [] : [id],
     ),
@@ -271,36 +254,26 @@ export async function lockConsumers(
   {
     restocked,
     updates = [],
-    packsStale,
   }: {
-    packsStale: boolean;
     restocked: string[];
     updates?: NonNullable<ProductModel.inventoryOperations["update"]>;
   },
 ) {
-  const packed = await packsOf(
+  const bundles = await bundlesOf(
     tx,
-    inArray(variantComponentTable.componentId, restocked),
+    inArray(bundleItemTable.itemId, restocked),
   );
   await lockProducts(tx, [
     productId,
     ...(await adjustedConsumers(tx, updates)),
-    ...packed,
+    ...bundles,
   ]);
-  return {
-    packed,
-    shown: packsStale
-      ? await packsOf(
-          tx,
-          eq(variantComponentTable.componentProductId, productId),
-        )
-      : [],
-  };
+  return bundles;
 }
 
-async function lockStock(tx: Tx, inventoryIds: string[], components: string[]) {
+async function lockStock(tx: Tx, inventoryIds: string[], items: string[]) {
   const locked =
-    inventoryIds.length || components.length
+    inventoryIds.length || items.length
       ? await tx
           .select({ id: inventoryTable.id })
           .from(inventoryTable)
@@ -312,7 +285,7 @@ async function lockStock(tx: Tx, inventoryIds: string[], components: string[]) {
                 tx
                   .select({ id: variantInventoryTable.inventoryId })
                   .from(variantInventoryTable)
-                  .where(inArray(variantInventoryTable.variantId, components)),
+                  .where(inArray(variantInventoryTable.variantId, items)),
               ),
             ),
           )
@@ -414,60 +387,45 @@ export async function stockConflict(
   {
     held = [],
     linked,
-    components = [],
-    packs = [],
+    items = [],
     deletedVariants = [],
     relabeled = [],
     updated = [],
     deletedStocks = [],
   }: {
-    components?: string[];
     deletedStocks?: string[];
     deletedVariants?: string[];
     held?: string[];
+    items?: string[];
     linked: string[];
-    packs?: string[];
     relabeled?: string[];
     updated?: string[];
   },
 ) {
-  const locked = await lockStock(tx, [...held, ...linked], components);
+  const locked = await lockStock(tx, [...held, ...linked], items);
   const missing = linked.filter((inventoryId) => !locked.has(inventoryId));
   if (missing.length) {
     return new StockNotFound(missing);
   }
-  const changed = [...deletedVariants, ...relabeled, ...updated, ...components];
+  const changed = [...deletedVariants, ...relabeled, ...updated, ...items];
   const variants = changed.length
     ? await lockVariants(tx, inArray(productVariantTable.id, changed))
     : [];
   const owners = new Map(variants.map(({ id, productId }) => [id, productId]));
-  const unknown = components.filter((variantId) => !owners.has(variantId));
+  const unknown = items.filter((variantId) => !owners.has(variantId));
   if (unknown.length) {
-    return new ComponentNotFound(unknown);
+    return new BundleItemNotFound([...new Set(unknown)]);
   }
   if (
     await tx.$count(
       variantInventoryTable,
       and(
-        inArray(variantInventoryTable.variantId, components),
+        inArray(variantInventoryTable.variantId, items),
         notInArray(variantInventoryTable.inventoryId, [...locked]),
       ),
     )
   ) {
     return RELINKED;
-  }
-  if (
-    await tx.$count(
-      variantComponentTable,
-      or(
-        inArray(variantComponentTable.variantId, components),
-        inArray(variantComponentTable.componentId, packs),
-      ),
-    )
-  ) {
-    return new InvalidComponent(
-      "A pack cannot hold another pack, nor be held by one",
-    );
   }
   const reserved = reservedConflict(
     await pendingVariants(tx, [...deletedVariants, ...relabeled]),
@@ -495,10 +453,10 @@ export async function writeStock(
     relinked,
     touched,
     owners,
-    packs,
+    bundles,
   }: {
+    bundles: string[];
     owners: Map<string, string>;
-    packs: string[];
     relinked: { id: string; attributeValueIds?: string[] }[];
     stockOps?: ProductModel.inventoryOperations;
     touched: string[];
@@ -511,7 +469,7 @@ export async function writeStock(
       .delete(productVariantTable)
       .where(inArray(productVariantTable.id, vOps.delete));
   }
-  const { restocked, recomposed } = await updateVariants(tx, vOps.update ?? []);
+  const { restocked, refilled } = await updateVariants(tx, vOps.update ?? []);
   const { moves, refs } = await writeInventories(tx, productId, stockOps);
   if (unlinked.length) {
     await unlinkAttributeValues(
@@ -521,10 +479,10 @@ export async function writeStock(
   }
   await linkAttributeValues(tx, relinked);
   await linkStock(tx, productId, restocked, refs);
-  await linkComponents(tx, productId, recomposed, owners);
+  await linkItems(tx, productId, refilled, owners);
   await insertVariants(tx, productId, vOps.create ?? [], refs, owners);
   await refreshPerUnit(tx, [...touched, ...refs.values()]);
   const crossed = await crossedConsumers(tx, moves);
-  await refreshListing(tx, [...new Set([productId, ...crossed, ...packs])]);
-  return [...crossed, ...packs];
+  await refreshListing(tx, [...new Set([productId, ...crossed, ...bundles])]);
+  return [...crossed, ...bundles];
 }

@@ -18,11 +18,11 @@ import {
 import type { SQL, SQLWrapper } from "drizzle-orm";
 
 import {
+  bundleItemTable,
   inventoryTable,
   productListingTable,
   productTable,
   productVariantTable,
-  variantComponentTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import type * as InventoryModel from "../../inventories/model";
@@ -46,9 +46,9 @@ export const drawsOf = (
     variantId: variantInventoryTable.variantId,
     inventoryId,
   };
-  const held = {
-    productId: variantComponentTable.productId,
-    variantId: variantComponentTable.variantId,
+  const bundled = {
+    productId: bundleItemTable.productId,
+    variantId: bundleItemTable.variantId,
     inventoryId,
   };
   const linked = tx
@@ -58,21 +58,18 @@ export const drawsOf = (
     .unionAll(
       tx
         .select({
-          ...held,
+          ...bundled,
           quantityPerUnit:
-            sql<number>`${variantComponentTable.quantity} * ${quantityPerUnit}`.as(
+            sql<number>`${bundleItemTable.quantity} * ${quantityPerUnit}`.as(
               "quantityPerUnit",
             ),
         })
-        .from(variantComponentTable)
+        .from(bundleItemTable)
         .innerJoin(
           variantInventoryTable,
-          eq(
-            variantInventoryTable.variantId,
-            variantComponentTable.componentId,
-          ),
+          eq(variantInventoryTable.variantId, bundleItemTable.itemId),
         )
-        .where(where(held)),
+        .where(where(bundled)),
     )
     .as("linked");
   return tx
@@ -89,16 +86,16 @@ export const drawsOf = (
     .as("draws");
 };
 
-export const packsOf = async (
+export const bundlesOf = async (
   tx: Pick<Tx, "selectDistinct">,
-  components: SQL | undefined,
+  items: SQL | undefined,
 ) =>
   (
     await tx
-      .selectDistinct({ productId: variantComponentTable.productId })
-      .from(variantComponentTable)
-      .where(components)
-  ).map((pack) => pack.productId);
+      .selectDistinct({ productId: bundleItemTable.productId })
+      .from(bundleItemTable)
+      .where(items)
+  ).map((bundle) => bundle.productId);
 
 const excluded = (key: (typeof LISTED)[number]) =>
   rowColumn("excluded", productListingTable[key]);

@@ -21,7 +21,6 @@ import { unitsOf } from "../../../../lib/format";
 import type { Product } from "./product-view";
 
 type Attribute = Product["category"]["attributes"][number];
-type Variant = Product["variants"][number];
 type Update = NonNullable<ProductModel.variantOperations["update"]>[number];
 
 export const DIMENSIONS = InventoryModel.stockDimension.anyOf.map(
@@ -46,7 +45,20 @@ const stockRow = t.Object({
 });
 export type Stock = UnwrapSchema<typeof stockRow>;
 
+const bundleItem = t.Object({
+  variantId: t.String(),
+  productId: t.String(),
+  quantity: ProductModel.itemQuantity,
+  productName: t.String(),
+  label: t.String(),
+  price: t.Number(),
+  image: t.Nullable(t.String()),
+  available: t.Nullable(t.Number()),
+});
+export type BundleItem = UnwrapSchema<typeof bundleItem>;
+
 export const stockDraft = t.Object({
+  kind: ProductModel.productKind,
   layout: t.Union([
     t.Literal("VARIANT"),
     t.Literal("SHARED"),
@@ -69,13 +81,7 @@ export const stockDraft = t.Object({
           quantityPerUnit: InventoryModel.quantityPerUnit,
         }),
       ),
-      components: t.Array(
-        t.Object({
-          variantId: t.String(),
-          quantity: ProductModel.componentQuantity,
-          label: t.String(),
-        }),
-      ),
+      items: t.Array(bundleItem),
     }),
   ),
 });
@@ -140,11 +146,11 @@ const layoutOf = (
 };
 
 export const shaped = (
-  draft: Omit<StockDraft, "layout" | "dimension">,
+  draft: Omit<StockDraft, "kind" | "layout" | "dimension">,
   attributes: Attribute[],
 ): StockDraft => {
   const { values, ...shape } = layoutOf(
-    { ...draft, layout: "CUSTOM", dimension: "COUNT" },
+    { ...draft, kind: "STANDARD", layout: "CUSTOM", dimension: "COUNT" },
     attributes,
   );
   const valueIds = new Map(
@@ -152,6 +158,7 @@ export const shaped = (
   );
   return {
     ...shape,
+    kind: "STANDARD",
     dimension: draft.stocks.find(({ owned }) => owned)?.dimension ?? "COUNT",
     stocks: draft.stocks.map((stock) => ({
       ...stock,
@@ -163,10 +170,16 @@ export const shaped = (
 
 export const stockDraftOf = (product?: Product): StockDraft => {
   if (!product) {
-    return { layout: "VARIANT", dimension: "COUNT", stocks: [], variants: [] };
+    return {
+      kind: "STANDARD",
+      layout: "VARIANT",
+      dimension: "COUNT",
+      stocks: [],
+      variants: [],
+    };
   }
   const variants = product.variants.map(
-    ({ id, price, stock, components, attributeValues }) => ({
+    ({ id, price, stock, items, attributeValues }) => ({
       id,
       deleted: false,
       attributeValueIds: attributeValues.map((value) => value.id),
@@ -175,13 +188,19 @@ export const stockDraftOf = (product?: Product): StockDraft => {
         stock: inventoryId,
         quantityPerUnit,
       })),
-      components: (components ?? []).map(
-        ({ variantId, quantity, productName, ...variant }) => ({
-          variantId,
-          quantity,
-          label: componentLabel(productName, variant),
-        }),
-      ),
+      items: (items ?? []).map((item) => ({
+        variantId: item.variantId,
+        productId: item.productId,
+        quantity: item.quantity,
+        productName: item.productName,
+        label:
+          item.attributeValues.map(({ value }) => value).join(" · ") ||
+          item.sku ||
+          "",
+        price: item.price,
+        image: item.image?.urlThumb ?? null,
+        available: item.available,
+      })),
     }),
   );
   const { attributes } = product.category;
@@ -192,7 +211,7 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     ),
     ...variants.map((row) => titled(product.name, rowLabel(row, attributes))),
   ]);
-  return shaped(
+  const draft = shaped(
     {
       stocks: product.inventories.map(({ id, productId, ...stock }) => ({
         ...stock,
@@ -205,6 +224,9 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     },
     attributes,
   );
+  return product.kind === "BUNDLE"
+    ? { ...draft, kind: "BUNDLE", layout: "CUSTOM", attributeId: undefined }
+    : draft;
 };
 
 export const linkedStock = (picked: InventoryModel.stockResult) =>
@@ -216,30 +238,66 @@ export const newRow = (): Row => ({
   attributeValueIds: [],
   price: Number.NaN,
   links: [],
-  components: [],
+  items: [],
 });
 
-const componentLabel = (
+const itemsOf = ({ items }: Row) =>
+  items.map(({ variantId, quantity }) => ({ variantId, quantity }));
+
+const itemKeys = (items: Row["items"]) =>
+  items.map(({ variantId, quantity }) => `${variantId}:${quantity}`).join();
+
+export const switchKind = (
+  draft: StockDraft,
+  kind: ProductModel.productKind,
+  attributes: Attribute[],
   productName: string,
-  { attributeValues, sku }: Pick<Variant, "attributeValues" | "sku">,
-) =>
-  [productName, attributeValues.map(({ value }) => value).join(" · ") || sku]
-    .filter(Boolean)
-    .join(" · ");
-
-const componentsOf = ({ components }: Row) =>
-  components.length
-    ? components.map(({ variantId, quantity }) => ({ variantId, quantity }))
-    : null;
-
-const sameComponents = (a: Row["components"], b: Row["components"]) =>
-  a.length === b.length &&
-  a.every((held) =>
-    b.some(
-      ({ variantId, quantity }) =>
-        variantId === held.variantId && quantity === held.quantity,
-    ),
+): StockDraft =>
+  settle(
+    {
+      kind,
+      layout: kind === "BUNDLE" ? "CUSTOM" : "VARIANT",
+      dimension: "COUNT",
+      stocks: [],
+      variants: draft.variants.map((row) => ({ ...row, links: [], items: [] })),
+    },
+    attributes,
+    productName,
   );
+
+export const withItem = (row: Row, hit: ProductModel.itemHit): Row["items"] =>
+  row.items.some(({ variantId }) => variantId === hit.variantId)
+    ? row.items.map((item) =>
+        item.variantId === hit.variantId
+          ? {
+              ...item,
+              quantity: Math.min(
+                item.quantity + 1,
+                ProductModel.MAX_ITEM_QUANTITY,
+              ),
+            }
+          : item,
+      )
+    : [
+        ...row.items,
+        {
+          variantId: hit.variantId,
+          productId: hit.productId,
+          quantity: 1,
+          productName: hit.productName,
+          label: hit.variantName ?? hit.sku ?? "",
+          price: hit.price,
+          image: hit.image,
+          available: hit.available,
+        },
+      ];
+
+export const missingItems = (draft: StockDraft) =>
+  draft.kind === "BUNDLE"
+    ? draft.variants.flatMap((row, index) =>
+        row.deleted || row.items.length ? [] : [index],
+      )
+    : [];
 
 export const newStock = (stock: Partial<Stock> = {}): Stock => ({
   key: crypto.randomUUID(),
@@ -551,7 +609,7 @@ const usedStocks = (draft: StockDraft) => {
 export const sentStock = (draft: StockDraft): StockDraft => ({
   ...draft,
   variants: draft.variants.map((row) =>
-    row.deleted ? { ...row, links: [], components: [] } : row,
+    row.deleted ? { ...row, links: [], items: [] } : row,
   ),
 });
 
@@ -610,8 +668,8 @@ export function stockOperations(product: Product, draft: StockDraft) {
         attributeValueIds: row.attributeValueIds,
       }),
       ...(!sameLinks(row.links, was.links) && { stock: linksOf(row) }),
-      ...(!sameComponents(row.components, was.components) && {
-        components: componentsOf(row),
+      ...(itemKeys(row.items) !== itemKeys(was.items) && {
+        items: itemsOf(row),
       }),
     };
     return Object.keys(fields).length ? [{ id: row.id, ...fields }] : [];
@@ -641,7 +699,7 @@ export function stockOperations(product: Product, draft: StockDraft) {
           attributeValueIds: row.attributeValueIds,
           price: row.price,
           stock: linksOf(row),
-          components: componentsOf(row),
+          ...(draft.kind === "BUNDLE" && { items: itemsOf(row) }),
         })),
       delete: draft.variants.flatMap(({ id, deleted }) =>
         id && deleted ? [id] : [],
@@ -657,41 +715,16 @@ export const postBodyOf = (
   const { create, linksOf } = stockPayload(draft);
   return {
     ...fields,
+    kind: draft.kind,
     ...(create.length && { inventories: create }),
     variants: activeOf(draft).map((row) => ({
       attributeValueIds: row.attributeValueIds,
       price: row.price,
       stock: linksOf(row),
-      components: componentsOf(row),
+      ...(draft.kind === "BUNDLE" && { items: itemsOf(row) }),
     })),
   };
 };
-
-export const withComponent = (
-  row: Row,
-  component: Product,
-  variant: Variant,
-): Row["components"] =>
-  row.components.some(({ variantId }) => variantId === variant.id)
-    ? row.components.map((held) =>
-        held.variantId === variant.id
-          ? {
-              ...held,
-              quantity: Math.min(
-                held.quantity + 1,
-                ProductModel.MAX_COMPONENT_QUANTITY,
-              ),
-            }
-          : held,
-      )
-    : [
-        ...row.components,
-        {
-          variantId: variant.id,
-          quantity: 1,
-          label: componentLabel(component.name, variant),
-        },
-      ];
 
 export const availableOf = (row: Row, stocks: Stock[]) =>
   row.links.length

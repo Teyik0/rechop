@@ -518,6 +518,31 @@ function Items({ order }: { order: Order }) {
                   {item.variantSku}
                 </span>
               ) : null}
+              {item.contents.length ? (
+                <ul
+                  aria-label={`What ${item.productName} holds`}
+                  className="text-muted-foreground mt-1 grid gap-0.5 border-l-2 pl-2 text-xs"
+                >
+                  {item.contents.map((content) => (
+                    <li
+                      className="truncate tabular-nums"
+                      key={content.variantId ?? content.productName}
+                    >
+                      {content.quantity * item.quantity} ×{" "}
+                      <span className="first-letter:uppercase">
+                        {content.productName}
+                      </span>
+                      {content.variantName ? ` · ${content.variantName}` : ""}
+                      {content.variantSku ? (
+                        <span className="font-mono">
+                          {" "}
+                          · {content.variantSku}
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
             <div className="flex shrink-0 flex-col items-end tabular-nums">
               <span className="font-medium">

@@ -2,6 +2,7 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import { count, eq, inArray, isNull, max, min, ne, or, sql } from "drizzle-orm";
 
 import {
+  bundleItemTable,
   discountCodeTable,
   inventoryTable,
   orderItemInventoryTable,
@@ -10,7 +11,6 @@ import {
   productListingTable,
   productTable,
   productVariantTable,
-  variantComponentTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
 import type { TestDatabase } from "./db-manager";
@@ -31,18 +31,18 @@ const drawsOf = (db: Reader["db"]) => {
     .unionAll(
       db
         .select({
-          productId: variantComponentTable.productId,
-          variantId: variantComponentTable.variantId,
+          productId: bundleItemTable.productId,
+          variantId: bundleItemTable.variantId,
           inventoryId,
           quantityPerUnit:
-            sql<number>`${variantComponentTable.quantity} * ${quantityPerUnit}`.as(
+            sql<number>`${bundleItemTable.quantity} * ${quantityPerUnit}`.as(
               "quantityPerUnit",
             ),
         })
-        .from(variantComponentTable)
+        .from(bundleItemTable)
         .innerJoin(
           variantInventoryTable,
-          eq(variantId, variantComponentTable.componentId),
+          eq(variantId, bundleItemTable.itemId),
         ),
     )
     .as("linked");

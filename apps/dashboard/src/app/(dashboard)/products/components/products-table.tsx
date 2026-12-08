@@ -340,6 +340,7 @@ export function ProductsTable({
                         {product.name}
                       </Link>
                       <span className="text-muted-foreground text-xs">
+                        {product.kind === "BUNDLE" ? "Bundle · " : ""}
                         {product.variantCount === 1
                           ? "1 variant"
                           : `${product.variantCount || "No"} variants`}

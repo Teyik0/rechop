@@ -1,11 +1,27 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { db } from "@spice-world/server/lib/db";
-import { and, EmptyFilter, eq, inArray, notExists, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  EmptyFilter,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import {
+  bundleItemTable,
+  imageTable,
+  inventoryTable,
   productListingTable,
   productTable,
   productTranslationTable,
+  productVariantTable,
+  variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import type * as InventoryModel from "../../inventories/model";
@@ -17,8 +33,10 @@ import {
 } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import { LANGUAGES } from "../../locales/model";
+import { likePattern } from "../../shared";
 import { ProductNotFound } from "../errors";
 import type * as ProductModel from "../model";
+import { variantLabel } from "./variants";
 
 type ProductKey = { id: string } | { slug: string; locale: languageCode };
 
@@ -43,15 +61,38 @@ export const listingFilters = ({
   locale,
   name,
   status: productStatus,
+  kind,
+  contains,
   categories,
   stock,
   untranslated,
 }: Pick<
   ProductModel.getQuery,
-  "locale" | "name" | "status" | "categories" | "stock" | "untranslated"
+  | "locale"
+  | "name"
+  | "status"
+  | "kind"
+  | "contains"
+  | "categories"
+  | "stock"
+  | "untranslated"
 >) =>
   and(
     productStatus && eq(productTable.status, productStatus),
+    kind && eq(productTable.kind, kind),
+    contains
+      ? exists(
+          db
+            .select({ productId: bundleItemTable.productId })
+            .from(bundleItemTable)
+            .where(
+              and(
+                eq(bundleItemTable.itemProductId, contains),
+                eq(bundleItemTable.productId, productTable.id),
+              ),
+            ),
+        )
+      : undefined,
     name
       ? sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${LANGUAGES[locale]}::regconfig, ${name})`
       : undefined,
@@ -73,6 +114,53 @@ export const listingFilters = ({
         )
       : undefined,
   );
+
+export const searchItems = ({ locale, q, take }: ProductModel.itemsQuery) => {
+  const pattern = q && likePattern(q);
+  return db
+    .select({
+      variantId: productVariantTable.id,
+      productId: productTable.id,
+      productName: productTranslationTable.name,
+      variantName: variantLabel(locale),
+      sku: productVariantTable.sku,
+      price: productVariantTable.price,
+      image: sql<string | null>`(${db
+        .select({ urlThumb: imageTable.urlThumb })
+        .from(imageTable)
+        .where(eq(imageTable.productId, productTable.id))
+        .orderBy(imageTable.position)
+        .limit(1)})`,
+      available: sql<number | null>`(${db
+        .select({
+          units: sql`min((${inventoryTable.onHand} - ${inventoryTable.reserved}) / ${variantInventoryTable.quantityPerUnit})`,
+        })
+        .from(variantInventoryTable)
+        .innerJoin(
+          inventoryTable,
+          eq(inventoryTable.id, variantInventoryTable.inventoryId),
+        )
+        .where(
+          eq(variantInventoryTable.variantId, productVariantTable.id),
+        )})`.mapWith((units) => (units === null ? null : Number(units))),
+    })
+    .from(productVariantTable)
+    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
+    .innerJoin(productTranslationTable, translatedIn(locale))
+    .where(
+      and(
+        eq(productTable.kind, "STANDARD"),
+        pattern
+          ? or(
+              ilike(productTranslationTable.name, pattern),
+              ilike(productVariantTable.sku, pattern),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(asc(productTranslationTable.name), asc(productVariantTable.id))
+    .limit(take ?? 20);
+};
 
 export async function find(
   {
@@ -153,19 +241,24 @@ export async function find(
               },
             },
           },
-          components: {
-            columns: { componentId: true, quantity: true },
-            orderBy: { componentId: "asc" },
+          items: {
+            columns: { itemId: true, quantity: true },
+            orderBy: { position: "asc" },
             with: {
-              component: {
-                columns: { sku: true },
+              item: {
+                columns: { sku: true, price: true },
                 with: {
                   product: {
-                    columns: { status: true, categoryId: true },
+                    columns: { id: true, status: true, categoryId: true },
                     with: {
                       translations: {
                         columns: { locale: true, name: true, slug: true },
                         orderBy: { locale: "asc" },
+                      },
+                      images: {
+                        columns: { urlThumb: true, urlMedium: true },
+                        orderBy: { position: "asc" },
+                        limit: 1,
                       },
                     },
                   },
@@ -250,13 +343,13 @@ export async function find(
       a.id.localeCompare(b.id),
     ),
     variants: product.variants.map(
-      ({ stock, components, attributeValues, ...variant }) => {
+      ({ stock, items, attributeValues, ...variant }) => {
         const drawn = [
           ...Map.groupBy(
             [
               ...stock,
-              ...components.flatMap(({ quantity, component }) =>
-                component.stock.map((link) => ({
+              ...items.flatMap(({ quantity, item }) =>
+                item.stock.map((link) => ({
                   ...link,
                   quantityPerUnit: quantity * link.quantityPerUnit,
                 })),
@@ -271,13 +364,7 @@ export async function find(
             0,
           ),
         }));
-        const units = drawn.length
-          ? Math.min(
-              ...drawn.map(({ quantityPerUnit, onHand, reserved }) =>
-                Math.floor((onHand - reserved) / quantityPerUnit),
-              ),
-            )
-          : null;
+        const units = unitsOf(drawn);
         return {
           ...variant,
           attributeValues: attributeValues.map(
@@ -292,14 +379,21 @@ export async function find(
                 quantityPerUnit,
               }))
             : null,
-          components: components.length
-            ? components.map(
+          items: items.length
+            ? items.map(
                 ({
-                  componentId,
+                  itemId,
                   quantity,
-                  component: { product: owner, sku, attributeValues: values },
+                  item: {
+                    product: owner,
+                    sku,
+                    price,
+                    stock: links,
+                    attributeValues: values,
+                  },
                 }) => ({
-                  variantId: componentId,
+                  variantId: itemId,
+                  productId: owner.id,
                   quantity,
                   productName: textByLocale(owner.translations, "name"),
                   productSlug:
@@ -308,6 +402,14 @@ export async function find(
                       : null,
                   productCategoryId: owner.categoryId,
                   sku,
+                  price,
+                  image: owner.images[0] ?? null,
+                  available: unitsOf(
+                    links.map(({ quantityPerUnit, inventory }) => ({
+                      ...inventory,
+                      quantityPerUnit,
+                    })),
+                  ),
                   attributeValues: values.map(
                     ({ translations: texts, ...value }) => ({
                       ...value,
@@ -330,6 +432,17 @@ export async function find(
     ),
   };
 }
+
+const unitsOf = (
+  drawn: { onHand: number; reserved: number; quantityPerUnit: number }[],
+) =>
+  drawn.length
+    ? Math.min(
+        ...drawn.map(({ quantityPerUnit, onHand, reserved }) =>
+          Math.floor((onHand - reserved) / quantityPerUnit),
+        ),
+      )
+    : null;
 
 const variantState = (
   units: number | null,

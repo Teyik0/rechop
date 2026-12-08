@@ -10,8 +10,13 @@ import { useQueryState } from "../../../../components/filters";
 
 export const productsQuery = t.Object(
   {
-    ...t.Omit(ProductModel.getQuery, ["skip", "take", "collection", "locale"])
-      .properties,
+    ...t.Omit(ProductModel.getQuery, [
+      "skip",
+      "take",
+      "collection",
+      "contains",
+      "locale",
+    ]).properties,
     edit: t.Optional(uuid),
   },
   { additionalProperties: false },
@@ -20,12 +25,21 @@ export type ProductsQuery = UnwrapSchema<typeof productsQuery>;
 
 export const listQuery = ({
   categories,
+  kind,
   name,
   sortBy,
   sortDir,
   status,
   stock,
-}: ProductsQuery) => ({ categories, name, sortBy, sortDir, status, stock });
+}: ProductsQuery) => ({
+  categories,
+  kind,
+  name,
+  sortBy,
+  sortDir,
+  status,
+  stock,
+});
 
 export const STATUSES = ProductModel.productStatus.anyOf.map((s) => s.const);
 

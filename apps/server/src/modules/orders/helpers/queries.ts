@@ -61,6 +61,19 @@ export const findOptions = {
             .orderBy(imageTable.position)
             .limit(1)}`,
       },
+      with: {
+        contents: {
+          columns: {
+            productId: true as const,
+            variantId: true as const,
+            productName: true as const,
+            variantName: true as const,
+            variantSku: true as const,
+            quantity: true as const,
+          },
+          orderBy: { position: "asc" as const },
+        },
+      },
       orderBy: { id: "asc" as const },
     },
   },

@@ -45,7 +45,8 @@ import {
   TooltipTrigger,
 } from "@spice-world/ui/components/tooltip";
 import { standardSchema } from "@spice-world/ui/lib/schema";
-import { useNavigate } from "@teyik0/furin/link";
+import { Await } from "@teyik0/furin";
+import { Link, useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { CheckIcon, CircleAlertIcon, InfoIcon, PlusIcon } from "lucide-react";
@@ -89,6 +90,7 @@ import { Price, STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
 import {
   linkedStock,
+  missingItems,
   newRow,
   postBodyOf,
   replacedStocks,
@@ -97,9 +99,22 @@ import {
   stockDraft,
   stockDraftOf,
   stockOperations,
+  switchKind,
   switchLayout,
   unsentStocks,
 } from "./stock";
+
+const KINDS = ["STANDARD", "BUNDLE"] as const;
+const KIND_TEXT = {
+  STANDARD: ["Product", "Sold from its own stock."],
+  BUNDLE: [
+    "Bundle",
+    "A fixed set of other products, sold as one, like a gift box.",
+  ],
+} as const satisfies Record<
+  ProductModel.productKind,
+  readonly [string, string]
+>;
 
 const STATUS_HINTS = {
   DRAFT: "Hidden from the store.",
@@ -146,11 +161,17 @@ const sentSchema: typeof editorSchema = {
       if (result instanceof Promise) {
         return result;
       }
-      const issues = result.issues?.filter(
-        ({ path = [] }) =>
-          !(path[1] === "stocks" && unsent.has(Number(path[2]))),
-      );
-      return issues?.length ? { issues } : { value: body };
+      const issues = [
+        ...(result.issues ?? []).filter(
+          ({ path = [] }) =>
+            !(path[1] === "stocks" && unsent.has(Number(path[2]))),
+        ),
+        ...missingItems(body.stock).map((index) => ({
+          message: "Add at least one item to this bundle variant.",
+          path: ["stock", "variants", index, "items"],
+        })),
+      ];
+      return issues.length ? { issues } : { value: body };
     },
   },
 };
@@ -291,6 +312,9 @@ function ProductHeader({
           <Badge className={STATUS_BADGE[product.status]}>
             {label(product.status)}
           </Badge>
+          {product.kind === "BUNDLE" ? (
+            <Badge variant="outline">Bundle</Badge>
+          ) : null}
         </div>
         <p className="text-muted-foreground flex flex-wrap gap-x-4 text-sm">
           <span className="font-mono text-xs leading-5">
@@ -343,7 +367,10 @@ function ListingSummary({ product }: { product: Product }) {
         </span>
       ),
     ],
-    ["Variants", `${product.variants.length} · ${STOCK_LAYOUT[layout]}`],
+    [
+      "Variants",
+      `${product.variants.length} · ${product.kind === "BUNDLE" ? "bundle" : STOCK_LAYOUT[layout]}`,
+    ],
   ] as const;
   return (
     <dl className="bg-card ring-foreground/10 grid grid-cols-2 gap-px overflow-hidden rounded-xl ring-1 @lg/main:grid-cols-4 @3xl/main:col-span-2">
@@ -451,10 +478,12 @@ function Readiness({
 }
 
 export function ProductEditor({
+  bundles,
   initialCategories,
   initialCollections,
   product,
 }: {
+  bundles?: Promise<ProductModel.productListItem[]>;
   initialCategories: CategoryModel.publicCategoryResult[];
   initialCollections: CollectionModel.collectionResult[];
   product?: Product;
@@ -578,6 +607,11 @@ export function ProductEditor({
         return filled;
       }
       const draft = form.getFieldValue("stock");
+      if (draft.kind === "BUNDLE") {
+        throw new Error(
+          "This form is a bundle: fill its contents by hand, or switch its type to Product first.",
+        );
+      }
       const linked = await Promise.all(
         linkedIds(stock).map(async (id) => {
           const known = draft.stocks.find((other) => other.id === id);
@@ -776,6 +810,26 @@ export function ProductEditor({
       </div>
 
       <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
+        {saved ? null : (
+          <form.Subscribe selector={(state) => state.values.stock.kind}>
+            {(kind) => (
+              <KindCard
+                onChange={(next) =>
+                  form.setFieldValue("stock", (stock) =>
+                    switchKind(
+                      stock,
+                      next,
+                      attributesOf(form.getFieldValue("categoryId")),
+                      productName(),
+                    ),
+                  )
+                }
+                value={kind}
+              />
+            )}
+          </form.Subscribe>
+        )}
+
         <form.Field name="status">
           {(field) => (
             <StatusCard
@@ -868,6 +922,8 @@ export function ProductEditor({
           {(values) => <Readiness product={saved} values={values} />}
         </form.Subscribe>
 
+        {saved && bundles ? <BundlesCard bundles={bundles} /> : null}
+
         {saved ? <DeleteProductCard product={saved} /> : null}
       </aside>
 
@@ -924,19 +980,21 @@ function VariantsCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center">
-          Variants & Stock
+          {value.kind === "BUNDLE" ? "Variants & Contents" : "Variants & Stock"}
           <AiFilled when={filled} />
         </CardTitle>
         <CardDescription>{layoutText(value)}</CardDescription>
-        <CardAction>
-          <StockLayoutMenu
-            category={category}
-            onChange={onChange}
-            product={product}
-            productName={productName}
-            value={value}
-          />
-        </CardAction>
+        {value.kind === "BUNDLE" ? null : (
+          <CardAction>
+            <StockLayoutMenu
+              category={category}
+              onChange={onChange}
+              product={product}
+              productName={productName}
+              value={value}
+            />
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent>
         {category ? (
@@ -1060,6 +1118,92 @@ function CollectionsCard({
         />
       </CardContent>
     </Card>
+  );
+}
+
+function KindCard({
+  onChange,
+  value,
+}: {
+  onChange: (kind: ProductModel.productKind) => void;
+  value: ProductModel.productKind;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle id="kind-label">Type</CardTitle>
+        <CardDescription>
+          Set once: it cannot change after creation.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ToggleGroup
+          aria-labelledby="kind-label"
+          className="w-full"
+          onValueChange={([next]) => {
+            const kind = KINDS.find((k) => k === next);
+            if (kind) {
+              onChange(kind);
+            }
+          }}
+          orientation="vertical"
+          spacing={1.5}
+          value={[value]}
+        >
+          {KINDS.map((kind) => (
+            <ToggleGroupItem
+              className="data-pressed:ring-foreground ring-border h-auto flex-col items-start gap-0 rounded-lg! px-3 py-2 text-left whitespace-normal ring-1 data-pressed:bg-transparent data-pressed:ring-2"
+              key={kind}
+              value={kind}
+            >
+              <span className="font-medium">{KIND_TEXT[kind][0]}</span>
+              <span className="text-muted-foreground text-xs font-normal">
+                {KIND_TEXT[kind][1]}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </CardContent>
+    </Card>
+  );
+}
+
+function BundlesCard({
+  bundles,
+}: {
+  bundles: Promise<ProductModel.productListItem[]>;
+}) {
+  return (
+    <Await fallback={null} resolve={bundles}>
+      {(holding) =>
+        holding.length ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>In Bundles</CardTitle>
+              <CardDescription>
+                Its stock also sells through them. Take it out of each before
+                deleting a variant they hold.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ul className="grid gap-2 text-sm">
+                {holding.map((bundle) => (
+                  <li key={bundle.id}>
+                    <Link
+                      className="underline-offset-4 first-letter:uppercase hover:underline"
+                      params={{ slug: bundle.slug }}
+                      to="/products/:slug"
+                    >
+                      {bundle.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        ) : null
+      }
+    </Await>
   );
 }
 

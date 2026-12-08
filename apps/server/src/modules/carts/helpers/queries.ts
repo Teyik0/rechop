@@ -18,6 +18,7 @@ import {
   checkLines,
   priceLines,
   readCart,
+  readContents,
   readStock,
   refusal,
   sumLines,
@@ -77,12 +78,13 @@ export async function checkItems(
 ) {
   const variantIds = items.map(({ variantId }) => variantId);
   if (!variantIds.length) {
-    return checkLines([], [], []);
+    return checkLines([], [], [], []);
   }
   return checkLines(
     items,
     await readCart(tx, variantIds, locale),
     await readStock(tx, variantIds),
+    await readContents(tx, variantIds, locale),
   );
 }
 
@@ -217,6 +219,23 @@ export async function priceItems(
       issue: issueOf(issues.get(line.variantId)),
       available: availableOf(line.variantId),
       addedBy: addedByOf.get(line.variantId) ?? null,
+      contents: line.contents.map(
+        ({
+          productId,
+          variantId,
+          productName,
+          productSlug,
+          variantName,
+          quantity,
+        }) => ({
+          productId,
+          variantId,
+          productName,
+          productSlug,
+          variantName,
+          quantity,
+        }),
+      ),
     })),
     discount: applied ? { code: applied.code, problem, missing } : null,
     subtotalAmount: totals.subtotalAmount,

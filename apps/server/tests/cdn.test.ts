@@ -451,38 +451,36 @@ describe.concurrent("CDN cache", () => {
       expect(status.gone).toEqual(pages);
     });
 
-    test("a pack page carries the categories of the variants it holds", async () => {
-      const component = await createTestVariant(testDb);
-      const pack = await createLinkedVariant(testDb, [], 1000, [
-        { variantId: component.id, quantity: 1 },
+    test("a bundle page carries the products and categories of its items", async () => {
+      const item = await createTestVariant(testDb);
+      const bundle = await createLinkedVariant(testDb, [], 1000, [
+        { variantId: item.id, quantity: 1 },
       ]);
-      const [packRead, componentRead] = await Promise.all([
-        products({ id: pack.productId }).get({ query: { locale: LOCALE } }),
-        products({ id: component.productId }).get({
-          query: { locale: LOCALE },
-        }),
+      const [bundleRead, itemRead] = await Promise.all([
+        products({ id: bundle.productId }).get({ query: { locale: LOCALE } }),
+        products({ id: item.productId }).get({ query: { locale: LOCALE } }),
       ]);
-      expectDefined(packRead.data);
-      expectDefined(componentRead.data);
-      const packView = adminView(packRead.data);
-      const componentCategory = adminView(componentRead.data).categoryId;
-      expect(componentCategory).not.toBe(packView.categoryId);
+      expectDefined(bundleRead.data);
+      expectDefined(itemRead.data);
+      const bundleView = adminView(bundleRead.data);
+      const itemCategory = adminView(itemRead.data).categoryId;
+      expect(itemCategory).not.toBe(bundleView.categoryId);
       const page = await products
-        .slug({ slug: inLocale(packView.translations).slug })
+        .slug({ slug: inLocale(bundleView.translations).slug })
         .get({ query: { locale: LOCALE }, ...visitor });
       expect(page.status).toBe(200);
       expect(tagOf(page)).toBe(
-        `product:${pack.productId},category:${packView.categoryId},category:${componentCategory},locale:${LOCALE}`,
+        `product:${bundle.productId},category:${bundleView.categoryId},product:${item.productId},category:${itemCategory},locale:${LOCALE}`,
       );
     });
 
-    test("a new name, stock or status of a component refreshes the packs holding it", async () => {
-      const component = await createTestVariant(testDb, { stock: 3 });
-      const pack = await createLinkedVariant(testDb, [], 1000, [
-        { variantId: component.id, quantity: 1 },
+    test("a stock change of an item refreshes the bundles holding it", async () => {
+      const item = await createTestVariant(testDb, { stock: 3 });
+      const bundle = await createLinkedVariant(testDb, [], 1000, [
+        { variantId: item.id, quantity: 1 },
       ]);
-      const packPage = `product:${pack.productId}`;
-      const { data } = await products({ id: component.productId }).get({
+      const bundlePage = `product:${bundle.productId}`;
+      const { data } = await products({ id: item.productId }).get({
         query: { locale: LOCALE },
       });
       expectDefined(data);
@@ -492,77 +490,41 @@ describe.concurrent("CDN cache", () => {
         sent: number,
       ) =>
         recordPurges(() =>
-          products({ id: component.productId }).patch(body, at(sent)),
+          products({ id: item.productId }).patch(body, at(sent)),
         );
-      const described = await edit(
-        {
-          translations: {
-            update: [{ locale: LOCALE, description: "new description" }],
-          },
-        },
+      const stockState = async () =>
+        await testDb.db.query.productListing.findFirst({
+          where: { productId: bundle.productId },
+          columns: { stockState: true },
+        });
+
+      const emptied = await edit(
+        { inventories: { update: [{ id: item.inventoryId, adjust: -3 }] } },
         version,
       );
-      expect(described.result.status).toBe(200);
-      expect(described.stale).not.toContain(packPage);
+      expect(emptied.result.status).toBe(200);
+      expect(emptied.stale).toContain(bundlePage);
+      expect(await stockState()).toEqual({ stockState: "out" });
 
-      const changes = [
-        await edit(
-          {
-            translations: {
-              update: named(`renamed ${randomLowerString(8)}`),
-            },
-          },
-          version + 1,
-        ),
-        await edit(
-          {
-            inventories: {
-              update: [{ id: component.inventoryId, adjust: -3 }],
-            },
-          },
-          version + 2,
-        ),
-        await edit(
-          {
-            inventories: {
-              create: [
-                { ref: "new", name: "new", dimension: "COUNT", quantity: 4 },
-              ],
-              release: [component.inventoryId],
-            },
-            variants: {
-              update: [
-                {
-                  id: component.id,
-                  stock: [{ ref: "new", quantityPerUnit: 1 }],
-                },
-              ],
-            },
-          },
-          version + 3,
-        ),
-        await recordPurges(() =>
-          products.bulk.patch({
-            products: [
-              {
-                id: component.productId,
-                version: version + 4,
-                status: "DRAFT",
-              },
+      const relinked = await edit(
+        {
+          inventories: {
+            create: [
+              { ref: "new", name: "new", dimension: "COUNT", quantity: 4 },
             ],
-          }),
-        ),
-      ];
-      for (const { result, stale } of changes) {
-        expect(result.status).toBe(200);
-        expect(stale).toContain(packPage);
-      }
-      expect(
-        await testDb.db.query.productListing.findFirst({
-          where: { productId: pack.productId },
-          columns: { stockState: true },
-        }),
-      ).toEqual({ stockState: "in" });
+            release: [item.inventoryId],
+          },
+          variants: {
+            update: [
+              { id: item.id, stock: [{ ref: "new", quantityPerUnit: 1 }] },
+            ],
+          },
+        },
+        version + 1,
+      );
+      expect(relinked.result.status).toBe(200);
+      expect(relinked.stale).toContain(bundlePage);
+      expect(await stockState()).toEqual({ stockState: "in" });
     });
 
     test("a delete drops the page", async () => {

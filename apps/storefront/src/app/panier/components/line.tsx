@@ -49,6 +49,7 @@ export function Line({
           {line.variantName ? `${line.variantName} · ` : null}
           {formatPrice(line.unitPrice)} l’unité
         </p>
+        {line.contents.length ? <Contents line={line} /> : null}
         {by ? (
           <p className="text-label border-ink/40 inline-flex items-center gap-1.5 justify-self-start border border-dashed px-2 py-[3px] uppercase">
             <BotIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -82,6 +83,25 @@ export function Line({
         <p className={`${total} sm:hidden`}>{formatPrice(line.totalPrice)}</p>
       </div>
     </li>
+  );
+}
+
+function Contents({ line }: { line: cart["lines"][number] }) {
+  return (
+    <details className="text-mute text-[13px]">
+      <summary className="hover:text-ink cursor-pointer">
+        Contient {line.contents.length} produit
+        {line.contents.length > 1 ? "s" : ""}
+      </summary>
+      <ul className="mt-1.5 grid gap-1">
+        {line.contents.map((content) => (
+          <li key={content.variantId}>
+            {content.quantity} × {content.productName}
+            {content.variantName ? ` — ${content.variantName}` : null}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

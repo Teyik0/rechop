@@ -141,11 +141,21 @@ export class StockNotFound extends unresolved("STOCK_NOT_FOUND") {
   }
 }
 
-export class ComponentNotFound extends unresolved("COMPONENT_NOT_FOUND") {
+export class BundleItemNotFound extends unresolved("BUNDLE_ITEM_NOT_FOUND") {
   constructor(ids: string[]) {
     super(
       "variants",
-      `There is no variant ${ids.join(", ")} for a pack to hold. Use variant ids from get_product.`,
+      `There is no variant ${ids.join(", ")} to put in a bundle. Use variant ids from get_product.`,
+      { ids },
+    );
+  }
+}
+
+export class BundleItemInvalid extends unresolved("BUNDLE_ITEM_INVALID") {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `Variant ${ids.join(", ")} belongs to a bundle: a bundle holds variants of standard products only.`,
       { ids },
     );
   }
@@ -202,18 +212,23 @@ export class ProductStockShared extends HTTPError.id(
     "Another product draws from a stock this product owns: release it (inventories.release) before deleting this product";
 }
 
-export class VariantInPack extends HTTPError.id("VARIANT_IN_PACK", "Conflict") {
-  static readonly constraints = ["23503:VariantComponent_componentId_fkey"];
+export class VariantInBundle extends HTTPError.id(
+  "VARIANT_IN_BUNDLE",
+  "Conflict",
+) {
+  static readonly constraints = [
+    "23503:BundleItem_itemId_fkey",
+    "23503:BundleItem_itemKind_fkey",
+  ];
   override readonly detail =
-    "Packs hold this variant: take it out of them before deleting it";
+    "Bundles hold this variant: take it out of them before deleting it";
 }
 
-export class InvalidComponent extends HTTPError.id(
-  "INVALID_COMPONENT",
+export class InvalidBundle extends HTTPError.id(
+  "INVALID_BUNDLE",
   "Bad Request",
 ) {
-  static readonly constraints = ["23514:VariantComponent_product_check"];
-  constructor(detail = "A pack holds variants of other products only") {
+  constructor(detail: string) {
     super(detail);
   }
 }

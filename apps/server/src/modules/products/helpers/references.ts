@@ -1,25 +1,26 @@
 import { db } from "@spice-world/server/lib/db";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import {
   collectionTable,
   inventoryTable,
   localeTable,
+  productTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
 import { localeColumns } from "../../locales/helpers/queries";
 import { translationProblems } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import {
-  ComponentNotFound,
+  BundleItemInvalid,
+  BundleItemNotFound,
   ProductCategoryNotFound,
   ProductCollectionNotFound,
   StockNotFound,
 } from "../errors";
 
 const missingFrom = async (
-  table:
-    typeof collectionTable | typeof inventoryTable | typeof productVariantTable,
+  table: typeof collectionTable | typeof inventoryTable,
   ids: string[],
 ) => {
   if (!ids.length) {
@@ -33,12 +34,28 @@ const missingFrom = async (
   return ids.filter((id) => !found.has(id));
 };
 
+const unfitItems = async (ids: string[]) => {
+  if (!ids.length) {
+    return { missing: [], bundled: [] };
+  }
+  const rows = await db
+    .select({ id: productVariantTable.id, kind: productTable.kind })
+    .from(productVariantTable)
+    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
+    .where(inArray(productVariantTable.id, ids));
+  const kinds = new Map(rows.map(({ id, kind }) => [id, kind]));
+  return {
+    missing: ids.filter((id) => !kinds.has(id)),
+    bundled: ids.filter((id) => kinds.get(id) === "BUNDLE"),
+  };
+};
+
 export async function missingReferences({
   category,
   categoryId,
   collectionIds = [],
   collectionsField,
-  componentIds = [],
+  itemIds = [],
   inventoryIds = [],
   texts,
 }: {
@@ -46,15 +63,15 @@ export async function missingReferences({
   categoryId?: string;
   collectionIds?: string[];
   collectionsField?: string;
-  componentIds?: string[];
+  itemIds?: string[];
   inventoryIds?: string[];
   texts?: { [code in languageCode]?: unknown };
 }) {
-  const [locales, collections, inventories, components] = await Promise.all([
+  const [locales, collections, inventories, items] = await Promise.all([
     texts ? db.select(localeColumns).from(localeTable) : [],
     missingFrom(collectionTable, collectionIds),
     missingFrom(inventoryTable, inventoryIds),
-    missingFrom(productVariantTable, componentIds),
+    unfitItems([...new Set(itemIds)]),
   ]);
   return [
     ...(texts
@@ -69,6 +86,7 @@ export async function missingReferences({
       ? [new ProductCollectionNotFound(collections, collectionsField)]
       : []),
     ...(inventories.length ? [new StockNotFound(inventories)] : []),
-    ...(components.length ? [new ComponentNotFound(components)] : []),
+    ...(items.missing.length ? [new BundleItemNotFound(items.missing)] : []),
+    ...(items.bundled.length ? [new BundleItemInvalid(items.bundled)] : []),
   ];
 }
