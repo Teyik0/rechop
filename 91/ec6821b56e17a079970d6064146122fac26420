@@ -1,0 +1,37 @@
+apps/server/src/modules/products/helpers/listing.ts
+  s_978248c3b96615::t_77b878a34677b8 55,57,65,82
+  s_978248c3b96615::t_2823ca3db30697 311,327
+  s_978248c3b96615::t_487abd17bf7cdf 56,59-63,75,94,142,309-310,312-326,328-331,337,339-340
+  s_978248c3b96615::t_b58beca13ea85d 19
+  s_978248c3b96615::t_7c151e8e76fbfb 341
+apps/server/tests/cdn.test.ts
+  s_978248c3b96615::t_984d63f15de190 477-510,513
+  s_978248c3b96615::t_b629ecc193b9c7 511-512
+apps/server/tests/utils/drift.ts
+  s_978248c3b96615::t_b58beca13ea85d 29-35,47,62,74-75,83
+apps/server/src/modules/products/helpers/queries.ts
+  s_978248c3b96615::t_b58beca13ea85d 350-353,358,370,431-432
+apps/server/tests/products/stock.test.ts
+  s_978248c3b96615::t_53951fcc4b4cae 49-51,1208
+  s_978248c3b96615::t_984d63f15de190 1189-1207,1209-1215
+  s_978248c3b96615::t_86a7ca5c31a64a 4
+apps/server/src/modules/products/helpers/stock.ts
+  s_978248c3b96615::t_b58beca13ea85d 271-276,494-498
+  s_978248c3b96615::t_5bef468ca8aecf 34-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "91ec6821b56e17a079970d6064146122fac26420",
+  "prompts": {},
+  "sessions": {
+    "s_978248c3b96615": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ebf03c14-f7d6-40c8-bd41-068008b8b9e8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
