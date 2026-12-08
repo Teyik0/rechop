@@ -391,6 +391,7 @@ export const orderTable = pgTable(
       sql`${table.discountAmount} between 0 and ${table.subtotalAmount} and (${table.discountCodeId} is null) = (${table.discountCode} is null) and (${table.discountCodeId} is not null or ${table.discountAmount} = 0)`,
     ),
     localeReference(table, "Order"),
+    index("Order_locale_idx").on(table.locale),
     index("Order_createdAt_idx").using(
       "btree",
       table.createdAt.asc().nullsLast(),

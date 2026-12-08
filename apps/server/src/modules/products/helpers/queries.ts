@@ -3,7 +3,6 @@ import { db } from "@spice-world/server/lib/db";
 import { and, EmptyFilter, eq, inArray, notExists, sql } from "drizzle-orm";
 
 import {
-  localeTable,
   productListingTable,
   productTable,
   productTranslationTable,
@@ -17,6 +16,7 @@ import {
   valueTexts,
 } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
+import { LANGUAGES } from "../../locales/model";
 import { ProductNotFound } from "../errors";
 import type * as ProductModel from "../model";
 
@@ -53,10 +53,7 @@ export const listingFilters = ({
   and(
     productStatus && eq(productTable.status, productStatus),
     name
-      ? sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${db
-          .select({ searchConfig: localeTable.searchConfig })
-          .from(localeTable)
-          .where(eq(localeTable.code, locale))}, ${name})`
+      ? sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${LANGUAGES[locale]}::regconfig, ${name})`
       : undefined,
     categories?.length
       ? inArray(productTable.categoryId, categories)

@@ -1,0 +1,57 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "f3fa9f1c-fd76-4a16-97b4-a7fb2e9db3e5",
+  "prevIds": [
+    "2f46c7fa-79d1-49e1-8c8f-e855cec922bb"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_locale_idx"
+      ],
+      "writes": [
+        "s|idx|public.Order_locale_idx",
+        "n|idx|public.Order_locale_idx",
+        "e|idx|public.Order_locale_idx",
+        "n|rel|public.Order_locale_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.locale"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_locale_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "locale",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

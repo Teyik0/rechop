@@ -19,7 +19,7 @@ import {
 import { defaultLocale, inDefaultLocale } from "../../locales/helpers/queries";
 import { variantLabel } from "../../products/helpers/variants";
 import { likePattern } from "../../shared";
-import { targetTables } from "../constants";
+import { targetTables, TRIGRAM_LENGTH } from "../constants";
 import type * as DiscountModel from "../model";
 
 const ownerProduct = alias(productTranslationTable, "ownerProduct");
@@ -193,46 +193,79 @@ export async function lockTargets(tx: Tx, targets: DiscountModel.target[]) {
   }
 }
 
-const variantHits = (pattern: string) => {
-  const matching = (where: SQL) =>
+const namedMatches = (pattern: string) =>
+  db
+    .select({
+      productId: productTranslationTable.productId,
+      name: productTranslationTable.name,
+    })
+    .from(productTranslationTable)
+    .where(
+      and(
+        inDefaultLocale(productTranslationTable),
+        ilike(productTranslationTable.name, pattern),
+      ),
+    );
+
+const namedTable = sql.identifier("named");
+const named = {
+  productId: sql<string>`${namedTable}.${sql.identifier("productId")}`,
+  name: sql<string>`${namedTable}.${sql.identifier("name")}`,
+};
+
+const namedProducts = (q: string, pattern: string) =>
+  q.length < TRIGRAM_LENGTH
+    ? sql`(${namedMatches(pattern)}) ${namedTable}`
+    : sql`(${namedMatches(pattern)} offset 0) ${namedTable}`;
+
+const variantHits = (q: string, pattern: string) => {
+  const detail = sql<
+    string | null
+  >`coalesce(${label}, ${productVariantTable.sku})`.as("detail");
+  return union(
+    db
+      .select({
+        id: productVariantTable.id,
+        name: named.name.as("name"),
+        detail,
+      })
+      .from(namedProducts(q, pattern))
+      .innerJoin(
+        productVariantTable,
+        eq(productVariantTable.productId, named.productId),
+      )
+      .orderBy(asc(named.name), asc(productVariantTable.id))
+      .limit(8),
     db
       .select({
         id: productVariantTable.id,
         name: productTranslationTable.name,
-        detail: sql<
-          string | null
-        >`coalesce(${label}, ${productVariantTable.sku})`.as("detail"),
+        detail,
       })
       .from(productVariantTable)
       .innerJoin(
         productTranslationTable,
         productText(productTranslationTable, productVariantTable.productId),
       )
-      .where(where)
+      .where(ilike(productVariantTable.sku, pattern))
       .orderBy(asc(productTranslationTable.name), asc(productVariantTable.id))
-      .limit(8);
-  return union(
-    matching(ilike(productTranslationTable.name, pattern)),
-    matching(ilike(productVariantTable.sku, pattern)),
+      .limit(8),
   ).as("hits");
 };
 
 export const searchTargets = (q: string) => {
   const pattern = likePattern(q);
-  const hits = variantHits(pattern);
+  const hits = variantHits(q, pattern);
   return [
     db
       .select({
         type: sql<DiscountModel.targetType>`'product'`,
         id: productTable.id,
-        name: productTranslationTable.name,
+        name: named.name,
         detail: categoryTranslationTable.name,
       })
-      .from(productTable)
-      .innerJoin(
-        productTranslationTable,
-        productText(productTranslationTable, productTable.id),
-      )
+      .from(namedProducts(q, pattern))
+      .innerJoin(productTable, eq(productTable.id, named.productId))
       .leftJoin(
         categoryTranslationTable,
         and(
@@ -240,8 +273,7 @@ export const searchTargets = (q: string) => {
           inDefaultLocale(categoryTranslationTable),
         ),
       )
-      .where(ilike(productTranslationTable.name, pattern))
-      .orderBy(asc(productTranslationTable.name))
+      .orderBy(asc(named.name))
       .limit(5),
     db
       .select({

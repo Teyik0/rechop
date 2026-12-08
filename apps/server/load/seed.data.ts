@@ -382,7 +382,7 @@ const analyze = (tx: Pick<typeof db, "execute">) =>
   step(
     "statistics",
     tx.execute(
-      sql`analyze ${productTable}, ${productVariantTable}, ${variantInventoryTable}, ${inventoryTable}, ${attributeValueToProductVariantTable}`,
+      sql`analyze ${productTable}, ${productTranslationTable}, ${productVariantTable}, ${variantInventoryTable}, ${inventoryTable}, ${attributeValueToProductVariantTable}, ${attributeValueTranslationTable}`,
     ),
   );
 

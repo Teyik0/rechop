@@ -11,6 +11,8 @@ import {
   DiscountTargetNotFound,
 } from "./errors";
 
+export const TRIGRAM_LENGTH = 3;
+
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
 export const ATTEMPTS_PER_MINUTE = { user: 10, ip: 30 };
