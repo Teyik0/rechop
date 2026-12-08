@@ -1,0 +1,19 @@
+apps/server/tests/mcp/routes.test.ts
+  s_978248c3b96615::t_602f22ada1fe33 222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "f00a702a6b95352c7229769c42e4d42f4885d757",
+  "prompts": {},
+  "sessions": {
+    "s_978248c3b96615": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ebf03c14-f7d6-40c8-bd41-068008b8b9e8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
