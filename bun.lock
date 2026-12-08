@@ -161,7 +161,6 @@
     },
   },
   "patchedDependencies": {
-    "elysia@2.0.0-rc.7": "patches/elysia@2.0.0-rc.7.patch",
     "@elysia/eden@2.0.0-rc.1": "patches/@elysia%2Feden@2.0.0-rc.1.patch",
   },
   "catalog": {
