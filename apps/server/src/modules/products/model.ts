@@ -31,6 +31,7 @@ import {
 
 export const MAX_IMAGES_PER_PRODUCT = 10;
 export const MAX_BULK_PRODUCTS = 100;
+export const MAX_COMPONENT_QUANTITY = 1000;
 const MAX_OPERATIONS = 100;
 const MAX_DESCRIPTION = 5000;
 
@@ -106,7 +107,7 @@ const variantStock = t.Nullable(
 
 export const componentQuantity = t.Integer({
   minimum: 1,
-  maximum: 1000,
+  maximum: MAX_COMPONENT_QUANTITY,
   description: "Units of the component variant in one unit of the pack",
 });
 const componentLink = t.ObjectClosed({
@@ -451,6 +452,7 @@ const variantComponentsOf = <T extends Text>(text: T) =>
         quantity: componentQuantity,
         productName: text,
         productSlug: t.Nullable(text),
+        productCategoryId: uuid,
         sku: t.Nullable(t.String()),
         attributeValues: variantValues(text),
       }),

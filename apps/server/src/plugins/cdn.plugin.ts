@@ -8,6 +8,20 @@ type Tags = (
   value: Record<string, unknown>,
 ) => string[] | undefined;
 
+const strings = (items: unknown[]) =>
+  items.filter((item): item is string => typeof item === "string");
+
+const listOf = (value: unknown) => (Array.isArray(value) ? value : []);
+
+const heldCategories = (variants: unknown) =>
+  strings(
+    listOf(variants).flatMap((variant) =>
+      listOf(variant?.components).map(
+        (component) => component?.productCategoryId,
+      ),
+    ),
+  );
+
 /**
  * The tags of a response the CDN may share, or `undefined` when it must not be shared.
  * A shared response must be the same for every user: a product one only when it is
@@ -20,7 +34,12 @@ const kinds = {
     product.status === "PUBLISHED" &&
     typeof product.id === "string" &&
     typeof product.categoryId === "string"
-      ? [tag.product(product.id), tag.category(product.categoryId)]
+      ? [
+          tag.product(product.id),
+          ...new Set([product.categoryId, ...heldCategories(product.variants)])
+            .values()
+            .map(tag.category),
+        ]
       : undefined,
   categories: () => [tag.categories],
   category: (_, category) =>

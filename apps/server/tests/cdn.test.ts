@@ -28,6 +28,7 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  inLocale,
   LOCALE,
   mockStripe,
   mockUtapi,
@@ -450,6 +451,31 @@ describe.concurrent("CDN cache", () => {
       expect(status.gone).toEqual(pages);
     });
 
+    test("a pack page carries the categories of the variants it holds", async () => {
+      const component = await createTestVariant(testDb);
+      const pack = await createLinkedVariant(testDb, [], 1000, [
+        { variantId: component.id, quantity: 1 },
+      ]);
+      const [packRead, componentRead] = await Promise.all([
+        products({ id: pack.productId }).get({ query: { locale: LOCALE } }),
+        products({ id: component.productId }).get({
+          query: { locale: LOCALE },
+        }),
+      ]);
+      expectDefined(packRead.data);
+      expectDefined(componentRead.data);
+      const packView = adminView(packRead.data);
+      const componentCategory = adminView(componentRead.data).categoryId;
+      expect(componentCategory).not.toBe(packView.categoryId);
+      const page = await products
+        .slug({ slug: inLocale(packView.translations).slug })
+        .get({ query: { locale: LOCALE }, ...visitor });
+      expect(page.status).toBe(200);
+      expect(tagOf(page)).toBe(
+        `product:${pack.productId},category:${packView.categoryId},category:${componentCategory},locale:${LOCALE}`,
+      );
+    });
+
     test("a new name, stock or status of a component refreshes the packs holding it", async () => {
       const component = await createTestVariant(testDb, { stock: 3 });
       const pack = await createLinkedVariant(testDb, [], 1000, [
@@ -518,7 +544,11 @@ describe.concurrent("CDN cache", () => {
         await recordPurges(() =>
           products.bulk.patch({
             products: [
-              { id: component.productId, version: version + 4, status: "DRAFT" },
+              {
+                id: component.productId,
+                version: version + 4,
+                status: "DRAFT",
+              },
             ],
           }),
         ),

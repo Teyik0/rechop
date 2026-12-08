@@ -51,13 +51,13 @@ import { Value } from "typebox/value";
 
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { useLocales } from "../../../../lib/locales";
 import {
   formatCount,
   formatPrice,
   formatStock,
   label,
 } from "../../../../lib/format";
+import { useLocales } from "../../../../lib/locales";
 import { variantName } from "./product-quick-edit";
 import type { Product } from "./product-view";
 import { productView } from "./product-view";
@@ -442,7 +442,10 @@ function AddProduct({
   const { locale } = useLocales();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<ProductModel.productListItem[]>([]);
+  const [found, setFound] = useState<{
+    query: string;
+    products: ProductModel.productListItem[];
+  }>({ query: "", products: [] });
   const [picked, setPicked] = useState<Product>();
   const request = useRef(0);
   const session = useRef(0);
@@ -459,11 +462,12 @@ function AddProduct({
       return;
     }
     if (id === request.current) {
-      setFound(
-        data
+      setFound({
+        query: text,
+        products: data
           .map(ProductModel.adminView)
           .filter(({ id: other }) => other !== ownerId),
-      );
+      });
     }
   };
   const choose = async (id: string) => {
@@ -494,11 +498,21 @@ function AddProduct({
               },
             ],
       )
-    : found.map((product) => ({
+    : (found.query === query ? found.products : []).map((product) => ({
         id: product.id,
         label: product.name,
         detail: `${formatCount(product.variantCount)} ${product.variantCount === 1 ? "variant" : "variants"}`,
       }));
+  const emptyText = (() => {
+    if (picked) {
+      return picked.variants.some((variant) => !variant.components)
+        ? "No variant of this product matches the search."
+        : "Every variant of this product is a pack, and a pack cannot hold another one.";
+    }
+    return found.query === query
+      ? "No product matches this name."
+      : "Searching…";
+  })();
   return (
     <Combobox
       filter={picked ? undefined : null}
@@ -507,6 +521,7 @@ function AddProduct({
       itemToStringLabel={(option: ComponentOption) => option.label}
       onInputValueChange={(next) => {
         setQuery(next);
+        request.current += 1;
         clearTimeout(debounce.current);
         if (!picked) {
           debounce.current = setTimeout(() => search(next), 300);
@@ -551,11 +566,7 @@ function AddProduct({
           }
           showTrigger={false}
         />
-        <ComboboxEmpty>
-          {picked
-            ? "Every variant of this product is a pack, and a pack cannot hold another one."
-            : "No product matches this name."}
-        </ComboboxEmpty>
+        <ComboboxEmpty>{emptyText}</ComboboxEmpty>
         <ComboboxList>
           {(option: ComponentOption) => (
             <ComboboxItem key={option.id} value={option}>
@@ -575,9 +586,11 @@ function AddProduct({
   );
 }
 
+const COUNTED_WITH_HELD = "Counted with the products it holds";
+
 const trackingOf = (row: Row, stocks: Stock[]) => {
   if (row.components.length) {
-    return "Counted with the products it holds";
+    return COUNTED_WITH_HELD;
   }
   return row.links.length
     ? `${countOf(availableOf(row, stocks))} available`
@@ -659,7 +672,9 @@ function LinkCells({
               </div>
             ) : (
               <span className="text-muted-foreground text-right text-sm tabular-nums">
-                {countOf(availableOf(row, stocks))}
+                {row.components.length
+                  ? COUNTED_WITH_HELD
+                  : countOf(availableOf(row, stocks))}
               </span>
             )}
           </div>
@@ -2003,8 +2018,10 @@ export function ProductVariants({
       {showErrors && incomplete(value) ? (
         <p className="text-destructive text-sm" role="alert">
           Fill in the highlighted fields to save: every variant needs a price,
-          every stock a name and an amount, and every amount per sale is at
-          least 1, in whole base units (pieces, mg, ml, mm, mm²), none negative.
+          every stock a name and an amount, every amount per sale is at least 1,
+          in whole base units (pieces, mg, ml, mm, mm²), none negative, and
+          every quantity a pack holds is a whole number from 1 to{" "}
+          {formatCount(ProductModel.MAX_COMPONENT_QUANTITY)}.
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">

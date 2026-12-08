@@ -551,7 +551,7 @@ const usedStocks = (draft: StockDraft) => {
 export const sentStock = (draft: StockDraft): StockDraft => ({
   ...draft,
   variants: draft.variants.map((row) =>
-    row.deleted ? { ...row, links: [] } : row,
+    row.deleted ? { ...row, links: [], components: [] } : row,
   ),
 });
 
@@ -675,7 +675,13 @@ export const withComponent = (
   row.components.some(({ variantId }) => variantId === variant.id)
     ? row.components.map((held) =>
         held.variantId === variant.id
-          ? { ...held, quantity: held.quantity + 1 }
+          ? {
+              ...held,
+              quantity: Math.min(
+                held.quantity + 1,
+                ProductModel.MAX_COMPONENT_QUANTITY,
+              ),
+            }
           : held,
       )
     : [

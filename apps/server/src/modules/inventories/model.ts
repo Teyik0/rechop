@@ -34,6 +34,11 @@ export const quantityPerUnit = t.Integer({
   description:
     "Amount taken from the stock per unit sold, in the stock's base unit: piece, mg, ml, mm or mm²",
 });
+export const drawPerUnit = t.Integer({
+  minimum: 1,
+  description:
+    "Amount drawn from the stock per unit sold, directly and through the variants a pack holds, in the stock's base unit",
+});
 export const stockName = t.String({ minLength: 1, maxLength: 100 });
 
 export const stockFields = {
@@ -102,7 +107,7 @@ export const inventoryResult = t.ObjectClosed({
   ...stockResult.properties,
   productSlug: t.Nullable(t.String()),
   productImg: t.Nullable(t.String()),
-  maxPerUnit: t.Nullable(stockAmount),
+  maxPerUnit: t.Nullable(drawPerUnit),
   state: stockState,
   selling: t.Boolean(),
   usedBy: t.ObjectClosed({ products: t.Integer(), variants: t.Integer() }),
@@ -118,8 +123,8 @@ export const stockProduct = t.ObjectClosed({
   productSlug: t.String(),
   productImg: t.Nullable(t.String()),
   variants: t.Integer(),
-  minPerUnit: quantityPerUnit,
-  maxPerUnit: quantityPerUnit,
+  minPerUnit: drawPerUnit,
+  maxPerUnit: drawPerUnit,
 });
 export type stockProduct = UnwrapSchema<typeof stockProduct>;
 

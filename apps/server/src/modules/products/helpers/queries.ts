@@ -161,7 +161,7 @@ export async function find(
                 columns: { sku: true },
                 with: {
                   product: {
-                    columns: { status: true },
+                    columns: { status: true, categoryId: true },
                     with: {
                       translations: {
                         columns: { locale: true, name: true, slug: true },
@@ -251,79 +251,83 @@ export async function find(
     ),
     variants: product.variants.map(
       ({ stock, components, attributeValues, ...variant }) => {
-      const drawn = [
-        ...Map.groupBy(
-          [
-            ...stock,
-            ...components.flatMap(({ quantity, component }) =>
-              component.stock.map((link) => ({
-                ...link,
-                quantityPerUnit: quantity * link.quantityPerUnit,
-              })),
-            ),
-          ],
-          (link) => link.inventoryId,
-        ).values(),
-      ].map((links) => ({
-        ...(links[0] as (typeof links)[number]).inventory,
-        quantityPerUnit: links.reduce(
-          (sum, link) => sum + link.quantityPerUnit,
-          0,
-        ),
-      }));
-      const units = drawn.length
-        ? Math.min(
-            ...drawn.map(({ quantityPerUnit, onHand, reserved }) =>
-              Math.floor((onHand - reserved) / quantityPerUnit),
-            ),
-          )
-        : null;
-      return {
-        ...variant,
-        attributeValues: attributeValues.map(
-          ({ translations: values, ...value }) => ({
-            ...value,
-            value: textByLocale(values, "value"),
-          }),
-        ),
-        stock: stock.length
-          ? stock.map(({ inventoryId, quantityPerUnit }) => ({
-              inventoryId,
-              quantityPerUnit,
-            }))
-          : null,
-        components: components.length
-          ? components.map(
-              ({
-                componentId,
-                quantity,
-                component: { product: owner, sku, attributeValues: values },
-              }) => ({
-                variantId: componentId,
-                quantity,
-                productName: textByLocale(owner.translations, "name"),
-                productSlug:
-                  owner.status === "PUBLISHED"
-                    ? textByLocale(owner.translations, "slug")
-                    : null,
-                sku,
-                attributeValues: values.map(({ translations: texts, ...value }) => ({
-                  ...value,
-                  value: textByLocale(texts, "value"),
+        const drawn = [
+          ...Map.groupBy(
+            [
+              ...stock,
+              ...components.flatMap(({ quantity, component }) =>
+                component.stock.map((link) => ({
+                  ...link,
+                  quantityPerUnit: quantity * link.quantityPerUnit,
                 })),
-              }),
-            )
-          : null,
-        available: units,
-        stockState: variantState(
-          units,
-          drawn.some(
-            ({ productId, onHand, reserved, lowStockAt }) =>
-              productId === product.id && onHand - reserved <= lowStockAt,
+              ),
+            ],
+            (link) => link.inventoryId,
+          ).values(),
+        ].map((links) => ({
+          ...(links[0] as (typeof links)[number]).inventory,
+          quantityPerUnit: links.reduce(
+            (sum, link) => sum + link.quantityPerUnit,
+            0,
           ),
-        ),
-      };
-    }),
+        }));
+        const units = drawn.length
+          ? Math.min(
+              ...drawn.map(({ quantityPerUnit, onHand, reserved }) =>
+                Math.floor((onHand - reserved) / quantityPerUnit),
+              ),
+            )
+          : null;
+        return {
+          ...variant,
+          attributeValues: attributeValues.map(
+            ({ translations: values, ...value }) => ({
+              ...value,
+              value: textByLocale(values, "value"),
+            }),
+          ),
+          stock: stock.length
+            ? stock.map(({ inventoryId, quantityPerUnit }) => ({
+                inventoryId,
+                quantityPerUnit,
+              }))
+            : null,
+          components: components.length
+            ? components.map(
+                ({
+                  componentId,
+                  quantity,
+                  component: { product: owner, sku, attributeValues: values },
+                }) => ({
+                  variantId: componentId,
+                  quantity,
+                  productName: textByLocale(owner.translations, "name"),
+                  productSlug:
+                    owner.status === "PUBLISHED"
+                      ? textByLocale(owner.translations, "slug")
+                      : null,
+                  productCategoryId: owner.categoryId,
+                  sku,
+                  attributeValues: values.map(
+                    ({ translations: texts, ...value }) => ({
+                      ...value,
+                      value: textByLocale(texts, "value"),
+                    }),
+                  ),
+                }),
+              )
+            : null,
+          available: units,
+          stockState: variantState(
+            units,
+            drawn.some(
+              ({ productId, onHand, reserved, lowStockAt }) =>
+                productId === product.id && onHand - reserved <= lowStockAt,
+            ),
+          ),
+        };
+      },
+    ),
   };
 }
 

@@ -243,9 +243,9 @@ export const stockScope = (
   return {
     packsStale: Boolean(
       renamed(translations, current.translations) ||
-        requestedStatus !== undefined ||
-        vOps ||
-        categoryId,
+      requestedStatus !== undefined ||
+      vOps ||
+      categoryId,
     ),
     deletedVariants: vOps?.delete,
     deletedStocks: stockOps?.delete,
@@ -360,6 +360,7 @@ export async function relinkedStock(
 
 export async function lockBulk(tx: Tx, ids: string[]) {
   const stocks = await lockProductStock(tx, ids);
+  await lockVariants(tx, inArray(productVariantTable.productId, ids));
   const locked = await tx
     .select({ id: productTable.id })
     .from(productTable)

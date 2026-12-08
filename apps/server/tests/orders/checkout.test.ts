@@ -752,6 +752,39 @@ describe.concurrent("Order checkout amounts and stock", () => {
       await expectNoDrift(testDb);
     });
 
+    test("draws a pack's own link and its component's from one stock as one allocation", async () => {
+      const packOn = async (stock: number) => {
+        const { id, inventoryId } = await createVariant(1000, stock);
+        const pack = await createLinkedVariant(
+          testDb,
+          [{ inventoryId, quantityPerUnit: 1 }],
+          1500,
+          [{ variantId: id, quantity: 2 }],
+        );
+        return { id: pack.id, inventoryId };
+      };
+      const [short, enough] = await Promise.all([packOn(2), packOn(3)]);
+      const refused = await tryCheckout([{ variantId: short.id, quantity: 1 }]);
+      expect(refused.status).toBe(409);
+      expect(refused.error?.value).toMatchObject({
+        code: "INSUFFICIENT_STOCK",
+      });
+      const { order } = await checkout([{ variantId: enough.id, quantity: 1 }]);
+      expect(
+        await testDb.db
+          .select({
+            inventoryId: orderItemInventoryTable.inventoryId,
+            quantityPerUnit: orderItemInventoryTable.quantityPerUnit,
+          })
+          .from(orderItemInventoryTable)
+          .where(
+            eq(orderItemInventoryTable.orderItemId, order.items[0]?.id ?? ""),
+          ),
+      ).toEqual([{ inventoryId: enough.inventoryId, quantityPerUnit: 3 }]);
+      await orderService.cancelPending(order.stripeSessionId, order.id);
+      await expectNoDrift(testDb);
+    });
+
     test("sells a pack of a variant counting no stock, without moving any", async () => {
       const untracked = await createLinkedVariant(testDb, []);
       const pack = await createLinkedVariant(testDb, [], 1500, [

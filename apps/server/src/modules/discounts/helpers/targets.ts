@@ -146,9 +146,7 @@ export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
     variants(
       inArray(
         productVariantTable.id,
-        tx
-          .select({ id: stocked.variantId })
-          .from(stocked),
+        tx.select({ id: stocked.variantId }).from(stocked),
       ),
     ),
   ).as("eligible");

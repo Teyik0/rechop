@@ -19,9 +19,7 @@ import {
 
 const missingFrom = async (
   table:
-    | typeof collectionTable
-    | typeof inventoryTable
-    | typeof productVariantTable,
+    typeof collectionTable | typeof inventoryTable | typeof productVariantTable,
   ids: string[],
 ) => {
   if (!ids.length) {

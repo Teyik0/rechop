@@ -53,7 +53,11 @@ export async function updateImages(
 export async function uploadImages(
   current: ProductModel.productResult,
   name: string,
-  { create = [], update = [], delete: deleted = [] }: ProductModel.imageOperations = {},
+  {
+    create = [],
+    update = [],
+    delete: deleted = [],
+  }: ProductModel.imageOperations = {},
 ) {
   const replaced = update.flatMap(({ id, file }) =>
     file ? [{ id, file }] : [],
@@ -78,7 +82,9 @@ export async function uploadImages(
     uploads,
     replacements,
     retired: current.images
-      .filter((image) => deleted.includes(image.id) || replacements.has(image.id))
+      .filter(
+        (image) => deleted.includes(image.id) || replacements.has(image.id),
+      )
       .flatMap((image) => [image.keyThumb, image.keyMedium, image.keyLarge]),
   };
 }
