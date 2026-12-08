@@ -26,7 +26,7 @@ export const route = defineRoute("/produits/$slug/")
     tags: ["products", "locales"],
     params: t.Object({ slug: t.String({ minLength: 1 }) }),
   })
-  .loader(async ({ params }) => {
+  .loader(async ({ params, redirect }) => {
     const locale = await storeLocale();
     const { data: product, error } = await api.products
       .slug(params)
@@ -39,6 +39,9 @@ export const route = defineRoute("/produits/$slug/")
     }
     if ("translations" in product) {
       throw new Error("The storefront reads products without a session");
+    }
+    if (product.slug !== params.slug) {
+      throw redirect(`/produits/${encodeURIComponent(product.slug)}/`, 301);
     }
     const [related, comments] = await Promise.all([
       api.products.get({
