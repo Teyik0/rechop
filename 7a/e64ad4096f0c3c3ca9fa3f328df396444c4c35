@@ -1,0 +1,38 @@
+apps/server/src/modules/discounts/helpers/targets.ts
+  s_97a4266d1f6ef3::t_74a51b3230e5e3 208,232,267
+  s_97a4266d1f6ef3::t_573f739da013c0 210-214,218-219,229
+  s_97a4266d1f6ef3::t_00fb338b3b27ce 227-228,230-231
+  s_97a4266d1f6ef3::t_ad021df2f48065 22
+  s_97a4266d1f6ef3::t_3cef7a2739ac0c 196-197,209,215-217
+  s_97a4266d1f6ef3::t_f398ad39b21d07 198-207,220-225,233-238,243,250,252,258,264,268,276
+  s_97a4266d1f6ef3::t_338998fbeba033 226
+apps/server/drizzle/20261208140153_order_locale_index/snapshot.json
+  s_97a4266d1f6ef3::t_558c0451b54ab2 1-57
+apps/server/drizzle/20261208140153_order_locale_index/migration.sql
+  s_97a4266d1f6ef3::t_558c0451b54ab2 1
+apps/server/drizzle/schema.ts
+  s_97a4266d1f6ef3::t_558c0451b54ab2 394
+apps/server/src/modules/products/helpers/queries.ts
+  s_97a4266d1f6ef3::t_a925bf06b4c7ad 19
+  s_97a4266d1f6ef3::t_054ff33c25ab31 56
+apps/server/load/seed.data.ts
+  s_97a4266d1f6ef3::t_c5d3eb87c21d6b 385
+apps/server/src/modules/discounts/constants.ts
+  s_97a4266d1f6ef3::t_f398ad39b21d07 14-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7ae64ad4096f0c3c3ca9fa3f328df396444c4c35",
+  "prompts": {},
+  "sessions": {
+    "s_97a4266d1f6ef3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5fb52939-5787-4399-8d9b-49b503003c34",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
