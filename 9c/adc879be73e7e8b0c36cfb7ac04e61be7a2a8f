@@ -1,0 +1,21 @@
+apps/server/src/modules/products/helpers/queries.ts
+  s_166a91210095bb::t_d21bf1b64c08cc 97-103
+apps/server/src/modules/products/service.ts
+  s_166a91210095bb::t_d21bf1b64c08cc 232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9cadc879be73e7e8b0c36cfb7ac04e61be7a2a8f",
+  "prompts": {},
+  "sessions": {
+    "s_166a91210095bb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9df80b8b-2703-4dba-888f-14cec75a2c48",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
