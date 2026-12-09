@@ -1,0 +1,23 @@
+apps/server/src/lib/env.ts
+  s_5392197dc266a6::t_422b313863d565 57-63,100
+apps/server/tests/utils/vercel.ts
+  s_5392197dc266a6::t_2c12d3e120a73f 20,41
+apps/server/src/lib/cdn.ts
+  s_5392197dc266a6::t_422b313863d565 74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5abf6372041fb01754f9e4325f1d51ed4b27c288",
+  "prompts": {},
+  "sessions": {
+    "s_5392197dc266a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdbdbda7-c008-4263-81d9-4616b4cd2454",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
