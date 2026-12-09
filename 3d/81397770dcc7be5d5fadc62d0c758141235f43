@@ -1,0 +1,25 @@
+apps/server/drizzle/schema.ts
+  s_afeb990a9ef05d::t_36333ac830c75f 432
+apps/server/drizzle/20261209112824_order_item_total_bigint/snapshot.json
+  s_afeb990a9ef05d::t_152cf781fd5203 1-39
+apps/server/tests/orders/bundles.test.ts
+  s_afeb990a9ef05d::t_e7c17a0a4db36c 174-210
+apps/server/drizzle/20261209112824_order_item_total_bigint/migration.sql
+  s_afeb990a9ef05d::t_152cf781fd5203 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3d81397770dcc7be5d5fadc62d0c758141235f43",
+  "prompts": {},
+  "sessions": {
+    "s_afeb990a9ef05d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15781dd0-20c3-49fc-86f8-537e2498e97d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
