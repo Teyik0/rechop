@@ -724,6 +724,41 @@ describe.concurrent("Packs", () => {
       value: { code: "INVALID_BUNDLE", field: "categoryId" },
     });
 
+    const box = await createTestStock(testDb, { onHand: 4 });
+    for (const body of [
+      {
+        inventories: {
+          create: [
+            { ref: "box", name: "gift box", dimension: "COUNT", quantity: 3 },
+          ],
+        },
+        variants: {
+          create: [
+            {
+              price: 100,
+              attributeValueIds: [],
+              stock: [{ ref: "box", quantityPerUnit: 1 }],
+            },
+          ],
+        },
+      },
+      { inventories: { update: [{ id: box.id, adjust: 1 }] } },
+      { inventories: { delete: [box.id] } },
+      { inventories: { release: [a.inventoryId] } },
+    ] satisfies ProductModel.patchBody[]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each edit reads the same version
+      const { error: stockedPack } = await patchPack(pack, body);
+      expect(stockedPack).toMatchObject({
+        status: 400,
+        value: { code: "INVALID_BUNDLE", field: "inventories" },
+      });
+    }
+    const { data: unstocked } = await patchPack(pack, {
+      inventories: { create: [], update: [], delete: [], release: [] },
+    });
+    expect(unstocked).toMatchObject({ version: pack.version });
+    expect(await readPack(pack.id)).toEqual(pack);
+
     const { status: postedWithCategory } = await api.products.post({
       kind: "BUNDLE",
       categoryId: category.id,

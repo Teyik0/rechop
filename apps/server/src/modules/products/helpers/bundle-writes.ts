@@ -314,6 +314,12 @@ async function reviewBundlePatch(
       "A pack has no category: list it in collections instead",
     );
   }
+  if (Object.values(stockOps ?? {}).some((operations) => operations.length)) {
+    return new InvalidBundle(
+      "inventories",
+      "A pack has no stock of its own: it draws on the stock of what its slots hold. Put a stock such as a gift box in a slot instead",
+    );
+  }
   const split = splitVariantOperations("BUNDLE", variants);
   if (split instanceof Error) {
     return split;
@@ -334,7 +340,7 @@ async function reviewBundlePatch(
   const rejected = patchProblem([
     ...referenceProblems(
       { ...current, inventories: [] },
-      { iOps, stockOps, translations, vOps },
+      { iOps, translations, vOps },
     ),
     ...bundleReferenceProblems(current.variants, vOps),
     ...componentProblems(variantIds, components, []),
