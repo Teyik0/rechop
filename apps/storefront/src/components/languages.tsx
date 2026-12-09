@@ -22,7 +22,7 @@ const unlocalized = (href: string) => {
 
 export function Languages({ languages }: { languages: Language[] }) {
   const locale = useLocale();
-  const { currentHref } = useRouter();
+  const { currentHref, search } = useRouter();
   if (languages.length < 2) {
     return null;
   }
@@ -58,6 +58,7 @@ export function Languages({ languages }: { languages: Language[] }) {
               lang={code}
               locale={code}
               resetScroll={false}
+              search={search}
               to={path}
             >
               {name}
