@@ -330,6 +330,13 @@ describe.concurrent("Packs", () => {
     expect(packs.map(({ id }) => id)).toContain(pack.id);
     expect(packs.every((product) => product.kind === "BUNDLE")).toBe(true);
     expect(singles.map(({ id }) => id)).not.toContain(pack.id);
+
+    const { data: shop } = await visitor.products.get({
+      query: { locale: LOCALE, status: "PUBLISHED", kind: "SINGLE", take: 100 },
+    });
+    expectDefined(shop);
+    expect(shop.map(({ id }) => id)).not.toContain(pack.id);
+    expect(shop.every((product) => product.kind === "SINGLE")).toBe(true);
   });
 
   it("adds, changes and removes slots and options", async () => {
