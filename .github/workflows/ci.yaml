@@ -50,6 +50,9 @@ jobs:
       - name: Check unused code
         run: bun run knip
 
+      - name: Check storefront translations
+        run: bun run --cwd apps/storefront i18n:check
+
   typecheck:
     name: Type Check
     runs-on: ubuntu-latest

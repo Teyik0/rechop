@@ -1,5 +1,6 @@
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type { publicProductResult } from "@spice-world/server/modules/products/model";
+import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
 
 import { api } from "../lib/api";
@@ -14,6 +15,7 @@ import {
   withQuantity,
 } from "../lib/cart";
 import { solid, textLink } from "../lib/styles";
+import { m } from "../paraglide/messages";
 import { Quantity } from "./quantity";
 
 type Outcome = { added: number } | { error: string } | undefined;
@@ -132,7 +134,8 @@ export function AddToCart({
           disabled={!variant || out || pending}
           type="submit"
         >
-          {(pending && "Ajout…") || (out ? "Épuisé" : "Ajouter au panier")}
+          {(pending && m.catalog_adding()) ||
+            (out ? m.catalog_sold_out() : m.catalog_add_to_cart())}
         </button>
       </div>
       <p aria-live="polite" className="text-[13px] empty:hidden">
@@ -155,12 +158,10 @@ function Status({ outcome }: { outcome: Outcome }) {
   }
   return (
     <>
-      {outcome.added > 1
-        ? `${outcome.added} articles ajoutés au panier. `
-        : "Ajouté au panier. "}
-      <a className={textLink} href="/panier">
-        Voir le panier
-      </a>
+      {m.catalog_added({ count: outcome.added })}{" "}
+      <Link className={textLink} to="/cart">
+        {m.catalog_view_cart()}
+      </Link>
     </>
   );
 }

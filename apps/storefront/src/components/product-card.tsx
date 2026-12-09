@@ -1,7 +1,9 @@
 import type { publicListItem } from "@spice-world/server/modules/products/model";
+import { Link } from "@teyik0/furin/link";
 
 import { formatPrice } from "../lib/format";
 import { shot } from "../lib/styles";
+import { m } from "../paraglide/messages";
 
 export function ProductCard({
   family,
@@ -13,10 +15,14 @@ export function ProductCard({
   product: publicListItem;
 }) {
   const out = product.stockState === "out";
-  const badge = (out && "Épuisé") || (fresh && "Nouveau");
+  const badge = (out && m.catalog_sold_out()) || (fresh && m.catalog_new());
   return (
     <li>
-      <a className="group block" href={`/produits/${product.slug}`}>
+      <Link
+        className="group block"
+        params={{ slug: product.slug }}
+        to="/products/:slug"
+      >
         <div
           className={`${shot} group-hover:outline-ink group-focus-visible:outline-ink aspect-3/4 group-hover:outline group-hover:-outline-offset-1 group-focus-visible:outline group-focus-visible:-outline-offset-1`}
         >
@@ -41,7 +47,7 @@ export function ProductCard({
             aria-hidden="true"
             className="bg-ink text-label text-soft absolute inset-x-2.5 bottom-2.5 p-2.5 text-center uppercase opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
           >
-            Voir le produit
+            {m.catalog_view_product()}
           </span>
         </div>
         <div className="mt-3 flex items-baseline justify-between gap-3">
@@ -50,15 +56,18 @@ export function ProductCard({
           </h3>
           {product.priceMin === null ? null : (
             <span className="text-label whitespace-nowrap uppercase">
-              {product.priceMin === product.priceMax ? "" : "dès "}
-              {formatPrice(product.priceMin)}
+              {product.priceMin === product.priceMax
+                ? formatPrice(product.priceMin)
+                : m.catalog_price_from({
+                    price: formatPrice(product.priceMin),
+                  })}
             </span>
           )}
         </div>
         {family ? (
           <p className="text-label mt-1 uppercase opacity-80">{family}</p>
         ) : null}
-      </a>
+      </Link>
     </li>
   );
 }

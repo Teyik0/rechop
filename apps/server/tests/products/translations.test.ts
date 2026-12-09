@@ -547,6 +547,46 @@ describe.concurrent("Product translations", () => {
     expect(elsewhere.error).toMatchObject({ status: 404 });
   });
 
+  it("finds a product by its slug in another language", async () => {
+    const { product, names } = await bilingual();
+    const { data } = await anyone.products
+      .slug({ slug: names.fr.replaceAll(" ", "-") })
+      .get({ query: { locale: ENABLED } });
+    expect(data).toMatchObject({
+      id: product.id,
+      name: names.en,
+      slug: names.en.replaceAll(" ", "-"),
+    });
+  });
+
+  it("finds the published product when a draft shares its slug in another language", async () => {
+    const shared = `epice ${randomLowerString(8)}`;
+    const { product: draft } = await bilingual();
+    const { data: hidden } = await api.products({ id: draft.id }).patch(
+      {
+        status: "DRAFT",
+        translations: {
+          create: [{ locale: DISABLED, name: shared, description: "deutsch" }],
+        },
+      },
+      { headers: { "x-version": draft.version } },
+    );
+    expectDefined(hidden);
+    const { data: published } = await create([
+      { locale: LOCALE, name: shared, description: "description française" },
+      {
+        locale: ENABLED,
+        name: `spice ${randomLowerString(8)}`,
+        description: "english",
+      },
+    ]);
+    expectSingle(published);
+    const { data } = await anyone.products
+      .slug({ slug: shared.replaceAll(" ", "-") })
+      .get({ query: { locale: ENABLED } });
+    expect(data).toMatchObject({ id: published.id });
+  });
+
   it("gives an old slug back to a new product", async () => {
     const { product, names } = await bilingual();
     const { data: renamed } = await api.products({ id: product.id }).patch(

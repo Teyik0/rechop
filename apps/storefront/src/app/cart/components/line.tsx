@@ -1,0 +1,180 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
+import type { cart } from "@spice-world/server/modules/carts/model";
+import { Link } from "@teyik0/furin/link";
+import { BotIcon } from "lucide-react";
+
+import { Quantity } from "../../../components/quantity";
+import { formatPrice } from "../../../lib/format";
+import { ghost, shot, textLink } from "../../../lib/styles";
+import { m } from "../../../paraglide/messages";
+
+const dot =
+  "flex items-start gap-2 text-[13px] before:mt-[7px] before:size-[7px] before:shrink-0 before:rounded-full";
+
+export function Line({
+  by,
+  line,
+  onQuantity,
+  pending,
+}: {
+  by: string | null;
+  line: cart["lines"][number];
+  onQuantity: (quantity: number) => void;
+  pending: boolean;
+}) {
+  const gone = line.issue === "UNAVAILABLE" || line.issue === "BUNDLE_ONLY";
+  const total = `text-[19px]/[1.2] tracking-[-0.01em] tabular-nums ${gone ? "text-mute line-through" : ""}`;
+  return (
+    <li className="border-line grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-3 border-b py-6 sm:grid-cols-[104px_minmax(0,1fr)_auto] sm:gap-x-6">
+      <div className={`${shot} aspect-square sm:row-span-2`}>
+        {line.productImage ? (
+          <img
+            alt=""
+            className={`size-full object-cover mix-blend-multiply ${gone ? "opacity-45 grayscale" : ""}`}
+            height={128}
+            loading="lazy"
+            src={line.productImage}
+            width={128}
+          />
+        ) : null}
+      </div>
+      <div className="grid min-w-0 content-start gap-1.5">
+        <h2 className="text-[19px]/[1.2] tracking-[-0.01em]">
+          <Link
+            className={`underline-offset-4 hover:underline ${gone ? "text-mute" : ""}`}
+            params={{ slug: line.productSlug }}
+            to="/products/:slug"
+          >
+            {line.productName}
+          </Link>
+        </h2>
+        <p className="text-label uppercase opacity-80">
+          {line.variantName ? `${line.variantName} · ` : null}
+          {m.cart_line_unit_price({ price: formatPrice(line.unitPrice) })}
+        </p>
+        {by ? (
+          <p className="text-label border-ink/40 inline-flex items-center gap-1.5 justify-self-start border border-dashed px-2 py-[3px] uppercase">
+            <BotIcon aria-hidden="true" className="size-3.5 shrink-0" />
+            {m.cart_line_added_by({ name: by })}
+          </p>
+        ) : null}
+        <Issue line={line} onQuantity={onQuantity} pending={pending} />
+      </div>
+      <p className={`${total} max-sm:hidden sm:text-right`}>
+        {formatPrice(line.totalPrice)}
+      </p>
+      <div className="col-span-2 flex items-center justify-between gap-4 sm:col-start-2">
+        {gone ? (
+          <span className="text-label text-mute uppercase">
+            {line.issue === "BUNDLE_ONLY"
+              ? m.cart_line_bundle_only()
+              : m.cart_line_sold_out()}
+          </span>
+        ) : (
+          <Quantity
+            disabled={pending}
+            label={line.productName}
+            onChange={onQuantity}
+            value={line.quantity}
+          />
+        )}
+        <button
+          className={`${gone ? ghost : textLink} max-sm:mr-auto`}
+          disabled={pending}
+          onClick={() => onQuantity(0)}
+          type="button"
+        >
+          <ParaglideMessage
+            inputs={{ product: line.productName }}
+            markup={{
+              sr: ({ children }) => <span className="sr-only">{children}</span>,
+            }}
+            message={m.cart_line_remove}
+          />
+        </button>
+        <p className={`${total} sm:hidden`}>{formatPrice(line.totalPrice)}</p>
+      </div>
+    </li>
+  );
+}
+
+function Issue({
+  line,
+  onQuantity,
+  pending,
+}: {
+  line: cart["lines"][number];
+  onQuantity: (quantity: number) => void;
+  pending: boolean;
+}) {
+  if (line.issue === "BUNDLE_ONLY") {
+    return (
+      <p className={`${dot} before:bg-ember`}>
+        <span>
+          <ParaglideMessage
+            markup={{
+              b: ({ children }) => <b className="font-medium">{children}</b>,
+              link: ({ children }) => (
+                <Link
+                  className={textLink}
+                  params={{ slug: line.productSlug }}
+                  to="/products/:slug"
+                >
+                  {children}
+                </Link>
+              ),
+            }}
+            message={m.cart_issue_bundle_only}
+          />
+        </span>
+      </p>
+    );
+  }
+  if (line.issue === "UNAVAILABLE") {
+    return (
+      <p className={`${dot} before:bg-ember`}>
+        <span>
+          <ParaglideMessage
+            markup={{
+              b: ({ children }) => <b className="font-medium">{children}</b>,
+            }}
+            message={m.cart_issue_unavailable}
+          />
+        </span>
+      </p>
+    );
+  }
+  if (line.available === 0) {
+    return (
+      <p className={`${dot} before:bg-ember`}>
+        <span>
+          <ParaglideMessage
+            markup={{
+              b: ({ children }) => <b className="font-medium">{children}</b>,
+            }}
+            message={m.cart_issue_out_of_stock}
+          />
+        </span>
+      </p>
+    );
+  }
+  if (!line.available) {
+    return null;
+  }
+  const { available } = line;
+  return (
+    <p className={`${dot} before:bg-ochre`}>
+      <span>
+        <b className="font-medium">{m.cart_issue_few_left({ available })}</b>{" "}
+        <button
+          className={textLink}
+          disabled={pending}
+          onClick={() => onQuantity(available)}
+          type="button"
+        >
+          {m.cart_issue_adjust({ available })}
+        </button>
+      </span>
+    </p>
+  );
+}

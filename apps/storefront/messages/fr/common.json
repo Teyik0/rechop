@@ -1,0 +1,12 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "common_skip_to_content": "Aller au contenu",
+  "common_shipping_banner": "Livraison offerte au-delà de {amount} — Expédié sous 48\u00a0h",
+  "common_main_nav": "Principale",
+  "common_nav_catalog": "Catalogue",
+  "common_nav_account": "Compte",
+  "common_nav_cart": "Panier",
+  "common_footer_tagline": "Épices d’exception, conditionnées à Paris.",
+  "common_languages": "Langues",
+  "common_service_unavailable": "Service indisponible. Réessayez dans un instant."
+}

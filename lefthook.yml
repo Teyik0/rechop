@@ -25,6 +25,12 @@ pre-commit:
       run: bun run knip
       glob: "*.{js,jsx,ts,tsx,json,jsonc}"
 
+    - name: storefront translations
+      run: bun run --cwd apps/storefront i18n:check
+      glob:
+        - "apps/storefront/messages/**/*.json"
+        - "apps/storefront/project.inlang/settings.json"
+
     - name: typescript check (monorepo)
       run: bun check
       glob: "*.{ts,tsx}"

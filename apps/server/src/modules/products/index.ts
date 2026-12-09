@@ -260,7 +260,8 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "get_product_by_slug",
         audience: ["admin", "shop"],
-        description: "Return one product by its URL slug.",
+        description:
+          "Return one product by its URL slug. A slug of another language finds the same product, served in the requested locale.",
       },
     },
     async ({ params, query, user }) => {

@@ -8,17 +8,18 @@ import {
   twoFactorClient,
 } from "better-auth/client/plugins";
 
+import { m } from "../paraglide/messages";
+import { getLocale } from "../paraglide/runtime";
 import { env } from "./env";
 
 const unavailable = () =>
-  Response.json(
-    { message: "Service indisponible. Réessayez dans un instant." },
-    { status: 503 },
-  );
+  Response.json({ message: m.common_service_unavailable() }, { status: 503 });
 
 const authOptions = {
   fetchOptions: {
-    headers: { "accept-language": "fr" },
+    onRequest: ({ headers }: { headers: Headers }) => {
+      headers.set("accept-language", getLocale());
+    },
     customFetchImpl: async (
       input: string | URL | Request,
       init?: RequestInit,
