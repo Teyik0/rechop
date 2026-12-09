@@ -1,0 +1,34 @@
+apps/server/src/lib/db.ts
+  s_693831cc26e386::t_545e4a031a11e8 28-32
+apps/server/src/modules/products/helpers/queries.ts
+  s_693831cc26e386::t_4ec6067f8e64ba 2,205,207-212
+apps/server/src/modules/products/service.ts
+  s_693831cc26e386::t_c18cbd9cae5c05 7
+  s_693831cc26e386::t_545e4a031a11e8 210
+  s_693831cc26e386::t_7c9d1227ee3393 146-170,172-173,175-209,211-254
+apps/server/src/modules/products/helpers/fill.ts
+  s_693831cc26e386::t_91b060888e370c 93-95,108-117,119
+apps/server/tests/carts/choices.test.ts
+  s_693831cc26e386::t_e324ed48d237a9 421-479
+apps/server/src/modules/carts/service.ts
+  s_693831cc26e386::t_916e544b9650cc 144-146
+  s_693831cc26e386::t_c18cbd9cae5c05 1
+apps/server/src/modules/carts/helpers/choices.ts
+  s_693831cc26e386::t_916e544b9650cc 84,86,92,131,137-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cd8fbff5a9eccfd776be8843c6605847d500c4e4",
+  "prompts": {},
+  "sessions": {
+    "s_693831cc26e386": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4de3d004-f327-4b9c-928d-c35ff346fe83",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
