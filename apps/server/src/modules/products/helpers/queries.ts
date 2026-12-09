@@ -94,10 +94,13 @@ export const forSaleFilter = or(
   notExists(bundleOnlyVariants()),
 );
 
-export const bundleOnlyCounts = {
-  bundleOnlyCount: sql<number>`(${bundleOnlyVariants(undefined, true)})`,
-  unsoldCount: sql<number>`(${bundleOnlyVariants(unsold, true)})`,
-};
+export const bundleOnlyCounts = (counted: boolean) =>
+  counted
+    ? {
+        bundleOnlyCount: sql<number>`(${bundleOnlyVariants(undefined, true)})`,
+        unsoldCount: sql<number>`(${bundleOnlyVariants(unsold, true)})`,
+      }
+    : { bundleOnlyCount: sql<number>`0`, unsoldCount: sql<number>`0` };
 
 export const listingFilters = ({
   locale,

@@ -229,7 +229,7 @@ export const productService = {
               .limit(1)}`,
             img: cover.urlThumb,
             imgMedium: cover.urlMedium,
-            ...bundleOnlyCounts,
+            ...bundleOnlyCounts(!forSale),
           })
           .from(productTable)
           .innerJoin(productTranslationTable, translatedIn(locale))
