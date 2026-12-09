@@ -1,0 +1,19 @@
+apps/server/src/modules/products/helpers/listing.ts
+  s_afeb990a9ef05d::t_18bb9d1f2d423e 69-75,78-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c6c8da2d4cd6c63aa197493aada37d792d70ac6e",
+  "prompts": {},
+  "sessions": {
+    "s_afeb990a9ef05d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15781dd0-20c3-49fc-86f8-537e2498e97d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
