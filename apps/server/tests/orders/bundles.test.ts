@@ -171,6 +171,43 @@ describe.concurrent("Checkout of a pack", () => {
     await expectNoDrift(testDb);
   });
 
+  test("stores a child line whose value passes the 32-bit range", async () => {
+    const spice = await createTestVariant(testDb, {
+      price: 25_000,
+      stock: 100_000,
+    });
+    const { data: pack, error } = await productsApi.products.post({
+      kind: "BUNDLE",
+      translations: translated(`pack ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      images: [{ position: 0, file: file(cumin) }],
+      variants: [
+        {
+          price: 1000,
+          names: named("bulk box"),
+          slots: [{ quantity: 100, options: [{ variantId: spice.id }] }],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    const variant = pack?.variants[0];
+    expectDefined(variant);
+    const order = await placed([{ variantId: variant.id, quantity: 1000 }]);
+    expect(order.items[0]).toMatchObject({
+      totalPrice: 1_000_000,
+      children: [
+        {
+          variantId: spice.id,
+          quantity: 100_000,
+          totalPrice: 2_500_000_000,
+          allocatedAmount: 1_000_000,
+        },
+      ],
+    });
+    expect(await stockOf(testDb, spice.id)).toBe(0);
+    await expectNoDrift(testDb);
+  });
+
   test("writes the child lines in the pack's slot order", async () => {
     const { a, b, box, pack, variant } = await setup();
     const [first, second, third] = "slots" in variant ? variant.slots : [];

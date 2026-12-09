@@ -1,0 +1,39 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "3dccc4e6-ce55-43f1-aefc-4d9500058f99",
+  "prevIds": [
+    "f3308291-9339-428d-9c48-4c557c800cc3"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderItem",
+        "totalPrice"
+      ],
+      "writes": [
+        "s|colprop|public.OrderItem.totalPrice.type",
+        "s|colprop|public.OrderItem.totalPrice.default"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "n|col|public.OrderItem.totalPrice"
+      ],
+      "sqlHash": "3b504895b36dcbce"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"OrderItem\",\"totalPrice\"]",
+      "set": {
+        "type": "bigint"
+      }
+    }
+  ]
+}

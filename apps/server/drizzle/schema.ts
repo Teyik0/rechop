@@ -429,7 +429,7 @@ export const orderItemTable = pgTable(
     variantSku: text(),
     unitPrice: integer().notNull(),
     quantity: integer().notNull(),
-    totalPrice: integer().notNull(),
+    totalPrice: bigint({ mode: "number" }).notNull(),
     discountAmount: integer().default(0).notNull(),
     parentId: uuid(),
     allocatedAmount: integer(),

@@ -1,0 +1,1 @@
+ALTER TABLE "OrderItem" ALTER COLUMN "totalPrice" SET DATA TYPE bigint USING "totalPrice"::bigint;
