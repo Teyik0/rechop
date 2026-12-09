@@ -17,6 +17,7 @@ export const tag = {
   product: (id: string) => `product:${id}`,
   category: (id: string) => `category:${id}`,
   attribute: (id: string) => `attribute:${id}`,
+  collection: (id: string) => `collection:${id}`,
   locale: (code: string) => `locale:${code}`,
 };
 

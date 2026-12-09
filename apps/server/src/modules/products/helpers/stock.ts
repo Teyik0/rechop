@@ -226,6 +226,34 @@ export const heldStock = (
   ];
 };
 
+export const picksMoved = (
+  current: ProductModel.singleResult,
+  {
+    requestedStatus,
+    vOps = {},
+    stockOps = {},
+    collections,
+    shown,
+  }: {
+    collections?: unknown;
+    requestedStatus?: ProductModel.productStatus;
+    shown: boolean;
+    stockOps?: ProductModel.inventoryOperations;
+    vOps?: ProductModel.singleVariantOperations;
+  },
+) =>
+  shown ||
+  (requestedStatus !== undefined && requestedStatus !== current.status) ||
+  collections !== undefined ||
+  Boolean(vOps.create?.length || vOps.delete?.length || vOps.update?.length) ||
+  Boolean(
+    stockOps.delete?.length ||
+    stockOps.release?.length ||
+    (stockOps.update ?? []).some(
+      ({ adjust, lowStockAt }) => adjust || lowStockAt !== undefined,
+    ),
+  );
+
 export async function lockStock(tx: Tx, inventoryIds: string[]) {
   const locked = inventoryIds.length
     ? await tx
@@ -283,7 +311,7 @@ export async function lockBulk(tx: Tx, ids: string[], related: string[]) {
     .from(productTable)
     .where(inArray(productTable.id, [...new Set([...ids, ...related])]))
     .orderBy(productTable.id)
-    .for("update");
+    .for("no key update");
   return (await relinkedStock(tx, ids, stocks))
     ? RELINKED
     : {
@@ -325,7 +353,7 @@ export async function adjustedConsumers(
         .from(inventoryTable)
         .where(inArray(inventoryTable.id, [...adjustments.keys()]))
     : [];
-  return await crossedConsumers(
+  const { refresh } = await crossedConsumers(
     tx,
     current.map(({ id, before, lowStockBefore }) => {
       const { adjust = 0, lowStockAt = lowStockBefore } =
@@ -339,6 +367,7 @@ export async function adjustedConsumers(
       };
     }),
   );
+  return refresh;
 }
 
 export async function stockConflict(
@@ -422,6 +451,8 @@ export async function writeStock(
   const shown = await refreshBundleStock(tx, bundleVariants);
   await refreshPerUnit(tx, [...touched, ...refs.values()]);
   const crossed = await crossedConsumers(tx, moves);
-  await refreshListing(tx, [...new Set([productId, ...crossed])]);
-  return [...crossed, ...shown];
+  const listed = await refreshListing(tx, [
+    ...new Set([productId, ...crossed.refresh]),
+  ]);
+  return [...crossed.purge, ...listed, ...shown];
 }

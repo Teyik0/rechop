@@ -8,9 +8,19 @@ type Tags = (
   value: Record<string, unknown>,
 ) => string[] | undefined;
 
-type Slots = { options: { productId?: unknown }[] }[];
+type Slots = { options: { productId?: unknown; collectionId?: unknown }[] }[];
 
 const MAX_TAGS = 128;
+
+const optionTag = ({
+  productId,
+  collectionId,
+}: Slots[number]["options"][number]) => {
+  if (typeof productId === "string") {
+    return [tag.product(productId)];
+  }
+  return typeof collectionId === "string" ? [tag.collection(collectionId)] : [];
+};
 
 const packTags = (id: string, variants: { slots?: Slots }[]) => {
   const tags = [
@@ -18,11 +28,7 @@ const packTags = (id: string, variants: { slots?: Slots }[]) => {
     tag.categories,
     ...new Set(
       variants.flatMap(({ slots = [] }) =>
-        slots.flatMap(({ options }) =>
-          options.flatMap(({ productId }) =>
-            typeof productId === "string" ? [tag.product(productId)] : [],
-          ),
-        ),
+        slots.flatMap(({ options }) => options.flatMap(optionTag)),
       ),
     ),
   ];

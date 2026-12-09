@@ -18,12 +18,17 @@ import { Quantity } from "./quantity";
 
 type Outcome = { added: number } | { error: string } | undefined;
 
-type Held = readonly { variantId: string; quantity: number }[];
+type Held = readonly {
+  variantId: string;
+  quantity: number;
+  selections?: readonly unknown[];
+}[];
 
 type Refusal = { error: string; room?: number } | undefined;
 
 const heldOf = (items: Held, variantId: string) =>
-  items.find((item) => item.variantId === variantId)?.quantity ?? 0;
+  items.find((item) => item.variantId === variantId && !item.selections?.length)
+    ?.quantity ?? 0;
 
 const tooMany = (available: number, held: number): Refusal => ({
   error: stockError(available, held),
@@ -64,7 +69,7 @@ async function addAsGuest(
     return { error: cartError() };
   }
   const held = heldOf(guest, variantId);
-  const items = withQuantity(guest, variantId, held + quantity);
+  const items = withQuantity(guest, { variantId, quantity }, held + quantity);
   const { data, error } = await api.cart.quote.post(
     { items },
     { query: { locale } },
@@ -72,12 +77,17 @@ async function addAsGuest(
   if (error) {
     return { error: cartError() };
   }
-  const line = data.lines.find((item) => item.variantId === variantId);
+  const line = data.lines.find(
+    (item) => item.variantId === variantId && !item.selections.length,
+  );
   if (line?.issue === "INSUFFICIENT_STOCK") {
     return tooMany(line.available ?? 0, held);
   }
   if (line?.issue === "BUNDLE_ONLY") {
     return { error: cartError("VARIANT_BUNDLE_ONLY") };
+  }
+  if (line?.issue === "CHOICE_INCOMPLETE") {
+    return { error: cartError("CHOICE_INCOMPLETE") };
   }
   if (!line || line.issue) {
     return { error: cartError("VARIANT_NOT_AVAILABLE") };

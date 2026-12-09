@@ -364,7 +364,10 @@ describe.concurrent("Packs", () => {
               update: [
                 {
                   id: first.id,
-                  options: { update: [{ id: option.id, variantId: c.id }] },
+                  options: {
+                    delete: [option.id],
+                    create: [{ variantId: c.id }],
+                  },
                 },
               ],
               delete: [second.id],
@@ -522,7 +525,7 @@ describe.concurrent("Packs", () => {
     expect(error?.value).toMatchObject({ code: "VARIANT_KIND_MISMATCH" });
   });
 
-  it("keeps 1 to MAX_BUNDLE_SLOTS slots per variant, one option per slot, and a variant", async () => {
+  it("keeps 1 to MAX_BUNDLE_SLOTS slots per variant, at least one option per slot, and a variant", async () => {
     const [a, b, c] = await Promise.all([
       component(400, 10),
       component(700, 8),
@@ -554,10 +557,18 @@ describe.concurrent("Packs", () => {
       [
         slots({
           update: [
-            { id: first.id, options: { create: [{ variantId: c.id }] } },
+            { id: first.id, options: { create: [{ variantId: a.id }] } },
           ],
         }),
-        invalid,
+        {
+          status: 422,
+          value: {
+            code: "PATCH_REJECTED",
+            details: {
+              problems: [{ code: "BUNDLE_OPTION_DUPLICATE", ids: [a.id] }],
+            },
+          },
+        },
       ],
       [
         slots({
@@ -678,7 +689,7 @@ describe.concurrent("Packs", () => {
                 { id: missing, quantity: 3 },
                 {
                   id: slot.id,
-                  options: { update: [{ id: missing, variantId: b.id }] },
+                  options: { update: [{ id: missing, priceDelta: 10 }] },
                 },
               ],
             },

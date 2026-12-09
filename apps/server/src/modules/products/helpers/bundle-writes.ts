@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { status } from "elysia";
 
 import { localeTable, productTable } from "../../../../drizzle/schema";
+import { writeCartSelections } from "../../carts/helpers/selections";
 import { CollectionFull } from "../../collections/errors";
 import { patchProblem } from "../../errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
@@ -18,9 +19,11 @@ import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
 import { RELINKED } from "../constants";
 import {
+  BundleCollectionNotFound,
   BundleComponentArchived,
   BundleComponentNotFound,
   BundleComponentUnpublished,
+  BundleOptionTwice,
   BundleStockTooLarge,
   BundleVariantNameTaken,
   InvalidBundle,
@@ -35,9 +38,13 @@ import {
   bundleReferenceProblems,
   bundleShapeProblem,
   componentProblems,
+  optionTwiceProblems,
+  resultingTargets,
+  resultingVariants,
   sentComponents,
   slotOrderProblem,
   splitVariantOperations,
+  surchargeProblem,
 } from "../validators/bundles";
 import { hasProductChanges } from "../validators/has-changes";
 import { validateImages } from "../validators/images";
@@ -63,8 +70,6 @@ import {
 } from "./translations";
 import { pendingVariants, reservedConflict } from "./variants";
 
-type BundleVariant = ProductModel.bundleResult["variants"][number];
-
 const BUNDLE_FAILURES = [
   ProductNameTaken,
   VariantSkuTaken,
@@ -72,6 +77,8 @@ const BUNDLE_FAILURES = [
   CollectionFull,
   BundleVariantNameTaken,
   BundleStockTooLarge,
+  BundleCollectionNotFound,
+  BundleOptionTwice,
 ] as const;
 
 const nameProblems = (
@@ -92,37 +99,35 @@ const namesEdited = (vOps: ProductModel.bundleVariantOperations) =>
   Boolean(vOps.create?.length) ||
   (vOps.update ?? []).some(({ names }) => names);
 
+const droppedChoices = ({
+  update = [],
+  delete: deleted = [],
+}: ProductModel.bundleVariantOperations) => ({
+  bundleVariantIds: deleted,
+  slotIds: update.flatMap(({ slots }) => slots?.delete ?? []),
+  optionIds: update.flatMap(({ slots }) =>
+    (slots?.update ?? []).flatMap(({ options }) => options?.delete ?? []),
+  ),
+});
+
 const productsOf = (components: Components): ProductOf =>
   new Map(components.map((component) => [component.id, component.productId]));
 
-function resultingComponents(
-  current: BundleVariant[],
-  vOps: ProductModel.bundleVariantOperations,
-) {
-  const sent = sentComponents(vOps).variantIds;
-  const updates = new Map((vOps.update ?? []).map((op) => [op.id, op]));
-  const kept = current
-    .filter(({ id }) => !vOps.delete?.includes(id))
-    .flatMap(({ id, slots }) => {
-      const slotOps = updates.get(id)?.slots;
-      return slots
-        .filter((slot) => !slotOps?.delete?.includes(slot.id))
-        .flatMap((slot) => {
-          const optionOps = slotOps?.update?.find(
-            (op) => op.id === slot.id,
-          )?.options;
-          const changed = new Set([
-            ...(optionOps?.delete ?? []),
-            ...(optionOps?.update ?? []).map((op) => op.id),
-          ]);
-          return slot.options.flatMap((option) =>
-            "variantId" in option && !changed.has(option.id)
-              ? [{ variantId: option.variantId, productId: option.productId }]
-              : [],
-          );
-        });
-    });
-  return { kept, sent };
+function keptComponents(resulting: ReturnType<typeof resultingVariants>) {
+  return resulting.flatMap(({ slots }) =>
+    slots.flatMap(({ options }) =>
+      options.flatMap((option) =>
+        "id" in option && "productId" in option && "variantId" in option
+          ? [
+              {
+                variantId: option.variantId,
+                productId: option.productId as string,
+              },
+            ]
+          : [],
+      ),
+    ),
+  );
 }
 
 async function componentsReady(
@@ -179,24 +184,33 @@ export async function postBundle({
   collectionIds,
 }: ProductModel.bundlePostBody) {
   const vOps = { create: variants };
-  const { variantIds, inventoryIds } = sentComponents(vOps);
+  const {
+    variantIds,
+    inventoryIds,
+    collectionIds: offered,
+  } = sentComponents(vOps);
+  const resulting = resultingVariants([], vOps);
   const [components, missing] = await Promise.all([
     readComponents(db, variantIds),
     missingReferences({
       collectionIds,
       collectionsField: "collectionIds",
       inventoryIds,
+      offeredCollectionIds: offered,
     }),
   ]);
   const [problem] = [
-    ...componentProblems(variantIds, components, []),
+    ...componentProblems(variantIds, components),
+    ...optionTwiceProblems(resulting),
     ...missing,
   ];
   if (problem) {
     return problem;
   }
   const publishing = requestedStatus === "PUBLISHED";
-  const unpriced = publishing ? bundlePublishProblem([], vOps) : undefined;
+  const unpriced =
+    surchargeProblem(resulting) ??
+    (publishing ? bundlePublishProblem([], vOps) : undefined);
   if (unpriced) {
     return unpriced;
   }
@@ -230,6 +244,7 @@ export async function postBundle({
           bundleVariantIds: [],
           componentVariantIds: variantIds,
           inventoryIds,
+          collectionIds: offered,
           productIds: components.map((component) => component.productId),
         });
         if (locked === RELINKED) {
@@ -322,7 +337,12 @@ async function reviewBundlePatch(
     return split;
   }
   const vOps = split.bundle ?? {};
-  const { variantIds, inventoryIds } = sentComponents(vOps);
+  const {
+    variantIds,
+    inventoryIds,
+    collectionIds: offered,
+  } = sentComponents(vOps);
+  const resulting = resultingVariants(current.variants, vOps);
   const texts = editedTranslations(current.translations, translations);
   const edited = translations && texts;
   const [components, missing, locales] = await Promise.all([
@@ -330,6 +350,7 @@ async function reviewBundlePatch(
     missingReferences({
       collectionIds: referenced(collections),
       inventoryIds,
+      offeredCollectionIds: offered,
       texts: edited,
     }),
     readLocales(namesEdited(vOps)),
@@ -340,7 +361,8 @@ async function reviewBundlePatch(
       { iOps, translations, vOps },
     ),
     ...bundleReferenceProblems(current.variants, vOps),
-    ...componentProblems(variantIds, components, []),
+    ...componentProblems(variantIds, components),
+    ...optionTwiceProblems(resulting),
     ...missing,
     ...nameProblems(locales, vOps),
   ]);
@@ -348,7 +370,8 @@ async function reviewBundlePatch(
     rejected ??
     validateImages({ imagesOps: iOps, currentImages: current.images }) ??
     bundleShapeProblem(current.variants, vOps) ??
-    slotOrderProblem(current.variants, vOps);
+    slotOrderProblem(current.variants, vOps) ??
+    surchargeProblem(resulting);
   if (invalid) {
     return invalid;
   }
@@ -373,7 +396,9 @@ async function reviewBundlePatch(
       inventoryIds,
       publishing,
       componentProductIds: components.map((component) => component.productId),
-      ...resultingComponents(current.variants, vOps),
+      kept: keptComponents(resulting),
+      sent: variantIds,
+      targets: resultingTargets(resulting),
     }
   );
 }
@@ -395,6 +420,7 @@ async function lockBundlePatch(
     componentProductIds,
     kept,
     sent,
+    targets,
   }: Reviewed,
 ) {
   const locales = edited || namesEdited(vOps) ? await lockLocales(tx) : [];
@@ -415,7 +441,8 @@ async function lockBundlePatch(
   const locked = await lockBundleWrite(tx, {
     bundleVariantIds: current.variants.map((variant) => variant.id),
     componentVariantIds: checked,
-    inventoryIds,
+    inventoryIds: targets.inventoryIds,
+    collectionIds: targets.collectionIds,
     productIds: [
       current.id,
       ...kept.map((option) => option.productId),
@@ -503,6 +530,7 @@ export async function patchBundle(
           ready.locales,
         );
         await writeImages(tx, id, current.images, iOps, uploaded);
+        await writeCartSelections(tx, { drop: droppedChoices(vOps) });
         const touched = await writeBundleVariants(
           tx,
           id,

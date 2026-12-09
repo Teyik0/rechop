@@ -26,6 +26,7 @@ import {
 } from "../../../../drizzle/schema";
 import type * as InventoryModel from "../../inventories/model";
 import { LISTED } from "../constants";
+import { crossedChoicePacks, lowFlipped, packStats } from "./choice";
 
 export const available = sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
 export const stockRatio = sql`(${available})::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;
@@ -52,16 +53,21 @@ export async function refreshListing(
     .for("no key update");
   const { quantityPerUnit } = variantInventoryTable;
   const { lowStockAt, dimension } = inventoryTable;
+  const packs = packStats(tx, among);
+  const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
   const variants = tx
     .select({
       productId: productVariantTable.productId,
-      price: productVariantTable.price,
+      price:
+        sql<number>`${productVariantTable.price} + coalesce(max(${packs.surcharge}), 0)`.as(
+          "price",
+        ),
       alone: sql<boolean>`not ${productVariantTable.bundleOnly}`.as("alone"),
       sellable:
-        sql<boolean>`coalesce(bool_and(${available} >= ${quantityPerUnit}), true)`.as(
+        sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${available} >= ${quantityPerUnit}), true) end`.as(
           "sellable",
         ),
-      low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId} or ${productTable.kind} = 'BUNDLE'), false)`.as(
+      low: sql<boolean>`case when ${choice} then bool_or(${packs.low}) else coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId} or ${productTable.kind} = 'BUNDLE'), false) end`.as(
         "low",
       ),
     })
@@ -84,6 +90,7 @@ export async function refreshListing(
       inventoryTable,
       eq(inventoryTable.id, variantInventoryTable.inventoryId),
     )
+    .leftJoin(packs, eq(packs.variantId, productVariantTable.id))
     .where(among(productVariantTable.productId))
     .groupBy(productVariantTable.id)
     .as("variants");
@@ -223,14 +230,6 @@ export interface StockMove {
   productId: string | null;
 }
 
-const lowFlipped = ({
-  before,
-  after,
-  lowStockAt,
-  lowStockBefore = lowStockAt,
-}: Pick<StockMove, "before" | "after" | "lowStockAt" | "lowStockBefore">) =>
-  before <= lowStockBefore !== after <= lowStockAt;
-
 export const crossedConsumers = async (
   tx: Pick<Tx, "selectDistinct">,
   moves: (Pick<StockMove, "id" | "before" | "after"> &
@@ -251,10 +250,11 @@ export const crossedConsumers = async (
       ? [move.id]
       : [],
   );
+  const choices = await crossedChoicePacks(tx, moves);
   if (!(crossing.length || lowered.length)) {
-    return [];
+    return choices;
   }
-  const consumers = await tx
+  const rows = await tx
     .selectDistinct({ productId })
     .from(variantInventoryTable)
     .innerJoin(productTable, eq(productTable.id, productId))
@@ -266,7 +266,11 @@ export const crossedConsumers = async (
           : undefined,
       ),
     );
-  return consumers.map((consumer) => consumer.productId);
+  const consumers = rows.map((row) => row.productId);
+  return {
+    refresh: [...new Set([...consumers, ...choices.refresh])],
+    purge: [...new Set([...consumers, ...choices.purge])],
+  };
 };
 
 export async function refreshMoved(
@@ -275,14 +279,16 @@ export async function refreshMoved(
 ) {
   const crossed = await crossedConsumers(tx, moves);
   const owners = moves.flatMap(({ productId }) => productId ?? []);
-  const shown = await refreshListing(tx, [...new Set([...owners, ...crossed])]);
+  const shown = await refreshListing(tx, [
+    ...new Set([...owners, ...crossed.refresh]),
+  ]);
   const lowered = moves.flatMap((move) =>
     move.productId && lowFlipped(move) ? [move.productId] : [],
   );
   return {
     stale: [
       ...(shown.length ? [tag.products] : []),
-      ...new Set([...crossed, ...lowered, ...shown].map(tag.product)),
+      ...new Set([...crossed.purge, ...lowered, ...shown].map(tag.product)),
     ],
   };
 }

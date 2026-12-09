@@ -111,6 +111,10 @@ export const relations = defineRelations(tables, (r) => ({
       from: r.bundleSlotOption.inventoryId,
       to: r.inventory.id,
     }),
+    collection: r.one.collection({
+      from: r.bundleSlotOption.collectionId,
+      to: r.collection.id,
+    }),
   },
   variantInventory: {
     variant: r.one.productVariant({

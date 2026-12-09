@@ -36,7 +36,7 @@ const accountCartRouter = new Elysia({
         name: "get_cart",
         audience: ["shop"],
         description:
-          "Return the user's cart priced now: lines with their issue (UNAVAILABLE, INSUFFICIENT_STOCK) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the euro cents of eligible items still missing (0: add any eligible item), totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
+          "Return the user's cart priced now: lines with their id, the choices of a pack with choices (selections, each priceDelta included in unitPrice) and their issue (UNAVAILABLE, INSUFFICIENT_STOCK, BUNDLE_ONLY, CHOICE_INCOMPLETE when the pack changed and the line must be chosen again, CHOICE_UNAVAILABLE when a chosen item is no longer for sale or out of stock) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the euro cents of eligible items still missing (0: add any eligible item), totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
       },
     },
     async ({ query, set, user }) => {
@@ -56,7 +56,7 @@ const accountCartRouter = new Elysia({
         name: "update_cart",
         audience: ["shop"],
         description:
-          "Change the user's cart in one call. items.add raises each variant's quantity by the given amount and adds missing lines, so use it to add to what the cart already holds; items.set gives the total quantity wanted for each variant (not an increment); items.remove drops variants; discountCode applies a code the user gave you, null removes it. All or nothing: a variant not for sale or short of stock refuses the whole call, and the error names it. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
+          "Change the user's cart in one call. items.add adds units: an item with the same variant and the same choices as a line raises its quantity, any other becomes a new line. For a pack with choices (get_product shows choice: true), send selections: for every slot with several options or a collection, the optionIds picked with their quantities summing to the slot quantity, and for a collection option the picked variantId. items.set gives the total quantity wanted for a line, by its id from get_cart (not an increment); items.remove drops lines by id; discountCode applies a code the user gave you, null removes it. All or nothing: a variant not for sale or short of stock refuses the whole call, and every wrong line id or choice is listed in details.problems. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
       },
     },
     async ({ body, query, user, request, server }) =>

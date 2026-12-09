@@ -1,16 +1,13 @@
-import { catchConstraints, db, rowColumn } from "@spice-world/server/lib/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { catchConstraints, db } from "@spice-world/server/lib/db";
+import { and, eq, inArray } from "drizzle-orm";
 
-import {
-  cartItemTable,
-  cartTable,
-  productVariantTable,
-} from "../../../drizzle/schema";
+import { cartItemTable, cartTable } from "../../../drizzle/schema";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readDiscount } from "../discounts/helpers/redeem";
 import type * as LocaleModel from "../locales/model";
 import { orderService } from "../orders/service";
 import { CartEmpty, CartFull } from "./errors";
+import { lockChoices, reviewChoices } from "./helpers/choices";
 import { patchedItems } from "./helpers/patch";
 import {
   liveVariants,
@@ -20,6 +17,7 @@ import {
   readItems,
   readPricedCart,
 } from "./helpers/queries";
+import { writeCartSelections } from "./helpers/selections";
 import type * as CartModel from "./model";
 
 export const cartService = {
@@ -43,7 +41,7 @@ export const cartService = {
       db,
       items
         .filter(({ variantId }) => live.has(variantId))
-        .map((item) => ({ ...item, addedBy: null })),
+        .map((item) => ({ ...item, id: null, addedBy: null })),
       locale,
     );
   },
@@ -74,7 +72,7 @@ export const cartService = {
         if (patched instanceof Error) {
           return patched;
         }
-        const { next, set } = patched;
+        const { next, writes } = patched;
         const discount = discountCode
           ? await readDiscount(tx, {
               code: discountCode,
@@ -92,22 +90,22 @@ export const cartService = {
             .where(
               and(
                 eq(cartItemTable.userId, userId),
-                inArray(cartItemTable.variantId, items.remove),
+                inArray(cartItemTable.id, items.remove),
               ),
             );
         }
-        if (set.length) {
+        for (const { id, quantity } of items?.set ?? []) {
+          // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
           await tx
-            .insert(cartItemTable)
-            .values(set.map((line) => ({ ...line, userId, addedBy })))
-            .onConflictDoUpdate({
-              target: [cartItemTable.userId, cartItemTable.variantId],
-              set: {
-                quantity: rowColumn("excluded", cartItemTable.quantity),
-                addedBy: rowColumn("excluded", cartItemTable.addedBy),
-              },
-            });
+            .update(cartItemTable)
+            .set({ quantity, addedBy })
+            .where(
+              and(eq(cartItemTable.userId, userId), eq(cartItemTable.id, id)),
+            );
         }
+        await writeCartSelections(tx, {
+          set: { userId, addedBy, combine: "add", lines: writes },
+        });
         if (discountCode !== undefined) {
           await tx
             .update(cartTable)
@@ -127,29 +125,46 @@ export const cartService = {
     return await catchConstraints(
       [CartFull],
       db.transaction(async (tx) => {
-        const live = await liveVariants(
-          tx,
-          items.map(({ variantId }) => variantId),
-        ).for("key share", { of: productVariantTable });
-        const liveIds = new Set(live.map(({ id }) => id));
-        const kept = items.filter(({ variantId }) => liveIds.has(variantId));
+        const locked = await lockChoices(tx, items);
+        const live = new Set(
+          (
+            await liveVariants(
+              tx,
+              items.flatMap(({ variantId }) =>
+                locked.has(variantId) ? [variantId] : [],
+              ),
+            )
+          ).map(({ id }) => id),
+        );
+        const reviewed = await reviewChoices(tx, items, locale);
+        const accepted = items.map(
+          ({ variantId }, index) =>
+            live.has(variantId) && !reviewed[index]?.problems.length,
+        );
+        const kept = items.flatMap(({ variantId, quantity }, index) =>
+          accepted[index]
+            ? [
+                {
+                  variantId,
+                  quantity,
+                  selections: reviewed[index]?.selections ?? [],
+                },
+              ]
+            : [],
+        );
         await lockCart(tx, userId);
-        if (kept.length) {
-          await tx
-            .insert(cartItemTable)
-            .values(kept.map((item) => ({ ...item, userId })))
-            .onConflictDoUpdate({
-              target: [cartItemTable.userId, cartItemTable.variantId],
-              set: {
-                quantity: sql`greatest(${cartItemTable.quantity}, ${rowColumn("excluded", cartItemTable.quantity)})`,
-              },
-            });
-        }
+        await writeCartSelections(tx, {
+          set: { userId, combine: "max", lines: kept },
+        });
         return {
           cart: await readPricedCart(tx, userId, locale),
-          skipped: items
-            .filter(({ variantId }) => !liveIds.has(variantId))
-            .map(({ variantId }) => variantId),
+          skipped: [
+            ...new Set(
+              items.flatMap(({ variantId }, index) =>
+                accepted[index] ? [] : [variantId],
+              ),
+            ),
+          ],
         };
       }),
     );
@@ -182,7 +197,11 @@ export const cartService = {
       ip,
       shippingAddress,
       addressConfirmed,
-      items: items.map(({ variantId, quantity }) => ({ variantId, quantity })),
+      items: items.map(({ variantId, quantity, selections }) => ({
+        variantId,
+        quantity,
+        ...(selections.length && { selections }),
+      })),
       discountCode,
       origin,
       locale,

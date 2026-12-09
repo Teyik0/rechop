@@ -31,8 +31,12 @@ import {
   bundleSlotOptionTable,
   bundleSlotTable,
   bundleVariantTranslationTable,
+  cartTable,
   categoryTable,
   categoryTranslationTable,
+  collectionProductTable,
+  collectionTable,
+  collectionTranslationTable,
   imageTable,
   inventoryTable,
   localeTable,
@@ -51,8 +55,16 @@ import {
   verificationTokenTable,
 } from "../drizzle/schema";
 import { env } from "../src/lib/env";
+import type { Selection } from "../src/modules/carts/helpers/choices";
+import type { CartLineWrite } from "../src/modules/carts/helpers/selections";
+import { writeCartSelections } from "../src/modules/carts/helpers/selections";
 import { LANGUAGES } from "../src/modules/locales/model";
-import { bundleContents } from "../src/modules/orders/helpers/bundles";
+import type { Plans } from "../src/modules/orders/helpers/bundles";
+import {
+  bundleChildren,
+  planVariants,
+  readPlans,
+} from "../src/modules/orders/helpers/bundles";
 import {
   priceCart,
   readCart,
@@ -67,6 +79,7 @@ import { slugOf } from "../src/modules/products/helpers/slug";
 import {
   allocationDrift,
   bundleStockDrift,
+  cartKeyDrift,
   listingDrift,
   reservedDrift,
   usageDrift,
@@ -83,6 +96,12 @@ const SLEEVED_VARIANTS = Math.ceil(NUM_PACKS / 3);
 const BUNDLE_ONLY_SHARE = 0.01;
 const PACKAGING_SHARE = 0.2;
 const PACK_LINE_SHARE = 0.05;
+const CHOICE_SHARE = 0.3;
+const PICK_SHARE = 0.5;
+const COLLECTION_SIZE = 40;
+const NUM_COLLECTIONS = Math.ceil(NUM_PRODUCTS / 2000);
+const CART_EVERY = 50;
+const CART_CHOICE_SHARE = 0.5;
 const NUM_CUSTOMERS = NUM_PRODUCTS;
 const NUM_ORDERS = Math.ceil(NUM_PRODUCTS * 0.6);
 const BUYER_EVERY = 3;
@@ -370,6 +389,10 @@ const PACK_THEMES = texts(
 const PACK_SIZES = texts(
   "classic, large, gift edition",
   "classique, grand format, édition cadeau",
+);
+const COLLECTION_THEMES = texts(
+  "smoky picks, fiery picks, sweet picks, floral picks, earthy picks, citrus picks",
+  "sélection fumée, sélection ardente, sélection douce, sélection florale, sélection terreuse, sélection agrumes",
 );
 const PACK_BASES = CATALOG.flatMap(({ bases }) => bases);
 const FIRST_NAMES = words(
@@ -675,10 +698,58 @@ function productStatus(
   return slot < 19 ? "DRAFT" : "ARCHIVED";
 }
 
-async function seedOrders(
+async function seedLines(
   tx: Tx,
-  customers: Awaited<ReturnType<typeof seedUsers>>,
+  keyed: {
+    key: string;
+    quantity: number;
+    selections: Selection[];
+    variantId: string;
+  }[],
+  {
+    packs,
+    cartRows,
+    stockRows,
+  }: {
+    cartRows: Map<string, Awaited<ReturnType<typeof readCart>>[number]>;
+    packs: Set<string>;
+    stockRows: Map<string, Awaited<ReturnType<typeof readStock>>>;
+  },
 ) {
+  const plans = keyed.some(({ variantId }) => packs.has(variantId))
+    ? await readPlans(tx, keyed, LOCALE)
+    : (new Map() as Plans);
+  const unread = planVariants(plans).filter((id) => !stockRows.has(id));
+  const read = unread.length ? await readStock(tx, unread) : [];
+  if (read.length) {
+    for (const [variantId, found] of Map.groupBy(
+      read,
+      (link) => link.variantId,
+    )) {
+      stockRows.set(
+        variantId,
+        found.map((link) => ({ ...link, left: Number.POSITIVE_INFINITY })),
+      );
+    }
+  }
+  return {
+    rows: keyed.flatMap(({ variantId }) => cartRows.get(variantId) ?? []),
+    links: [
+      ...new Set([
+        ...keyed.map(({ variantId }) => variantId),
+        ...planVariants(plans),
+      ]),
+    ].flatMap((variantId) => stockRows.get(variantId) ?? []),
+    levels: [...plans.values()].flatMap(({ children }) =>
+      children.flatMap(({ inventoryId }) =>
+        inventoryId ? [{ inventoryId, left: Number.POSITIVE_INFINITY }] : [],
+      ),
+    ),
+    plans,
+  };
+}
+
+async function readSellable(tx: Tx) {
   const sellable = (kind: "SINGLE" | "BUNDLE", limit?: number) =>
     tx
       .select({ id: productVariantTable.id })
@@ -697,10 +768,20 @@ async function seedOrders(
       )
       .orderBy(productVariantTable.id)
       .limit(limit ?? NUM_PRODUCTS * 5);
-  const variantIds = (await sellable("SINGLE", BEST_SELLERS)).map(
-    ({ id }) => id,
-  );
-  const packIds = (await sellable("BUNDLE")).map(({ id }) => id);
+  return {
+    variantIds: (await sellable("SINGLE", BEST_SELLERS)).map(({ id }) => id),
+    packIds: (await sellable("BUNDLE")).map(({ id }) => id),
+  };
+}
+
+type Sellable = Awaited<ReturnType<typeof readSellable>>;
+
+async function seedOrders(
+  tx: Tx,
+  customers: Awaited<ReturnType<typeof seedUsers>>,
+  { variantIds, packIds }: Sellable,
+  packed: Packed,
+) {
   const packs = new Set(packIds);
   const buyers = customers.filter((_, i) => i % BUYER_EVERY === 0);
   const cartRows = new Map(
@@ -733,12 +814,16 @@ async function seedOrders(
     ].map((variantId) => ({
       variantId,
       quantity: 1 + Math.floor(random() ** 3 * 4),
+      selections: selectionsOf(variantId, packed),
     }));
-    const cart = priceCart(
-      items,
-      items.flatMap(({ variantId }) => cartRows.get(variantId) ?? []),
-      items.flatMap(({ variantId }) => stockRows.get(variantId) ?? []),
-    );
+    const keyed = items.map((item, index) => ({
+      ...item,
+      key: String(index),
+    }));
+    // biome-ignore lint/performance/noAwaitInLoops: Keep seed reads sequential inside the transaction.
+    const read = await seedLines(tx, keyed, { packs, cartRows, stockRows });
+    const { plans } = read;
+    const cart = priceCart(keyed, read);
     if (cart instanceof Error) {
       throw cart;
     }
@@ -755,18 +840,17 @@ async function seedOrders(
       id: nextId(),
       orderId: id,
     }));
-    const contents = lines.some((line) => packs.has(line.variantId))
-      ? // biome-ignore lint/performance/noAwaitInLoops: Keep seed reads sequential inside the transaction.
-        await bundleContents(tx, cart.lines, LOCALE)
-      : new Map<string, never[]>();
-    const children = lines.flatMap((parent) =>
-      (contents.get(parent.variantId) ?? []).map((child) => ({
-        ...child,
-        id: nextId(),
-        orderId: id,
-        parentId: parent.id,
-      })),
-    );
+    const children = lines.flatMap((parent) => {
+      const plan = plans.get(parent.key);
+      return plan
+        ? bundleChildren(parent, plan, read.links).map((child) => ({
+            ...child,
+            id: nextId(),
+            orderId: id,
+            parentId: parent.id,
+          }))
+        : [];
+    });
     orders.push({
       order: {
         ...order,
@@ -781,10 +865,10 @@ async function seedOrders(
         shippingAmount: cart.shippingAmount,
         totalAmount: cart.subtotalAmount + cart.shippingAmount,
       },
-      items: lines.map(({ stock, currency, ...line }) => line),
+      items: lines.map(({ stock, currency, key, ...line }) => line),
       children: children.map(({ stock, ...child }) => child),
       stock: [
-        ...lines.filter((line) => !contents.has(line.variantId)),
+        ...lines.filter((line) => !plans.has(line.key)),
         ...children,
       ].flatMap(({ id: orderItemId, stock }) =>
         stock.map((link) => ({
@@ -813,6 +897,58 @@ async function seedOrders(
   return {
     placed: orders.length,
     withPacks: orders.filter((placed) => placed.children.length).length,
+    withChoices: orders.filter(({ items }) =>
+      items.some((item) => item.configKey),
+    ).length,
+  };
+}
+
+async function writeCarts(
+  tx: Tx,
+  carts: { lines: CartLineWrite[]; userId: string }[],
+) {
+  for (const { userId, lines } of carts) {
+    // biome-ignore lint/performance/noAwaitInLoops: writeCartSelections writes one cart per call.
+    await writeCartSelections(tx, {
+      set: { userId, combine: "add", lines },
+    });
+  }
+}
+
+async function seedCarts(
+  tx: Tx,
+  customers: Awaited<ReturnType<typeof seedUsers>>,
+  { variantIds, packIds }: Sellable,
+  packed: Packed,
+) {
+  const shoppers = customers.filter((_, i) => i % CART_EVERY === 1);
+  if (!(shoppers.length && variantIds.length)) {
+    return { carts: 0, withChoices: 0 };
+  }
+  await insertAll(shoppers, (chunk) =>
+    tx.insert(cartTable).values(chunk.map(({ id }) => ({ userId: id }))),
+  );
+  const choicePacks = packIds.filter((id) => packed.choices.has(id));
+  const carts = shoppers.map(({ id: userId }) => ({
+    userId,
+    lines: Array.from({ length: 1 + Math.floor(random() * 3) }, (_, n) => {
+      const variantId =
+        n === 0 && choicePacks.length && random() < CART_CHOICE_SHARE
+          ? pick(choicePacks)
+          : pick(variantIds);
+      return {
+        variantId,
+        quantity: 1 + Math.floor(random() * 2),
+        selections: selectionsOf(variantId, packed),
+      };
+    }),
+  }));
+  await writeCarts(tx, carts);
+  return {
+    carts: carts.length,
+    withChoices: carts.filter(({ lines }) =>
+      lines.some(({ selections }) => selections.length),
+    ).length,
   };
 }
 
@@ -956,7 +1092,138 @@ function packName() {
   });
 }
 
+interface Member {
+  productId: string;
+  variantId: string;
+}
+
+interface ChoiceSlot {
+  options: { collectionId: string | null; optionId: string }[];
+  quantity: number;
+  slotId: string;
+}
+
+interface Choice {
+  alternatives: Component[];
+  collectionId: string | null;
+  quantity: number;
+}
+
+interface Packed {
+  choices: Map<string, ChoiceSlot>;
+  members: Map<string, Member[]>;
+}
+
+function selectionsOf(bundleVariantId: string, packed: Packed) {
+  const slot = packed.choices.get(bundleVariantId);
+  if (!slot) {
+    return [];
+  }
+  const first = 1 + Math.floor(random() * slot.quantity);
+  const chosen = new Map<string, Selection>();
+  for (const quantity of [first, slot.quantity - first].filter(Boolean)) {
+    const { optionId, collectionId } = pick(slot.options);
+    const member = collectionId
+      ? pick(packed.members.get(collectionId) ?? [])
+      : undefined;
+    const at = `${optionId}/${member?.variantId}`;
+    chosen.set(at, {
+      bundleVariantId,
+      slotId: slot.slotId,
+      optionId,
+      picks: Boolean(collectionId),
+      collectionId,
+      productId: member?.productId ?? null,
+      variantId: member?.variantId ?? null,
+      quantity: (chosen.get(at)?.quantity ?? 0) + quantity,
+    });
+  }
+  return [...chosen.values()];
+}
+
+function choiceOf(pool: Component[], collectionIds: string[]): Choice | null {
+  if (random() >= CHOICE_SHARE) {
+    return null;
+  }
+  const quantity = 2 + Math.floor(random() * 2);
+  if (collectionIds.length && random() < PICK_SHARE) {
+    return { quantity, collectionId: pick(collectionIds), alternatives: [] };
+  }
+  const alternatives = new Map<string, Component>();
+  const wanted = Math.min(2 + Math.floor(random() * 2), pool.length);
+  while (alternatives.size < wanted) {
+    const component = pick(pool);
+    alternatives.set(component.id, component);
+  }
+  return wanted < 2
+    ? null
+    : {
+        quantity,
+        collectionId: null,
+        alternatives: [...alternatives.values()],
+      };
+}
+
+async function seedCollections(tx: Tx, published: Component[]) {
+  const byProduct = Map.groupBy(published, ({ productId }) => productId);
+  const products = [...byProduct.keys()];
+  const size = Math.min(COLLECTION_SIZE, products.length);
+  const collections = Array.from(
+    { length: size ? NUM_COLLECTIONS : 0 },
+    (_, i) => {
+      const members = new Set<string>();
+      while (members.size < size) {
+        members.add(pick(products));
+      }
+      const theme = COLLECTION_THEMES[i % COLLECTION_THEMES.length] as Text;
+      return {
+        id: nextId(),
+        handle: `${slugOf(theme.en)}-${i + 1}`,
+        names: LOCALES.map((locale) => ({
+          locale,
+          name: `${theme[locale]} ${i + 1}`,
+        })),
+        members: [...members],
+      };
+    },
+  );
+  if (collections.length) {
+    await tx
+      .insert(collectionTable)
+      .values(collections.map(({ id, handle }) => ({ id, handle })));
+    await tx
+      .insert(collectionTranslationTable)
+      .values(
+        collections.flatMap(({ id, names }) =>
+          names.map((name) => ({ ...name, collectionId: id })),
+        ),
+      );
+    await insertAll(
+      collections.flatMap(({ id, members }) =>
+        members.map((productId, position) => ({
+          collectionId: id,
+          productId,
+          position,
+        })),
+      ),
+      (chunk) => tx.insert(collectionProductTable).values(chunk),
+    );
+  }
+  return new Map(
+    collections.map(({ id, members }) => [
+      id,
+      members.flatMap((productId) =>
+        (byProduct.get(productId) ?? []).map((variant) => ({
+          productId,
+          variantId: variant.id,
+        })),
+      ),
+    ]),
+  );
+}
+
 interface PackRows {
+  choices: Map<string, ChoiceSlot>;
   images: (typeof imageTable.$inferInsert)[];
   names: (typeof bundleVariantTranslationTable.$inferInsert)[];
   options: (typeof bundleSlotOptionTable.$inferInsert)[];
@@ -966,12 +1233,50 @@ interface PackRows {
   variants: (typeof productVariantTable.$inferInsert)[];
 }
 
+function choiceSlot(
+  rows: PackRows,
+  slot: { bundleVariantId: string; bundleProductId: string; position: number },
+  choice: Choice,
+) {
+  const slotId = nextId();
+  rows.slots.push({ ...slot, id: slotId, quantity: choice.quantity });
+  const options: (typeof bundleSlotOptionTable.$inferInsert & {
+    id: string;
+  })[] = choice.collectionId
+    ? [
+        {
+          id: nextId(),
+          slotId,
+          collectionId: choice.collectionId,
+          picks: true,
+          priceDelta: 50 * Math.floor(random() * 2),
+        },
+      ]
+    : choice.alternatives.map((component, i) => ({
+        id: nextId(),
+        slotId,
+        componentVariantId: component.id,
+        componentProductId: component.productId,
+        priceDelta: 100 * i,
+      }));
+  rows.options.push(...options);
+  rows.choices.set(slot.bundleVariantId, {
+    slotId,
+    quantity: choice.quantity,
+    options: options.map(({ id, collectionId }) => ({
+      optionId: id,
+      collectionId: collectionId ?? null,
+    })),
+  });
+}
+
 function packVariant(
   rows: PackRows,
   pack: { id: string; createdAt: Date; size: Text },
   parts: { component: Component; quantity: number }[],
-  packaging: string | undefined,
+  extra: { choice: Choice | null; packaging: string | undefined },
 ) {
+  const { choice, packaging } = extra;
   const variantId = nextId();
   rows.variants.push({
     id: variantId,
@@ -982,7 +1287,7 @@ function packVariant(
       Math.round(
         parts.reduce(
           (sum, { component, quantity }) => sum + component.price * quantity,
-          0,
+          choice ? choice.quantity * (choice.alternatives[0]?.price ?? 500) : 0,
         ) * 0.9,
       ),
     ),
@@ -1014,6 +1319,17 @@ function packVariant(
     });
     rows.options.push({ id: nextId(), slotId, ...option });
   });
+  if (choice) {
+    choiceSlot(
+      rows,
+      {
+        bundleVariantId: variantId,
+        bundleProductId: pack.id,
+        position: held.length,
+      },
+      choice,
+    );
+  }
 }
 
 async function insertPacks(tx: Tx, rows: PackRows, bundleOnly: Set<string>) {
@@ -1088,6 +1404,8 @@ function packParts(
 
 async function seedPacks(tx: Tx, packaging: { id: string }[]) {
   const { singles, published, hot } = await readComponents(tx);
+  const members = await seedCollections(tx, published);
+  const collectionIds = [...members.keys()];
   const bundleOnly = pickBundleOnly(singles, hot.id);
   const statusOf = new Map(singles.map(({ id, status }) => [id, status]));
   const queues = {
@@ -1103,6 +1421,7 @@ async function seedPacks(tx: Tx, packaging: { id: string }[]) {
   };
   const taken = new Set<string>();
   const rows: PackRows = {
+    choices: new Map(),
     products: [],
     translations: [],
     images: [],
@@ -1116,6 +1435,7 @@ async function seedPacks(tx: Tx, packaging: { id: string }[]) {
   for (let i = 0; i < NUM_PACKS; i += 1) {
     const pack = packProduct(rows, i, taken);
     const draft = pack.status === "DRAFT";
+    const pool = draft ? singles : published;
     const holdsHot = pack.status === "PUBLISHED" && hotPacks < HOT_PACKS;
     hotPacks += Number(holdsHot);
     const sizes = 1 + Math.floor(random() * PACK_SIZES.length);
@@ -1123,18 +1443,16 @@ async function seedPacks(tx: Tx, packaging: { id: string }[]) {
       const parts = packParts(
         holdsHot ? [hot] : [],
         draft ? [queues.DRAFT, queues.PUBLISHED] : [queues.PUBLISHED],
-        draft ? singles : published,
+        pool,
         byId,
       );
       const boxed = random() < PACKAGING_SHARE;
       packed += Number(boxed);
       const box = packed <= SLEEVED_VARIANTS ? sleeve.id : pick(packaging).id;
-      packVariant(
-        rows,
-        { ...pack, size: PACK_SIZES[v] as Text },
-        parts,
-        boxed ? box : undefined,
-      );
+      packVariant(rows, { ...pack, size: PACK_SIZES[v] as Text }, parts, {
+        choice: choiceOf(pool, collectionIds),
+        packaging: boxed ? box : undefined,
+      });
     }
   }
   const left = queues.PUBLISHED.length + queues.DRAFT.length;
@@ -1148,8 +1466,9 @@ async function seedPacks(tx: Tx, packaging: { id: string }[]) {
     rows.variants.map((variant) => variant.id as string),
   );
   console.log(
-    `  · ${rows.variants.length.toLocaleString()} pack variants, ${bundleOnly.size.toLocaleString()} bundleOnly variants, hot variant ${hot.id} in ${hotPacks} packs, ${SLEEVE} in ${Math.min(packed, SLEEVED_VARIANTS)} pack variants`,
+    `  · ${rows.variants.length.toLocaleString()} pack variants, ${rows.choices.size.toLocaleString()} with a choice slot, ${members.size} collections, ${bundleOnly.size.toLocaleString()} bundleOnly variants, hot variant ${hot.id} in ${hotPacks} packs, ${SLEEVE} in ${Math.min(packed, SLEEVED_VARIANTS)} pack variants`,
   );
+  return { choices: rows.choices, members };
 }
 
 async function seedCatalog(
@@ -1590,13 +1909,21 @@ async function seedCatalog(
       ),
   );
   await analyze(tx);
-  if (NUM_PACKS) {
-    await step("packs", seedPacks(tx, packaging));
-  }
+  const packed: Packed = NUM_PACKS
+    ? await step("packs", seedPacks(tx, packaging))
+    : { choices: new Map(), members: new Map() };
   await analyze(tx);
-  const { placed, withPacks } = await step("orders", seedOrders(tx, customers));
+  const sellable = await readSellable(tx);
+  const { placed, withPacks, withChoices } = await step(
+    "orders",
+    seedOrders(tx, customers, sellable, packed),
+  );
   console.log(
-    `  · ${placed.toLocaleString()} orders placed, ${withPacks.toLocaleString()} with a pack`,
+    `  · ${placed.toLocaleString()} orders placed, ${withPacks.toLocaleString()} with a pack, ${withChoices.toLocaleString()} with chosen contents`,
+  );
+  const carts = await step("carts", seedCarts(tx, customers, sellable, packed));
+  console.log(
+    `  · ${carts.carts.toLocaleString()} carts, ${carts.withChoices.toLocaleString()} holding a pack with chosen contents`,
   );
   await step("reserved stock", holdOpenOrders(tx));
   await analyze(tx);
@@ -1644,6 +1971,7 @@ async function main() {
       reserved: await step("reserved drift", reservedDrift({ db: tx })),
       bundleStock: await step("pack stock drift", bundleStockDrift({ db: tx })),
       allocation: await step("allocation drift", allocationDrift({ db: tx })),
+      cartKey: await step("cart key drift", cartKeyDrift({ db: tx })),
     };
     if (Object.values(drift).some((ids) => ids.length)) {
       throw new Error(`Seed drift: ${JSON.stringify(drift)}`);

@@ -432,6 +432,7 @@ export const orderItemTable = pgTable(
     totalPrice: bigint({ mode: "number" }).notNull(),
     discountAmount: integer().default(0).notNull(),
     parentId: uuid(),
+    configKey: text().notNull().default(""),
     allocatedAmount: integer(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -775,6 +776,10 @@ export const bundleSlotTable = pgTable(
       table.bundleVariantId,
       table.position,
     ),
+    unique("BundleSlot_id_bundleVariantId_key").on(
+      table.id,
+      table.bundleVariantId,
+    ),
     index("BundleSlot_bundleProductId_idx").on(table.bundleProductId),
     check("BundleSlot_bundleKind_check", sql`${table.bundleKind} = 'BUNDLE'`),
     check(
@@ -794,6 +799,9 @@ export const bundleSlotOptionTable = pgTable(
     componentProductId: uuid(),
     componentKind: productKind().default("SINGLE").notNull(),
     inventoryId: uuid(),
+    collectionId: uuid(),
+    priceDelta: integer().default(0).notNull(),
+    picks: boolean().default(false).notNull(),
   },
   (table) => [
     foreignKey({
@@ -824,17 +832,46 @@ export const bundleSlotOptionTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
+    foreignKey({
+      columns: [table.collectionId],
+      foreignColumns: [collectionTable.id],
+      name: "BundleSlotOption_collectionId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
     check(
       "BundleSlotOption_one_check",
-      sql`num_nonnulls(${table.componentVariantId}, ${table.inventoryId}) = 1 and (${table.componentVariantId} is null) = (${table.componentProductId} is null)`,
+      sql`num_nonnulls(${table.componentVariantId}, ${table.inventoryId}, ${table.collectionId}) = 1 and (${table.componentVariantId} is null) = (${table.componentProductId} is null)`,
     ),
     check(
       "BundleSlotOption_componentKind_check",
       sql`${table.componentKind} = 'SINGLE'`,
     ),
+    check("BundleSlotOption_priceDelta_check", sql`${table.priceDelta} >= 0`),
+    check(
+      "BundleSlotOption_picks_check",
+      sql`${table.picks} = (${table.collectionId} is not null)`,
+    ),
     unique("BundleSlotOption_key")
-      .on(table.slotId, table.componentVariantId, table.inventoryId)
+      .on(
+        table.slotId,
+        table.componentVariantId,
+        table.inventoryId,
+        table.collectionId,
+      )
       .nullsNotDistinct(),
+    unique("BundleSlotOption_id_slotId_picks_key").on(
+      table.id,
+      table.slotId,
+      table.picks,
+    ),
+    unique("BundleSlotOption_id_collectionId_key").on(
+      table.id,
+      table.collectionId,
+    ),
+    index("BundleSlotOption_collectionId_idx")
+      .on(table.collectionId)
+      .where(sql`${table.collectionId} is not null`),
     index("BundleSlotOption_componentVariantId_idx")
       .on(table.componentVariantId)
       .where(sql`${table.componentVariantId} is not null`),
@@ -1539,6 +1576,7 @@ export const bundleVariantTranslationTable = pgTable(
   {
     variantId: uuid().notNull(),
     productId: uuid().notNull(),
+    bundleKind: productKind().default("BUNDLE").notNull(),
     locale: text().$type<languageCode>().notNull(),
     name: text().notNull(),
   },
@@ -1554,6 +1592,17 @@ export const bundleVariantTranslationTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+    foreignKey({
+      columns: [table.productId, table.bundleKind],
+      foreignColumns: [productTable.id, productTable.kind],
+      name: "BundleVariantTranslation_productId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    check(
+      "BundleVariantTranslation_bundleKind_check",
+      sql`${table.bundleKind} = 'BUNDLE'`,
+    ),
     localeReference(table, "BundleVariantTranslation"),
     uniqueIndex("BundleVariantTranslation_productId_locale_name_key").on(
       table.productId,
@@ -1701,18 +1750,22 @@ export const cartTable = pgTable(
 export const cartItemTable = pgTable(
   "CartItem",
   {
+    id: uuid().primaryKey(),
     userId: text().notNull(),
     variantId: uuid().notNull(),
+    configKey: text("c_configKey").notNull().default(""),
     quantity: integer().notNull(),
     addedBy: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
-    primaryKey({
-      columns: [table.userId, table.variantId],
-      name: "CartItem_pkey",
-    }),
+    unique("CartItem_userId_variantId_configKey_key").on(
+      table.userId,
+      table.variantId,
+      table.configKey,
+    ),
+    unique("CartItem_id_variantId_key").on(table.id, table.variantId),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [cartTable.userId],
@@ -1732,5 +1785,94 @@ export const cartItemTable = pgTable(
       "CartItem_quantity_check",
       sql`${table.quantity} between 1 and 10000`,
     ),
+  ],
+);
+
+export const cartItemSelectionTable = pgTable(
+  "CartItemSelection",
+  {
+    cartItemId: uuid().notNull(),
+    bundleVariantId: uuid().notNull(),
+    slotId: uuid().notNull(),
+    optionId: uuid().notNull(),
+    picks: boolean().notNull(),
+    collectionId: uuid(),
+    productId: uuid(),
+    productKind: productKind().default("SINGLE").notNull(),
+    variantId: uuid(),
+    quantity: integer().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.cartItemId, table.bundleVariantId],
+      foreignColumns: [cartItemTable.id, cartItemTable.variantId],
+      name: "CartItemSelection_cartItemId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.slotId, table.bundleVariantId],
+      foreignColumns: [bundleSlotTable.id, bundleSlotTable.bundleVariantId],
+      name: "CartItemSelection_slotId_fkey",
+    }),
+    foreignKey({
+      columns: [table.optionId, table.slotId, table.picks],
+      foreignColumns: [
+        bundleSlotOptionTable.id,
+        bundleSlotOptionTable.slotId,
+        bundleSlotOptionTable.picks,
+      ],
+      name: "CartItemSelection_optionId_fkey",
+    }),
+    foreignKey({
+      columns: [table.optionId, table.collectionId],
+      foreignColumns: [
+        bundleSlotOptionTable.id,
+        bundleSlotOptionTable.collectionId,
+      ],
+      name: "CartItemSelection_collectionId_fkey",
+    }),
+    foreignKey({
+      columns: [table.variantId, table.productId],
+      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      name: "CartItemSelection_variantId_fkey",
+    }),
+    foreignKey({
+      columns: [table.productId, table.productKind],
+      foreignColumns: [productTable.id, productTable.kind],
+      name: "CartItemSelection_productId_fkey",
+    }),
+    foreignKey({
+      columns: [table.collectionId, table.productId],
+      foreignColumns: [
+        collectionProductTable.collectionId,
+        collectionProductTable.productId,
+      ],
+      name: "CartItemSelection_membership_fkey",
+    }),
+    check(
+      "CartItemSelection_productKind_check",
+      sql`${table.productKind} = 'SINGLE'`,
+    ),
+    check(
+      "CartItemSelection_picks_check",
+      sql`num_nonnulls(${table.collectionId}, ${table.productId}, ${table.variantId}) = case when ${table.picks} then 3 else 0 end`,
+    ),
+    check(
+      "CartItemSelection_quantity_check",
+      sql`${table.quantity} between 1 and 100`,
+    ),
+    unique("CartItemSelection_key")
+      .on(table.cartItemId, table.optionId, table.variantId)
+      .nullsNotDistinct(),
+    index("CartItemSelection_optionId_idx").on(table.optionId),
+    index("CartItemSelection_slotId_idx").on(table.slotId),
+    index("CartItemSelection_bundleVariantId_idx").on(table.bundleVariantId),
+    index("CartItemSelection_productId_idx")
+      .on(table.productId, table.collectionId)
+      .where(sql`${table.productId} is not null`),
+    index("CartItemSelection_variantId_idx")
+      .on(table.variantId)
+      .where(sql`${table.variantId} is not null`),
   ],
 );

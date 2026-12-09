@@ -32,6 +32,17 @@ or {
     },
     register_diagnostic(span=$call, message="VariantInventory is written by linkStock and updateVariants for a single product's links, and derived by refreshBundleStock for a pack: no other function writes it")
   },
+  `$db.$write(cartItemSelectionTable)` as $call where {
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within JsFunctionDeclaration(id = `writeCartSelections`),
+    register_diagnostic(span=$call, message="CartItemSelection is written only by writeCartSelections, which keeps CartItem.c_configKey exact")
+  },
+  written_only_by(
+    table = `cartItemTable`,
+    columns = `configKey`,
+    writer = `writeCartSelections`,
+    message = "CartItem.c_configKey is derived from its selections: only writeCartSelections writes it"
+  ),
   written_only_by(
     table = `inventoryTable`,
     columns = or { `minPerUnit`, `maxPerUnit`, `selling` },

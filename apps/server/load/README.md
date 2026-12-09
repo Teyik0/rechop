@@ -24,9 +24,12 @@ Resets the catalog and orders (identities included), then seeds a fine-food spic
   - bundleOnly: 1% of the single variants (~4,600), a fifth of them on products sold only inside packs (every variant bundleOnly). Each is held by at least one pack; those of draft products only by draft packs, so `?bundleOnly=unsold` finds them
   - fan-out: one hot single variant with its own COUNT stock sits in every variant of 500 published packs (~1,000 pack variants), and one ownerless `pack sleeve` stock fills the packaging slot of 1,000 pack variants; the other packaging slots use the kit packaging
   - a pack's stock links (`VariantInventory`) come from `refreshBundleStock`, its listing from `refreshListing`, as in the API
+  - packs au choix: 30% of the pack variants add a choice slot (quantity 2 or 3). Half of them pick from a collection (one option with `picks`, `priceDelta` 0 or 50), the others offer 2 or 3 single variants (`priceDelta` 0, 100, 200). A pack variant with a choice slot has no `VariantInventory` of its own, as in the API
+- collections: one per 2,000 products (50 at 100,000), each holding 40 published single products, named in English and French (`smoky picks 1`, `sélection fumée 1`)
 - two live languages: English (`en`, the default) and French (`fr`); every category, attribute, value and product is written in both, stocks and orders use English
 - 1 customer per product (100,000) and a dev admin (`admin@seed.spiceworld.test` / `spice-world-admin`, two-factor setup on first sign-in), all under `@seed.spiceworld.test` and recreated on each run; other users are kept
-- 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by one of the buyers (one customer in three, so two thirds of the accounts never order) and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. About 5% of the lines are published packs, split into child lines by `bundleContents` as checkout does: the child lines hold the stock and share the pack price in `allocatedAmount`. `onHand` is the stock left today, after the past sales; paid orders reserve their stock on top of it. No PENDING order: its fake Stripe session could never be cancelled or reconciled
+- 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by one of the buyers (one customer in three, so two thirds of the accounts never order) and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. About 5% of the lines are published packs, split into child lines by `bundleChildren` as checkout does: the child lines hold the stock and share the pack price in `allocatedAmount`. A pack with a choice slot gets random choices (a collection member, or one of the offered variants, split over one or two picks): its child lines follow them and the pack line keeps their `configKey`. `onHand` is the stock left today, after the past sales; paid orders reserve their stock on top of it. No PENDING order: its fake Stripe session could never be cancelled or reconciled
+- carts for one customer in 50 (2,000 at 100,000), 1 to 3 lines of sellable variants; half of them start with a published pack that has a choice slot, with random choices. They are written by `writeCartSelections`, the single writer of `CartItemSelection` and `CartItem.c_configKey`, so cart line ids are random UUIDv7
 
 **Usage:**
 
@@ -35,11 +38,11 @@ bun run load/seed.data.ts        # 100,000 products
 bun run load/seed.data.ts 2000   # any count up to 106,886 (103,680 distinct single names), checked before the reset
 ```
 
-Before the commit it checks the derived data with the drifts the tests use (`listingDrift`, `usageDrift`, `reservedDrift`, `bundleStockDrift`, `allocationDrift` from `tests/utils/drift.ts`): any drift throws and rolls the whole seed back.
+Before the commit it checks the derived data with the drifts the tests use (`listingDrift`, `usageDrift`, `reservedDrift`, `bundleStockDrift`, `allocationDrift`, `cartKeyDrift` from `tests/utils/drift.ts`): any drift throws and rolls the whole seed back.
 
 After the commit it runs `VACUUM (ANALYZE)`: without it, the first reads after a bulk load rewrite every page and the dashboard hits the 8s statement timeout. A failure there keeps the seeded data: rerun `VACUUM (ANALYZE)` alone, no new reset needed.
 
-Reproducible: random choices use a fixed seed and ids are deterministic (sequential UUIDs, `md5` for rows created in SQL), so two runs with the same count produce the same products, packs, variants, stocks and order structure. Timestamps follow the run time and password hashes are salted, so they differ between runs.
+Reproducible: random choices use a fixed seed and ids are deterministic (sequential UUIDs, `md5` for rows created in SQL), so two runs with the same count produce the same products, packs, collections, variants, stocks, order structure and cart contents. Timestamps follow the run time and password hashes are salted, so they differ between runs.
 
 ### `load.test.ts`
 

@@ -7,25 +7,25 @@ import {
   collectionTable,
   collectionTranslationTable,
 } from "../../../drizzle/schema";
-import { patchProblem, VersionConflict } from "../errors";
 import { defaultLocale, lockLocales } from "../locales/helpers/queries";
 import {
   createdTexts,
   editedTexts,
-  textEditProblems,
   translationProblems,
 } from "../locales/helpers/translations";
+import { RELINKED } from "../products/constants";
+import { refreshListing } from "../products/helpers/listing";
+import { settle } from "../products/helpers/stock";
 import type { ExpectedVersion, uuidGuard } from "../shared";
-import { referenced } from "../shared";
 import {
   CollectionFull,
   CollectionHandleTaken,
+  CollectionInBundle,
   CollectionNotFound,
   CollectionProductNotFound,
 } from "./errors";
 import {
   find,
-  membersAfter,
   missingProducts,
   setProducts,
   shape,
@@ -33,6 +33,7 @@ import {
   unchanged,
   withItems,
 } from "./helpers/queries";
+import { reviewPatch } from "./helpers/review";
 import { writeCollectionName } from "./helpers/translations";
 import type * as CollectionModel from "./model";
 
@@ -104,73 +105,70 @@ export const collectionService = {
     productIds: ordered,
     expectedVersion,
   }: uuidGuard & CollectionModel.patchBody & ExpectedVersion) {
-    const result = await catchConstraints(
-      [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
-      db.transaction(async (tx) => {
-        const locales = translations ? await lockLocales(tx) : [];
-        const current = await find(id, tx);
-        if (!current) {
-          return new CollectionNotFound();
-        }
-        if (current.version !== expectedVersion) {
-          return new VersionConflict(
-            "collection",
+    let choicePacks: string[] = [];
+    const attempt = () =>
+      catchConstraints(
+        [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
+        db.transaction(async (tx) => {
+          const reviewed = await reviewPatch(tx, id, {
+            translations,
+            products,
+            productIds: ordered,
             expectedVersion,
-            current.version,
-          );
-        }
-        const invalid = patchProblem([
-          ...(translations
-            ? textEditProblems(
-                { field: "translations", owner: "This collection" },
-                locales,
-                current.name,
-                translations,
-              )
-            : []),
-          ...(await missingProducts(tx, ordered)),
-          ...(await missingProducts(tx, referenced(products), "products")),
-        ]);
-        if (invalid) {
-          return invalid;
-        }
-        const productIds = products
-          ? membersAfter(current.productIds, products)
-          : ordered;
-        if (unchanged(current, { handle, productIds, translations })) {
-          return current;
-        }
-        const [row] = await tx
-          .update(collectionTable)
-          .set({ handle, version: sql`${collectionTable.version} + 1` })
-          .where(
-            and(
-              eq(collectionTable.id, id),
-              eq(collectionTable.version, expectedVersion),
-            ),
-          )
-          .returning({ id: collectionTable.id });
-        if (!row) {
-          return await staleCollection(tx, id, expectedVersion);
-        }
-        if (translations) {
-          await writeCollectionName(tx, id, editedTexts(translations));
-        }
-        if (productIds) {
-          await setProducts(tx, id, productIds);
-        }
-        return (await find(id, tx)) as CollectionModel.collectionResult;
-      }),
-    );
-    return purgeOnSuccess(result, { stale: [tag.products] });
+          });
+          if (reviewed === RELINKED || reviewed instanceof Error) {
+            return reviewed;
+          }
+          const { current, packs, productIds } = reviewed;
+          choicePacks = packs;
+          if (unchanged(current, { handle, productIds, translations })) {
+            return current;
+          }
+          const [row] = await tx
+            .update(collectionTable)
+            .set({ handle, version: sql`${collectionTable.version} + 1` })
+            .where(
+              and(
+                eq(collectionTable.id, id),
+                eq(collectionTable.version, expectedVersion),
+              ),
+            )
+            .returning({ id: collectionTable.id });
+          if (!row) {
+            return await staleCollection(tx, id, expectedVersion);
+          }
+          if (translations) {
+            await writeCollectionName(tx, id, editedTexts(translations));
+          }
+          if (productIds) {
+            await setProducts(tx, id, productIds);
+          }
+          await refreshListing(tx, choicePacks);
+          return (await find(id, tx)) as CollectionModel.collectionResult;
+        }),
+      );
+    const result = await settle(attempt);
+    return purgeOnSuccess(result, {
+      stale: [
+        tag.products,
+        tag.collection(id),
+        ...choicePacks.map(tag.product),
+      ],
+    });
   },
 
   async delete({ id }: uuidGuard) {
-    const [row] = await db
-      .delete(collectionTable)
-      .where(eq(collectionTable.id, id))
-      .returning({ id: collectionTable.id });
-    if (!row) {
+    const deleted = await catchConstraints(
+      [CollectionInBundle],
+      db
+        .delete(collectionTable)
+        .where(eq(collectionTable.id, id))
+        .returning({ id: collectionTable.id }),
+    );
+    if (deleted instanceof Error) {
+      return deleted;
+    }
+    if (!deleted.length) {
       return new CollectionNotFound();
     }
     return purgeOnSuccess(status("OK"), { stale: [tag.products] });

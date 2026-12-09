@@ -19,21 +19,39 @@ import { variantLabel } from "../../products/helpers/variants";
 import { MAX_PRICE } from "../../products/model";
 import { CARD_MINIMUM, FREE_SHIPPING_ABOVE, SHIPPING_COST } from "../constants";
 import {
+  ChoiceIncomplete,
+  ChoiceUnavailable,
   OrderAmountTooLarge,
   VariantBundleOnly,
   VariantNotAvailable,
 } from "../errors";
-import type * as OrderModel from "../model";
+import type { Chosen, Plan, Plans } from "./bundles";
+import {
+  chosenKey,
+  chosenStock,
+  packStock,
+  planVariants,
+  readPlans,
+} from "./bundles";
 
 export type CartLine = Omit<
   typeof orderItemTable.$inferInsert,
   "id" | "orderId" | "productId" | "variantId"
 > & {
+  configKey: string;
+  key: string;
   productId: string;
   variantId: string;
   currency: (typeof productVariantTable.$inferSelect)["currency"];
   stock: { inventoryId: string; quantityPerUnit: number }[];
 };
+
+export interface CartItem {
+  key: string;
+  quantity: number;
+  selections?: Chosen[];
+  variantId: string;
+}
 
 export const readCart = (
   tx: Tx | typeof db,
@@ -130,34 +148,142 @@ function discountLines(
   });
 }
 
+export async function readLines(
+  tx: Tx | typeof db,
+  items: CartItem[],
+  locale: languageCode,
+) {
+  const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
+  if (!variantIds.length) {
+    return { rows: [], links: [], levels: [], plans: new Map() as Plans };
+  }
+  const plans = await readPlans(tx, items, locale);
+  const direct = [
+    ...new Set(
+      [...plans.values()].flatMap(({ children }) =>
+        children.flatMap(({ inventoryId }) => inventoryId ?? []),
+      ),
+    ),
+  ];
+  return {
+    rows: await readCart(tx, variantIds, locale),
+    links: await readStock(tx, [...variantIds, ...planVariants(plans)]),
+    levels: direct.length
+      ? await tx
+          .select({
+            inventoryId: inventoryTable.id,
+            left: available.mapWith(Number),
+          })
+          .from(inventoryTable)
+          .where(inArray(inventoryTable.id, direct))
+      : [],
+    plans,
+  };
+}
+
+export type ReadLines = Awaited<ReturnType<typeof readLines>>;
+
+export const lineInventories = ({ links, levels }: ReadLines) => [
+  ...new Set([...links, ...levels].map(({ inventoryId }) => inventoryId)),
+];
+
+type LineIssue =
+  | VariantNotAvailable
+  | VariantBundleOnly
+  | InsufficientStock
+  | ChoiceIncomplete
+  | ChoiceUnavailable;
+
+type Stock = { inventoryId: string; quantityPerUnit: number; left: number }[];
+
+const unsold = (variantId: string) =>
+  new VariantNotAvailable(`Variant ${variantId} is not available for purchase`);
+
+function lineIssue(
+  variant: ReadLines["rows"][number],
+  plan: Plan | undefined,
+  stock: Stock,
+  lockedIds?: Set<string>,
+) {
+  if (
+    variant.productStatus !== "PUBLISHED" ||
+    (lockedIds && stock.some((link) => !lockedIds.has(link.inventoryId)))
+  ) {
+    return unsold(variant.id);
+  }
+  if (variant.bundleOnly) {
+    return new VariantBundleOnly(variant.id);
+  }
+  if (plan?.problem === "incomplete") {
+    return new ChoiceIncomplete(variant.id);
+  }
+  if (plan?.problem === "unavailable") {
+    return new ChoiceUnavailable(variant.id);
+  }
+}
+
+function shortIssue(
+  {
+    variantId,
+    chosen,
+    stock,
+  }: { variantId: string; chosen: Set<string>; stock: Stock },
+  demand: Map<string, number>,
+) {
+  const rooms = stock.map(({ inventoryId, quantityPerUnit, left }) => ({
+    inventoryId,
+    room: Math.max(
+      Math.floor((left - (demand.get(inventoryId) ?? 0)) / quantityPerUnit),
+      0,
+    ),
+  }));
+  const room = Math.min(...rooms.map((one) => one.room));
+  const empty = rooms.filter((one) => !one.room);
+  return empty.length &&
+    empty.every(({ inventoryId }) => chosen.has(inventoryId))
+    ? new ChoiceUnavailable(variantId)
+    : new InsufficientStock(
+        `Insufficient stock for variant ${variantId}`,
+        room,
+      );
+}
+
 export function checkLines(
-  items: OrderModel.checkoutBody["items"],
-  rows: Awaited<ReturnType<typeof readCart>>,
-  links: Awaited<ReturnType<typeof readStock>>,
+  items: CartItem[],
+  { rows, links, levels, plans }: ReadLines,
   lockedIds?: Set<string>,
 ) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const stockOf = Map.groupBy(links, (link) => link.variantId);
   const demand = new Map<string, number>();
   const lines: CartLine[] = [];
-  const issues = new Map<
-    string,
-    VariantNotAvailable | VariantBundleOnly | InsufficientStock
-  >();
-  const short: { variantId: string; stock: typeof links }[] = [];
-  for (const { variantId, quantity } of items) {
+  const issues = new Map<string, LineIssue>();
+  const short: {
+    key: string;
+    variantId: string;
+    chosen: Set<string>;
+    stock: Stock;
+  }[] = [];
+  const leftOf = new Map(
+    [...links, ...levels].map(({ inventoryId, left }) => [inventoryId, left]),
+  );
+  for (const { key, variantId, quantity } of items) {
     const variant = byId.get(variantId);
-    const stock = stockOf.get(variantId) ?? [];
+    const plan = plans.get(key);
     if (!variant) {
-      issues.set(
-        variantId,
-        new VariantNotAvailable(
-          `Variant ${variantId} is not available for purchase`,
-        ),
-      );
+      issues.set(key, unsold(variantId));
       continue;
     }
+    const stock = plan
+      ? packStock(plan, links).map((link) => ({
+          ...link,
+          left: leftOf.get(link.inventoryId) ?? 0,
+        }))
+      : (stockOf.get(variantId) ?? []);
+    const unitPrice = variant.price + (plan?.surcharge ?? 0);
     lines.push({
+      key,
+      configKey: chosenKey(plan),
       productId: variant.productId,
       productName: variant.productName,
       variantId,
@@ -168,25 +294,14 @@ export function checkLines(
         inventoryId,
         quantityPerUnit,
       })),
-      unitPrice: variant.price,
+      unitPrice,
       quantity,
-      totalPrice: variant.price * quantity,
+      totalPrice: unitPrice * quantity,
       discountAmount: 0,
     });
-    if (
-      variant.productStatus !== "PUBLISHED" ||
-      (lockedIds && stock.some((link) => !lockedIds.has(link.inventoryId)))
-    ) {
-      issues.set(
-        variantId,
-        new VariantNotAvailable(
-          `Variant ${variantId} is not available for purchase`,
-        ),
-      );
-      continue;
-    }
-    if (variant.bundleOnly) {
-      issues.set(variantId, new VariantBundleOnly(variantId));
+    const issue = lineIssue(variant, plan, stock, lockedIds);
+    if (issue) {
+      issues.set(key, issue);
       continue;
     }
     const needs = stock.map(({ inventoryId, quantityPerUnit, left }) => ({
@@ -195,26 +310,20 @@ export function checkLines(
       needed: (demand.get(inventoryId) ?? 0) + quantity * quantityPerUnit,
     }));
     if (needs.some(({ left, needed }) => left < needed)) {
-      short.push({ variantId, stock });
+      short.push({
+        key,
+        variantId,
+        chosen: chosenStock(plan, links),
+        stock,
+      });
       continue;
     }
     for (const { inventoryId, needed } of needs) {
       demand.set(inventoryId, needed);
     }
   }
-  for (const { variantId, stock } of short) {
-    const room = Math.min(
-      ...stock.map(({ inventoryId, quantityPerUnit, left }) =>
-        Math.floor((left - (demand.get(inventoryId) ?? 0)) / quantityPerUnit),
-      ),
-    );
-    issues.set(
-      variantId,
-      new InsufficientStock(
-        `Insufficient stock for variant ${variantId}`,
-        Math.max(room, 0),
-      ),
-    );
+  for (const line of short) {
+    issues.set(line.key, shortIssue(line, demand));
   }
   return { lines, issues };
 }
@@ -265,13 +374,12 @@ export function refusal(
 }
 
 export function priceCart(
-  items: OrderModel.checkoutBody["items"],
-  rows: Awaited<ReturnType<typeof readCart>>,
-  links: Awaited<ReturnType<typeof readStock>>,
+  items: CartItem[],
+  read: ReadLines,
   lockedIds?: Set<string>,
   discount?: CartDiscount,
 ) {
-  const { lines, issues } = checkLines(items, rows, links, lockedIds);
+  const { lines, issues } = checkLines(items, read, lockedIds);
   const [issue] = issues.values();
   if (issue) {
     return issue;

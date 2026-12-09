@@ -14,6 +14,13 @@ import { RELINKED } from "../constants";
 import { ProductInBundle } from "../errors";
 import type * as ProductModel from "../model";
 import {
+  collectionPacks,
+  lockCollections,
+  membersOf,
+  newPacks,
+  stockOfProducts,
+} from "./choice";
+import {
   adjustedConsumers,
   lockProducts,
   lockStock,
@@ -114,16 +121,20 @@ export async function lockBundleWrite(
     bundleVariantIds,
     componentVariantIds,
     inventoryIds,
+    collectionIds,
     productIds,
   }: {
     bundleVariantIds: string[];
+    collectionIds: string[];
     componentVariantIds: string[];
     inventoryIds: string[];
     productIds: string[];
   },
 ) {
+  const members = await membersOf(tx, collectionIds);
   const locked = await lockStock(tx, [
     ...(await drawnBy(tx, [...bundleVariantIds, ...componentVariantIds])),
+    ...(await stockOfProducts(tx, members)),
     ...inventoryIds,
   ]);
   const variantIds = [
@@ -141,7 +152,16 @@ export async function lockBundleWrite(
   if (drawn.some((inventoryId) => !locked.has(inventoryId))) {
     return RELINKED;
   }
-  await lockProducts(tx, productIds);
+  await lockProducts(tx, [...productIds, ...members]);
+  await lockCollections(tx, collectionIds, "share");
+  const settled = await membersOf(tx, collectionIds);
+  const restocked = await stockOfProducts(tx, settled);
+  if (
+    settled.join() !== members.join() ||
+    restocked.some((inventoryId) => !locked.has(inventoryId))
+  ) {
+    return RELINKED;
+  }
   return locked;
 }
 
@@ -196,9 +216,13 @@ export async function lockSinglePatch(
     stockUpdates,
     held = [],
     updated = [],
+    packs,
+    collectionIds,
     ...refs
   }: Parameters<typeof stockConflict>[1] & {
     blocking: ProductModel.productStatus[];
+    collectionIds: string[];
+    packs: string[] | false;
     productId: string;
     restocked: string[];
     stockUpdates: Parameters<typeof adjustedConsumers>[1];
@@ -228,9 +252,20 @@ export async function lockSinglePatch(
   }
   await lockProducts(tx, [
     productId,
+    ...(packs || []),
     ...(await adjustedConsumers(tx, stockUpdates)),
     ...bundles.map((bundle) => bundle.productId),
   ]);
+  await lockCollections(tx, collectionIds, "update");
+  if (
+    packs &&
+    newPacks(
+      await collectionPacks(tx, { productIds: [productId], collectionIds }),
+      packs,
+    )
+  ) {
+    return RELINKED;
+  }
   const live = blocking.length
     ? await bundlesOf(tx, variantIds, inArray(productTable.status, blocking))
     : [];

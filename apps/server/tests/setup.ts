@@ -12,6 +12,7 @@ import { createTestDatabase } from "./utils/db-manager";
 import {
   allocationDrift,
   bundleStockDrift,
+  cartKeyDrift,
   discountUsedDrift,
   listingDrift,
   reservedDrift,
@@ -38,6 +39,7 @@ afterAll(async () => {
       discountUsed: await discountUsedDrift(testDb),
       bundleStock: await bundleStockDrift(testDb),
       allocation: await allocationDrift(testDb),
+      cartKey: await cartKeyDrift(testDb),
     }).toEqual({
       listing: [],
       usage: [],
@@ -45,6 +47,7 @@ afterAll(async () => {
       discountUsed: [],
       bundleStock: [],
       allocation: [],
+      cartKey: [],
     });
   } finally {
     await db.$client.close();

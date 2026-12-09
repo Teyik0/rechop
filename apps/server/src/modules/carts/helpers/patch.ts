@@ -1,14 +1,17 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { asc, inArray } from "drizzle-orm";
 
-import { productVariantTable } from "../../../../drizzle/schema";
+import { patchProblem } from "../../errors";
 import type { languageCode } from "../../locales/model";
 import { MAX_QUANTITY } from "../../orders/constants";
 import { VariantNotAvailable } from "../../orders/errors";
+import { configKey } from "../../orders/helpers/bundles";
 import { refusal, sumLines } from "../../orders/helpers/cart";
-import { QuantityTooLarge } from "../errors";
+import { CartLineNotFound, QuantityTooLarge } from "../errors";
 import type * as CartModel from "../model";
-import { checkItems, lockCart, readItems } from "./queries";
+import { lockChoices, reviewChoices } from "./choices";
+import type { PricedItem } from "./queries";
+import { checkItems, keyed, lockCart, readItems } from "./queries";
+import type { CartLineWrite } from "./selections";
 
 export async function patchedItems(
   tx: Tx,
@@ -16,61 +19,73 @@ export async function patchedItems(
   items: CartModel.patchBody["items"],
   locale: languageCode,
 ) {
-  const changed = [...(items?.add ?? []), ...(items?.set ?? [])];
+  const added = items?.add ?? [];
+  const set = items?.set ?? [];
   const removed = new Set(items?.remove);
-  const locked = changed.length
-    ? await tx
-        .select({ id: productVariantTable.id })
-        .from(productVariantTable)
-        .where(
-          inArray(
-            productVariantTable.id,
-            changed.map(({ variantId }) => variantId),
-          ),
-        )
-        .orderBy(asc(productVariantTable.id))
-        .for("key share")
-    : [];
-  const lockedIds = new Set(locked.map(({ id }) => id));
-  const missing = changed.find(({ variantId }) => !lockedIds.has(variantId));
-  if (missing) {
-    return new VariantNotAvailable(
-      `Variant ${missing.variantId} is not available for purchase`,
-    );
-  }
+  const locked = await lockChoices(tx, added);
+  const reviewed = await reviewChoices(tx, added, locale);
   await lockCart(tx, userId);
   const current = await readItems(tx, userId);
-  const held = new Map(
-    current.map(({ variantId, quantity }) => [variantId, quantity]),
+  const unknown = [...set.map(({ id }) => id), ...removed].filter(
+    (id) => !current.some((line) => line.id === id),
   );
-  const added = (items?.add ?? []).map(({ variantId, quantity }) => ({
-    variantId,
-    quantity: (held.get(variantId) ?? 0) + quantity,
-  }));
-  const tooLarge = added.find(({ quantity }) => quantity > MAX_QUANTITY);
+  const gone = added.filter(({ variantId }) => !locked.has(variantId));
+  const rejected = patchProblem([
+    ...(unknown.length ? [new CartLineNotFound("items", unknown)] : []),
+    ...reviewed.flatMap(({ problems }) => problems),
+    ...gone.map(
+      ({ variantId }) =>
+        new VariantNotAvailable(
+          `Variant ${variantId} is not available for purchase`,
+        ),
+    ),
+  ]);
+  if (rejected) {
+    return rejected;
+  }
+  const quantityOf = new Map(set.map(({ id, quantity }) => [id, quantity]));
+  const next: (PricedItem & { configKey: string })[] = current.flatMap(
+    (line) =>
+      removed.has(line.id)
+        ? []
+        : [{ ...line, quantity: quantityOf.get(line.id) ?? line.quantity }],
+  );
+  const touched = new Set(next.filter(({ id }) => quantityOf.has(id ?? "")));
+  const writes: CartLineWrite[] = added.map((item, index) => {
+    const selections = reviewed[index]?.selections ?? [];
+    const key = configKey(selections);
+    const held = next.find(
+      (line) => line.variantId === item.variantId && line.configKey === key,
+    );
+    if (held) {
+      held.quantity += item.quantity;
+      touched.add(held);
+    } else {
+      const line = { ...item, id: null, configKey: key, addedBy: null };
+      next.push(line);
+      touched.add(line);
+    }
+    return { variantId: item.variantId, quantity: item.quantity, selections };
+  });
+  const tooLarge = next.find(({ quantity }) => quantity > MAX_QUANTITY);
   if (tooLarge) {
     return new QuantityTooLarge(
       `Variant ${tooLarge.variantId} would exceed ${MAX_QUANTITY} units in the cart`,
     );
   }
-  const set = [...added, ...(items?.set ?? [])];
-  const setIds = new Set(set.map(({ variantId }) => variantId));
-  const next = [
-    ...current.filter(
-      ({ variantId }) => !(removed.has(variantId) || setIds.has(variantId)),
-    ),
-    ...set,
-  ];
-  if (!set.length) {
-    return { next, set };
+  const result = { next, writes };
+  if (!touched.size) {
+    return result;
   }
-  const { lines, issues } = await checkItems(tx, next, locale);
-  const issue = set.map(({ variantId }) => issues.get(variantId)).find(Boolean);
+  const priced = keyed(next);
+  const { lines, issues } = await checkItems(tx, priced, locale);
+  const issue = priced
+    .filter((_, index) => touched.has(next[index] as (typeof next)[number]))
+    .map(({ key }) => issues.get(key))
+    .find(Boolean);
   return (
     issue ??
-    refusal(sumLines(lines.filter((line) => !issues.has(line.variantId)))) ?? {
-      next,
-      set,
-    }
+    refusal(sumLines(lines.filter(({ key }) => !issues.has(key)))) ??
+    result
   );
 }

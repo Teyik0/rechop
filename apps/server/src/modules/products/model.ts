@@ -37,6 +37,8 @@ export const MAX_BULK_PRODUCTS = 100;
 const MAX_OPERATIONS = 100;
 export const MAX_BUNDLE_SLOTS = 20;
 export const MAX_SLOT_QUANTITY = 100;
+export const MAX_SLOT_OPTIONS = 20;
+export const MAX_PICKABLE_VARIANTS = 100;
 const MAX_DESCRIPTION = 5000;
 
 const bundleOnly = t.Boolean({
@@ -280,17 +282,31 @@ export type singleVariantOperations = UnwrapSchema<
 
 const slotQuantity = t.Integer({ minimum: 1, maximum: MAX_SLOT_QUANTITY });
 
+const priceDelta = t.Integer({
+  minimum: 0,
+  maximum: MAX_PRICE,
+  description:
+    "Added to the pack price for each item of the slot the customer takes from this option. 0 when omitted.",
+});
+
 export const slotOption = t.Union([
-  t.ObjectClosed({ variantId: uuid }),
-  t.ObjectClosed({ inventoryId: uuid }),
+  t.ObjectClosed({ variantId: uuid, priceDelta: t.Optional(priceDelta) }),
+  t.ObjectClosed({ inventoryId: uuid, priceDelta: t.Optional(priceDelta) }),
+  t.ObjectClosed(
+    { collectionId: uuid, priceDelta: t.Optional(priceDelta) },
+    {
+      description:
+        "Any variant of the published single products of this collection, bundleOnly ones included.",
+    },
+  ),
 ]);
 export type slotOption = UnwrapSchema<typeof slotOption>;
 
 const slotOptions = t.Array(slotOption, {
   minItems: 1,
-  maxItems: 1,
+  maxItems: MAX_SLOT_OPTIONS,
   description:
-    "Exactly one option: a variant of a single product, or a stock such as a gift box.",
+    "What the customer may put in the slot, each target once: a variant of a single product, a stock such as a gift box, or a collection. One variant or stock alone makes a fixed slot; more options, or a collection, let the customer choose.",
 });
 
 const slotCreate = t.ObjectClosed({
@@ -301,12 +317,9 @@ const slotCreate = t.ObjectClosed({
 export const optionOperations = t.CrudOperations(
   "Option",
   slotOption,
-  t.Union([
-    t.ObjectClosed({ id: uuid, variantId: uuid }),
-    t.ObjectClosed({ id: uuid, inventoryId: uuid }),
-  ]),
-  MAX_OPERATIONS,
-  "A slot keeps exactly one option.",
+  t.Edit({ priceDelta: t.Optional(priceDelta) }),
+  MAX_SLOT_OPTIONS,
+  `A slot keeps 1 to ${MAX_SLOT_OPTIONS} options, each target once. An update changes only priceDelta: to change what an option holds, delete it and create another.`,
 );
 export type optionOperations = UnwrapSchema<typeof optionOperations>;
 
@@ -633,30 +646,56 @@ export const singleResult = t.ObjectClosed({
 });
 export type singleResult = UnwrapSchema<typeof singleResult>;
 
-const componentOption = <T extends Text>(text: T) =>
+const pickable = <T extends Text>(text: T) =>
   t.ObjectClosed({
-    id: uuid,
     variantId: uuid,
     productId: uuid,
     productName: text,
     label: t.Nullable(text),
     sku: t.Nullable(t.String()),
     price: t.Integer(),
+    stockState,
+  });
+
+const optionPrice = { priceDelta: t.Integer() };
+
+const componentOption = <T extends Text>(text: T) =>
+  t.ObjectClosed({
+    id: uuid,
+    ...pickable(text).properties,
+    ...optionPrice,
   });
 
 const stockOption = t.ObjectClosed({
   id: uuid,
   inventoryId: uuid,
   inventoryName: t.String(),
+  ...optionPrice,
+  stockState,
 });
 
 const publicStockOption = t.ObjectClosed(
-  { id: uuid, name: t.String() },
+  { id: uuid, name: t.String(), ...optionPrice, stockState },
   {
     description:
       "A stock such as a gift box, by the name the order lines show.",
   },
 );
+
+const collectionOption = <T extends Text>(text: T) =>
+  t.ObjectClosed(
+    {
+      id: uuid,
+      collectionId: uuid,
+      collectionName: text,
+      ...optionPrice,
+      variants: t.Array(pickable(text), {
+        maxItems: MAX_PICKABLE_VARIANTS,
+        description: `What the customer may pick: the variants of the published single products of the collection, in collection order, at most ${MAX_PICKABLE_VARIANTS}.`,
+      }),
+    },
+    { description: "Any variant of a collection." },
+  );
 
 const bundleSlots = <O extends Parameters<typeof t.ArrayUnbounded>[0]>(
   options: O,
@@ -675,14 +714,31 @@ const bundleVariantResult = t.ObjectClosed({
   sku: t.Nullable(t.String()),
   price: t.Integer(),
   currency,
-  available: t.Nullable(stockAmount),
+  available: t.Nullable(stockAmount, {
+    description:
+      "How many can be made from the stock, or null when no stock limits it or when a slot lets the customer choose.",
+  }),
   stockState,
+  choice: t.Boolean({
+    description:
+      "A slot lets the customer choose: it has more than one option, or a collection.",
+  }),
+  fromPrice: t.Integer({
+    description:
+      "The lowest price the customer can pay: price plus, for each slot, its cheapest priceDelta times its quantity.",
+  }),
   value: t.Integer({
     description:
-      "What the contents cost bought apart: each component price times its slot quantity. Read only.",
+      "What the contents cost bought apart: each component price times its slot quantity, the cheapest one a slot offers. Read only.",
   }),
   names: translated,
-  slots: bundleSlots(t.Union([componentOption(translated), stockOption])),
+  slots: bundleSlots(
+    t.Union([
+      componentOption(translated),
+      stockOption,
+      collectionOption(translated),
+    ]),
+  ),
 });
 
 export const bundleResult = t.ObjectClosed({
@@ -761,7 +817,11 @@ export const publicBundleResult = t.ObjectClosed({
         .properties,
       name: t.String(),
       slots: bundleSlots(
-        t.Union([componentOption(t.String()), publicStockOption]),
+        t.Union([
+          componentOption(t.String()),
+          publicStockOption,
+          collectionOption(t.String()),
+        ]),
       ),
     }),
   ),

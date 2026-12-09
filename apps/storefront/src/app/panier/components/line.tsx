@@ -5,6 +5,14 @@ import { Quantity } from "../../../components/quantity";
 import { formatPrice } from "../../../lib/format";
 import { ghost, shot, textLink } from "../../../lib/styles";
 
+const GONE: Partial<
+  Record<NonNullable<cart["lines"][number]["issue"]>, string>
+> = {
+  BUNDLE_ONLY: "En coffret uniquement",
+  CHOICE_INCOMPLETE: "À recomposer",
+  CHOICE_UNAVAILABLE: "À recomposer",
+};
+
 const dot =
   "flex items-start gap-2 text-[13px] before:mt-[7px] before:size-[7px] before:shrink-0 before:rounded-full";
 
@@ -19,7 +27,7 @@ export function Line({
   onQuantity: (quantity: number) => void;
   pending: boolean;
 }) {
-  const gone = line.issue === "UNAVAILABLE" || line.issue === "BUNDLE_ONLY";
+  const gone = Boolean(line.issue && line.issue !== "INSUFFICIENT_STOCK");
   const href = `/produits/${line.productSlug}`;
   const total = `text-[19px]/[1.2] tracking-[-0.01em] tabular-nums ${gone ? "text-mute line-through" : ""}`;
   return (
@@ -49,6 +57,16 @@ export function Line({
           {line.variantName ? `${line.variantName} · ` : null}
           {formatPrice(line.unitPrice)} l’unité
         </p>
+        {line.selections.length ? (
+          <ul className="text-[13px] opacity-80">
+            {line.selections.map((choice) => (
+              <li key={`${choice.optionId}:${choice.variantId ?? ""}`}>
+                {choice.quantity} × {choice.name}
+                {choice.variantName ? ` · ${choice.variantName}` : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {by ? (
           <p className="text-label border-ink/40 inline-flex items-center gap-1.5 justify-self-start border border-dashed px-2 py-[3px] uppercase">
             <BotIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -63,7 +81,7 @@ export function Line({
       <div className="col-span-2 flex items-center justify-between gap-4 sm:col-start-2">
         {gone ? (
           <span className="text-label text-mute uppercase">
-            {line.issue === "BUNDLE_ONLY" ? "En coffret uniquement" : "Épuisé"}
+            {GONE[line.issue ?? "UNAVAILABLE"] ?? "Épuisé"}
           </span>
         ) : (
           <Quantity
@@ -104,6 +122,27 @@ function Issue({
           pour continuer, ou{" "}
           <a className={textLink} href={`/produits/${line.productSlug}/`}>
             choisissez un coffret qui le contient
+          </a>
+          .
+        </span>
+      </p>
+    );
+  }
+  if (
+    line.issue === "CHOICE_INCOMPLETE" ||
+    line.issue === "CHOICE_UNAVAILABLE"
+  ) {
+    return (
+      <p className={`${dot} before:bg-ember`}>
+        <span>
+          <b className="font-medium">
+            {line.issue === "CHOICE_INCOMPLETE"
+              ? "Ce coffret a changé."
+              : "Un article choisi n’est plus disponible."}
+          </b>{" "}
+          Retirez-le puis{" "}
+          <a className={textLink} href={`/produits/${line.productSlug}/`}>
+            composez-le à nouveau
           </a>
           .
         </span>

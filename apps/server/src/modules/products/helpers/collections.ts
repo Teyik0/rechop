@@ -5,6 +5,7 @@ import {
   collectionProductTable,
   collectionTable,
 } from "../../../../drizzle/schema";
+import { writeCartSelections } from "../../carts/helpers/selections";
 import { referenced } from "../../shared";
 
 interface Membership {
@@ -12,16 +13,16 @@ interface Membership {
   productId: string;
 }
 
-export async function setCollections(
+export async function planCollections(
   tx: Tx,
   changes: { productId: string; add?: string[]; remove?: string[] }[],
 ) {
-  const { collectionId, position, productId } = collectionProductTable;
+  const { collectionId, productId } = collectionProductTable;
   const involved = [
     ...new Set(changes.flatMap((change) => referenced(change))),
   ];
   if (!involved.length) {
-    return;
+    return { added: [], removed: [] };
   }
   await tx
     .select({ id: collectionTable.id })
@@ -49,12 +50,47 @@ export async function setCollections(
     );
   const rowsOf = (change: { productId: string }, ids: string[] = []) =>
     ids.map((id) => ({ productId: change.productId, collectionId: id }));
-  const added = changes.flatMap((change) =>
-    rowsOf(change, change.add).filter((row) => !isMember(row)),
-  );
   const removed = changes.flatMap((change) =>
     rowsOf(change, change.remove).filter(isMember),
   );
+  await lockMemberships(tx, removed);
+  return {
+    added: changes.flatMap((change) =>
+      rowsOf(change, change.add).filter((row) => !isMember(row)),
+    ),
+    removed,
+  };
+}
+
+export async function lockMemberships(tx: Tx, memberships: Membership[]) {
+  if (memberships.length) {
+    await tx
+      .select({ productId: collectionProductTable.productId })
+      .from(collectionProductTable)
+      .where(membersIn(memberships))
+      .orderBy(
+        asc(collectionProductTable.collectionId),
+        asc(collectionProductTable.productId),
+      )
+      .for("update");
+  }
+}
+
+const membersIn = (memberships: Membership[]) =>
+  or(
+    ...memberships.map((row) =>
+      and(
+        eq(collectionProductTable.productId, row.productId),
+        eq(collectionProductTable.collectionId, row.collectionId),
+      ),
+    ),
+  );
+
+export async function applyCollections(
+  tx: Tx,
+  { added, removed }: Awaited<ReturnType<typeof planCollections>>,
+) {
+  const { collectionId, position } = collectionProductTable;
   const changed = new Set(
     [...added, ...removed].map((row) => row.collectionId),
   );
@@ -66,18 +102,7 @@ export async function setCollections(
     .set({ version: sql`${collectionTable.version} + 1` })
     .where(inArray(collectionTable.id, [...changed]));
   if (removed.length) {
-    await tx
-      .delete(collectionProductTable)
-      .where(
-        or(
-          ...removed.map((row) =>
-            and(
-              eq(productId, row.productId),
-              eq(collectionId, row.collectionId),
-            ),
-          ),
-        ),
-      );
+    await tx.delete(collectionProductTable).where(membersIn(removed));
   }
   if (!added.length) {
     return;
@@ -97,4 +122,15 @@ export async function setCollections(
       return { ...row, position: at };
     }),
   );
+}
+
+export async function setCollections(
+  tx: Tx,
+  changes: { productId: string; add?: string[]; remove?: string[] }[],
+) {
+  const plan = await planCollections(tx, changes);
+  if (plan.removed.length) {
+    await writeCartSelections(tx, { drop: { memberships: plan.removed } });
+  }
+  await applyCollections(tx, plan);
 }

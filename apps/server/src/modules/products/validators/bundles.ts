@@ -1,22 +1,31 @@
 import { editProblems } from "../../locales/helpers/translations";
+import { repeated } from "../../shared";
 import {
   BundleComponentNotFound,
   BundleInBundle,
   BundleOptionNotFound,
+  BundleOptionTwice,
   BundleSlotNotFound,
   InvalidBundle,
   PublishPriceRequired,
-  StockNotFound,
   VariantKindMismatch,
   VariantsValidationFailed,
 } from "../errors";
 import type { Components } from "../helpers/bundles";
 import type * as ProductModel from "../model";
-import { MAX_BUNDLE_SLOTS } from "../model";
+import { MAX_BUNDLE_SLOTS, MAX_PRICE, MAX_SLOT_OPTIONS } from "../model";
 import { unknownIds } from "./operations";
 
 type BundleVariant = ProductModel.bundleResult["variants"][number];
 type Option = ProductModel.slotOption;
+type SavedOption = BundleVariant["slots"][number]["options"][number];
+
+export const targetOf = (option: Option | SavedOption) => {
+  if ("variantId" in option) {
+    return option.variantId;
+  }
+  return "inventoryId" in option ? option.inventoryId : option.collectionId;
+};
 
 export function splitVariantOperations(
   kind: ProductModel.productKind,
@@ -51,44 +60,49 @@ export function splitVariantOperations(
     : { single: vOps as ProductModel.singleVariantOperations | undefined };
 }
 
-const slotOptions = ({
+const sentSlots = ({
   create = [],
   update = [],
 }: ProductModel.bundleVariantOperations) => [
-  ...create.flatMap(({ slots }) => slots.flatMap(({ options }) => options)),
+  ...create.flatMap(({ slots }) => slots.map(({ options }) => options)),
   ...update.flatMap(({ slots }) => [
-    ...(slots?.create ?? []).flatMap(({ options }) => options),
-    ...(slots?.update ?? []).flatMap(({ options }) => [
-      ...(options?.create ?? []),
-      ...(options?.update ?? []),
-    ]),
+    ...(slots?.create ?? []).map(({ options }) => options),
+    ...(slots?.update ?? []).flatMap(({ options }) =>
+      options?.create ? [options.create] : [],
+    ),
   ]),
 ];
 
-export const sentComponents = (vOps: ProductModel.bundleVariantOperations) => {
-  const options: Option[] = slotOptions(vOps);
-  return {
-    variantIds: [
-      ...new Set(
-        options.flatMap((option) =>
-          "variantId" in option ? [option.variantId] : [],
-        ),
+const optionTargets = (options: (Option | SavedOption)[]) => ({
+  variantIds: [
+    ...new Set(
+      options.flatMap((option) =>
+        "variantId" in option ? [option.variantId] : [],
       ),
-    ],
-    inventoryIds: [
-      ...new Set(
-        options.flatMap((option) =>
-          "inventoryId" in option ? [option.inventoryId] : [],
-        ),
+    ),
+  ],
+  inventoryIds: [
+    ...new Set(
+      options.flatMap((option) =>
+        "inventoryId" in option ? [option.inventoryId] : [],
       ),
-    ],
-  };
-};
+    ),
+  ],
+  collectionIds: [
+    ...new Set(
+      options.flatMap((option) =>
+        "collectionId" in option ? [option.collectionId] : [],
+      ),
+    ),
+  ],
+});
+
+export const sentComponents = (vOps: ProductModel.bundleVariantOperations) =>
+  optionTargets(sentSlots(vOps).flat());
 
 export function componentProblems(
   variantIds: string[],
   components: Components,
-  missingStocks: string[],
 ) {
   const found = new Map(
     components.map((component) => [component.id, component]),
@@ -98,8 +112,97 @@ export function componentProblems(
   return [
     ...(missing.length ? [new BundleComponentNotFound(missing)] : []),
     ...(bundles.length ? [new BundleInBundle(bundles)] : []),
-    ...(missingStocks.length ? [new StockNotFound(missingStocks)] : []),
   ];
+}
+
+export function resultingVariants(
+  current: BundleVariant[],
+  {
+    create = [],
+    update = [],
+    delete: deleted = [],
+  }: ProductModel.bundleVariantOperations = {},
+) {
+  const updates = new Map(update.map((op) => [op.id, op]));
+  const kept = current
+    .filter(({ id }) => !deleted.includes(id))
+    .map((variant) => {
+      const op = updates.get(variant.id);
+      const slotOps = op?.slots ?? {};
+      return {
+        id: variant.id,
+        price: op?.price ?? variant.price,
+        slots: [
+          ...variant.slots
+            .filter(({ id }) => !slotOps.delete?.includes(id))
+            .map((slot) => {
+              const slotOp = slotOps.update?.find(({ id }) => id === slot.id);
+              const optionOps = slotOp?.options ?? {};
+              const deltas = new Map(
+                (optionOps.update ?? []).map(({ id, priceDelta }) => [
+                  id,
+                  priceDelta,
+                ]),
+              );
+              const options: (Option | SavedOption)[] = [
+                ...slot.options
+                  .filter(({ id }) => !optionOps.delete?.includes(id))
+                  .map((option) => ({
+                    ...option,
+                    priceDelta: deltas.get(option.id) ?? option.priceDelta,
+                  })),
+                ...(optionOps.create ?? []),
+              ];
+              return { quantity: slotOp?.quantity ?? slot.quantity, options };
+            }),
+          ...(slotOps.create ?? []),
+        ],
+      };
+    });
+  return [
+    ...kept,
+    ...create.map(({ price, slots }) => ({ id: undefined, price, slots })),
+  ];
+}
+
+type Resulting = ReturnType<typeof resultingVariants>;
+
+export const resultingTargets = (resulting: Resulting) =>
+  optionTargets(
+    resulting.flatMap(({ slots }) => slots.flatMap(({ options }) => options)),
+  );
+
+export function optionTwiceProblems(resulting: Resulting) {
+  const twice = new Set(
+    resulting.flatMap(({ slots }) =>
+      slots.flatMap(({ options }) => repeated(options.map(targetOf)) ?? []),
+    ),
+  );
+  return twice.size ? [new BundleOptionTwice([...twice])] : [];
+}
+
+export function surchargeProblem(resulting: Resulting) {
+  const priciest = resulting
+    .map(({ id, price, slots }) => ({
+      id,
+      highest:
+        price +
+        slots.reduce(
+          (sum, { quantity, options }) =>
+            sum +
+            quantity *
+              Math.max(...options.map(({ priceDelta = 0 }) => priceDelta)),
+          0,
+        ),
+    }))
+    .find(({ highest }) => highest > MAX_PRICE);
+  return (
+    priciest &&
+    new InvalidBundle(
+      "variants",
+      `${priciest.id ? `Variant ${priciest.id}` : "A new variant"} could cost ${priciest.highest}: its price plus, for each slot, its highest priceDelta times its quantity stays within ${MAX_PRICE}`,
+    )
+  );
 }
 
 export function bundleReferenceProblems(
@@ -216,10 +319,10 @@ export function bundleShapeProblem(
     for (const { id: slotId, options } of slotOps.update ?? []) {
       const slot = variant.slots.find((one) => one.id === slotId);
       const kept = slot && options ? keptCount(slot.options, options) : 1;
-      if (kept !== 1) {
+      if (kept < 1 || kept > MAX_SLOT_OPTIONS) {
         return new InvalidBundle(
           "variants",
-          `Slot ${slotId} would have ${kept} options: a slot holds exactly one option for now`,
+          `Slot ${slotId} would have ${kept} options: a slot offers 1 to ${MAX_SLOT_OPTIONS} options`,
         );
       }
     }
@@ -243,13 +346,6 @@ export function bundlePublishProblem(
     );
   }
 }
-
-const optionKey = (option: Option) =>
-  "variantId" in option ? option.variantId : option.inventoryId;
-
-const currentKey = (
-  option: BundleVariant["slots"][number]["options"][number],
-) => ("variantId" in option ? option.variantId : option.inventoryId);
 
 export function hasBundleVariantChanges(
   current: BundleVariant[],
@@ -287,10 +383,12 @@ export function hasBundleVariantChanges(
           ((slotOp.quantity !== undefined &&
             slotOp.quantity !== slot.quantity) ||
             Boolean(options.create?.length || options.delete?.length) ||
-            (options.update ?? []).some(({ id, ...option }) => {
+            (options.update ?? []).some(({ id, priceDelta }) => {
               const saved = slot.options.find((one) => one.id === id);
               return (
-                saved !== undefined && currentKey(saved) !== optionKey(option)
+                saved !== undefined &&
+                priceDelta !== undefined &&
+                priceDelta !== saved.priceDelta
               );
             }))
         );

@@ -63,7 +63,11 @@ export const findOptions = {
     },
     items: {
       where: { parentId: { isNull: true as const } },
-      columns: { parentId: false as const, allocatedAmount: false as const },
+      columns: {
+        parentId: false as const,
+        allocatedAmount: false as const,
+        configKey: false as const,
+      },
       extras: lineExtras,
       orderBy: { id: "asc" as const },
       with: {
@@ -71,6 +75,7 @@ export const findOptions = {
           columns: {
             parentId: false as const,
             allocatedAmount: false as const,
+            configKey: false as const,
           },
           extras: {
             ...lineExtras,

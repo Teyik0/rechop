@@ -42,3 +42,12 @@ export class CollectionFull extends HTTPError.id(
   static readonly constraints = ["23514:CollectionProduct_limit_check"];
   override readonly detail = "A collection holds at most 100 products";
 }
+
+export class CollectionInBundle extends HTTPError.id(
+  "COLLECTION_IN_BUNDLE",
+  "Conflict",
+) {
+  static readonly constraints = ["23001:BundleSlotOption_collectionId_fkey"];
+  override readonly detail =
+    "A pack slot offers this collection: remove it from the pack before deleting the collection";
+}

@@ -57,14 +57,59 @@ export const saveGuestItems = (items: CartItems) => {
   return true;
 };
 
+type CartItem = CartItems[number];
+
+interface Chosen {
+  optionId: string;
+  quantity: number;
+  variantId?: string | null;
+}
+
+export const itemKey = ({
+  variantId,
+  selections = [],
+}: {
+  selections?: readonly Chosen[];
+  variantId: string;
+}) =>
+  [
+    variantId,
+    ...selections
+      .map(
+        (choice) =>
+          `${choice.optionId}:${choice.variantId ?? "-"}:${choice.quantity}`,
+      )
+      .toSorted(),
+  ].join(",");
+
+export const itemOf = ({
+  variantId,
+  quantity,
+  selections,
+}: {
+  quantity: number;
+  selections: readonly Chosen[];
+  variantId: string;
+}): CartItem => ({
+  variantId,
+  quantity,
+  ...(selections.length && {
+    selections: selections.map((choice) => ({
+      optionId: choice.optionId,
+      quantity: choice.quantity,
+      ...(choice.variantId && { variantId: choice.variantId }),
+    })),
+  }),
+});
+
 export const keepQuoted = (
   items: CartItems,
-  lines: readonly { variantId: string }[],
+  lines: readonly { selections: readonly Chosen[]; variantId: string }[],
 ) =>
   lines.length >= items.length ||
   saveGuestItems(
-    items.filter(({ variantId }) =>
-      lines.some((line) => line.variantId === variantId),
+    items.filter((item) =>
+      lines.some((line) => itemKey(line) === itemKey(item)),
     ),
   );
 
@@ -73,17 +118,18 @@ export const withGuestCart = <T>(run: () => Promise<T>): Promise<T> =>
 
 export const withQuantity = (
   items: CartItems,
-  variantId: string,
+  item: CartItem,
   quantity: number,
 ): CartItems => {
+  const key = itemKey(item);
   if (!quantity) {
-    return items.filter((item) => item.variantId !== variantId);
+    return items.filter((held) => itemKey(held) !== key);
   }
-  return items.some((item) => item.variantId === variantId)
-    ? items.map((item) =>
-        item.variantId === variantId ? { variantId, quantity } : item,
+  return items.some((held) => itemKey(held) === key)
+    ? items.map((held) =>
+        itemKey(held) === key ? { ...held, quantity } : held,
       )
-    : [...items, { variantId, quantity }];
+    : [...items, { ...item, quantity }];
 };
 
 export const countOf = (items: readonly { quantity: number }[]) =>
@@ -94,6 +140,10 @@ const ERRORS: Record<string, string> = {
     "Cette adresse est introuvable. Vérifiez le numéro, la rue, le code postal et la ville.",
   CART_EMPTY: "Votre panier est vide.",
   CART_FULL: "Votre panier contient déjà 100 articles différents.",
+  CHOICE_INCOMPLETE:
+    "Ce coffret a changé : retirez-le et composez-le à nouveau.",
+  CHOICE_UNAVAILABLE:
+    "Un article choisi dans ce coffret n’est plus disponible : retirez-le et composez-le à nouveau.",
   DISCOUNT_ALREADY_USED: "Vous avez déjà utilisé ce code.",
   DISCOUNT_ATTEMPTS_EXCEEDED: "Trop d’essais. Réessayez dans quelques minutes.",
   DISCOUNT_CODE_NOT_FOUND: "Ce code n’existe pas.",
@@ -101,6 +151,7 @@ const ERRORS: Record<string, string> = {
   DISCOUNT_HELD: "Ce code est réservé par une commande en cours de paiement.",
   DISCOUNT_NOT_APPLICABLE: "Ce code ne s’applique pas à ce panier.",
   INSUFFICIENT_STOCK: "Stock insuffisant pour cette quantité.",
+  PATCH_REJECTED: "Votre panier a changé. Rechargez la page.",
   ORDER_AMOUNT_TOO_LARGE:
     "Ce panier dépasse le montant maximal d’une commande.",
   PRICE_CHANGED: "Un prix vient de changer. Vérifiez votre panier.",

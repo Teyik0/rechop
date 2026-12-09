@@ -74,6 +74,20 @@ const publicSingle = (
   };
 };
 
+const resolvePickable = <
+  T extends {
+    label: Parameters<typeof resolveText>[0] | null;
+    productName: Parameters<typeof resolveText>[0];
+  },
+>(
+  pick: T,
+  locale: languageCode,
+) => ({
+  ...pick,
+  productName: resolveText(pick.productName, locale),
+  label: pick.label && resolveText(pick.label, locale),
+});
+
 const publicBundle = (
   {
     totalStock: _,
@@ -94,15 +108,21 @@ const publicBundle = (
       name: resolveText(names, locale),
       slots: slots.map(({ options, ...slot }) => ({
         ...slot,
-        options: options.map((option) =>
-          "variantId" in option
-            ? {
-                ...option,
-                productName: resolveText(option.productName, locale),
-                label: option.label && resolveText(option.label, locale),
-              }
-            : { id: option.id, name: option.inventoryName },
-        ),
+        options: options.map((option) => {
+          if ("variantId" in option) {
+            return resolvePickable(option, locale);
+          }
+          if ("inventoryId" in option) {
+            const { id, inventoryName, priceDelta, stockState } = option;
+            return { id, name: inventoryName, priceDelta, stockState };
+          }
+          const { collectionName, variants: picks, ...collection } = option;
+          return {
+            ...collection,
+            collectionName: resolveText(collectionName, locale),
+            variants: picks.map((pick) => resolvePickable(pick, locale)),
+          };
+        }),
       })),
     }),
   ),
@@ -338,7 +358,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "update_product",
         description:
-          "Update a product's fields, translations, variants, inventories and collections in one atomic call. Prices are in euro cents. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. A single product's variant takes bundleOnly: true to sell it only inside packs, hidden from the store. A pack variant takes slots as { create, update, delete } and slotIds, the whole ordered list of the slots it keeps, to reorder them; slots it creates go last. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.",
+          "Update a product's fields, translations, variants, inventories and collections in one atomic call. Prices are in euro cents. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. A single product's variant takes bundleOnly: true to sell it only inside packs, hidden from the store. A pack variant takes slots as { create, update, delete } and slotIds, the whole ordered list of the slots it keeps, to reorder them; slots it creates go last. A slot's options take { create: [{ variantId } | { inventoryId } | { collectionId }, each with an optional priceDelta], update: [{ id, priceDelta }], delete: [id] }: several options, or a collection, let the customer choose; to change what an option holds, delete it and create another. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.",
       },
     },
     async ({ params, body, headers, invalidate }) => {
