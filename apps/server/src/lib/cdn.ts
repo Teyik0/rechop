@@ -71,7 +71,7 @@ async function send(
         },
         body: JSON.stringify({
           tags,
-          target: env.NODE_ENV === "preview" ? "preview" : "production",
+          target: env.VERCEL_ENV === "preview" ? "preview" : "production",
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       },

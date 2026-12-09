@@ -17,6 +17,7 @@ const PROJECTS = ["prj_server", "prj_storefront"];
 Bun.env.VERCEL_PURGE_TOKEN = "test-token";
 Bun.env.VERCEL_PROJECT_IDS = PROJECTS.join(",");
 Bun.env.VERCEL_TEAM_ID = "team_test";
+Bun.env.VERCEL_ENV = "preview";
 
 const realFetch = globalThis.fetch;
 globalThis.fetch = Object.assign(
@@ -37,7 +38,7 @@ globalThis.fetch = Object.assign(
       auth !== `Bearer ${Bun.env.VERCEL_PURGE_TOKEN}` ||
       !PROJECTS.includes(searchParams.get("projectIdOrName") ?? "") ||
       searchParams.get("teamId") !== Bun.env.VERCEL_TEAM_ID ||
-      !["production", "preview"].includes(target) ||
+      target !== Bun.env.VERCEL_ENV ||
       tags.length === 0 ||
       tags.length > 16
     ) {

@@ -54,6 +54,13 @@ const envSchema = t.Object({
   VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
   VERCEL_PROJECT_IDS: t.Optional(t.String({ minLength: 1 })),
   VERCEL_TEAM_ID: t.Optional(t.String({ minLength: 1 })),
+  VERCEL_ENV: t.Optional(
+    t.Union([
+      t.Literal("production"),
+      t.Literal("preview"),
+      t.Literal("development"),
+    ]),
+  ),
 });
 export type EnvSchema = UnwrapSchema<typeof envSchema>;
 
@@ -90,6 +97,7 @@ function validateEnv(): EnvSchema {
       VERCEL_PURGE_TOKEN: process.env.VERCEL_PURGE_TOKEN,
       VERCEL_PROJECT_IDS: process.env.VERCEL_PROJECT_IDS,
       VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID,
+      VERCEL_ENV: process.env.VERCEL_ENV,
     }),
   );
 
