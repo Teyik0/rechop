@@ -37,6 +37,7 @@ import {
   bundlePublishProblem,
   bundleReferenceProblems,
   bundleShapeProblem,
+  choiceCountProblem,
   componentProblems,
   optionTwiceProblems,
   resultingTargets,
@@ -54,7 +55,11 @@ import type { ProductOf } from "./bundle-variants";
 import { insertBundleVariants, writeBundleVariants } from "./bundle-variants";
 import type { Components } from "./bundles";
 import { lockBundleWrite, readComponents } from "./bundles";
-import { setCollections } from "./collections";
+import {
+  applyCollections,
+  planCollections,
+  setCollections,
+} from "./collections";
 import { uploadImages, writeImages } from "./images";
 import { refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
@@ -210,6 +215,7 @@ export async function postBundle({
   const publishing = requestedStatus === "PUBLISHED";
   const unpriced =
     surchargeProblem(resulting) ??
+    choiceCountProblem(resulting) ??
     (publishing ? bundlePublishProblem([], vOps) : undefined);
   if (unpriced) {
     return unpriced;
@@ -245,6 +251,7 @@ export async function postBundle({
           componentVariantIds: variantIds,
           inventoryIds,
           collectionIds: offered,
+          editedCollectionIds: collectionIds,
           productIds: components.map((component) => component.productId),
         });
         if (locked === RELINKED) {
@@ -282,6 +289,7 @@ export async function postBundle({
           productsOf(components),
         );
         await refreshBundleStock(tx, created);
+        await refreshPerUnit(tx, inventoryIds);
         await refreshListing(tx, [id]);
         if (collectionIds) {
           await setCollections(tx, [{ productId: id, add: collectionIds }]);
@@ -371,7 +379,8 @@ async function reviewBundlePatch(
     validateImages({ imagesOps: iOps, currentImages: current.images }) ??
     bundleShapeProblem(current.variants, vOps) ??
     slotOrderProblem(current.variants, vOps) ??
-    surchargeProblem(resulting);
+    surchargeProblem(resulting) ??
+    choiceCountProblem(resulting);
   if (invalid) {
     return invalid;
   }
@@ -411,7 +420,7 @@ type Reviewed = Exclude<
 async function lockBundlePatch(
   tx: Tx,
   current: ProductModel.bundleResult,
-  { status: requestedStatus }: BundlePatch,
+  { status: requestedStatus, collections }: BundlePatch,
   {
     vOps,
     edited,
@@ -443,6 +452,7 @@ async function lockBundlePatch(
     componentVariantIds: checked,
     inventoryIds: targets.inventoryIds,
     collectionIds: targets.collectionIds,
+    editedCollectionIds: referenced(collections),
     productIds: [
       current.id,
       ...kept.map((option) => option.productId),
@@ -530,7 +540,12 @@ export async function patchBundle(
           ready.locales,
         );
         await writeImages(tx, id, current.images, iOps, uploaded);
-        await writeCartSelections(tx, { drop: droppedChoices(vOps) });
+        const memberships = collections
+          ? await planCollections(tx, [{ productId: id, ...collections }])
+          : undefined;
+        await writeCartSelections(tx, {
+          drop: { ...droppedChoices(vOps), memberships: memberships?.removed },
+        });
         const touched = await writeBundleVariants(
           tx,
           id,
@@ -541,8 +556,8 @@ export async function patchBundle(
         shown = await refreshBundleStock(tx, touched);
         await refreshPerUnit(tx, [...ready.locked]);
         await refreshListing(tx, [id]);
-        if (collections) {
-          await setCollections(tx, [{ productId: id, ...collections }]);
+        if (memberships) {
+          await applyCollections(tx, memberships);
         }
         return (await find({ id }, tx)) as ProductModel.productResult;
       }),

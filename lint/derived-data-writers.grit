@@ -4,7 +4,7 @@ pattern written_only_by($table, $columns, $writer, $message) {
   or {
     `$db.$write($table).$fill($payload)` where {
       $write <: or { `insert`, `update` },
-      $fill <: or { `set`, `values` }
+      $fill <: or { `set`, `values`, `select` }
     },
     `$db.insert($table).values($_).onConflictDoUpdate($payload)`
   } as $call where {

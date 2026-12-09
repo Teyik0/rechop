@@ -87,12 +87,20 @@ export async function setProducts(
     .from(collectionProductTable)
     .where(inCollection);
   const removed = current.filter((row) => !productIds.includes(row.productId));
+  const kept = productIds.flatMap((id, index) =>
+    current.some((row) => row.productId === id) ? [{ id, index }] : [],
+  );
+  const moved = kept.filter(
+    ({ id, index }) =>
+      current.find((row) => row.productId === id)?.position !== index,
+  );
+  const membership = (id: string) => ({ collectionId, productId: id });
+  await lockMemberships(tx, [
+    ...removed.map((row) => membership(row.productId)),
+    ...moved.map(({ id }) => membership(id)),
+  ]);
   if (removed.length) {
-    const memberships = removed.map((row) => ({
-      collectionId,
-      productId: row.productId,
-    }));
-    await lockMemberships(tx, memberships);
+    const memberships = removed.map((row) => membership(row.productId));
     await writeCartSelections(tx, { drop: { memberships } });
     await tx.delete(collectionProductTable).where(
       and(
@@ -104,13 +112,6 @@ export async function setProducts(
       ),
     );
   }
-  const kept = productIds.flatMap((id, index) =>
-    current.some((row) => row.productId === id) ? [{ id, index }] : [],
-  );
-  const moved = kept.filter(
-    ({ id, index }) =>
-      current.find((row) => row.productId === id)?.position !== index,
-  );
   if (moved.length) {
     const keptOf = and(
       inCollection,

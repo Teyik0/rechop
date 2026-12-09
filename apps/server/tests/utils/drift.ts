@@ -29,6 +29,8 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
+import type { ChoiceFill } from "../../src/modules/products/helpers/fill";
+import { fillChoices } from "../../src/modules/products/helpers/fill";
 import type { TestDatabase } from "./db-manager";
 
 interface Reader {
@@ -37,8 +39,6 @@ interface Reader {
 
 const differs = (left: SQLWrapper, right: SQLWrapper) =>
   sql`${left} is distinct from ${right}`;
-
-const UNLIMITED = sql`1000000000000::bigint`;
 
 const choiceIds = ({ db }: Reader) =>
   db
@@ -53,52 +53,44 @@ const choiceIds = ({ db }: Reader) =>
       sql`count(*) > 1 or count(${bundleSlotOptionTable.collectionId}) > 0`,
     );
 
-const packTerms = ({ db }: Reader) => {
-  const inner = sql`with src as (
-      select distinct s.id as slot, s."bundleVariantId" as pv, s.quantity as q,
-        coalesce(o."componentVariantId", mv.id) as variant, o."inventoryId" as direct
+const choiceDraws = async ({ db }: Reader) => {
+  const rows = await db.select({
+    bundleVariantId: sql<string>`d.pv`,
+    slotId: sql<string>`d.slot`,
+    quantity: sql<number>`d.q`.mapWith(Number),
+    source: sql<string | null>`d.source`,
+    stockId: sql<string | null>`d.stock`,
+    perUnit: sql<number | null>`d.per`.mapWith(Number),
+    left: sql<number | null>`d.stock_left`.mapWith(Number),
+    low: sql<boolean | null>`d.low`,
+  }).from(sql`(with src as (
+      select distinct s.id as slot, coalesce(o."componentVariantId", mv.id) as variant, o."inventoryId" as direct
       from ${bundleSlotTable} s
       join ${bundleSlotOptionTable} o on o."slotId" = s.id
       left join ${collectionProductTable} cp on cp."collectionId" = o."collectionId"
       left join ${productTable} m on m.id = cp."productId" and m.status = 'PUBLISHED' and m.kind = 'SINGLE'
       left join ${productVariantTable} mv on mv."productId" = m.id
-      where s."bundleProductId" = ${productTable.id}
-        and (o."collectionId" is null or mv.id is not null)
-    ), draw as (
-      select src.*, coalesce(vi."inventoryId", src.direct) as stock,
-        coalesce(vi."quantityPerUnit", 1) as per,
-        st."onHand" - st.reserved as stock_left, st."lowStockAt" as low_at
-      from src
-      left join ${variantInventoryTable} vi on vi."variantId" = src.variant
-      left join ${inventoryTable} st on st.id = coalesce(vi."inventoryId", src.direct)
-    ), judged as (
-      select d.*,
-        coalesce(exists (
-          select 1 from draw other where other.pv = d.pv and other.stock = d.stock
-            and (other.slot, other.variant, other.direct) is distinct from (d.slot, d.variant, d.direct)
-        ) and d.stock_left < (
-          select sum(other.q::bigint * other.per) from draw other where other.pv = d.pv and other.stock = d.stock
-        ), false) as contested,
-        exists (
-          select 1 from draw other where other.pv = d.pv and other.stock = d.stock and other.slot <> d.slot
-        ) as spread
-      from draw d
-    ), per_source as (
-      select slot, q,
-        coalesce(min(stock_left / per), ${UNLIMITED}) as units,
-        case when bool_or(stock_left <= low_at) then 0 else coalesce(min(stock_left / per), ${UNLIMITED}) end as high,
-        bool_or(contested and spread) as blocked,
-        bool_or(contested) as shared
-      from judged group by slot, q, variant, direct
-    ), per_slot as (
-      select slot,
-        coalesce(sum(least(units, q)) filter (where not shared), 0)
-          + coalesce(max(units) filter (where shared and not blocked), 0) as units,
-        coalesce(sum(least(high, q)) filter (where not shared), 0)
-          + coalesce(max(high) filter (where shared and not blocked), 0) as high
-      from per_source group by slot
-    ), shapes as (
-      select s.id as slot, s."bundleVariantId" as pv, s.quantity as q,
+      where o."collectionId" is null or mv.id is not null
+    )
+    select s."bundleVariantId" as pv, s.id as slot, s.quantity as q,
+      coalesce(src.variant, src.direct)::text as source,
+      coalesce(vi."inventoryId", src.direct) as stock,
+      coalesce(vi."quantityPerUnit", 1) as per,
+      st."onHand" - st.reserved as stock_left,
+      st."onHand" - st.reserved <= st."lowStockAt" as low
+    from ${bundleSlotTable} s
+    left join src on src.slot = s.id
+    left join ${variantInventoryTable} vi on vi."variantId" = src.variant
+    left join ${inventoryTable} st on st.id = coalesce(vi."inventoryId", src.direct)
+    where s."bundleVariantId" in (${choiceIds({ db })})) as d`);
+  return fillChoices(rows);
+};
+
+const packTerms = ({ db }: Reader, fills: Map<string, ChoiceFill>) => {
+  const listed = (pick: (fill: ChoiceFill) => boolean) =>
+    `{${[...fills].flatMap(([id, fill]) => (pick(fill) ? [id] : [])).join(",")}}`;
+  const inner = sql`with shapes as (
+      select s.id as slot, s."bundleVariantId" as pv,
         count(*) > 1 or count(o."collectionId") > 0 as choice,
         s.quantity * coalesce(
           min(o."priceDelta") filter (where o."collectionId" is null or exists (
@@ -115,10 +107,10 @@ const packTerms = ({ db }: Reader) => {
     )
     select shapes.pv as "packVariantId",
       bool_or(shapes.choice) as "packChoice",
-      bool_and(coalesce(per_slot.units, 0) >= shapes.q) as "packSellable",
-      not bool_and(coalesce(per_slot.high, 0) >= shapes.q) as "packLow",
+      shapes.pv <> all(${listed((fill) => !fill.sellable)}::uuid[]) as "packSellable",
+      shapes.pv = any(${listed((fill) => fill.low)}::uuid[]) as "packLow",
       sum(shapes.surcharge) as "packSurcharge"
-    from shapes left join per_slot on per_slot.slot = shapes.slot
+    from shapes
     group by shapes.pv`;
   return db
     .select({
@@ -132,11 +124,21 @@ const packTerms = ({ db }: Reader) => {
     .as("packTerms");
 };
 
-export const listingDrift = async ({ db }: Reader) => {
+export const listingDrift = async ({
+  db: client,
+}: {
+  db: Pick<TestDatabase["db"], "transaction">;
+}) =>
+  await client.transaction((db) => listingRows({ db }), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+
+const listingRows = async ({ db }: Reader) => {
   const available = sql`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
   const own = (aggregate: SQL) =>
     sql`${aggregate} filter (where ${eq(inventoryTable.productId, productTable.id)})`;
-  const packs = packTerms({ db });
+  const packs = packTerms({ db }, await choiceDraws({ db }));
   const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
   const variants = db
     .select({
@@ -244,23 +246,27 @@ export const listingDrift = async ({ db }: Reader) => {
 };
 
 export const usageDrift = async ({ db }: Reader) => {
-  const { inventoryId, quantityPerUnit } = variantInventoryTable;
   const used = db
     .select({
-      inventoryId,
-      least: min(quantityPerUnit).as("least"),
-      most: max(quantityPerUnit).as("most"),
-      selling:
-        sql<boolean>`bool_or(${eq(productTable.status, "PUBLISHED")})`.as(
-          "selling",
-        ),
+      inventoryId: sql<string>`u."inventoryId"`.as("usedInventoryId"),
+      least: sql<number>`min(u.least)`.as("least"),
+      most: sql<number>`max(u.most)`.as("most"),
+      selling: sql<boolean>`bool_or(p.status = 'PUBLISHED')`.as("selling"),
     })
-    .from(variantInventoryTable)
-    .innerJoin(
-      productTable,
-      eq(productTable.id, variantInventoryTable.productId),
+    .from(
+      sql`(select vi."inventoryId", vi."quantityPerUnit" as least, vi."quantityPerUnit" as most, vi."productId"
+        from ${variantInventoryTable} vi
+        union all
+        select o."inventoryId",
+          case when exists (select 1 from ${bundleSlotOptionTable} other where other."slotId" = o."slotId" and other.id <> o.id)
+            then 1 else s.quantity end,
+          s.quantity, s."bundleProductId"
+        from ${bundleSlotOptionTable} o
+        join ${bundleSlotTable} s on s.id = o."slotId"
+        where o."inventoryId" is not null and s."bundleVariantId" in (${choiceIds({ db })})) as u
+      join ${productTable} p on p.id = u."productId"`,
     )
-    .groupBy(inventoryId)
+    .groupBy(sql`u."inventoryId"`)
     .as("used");
   const rows = await db
     .select({ id: inventoryTable.id })

@@ -24,7 +24,7 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
-import { NO_STOCK_LIMIT } from "../constants";
+import type { ChoiceDraw, ChoiceFill } from "./fill";
 import type { StockMove } from "./listing";
 
 type Among = (column: SQLWrapper) => SQL | undefined;
@@ -76,17 +76,14 @@ const pickable = (collectionId: SQLWrapper) => {
   );
 };
 
-export function packStats(
-  tx: Pick<Tx, "select">,
-  among: Among,
-  name = "packs",
-) {
+function drawsOf(tx: Pick<Tx, "select">, among: Among) {
   const member = alias(productTable, "member");
   const { componentVariantId, inventoryId, collectionId } =
     bundleSlotOptionTable;
   const inPacks = and(
     eq(bundleSlotOptionTable.slotId, bundleSlotTable.id),
     among(bundleSlotTable.bundleProductId),
+    isChoice(bundleSlotTable.bundleVariantId),
   );
   const slotColumns = {
     slotId: sql<string>`${bundleSlotTable.id}`.as("sourceSlotId"),
@@ -133,13 +130,13 @@ export function packStats(
       ),
   ).as("sources");
   const stockId = sql`coalesce(${variantInventoryTable.inventoryId}, ${sources.inventoryId})`;
-  const draws = tx
+  return tx
     .select({
       slotId: sources.slotId,
       bundleVariantId: sources.bundleVariantId,
       quantity: sources.quantity,
       source:
-        sql<string>`${sources.slotId}::text || ':' || coalesce(${sources.variantId}::text, '-') || ':' || coalesce(${sources.inventoryId}::text, '-')`.as(
+        sql<string>`coalesce(${sources.variantId}, ${sources.inventoryId})::text`.as(
           "drawSource",
         ),
       stockId: sql<string | null>`${stockId}`.as("drawStockId"),
@@ -147,8 +144,8 @@ export function packStats(
         sql<number>`coalesce(${variantInventoryTable.quantityPerUnit}, 1)`.as(
           "drawPerUnit",
         ),
-      left: sql<number>`${available}`.as("drawLeft"),
-      low: sql<boolean>`${available} <= ${inventoryTable.lowStockAt}`.as(
+      left: sql<number | null>`${available}`.as("drawLeft"),
+      low: sql<boolean | null>`${available} <= ${inventoryTable.lowStockAt}`.as(
         "drawLow",
       ),
     })
@@ -157,61 +154,87 @@ export function packStats(
       variantInventoryTable,
       eq(variantInventoryTable.variantId, sources.variantId),
     )
-    .leftJoin(inventoryTable, eq(inventoryTable.id, stockId))
-    .as("draws");
-  const pressure = tx
-    .select({
-      bundleVariantId: draws.bundleVariantId,
-      stockId: draws.stockId,
-      contested:
-        sql<boolean>`count(distinct ${draws.source}) > 1 and min(${draws.left}) < sum(${draws.quantity}::bigint * ${draws.perUnit})`.as(
-          "contested",
-        ),
-      spread: sql<boolean>`count(distinct ${draws.slotId}) > 1`.as("spread"),
-    })
-    .from(draws)
-    .where(sql`${draws.stockId} is not null`)
-    .groupBy(draws.bundleVariantId, draws.stockId)
-    .as("pressure");
-  const units = sql`coalesce(min(${draws.left} / ${draws.perUnit}), ${NO_STOCK_LIMIT}::bigint)`;
-  const perSource = tx
-    .select({
-      slotId: draws.slotId,
-      quantity: draws.quantity,
-      units: sql<number>`${units}`.as("units"),
-      high: sql<number>`case when bool_or(${draws.low}) then 0 else ${units} end`.as(
-        "high",
-      ),
-      kind: sql<string>`case when bool_or(${pressure.contested} and ${pressure.spread}) then 'blocked' when bool_or(${pressure.contested}) then 'shared' else 'own' end`.as(
-        "sourceKind",
-      ),
-    })
+    .leftJoin(inventoryTable, eq(inventoryTable.id, stockId));
+}
+
+export async function choiceDraws(
+  tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct">,
+  among: Among,
+): Promise<ChoiceDraw[]> {
+  const draws = tx.$with("draws").as(drawsOf(tx, among));
+  const demand = tx.$with("demand").as(
+    tx
+      .select({
+        bundleVariantId: draws.bundleVariantId,
+        stockId: sql<string>`${draws.stockId}`.as("demandStockId"),
+        tight:
+          sql<boolean>`min(${draws.left}) < sum(${draws.quantity}::bigint * ${draws.perUnit})`.as(
+            "tight",
+          ),
+      })
+      .from(draws)
+      .where(sql`${draws.stockId} is not null`)
+      .groupBy(draws.bundleVariantId, draws.stockId),
+  );
+  const settled = tx
+    .select({ slotId: draws.slotId })
     .from(draws)
     .leftJoin(
-      pressure,
+      demand,
       and(
-        eq(pressure.bundleVariantId, draws.bundleVariantId),
-        eq(pressure.stockId, draws.stockId),
+        eq(demand.bundleVariantId, draws.bundleVariantId),
+        eq(demand.stockId, draws.stockId),
       ),
     )
-    .groupBy(draws.slotId, draws.quantity, draws.source)
-    .as("perSource");
-  const counted = (column: SQLWrapper) =>
-    sql`coalesce(sum(least(${column}, ${perSource.quantity})) filter (where ${perSource.kind} = 'own'), 0) + coalesce(max(${column}) filter (where ${perSource.kind} = 'shared'), 0)`;
-  const perSlot = tx
+    .groupBy(draws.slotId, draws.source)
+    .having(
+      sql`not bool_or(coalesce(${demand.tight}, false) or coalesce(${draws.low}, false))`,
+    );
+  const pressured = tx
+    .selectDistinct({ id: bundleSlotTable.bundleVariantId })
+    .from(bundleSlotTable)
+    .where(
+      and(
+        among(bundleSlotTable.bundleProductId),
+        isChoice(bundleSlotTable.bundleVariantId),
+        sql`${bundleSlotTable.id} not in (${settled})`,
+      ),
+    );
+  const rows = await tx
+    .with(draws, demand)
     .select({
-      slotId: perSource.slotId,
-      units: sql`${counted(perSource.units)}`.as("slotUnits"),
-      high: sql`${counted(perSource.high)}`.as("slotHigh"),
+      bundleVariantId: bundleSlotTable.bundleVariantId,
+      slotId: bundleSlotTable.id,
+      quantity: bundleSlotTable.quantity,
+      source: draws.source,
+      stockId: draws.stockId,
+      perUnit: sql<number | null>`${draws.perUnit}`.mapWith(Number),
+      left: sql<number | null>`${draws.left}`.mapWith(Number),
+      low: draws.low,
     })
-    .from(perSource)
-    .groupBy(perSource.slotId)
-    .as("perSlot");
+    .from(bundleSlotTable)
+    .leftJoin(draws, eq(draws.slotId, bundleSlotTable.id))
+    .where(inArray(bundleSlotTable.bundleVariantId, pressured));
+  return rows;
+}
+
+export function packStats(
+  tx: Pick<Tx, "select">,
+  among: Among,
+  fills: Map<string, ChoiceFill>,
+  name = "packs",
+) {
+  const { collectionId } = bundleSlotOptionTable;
+  const inPacks = and(
+    eq(bundleSlotOptionTable.slotId, bundleSlotTable.id),
+    among(bundleSlotTable.bundleProductId),
+  );
+  const listed = (pick: (fill: ChoiceFill) => boolean) =>
+    `{${[...fills].flatMap(([id, fill]) => (pick(fill) ? [id] : [])).join(",")}}`;
   const shapes = tx
     .select({
       id: bundleSlotTable.id,
       variantId: bundleSlotTable.bundleVariantId,
-      quantity: bundleSlotTable.quantity,
       choice: sql`count(*) > 1 or bool_or(${collectionId} is not null)`.as(
         "slotChoice",
       ),
@@ -229,10 +252,10 @@ export function packStats(
       variantId: shapes.variantId,
       choice: sql<boolean>`bool_or(${shapes.choice})`.as(`${name}Choice`),
       sellable:
-        sql<boolean>`bool_and(coalesce(${perSlot.units}, 0) >= ${shapes.quantity})`.as(
+        sql<boolean>`not (${shapes.variantId} = any(${listed((fill) => !fill.sellable)}::uuid[]))`.as(
           `${name}Sellable`,
         ),
-      low: sql<boolean>`bool_or(coalesce(${perSlot.high}, 0) < ${shapes.quantity})`.as(
+      low: sql<boolean>`${shapes.variantId} = any(${listed((fill) => fill.low)}::uuid[])`.as(
         `${name}Low`,
       ),
       surcharge: sql<number>`sum(${shapes.surcharge})::int`.as(
@@ -240,9 +263,54 @@ export function packStats(
       ),
     })
     .from(shapes)
-    .leftJoin(perSlot, eq(perSlot.slotId, shapes.id))
     .groupBy(shapes.variantId)
     .as(name);
+}
+
+export function stockUses(tx: Pick<Tx, "select">, inventoryId: SQLWrapper) {
+  const sibling = alias(bundleSlotOptionTable, "sibling");
+  const { quantityPerUnit } = variantInventoryTable;
+  return unionAll(
+    tx
+      .select({
+        least: sql<number>`${quantityPerUnit}`.as("least"),
+        most: sql<number>`${quantityPerUnit}`.as("most"),
+        productId: sql<string>`${variantInventoryTable.productId}`.as(
+          "productId",
+        ),
+      })
+      .from(variantInventoryTable)
+      .where(eq(variantInventoryTable.inventoryId, inventoryId)),
+    tx
+      .select({
+        least: sql<number>`case when ${exists(
+          tx
+            .select({ id: sibling.id })
+            .from(sibling)
+            .where(
+              and(
+                eq(sibling.slotId, bundleSlotOptionTable.slotId),
+                sql`${sibling.id} <> ${bundleSlotOptionTable.id}`,
+              ),
+            ),
+        )} then 1 else ${bundleSlotTable.quantity}::bigint end`.as("least"),
+        most: sql<number>`${bundleSlotTable.quantity}::bigint`.as("most"),
+        productId: sql<string>`${bundleSlotTable.bundleProductId}`.as(
+          "productId",
+        ),
+      })
+      .from(bundleSlotOptionTable)
+      .innerJoin(
+        bundleSlotTable,
+        eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+      )
+      .where(
+        and(
+          eq(bundleSlotOptionTable.inventoryId, inventoryId),
+          isChoice(bundleSlotTable.bundleVariantId),
+        ),
+      ),
+  ).as("uses");
 }
 
 export async function choiceVariants(
@@ -440,13 +508,12 @@ export async function crossedChoicePacks(
     }
     const least = Math.min(move.before, move.after);
     const most = Math.max(move.before, move.after);
-    if (
-      move.flipped ||
-      least < (demand.get(`${row.bundleVariantId}/${row.stockId}`) ?? 0)
-    ) {
+    const tight =
+      least < (demand.get(`${row.bundleVariantId}/${row.stockId}`) ?? 0);
+    if (move.flipped || tight) {
       refresh.add(row.packId);
     }
-    if (move.flipped || (row.perUnit > least && row.perUnit <= most)) {
+    if (move.flipped || tight || (row.perUnit > least && row.perUnit <= most)) {
       purge.add(row.packId);
     }
   }

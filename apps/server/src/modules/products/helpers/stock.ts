@@ -7,12 +7,16 @@ import {
   exists,
   gt,
   inArray,
+  isNotNull,
   notInArray,
   or,
   sql,
 } from "drizzle-orm";
+import { union } from "drizzle-orm/pg-core";
 
 import {
+  bundleSlotOptionTable,
+  bundleSlotTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -269,6 +273,29 @@ export async function lockStock(tx: Tx, inventoryIds: string[]) {
   return new Set(locked.map(({ id }) => id));
 }
 
+const usedStock = (tx: Pick<Tx, "select">, productIds: string[]) =>
+  union(
+    tx
+      .select({ id: variantInventoryTable.inventoryId })
+      .from(variantInventoryTable)
+      .where(inArray(variantInventoryTable.productId, productIds)),
+    tx
+      .select({
+        id: sql<string>`${bundleSlotOptionTable.inventoryId}`.as("id"),
+      })
+      .from(bundleSlotOptionTable)
+      .innerJoin(
+        bundleSlotTable,
+        eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+      )
+      .where(
+        and(
+          inArray(bundleSlotTable.bundleProductId, productIds),
+          isNotNull(bundleSlotOptionTable.inventoryId),
+        ),
+      ),
+  );
+
 export async function lockProductStock(tx: Tx, productIds: string[]) {
   return await tx
     .select({ id: inventoryTable.id, productId: inventoryTable.productId })
@@ -276,10 +303,7 @@ export async function lockProductStock(tx: Tx, productIds: string[]) {
     .where(
       or(
         inArray(inventoryTable.productId, productIds),
-        sql`${inventoryTable.id} = any(array(${tx
-          .select({ id: variantInventoryTable.inventoryId })
-          .from(variantInventoryTable)
-          .where(inArray(variantInventoryTable.productId, productIds))}))`,
+        sql`${inventoryTable.id} = any(array(${usedStock(tx, productIds)}))`,
       ),
     )
     .orderBy(asc(inventoryTable.id))
@@ -291,16 +315,14 @@ export async function relinkedStock(
   productIds: string[],
   locked: { id: string }[],
 ) {
+  const used = usedStock(tx, productIds).as("used");
   const [relinked] = await tx
-    .select({ id: variantInventoryTable.inventoryId })
-    .from(variantInventoryTable)
+    .select({ id: used.id })
+    .from(used)
     .where(
-      and(
-        inArray(variantInventoryTable.productId, productIds),
-        notInArray(
-          variantInventoryTable.inventoryId,
-          locked.map((stock) => stock.id),
-        ),
+      notInArray(
+        used.id,
+        locked.map((stock) => stock.id),
       ),
     )
     .limit(1);

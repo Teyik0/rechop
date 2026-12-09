@@ -122,11 +122,13 @@ export async function lockBundleWrite(
     componentVariantIds,
     inventoryIds,
     collectionIds,
+    editedCollectionIds = [],
     productIds,
   }: {
     bundleVariantIds: string[];
     collectionIds: string[];
     componentVariantIds: string[];
+    editedCollectionIds?: string[];
     inventoryIds: string[];
     productIds: string[];
   },
@@ -153,7 +155,11 @@ export async function lockBundleWrite(
     return RELINKED;
   }
   await lockProducts(tx, [...productIds, ...members]);
-  await lockCollections(tx, collectionIds, "share");
+  await lockCollections(
+    tx,
+    [...new Set([...collectionIds, ...editedCollectionIds])],
+    editedCollectionIds.length ? "update" : "share",
+  );
   const settled = await membersOf(tx, collectionIds);
   const restocked = await stockOfProducts(tx, settled);
   if (

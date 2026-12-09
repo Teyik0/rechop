@@ -20,6 +20,7 @@ async function lockOfferingPacks(
   tx: Tx,
   collectionId: string,
   leaving: string[],
+  submitted: () => Promise<Awaited<ReturnType<typeof missingProducts>>>,
 ) {
   const offering = async () =>
     leaving.length
@@ -29,8 +30,9 @@ async function lockOfferingPacks(
   if (packs.length && (await lockBulk(tx, leaving, packs)) === RELINKED) {
     return RELINKED;
   }
+  const missing = await submitted();
   await lockCollections(tx, [collectionId], "update");
-  return newPacks(await offering(), packs) ? RELINKED : packs;
+  return newPacks(await offering(), packs) ? RELINKED : { packs, missing };
 }
 
 export async function reviewPatch(
@@ -51,14 +53,19 @@ export async function reviewPatch(
   if (current.version !== expectedVersion) {
     return new VersionConflict("collection", expectedVersion, current.version);
   }
-  const packs = await lockOfferingPacks(
+  const locked = await lockOfferingPacks(
     tx,
     id,
     moved(current.productIds, { products, ordered }),
+    async () => [
+      ...(await missingProducts(tx, ordered)),
+      ...(await missingProducts(tx, referenced(products), "products")),
+    ],
   );
-  if (packs === RELINKED) {
+  if (locked === RELINKED) {
     return RELINKED;
   }
+  const { packs, missing } = locked;
   const invalid = patchProblem([
     ...(translations
       ? textEditProblems(
@@ -68,8 +75,7 @@ export async function reviewPatch(
           translations,
         )
       : []),
-    ...(await missingProducts(tx, ordered)),
-    ...(await missingProducts(tx, referenced(products), "products")),
+    ...missing,
   ]);
   return (
     invalid ?? {

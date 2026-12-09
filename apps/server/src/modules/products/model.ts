@@ -691,7 +691,7 @@ const collectionOption = <T extends Text>(text: T) =>
       ...optionPrice,
       variants: t.Array(pickable(text), {
         maxItems: MAX_PICKABLE_VARIANTS,
-        description: `What the customer may pick: the variants of the published single products of the collection, in collection order, at most ${MAX_PICKABLE_VARIANTS}.`,
+        description: `What the customer may pick: the variants of the published single products of the collection, bundle-only ones included, those in stock first, then in collection order, at most ${MAX_PICKABLE_VARIANTS}.`,
       }),
     },
     { description: "Any variant of a collection." },

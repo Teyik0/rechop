@@ -26,7 +26,14 @@ import {
 } from "../../../../drizzle/schema";
 import type * as InventoryModel from "../../inventories/model";
 import { LISTED } from "../constants";
-import { crossedChoicePacks, lowFlipped, packStats } from "./choice";
+import {
+  choiceDraws,
+  crossedChoicePacks,
+  lowFlipped,
+  packStats,
+  stockUses,
+} from "./choice";
+import { fillChoices } from "./fill";
 
 export const available = sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
 export const stockRatio = sql`(${available})::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;
@@ -37,7 +44,7 @@ const differs = (key: (typeof LISTED)[number]) =>
   sql`${rowColumn("old", productListingTable[key])} is distinct from ${rowColumn("new", productListingTable[key])}`;
 
 export async function refreshListing(
-  tx: Pick<Tx, "select" | "selectDistinct" | "insert">,
+  tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct" | "insert">,
   productIds?: string[],
 ) {
   if (productIds?.length === 0) {
@@ -53,7 +60,7 @@ export async function refreshListing(
     .for("no key update");
   const { quantityPerUnit } = variantInventoryTable;
   const { lowStockAt, dimension } = inventoryTable;
-  const packs = packStats(tx, among);
+  const packs = packStats(tx, among, fillChoices(await choiceDraws(tx, among)));
   const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
   const variants = tx
     .select({
@@ -194,30 +201,31 @@ export async function refreshPerUnit(
   if (inventoryIds?.length === 0) {
     return;
   }
-  const { inventoryId, quantityPerUnit } = variantInventoryTable;
-  const drawn = (aggregate: typeof min) =>
-    sql`${tx
-      .select({ value: aggregate(quantityPerUnit) })
-      .from(variantInventoryTable)
-      .where(eq(inventoryId, inventoryTable.id))}`;
-  const selling = exists(
-    tx
-      .select({ id: variantInventoryTable.variantId })
-      .from(variantInventoryTable)
-      .innerJoin(
-        productTable,
-        eq(productTable.id, variantInventoryTable.productId),
-      )
-      .where(
-        and(
-          eq(inventoryId, inventoryTable.id),
-          eq(productTable.status, "PUBLISHED"),
-        ),
-      ),
-  );
+  const drawn = (pick: (uses: ReturnType<typeof stockUses>) => SQLWrapper) => {
+    const uses = stockUses(tx, inventoryTable.id);
+    return sql`${tx.select({ value: sql`${pick(uses)}` }).from(uses)}`;
+  };
+  const selling = sql`coalesce(${drawn(
+    (uses) =>
+      sql`bool_or(${exists(
+        tx
+          .select({ id: productTable.id })
+          .from(productTable)
+          .where(
+            and(
+              eq(productTable.id, uses.productId),
+              eq(productTable.status, "PUBLISHED"),
+            ),
+          ),
+      )})`,
+  )}, false)`;
   await tx
     .update(inventoryTable)
-    .set({ minPerUnit: drawn(min), maxPerUnit: drawn(max), selling })
+    .set({
+      minPerUnit: drawn((uses) => min(uses.least)),
+      maxPerUnit: drawn((uses) => max(uses.most)),
+      selling,
+    })
     .where(inventoryIds && inArray(inventoryTable.id, inventoryIds));
 }
 
@@ -274,7 +282,7 @@ export const crossedConsumers = async (
 };
 
 export async function refreshMoved(
-  tx: Pick<Tx, "select" | "selectDistinct" | "insert">,
+  tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct" | "insert">,
   moves: StockMove[],
 ) {
   const crossed = await crossedConsumers(tx, moves);

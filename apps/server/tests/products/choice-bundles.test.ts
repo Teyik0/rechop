@@ -30,6 +30,7 @@ const collectionsApi = treaty(collectionRouter, { headers });
 const inventoriesApi = treaty(inventoryRouter, { headers });
 const visitor = treaty(productsRouter);
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
+const query = { locale: LOCALE };
 
 type BundleVariant = ProductModel.bundleVariantCreate;
 type Bundle = ProductModel.bundleResult;
@@ -46,73 +47,28 @@ const choiceBox = (
   price = 1500,
 ): BundleVariant => ({ price, names: named("choice box"), slots });
 
-const postPack = (
+const packBody = (
   variants: BundleVariant[],
   status: ProductModel.productStatus = "PUBLISHED",
-) =>
-  api.products.post({
-    kind: "BUNDLE",
-    translations: translated(`pack ${randomLowerString(8)}`),
-    status,
-    images: [{ position: 0, file: file(cumin) }],
-    variants,
-  });
+) => ({
+  kind: "BUNDLE" as const,
+  translations: translated(`pack ${randomLowerString(8)}`),
+  status,
+  images: [{ position: 0, file: file(cumin) }],
+  variants,
+});
 
-const readProduct = async (id: string) => {
-  const { data } = await api
-    .products({ id })
-    .get({ query: { locale: LOCALE } });
-  expectDefined(data);
-  return adminView(data);
-};
-
-const readPack = async (id: string) => {
-  const product = await readProduct(id);
-  if (product.kind !== "BUNDLE") {
-    throw new Error("Expected a pack");
-  }
-  return product;
-};
-
-const created = async (variants: BundleVariant[], status?: "DRAFT") => {
-  const { data, error } = await postPack(variants, status);
-  expect(error).toBeNull();
-  expectDefined(data);
-  return await readPack(data.id);
-};
+const collectionBody = (productIds: string[] = []) => ({
+  handle: `choice-${randomLowerString(10)}`,
+  translations: named("picks"),
+  productIds,
+});
 
 const firstVariant = (pack: Bundle) => {
   const [variant] = pack.variants;
   expectDefined(variant);
   return variant;
 };
-
-const patchPack = (pack: Bundle, body: ProductModel.patchBody) =>
-  api
-    .products({ id: pack.id })
-    .patch(body, { headers: { "x-version": pack.version } });
-
-const stateOf = async (id: string) => (await readPack(id)).stockState;
-
-const newCollection = async (productIds: string[] = []) => {
-  const { data, error } = await collectionsApi.collections.post({
-    handle: `choice-${randomLowerString(10)}`,
-    translations: named("picks"),
-    productIds,
-  });
-  expect(error).toBeNull();
-  expectDefined(data);
-  return data;
-};
-
-const readCollection = async (id: string) => {
-  const { data } = await collectionsApi.collections({ id }).get();
-  expectDefined(data);
-  return data;
-};
-
-const count = (inventoryId: string, value: number) =>
-  inventoriesApi.inventories({ id: inventoryId }).patch({ count: value });
 
 describe.concurrent("Packs with choices", () => {
   it("creates slots of several options and of a collection, and reads them back", async () => {
@@ -122,20 +78,36 @@ describe.concurrent("Packs with choices", () => {
       component(300, 5),
     ]);
     const box = await createTestStock(testDb, { onHand: 4 });
-    const collection = await newCollection([member.productId]);
-    const pack = await created([
-      choiceBox([
-        {
-          quantity: 2,
-          options: [{ variantId: a.id }, { variantId: b.id, priceDelta: 150 }],
-        },
-        {
-          quantity: 1,
-          options: [{ collectionId: collection.id, priceDelta: 50 }],
-        },
-        { quantity: 1, options: [{ inventoryId: box.id }] },
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post(collectionBody([member.productId]));
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          {
+            quantity: 2,
+            options: [
+              { variantId: a.id },
+              { variantId: b.id, priceDelta: 150 },
+            ],
+          },
+          {
+            quantity: 1,
+            options: [{ collectionId: collection.id, priceDelta: 50 }],
+          },
+          { quantity: 1, options: [{ inventoryId: box.id }] },
+        ]),
       ]),
-    ]);
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expectDefined(read);
+    const pack = adminView(read) as Bundle;
     const variant = firstVariant(pack);
     expect(variant).toMatchObject({
       choice: true,
@@ -175,9 +147,10 @@ describe.concurrent("Packs with choices", () => {
     });
     expect(pack).toMatchObject({ priceMin: 1550, priceMax: 1550 });
 
-    const { data: shown } = await visitor
+    const { data: shown, error: shownError } = await visitor
       .products({ id: pack.id })
-      .get({ query: { locale: LOCALE } });
+      .get({ query });
+    expect(shownError).toBeNull();
     expect(shown).toMatchObject({
       priceMin: 1550,
       variants: [
@@ -221,11 +194,21 @@ describe.concurrent("Packs with choices", () => {
       component(700, 8),
       component(500, 8),
     ]);
-    const pack = await created([
-      choiceBox([
-        { quantity: 2, options: [{ variantId: a.id }, { variantId: b.id }] },
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 2, options: [{ variantId: a.id }, { variantId: b.id }] },
+        ]),
       ]),
-    ]);
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expectDefined(read);
+    const pack = adminView(read) as Bundle;
     const variant = firstVariant(pack);
     const [slot] = variant.slots;
     expectDefined(slot);
@@ -252,31 +235,36 @@ describe.concurrent("Packs with choices", () => {
         ],
       },
     } as unknown as ProductModel.patchBody;
-    const retargeted = await patchPack(pack, retarget);
-    expect(retargeted.error?.status).toBe(422);
+    const { error: retargeted } = await api
+      .products({ id: pack.id })
+      .patch(retarget, { headers: { "x-version": pack.version } });
+    expect(retargeted?.status).toBe(422);
 
-    const { data, error } = await patchPack(pack, {
-      variants: {
-        update: [
-          {
-            id: variant.id,
-            slots: {
-              update: [
-                {
-                  id: slot.id,
-                  options: {
-                    update: [
-                      { id: first.id, priceDelta: 100 },
-                      { id: second.id, priceDelta: 30 },
-                    ],
+    const { data, error } = await api.products({ id: pack.id }).patch(
+      {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              slots: {
+                update: [
+                  {
+                    id: slot.id,
+                    options: {
+                      update: [
+                        { id: first.id, priceDelta: 100 },
+                        { id: second.id, priceDelta: 30 },
+                      ],
+                    },
                   },
-                },
-              ],
+                ],
+              },
             },
-          },
-        ],
+          ],
+        },
       },
-    });
+      { headers: { "x-version": pack.version } },
+    );
     expect(error).toBeNull();
     expectDefined(data);
     expect(data.version).toBe(pack.version + 1);
@@ -298,39 +286,50 @@ describe.concurrent("Packs with choices", () => {
 
   it("lists every unresolved reference and every option offered twice at once", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
-    const pack = await created([
-      choiceBox([{ quantity: 1, options: [{ variantId: a.id }] }]),
-    ]);
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([choiceBox([{ quantity: 1, options: [{ variantId: a.id }] }])]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expectDefined(read);
+    const pack = adminView(read) as Bundle;
     const variant = firstVariant(pack);
     const [slot] = variant.slots;
     expectDefined(slot);
     const missingCollection = crypto.randomUUID();
     const missingVariant = crypto.randomUUID();
-    const { error } = await patchPack(pack, {
-      variants: {
-        update: [
-          {
-            id: variant.id,
-            slots: {
-              create: [
-                {
-                  quantity: 1,
-                  options: [
-                    { collectionId: missingCollection },
-                    { variantId: missingVariant },
-                    { variantId: b.id },
-                    { variantId: b.id, priceDelta: 10 },
-                  ],
-                },
-              ],
-              update: [
-                { id: slot.id, options: { create: [{ variantId: a.id }] } },
-              ],
+    const { error } = await api.products({ id: pack.id }).patch(
+      {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              slots: {
+                create: [
+                  {
+                    quantity: 1,
+                    options: [
+                      { collectionId: missingCollection },
+                      { variantId: missingVariant },
+                      { variantId: b.id },
+                      { variantId: b.id, priceDelta: 10 },
+                    ],
+                  },
+                ],
+                update: [
+                  { id: slot.id, options: { create: [{ variantId: a.id }] } },
+                ],
+              },
             },
-          },
-        ],
+          ],
+        },
       },
-    });
+      { headers: { "x-version": pack.version } },
+    );
     expect(error?.status).toBe(422);
     const problems =
       error?.status === 422 && error.value.code === "PATCH_REJECTED"
@@ -353,19 +352,38 @@ describe.concurrent("Packs with choices", () => {
         }),
       ]),
     );
-    expect(await readPack(pack.id)).toEqual(pack);
+    const { data: unchanged, error: unchangedError } = await api
+      .products({ id: pack.id })
+      .get({ query });
+    expect(unchangedError).toBeNull();
+    expect(unchanged).toEqual(pack);
   });
 
   it("keeps a collection a pack slot offers until the option is gone", async () => {
     const member = await component(300, 5);
-    const collection = await newCollection([member.productId]);
-    const pack = await created([
-      choiceBox([{ quantity: 1, options: [{ collectionId: collection.id }] }]),
-    ]);
-    const refused = await collectionsApi
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post(collectionBody([member.productId]));
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 1, options: [{ collectionId: collection.id }] },
+        ]),
+      ]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expectDefined(read);
+    const pack = adminView(read) as Bundle;
+    const { error: refused } = await collectionsApi
       .collections({ id: collection.id })
       .delete();
-    expect(refused.error).toMatchObject({
+    expect(refused).toMatchObject({
       status: 409,
       value: { code: "COLLECTION_IN_BUNDLE" },
     });
@@ -375,98 +393,141 @@ describe.concurrent("Packs with choices", () => {
     const [option] = slot?.options ?? [];
     expectDefined(slot);
     expectDefined(option);
-    const { error } = await patchPack(pack, {
-      variants: {
-        update: [
-          {
-            id: variant.id,
-            slots: {
-              update: [
-                {
-                  id: slot.id,
-                  options: {
-                    delete: [option.id],
-                    create: [{ variantId: member.id }],
+    const { error } = await api.products({ id: pack.id }).patch(
+      {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              slots: {
+                update: [
+                  {
+                    id: slot.id,
+                    options: {
+                      delete: [option.id],
+                      create: [{ variantId: member.id }],
+                    },
                   },
-                },
-              ],
+                ],
+              },
             },
-          },
-        ],
+          ],
+        },
       },
-    });
+      { headers: { "x-version": pack.version } },
+    );
     expect(error).toBeNull();
-    const deleted = await collectionsApi
+    const { error: deleteError, status } = await collectionsApi
       .collections({ id: collection.id })
       .delete();
-    expect(deleted.status).toBe(200);
+    expect(deleteError).toBeNull();
+    expect(status).toBe(200);
     await expectNoDrift(testDb);
   });
 
   it("draws on its components' stock while fixed, not while it lets the customer choose", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
-    const pack = await created([
-      choiceBox([{ quantity: 2, options: [{ variantId: a.id }] }]),
-    ]);
-    const consumers = async () => {
-      const { data } = await inventoriesApi
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([choiceBox([{ quantity: 2, options: [{ variantId: a.id }] }])]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expectDefined(read);
+    const pack = adminView(read) as Bundle;
+    expect(firstVariant(pack)).toMatchObject({ choice: false, available: 5 });
+    const { data: fixedConsumers, error: fixedConsumersError } =
+      await inventoriesApi
         .inventories({ id: a.inventoryId })
         .products.get({ query: {} });
-      return (data ?? []).map(({ productId }) => productId);
-    };
-    expect(firstVariant(pack)).toMatchObject({ choice: false, available: 5 });
-    expect(await consumers()).toContain(pack.id);
+    expect(fixedConsumersError).toBeNull();
+    expect((fixedConsumers ?? []).map(({ productId }) => productId)).toContain(
+      pack.id,
+    );
 
     const variant = firstVariant(pack);
     const [slot] = variant.slots;
     expectDefined(slot);
-    const { data: chosen, error } = await patchPack(pack, {
-      variants: {
-        update: [
-          {
-            id: variant.id,
-            slots: {
-              update: [
-                { id: slot.id, options: { create: [{ variantId: b.id }] } },
-              ],
+    const { data: chosen, error } = await api.products({ id: pack.id }).patch(
+      {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              slots: {
+                update: [
+                  { id: slot.id, options: { create: [{ variantId: b.id }] } },
+                ],
+              },
             },
-          },
-        ],
+          ],
+        },
       },
-    });
+      { headers: { "x-version": pack.version } },
+    );
     expect(error).toBeNull();
     expectDefined(chosen);
-    const choice = await readPack(pack.id);
+    const { data: chosenRead, error: chosenReadError } = await api
+      .products({ id: pack.id })
+      .get({ query });
+    expect(chosenReadError).toBeNull();
+    expectDefined(chosenRead);
+    const choice = adminView(chosenRead) as Bundle;
     expect(firstVariant(choice)).toMatchObject({
       choice: true,
       available: null,
       stockState: "in",
     });
-    expect(await consumers()).not.toContain(pack.id);
+    const { data: choiceConsumers, error: choiceConsumersError } =
+      await inventoriesApi
+        .inventories({ id: a.inventoryId })
+        .products.get({ query: {} });
+    expect(choiceConsumersError).toBeNull();
+    expect(
+      (choiceConsumers ?? []).map(({ productId }) => productId),
+    ).not.toContain(pack.id);
     await expectNoDrift(testDb);
 
     const added = firstVariant(choice).slots[0]?.options.find(
       (option) => "variantId" in option && option.variantId === b.id,
     );
     expectDefined(added);
-    const { error: back } = await patchPack(choice, {
-      variants: {
-        update: [
-          {
-            id: variant.id,
-            slots: {
-              update: [{ id: slot.id, options: { delete: [added.id] } }],
+    const { error: back } = await api.products({ id: pack.id }).patch(
+      {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              slots: {
+                update: [{ id: slot.id, options: { delete: [added.id] } }],
+              },
             },
-          },
-        ],
+          ],
+        },
       },
-    });
+      { headers: { "x-version": choice.version } },
+    );
     expect(back).toBeNull();
-    expect(firstVariant(await readPack(pack.id))).toMatchObject({
+    const { data: backRead, error: backReadError } = await api
+      .products({ id: pack.id })
+      .get({ query });
+    expect(backReadError).toBeNull();
+    expectDefined(backRead);
+    expect(firstVariant(adminView(backRead) as Bundle)).toMatchObject({
       choice: false,
       available: 5,
     });
-    expect(await consumers()).toContain(pack.id);
+    const { data: backConsumers, error: backConsumersError } =
+      await inventoriesApi
+        .inventories({ id: a.inventoryId })
+        .products.get({ query: {} });
+    expect(backConsumersError).toBeNull();
+    expect((backConsumers ?? []).map(({ productId }) => productId)).toContain(
+      pack.id,
+    );
     await expectNoDrift(testDb);
   });
 
@@ -475,24 +536,160 @@ describe.concurrent("Packs with choices", () => {
       component(400, 1, { lowStockAt: 1 }),
       component(700, 1),
     ]);
-    const pack = await created([
-      choiceBox([
-        { quantity: 2, options: [{ variantId: a.id }, { variantId: b.id }] },
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 2, options: [{ variantId: a.id }, { variantId: b.id }] },
+        ]),
       ]),
-    ]);
-    expect(pack.stockState).toBe("low");
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expect(read?.stockState).toBe("low");
 
-    expect((await count(b.inventoryId, 0)).error).toBeNull();
-    expect(await stateOf(pack.id)).toBe("out");
+    const { error: emptyError } = await inventoriesApi
+      .inventories({ id: b.inventoryId })
+      .patch({ count: 0 });
+    expect(emptyError).toBeNull();
+    const { data: empty, error: emptyReadError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(emptyReadError).toBeNull();
+    expectDefined(empty);
+    expect(empty.stockState).toBe("out");
     expect(
-      firstVariant(await readPack(pack.id)).slots[0]?.options,
+      firstVariant(adminView(empty) as Bundle).slots[0]?.options,
     ).toMatchObject([{ stockState: "low" }, { stockState: "out" }]);
 
-    expect((await count(b.inventoryId, 5)).error).toBeNull();
-    expect(await stateOf(pack.id)).toBe("in");
+    const { error: restockError } = await inventoriesApi
+      .inventories({ id: b.inventoryId })
+      .patch({ count: 5 });
+    expect(restockError).toBeNull();
+    const { data: restocked, error: restockedError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(restockedError).toBeNull();
+    expect(restocked?.stockState).toBe("in");
 
-    expect((await count(b.inventoryId, 1)).error).toBeNull();
-    expect(await stateOf(pack.id)).toBe("low");
+    const { error: lowError } = await inventoriesApi
+      .inventories({ id: b.inventoryId })
+      .patch({ count: 1 });
+    expect(lowError).toBeNull();
+    const { data: low, error: lowReadError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(lowReadError).toBeNull();
+    expect(low?.stockState).toBe("low");
+    await expectNoDrift(testDb);
+  });
+
+  it("refuses a pack whose choices add up to more units than a cart line can pick", async () => {
+    const [a, b] = await Promise.all([component(400, 50), component(700, 50)]);
+    const options = [{ variantId: a.id }, { variantId: b.id }];
+    const { error } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 15, options },
+          { quantity: 6, options },
+        ]),
+      ]),
+    );
+    expect(error).toMatchObject({
+      status: 400,
+      value: { code: "INVALID_BUNDLE" },
+    });
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 15, options },
+          { quantity: 5, options },
+        ]),
+      ]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+  });
+
+  it("lists the picks in stock before the sold out ones", async () => {
+    const [sold, kept] = await Promise.all([
+      component(300, 0),
+      component(350, 4),
+    ]);
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post(
+        collectionBody([sold.productId, kept.productId]),
+      );
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 1, options: [{ collectionId: collection.id }] },
+        ]),
+      ]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expectDefined(read);
+    expect(
+      firstVariant(adminView(read) as Bundle).slots[0]?.options,
+    ).toMatchObject([
+      {
+        variants: [
+          { variantId: kept.id, stockState: "in" },
+          { variantId: sold.id, stockState: "out" },
+        ],
+      },
+    ]);
+  });
+
+  it("splits slots across the stocks they share, and is out when they need one stock twice", async () => {
+    const [a, b] = await Promise.all([component(400, 1), component(700, 1)]);
+    const cases = [
+      {
+        offers: [
+          [a.id, b.id],
+          [a.id, b.id],
+        ],
+        state: "in",
+      },
+      { offers: [[a.id], [a.id, b.id]], state: "in" },
+      { offers: [[a.id], [a.id]], state: "out" },
+    ] as const;
+    const states = await Promise.all(
+      cases.map(async ({ offers }) => {
+        const { data: posted, error: postError } = await api.products.post(
+          packBody([
+            choiceBox(
+              offers.map((ids) => ({
+                quantity: 1,
+                options: ids.map((variantId) => ({ variantId })),
+              })),
+            ),
+          ]),
+        );
+        expect(postError).toBeNull();
+        expectDefined(posted);
+        const { data: read, error: readError } = await api
+          .products({ id: posted.id })
+          .get({ query });
+        expect(readError).toBeNull();
+        expectDefined(read);
+        return [
+          read.stockState,
+          firstVariant(adminView(read) as Bundle).stockState,
+        ];
+      }),
+    );
+    expect(states).toEqual(cases.map(({ state }) => [state, state]));
     await expectNoDrift(testDb);
   });
 
@@ -503,44 +700,78 @@ describe.concurrent("Packs with choices", () => {
     });
     expectDefined(light);
     expectDefined(heavy);
-    const shared = await created([
-      choiceBox([
-        {
-          quantity: 2,
-          options: [{ variantId: light.id }, { variantId: heavy.id }],
-        },
+    const { data: shared, error: sharedError } = await api.products.post(
+      packBody([
+        choiceBox([
+          {
+            quantity: 2,
+            options: [{ variantId: light.id }, { variantId: heavy.id }],
+          },
+        ]),
       ]),
-    ]);
-    expect(shared.stockState).toBe("out");
-    expect((await count(light.inventoryId, 1000)).error).toBeNull();
-    expect(await stateOf(shared.id)).toBe("in");
+    );
+    expect(sharedError).toBeNull();
+    expectDefined(shared);
+    const { data: sharedRead, error: sharedReadError } = await api
+      .products({ id: shared.id })
+      .get({ query });
+    expect(sharedReadError).toBeNull();
+    expect(sharedRead?.stockState).toBe("out");
+    const { error: restockError } = await inventoriesApi
+      .inventories({ id: light.inventoryId })
+      .patch({ count: 1000 });
+    expect(restockError).toBeNull();
+    const { data: restocked, error: restockedError } = await api
+      .products({ id: shared.id })
+      .get({ query });
+    expect(restockedError).toBeNull();
+    expect(restocked?.stockState).toBe("in");
 
     const [fixed, member] = await Promise.all([
       component(400, 10),
       component(300, 10, { status: "DRAFT" }),
     ]);
-    const collection = await newCollection([member.productId]);
-    const priced = await created([
-      choiceBox([
-        {
-          quantity: 1,
-          options: [
-            { variantId: fixed.id, priceDelta: 100 },
-            { collectionId: collection.id },
-          ],
-        },
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post(collectionBody([member.productId]));
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+    const { data: priced, error: pricedError } = await api.products.post(
+      packBody([
+        choiceBox([
+          {
+            quantity: 1,
+            options: [
+              { variantId: fixed.id, priceDelta: 100 },
+              { collectionId: collection.id },
+            ],
+          },
+        ]),
       ]),
-    ]);
-    expect(priced.priceMin).toBe(1600);
-    const owner = await readProduct(member.productId);
+    );
+    expect(pricedError).toBeNull();
+    expectDefined(priced);
+    const { data: pricedRead, error: pricedReadError } = await api
+      .products({ id: priced.id })
+      .get({ query });
+    expect(pricedReadError).toBeNull();
+    expect(pricedRead?.priceMin).toBe(1600);
+    const { data: owner, error: ownerError } = await api
+      .products({ id: member.productId })
+      .get({ query });
+    expect(ownerError).toBeNull();
+    expectDefined(owner);
     const { error } = await api
       .products({ id: member.productId })
       .patch(
         { status: "PUBLISHED" },
-        { headers: { "x-version": owner.version } },
+        { headers: { "x-version": adminView(owner).version } },
       );
     expect(error).toBeNull();
-    expect((await readPack(priced.id)).priceMin).toBe(1500);
+    const { data: repriced, error: repricedError } = await api
+      .products({ id: priced.id })
+      .get({ query });
+    expect(repricedError).toBeNull();
+    expect(repriced?.priceMin).toBe(1500);
     await expectNoDrift(testDb);
   });
 
@@ -549,17 +780,46 @@ describe.concurrent("Packs with choices", () => {
       component(300, 1),
       component(350, 0),
     ]);
-    const collection = await newCollection([first.productId, second.productId]);
-    const pack = await created([
-      choiceBox([{ quantity: 2, options: [{ collectionId: collection.id }] }]),
-    ]);
-    expect(pack.stockState).toBe("out");
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post(
+        collectionBody([first.productId, second.productId]),
+      );
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 2, options: [{ collectionId: collection.id }] },
+        ]),
+      ]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expect(read?.stockState).toBe("out");
 
-    expect((await count(second.inventoryId, 1)).error).toBeNull();
-    expect(await stateOf(pack.id)).toBe("in");
+    const { error: restockError } = await inventoriesApi
+      .inventories({ id: second.inventoryId })
+      .patch({ count: 1 });
+    expect(restockError).toBeNull();
+    const { data: restocked, error: restockedError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(restockedError).toBeNull();
+    expect(restocked?.stockState).toBe("in");
 
-    expect((await count(first.inventoryId, 0)).error).toBeNull();
-    expect(await stateOf(pack.id)).toBe("out");
+    const { error: emptyError } = await inventoriesApi
+      .inventories({ id: first.inventoryId })
+      .patch({ count: 0 });
+    expect(emptyError).toBeNull();
+    const { data: empty, error: emptyReadError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(emptyReadError).toBeNull();
+    expect(empty?.stockState).toBe("out");
     await expectNoDrift(testDb);
   });
 
@@ -569,11 +829,24 @@ describe.concurrent("Packs with choices", () => {
       component(350, 3),
       component(320, 3),
     ]);
-    const collection = await newCollection();
-    const pack = await created([
-      choiceBox([{ quantity: 1, options: [{ collectionId: collection.id }] }]),
-    ]);
-    expect(pack.stockState).toBe("out");
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post(collectionBody());
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 1, options: [{ collectionId: collection.id }] },
+        ]),
+      ]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expect(read?.stockState).toBe("out");
 
     const { error: added } = await collectionsApi
       .collections({ id: collection.id })
@@ -582,37 +855,60 @@ describe.concurrent("Packs with choices", () => {
         { headers: { "x-version": collection.version } },
       );
     expect(added).toBeNull();
-    expect(await stateOf(pack.id)).toBe("in");
+    const { data: joined, error: joinedError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(joinedError).toBeNull();
+    expectDefined(joined);
+    expect(joined.stockState).toBe("in");
     expect(
-      firstVariant(await readPack(pack.id)).slots[0]?.options[0],
+      firstVariant(adminView(joined) as Bundle).slots[0]?.options[0],
     ).toMatchObject({ variants: [{ variantId: first.id }] });
 
-    const firstProduct = await readPack(pack.id);
-    expect(firstProduct.stockState).toBe("in");
-    const owner = await readProduct(first.productId);
+    const { data: owner, error: ownerError } = await api
+      .products({ id: first.productId })
+      .get({ query });
+    expect(ownerError).toBeNull();
+    expectDefined(owner);
     const { error: removed } = await api
       .products({ id: first.productId })
       .patch(
         { collections: { remove: [collection.id] } },
-        { headers: { "x-version": owner.version } },
+        { headers: { "x-version": adminView(owner).version } },
       );
     expect(removed).toBeNull();
-    expect(await stateOf(pack.id)).toBe("out");
+    const { data: left, error: leftError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(leftError).toBeNull();
+    expect(left?.stockState).toBe("out");
 
-    const secondOwner = await readProduct(second.productId);
+    const { data: secondOwner, error: secondOwnerError } = await api
+      .products({ id: second.productId })
+      .get({ query });
+    expect(secondOwnerError).toBeNull();
+    expectDefined(secondOwner);
     const { error: bulk } = await api.products.bulk.patch({
       products: [
         {
           id: second.productId,
-          version: secondOwner.version,
+          version: adminView(secondOwner).version,
           collections: { add: [collection.id] },
         },
       ],
     });
     expect(bulk).toBeNull();
-    expect(await stateOf(pack.id)).toBe("in");
+    const { data: bulkJoined, error: bulkJoinedError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(bulkJoinedError).toBeNull();
+    expect(bulkJoined?.stockState).toBe("in");
 
-    const current = await readCollection(collection.id);
+    const { data: current, error: currentError } = await collectionsApi
+      .collections({ id: collection.id })
+      .get();
+    expect(currentError).toBeNull();
+    expectDefined(current);
     const { error: replaced } = await collectionsApi
       .collections({ id: collection.id })
       .patch(
@@ -620,79 +916,166 @@ describe.concurrent("Packs with choices", () => {
         { headers: { "x-version": current.version } },
       );
     expect(replaced).toBeNull();
+    const { data: reordered, error: reorderedError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(reorderedError).toBeNull();
+    expectDefined(reordered);
     expect(
-      firstVariant(await readPack(pack.id)).slots[0]?.options[0],
+      firstVariant(adminView(reordered) as Bundle).slots[0]?.options[0],
     ).toMatchObject({ variants: [{ variantId: third.id }] });
 
     const { error: gone } = await api
       .products({ id: third.productId })
       .delete();
     expect(gone).toBeNull();
-    expect(await stateOf(pack.id)).toBe("out");
+    const { data: emptied, error: emptiedError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(emptiedError).toBeNull();
+    expect(emptied?.stockState).toBe("out");
     await expectNoDrift(testDb);
   });
 
   it("offers only the published products of a collection, without blocking their status", async () => {
     const member = await component(300, 4, { status: "DRAFT" });
-    const collection = await newCollection([member.productId]);
-    const pack = await created([
-      choiceBox([{ quantity: 1, options: [{ collectionId: collection.id }] }]),
-    ]);
-    expect(pack.stockState).toBe("out");
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post(collectionBody([member.productId]));
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 1, options: [{ collectionId: collection.id }] },
+        ]),
+      ]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expect(read?.stockState).toBe("out");
 
-    const setStatus = async (status: ProductModel.productStatus) => {
-      const owner = await readProduct(member.productId);
-      return await api
-        .products({ id: member.productId })
-        .patch({ status }, { headers: { "x-version": owner.version } });
-    };
-    expect((await setStatus("PUBLISHED")).error).toBeNull();
-    expect(await stateOf(pack.id)).toBe("in");
+    const { data: draft, error: draftError } = await api
+      .products({ id: member.productId })
+      .get({ query });
+    expect(draftError).toBeNull();
+    expectDefined(draft);
+    const { error: publishError } = await api
+      .products({ id: member.productId })
+      .patch(
+        { status: "PUBLISHED" },
+        { headers: { "x-version": adminView(draft).version } },
+      );
+    expect(publishError).toBeNull();
+    const { data: offered, error: offeredError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(offeredError).toBeNull();
+    expectDefined(offered);
+    expect(offered.stockState).toBe("in");
     expect(
-      firstVariant(await readPack(pack.id)).slots[0]?.options[0],
+      firstVariant(adminView(offered) as Bundle).slots[0]?.options[0],
     ).toMatchObject({ variants: [{ variantId: member.id }] });
 
-    expect((await setStatus("ARCHIVED")).error).toBeNull();
-    expect(await stateOf(pack.id)).toBe("out");
+    const { data: published, error: publishedError } = await api
+      .products({ id: member.productId })
+      .get({ query });
+    expect(publishedError).toBeNull();
+    expectDefined(published);
+    const { error: archiveError } = await api
+      .products({ id: member.productId })
+      .patch(
+        { status: "ARCHIVED" },
+        { headers: { "x-version": adminView(published).version } },
+      );
+    expect(archiveError).toBeNull();
+    const { data: withdrawn, error: withdrawnError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(withdrawnError).toBeNull();
+    expectDefined(withdrawn);
+    expect(withdrawn.stockState).toBe("out");
     expect(
-      firstVariant(await readPack(pack.id)).slots[0]?.options[0],
+      firstVariant(adminView(withdrawn) as Bundle).slots[0]?.options[0],
     ).toMatchObject({ variants: [] });
 
-    const owner = await readProduct(member.productId);
+    const { data: owner, error: ownerError } = await api
+      .products({ id: member.productId })
+      .get({ query });
+    expect(ownerError).toBeNull();
+    expectDefined(owner);
     const { error: bulk } = await api.products.bulk.patch({
       products: [
-        { id: member.productId, version: owner.version, status: "PUBLISHED" },
+        {
+          id: member.productId,
+          version: adminView(owner).version,
+          status: "PUBLISHED",
+        },
       ],
     });
     expect(bulk).toBeNull();
-    expect(await stateOf(pack.id)).toBe("in");
+    const { data: republished, error: republishedError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(republishedError).toBeNull();
+    expect(republished?.stockState).toBe("in");
     await expectNoDrift(testDb);
   });
 
   it("sells a bundleOnly variant through a published pack offering its collection", async () => {
     const member = await component(300, 4);
-    const owner = await readProduct(member.productId);
+    const { data: owner, error: ownerError } = await api
+      .products({ id: member.productId })
+      .get({ query });
+    expect(ownerError).toBeNull();
+    expectDefined(owner);
     const { error } = await api
       .products({ id: member.productId })
       .patch(
         { variants: { update: [{ id: member.id, bundleOnly: true }] } },
-        { headers: { "x-version": owner.version } },
+        { headers: { "x-version": adminView(owner).version } },
       );
     expect(error).toBeNull();
-    const unsold = async () => {
-      const { data } = await api.products.get({
-        query: { locale: LOCALE, bundleOnly: "unsold", take: 100 },
-      });
-      return (data ?? []).some(({ id }) => id === member.productId);
+    const unsoldQuery = {
+      locale: LOCALE,
+      bundleOnly: "unsold" as const,
+      take: 100,
     };
-    expect(await unsold()).toBe(true);
+    const { data: unsold, error: unsoldError } = await api.products.get({
+      query: unsoldQuery,
+    });
+    expect(unsoldError).toBeNull();
+    expect((unsold ?? []).some(({ id }) => id === member.productId)).toBe(true);
 
-    const collection = await newCollection([member.productId]);
-    const pack = await created([
-      choiceBox([{ quantity: 1, options: [{ collectionId: collection.id }] }]),
-    ]);
-    expect(await unsold()).toBe(false);
-    expect(firstVariant(pack).slots[0]?.options[0]).toMatchObject({
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post(collectionBody([member.productId]));
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 1, options: [{ collectionId: collection.id }] },
+        ]),
+      ]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expectDefined(read);
+    const { data: sold, error: soldError } = await api.products.get({
+      query: unsoldQuery,
+    });
+    expect(soldError).toBeNull();
+    expect((sold ?? []).some(({ id }) => id === member.productId)).toBe(false);
+    expect(
+      firstVariant(adminView(read) as Bundle).slots[0]?.options[0],
+    ).toMatchObject({
       variants: [{ variantId: member.id }],
     });
     await expectNoDrift(testDb);
@@ -700,29 +1083,42 @@ describe.concurrent("Packs with choices", () => {
 
   it("keeps the status rules for a variant a choice slot names", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
-    await created([
-      choiceBox([
-        { quantity: 1, options: [{ variantId: a.id }, { variantId: b.id }] },
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 1, options: [{ variantId: a.id }, { variantId: b.id }] },
+        ]),
       ]),
-    ]);
-    const owner = await readProduct(a.productId);
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: owner, error: ownerError } = await api
+      .products({ id: a.productId })
+      .get({ query });
+    expect(ownerError).toBeNull();
+    expectDefined(owner);
     const { error } = await api
       .products({ id: a.productId })
-      .patch({ status: "DRAFT" }, { headers: { "x-version": owner.version } });
+      .patch(
+        { status: "DRAFT" },
+        { headers: { "x-version": adminView(owner).version } },
+      );
     expect(error).toMatchObject({
       status: 409,
       value: { code: "PRODUCT_IN_BUNDLE" },
     });
 
     const draft = await component(500, 3, { status: "DRAFT" });
-    const { error: unpublished } = await postPack([
-      choiceBox([
-        {
-          quantity: 1,
-          options: [{ variantId: a.id }, { variantId: draft.id }],
-        },
+    const { error: unpublished } = await api.products.post(
+      packBody([
+        choiceBox([
+          {
+            quantity: 1,
+            options: [{ variantId: a.id }, { variantId: draft.id }],
+          },
+        ]),
       ]),
-    ]);
+    );
     expect(unpublished).toMatchObject({
       status: 409,
       value: { code: "BUNDLE_COMPONENT_UNPUBLISHED" },
@@ -731,20 +1127,22 @@ describe.concurrent("Packs with choices", () => {
 
   it("refuses a variant whose priciest choices would exceed the highest price", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
-    const { error } = await postPack([
-      choiceBox(
-        [
-          {
-            quantity: 100,
-            options: [
-              { variantId: a.id },
-              { variantId: b.id, priceDelta: 1_000_000 },
-            ],
-          },
-        ],
-        1000,
-      ),
-    ]);
+    const { error } = await api.products.post(
+      packBody([
+        choiceBox(
+          [
+            {
+              quantity: 100,
+              options: [
+                { variantId: a.id },
+                { variantId: b.id, priceDelta: 1_000_000 },
+              ],
+            },
+          ],
+          1000,
+        ),
+      ]),
+    );
     expect(error).toMatchObject({
       status: 400,
       value: { code: "INVALID_BUNDLE" },

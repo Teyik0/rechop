@@ -3,12 +3,15 @@ import { textByLocale } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import type * as ProductModel from "../model";
 import { MAX_PICKABLE_VARIANTS } from "../model";
+import type { ChoiceDraw } from "./fill";
+import { fillChoices } from "./fill";
 
 interface Translated {
   locale: languageCode;
 }
 
 interface Counted {
+  id: string;
   lowStockAt: number;
   onHand: number;
   reserved: number;
@@ -45,7 +48,7 @@ export interface LoadedOption {
     translations: (Translated & { name: string })[];
   } | null;
   id: string;
-  inventory: (Counted & { id: string; name: string }) | null;
+  inventory: (Counted & { name: string }) | null;
   priceDelta: number;
   variant: (LoadedVariant & { product: LoadedProduct | null }) | null;
 }
@@ -61,7 +64,6 @@ type BundleOption =
   ProductModel.bundleResult["variants"][number]["slots"][number]["options"][number];
 
 interface Units {
-  high: number;
   low: boolean;
   units: number;
 }
@@ -78,11 +80,7 @@ export const stateOf = (
 
 const unitsOf = (drawn: Drawn[]): Units => {
   if (!drawn.length) {
-    return {
-      units: Number.POSITIVE_INFINITY,
-      high: Number.POSITIVE_INFINITY,
-      low: false,
-    };
+    return { units: Number.POSITIVE_INFINITY, low: false };
   }
   const left = drawn.map(({ quantityPerUnit, inventory }) => ({
     units: Math.floor(
@@ -90,9 +88,10 @@ const unitsOf = (drawn: Drawn[]): Units => {
     ),
     low: inventory.onHand - inventory.reserved <= inventory.lowStockAt,
   }));
-  const units = Math.min(...left.map((one) => one.units));
-  const low = left.some((one) => one.low);
-  return { units, high: low ? 0 : units, low };
+  return {
+    units: Math.min(...left.map((one) => one.units)),
+    low: left.some((one) => one.low),
+  };
 };
 
 const stockStateOf = ({ units, low }: Units) =>
@@ -127,23 +126,51 @@ const eligible = (option: LoadedOption) =>
       : [],
   );
 
-const sourcesOf = (option: LoadedOption): [string, Units][] => {
+const sourcesOf = (option: LoadedOption): [string, Drawn[]][] => {
   if (option.variant) {
-    return [[option.variant.id, unitsOf(option.variant.stock)]];
+    return [[option.variant.id, option.variant.stock]];
   }
   if (option.inventory) {
     return [
       [
         option.inventory.id,
-        unitsOf([{ quantityPerUnit: 1, inventory: option.inventory }]),
+        [{ quantityPerUnit: 1, inventory: option.inventory }],
       ],
     ];
   }
-  return eligible(option).map(({ variant }) => [
-    variant.id,
-    unitsOf(variant.stock),
-  ]);
+  return eligible(option).map(({ variant }) => [variant.id, variant.stock]);
 };
+
+const drawsOf = (slots: LoadedSlot[]): ChoiceDraw[] =>
+  slots.flatMap(({ id: slotId, quantity, options }): ChoiceDraw[] => {
+    const sources = options.flatMap(sourcesOf);
+    const slot = { bundleVariantId: "", slotId, quantity };
+    if (!sources.length) {
+      return [
+        {
+          ...slot,
+          source: null,
+          stockId: null,
+          perUnit: null,
+          left: null,
+          low: null,
+        },
+      ];
+    }
+    return sources.flatMap(([source, stock]) =>
+      (stock.length ? stock : [null]).map((drawn) => ({
+        ...slot,
+        source,
+        stockId: drawn?.inventory.id ?? null,
+        perUnit: drawn?.quantityPerUnit ?? null,
+        left: drawn ? drawn.inventory.onHand - drawn.inventory.reserved : null,
+        low: drawn
+          ? drawn.inventory.onHand - drawn.inventory.reserved <=
+            drawn.inventory.lowStockAt
+          : null,
+      })),
+    );
+  });
 
 function optionView(option: LoadedOption): BundleOption {
   const { id, priceDelta, variant, inventory, collection } = option;
@@ -166,8 +193,12 @@ function optionView(option: LoadedOption): BundleOption {
     collectionName: textByLocale(picked.translations, "name"),
     priceDelta,
     variants: eligible(option)
-      .slice(0, MAX_PICKABLE_VARIANTS)
-      .map(({ variant: one, product }) => pickable(one, product)),
+      .map(({ variant: one, product }) => pickable(one, product))
+      .toSorted(
+        (a, b) =>
+          Number(a.stockState === "out") - Number(b.stockState === "out"),
+      )
+      .slice(0, MAX_PICKABLE_VARIANTS),
   };
 }
 
@@ -182,24 +213,24 @@ const optionPrice = (option: LoadedOption) => {
   return prices.length ? Math.min(...prices) : undefined;
 };
 
+const leastDelta = (options: LoadedOption[]) => {
+  const open = options.filter(
+    (option) => !option.collection || eligible(option).length,
+  );
+  return Math.min(
+    ...(open.length ? open : options).map((option) => option.priceDelta),
+  );
+};
+
 const isChoiceSlot = (options: { collection: unknown }[]) =>
   options.length > 1 || options.some(({ collection }) => collection);
 
 function choiceStock(slots: LoadedSlot[]) {
-  const filled = slots.map(({ quantity, options }) => {
-    const sources = new Map(options.flatMap(sourcesOf));
-    const total = (key: "units" | "high") =>
-      [...sources.values()].reduce((sum, one) => sum + one[key], 0);
-    return {
-      sellable: total("units") >= quantity,
-      comfortable: total("high") >= quantity,
-    };
-  });
-  const sellable = filled.every((slot) => slot.sellable);
-  return stateOf(
-    sellable ? null : 0,
-    filled.some((slot) => !slot.comfortable),
-  );
+  const fill = fillChoices(drawsOf(slots)).get("") ?? {
+    sellable: true,
+    low: false,
+  };
+  return stateOf(fill.sellable ? null : 0, fill.low);
 }
 
 export function bundleVariantView(
@@ -222,9 +253,7 @@ export function bundleVariantView(
     fromPrice:
       price +
       slots.reduce(
-        (sum, { quantity, options }) =>
-          sum +
-          quantity * Math.min(...options.map((option) => option.priceDelta)),
+        (sum, { quantity, options }) => sum + quantity * leastDelta(options),
         0,
       ),
     value: slots.reduce((sum, { quantity, options }) => {

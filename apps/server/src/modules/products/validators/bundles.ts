@@ -1,4 +1,5 @@
 import { editProblems } from "../../locales/helpers/translations";
+import { MAX_CHOICES } from "../../orders/constants";
 import { repeated } from "../../shared";
 import {
   BundleComponentNotFound,
@@ -201,6 +202,29 @@ export function surchargeProblem(resulting: Resulting) {
     new InvalidBundle(
       "variants",
       `${priciest.id ? `Variant ${priciest.id}` : "A new variant"} could cost ${priciest.highest}: its price plus, for each slot, its highest priceDelta times its quantity stays within ${MAX_PRICE}`,
+    )
+  );
+}
+
+export function choiceCountProblem(resulting: Resulting) {
+  const crowded = resulting
+    .map(({ id, slots }) => ({
+      id,
+      picked: slots.reduce(
+        (sum, { quantity, options }) =>
+          options.length > 1 ||
+          options.some((option) => "collectionId" in option)
+            ? sum + quantity
+            : sum,
+        0,
+      ),
+    }))
+    .find(({ picked }) => picked > MAX_CHOICES);
+  return (
+    crowded &&
+    new InvalidBundle(
+      "variants",
+      `${crowded.id ? `Variant ${crowded.id}` : "A new variant"} would let the customer pick ${crowded.picked} units: the quantities of the slots with a choice add up to at most ${MAX_CHOICES}`,
     )
   );
 }
