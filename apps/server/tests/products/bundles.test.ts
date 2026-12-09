@@ -746,11 +746,11 @@ describe.concurrent("Packs", () => {
 
     const { error: kind } = await api
       .products({ id: single.id })
-      .patch({ kind: "BUNDLE" }, { headers: { "x-version": single.version } });
-    expect(kind).toMatchObject({
-      status: 409,
-      value: { code: "PRODUCT_KIND_IMMUTABLE" },
-    });
+      .patch({ kind: "BUNDLE" } as ProductModel.patchBody, {
+        headers: { "x-version": single.version },
+      });
+    expect(kind?.status).toBe(422);
+    expect(await read(single.id)).toEqual(single);
 
     const { error: categorized } = await patchPack(pack, {
       categoryId: category.id,

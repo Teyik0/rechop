@@ -314,14 +314,6 @@ export class BulkProductsRejected extends HTTPError.id(
   }
 }
 
-export class ProductKindImmutable extends HTTPError.id(
-  "PRODUCT_KIND_IMMUTABLE",
-  "Conflict",
-) {
-  override readonly detail =
-    "A product stays a single product or a pack: create a new product to change its kind";
-}
-
 export class VariantKindMismatch extends HTTPError.id(
   "VARIANT_KIND_MISMATCH",
   "Bad Request",

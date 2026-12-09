@@ -449,7 +449,6 @@ const patchRefsProblem = ({
 export const patchBody = t.Refine(
   t.ObjectClosed(
     {
-      kind: t.Optional(productKind),
       translations: t.Optional(productTranslationEdits),
       status: t.Optional(productStatus),
       categoryId: t.Optional(uuid),

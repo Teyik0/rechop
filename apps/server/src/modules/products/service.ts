@@ -56,7 +56,6 @@ import {
   ProductCollectionNotFound,
   ProductHasComments,
   ProductInBundle,
-  ProductKindImmutable,
   ProductNameTaken,
   ProductNotFound,
   ProductReserved,
@@ -505,7 +504,6 @@ export const productService = {
 
   async patch({
     id,
-    kind,
     translations,
     status: requestedStatus,
     categoryId,
@@ -521,9 +519,6 @@ export const productService = {
     }
     if (current.version !== expectedVersion) {
       return new VersionConflict("product", expectedVersion, current.version);
-    }
-    if (kind !== undefined && kind !== current.kind) {
-      return new ProductKindImmutable();
     }
     if (current.kind === "BUNDLE") {
       return await patchBundle(current, {
