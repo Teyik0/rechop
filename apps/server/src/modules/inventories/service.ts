@@ -217,7 +217,7 @@ export const inventoryService = {
             : await updateStock(tx, { id, ...body });
         const { stale } = await refreshMoved(tx, [move]);
         const renamed = "name" in body && body.name !== locked.name;
-        const packs = renamed ? await packsHoldingStock(tx, id) : [];
+        const packs = renamed ? await packsHoldingStock(tx, [id]) : [];
         moved = { stale: [...stale, ...packs.map(tag.product)] };
         return (await find(id, tx)) as InventoryModel.inventoryResult;
       }),

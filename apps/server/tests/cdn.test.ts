@@ -11,6 +11,7 @@ import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { adminView } from "@spice-world/server/modules/products/model";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
@@ -578,6 +579,30 @@ describe.concurrent("CDN cache", () => {
       );
       expect(renamed.result.status).toBe(200);
       expect(renamed.stale).toContain(`product:${pack.id}`);
+
+      const owner = await createTestVariant(testDb);
+      const owned = await postPack([
+        { variantId: component.id },
+        { inventoryId: owner.inventoryId },
+      ]);
+      const { data: product } = await products({ id: owner.productId }).get({
+        query: { locale: LOCALE },
+      });
+      expectDefined(product);
+      const relabeled = await recordPurges(() =>
+        products({ id: owner.productId }).patch(
+          {
+            inventories: {
+              update: [
+                { id: owner.inventoryId, name: `jar ${randomLowerString(8)}` },
+              ],
+            },
+          },
+          at(adminView(product).version),
+        ),
+      );
+      expect(relabeled.result.status).toBe(200);
+      expect(relabeled.stale).toContain(`product:${owned.id}`);
     });
 
     test("a delete drops the page", async () => {

@@ -245,8 +245,11 @@ export async function lockSinglePatch(
 
 export async function packsHoldingStock(
   tx: Pick<Tx, "selectDistinct">,
-  inventoryId: string,
+  inventoryIds: string[],
 ) {
+  if (!inventoryIds.length) {
+    return [];
+  }
   const rows = await tx
     .selectDistinct({ productId: bundleSlotTable.bundleProductId })
     .from(bundleSlotOptionTable)
@@ -254,7 +257,7 @@ export async function packsHoldingStock(
       bundleSlotTable,
       eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
     )
-    .where(eq(bundleSlotOptionTable.inventoryId, inventoryId));
+    .where(inArray(bundleSlotOptionTable.inventoryId, inventoryIds));
   return rows.map((row) => row.productId);
 }
 

@@ -78,6 +78,7 @@ import {
   bundlesOf,
   linkedProducts,
   lockSinglePatch,
+  packsHoldingStock,
 } from "./helpers/bundles";
 import { setCollections } from "./helpers/collections";
 import { insertImages, uploadImages, writeImages } from "./helpers/images";
@@ -620,6 +621,7 @@ export const productService = {
       current.variants.map((variant) => variant.id),
     );
     let consumers: string[] = [];
+    let packaged: string[] = [];
     let freed: string[] = [];
 
     const attempt = () =>
@@ -695,6 +697,12 @@ export const productService = {
             touched: [...held, ...linked],
             bundleVariants,
           });
+          packaged = await packsHoldingStock(
+            tx,
+            (stockOps?.update ?? []).flatMap((stock) =>
+              stock.name === undefined ? [] : [stock.id],
+            ),
+          );
           if (collections) {
             await setCollections(tx, [{ productId: id, ...collections }]);
           }
@@ -714,7 +722,7 @@ export const productService = {
       stale: [
         ...purged.stale,
         ...new Set(
-          [...consumers, ...packs.map((pack) => pack.productId)]
+          [...consumers, ...packaged, ...packs.map((pack) => pack.productId)]
             .filter((consumer) => consumer !== id)
             .map(tag.product),
         ),
