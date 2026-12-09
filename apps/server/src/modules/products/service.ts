@@ -306,7 +306,16 @@ export const productService = {
     const [translated] = await db
       .select({ id: productTranslationTable.productId })
       .from(productTranslationTable)
-      .where(eq(productTranslationTable.slug, slug))
+      .innerJoin(
+        productTable,
+        eq(productTable.id, productTranslationTable.productId),
+      )
+      .where(
+        and(
+          eq(productTranslationTable.slug, slug),
+          productStatus && eq(productTable.status, productStatus),
+        ),
+      )
       .orderBy(productTranslationTable.locale)
       .limit(1);
     return (
