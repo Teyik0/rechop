@@ -1,0 +1,43 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "checkout_meta_title": "Commande — Spice World",
+  "checkout_meta_description": "Finalisez votre commande Spice World : livraison et paiement.",
+  "checkout_step": "Étape 1 sur 2 · Paiement ensuite",
+  "checkout_title": "Livraison",
+  "checkout_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} article",
+        "countPlural=other": "{count} articles"
+      }
+    }
+  ],
+  "checkout_edit_cart": "Modifier le panier",
+  "checkout_name_label": "Nom complet",
+  "checkout_name_error": "Indiquez le nom du destinataire.",
+  "checkout_street_label": "Adresse",
+  "checkout_street_placeholder": "Numéro et rue",
+  "checkout_street_error": "Indiquez le numéro et la rue.",
+  "checkout_line2_label": "Complément (facultatif)",
+  "checkout_line2_placeholder": "Bâtiment, étage, code d’accès…",
+  "checkout_line2_error": "200 caractères maximum.",
+  "checkout_postal_code_label": "Code postal",
+  "checkout_postal_code_error": "Indiquez un code postal à 5 chiffres.",
+  "checkout_city_label": "Ville",
+  "checkout_city_error": "Indiquez la ville.",
+  "checkout_delivery_note": "Livraison en France uniquement, expédiée sous 48 h.",
+  "checkout_fix_cart": "Corriger le panier",
+  "checkout_address_unconfirmed": "{#b}Nous n’avons pas pu vérifier cette adresse.{/b} Corrigez-la si besoin, ou confirmez qu’elle est exacte.",
+  "checkout_redirecting": "Redirection vers Stripe…",
+  "checkout_confirm_and_pay": "Confirmer l’adresse et payer",
+  "checkout_pay": "Payer avec Stripe",
+  "checkout_success_meta_title": "Commande confirmée — Spice World",
+  "checkout_success_meta_description": "Votre commande Spice World est confirmée.",
+  "checkout_success_eyebrow": "Commande confirmée",
+  "checkout_success_title": "Merci, vos épices sont en route.",
+  "checkout_success_detail": "Vous recevez un e-mail de confirmation. Nous expédions votre commande sous 48 h depuis Paris.",
+  "checkout_success_track": "Suivre ma commande",
+  "checkout_success_continue": "Continuer mes achats"
+}

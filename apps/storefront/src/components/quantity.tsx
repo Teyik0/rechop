@@ -1,5 +1,7 @@
 import { MinusIcon, PlusIcon } from "lucide-react";
 
+import { m } from "../paraglide/messages";
+
 const step =
   "grid w-10 place-items-center not-disabled:hover:bg-ink/6 disabled:opacity-40";
 
@@ -16,12 +18,12 @@ export function Quantity({
 }) {
   return (
     <div
-      aria-label={`Quantité de ${label}`}
+      aria-label={m.catalog_quantity_of({ name: label })}
       className="border-ink/24 inline-flex h-11 items-stretch border bg-white"
       role="group"
     >
       <button
-        aria-label="Diminuer la quantité"
+        aria-label={m.catalog_quantity_decrease()}
         className={step}
         disabled={disabled || value <= 1}
         onClick={() => onChange(value - 1)}
@@ -36,7 +38,7 @@ export function Quantity({
         {value}
       </output>
       <button
-        aria-label="Augmenter la quantité"
+        aria-label={m.catalog_quantity_increase()}
         className={step}
         disabled={disabled || value >= 99}
         onClick={() => onChange(value + 1)}

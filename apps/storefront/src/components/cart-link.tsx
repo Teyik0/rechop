@@ -1,4 +1,5 @@
-import type { languageCode } from "@spice-world/server/modules/locales/model";
+import { getLocale } from "@teyik0/furin";
+import { Link } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
 import { api } from "../lib/api";
@@ -9,7 +10,7 @@ import {
   saveGuestItems,
   withGuestCart,
 } from "../lib/cart";
-import { storeLocale } from "../lib/locale";
+import { m } from "../paraglide/messages";
 
 const signedOut = async () => {
   try {
@@ -29,13 +30,7 @@ export function CartLink({ className }: { className: string }) {
         setCount(countOf((await guestItems()) ?? []));
         return;
       }
-      let query: { locale: languageCode };
-      try {
-        query = { locale: await storeLocale() };
-      } catch {
-        setCount(0);
-        return;
-      }
+      const query = { locale: getLocale() };
       const { data, error } = await api.account.cart.get({ query });
       if (error) {
         setCount(
@@ -72,9 +67,9 @@ export function CartLink({ className }: { className: string }) {
   }, []);
 
   return (
-    <a className={className} href="/panier">
-      Panier
+    <Link className={className} to="/cart">
+      {m.common_nav_cart()}
       {count ? <span className="tabular-nums"> ({count})</span> : null}
-    </a>
+    </Link>
   );
 }

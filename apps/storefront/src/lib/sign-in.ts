@@ -1,3 +1,4 @@
+import { getLocale } from "@teyik0/furin";
 import type { Router } from "@teyik0/furin/link";
 import { useSyncExternalStore } from "react";
 
@@ -16,19 +17,22 @@ export const useSearch = () =>
 export const inOAuthFlow = () =>
   new URLSearchParams(window.location.search).has("sig");
 
+export const localURL = (path: string) =>
+  `${window.location.origin}/${getLocale()}${path}`;
+
 const returnPath = () => {
-  const retour = new URLSearchParams(window.location.search).get("retour");
-  const target = URL.parse(retour ?? "/compte", window.location.origin);
+  const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+  const target = URL.parse(returnTo ?? "/account", window.location.origin);
   return target?.origin === window.location.origin &&
     !target.pathname.startsWith("//")
     ? `${target.pathname}${target.search}${target.hash}`
-    : "/compte";
+    : "/account";
 };
 
 export const afterSignInURL = () =>
   inOAuthFlow()
-    ? `${window.location.origin}/autorisation${window.location.search}`
-    : `${window.location.origin}${returnPath()}`;
+    ? localURL(`/consent${window.location.search}`)
+    : localURL(returnPath());
 
 export const toVerification = async (
   navigate: Router["navigate"],
@@ -36,7 +40,7 @@ export const toVerification = async (
 ) => {
   const search = new URLSearchParams(window.location.search);
   search.set("email", email);
-  await navigate(`/inscription/verification?${search.toString()}`);
+  await navigate(`/sign-up/verification?${search.toString()}`);
 };
 
 export const finishSignIn = async (
@@ -44,7 +48,7 @@ export const finishSignIn = async (
   data: object,
 ) => {
   if ("twoFactorRedirect" in data && data.twoFactorRedirect) {
-    await navigate(`/connexion/2fa${window.location.search}`);
+    await navigate(`/sign-in/2fa${window.location.search}`);
     return;
   }
   if (inOAuthFlow() && "url" in data && typeof data.url === "string") {
@@ -63,7 +67,7 @@ export const signInWithGoogle = async () => {
   const { error } = await authClient.signIn.social({
     provider: "google",
     callbackURL: afterSignInURL(),
-    errorCallbackURL: `${window.location.origin}/connexion${window.location.search}`,
+    errorCallbackURL: localURL(`/sign-in${window.location.search}`),
   });
   return error?.message;
 };

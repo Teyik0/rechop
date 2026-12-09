@@ -35,7 +35,7 @@ export const LANGUAGES = {
 } as const;
 export type languageCode = keyof typeof LANGUAGES;
 
-const LANGUAGE_CODES = Object.keys(LANGUAGES) as [
+export const LANGUAGE_CODES = Object.keys(LANGUAGES) as [
   languageCode,
   ...languageCode[],
 ];

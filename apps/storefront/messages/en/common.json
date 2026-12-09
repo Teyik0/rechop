@@ -1,0 +1,12 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "common_skip_to_content": "Skip to content",
+  "common_shipping_banner": "Free shipping over {amount} — Ships within 48\u00a0h",
+  "common_main_nav": "Main",
+  "common_nav_catalog": "Shop",
+  "common_nav_account": "Account",
+  "common_nav_cart": "Cart",
+  "common_footer_tagline": "Exceptional spices, packed in Paris.",
+  "common_languages": "Languages",
+  "common_service_unavailable": "Service unavailable. Try again in a moment."
+}
