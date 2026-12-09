@@ -15,7 +15,7 @@ const stockPlan = t.Refine(
       variants: t.Array(
         t.Pick(
           ProductModel.variantCreate,
-          ["attributeValueIds", "price", "stock"],
+          ["attributeValueIds", "price", "stock", "bundleOnly"],
           { additionalProperties: false },
         ),
         { minItems: 1 },
@@ -80,15 +80,18 @@ export const filledDraft = (
         ),
         ...linked,
       ],
-      variants: variants.map(({ attributeValueIds, price, stock }) => ({
-        ...newRow(),
-        attributeValueIds,
-        price,
-        links: (stock ?? []).map((link) => ({
-          stock: ProductModel.stockKey(link),
-          quantityPerUnit: link.quantityPerUnit,
-        })),
-      })),
+      variants: variants.map(
+        ({ attributeValueIds, price, stock, bundleOnly = false }) => ({
+          ...newRow(),
+          attributeValueIds,
+          price,
+          bundleOnly,
+          links: (stock ?? []).map((link) => ({
+            stock: ProductModel.stockKey(link),
+            quantityPerUnit: link.quantityPerUnit,
+          })),
+        }),
+      ),
     },
     attributes,
   );
@@ -130,6 +133,7 @@ export const formRecap = (
     variants: active.map((row) => ({
       values: rowLabel(row, attributes),
       price: row.price,
+      ...(row.bundleOnly && { bundleOnly: true }),
       stock: row.links.map(({ stock, quantityPerUnit }) => ({
         name: names.get(stock),
         quantityPerUnit,

@@ -203,7 +203,7 @@ export const countQuery = t.ObjectClosed({
 export type countQuery = UnwrapSchema<typeof countQuery>;
 export const facetsQuery = t.Pick(
   getQuery,
-  ["locale", "name", "categories", "status", "stock"],
+  ["locale", "name", "categories", "status", "stock", "bundleOnly"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;

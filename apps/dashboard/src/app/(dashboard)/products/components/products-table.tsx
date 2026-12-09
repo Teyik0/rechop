@@ -22,9 +22,14 @@ import {
   TableHeader,
   TableRow,
 } from "@spice-world/ui/components/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@spice-world/ui/components/tooltip";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
-import { PencilIcon } from "lucide-react";
+import { CircleAlertIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { SortOption } from "../../../../components/filters";
@@ -100,6 +105,59 @@ function Stock({
       ) : null}
       {formatTotalStock(totalStock, stockDimension, stockCount)}
     </span>
+  );
+}
+
+const plural = (count: number, noun: string) =>
+  `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+const variantsText = ({
+  variantCount,
+  bundleOnlyCount,
+}: ProductModel.productListItem) => {
+  const total = variantCount + bundleOnlyCount;
+  if (!total) {
+    return "No variants";
+  }
+  return bundleOnlyCount && variantCount
+    ? `${plural(total, "variant")} · ${bundleOnlyCount} pack only`
+    : plural(total, "variant");
+};
+
+export function PackOnlyBadges({
+  variantCount,
+  bundleOnlyCount,
+  unsoldCount,
+}: Pick<
+  ProductModel.productListItem,
+  "variantCount" | "bundleOnlyCount" | "unsoldCount"
+>) {
+  return (
+    <>
+      {bundleOnlyCount && !variantCount ? (
+        <Badge variant="outline">Pack only</Badge>
+      ) : null}
+      {unsoldCount ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Badge
+                className="bg-destructive/10 text-destructive dark:bg-destructive/20 relative z-10"
+                render={<button type="button" />}
+              />
+            }
+          >
+            <CircleAlertIcon data-icon="inline-start" />
+            Not for sale
+          </TooltipTrigger>
+          <TooltipContent>
+            {unsoldCount === 1
+              ? "1 pack-only variant is in no published pack: nobody can buy it."
+              : `${unsoldCount} pack-only variants are in no published pack: nobody can buy them.`}
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+    </>
   );
 }
 
@@ -340,17 +398,18 @@ export function ProductsTable({
                         {product.name}
                       </Link>
                       <span className="text-muted-foreground text-xs">
-                        {product.variantCount === 1
-                          ? "1 variant"
-                          : `${product.variantCount || "No"} variants`}
+                        {variantsText(product)}
                       </span>
                     </div>
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Badge className={STATUS_BADGE[product.status]}>
-                    {label(product.status)}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge className={STATUS_BADGE[product.status]}>
+                      {label(product.status)}
+                    </Badge>
+                    <PackOnlyBadges {...product} />
+                  </div>
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden md:table-cell">
                   {(product.categoryId &&
