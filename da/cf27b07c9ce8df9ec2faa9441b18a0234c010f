@@ -1,0 +1,39 @@
+apps/server/.env.example
+  s_4ea2a1c35e5050::t_8df7d9efbf8191 21
+apps/server/src/lib/evlog.ts
+  s_4ea2a1c35e5050::t_8df7d9efbf8191 1-2,10,13-21
+apps/server/src/index.ts
+  s_4ea2a1c35e5050::t_d876b77d626d4e 4
+  s_4ea2a1c35e5050::t_8df7d9efbf8191 2,38
+.github/workflows/ci.yaml
+  s_4ea2a1c35e5050::t_8df7d9efbf8191 146
+apps/server/src/lib/cdn.ts
+  s_4ea2a1c35e5050::t_8df7d9efbf8191 1,39
+apps/server/src/lib/telemetry.ts
+  s_4ea2a1c35e5050::t_8df7d9efbf8191 1-33
+apps/server/src/plugins/logger.plugin.ts
+  s_4ea2a1c35e5050::t_8df7d9efbf8191 42-43
+apps/server/src/lib/env.ts
+  s_4ea2a1c35e5050::t_8df7d9efbf8191 42,102-107
+  s_4ea2a1c35e5050::t_32c0c39d0ce44c 108
+apps/server/package.json
+  s_4ea2a1c35e5050::t_8df7d9efbf8191 30
+bun.lock
+  s_4ea2a1c35e5050::t_5bda7c501107b2 72,675,1961-1962,1971-1972,1979-1980,1987-1988,1991-1992,1999-2000,2009-2010,2015-2016,2043-2044,2047-2048,2053-2054,2227-2228,2231-2232,2241-2242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dacf27b07c9ce8df9ec2faa9441b18a0234c010f",
+  "prompts": {},
+  "sessions": {
+    "s_4ea2a1c35e5050": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "69bde9e8-733e-4338-ab7b-59ccec89364a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
