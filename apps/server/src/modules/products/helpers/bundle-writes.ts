@@ -1,0 +1,544 @@
+import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
+import type { Tx } from "@spice-world/server/lib/db";
+import { catchConstraints, db } from "@spice-world/server/lib/db";
+import { and, eq } from "drizzle-orm";
+import { status } from "elysia";
+
+import { localeTable, productTable } from "../../../../drizzle/schema";
+import { CollectionFull } from "../../collections/errors";
+import { patchProblem } from "../../errors";
+import type { LockedLocales } from "../../locales/helpers/queries";
+import { localeColumns, lockLocales } from "../../locales/helpers/queries";
+import {
+  createdTexts,
+  editedTexts,
+  translationProblems,
+} from "../../locales/helpers/translations";
+import type { ExpectedVersion } from "../../shared";
+import { referenced } from "../../shared";
+import { RELINKED } from "../constants";
+import {
+  BundleComponentArchived,
+  BundleComponentNotFound,
+  BundleComponentUnpublished,
+  BundleStockTooLarge,
+  BundleVariantNameTaken,
+  InvalidBundle,
+  ProductCollectionNotFound,
+  ProductNameTaken,
+  StockNotFound,
+  VariantSkuTaken,
+} from "../errors";
+import type * as ProductModel from "../model";
+import {
+  bundlePublishProblem,
+  bundleReferenceProblems,
+  bundleShapeProblem,
+  componentProblems,
+  sentComponents,
+  slotOrderProblem,
+  splitVariantOperations,
+} from "../validators/bundles";
+import { hasProductChanges } from "../validators/has-changes";
+import { validateImages } from "../validators/images";
+import { referenceProblems } from "../validators/patch";
+import { refreshBundleStock } from "./bundle-stock";
+import type { ProductOf } from "./bundle-variants";
+import { insertBundleVariants, writeBundleVariants } from "./bundle-variants";
+import type { Components } from "./bundles";
+import { lockBundleWrite, readComponents } from "./bundles";
+import { setCollections } from "./collections";
+import { uploadImages, writeImages } from "./images";
+import { refreshListing, refreshPerUnit } from "./listing";
+import { productPurge, renamed } from "./purge";
+import { find, staleProduct } from "./queries";
+import { missingReferences } from "./references";
+import { settle } from "./stock";
+import {
+  createdTranslations,
+  editedTranslations,
+  firstName,
+  nameTaken,
+  writeProductTranslations,
+} from "./translations";
+import { pendingVariants, reservedConflict } from "./variants";
+
+type BundleVariant = ProductModel.bundleResult["variants"][number];
+
+const BUNDLE_FAILURES = [
+  ProductNameTaken,
+  VariantSkuTaken,
+  ProductCollectionNotFound,
+  CollectionFull,
+  BundleVariantNameTaken,
+  BundleStockTooLarge,
+] as const;
+
+const nameProblems = (
+  locales: LockedLocales,
+  vOps: ProductModel.bundleVariantOperations,
+) =>
+  translationProblems(locales, {
+    created: (vOps.create ?? []).map(({ names }) => ({
+      field: "variants",
+      texts: createdTexts(names),
+    })),
+    edited: (vOps.update ?? []).flatMap(({ names }) =>
+      names ? [{ field: "variants", texts: editedTexts(names) }] : [],
+    ),
+  });
+
+const namesEdited = (vOps: ProductModel.bundleVariantOperations) =>
+  Boolean(vOps.create?.length) ||
+  (vOps.update ?? []).some(({ names }) => names);
+
+const productsOf = (components: Components): ProductOf =>
+  new Map(components.map((component) => [component.id, component.productId]));
+
+function resultingComponents(
+  current: BundleVariant[],
+  vOps: ProductModel.bundleVariantOperations,
+) {
+  const sent = sentComponents(vOps).variantIds;
+  const updates = new Map((vOps.update ?? []).map((op) => [op.id, op]));
+  const kept = current
+    .filter(({ id }) => !vOps.delete?.includes(id))
+    .flatMap(({ id, slots }) => {
+      const slotOps = updates.get(id)?.slots;
+      return slots
+        .filter((slot) => !slotOps?.delete?.includes(slot.id))
+        .flatMap((slot) => {
+          const optionOps = slotOps?.update?.find(
+            (op) => op.id === slot.id,
+          )?.options;
+          const changed = new Set([
+            ...(optionOps?.delete ?? []),
+            ...(optionOps?.update ?? []).map((op) => op.id),
+          ]);
+          return slot.options.flatMap((option) =>
+            "variantId" in option && !changed.has(option.id)
+              ? [{ variantId: option.variantId, productId: option.productId }]
+              : [],
+          );
+        });
+    });
+  return { kept, sent };
+}
+
+async function componentsReady(
+  tx: Tx,
+  {
+    checked,
+    sent,
+    publishing,
+    unarchiving,
+  }: {
+    checked: string[];
+    publishing: boolean;
+    sent: string[];
+    unarchiving: boolean;
+  },
+) {
+  const components = await readComponents(tx, checked);
+  const missing = checked.filter(
+    (id) => !components.some((component) => component.id === id),
+  );
+  if (missing.length) {
+    return patchProblem([new BundleComponentNotFound(missing)]);
+  }
+  const archived = [
+    ...new Set(
+      components.flatMap(({ id, productId, status: productStatus }) =>
+        productStatus === "ARCHIVED" &&
+        (unarchiving || publishing || sent.includes(id))
+          ? [productId]
+          : [],
+      ),
+    ),
+  ];
+  if (archived.length) {
+    return new BundleComponentArchived(archived);
+  }
+  const unpublished = [
+    ...new Set(
+      components.flatMap(({ productId, status: productStatus }) =>
+        productStatus === "PUBLISHED" ? [] : [productId],
+      ),
+    ),
+  ];
+  return publishing && unpublished.length
+    ? new BundleComponentUnpublished(unpublished)
+    : undefined;
+}
+
+export async function postBundle({
+  translations,
+  status: requestedStatus,
+  variants,
+  images,
+  collectionIds,
+}: ProductModel.bundlePostBody) {
+  const vOps = { create: variants };
+  const { variantIds, inventoryIds } = sentComponents(vOps);
+  const [components, missing] = await Promise.all([
+    readComponents(db, variantIds),
+    missingReferences({
+      collectionIds,
+      collectionsField: "collectionIds",
+      inventoryIds,
+    }),
+  ]);
+  const [problem] = [
+    ...componentProblems(variantIds, components, []),
+    ...missing,
+  ];
+  if (problem) {
+    return problem;
+  }
+  const publishing = requestedStatus === "PUBLISHED";
+  const unpriced = publishing ? bundlePublishProblem([], vOps) : undefined;
+  if (unpriced) {
+    return unpriced;
+  }
+  const texts = createdTranslations(translations);
+  if (await nameTaken(texts)) {
+    return new ProductNameTaken();
+  }
+  const uploaded = await uploadImages(firstName(texts), {
+    create: images,
+  });
+  if (uploaded instanceof Error) {
+    return uploaded;
+  }
+  const id = Bun.randomUUIDv7();
+  let freed: string[] = [];
+  const product = await settle(() =>
+    catchConstraints(
+      BUNDLE_FAILURES,
+      db.transaction(async (tx) => {
+        const locales = await lockLocales(tx);
+        const [untranslated] = [
+          ...translationProblems(locales, {
+            created: [{ field: "translations", texts }],
+          }),
+          ...nameProblems(locales, vOps),
+        ];
+        if (untranslated) {
+          return untranslated;
+        }
+        const locked = await lockBundleWrite(tx, {
+          bundleVariantIds: [],
+          componentVariantIds: variantIds,
+          inventoryIds,
+          productIds: components.map((component) => component.productId),
+        });
+        if (locked === RELINKED) {
+          return RELINKED;
+        }
+        const gone = inventoryIds.filter((stockId) => !locked.has(stockId));
+        if (gone.length) {
+          return new StockNotFound(gone);
+        }
+        const refused = await componentsReady(tx, {
+          checked: variantIds,
+          sent: variantIds,
+          publishing,
+          unarchiving: false,
+        });
+        if (refused) {
+          return refused;
+        }
+        await tx.insert(productTable).values({
+          id,
+          kind: "BUNDLE",
+          categoryId: null,
+          status: requestedStatus,
+        });
+        freed = await writeProductTranslations(
+          tx,
+          [{ productId: id, texts }],
+          locales,
+        );
+        await writeImages(tx, id, [], { create: images }, uploaded);
+        const created = await insertBundleVariants(
+          tx,
+          id,
+          variants,
+          productsOf(components),
+        );
+        await refreshBundleStock(tx, created);
+        await refreshListing(tx, [id]);
+        if (collectionIds) {
+          await setCollections(tx, [{ productId: id, add: collectionIds }]);
+        }
+        return (await find({ id }, tx)) as ProductModel.productResult;
+      }),
+    ),
+  );
+  if (product instanceof Error) {
+    return product;
+  }
+  const held = publishing
+    ? [...new Set(components.map(({ productId }) => tag.product(productId)))]
+    : [];
+  return purgeOnSuccess(status("Created", product), {
+    stale: [tag.products, ...held],
+    gone: freed.map(tag.product),
+  });
+}
+
+async function readLocales(read: boolean) {
+  return read ? await db.select(localeColumns).from(localeTable) : [];
+}
+
+type BundlePatch = ProductModel.patchBody & ExpectedVersion;
+
+async function reviewBundlePatch(
+  current: ProductModel.bundleResult,
+  {
+    translations,
+    status: requestedStatus,
+    categoryId,
+    inventories: stockOps,
+    images: iOps,
+    variants,
+    collections,
+  }: BundlePatch,
+) {
+  if (categoryId !== undefined) {
+    return new InvalidBundle(
+      "categoryId",
+      "A pack has no category: list it in collections instead",
+    );
+  }
+  if (Object.values(stockOps ?? {}).some((operations) => operations.length)) {
+    return new InvalidBundle(
+      "inventories",
+      "A pack has no stock of its own: it draws on the stock of what its slots hold. Put a stock such as a gift box in a slot instead",
+    );
+  }
+  const split = splitVariantOperations("BUNDLE", variants);
+  if (split instanceof Error) {
+    return split;
+  }
+  const vOps = split.bundle ?? {};
+  const { variantIds, inventoryIds } = sentComponents(vOps);
+  const texts = editedTranslations(current.translations, translations);
+  const edited = translations && texts;
+  const [components, missing, locales] = await Promise.all([
+    readComponents(db, variantIds),
+    missingReferences({
+      collectionIds: referenced(collections),
+      inventoryIds,
+      texts: edited,
+    }),
+    readLocales(namesEdited(vOps)),
+  ]);
+  const rejected = patchProblem([
+    ...referenceProblems(
+      { ...current, inventories: [] },
+      { iOps, translations, vOps },
+    ),
+    ...bundleReferenceProblems(current.variants, vOps),
+    ...componentProblems(variantIds, components, []),
+    ...missing,
+    ...nameProblems(locales, vOps),
+  ]);
+  const invalid =
+    rejected ??
+    validateImages({ imagesOps: iOps, currentImages: current.images }) ??
+    bundleShapeProblem(current.variants, vOps) ??
+    slotOrderProblem(current.variants, vOps);
+  if (invalid) {
+    return invalid;
+  }
+  if (
+    !hasProductChanges({
+      newData: { translations, requestedStatus, iOps, vOps, collections },
+      currentProduct: current,
+    })
+  ) {
+    return current;
+  }
+  const publishing = (requestedStatus ?? current.status) === "PUBLISHED";
+  const unpriced =
+    publishing && (requestedStatus || variants)
+      ? bundlePublishProblem(current.variants, vOps)
+      : undefined;
+  return (
+    unpriced ?? {
+      vOps,
+      texts,
+      edited,
+      inventoryIds,
+      publishing,
+      componentProductIds: components.map((component) => component.productId),
+      ...resultingComponents(current.variants, vOps),
+    }
+  );
+}
+
+type Reviewed = Exclude<
+  Awaited<ReturnType<typeof reviewBundlePatch>>,
+  Error | ProductModel.bundleResult
+>;
+
+async function lockBundlePatch(
+  tx: Tx,
+  current: ProductModel.bundleResult,
+  { status: requestedStatus }: BundlePatch,
+  {
+    vOps,
+    edited,
+    inventoryIds,
+    publishing,
+    componentProductIds,
+    kept,
+    sent,
+  }: Reviewed,
+) {
+  const locales = edited || namesEdited(vOps) ? await lockLocales(tx) : [];
+  const untranslated = patchProblem([
+    ...(edited
+      ? translationProblems(locales, {
+          edited: [{ field: "translations", texts: edited }],
+        })
+      : []),
+    ...nameProblems(locales, vOps),
+  ]);
+  if (untranslated) {
+    return untranslated;
+  }
+  const checked = [
+    ...new Set([...kept.map((option) => option.variantId), ...sent]),
+  ];
+  const locked = await lockBundleWrite(tx, {
+    bundleVariantIds: current.variants.map((variant) => variant.id),
+    componentVariantIds: checked,
+    inventoryIds,
+    productIds: [
+      current.id,
+      ...kept.map((option) => option.productId),
+      ...componentProductIds,
+    ],
+  });
+  if (locked === RELINKED) {
+    return RELINKED;
+  }
+  const gone = inventoryIds.filter((stockId) => !locked.has(stockId));
+  if (gone.length) {
+    return patchProblem([new StockNotFound(gone)]);
+  }
+  const reserved = reservedConflict(
+    await pendingVariants(tx, vOps.delete ?? []),
+    vOps.delete,
+  );
+  if (reserved) {
+    return reserved;
+  }
+  const statusChanged =
+    requestedStatus !== undefined && requestedStatus !== current.status;
+  const refused = await componentsReady(tx, {
+    checked: statusChanged || sent.length ? checked : sent,
+    sent,
+    publishing,
+    unarchiving:
+      statusChanged &&
+      current.status === "ARCHIVED" &&
+      requestedStatus !== "ARCHIVED",
+  });
+  return refused ?? { locales, locked };
+}
+
+export async function patchBundle(
+  current: ProductModel.bundleResult,
+  body: BundlePatch,
+) {
+  const { id } = current;
+  const { translations, status: requestedStatus, images: iOps } = body;
+  const { collections, expectedVersion } = body;
+  const reviewed = await reviewBundlePatch(current, body);
+  if (reviewed instanceof Error || reviewed === current) {
+    return reviewed;
+  }
+  const { vOps, texts, sent, componentProductIds } = reviewed as Reviewed;
+  const uploaded = await uploadImages(
+    firstName({ ...current.translations, ...texts }),
+    iOps,
+  );
+  if (uploaded instanceof Error) {
+    return uploaded;
+  }
+  let freed: string[] = [];
+  let shown: string[] = [];
+  const outcome = await settle(() =>
+    catchConstraints(
+      BUNDLE_FAILURES,
+      db.transaction(async (tx) => {
+        const ready = await lockBundlePatch(
+          tx,
+          current,
+          body,
+          reviewed as Reviewed,
+        );
+        if (ready === RELINKED || ready instanceof Error) {
+          return ready;
+        }
+        const [updated] = await tx
+          .update(productTable)
+          .set({ status: requestedStatus, version: expectedVersion + 1 })
+          .where(
+            and(
+              eq(productTable.id, id),
+              eq(productTable.version, expectedVersion),
+            ),
+          )
+          .returning({ id: productTable.id });
+        if (!updated) {
+          return await staleProduct(tx, id, expectedVersion);
+        }
+        freed = await writeProductTranslations(
+          tx,
+          [{ productId: id, texts, current: current.translations }],
+          ready.locales,
+        );
+        await writeImages(tx, id, current.images, iOps, uploaded);
+        const touched = await writeBundleVariants(
+          tx,
+          id,
+          current.variants,
+          vOps,
+          productsOf(await readComponents(tx, sent)),
+        );
+        shown = await refreshBundleStock(tx, touched);
+        await refreshPerUnit(tx, [...ready.locked]);
+        await refreshListing(tx, [id]);
+        if (collections) {
+          await setCollections(tx, [{ productId: id, ...collections }]);
+        }
+        return (await find({ id }, tx)) as ProductModel.productResult;
+      }),
+    ),
+  );
+  const purged = productPurge(
+    [id],
+    renamed(translations, current.translations) ||
+      requestedStatus !== undefined ||
+      shown.length > 0,
+    freed,
+  );
+  const components = current.variants.flatMap(({ slots }) =>
+    slots.flatMap(({ options }) =>
+      options.flatMap((option) =>
+        "variantId" in option ? [option.productId] : [],
+      ),
+    ),
+  );
+  return purgeOnSuccess(outcome, {
+    ...purged,
+    stale: [
+      ...purged.stale,
+      ...new Set([...components, ...componentProductIds].map(tag.product)),
+    ],
+  });
+}

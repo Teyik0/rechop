@@ -37,6 +37,8 @@ import {
 } from "../../drizzle/schema";
 import type { createTestDatabase, TestDatabase } from "./db-manager";
 import {
+  allocationDrift,
+  bundleStockDrift,
   discountUsedDrift,
   listingDrift,
   reservedDrift,
@@ -94,6 +96,13 @@ export const inLocale = <T>(translations: Record<string, T>) => {
 export function expectDefined<T>(value: T): asserts value is NonNullable<T> {
   expect(value).not.toBeUndefined();
   expect(value).not.toBeNull();
+}
+
+export function expectSingle<T extends { kind: string } | null | undefined>(
+  value: T,
+): asserts value is Extract<NonNullable<T>, { kind: "SINGLE" }> {
+  expectDefined(value);
+  expect(value.kind).toBe("SINGLE");
 }
 
 /** Retries an assertion until it passes, for work running after the response. */
@@ -574,7 +583,7 @@ export const createTestCategory = async ({
 
 type Db = Pick<TestDatabase["db"], "transaction">;
 
-type VariantInput = ProductModel.postBody["variants"][number];
+type VariantInput = ProductModel.singlePostBody["variants"][number];
 export type OwnStockVariant = Omit<VariantInput, "stock"> & {
   inventory: { lowStockAt?: number; quantity: number };
 };
@@ -597,8 +606,8 @@ export const ownStock = <
 });
 
 export const inventoryOf = (
-  product: Pick<ProductModel.productResult, "inventories">,
-  variant: Pick<ProductModel.productResult["variants"][number], "stock">,
+  product: Pick<ProductModel.singleResult, "inventories">,
+  variant: Pick<ProductModel.singleResult["variants"][number], "stock">,
 ) => {
   const inventory = product.inventories.find(
     ({ id }) => id === variant.stock?.[0]?.inventoryId,
@@ -824,6 +833,8 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await usageDrift(testDb)).toEqual([]);
   expect(await reservedDrift(testDb)).toEqual([]);
   expect(await discountUsedDrift(testDb)).toEqual([]);
+  expect(await bundleStockDrift(testDb)).toEqual([]);
+  expect(await allocationDrift(testDb)).toEqual([]);
 };
 
 /** The quantity left in the inventory a variant draws from. */
@@ -957,7 +968,7 @@ export const createSetupProduct =
       images: imagesCreate,
     });
     expect(status).toBe(201);
-    expectDefined(data);
+    expectSingle(data);
     return { product: data, category };
   };
 

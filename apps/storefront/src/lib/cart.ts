@@ -106,6 +106,7 @@ const ERRORS: Record<string, string> = {
   PRICE_CHANGED: "Un prix vient de changer. Vérifiez votre panier.",
   QUANTITY_TOO_LARGE: "Une ligne ne peut pas dépasser 10 000 articles.",
   STRIPE_UNAVAILABLE: "Le paiement est momentanément indisponible. Réessayez.",
+  VARIANT_BUNDLE_ONLY: "Cet article se vend uniquement en coffret.",
   VARIANT_NOT_AVAILABLE: "Cet article n’est plus disponible.",
 };
 

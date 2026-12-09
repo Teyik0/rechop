@@ -13,6 +13,7 @@ import {
 import { DiscountNotApplicable } from "../../discounts/errors";
 import { readDiscount } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
+import { VariantBundleOnly } from "../../orders/errors";
 import type { CartLine } from "../../orders/helpers/cart";
 import {
   checkLines,
@@ -120,9 +121,10 @@ const issueOf = (issue: Error | undefined): CartModel.LineIssue | null => {
   if (!issue) {
     return null;
   }
-  return issue instanceof InsufficientStock
-    ? "INSUFFICIENT_STOCK"
-    : "UNAVAILABLE";
+  if (issue instanceof InsufficientStock) {
+    return "INSUFFICIENT_STOCK";
+  }
+  return issue instanceof VariantBundleOnly ? "BUNDLE_ONLY" : "UNAVAILABLE";
 };
 
 async function quoteCode(

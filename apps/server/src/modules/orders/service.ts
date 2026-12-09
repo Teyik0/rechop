@@ -59,6 +59,7 @@ import {
   ShopOriginRequired,
   StripeUnavailable,
 } from "./errors";
+import { bundleContents } from "./helpers/bundles";
 import { priceCart, readCart, readCovers, readStock } from "./helpers/cart";
 import { moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
@@ -208,7 +209,7 @@ export const orderService = {
             .from(productVariantTable)
             .where(inArray(productVariantTable.id, variantIds))
             .orderBy(asc(productVariantTable.id))
-            .for("key share");
+            .for("share");
           const discount = await readCode(tx, true);
           if (discount instanceof Error) {
             return discount;
@@ -249,6 +250,7 @@ export const orderService = {
             totalAmount: cart.totalAmount,
             shippingAddress,
           });
+          const contents = await bundleContents(tx, cart.lines, locale);
           const lines = cart.lines.map((line) => ({
             ...line,
             id: Bun.randomUUIDv7(),
@@ -257,7 +259,23 @@ export const orderService = {
           await tx
             .insert(orderItemTable)
             .values(lines.map(({ stock, currency, ...line }) => line));
-          const reserved = lines.flatMap(({ id, stock }) =>
+          const children = lines.flatMap((parent) =>
+            (contents.get(parent.variantId) ?? []).map((child) => ({
+              ...child,
+              id: Bun.randomUUIDv7(),
+              orderId,
+              parentId: parent.id,
+            })),
+          );
+          if (children.length) {
+            await tx
+              .insert(orderItemTable)
+              .values(children.map(({ stock, ...child }) => child));
+          }
+          const reserved = [
+            ...lines.filter((line) => !contents.has(line.variantId)),
+            ...children,
+          ].flatMap(({ id, stock }) =>
             stock.map((link) => ({
               ...link,
               id: Bun.randomUUIDv7(),

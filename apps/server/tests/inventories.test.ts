@@ -28,6 +28,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  expectSingle,
   file,
   LOCALE,
   mockStripe,
@@ -90,7 +91,7 @@ describe.concurrent("Inventory routes", () => {
     const { data } = await productsApi
       .products({ id: productId })
       .get({ query: { locale: LOCALE } });
-    expectDefined(data);
+    expectSingle(data);
     const product = adminView(data);
     const text = product.translations[LOCALE];
     expectDefined(text);

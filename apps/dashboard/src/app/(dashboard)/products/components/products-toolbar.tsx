@@ -5,6 +5,8 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   MENU_CONTENT,
@@ -15,7 +17,7 @@ import {
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
 import { Link } from "@teyik0/furin/link";
-import { ListFilterIcon, PlusIcon } from "lucide-react";
+import { ListFilterIcon, PackageIcon, PlusIcon } from "lucide-react";
 
 import {
   ActiveFilters,
@@ -40,6 +42,10 @@ const SORTS = {
 } satisfies Record<NonNullable<ProductsQuery["sortBy"]>, string>;
 
 const STOCK_LABELS = { low: "Low", out: "Out of Stock" } as const;
+const PACK_ONLY_LABELS = {
+  some: "Has Pack-Only Variants",
+  unsold: "Not for Sale",
+} as const satisfies Record<NonNullable<ProductsQuery["bundleOnly"]>, string>;
 
 export function CategoryFilter({
   categories,
@@ -156,6 +162,40 @@ export function ProductsToolbar({
             <CategoryFilter categories={categories} counts={facets.category} />
           </DropdownMenuContent>
         </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" />}>
+            <PackageIcon data-icon="inline-start" />
+            Pack Only
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className={MENU_CONTENT}>
+            <FilterGroup>
+              <DropdownMenuRadioGroup
+                onValueChange={(value) =>
+                  update({
+                    bundleOnly:
+                      value === "some" || value === "unsold"
+                        ? value
+                        : undefined,
+                  })
+                }
+                value={query.bundleOnly ?? "any"}
+              >
+                <DropdownMenuRadioItem className={MENU_ITEM} value="any">
+                  Any Product
+                </DropdownMenuRadioItem>
+                {(["some", "unsold"] as const).map((value) => (
+                  <DropdownMenuRadioItem
+                    className={MENU_ITEM}
+                    key={value}
+                    value={value}
+                  >
+                    {PACK_ONLY_LABELS[value]}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </FilterGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <SortMenu
           onChange={update}
           sortBy={query.sortBy ?? "name"}
@@ -200,9 +240,23 @@ export function ProductsToolbar({
                 },
               ]
             : []),
+          ...(query.bundleOnly
+            ? [
+                {
+                  key: "bundleOnly",
+                  text: `Pack only: ${PACK_ONLY_LABELS[query.bundleOnly]}`,
+                  onRemove: () => update({ bundleOnly: undefined }),
+                },
+              ]
+            : []),
         ]}
         onClear={() =>
-          update({ name: undefined, categories: undefined, stock: undefined })
+          update({
+            name: undefined,
+            categories: undefined,
+            stock: undefined,
+            bundleOnly: undefined,
+          })
         }
       >
         <span className="tabular-nums">{formatCount(facets.status.ALL)}</span>{" "}

@@ -10,6 +10,8 @@ import { fileTypeFromBlob } from "file-type";
 
 import { createTestDatabase } from "./utils/db-manager";
 import {
+  allocationDrift,
+  bundleStockDrift,
   discountUsedDrift,
   listingDrift,
   reservedDrift,
@@ -34,7 +36,16 @@ afterAll(async () => {
       usage: await usageDrift(testDb),
       reserved: await reservedDrift(testDb),
       discountUsed: await discountUsedDrift(testDb),
-    }).toEqual({ listing: [], usage: [], reserved: [], discountUsed: [] });
+      bundleStock: await bundleStockDrift(testDb),
+      allocation: await allocationDrift(testDb),
+    }).toEqual({
+      listing: [],
+      usage: [],
+      reserved: [],
+      discountUsed: [],
+      bundleStock: [],
+      allocation: [],
+    });
   } finally {
     await db.$client.close();
     await testDb.destroy();

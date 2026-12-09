@@ -13,10 +13,11 @@ import {
   lt,
   not,
   notExists,
+  or,
   sql,
 } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
-import { PgTable } from "drizzle-orm/pg-core";
+import { alias, PgTable } from "drizzle-orm/pg-core";
 
 import { relations } from "../drizzle/relations";
 import * as schema from "../drizzle/schema";
@@ -27,6 +28,9 @@ import {
   attributeValueTable,
   attributeValueToProductVariantTable,
   attributeValueTranslationTable,
+  bundleSlotOptionTable,
+  bundleSlotTable,
+  bundleVariantTranslationTable,
   categoryTable,
   categoryTranslationTable,
   imageTable,
@@ -48,22 +52,37 @@ import {
 } from "../drizzle/schema";
 import { env } from "../src/lib/env";
 import { LANGUAGES } from "../src/modules/locales/model";
+import { bundleContents } from "../src/modules/orders/helpers/bundles";
 import {
   priceCart,
   readCart,
   readStock,
 } from "../src/modules/orders/helpers/cart";
+import { refreshBundleStock } from "../src/modules/products/helpers/bundle-stock";
 import {
   refreshListing,
   refreshPerUnit,
 } from "../src/modules/products/helpers/listing";
 import { slugOf } from "../src/modules/products/helpers/slug";
-import { listingDrift, reservedDrift, usageDrift } from "../tests/utils/drift";
+import {
+  allocationDrift,
+  bundleStockDrift,
+  listingDrift,
+  reservedDrift,
+  usageDrift,
+} from "../tests/utils/drift";
 
 const db = drizzle({ client: new SQL(env.DATABASE_URL), relations });
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 const NUM_PRODUCTS = Number(Bun.argv[2] ?? 100_000);
+const NUM_PACKS = Math.floor(NUM_PRODUCTS * 0.03);
+const NUM_SINGLES = NUM_PRODUCTS - NUM_PACKS;
+const HOT_PACKS = Math.ceil(NUM_PACKS / 6);
+const SLEEVED_VARIANTS = Math.ceil(NUM_PACKS / 3);
+const BUNDLE_ONLY_SHARE = 0.01;
+const PACKAGING_SHARE = 0.2;
+const PACK_LINE_SHARE = 0.05;
 const NUM_CUSTOMERS = NUM_PRODUCTS;
 const NUM_ORDERS = Math.ceil(NUM_PRODUCTS * 0.6);
 const BUYER_EVERY = 3;
@@ -343,6 +362,16 @@ const MAX_PRODUCTS =
   RANGES.length *
   HOUSES.length;
 const PACKAGING = words("kraft pouch, glass jar, gift box");
+const SLEEVE = "pack sleeve";
+const PACK_THEMES = texts(
+  "discovery box, tasting set, gift box, starter kit, cooking set, world tour",
+  "coffret découverte, set dégustation, coffret cadeau, kit découverte, set cuisine, tour du monde",
+);
+const PACK_SIZES = texts(
+  "classic, large, gift edition",
+  "classique, grand format, édition cadeau",
+);
+const PACK_BASES = CATALOG.flatMap(({ bases }) => bases);
 const FIRST_NAMES = words(
   "Camille, Léa, Louis, Hugo, Manon, Chloé, Jules, Inès, Gabriel, Emma, Lucas, Sarah, Nathan, Jade, Arthur, Zoé, Théo, Alice, Raphaël, Lina",
 );
@@ -382,7 +411,7 @@ const analyze = (tx: Pick<typeof db, "execute">) =>
   step(
     "statistics",
     tx.execute(
-      sql`analyze ${productTable}, ${productTranslationTable}, ${productVariantTable}, ${variantInventoryTable}, ${inventoryTable}, ${attributeValueToProductVariantTable}, ${attributeValueTranslationTable}`,
+      sql`analyze ${productTable}, ${productTranslationTable}, ${productVariantTable}, ${variantInventoryTable}, ${inventoryTable}, ${attributeValueToProductVariantTable}, ${attributeValueTranslationTable}, ${bundleSlotTable}, ${bundleSlotOptionTable}, ${bundleVariantTranslationTable}`,
     ),
   );
 
@@ -520,12 +549,12 @@ function seedProducts(
       rank: Bun.hash.crc32(product.translations[0]?.name ?? ""),
     }))
     .sort((a, b) => a.rank - b.rank)
-    .slice(0, NUM_PRODUCTS)
+    .slice(0, NUM_SINGLES)
     .map(({ product }, i) => ({
       ...product,
       id: nextId(),
       status: productStatus(i),
-      createdAt: new Date(NOW - ((i + 1) / NUM_PRODUCTS) * HISTORY_DAYS * DAY),
+      createdAt: new Date(NOW - ((i + 1) / NUM_SINGLES) * HISTORY_DAYS * DAY),
     }));
   return step(
     `${products.length.toLocaleString()} products`,
@@ -650,34 +679,55 @@ async function seedOrders(
   tx: Tx,
   customers: Awaited<ReturnType<typeof seedUsers>>,
 ) {
-  const sellable = await tx
-    .select({ id: productVariantTable.id })
-    .from(productVariantTable)
-    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
-    .where(
-      and(
-        eq(productTable.status, "PUBLISHED"),
-        lt(productTable.createdAt, new Date(NOW - ORDER_DAYS * DAY)),
-      ),
-    )
-    .orderBy(productVariantTable.id)
-    .limit(BEST_SELLERS);
-  const variantIds = sellable.map(({ id }) => id);
+  const sellable = (kind: "SINGLE" | "BUNDLE", limit?: number) =>
+    tx
+      .select({ id: productVariantTable.id })
+      .from(productVariantTable)
+      .innerJoin(
+        productTable,
+        eq(productTable.id, productVariantTable.productId),
+      )
+      .where(
+        and(
+          eq(productTable.kind, kind),
+          eq(productTable.status, "PUBLISHED"),
+          eq(productVariantTable.bundleOnly, false),
+          lt(productTable.createdAt, new Date(NOW - ORDER_DAYS * DAY)),
+        ),
+      )
+      .orderBy(productVariantTable.id)
+      .limit(limit ?? NUM_PRODUCTS * 5);
+  const variantIds = (await sellable("SINGLE", BEST_SELLERS)).map(
+    ({ id }) => id,
+  );
+  const packIds = (await sellable("BUNDLE")).map(({ id }) => id);
+  const packs = new Set(packIds);
   const buyers = customers.filter((_, i) => i % BUYER_EVERY === 0);
   const cartRows = new Map(
-    (await readCart(tx, variantIds, LOCALE)).map((row) => [row.id, row]),
+    (await readCart(tx, [...variantIds, ...packIds], LOCALE)).map((row) => [
+      row.id,
+      row,
+    ]),
   );
   const stockRows = Map.groupBy(
-    (await readStock(tx, variantIds))
+    (await readStock(tx, [...variantIds, ...packIds]))
       .toSorted((a, b) => a.inventoryId.localeCompare(b.inventoryId))
       .map((link) => ({ ...link, left: Number.POSITIVE_INFINITY })),
     ({ variantId }) => variantId,
   );
-  const orders = Array.from({ length: NUM_ORDERS }, () => {
+  const orders: {
+    order: typeof orderTable.$inferInsert & { createdAt: Date };
+    items: (typeof orderItemTable.$inferInsert)[];
+    children: (typeof orderItemTable.$inferInsert)[];
+    stock: (typeof orderItemInventoryTable.$inferInsert)[];
+  }[] = [];
+  for (let n = 0; n < NUM_ORDERS; n += 1) {
     const items = [
       ...new Set(
         Array.from({ length: 1 + Math.floor(random() * 3) }, () =>
-          pick(variantIds),
+          packIds.length && random() < PACK_LINE_SHARE
+            ? pick(packIds)
+            : pick(variantIds),
         ),
       ),
     ].map((variantId) => ({
@@ -705,7 +755,19 @@ async function seedOrders(
       id: nextId(),
       orderId: id,
     }));
-    return {
+    const contents = lines.some((line) => packs.has(line.variantId))
+      ? // biome-ignore lint/performance/noAwaitInLoops: Keep seed reads sequential inside the transaction.
+        await bundleContents(tx, cart.lines, LOCALE)
+      : new Map<string, never[]>();
+    const children = lines.flatMap((parent) =>
+      (contents.get(parent.variantId) ?? []).map((child) => ({
+        ...child,
+        id: nextId(),
+        orderId: id,
+        parentId: parent.id,
+      })),
+    );
+    orders.push({
       order: {
         ...order,
         id,
@@ -720,26 +782,38 @@ async function seedOrders(
         totalAmount: cart.subtotalAmount + cart.shippingAmount,
       },
       items: lines.map(({ stock, currency, ...line }) => line),
-      stock: lines.flatMap(({ id: orderItemId, stock }) =>
+      children: children.map(({ stock, ...child }) => child),
+      stock: [
+        ...lines.filter((line) => !contents.has(line.variantId)),
+        ...children,
+      ].flatMap(({ id: orderItemId, stock }) =>
         stock.map((link) => ({
           ...link,
           id: nextId(),
           orderItemId,
         })),
       ),
-    };
-  }).toSorted(
+    });
+  }
+  orders.sort(
     (a, b) => a.order.createdAt.getTime() - b.order.createdAt.getTime(),
   );
   await insertAll(orders, async (chunk) => {
     await tx.insert(orderTable).values(chunk.map(({ order }) => order));
     await tx.insert(orderItemTable).values(chunk.flatMap(({ items }) => items));
+    const children = chunk.flatMap((placed) => placed.children);
+    if (children.length) {
+      await tx.insert(orderItemTable).values(children);
+    }
     const links = chunk.flatMap(({ stock }) => stock);
     if (links.length) {
       await tx.insert(orderItemInventoryTable).values(links);
     }
   });
-  return orders.length;
+  return {
+    placed: orders.length,
+    withPacks: orders.filter((placed) => placed.children.length).length,
+  };
 }
 
 function holdOpenOrders(tx: Tx) {
@@ -770,6 +844,312 @@ function holdOpenOrders(tx: Tx) {
     })
     .from(held)
     .where(eq(inventoryTable.id, held.inventoryId));
+}
+
+interface Component {
+  id: string;
+  price: number;
+  productId: string;
+}
+
+function pickBundleOnly(singles: Component[], hotId: string) {
+  const byProduct = Map.groupBy(
+    singles.filter(({ id }) => id !== hotId),
+    ({ productId }) => productId,
+  );
+  const products = [...byProduct.keys()];
+  const target = Math.round(singles.length * BUNDLE_ONLY_SHARE);
+  const chosen = new Set<string>();
+  while (chosen.size < target / 5) {
+    for (const { id } of byProduct.get(pick(products)) ?? []) {
+      chosen.add(id);
+    }
+  }
+  while (chosen.size < target) {
+    const { id } = pick(singles);
+    if (id !== hotId) {
+      chosen.add(id);
+    }
+  }
+  return chosen;
+}
+
+async function readComponents(tx: Tx) {
+  const singles = await tx
+    .select({
+      id: productVariantTable.id,
+      price: productVariantTable.price,
+      productId: productVariantTable.productId,
+      status: productTable.status,
+    })
+    .from(productVariantTable)
+    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
+    .where(inArray(productTable.status, ["PUBLISHED", "DRAFT"]))
+    .orderBy(productVariantTable.id);
+  const other = alias(variantInventoryTable, "other");
+  const [hot] = await tx
+    .select({ id: variantInventoryTable.variantId })
+    .from(variantInventoryTable)
+    .innerJoin(
+      inventoryTable,
+      and(
+        eq(inventoryTable.id, variantInventoryTable.inventoryId),
+        eq(inventoryTable.productId, variantInventoryTable.productId),
+        eq(inventoryTable.dimension, "COUNT"),
+      ),
+    )
+    .innerJoin(
+      productTable,
+      eq(productTable.id, variantInventoryTable.productId),
+    )
+    .where(
+      and(
+        eq(productTable.status, "PUBLISHED"),
+        lt(productTable.createdAt, new Date(NOW - ORDER_DAYS * DAY)),
+        notExists(
+          tx
+            .select({ id: other.variantId })
+            .from(other)
+            .where(
+              and(
+                or(
+                  eq(other.inventoryId, variantInventoryTable.inventoryId),
+                  eq(other.variantId, variantInventoryTable.variantId),
+                ),
+                sql`(${other.variantId}, ${other.inventoryId}) <> (${variantInventoryTable.variantId}, ${variantInventoryTable.inventoryId})`,
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(variantInventoryTable.variantId)
+    .limit(1);
+  const published = singles.filter(({ status }) => status === "PUBLISHED");
+  return {
+    singles,
+    published,
+    hot: (published.find(({ id }) => id === hot?.id) ??
+      published[0]) as Component,
+  };
+}
+
+function packName() {
+  const theme = pick(PACK_THEMES);
+  const house = pick(HOUSES);
+  const first = pick(PACK_BASES);
+  let second = pick(PACK_BASES);
+  while (second === first) {
+    second = pick(PACK_BASES);
+  }
+  return LOCALES.map((locale) => {
+    const name = `${theme[locale]} ${first[locale]} ${locale === "en" ? "and" : "et"} ${second[locale]} ${house}`;
+    return {
+      locale,
+      searchConfig: LANGUAGES[locale],
+      name,
+      slug: slugOf(name),
+      description:
+        locale === "en"
+          ? `A ${theme.en} of ${first.en} and ${second.en}, assembled by ${house}.`
+          : `Un ${theme.fr} : ${first.fr} et ${second.fr}, assemblé par ${house}.`,
+    };
+  });
+}
+
+interface PackRows {
+  images: (typeof imageTable.$inferInsert)[];
+  names: (typeof bundleVariantTranslationTable.$inferInsert)[];
+  options: (typeof bundleSlotOptionTable.$inferInsert)[];
+  products: (typeof productTable.$inferInsert)[];
+  slots: (typeof bundleSlotTable.$inferInsert)[];
+  translations: (typeof productTranslationTable.$inferInsert)[];
+  variants: (typeof productVariantTable.$inferInsert)[];
+}
+
+function packVariant(
+  rows: PackRows,
+  pack: { id: string; createdAt: Date; size: Text },
+  parts: { component: Component; quantity: number }[],
+  packaging: string | undefined,
+) {
+  const variantId = nextId();
+  rows.variants.push({
+    id: variantId,
+    productId: pack.id,
+    createdAt: pack.createdAt,
+    price: Math.max(
+      100,
+      Math.round(
+        parts.reduce(
+          (sum, { component, quantity }) => sum + component.price * quantity,
+          0,
+        ) * 0.9,
+      ),
+    ),
+  });
+  rows.names.push(
+    ...LOCALES.map((locale) => ({
+      variantId,
+      productId: pack.id,
+      locale,
+      name: pack.size[locale],
+    })),
+  );
+  const held = [
+    ...parts.map(({ component, quantity }) => ({
+      quantity,
+      componentVariantId: component.id,
+      componentProductId: component.productId,
+    })),
+    ...(packaging ? [{ quantity: 1, inventoryId: packaging }] : []),
+  ];
+  held.forEach(({ quantity, ...option }, position) => {
+    const slotId = nextId();
+    rows.slots.push({
+      id: slotId,
+      bundleVariantId: variantId,
+      bundleProductId: pack.id,
+      quantity,
+      position,
+    });
+    rows.options.push({ id: nextId(), slotId, ...option });
+  });
+}
+
+async function insertPacks(tx: Tx, rows: PackRows, bundleOnly: Set<string>) {
+  for (const [table, list] of [
+    [productTable, rows.products],
+    [productTranslationTable, rows.translations],
+    [imageTable, rows.images],
+    [productVariantTable, rows.variants],
+    [bundleVariantTranslationTable, rows.names],
+    [bundleSlotTable, rows.slots],
+    [bundleSlotOptionTable, rows.options],
+  ] as const) {
+    // biome-ignore lint/performance/noAwaitInLoops: Keep seed writes sequential to bound database load.
+    await insertAll<object>(list, (chunk) =>
+      tx.insert(table).values(chunk as never),
+    );
+  }
+  await insertAll([...bundleOnly], (chunk) =>
+    tx
+      .update(productVariantTable)
+      .set({ bundleOnly: true })
+      .where(inArray(productVariantTable.id, chunk)),
+  );
+}
+
+function packProduct(rows: PackRows, i: number, taken: Set<string>) {
+  const id = nextId();
+  const status = productStatus(i);
+  const createdAt = new Date(NOW - random() * HISTORY_DAYS * DAY);
+  let translated = packName();
+  while (taken.has(translated[0]?.name ?? "")) {
+    translated = packName();
+  }
+  taken.add(translated[0]?.name ?? "");
+  rows.products.push({ id, kind: "BUNDLE", status, createdAt });
+  rows.translations.push(
+    ...translated.map((text) => ({ ...text, productId: id })),
+  );
+  rows.images.push({
+    id: nextId(),
+    productId: id,
+    position: 0,
+    keyThumb: `pack-${i}-thumb`,
+    keyMedium: `pack-${i}-medium`,
+    keyLarge: `pack-${i}-large`,
+    urlThumb: `https://picsum.photos/seed/pack-${i}/128/128`,
+    urlMedium: `https://picsum.photos/seed/pack-${i}/500/500`,
+    urlLarge: `https://picsum.photos/seed/pack-${i}/1200/1200`,
+  });
+  return { id, status, createdAt };
+}
+
+function packParts(
+  first: Component[],
+  queue: string[][],
+  pool: Component[],
+  byId: Map<string, Component>,
+) {
+  const held = new Map(first.map((component) => [component.id, component]));
+  const wanted = 2 + Math.floor(random() * 3);
+  while (held.size < wanted) {
+    const queued =
+      held.size < 2 ? queue.find((ids) => ids.length)?.pop() : undefined;
+    const next = queued ? (byId.get(queued) as Component) : pick(pool);
+    held.set(next.id, next);
+  }
+  return [...held.values()].map((component) => ({
+    component,
+    quantity: 1 + Math.floor(random() ** 2 * 3),
+  }));
+}
+
+async function seedPacks(tx: Tx, packaging: { id: string }[]) {
+  const { singles, published, hot } = await readComponents(tx);
+  const bundleOnly = pickBundleOnly(singles, hot.id);
+  const statusOf = new Map(singles.map(({ id, status }) => [id, status]));
+  const queues = {
+    PUBLISHED: [...bundleOnly].filter((id) => statusOf.get(id) === "PUBLISHED"),
+    DRAFT: [...bundleOnly].filter((id) => statusOf.get(id) === "DRAFT"),
+  };
+  const byId = new Map(singles.map((single) => [single.id, single]));
+  const sleeve = {
+    id: nextId(),
+    name: SLEEVE,
+    onHand: 200_000,
+    lowStockAt: 5000,
+  };
+  const taken = new Set<string>();
+  const rows: PackRows = {
+    products: [],
+    translations: [],
+    images: [],
+    variants: [],
+    names: [],
+    slots: [],
+    options: [],
+  };
+  let hotPacks = 0;
+  let packed = 0;
+  for (let i = 0; i < NUM_PACKS; i += 1) {
+    const pack = packProduct(rows, i, taken);
+    const draft = pack.status === "DRAFT";
+    const holdsHot = pack.status === "PUBLISHED" && hotPacks < HOT_PACKS;
+    hotPacks += Number(holdsHot);
+    const sizes = 1 + Math.floor(random() * PACK_SIZES.length);
+    for (let v = 0; v < sizes; v += 1) {
+      const parts = packParts(
+        holdsHot ? [hot] : [],
+        draft ? [queues.DRAFT, queues.PUBLISHED] : [queues.PUBLISHED],
+        draft ? singles : published,
+        byId,
+      );
+      const boxed = random() < PACKAGING_SHARE;
+      packed += Number(boxed);
+      const box = packed <= SLEEVED_VARIANTS ? sleeve.id : pick(packaging).id;
+      packVariant(
+        rows,
+        { ...pack, size: PACK_SIZES[v] as Text },
+        parts,
+        boxed ? box : undefined,
+      );
+    }
+  }
+  const left = queues.PUBLISHED.length + queues.DRAFT.length;
+  if (left) {
+    throw new Error(`${left} bundleOnly variants found no pack to hold them`);
+  }
+  await tx.insert(inventoryTable).values(sleeve);
+  await insertPacks(tx, rows, bundleOnly);
+  await refreshBundleStock(
+    tx,
+    rows.variants.map((variant) => variant.id as string),
+  );
+  console.log(
+    `  · ${rows.variants.length.toLocaleString()} pack variants, ${bundleOnly.size.toLocaleString()} bundleOnly variants, hot variant ${hot.id} in ${hotPacks} packs, ${SLEEVE} in ${Math.min(packed, SLEEVED_VARIANTS)} pack variants`,
+  );
 }
 
 async function seedCatalog(
@@ -1150,7 +1530,7 @@ async function seedCatalog(
       .crossJoin(total),
   );
   await step(
-    "bundles",
+    "cross-product stocks",
     tx
       .with(bundled, partners, picks)
       .insert(variantInventoryTable)
@@ -1210,8 +1590,14 @@ async function seedCatalog(
       ),
   );
   await analyze(tx);
-  const placed = await step("orders", seedOrders(tx, customers));
-  console.log(`  · ${placed.toLocaleString()} orders placed`);
+  if (NUM_PACKS) {
+    await step("packs", seedPacks(tx, packaging));
+  }
+  await analyze(tx);
+  const { placed, withPacks } = await step("orders", seedOrders(tx, customers));
+  console.log(
+    `  · ${placed.toLocaleString()} orders placed, ${withPacks.toLocaleString()} with a pack`,
+  );
   await step("reserved stock", holdOpenOrders(tx));
   await analyze(tx);
   await step("stock per unit", refreshPerUnit(tx));
@@ -1221,11 +1607,11 @@ async function seedCatalog(
 async function main() {
   if (
     !Number.isInteger(NUM_PRODUCTS) ||
-    NUM_PRODUCTS < 1 ||
-    NUM_PRODUCTS > MAX_PRODUCTS
+    NUM_SINGLES < 1 ||
+    NUM_SINGLES > MAX_PRODUCTS
   ) {
     throw new Error(
-      `The product count must be an integer between 1 and ${MAX_PRODUCTS}, got ${Bun.argv[2]}`,
+      `The product count must be an integer between 1 and ${Math.floor(MAX_PRODUCTS / 0.97)}, got ${Bun.argv[2]}`,
     );
   }
   const start = performance.now();
@@ -1256,6 +1642,8 @@ async function main() {
       listing: await step("listing drift", listingDrift({ db: tx })),
       usage: await step("usage drift", usageDrift({ db: tx })),
       reserved: await step("reserved drift", reservedDrift({ db: tx })),
+      bundleStock: await step("pack stock drift", bundleStockDrift({ db: tx })),
+      allocation: await step("allocation drift", allocationDrift({ db: tx })),
     };
     if (Object.values(drift).some((ids) => ids.length)) {
       throw new Error(`Seed drift: ${JSON.stringify(drift)}`);

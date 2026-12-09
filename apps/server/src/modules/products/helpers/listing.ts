@@ -56,18 +56,29 @@ export async function refreshListing(
     .select({
       productId: productVariantTable.productId,
       price: productVariantTable.price,
+      alone: sql<boolean>`not ${productVariantTable.bundleOnly}`.as("alone"),
       sellable:
         sql<boolean>`coalesce(bool_and(${available} >= ${quantityPerUnit}), true)`.as(
           "sellable",
         ),
-      low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId}), false)`.as(
+      low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId} or ${productTable.kind} = 'BUNDLE'), false)`.as(
         "low",
       ),
     })
     .from(productVariantTable)
+    .innerJoin(
+      productTable,
+      and(
+        eq(productTable.id, productVariantTable.productId),
+        among(productTable.id),
+      ),
+    )
     .leftJoin(
       variantInventoryTable,
-      eq(variantInventoryTable.variantId, productVariantTable.id),
+      and(
+        eq(variantInventoryTable.variantId, productVariantTable.id),
+        among(variantInventoryTable.productId),
+      ),
     )
     .leftJoin(
       inventoryTable,
@@ -76,16 +87,25 @@ export async function refreshListing(
     .where(among(productVariantTable.productId))
     .groupBy(productVariantTable.id)
     .as("variants");
+  const alone = sql`filter (where ${variants.alone})`;
+  const state = (scope = sql``) =>
+    sql`case when not bool_or(${variants.sellable}) ${scope} then 'out'
+        when bool_or(not ${variants.sellable} or ${variants.low}) ${scope} then 'low'
+        else 'in' end`;
   const sales = tx
     .select({
       productId: variants.productId,
       stockState:
-        sql<InventoryModel.stockState>`(case when not bool_or(${variants.sellable}) then 'out'
-        when bool_or(not ${variants.sellable} or ${variants.low}) then 'low'
-        else 'in' end)::"StockState"`.as("salesStockState"),
-      priceMin: sql<number>`min(${variants.price})`.as("salesPriceMin"),
-      priceMax: sql<number>`max(${variants.price})`.as("salesPriceMax"),
-      variantCount: count().as("salesVariantCount"),
+        sql<InventoryModel.stockState>`(case when bool_or(${variants.alone}) then ${state(alone)} else ${state()} end)::"StockState"`.as(
+          "salesStockState",
+        ),
+      priceMin: sql<number>`min(${variants.price}) ${alone}`.as(
+        "salesPriceMin",
+      ),
+      priceMax: sql<number>`max(${variants.price}) ${alone}`.as(
+        "salesPriceMax",
+      ),
+      variantCount: sql<number>`count(*) ${alone}`.as("salesVariantCount"),
     })
     .from(variants)
     .groupBy(variants.productId)
@@ -203,9 +223,18 @@ export interface StockMove {
   productId: string | null;
 }
 
+const lowFlipped = ({
+  before,
+  after,
+  lowStockAt,
+  lowStockBefore = lowStockAt,
+}: Pick<StockMove, "before" | "after" | "lowStockAt" | "lowStockBefore">) =>
+  before <= lowStockBefore !== after <= lowStockAt;
+
 export const crossedConsumers = async (
   tx: Pick<Tx, "selectDistinct">,
-  moves: Pick<StockMove, "id" | "before" | "after">[],
+  moves: (Pick<StockMove, "id" | "before" | "after"> &
+    Partial<Pick<StockMove, "lowStockAt" | "lowStockBefore">>)[],
 ) => {
   const { inventoryId, quantityPerUnit, productId } = variantInventoryTable;
   const crossing = moves
@@ -217,13 +246,26 @@ export const crossedConsumers = async (
         lte(quantityPerUnit, Math.max(before, after)),
       ),
     );
-  if (!crossing.length) {
+  const lowered = moves.flatMap(({ lowStockAt, ...move }) =>
+    lowStockAt !== undefined && lowFlipped({ ...move, lowStockAt })
+      ? [move.id]
+      : [],
+  );
+  if (!(crossing.length || lowered.length)) {
     return [];
   }
   const consumers = await tx
     .selectDistinct({ productId })
     .from(variantInventoryTable)
-    .where(or(...crossing));
+    .innerJoin(productTable, eq(productTable.id, productId))
+    .where(
+      or(
+        ...crossing,
+        lowered.length
+          ? and(inArray(inventoryId, lowered), eq(productTable.kind, "BUNDLE"))
+          : undefined,
+      ),
+    );
   return consumers.map((consumer) => consumer.productId);
 };
 
@@ -234,11 +276,8 @@ export async function refreshMoved(
   const crossed = await crossedConsumers(tx, moves);
   const owners = moves.flatMap(({ productId }) => productId ?? []);
   const shown = await refreshListing(tx, [...new Set([...owners, ...crossed])]);
-  const lowered = moves.flatMap(
-    ({ productId, before, after, lowStockAt, lowStockBefore = lowStockAt }) =>
-      productId && before <= lowStockBefore !== after <= lowStockAt
-        ? [productId]
-        : [],
+  const lowered = moves.flatMap((move) =>
+    move.productId && lowFlipped(move) ? [move.productId] : [],
   );
   return {
     stale: [

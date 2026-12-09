@@ -3,7 +3,7 @@ import { resolveProduct } from "@spice-world/server/modules/locales/resolve";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 
 export const productView = (
-  product: ProductModel.productResult,
+  product: ProductModel.singleResult,
   locale: languageCode,
 ) => resolveProduct(product, locale);
 

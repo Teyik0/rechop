@@ -1,4 +1,7 @@
 import { tag } from "@spice-world/server/lib/cdn";
+import { db } from "@spice-world/server/lib/db";
+import type { SQL } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import {
@@ -6,6 +9,7 @@ import {
   attributeTranslationTable,
   attributeValueTable,
   attributeValueTranslationTable,
+  bundleVariantTranslationTable,
   categoryTable,
   categoryTranslationTable,
   collectionTable,
@@ -13,6 +17,7 @@ import {
   productSlugRedirectTable,
   productTable,
   productTranslationTable,
+  productVariantTable,
 } from "../../../drizzle/schema";
 
 export const TRANSLATED: [
@@ -21,6 +26,7 @@ export const TRANSLATED: [
   AnyPgColumn,
   PgTable,
   AnyPgColumn,
+  SQL?,
 ][] = [
   [
     "products",
@@ -56,6 +62,20 @@ export const TRANSLATED: [
     collectionTable.id,
     collectionTranslationTable,
     collectionTranslationTable.collectionId,
+  ],
+  [
+    "pack variants",
+    productVariantTable,
+    productVariantTable.id,
+    bundleVariantTranslationTable,
+    bundleVariantTranslationTable.variantId,
+    inArray(
+      productVariantTable.productId,
+      db
+        .select({ id: productTable.id })
+        .from(productTable)
+        .where(eq(productTable.kind, "BUNDLE")),
+    ),
   ],
 ];
 

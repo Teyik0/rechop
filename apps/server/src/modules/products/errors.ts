@@ -288,6 +288,14 @@ export class StockSortForbidden extends HTTPError.id(
   override readonly detail = "Only admins can sort products by stock";
 }
 
+export class BundleOnlyFilterForbidden extends HTTPError.id(
+  "BUNDLE_ONLY_FILTER_FORBIDDEN",
+  "Forbidden",
+) {
+  override readonly detail =
+    "Only admins can filter products by their pack-only variants";
+}
+
 export class BulkProductsRejected extends HTTPError.id(
   "BULK_PRODUCTS_REJECTED",
   "Unprocessable Content",
@@ -304,4 +312,166 @@ export class BulkProductsRejected extends HTTPError.id(
   override extension() {
     return { details: { products: this.products } };
   }
+}
+
+export class VariantKindMismatch extends HTTPError.id(
+  "VARIANT_KIND_MISMATCH",
+  "Bad Request",
+) {
+  readonly field = "variants";
+}
+
+export class InvalidBundle extends HTTPError.id(
+  "INVALID_BUNDLE",
+  "Bad Request",
+) {
+  readonly field: string;
+
+  constructor(field: string, detail: string) {
+    super(detail);
+    this.field = field;
+  }
+
+  override extension() {
+    return { field: this.field };
+  }
+}
+
+export class BundleComponentNotFound extends unresolved(
+  "BUNDLE_COMPONENT_NOT_FOUND",
+) {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `There is no variant ${ids.join(", ")} to put in a pack slot. Use variant ids from get_product.`,
+      { ids },
+    );
+  }
+}
+
+export class BundleInBundle extends unresolved("BUNDLE_IN_BUNDLE") {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `Variant ${ids.join(", ")} belongs to a pack: a pack slot holds a variant of a single product or a stock, never another pack.`,
+      { ids },
+    );
+  }
+}
+
+export class BundleSlotNotFound extends unresolved("BUNDLE_SLOT_NOT_FOUND") {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `This pack variant has no slot ${ids.join(", ")} to update, delete or order. Use slot ids from get_product.`,
+      { ids },
+    );
+  }
+}
+
+export class BundleOptionNotFound extends unresolved(
+  "BUNDLE_OPTION_NOT_FOUND",
+) {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `This slot has no option ${ids.join(", ")} to update or delete. Use option ids from get_product.`,
+      { ids },
+    );
+  }
+}
+
+export class ProductInBundle extends HTTPError.id(
+  "PRODUCT_IN_BUNDLE",
+  "Conflict",
+) {
+  readonly bundleIds: string[];
+
+  constructor(bundleIds: string[] = [], detail?: string) {
+    super(
+      detail ??
+        `Packs ${bundleIds.join(", ")} hold a variant of this product: archive them or remove the variant from their slots first.`,
+    );
+    this.bundleIds = bundleIds;
+  }
+
+  override extension() {
+    return { ids: this.bundleIds };
+  }
+}
+
+export class BundleComponentUnpublished extends HTTPError.id(
+  "BUNDLE_COMPONENT_UNPUBLISHED",
+  "Conflict",
+) {
+  readonly productIds: string[];
+
+  constructor(productIds: string[] = []) {
+    super(
+      `A published pack holds only published products: publish ${productIds.join(", ")} first, or keep the pack unpublished.`,
+    );
+    this.productIds = productIds;
+  }
+
+  override extension() {
+    return { ids: this.productIds };
+  }
+}
+
+export class BundleComponentArchived extends HTTPError.id(
+  "BUNDLE_COMPONENT_ARCHIVED",
+  "Conflict",
+) {
+  readonly productIds: string[];
+
+  constructor(productIds: string[] = []) {
+    super(
+      `Products ${productIds.join(", ")} are archived: unarchive them first. A pack never holds an archived product unless it is archived too.`,
+    );
+    this.productIds = productIds;
+  }
+
+  override extension() {
+    return { ids: this.productIds };
+  }
+}
+
+export class VariantInBundle extends HTTPError.id(
+  "VARIANT_IN_BUNDLE",
+  "Conflict",
+) {
+  static readonly constraints = [
+    "23001:BundleSlotOption_componentVariantId_fkey",
+    "23001:BundleSlotOption_componentProductId_fkey",
+  ];
+  override readonly detail =
+    "A pack slot holds this variant: remove it from the pack before deleting it";
+}
+
+export class StockInBundle extends HTTPError.id("STOCK_IN_BUNDLE", "Conflict") {
+  static readonly constraints = ["23001:BundleSlotOption_inventoryId_fkey"];
+  override readonly detail =
+    "A pack slot holds this stock: remove it from the pack before deleting it";
+}
+
+export class BundleVariantNameTaken extends HTTPError.id(
+  "BUNDLE_VARIANT_NAME_ALREADY_EXISTS",
+  "Conflict",
+) {
+  static readonly constraints = [
+    "23505:BundleVariantTranslation_productId_locale_name_key",
+  ];
+  override readonly detail =
+    "Another variant of this pack has this name: give each variant its own name";
+}
+
+export class BundleStockTooLarge extends HTTPError.id(
+  "BUNDLE_STOCK_TOO_LARGE",
+  "Conflict",
+) {
+  static readonly constraints = [
+    "23514:VariantInventory_quantityPerUnit_check",
+  ];
+  override readonly detail =
+    "A pack variant would take more than 10^12 base units of a stock per unit sold";
 }

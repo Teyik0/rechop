@@ -2,6 +2,7 @@ import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type {
   commentsResult,
   publicProductResult,
+  publicSingleResult,
 } from "@spice-world/server/modules/products/model";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
@@ -40,6 +41,9 @@ export const route = defineRoute("/produits/$slug/")
     if ("translations" in product) {
       throw new Error("The storefront reads products without a session");
     }
+    if (product.kind === "BUNDLE") {
+      notFound();
+    }
     if (product.slug !== params.slug) {
       throw redirect(`/produits/${encodeURIComponent(product.slug)}/`, 301);
     }
@@ -49,6 +53,7 @@ export const route = defineRoute("/produits/$slug/")
           locale,
           categories: [product.category.id],
           status: "PUBLISHED",
+          kind: "SINGLE",
           take: 5,
         },
       }),
@@ -85,13 +90,15 @@ export const route = defineRoute("/produits/$slug/")
           name: product.name,
           description: product.description,
           image: product.images.map(({ urlLarge }) => urlLarge),
-          offers: product.variants.map((variant) => ({
-            "@type": "Offer",
-            availability: `https://schema.org/${variant.stockState === "out" ? "OutOfStock" : "InStock"}`,
-            price: (variant.price / 100).toFixed(2),
-            priceCurrency: variant.currency,
-            sku: variant.sku ?? undefined,
-          })),
+          offers: product.variants.length
+            ? product.variants.map((variant) => ({
+                "@type": "Offer",
+                availability: `https://schema.org/${variant.stockState === "out" ? "OutOfStock" : "InStock"}`,
+                price: (variant.price / 100).toFixed(2),
+                priceCurrency: variant.currency,
+                sku: variant.sku ?? undefined,
+              }))
+            : undefined,
         }).replaceAll("<", "\\u003c"),
       },
     ],
@@ -119,7 +126,7 @@ export const route = defineRoute("/produits/$slug/")
     </>
   ));
 
-type Variant = publicProductResult["variants"][number];
+type Variant = publicSingleResult["variants"][number];
 
 const STOCK = {
   in: ["En stock — expédié sous 48\u00a0h", "before:bg-leaf"],
@@ -234,7 +241,7 @@ function ProductView({
 }: {
   comments: commentsResult;
   locale: languageCode;
-  product: publicProductResult;
+  product: publicSingleResult;
 }) {
   const [variant, setVariant] = useState(
     () =>
@@ -340,7 +347,17 @@ function ProductView({
               ))}
             </div>
           ) : null}
-          <AddToCart locale={locale} name={product.name} variant={variant} />
+          {variant ? (
+            <AddToCart locale={locale} name={product.name} variant={variant} />
+          ) : (
+            <PackOnly bundles={product.bundles} />
+          )}
+          {variant && product.bundles.length ? (
+            <p className="text-label text-mute uppercase">
+              Aussi en coffret :{" "}
+              {product.bundles.map((pack) => pack.name).join(", ")}
+            </p>
+          ) : null}
           {variant ? (
             <p
               className={`text-label flex items-center gap-2 uppercase before:size-[7px] before:rounded-full ${STOCK[variant.stockState][1]}`}
@@ -414,6 +431,38 @@ function ProductView({
 
 const crumb =
   "underline decoration-line underline-offset-4 hover:decoration-current";
+
+type Pack = publicSingleResult["bundles"][number];
+
+function PackOnly({ bundles }: { bundles: Pack[] }) {
+  return (
+    <div className="border-line grid gap-3 border-y py-[22px]">
+      <p className="text-label uppercase">Vendu uniquement en coffret</p>
+      {bundles.length ? (
+        <>
+          <p className="text-mute text-[13px]">
+            Retrouvez-le dans{" "}
+            {bundles.length > 1 ? "ces coffrets" : "ce coffret"} :
+          </p>
+          <ul className="grid gap-1.5">
+            {bundles.map((pack) => (
+              <li
+                className="text-[19px]/[1.2] tracking-[-0.01em] first-letter:uppercase"
+                key={pack.id}
+              >
+                {pack.name}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-mute text-[13px]">
+          Aucun coffret ne le propose pour le moment.
+        </p>
+      )}
+    </div>
+  );
+}
 
 const row =
   "grid grid-cols-[minmax(120px,1fr)_2fr] gap-6 border-line border-b py-3.5";

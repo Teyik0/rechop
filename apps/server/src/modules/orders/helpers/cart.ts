@@ -18,7 +18,11 @@ import { available } from "../../products/helpers/listing";
 import { variantLabel } from "../../products/helpers/variants";
 import { MAX_PRICE } from "../../products/model";
 import { CARD_MINIMUM, FREE_SHIPPING_ABOVE, SHIPPING_COST } from "../constants";
-import { OrderAmountTooLarge, VariantNotAvailable } from "../errors";
+import {
+  OrderAmountTooLarge,
+  VariantBundleOnly,
+  VariantNotAvailable,
+} from "../errors";
 import type * as OrderModel from "../model";
 
 export type CartLine = Omit<
@@ -46,6 +50,7 @@ export const readCart = (
       productId: productTable.id,
       productName: productTranslationTable.name,
       productStatus: productTable.status,
+      bundleOnly: productVariantTable.bundleOnly,
     })
     .from(productVariantTable)
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
@@ -135,7 +140,10 @@ export function checkLines(
   const stockOf = Map.groupBy(links, (link) => link.variantId);
   const demand = new Map<string, number>();
   const lines: CartLine[] = [];
-  const issues = new Map<string, VariantNotAvailable | InsufficientStock>();
+  const issues = new Map<
+    string,
+    VariantNotAvailable | VariantBundleOnly | InsufficientStock
+  >();
   const short: { variantId: string; stock: typeof links }[] = [];
   for (const { variantId, quantity } of items) {
     const variant = byId.get(variantId);
@@ -175,6 +183,10 @@ export function checkLines(
           `Variant ${variantId} is not available for purchase`,
         ),
       );
+      continue;
+    }
+    if (variant.bundleOnly) {
+      issues.set(variantId, new VariantBundleOnly(variantId));
       continue;
     }
     const needs = stock.map(({ inventoryId, quantityPerUnit, left }) => ({

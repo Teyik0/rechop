@@ -12,6 +12,7 @@ import {
   createTestCategory,
   expectDefined,
   expectNoDrift,
+  expectSingle,
   file,
   inLocale,
   LOCALE,
@@ -400,7 +401,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       });
 
       expect(status).toBe(201);
-      expectDefined(data);
+      expectSingle(data);
       expect(data.status).toBe("PUBLISHED");
       expect(data.variants).toHaveLength(1);
       expectDefined(data.variants[0]);
@@ -691,7 +692,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       });
 
       expect(status).toBe(201);
-      expectDefined(data);
+      expectSingle(data);
       expect(data.variants.map((v) => v.attributeValues.length)).toEqual([
         1, 1,
       ]);

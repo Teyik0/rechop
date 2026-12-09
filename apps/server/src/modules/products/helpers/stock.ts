@@ -24,6 +24,7 @@ import {
 import { RELINKED } from "../constants";
 import { StockNotFound, StockReserved } from "../errors";
 import type * as ProductModel from "../model";
+import { refreshBundleStock } from "./bundle-stock";
 import type { StockMove } from "./listing";
 import {
   available,
@@ -42,6 +43,17 @@ import {
   unlinkAttributeValues,
   updateVariants,
 } from "./variants";
+
+export async function settle<T>(
+  attempt: () => Promise<T | typeof RELINKED>,
+): Promise<T> {
+  let outcome = await attempt();
+  while (outcome === RELINKED) {
+    // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
+    outcome = await attempt();
+  }
+  return outcome as T;
+}
 
 export async function updateStock(
   tx: Pick<Tx, "update">,
@@ -138,8 +150,10 @@ async function writeInventories(
     delete: deleted = [],
     release = [],
   }: ProductModel.inventoryOperations,
+  bundleVariants: string[],
 ) {
   if (deleted.length) {
+    await refreshBundleStock(tx, bundleVariants);
     await tx.delete(inventoryTable).where(inArray(inventoryTable.id, deleted));
   }
   if (release.length) {
@@ -168,11 +182,29 @@ export const linkedIds = (
 export const linkedBy = ({
   create = [],
   update = [],
-}: ProductModel.variantOperations = {}) => linkedIds([...create, ...update]);
+}: ProductModel.singleVariantOperations = {}) =>
+  linkedIds([...create, ...update]);
+
+export const editedVariants = (
+  current: ProductModel.singleResult,
+  vOps: ProductModel.singleVariantOperations = {},
+  categoryChanged = false,
+) => {
+  const updates = vOps.update ?? [];
+  const relinked = updates.filter(({ attributeValueIds }) => attributeValueIds);
+  return {
+    relinked,
+    unlinked: categoryChanged ? current.variants : relinked,
+    changed: updates.map((variant) => variant.id),
+    restocked: updates.flatMap(({ id, stock }) =>
+      stock === undefined ? [] : [id],
+    ),
+  };
+};
 
 export const heldStock = (
-  current: ProductModel.productResult,
-  vOps: ProductModel.variantOperations = {},
+  current: ProductModel.singleResult,
+  vOps: ProductModel.singleVariantOperations = {},
   stockOps: ProductModel.inventoryOperations = {},
   requestedStatus?: ProductModel.productStatus,
 ) => {
@@ -194,7 +226,7 @@ export const heldStock = (
   ];
 };
 
-async function lockStock(tx: Tx, inventoryIds: string[]) {
+export async function lockStock(tx: Tx, inventoryIds: string[]) {
   const locked = inventoryIds.length
     ? await tx
         .select({ id: inventoryTable.id })
@@ -244,17 +276,20 @@ export async function relinkedStock(
   return relinked !== undefined;
 }
 
-export async function lockBulk(tx: Tx, ids: string[]) {
+export async function lockBulk(tx: Tx, ids: string[], related: string[]) {
   const stocks = await lockProductStock(tx, ids);
   const locked = await tx
     .select({ id: productTable.id })
     .from(productTable)
-    .where(inArray(productTable.id, ids))
+    .where(inArray(productTable.id, [...new Set([...ids, ...related])]))
     .orderBy(productTable.id)
     .for("update");
   return (await relinkedStock(tx, ids, stocks))
     ? RELINKED
-    : { stocks, found: locked.map((row) => row.id) };
+    : {
+        stocks,
+        found: locked.flatMap((row) => (ids.includes(row.id) ? [row.id] : [])),
+      };
 }
 
 export async function lockProducts(
@@ -274,23 +309,35 @@ export async function adjustedConsumers(
   updates: NonNullable<ProductModel.inventoryOperations["update"]>,
 ) {
   const adjustments = new Map(
-    updates.flatMap(({ id, adjust }) =>
-      adjust ? [[id, adjust] as const] : [],
+    updates.flatMap((update) =>
+      update.adjust || update.lowStockAt !== undefined
+        ? [[update.id, update] as const]
+        : [],
     ),
   );
   const current = adjustments.size
     ? await tx
-        .select({ id: inventoryTable.id, before: available.mapWith(Number) })
+        .select({
+          id: inventoryTable.id,
+          before: available.mapWith(Number),
+          lowStockBefore: inventoryTable.lowStockAt,
+        })
         .from(inventoryTable)
         .where(inArray(inventoryTable.id, [...adjustments.keys()]))
     : [];
   return await crossedConsumers(
     tx,
-    current.map(({ id, before }) => ({
-      id,
-      before,
-      after: before + (adjustments.get(id) ?? 0),
-    })),
+    current.map(({ id, before, lowStockBefore }) => {
+      const { adjust = 0, lowStockAt = lowStockBefore } =
+        adjustments.get(id) ?? {};
+      return {
+        id,
+        before,
+        after: before + adjust,
+        lowStockAt,
+        lowStockBefore,
+      };
+    }),
   );
 }
 
@@ -341,12 +388,14 @@ export async function writeStock(
     unlinked,
     relinked,
     touched,
+    bundleVariants = [],
   }: {
+    bundleVariants?: string[];
     relinked: { id: string; attributeValueIds?: string[] }[];
     stockOps?: ProductModel.inventoryOperations;
     touched: string[];
     unlinked: { id: string }[];
-    vOps?: ProductModel.variantOperations;
+    vOps?: ProductModel.singleVariantOperations;
   },
 ) {
   if (vOps.delete?.length) {
@@ -355,7 +404,12 @@ export async function writeStock(
       .where(inArray(productVariantTable.id, vOps.delete));
   }
   const restocked = await updateVariants(tx, vOps.update ?? []);
-  const { moves, refs } = await writeInventories(tx, productId, stockOps);
+  const { moves, refs } = await writeInventories(
+    tx,
+    productId,
+    stockOps,
+    bundleVariants,
+  );
   if (unlinked.length) {
     await unlinkAttributeValues(
       tx,
@@ -365,8 +419,9 @@ export async function writeStock(
   await linkAttributeValues(tx, relinked);
   await linkStock(tx, productId, restocked, refs);
   await insertVariants(tx, productId, vOps.create ?? [], refs);
+  const shown = await refreshBundleStock(tx, bundleVariants);
   await refreshPerUnit(tx, [...touched, ...refs.values()]);
   const crossed = await crossedConsumers(tx, moves);
   await refreshListing(tx, [...new Set([productId, ...crossed])]);
-  return crossed;
+  return [...crossed, ...shown];
 }

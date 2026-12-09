@@ -11,11 +11,11 @@ type Attribute = Product["category"]["attributes"][number];
 const stockPlan = t.Refine(
   t.Object(
     {
-      inventories: ProductModel.postBody.properties.inventories,
+      inventories: ProductModel.singlePostBody.properties.inventories,
       variants: t.Array(
         t.Pick(
           ProductModel.variantCreate,
-          ["attributeValueIds", "price", "stock"],
+          ["attributeValueIds", "price", "stock", "bundleOnly"],
           { additionalProperties: false },
         ),
         { minItems: 1 },
@@ -36,8 +36,12 @@ type StockPlan = UnwrapSchema<typeof stockPlan>;
 
 const productForm = t.Object(
   {
-    ...t.Omit(ProductModel.postBody, ["images", "inventories", "variants"])
-      .properties,
+    ...t.Omit(ProductModel.singlePostBody, [
+      "kind",
+      "images",
+      "inventories",
+      "variants",
+    ]).properties,
     stock: stockPlan,
   },
   { additionalProperties: false },
@@ -76,15 +80,18 @@ export const filledDraft = (
         ),
         ...linked,
       ],
-      variants: variants.map(({ attributeValueIds, price, stock }) => ({
-        ...newRow(),
-        attributeValueIds,
-        price,
-        links: (stock ?? []).map((link) => ({
-          stock: ProductModel.stockKey(link),
-          quantityPerUnit: link.quantityPerUnit,
-        })),
-      })),
+      variants: variants.map(
+        ({ attributeValueIds, price, stock, bundleOnly = false }) => ({
+          ...newRow(),
+          attributeValueIds,
+          price,
+          bundleOnly,
+          links: (stock ?? []).map((link) => ({
+            stock: ProductModel.stockKey(link),
+            quantityPerUnit: link.quantityPerUnit,
+          })),
+        }),
+      ),
     },
     attributes,
   );
@@ -126,6 +133,7 @@ export const formRecap = (
     variants: active.map((row) => ({
       values: rowLabel(row, attributes),
       price: row.price,
+      ...(row.bundleOnly && { bundleOnly: true }),
       stock: row.links.map(({ stock, quantityPerUnit }) => ({
         name: names.get(stock),
         quantityPerUnit,

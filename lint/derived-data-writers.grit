@@ -23,6 +23,15 @@ or {
     $call <: not within JsFunctionDeclaration(id = `refreshListing`),
     register_diagnostic(span=$call, message="ProductListing is derived: only refreshListing writes it")
   },
+  `$db.$write(variantInventoryTable)` as $call where {
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `refreshBundleStock`),
+      JsFunctionDeclaration(id = `linkStock`),
+      JsFunctionDeclaration(id = `updateVariants`)
+    },
+    register_diagnostic(span=$call, message="VariantInventory is written by linkStock and updateVariants for a single product's links, and derived by refreshBundleStock for a pack: no other function writes it")
+  },
   written_only_by(
     table = `inventoryTable`,
     columns = or { `minPerUnit`, `maxPerUnit`, `selling` },

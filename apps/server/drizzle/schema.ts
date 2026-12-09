@@ -90,6 +90,7 @@ const localeReference = (table: { locale: AnyPgColumn }, owner: string) =>
     .onUpdate("cascade")
     .onDelete("restrict");
 
+export const productKind = pgEnum("ProductKind", ["SINGLE", "BUNDLE"]);
 export const productStatus = pgEnum("ProductStatus", [
   "DRAFT",
   "PUBLISHED",
@@ -428,16 +429,33 @@ export const orderItemTable = pgTable(
     variantSku: text(),
     unitPrice: integer().notNull(),
     quantity: integer().notNull(),
-    totalPrice: integer().notNull(),
+    totalPrice: bigint({ mode: "number" }).notNull(),
     discountAmount: integer().default(0).notNull(),
+    parentId: uuid(),
+    allocatedAmount: integer(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [
+  (table): PgTableExtraConfigValue[] => [
     check(
       "OrderItem_discountAmount_check",
-      sql`${table.discountAmount} between 0 and ${table.totalPrice}`,
+      sql`${table.discountAmount} between 0 and coalesce(${table.allocatedAmount}, ${table.totalPrice})`,
     ),
+    check(
+      "OrderItem_parent_check",
+      sql`(${table.parentId} is null) = (${table.allocatedAmount} is null) and ${table.allocatedAmount} >= 0`,
+    ),
+    uniqueIndex("OrderItem_id_orderId_key").on(table.id, table.orderId),
+    foreignKey({
+      columns: [table.parentId, table.orderId],
+      foreignColumns: [table.id, table.orderId],
+      name: "OrderItem_parentId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    index("OrderItem_parentId_idx")
+      .on(table.parentId)
+      .where(sql`${table.parentId} is not null`),
     foreignKey({
       columns: [table.orderId],
       foreignColumns: [orderTable.id],
@@ -480,11 +498,20 @@ export const productTable = pgTable(
     id: uuid().primaryKey(),
     version: integer().notNull().default(1),
     status: productStatus().default("DRAFT").notNull(),
-    categoryId: uuid().notNull(),
+    kind: productKind().default("SINGLE").notNull(),
+    categoryId: uuid(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
+    check(
+      "Product_kind_category_check",
+      sql`(${table.kind} = 'BUNDLE') = (${table.categoryId} is null)`,
+    ),
+    uniqueIndex("Product_id_kind_key").on(table.id, table.kind),
+    index("Product_bundle_id_idx")
+      .on(table.id)
+      .where(sql`${table.kind} = 'BUNDLE'`),
     foreignKey({
       columns: [table.categoryId],
       foreignColumns: [categoryTable.id],
@@ -630,6 +657,7 @@ export const productVariantTable = pgTable(
     sku: text(),
     price: integer().notNull(),
     currency: currency().default("EUR").notNull(),
+    bundleOnly: boolean().default(false).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -641,6 +669,9 @@ export const productVariantTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+    index("ProductVariant_bundleOnly_productId_idx")
+      .on(table.productId)
+      .where(sql`${table.bundleOnly}`),
     index("ProductVariant_productId_idx").on(
       table.productId,
       table.id,
@@ -712,6 +743,107 @@ export const variantInventoryTable = pgTable(
       "VariantInventory_quantityPerUnit_check",
       sql`${table.quantityPerUnit} between 1 and 1000000000000`,
     ),
+  ],
+);
+
+export const bundleSlotTable = pgTable(
+  "BundleSlot",
+  {
+    id: uuid().primaryKey(),
+    bundleVariantId: uuid().notNull(),
+    bundleProductId: uuid().notNull(),
+    bundleKind: productKind().default("BUNDLE").notNull(),
+    quantity: integer().notNull(),
+    position: integer().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.bundleVariantId, table.bundleProductId],
+      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      name: "BundleSlot_bundleVariantId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.bundleProductId, table.bundleKind],
+      foreignColumns: [productTable.id, productTable.kind],
+      name: "BundleSlot_bundleProductId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    unique("BundleSlot_bundleVariantId_position_key").on(
+      table.bundleVariantId,
+      table.position,
+    ),
+    index("BundleSlot_bundleProductId_idx").on(table.bundleProductId),
+    check("BundleSlot_bundleKind_check", sql`${table.bundleKind} = 'BUNDLE'`),
+    check(
+      "BundleSlot_quantity_check",
+      sql`${table.quantity} between 1 and 100`,
+    ),
+    check("BundleSlot_position_check", sql`${table.position} >= 0`),
+  ],
+);
+
+export const bundleSlotOptionTable = pgTable(
+  "BundleSlotOption",
+  {
+    id: uuid().primaryKey(),
+    slotId: uuid().notNull(),
+    componentVariantId: uuid(),
+    componentProductId: uuid(),
+    componentKind: productKind().default("SINGLE").notNull(),
+    inventoryId: uuid(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.slotId],
+      foreignColumns: [bundleSlotTable.id],
+      name: "BundleSlotOption_slotId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.componentVariantId, table.componentProductId],
+      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      name: "BundleSlotOption_componentVariantId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    foreignKey({
+      columns: [table.componentProductId, table.componentKind],
+      foreignColumns: [productTable.id, productTable.kind],
+      name: "BundleSlotOption_componentProductId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    foreignKey({
+      columns: [table.inventoryId],
+      foreignColumns: [inventoryTable.id],
+      name: "BundleSlotOption_inventoryId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    check(
+      "BundleSlotOption_one_check",
+      sql`num_nonnulls(${table.componentVariantId}, ${table.inventoryId}) = 1 and (${table.componentVariantId} is null) = (${table.componentProductId} is null)`,
+    ),
+    check(
+      "BundleSlotOption_componentKind_check",
+      sql`${table.componentKind} = 'SINGLE'`,
+    ),
+    unique("BundleSlotOption_key")
+      .on(table.slotId, table.componentVariantId, table.inventoryId)
+      .nullsNotDistinct(),
+    index("BundleSlotOption_componentVariantId_idx")
+      .on(table.componentVariantId)
+      .where(sql`${table.componentVariantId} is not null`),
+    index("BundleSlotOption_inventoryId_idx")
+      .on(table.inventoryId)
+      .where(sql`${table.inventoryId} is not null`),
+    index("BundleSlotOption_componentProductId_idx")
+      .on(table.componentProductId)
+      .where(sql`${table.componentProductId} is not null`),
   ],
 );
 
@@ -1399,6 +1531,35 @@ export const productSlugRedirectTable = pgTable(
       .onDelete("cascade"),
     localeReference(table, "ProductSlugRedirect"),
     index("ProductSlugRedirect_productId_idx").on(table.productId),
+  ],
+);
+
+export const bundleVariantTranslationTable = pgTable(
+  "BundleVariantTranslation",
+  {
+    variantId: uuid().notNull(),
+    productId: uuid().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    name: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.variantId, table.locale],
+      name: "BundleVariantTranslation_pkey",
+    }),
+    foreignKey({
+      columns: [table.variantId, table.productId],
+      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      name: "BundleVariantTranslation_variantId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    localeReference(table, "BundleVariantTranslation"),
+    uniqueIndex("BundleVariantTranslation_productId_locale_name_key").on(
+      table.productId,
+      table.locale,
+      table.name,
+    ),
   ],
 );
 

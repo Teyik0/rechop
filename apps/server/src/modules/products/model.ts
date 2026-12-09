@@ -12,6 +12,8 @@ import {
 import {
   localeCode,
   localized,
+  textEdits,
+  textTranslations,
   translated,
   translation,
   translationEdits,
@@ -21,6 +23,7 @@ import {
   imageResult,
   MAX_ATTRIBUTES,
   MAX_FILTER_VALUES,
+  nameLowerPatternWithNumber,
   repeated,
   skip,
   t,
@@ -32,7 +35,14 @@ import {
 export const MAX_IMAGES_PER_PRODUCT = 10;
 export const MAX_BULK_PRODUCTS = 100;
 const MAX_OPERATIONS = 100;
+export const MAX_BUNDLE_SLOTS = 20;
+export const MAX_SLOT_QUANTITY = 100;
 const MAX_DESCRIPTION = 5000;
+
+const bundleOnly = t.Boolean({
+  description:
+    "Sold only inside packs: hidden from the store and refused alone in the cart.",
+});
 
 const productName = t.String({
   pattern: `^(?!new$)${WORD}(?: ${WORD})*$`,
@@ -140,6 +150,9 @@ export const stockRefsProblem = (
   return "";
 };
 
+export const productKind = t.Union([t.Literal("SINGLE"), t.Literal("BUNDLE")]);
+export type productKind = UnwrapSchema<typeof productKind>;
+
 export const productStatus = t.Union(
   [t.Literal("DRAFT"), t.Literal("PUBLISHED"), t.Literal("ARCHIVED")],
   {
@@ -154,10 +167,17 @@ export const getQuery = t.ObjectClosed({
   skip,
   take: take(25),
   status: t.Optional(productStatus),
+  kind: t.Optional(productKind),
   categories: t.Optional(t.Array(uuid, { maxItems: MAX_FILTER_VALUES })),
   collection: t.Optional(t.String()),
   untranslated: t.Optional(localeCode),
   stock: t.Optional(t.Union([t.Literal("low"), t.Literal("out")])),
+  bundleOnly: t.Optional(
+    t.Union([t.Literal("some"), t.Literal("unsold")], {
+      description:
+        "Admins only. some: products with a variant sold only inside packs. unsold: products with such a variant that no published pack holds.",
+    }),
+  ),
   sortBy: t.Optional(
     t.Union([
       t.Literal("name"),
@@ -183,7 +203,7 @@ export const countQuery = t.ObjectClosed({
 export type countQuery = UnwrapSchema<typeof countQuery>;
 export const facetsQuery = t.Pick(
   getQuery,
-  ["locale", "name", "categories", "status", "stock"],
+  ["locale", "name", "categories", "status", "stock", "bundleOnly"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -236,26 +256,119 @@ export const variantCreate = t.ObjectClosed({
   currency: t.Optional(currency),
   attributeValueIds: t.Array(uuid, { maxItems: MAX_ATTRIBUTES }),
   stock: variantStock,
+  bundleOnly: t.Optional(bundleOnly),
 });
+
+const variantEdit = t.Edit({
+  price: t.Optional(price),
+  sku: t.Optional(t.String({ minLength: 3 })),
+  currency: t.Optional(currency),
+  attributeValueIds: t.Optional(t.Array(uuid, { maxItems: MAX_ATTRIBUTES })),
+  stock: t.Optional(variantStock),
+  bundleOnly: t.Optional(bundleOnly),
+});
+
+export const singleVariantOperations = t.CrudOperations(
+  "Variant",
+  variantCreate,
+  variantEdit,
+  MAX_OPERATIONS,
+);
+export type singleVariantOperations = UnwrapSchema<
+  typeof singleVariantOperations
+>;
+
+const slotQuantity = t.Integer({ minimum: 1, maximum: MAX_SLOT_QUANTITY });
+
+export const slotOption = t.Union([
+  t.ObjectClosed({ variantId: uuid }),
+  t.ObjectClosed({ inventoryId: uuid }),
+]);
+export type slotOption = UnwrapSchema<typeof slotOption>;
+
+const slotOptions = t.Array(slotOption, {
+  minItems: 1,
+  maxItems: 1,
+  description:
+    "Exactly one option: a variant of a single product, or a stock such as a gift box.",
+});
+
+const slotCreate = t.ObjectClosed({
+  quantity: slotQuantity,
+  options: slotOptions,
+});
+
+export const optionOperations = t.CrudOperations(
+  "Option",
+  slotOption,
+  t.Union([
+    t.ObjectClosed({ id: uuid, variantId: uuid }),
+    t.ObjectClosed({ id: uuid, inventoryId: uuid }),
+  ]),
+  MAX_OPERATIONS,
+  "A slot keeps exactly one option.",
+);
+export type optionOperations = UnwrapSchema<typeof optionOperations>;
+
+export const slotOperations = t.CrudOperations(
+  "Slot",
+  slotCreate,
+  t.Edit({
+    quantity: t.Optional(slotQuantity),
+    options: t.Optional(optionOperations),
+  }),
+  MAX_BUNDLE_SLOTS,
+  "A pack variant keeps at least one slot.",
+);
+export type slotOperations = UnwrapSchema<typeof slotOperations>;
+
+export const bundleVariantCreate = t.ObjectClosed({
+  price,
+  sku: t.Optional(t.String({ minLength: 3 })),
+  currency: t.Optional(currency),
+  names: textTranslations(nameLowerPatternWithNumber),
+  slots: t.Array(slotCreate, { minItems: 1, maxItems: MAX_BUNDLE_SLOTS }),
+});
+export type bundleVariantCreate = UnwrapSchema<typeof bundleVariantCreate>;
+
+const bundleVariantEdit = t.Edit({
+  price: t.Optional(price),
+  sku: t.Optional(t.String({ minLength: 3 })),
+  currency: t.Optional(currency),
+  names: t.Optional(textEdits(nameLowerPatternWithNumber)),
+  slots: t.Optional(slotOperations),
+  slotIds: t.Optional(
+    t.Array(uuid, {
+      uniqueItems: true,
+      maxItems: MAX_BUNDLE_SLOTS,
+      description:
+        "The display order, replaced whole: every slot the variant keeps after slots.delete, each once. Slots created in the same edit go after them, in the order sent.",
+    }),
+  ),
+});
+
+export const bundleVariantOperations = t.CrudOperations(
+  "Variant",
+  bundleVariantCreate,
+  bundleVariantEdit,
+  MAX_OPERATIONS,
+);
+export type bundleVariantOperations = UnwrapSchema<
+  typeof bundleVariantOperations
+>;
 
 export const variantOperations = t.CrudOperations(
   "Variant",
-  variantCreate,
-  t.Edit({
-    price: t.Optional(price),
-    sku: t.Optional(t.String({ minLength: 3 })),
-    currency: t.Optional(currency),
-    attributeValueIds: t.Optional(t.Array(uuid, { maxItems: MAX_ATTRIBUTES })),
-    stock: t.Optional(variantStock),
-  }),
+  t.Union([variantCreate, bundleVariantCreate]),
+  t.Union([variantEdit, bundleVariantEdit]),
   MAX_OPERATIONS,
+  "A single product's variants take attributeValueIds, stock and bundleOnly; a pack's take names and slots.",
 );
 export type variantOperations = UnwrapSchema<typeof variantOperations>;
 
 const productCreate = {
   translations: translationList(productTranslationCreate),
   status: productStatus,
-  categoryId: uuid,
   images: t.Refine(
     t.Array(imageCreate, {
       minItems: 1,
@@ -274,10 +387,12 @@ const productCreate = {
   ),
 };
 
-export const postBody = t.Refine(
+export const singlePostBody = t.Refine(
   t.ObjectClosed(
     {
+      kind: t.Optional(t.Literal("SINGLE")),
       ...productCreate,
+      categoryId: uuid,
       inventories: t.Optional(
         t.Array(inventoryCreate, { minItems: 1, maxItems: MAX_OPERATIONS }),
       ),
@@ -294,6 +409,25 @@ export const postBody = t.Refine(
   ({ inventories, variants }) => !stockRefsProblem(inventories, variants),
   ({ inventories, variants }) => stockRefsProblem(inventories, variants),
 );
+export type singlePostBody = UnwrapSchema<typeof singlePostBody>;
+
+export const bundlePostBody = t.ObjectClosed(
+  {
+    kind: t.Literal("BUNDLE"),
+    ...productCreate,
+    variants: t.Array(bundleVariantCreate, {
+      minItems: 1,
+      maxItems: MAX_OPERATIONS,
+    }),
+  },
+  {
+    description:
+      "A pack has no category and no stock of its own: each variant lists its slots, and draws on the stock of what each slot holds.",
+  },
+);
+export type bundlePostBody = UnwrapSchema<typeof bundlePostBody>;
+
+export const postBody = t.Union([singlePostBody, bundlePostBody]);
 export type postBody = UnwrapSchema<typeof postBody>;
 const patchRefsProblem = ({
   inventories,
@@ -303,8 +437,12 @@ const patchRefsProblem = ({
   variants?: variantOperations;
 }) =>
   stockRefsProblem(inventories?.create, [
-    ...(variants?.create ?? []),
-    ...(variants?.update ?? []),
+    ...(variants?.create ?? []).flatMap((variant) =>
+      "stock" in variant ? [variant] : [],
+    ),
+    ...(variants?.update ?? []).flatMap((variant) =>
+      "stock" in variant ? [{ stock: variant.stock }] : [],
+    ),
   ]);
 export const patchBody = t.Refine(
   t.ObjectClosed(
@@ -327,6 +465,21 @@ export const patchBody = t.Refine(
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
+const bulkVariants = t.IdOperations(
+  "Variant",
+  {
+    update: t.OptionalArray(
+      t.ObjectClosed({
+        id: uuid,
+        names: textEdits(nameLowerPatternWithNumber),
+      }),
+      MAX_OPERATIONS,
+    ),
+  },
+  "Only a pack's variants, and only their names.",
+);
+export type bulkVariants = UnwrapSchema<typeof bulkVariants>;
+
 const bulkProduct = t.ObjectClosed(
   {
     id: uuid,
@@ -334,6 +487,7 @@ const bulkProduct = t.ObjectClosed(
     translations: t.Optional(productTranslationEdits),
     status: t.Optional(productStatus),
     collections: t.Optional(t.References("Collection")),
+    variants: t.Optional(bulkVariants),
   },
   { minProperties: 3 },
 );
@@ -371,6 +525,7 @@ export type bulkProblem = UnwrapSchema<typeof bulkProblem>;
 const productColumns = {
   id: uuid,
   status: productStatus,
+  kind: productKind,
   stockState,
   stockDimension: t.Nullable(stockDimension),
   totalStock: t.Nullable(t.Integer({ minimum: 0 })),
@@ -379,13 +534,13 @@ const productColumns = {
   priceMin: t.Nullable(t.Integer()),
   priceMax: t.Nullable(t.Integer()),
   version: t.Integer(),
-  categoryId: uuid,
   createdAt: t.Date(),
   updatedAt: t.Date(),
 };
 
 export const productListItem = t.ObjectClosed({
   ...productColumns,
+  categoryId: t.Nullable(uuid),
   name: t.String(),
   slug: t.String(),
   description: t.String(),
@@ -398,6 +553,13 @@ export const productListItem = t.ObjectClosed({
   ),
   img: t.Nullable(t.String()),
   imgMedium: t.Nullable(t.String()),
+  bundleOnlyCount: t.Integer({
+    description: "Variants sold only inside packs.",
+  }),
+  unsoldCount: t.Integer({
+    description:
+      "Variants sold only inside packs that no published pack holds: nobody can buy them.",
+  }),
 });
 export type productListItem = UnwrapSchema<typeof productListItem>;
 
@@ -421,6 +583,14 @@ const categoryTree = <T extends Text>(text: T) =>
     ),
   });
 
+const holder = t.ObjectClosed({
+  id: uuid,
+  status: productStatus,
+  translations: localized(
+    t.ObjectClosed({ name: t.String(), slug: t.String() }),
+  ),
+});
+
 const variantResult = t.ObjectClosed({
   id: uuid,
   sku: t.Nullable(t.String()),
@@ -435,23 +605,99 @@ const variantResult = t.ObjectClosed({
     }),
   ),
   attributeValues: variantValues(translated),
+  bundleOnly,
+  bundles: t.ArrayUnbounded(holder, {
+    description:
+      "Packs holding this variant, in any status. A bundleOnly variant that no PUBLISHED pack holds cannot be bought.",
+  }),
 });
 
-export const productResult = t.ObjectClosed({
+const productTexts = localized(
+  t.ObjectClosed({
+    name: t.String(),
+    slug: t.String(),
+    description: t.String(),
+  }),
+);
+
+export const singleResult = t.ObjectClosed({
   ...productColumns,
-  translations: localized(
-    t.ObjectClosed({
-      name: t.String(),
-      slug: t.String(),
-      description: t.String(),
-    }),
-  ),
+  kind: t.Literal("SINGLE"),
+  categoryId: uuid,
+  translations: productTexts,
   category: categoryTree(translated),
   images: t.ArrayUnbounded(imageResult),
   inventories: t.ArrayUnbounded(stockResult),
   variants: t.ArrayUnbounded(variantResult),
   collectionIds: t.ArrayUnbounded(uuid),
 });
+export type singleResult = UnwrapSchema<typeof singleResult>;
+
+const componentOption = <T extends Text>(text: T) =>
+  t.ObjectClosed({
+    id: uuid,
+    variantId: uuid,
+    productId: uuid,
+    productName: text,
+    label: t.Nullable(text),
+    sku: t.Nullable(t.String()),
+    price: t.Integer(),
+  });
+
+const stockOption = t.ObjectClosed({
+  id: uuid,
+  inventoryId: uuid,
+  inventoryName: t.String(),
+});
+
+const publicStockOption = t.ObjectClosed(
+  { id: uuid, name: t.String() },
+  {
+    description:
+      "A stock such as a gift box, by the name the order lines show.",
+  },
+);
+
+const bundleSlots = <O extends Parameters<typeof t.ArrayUnbounded>[0]>(
+  options: O,
+) =>
+  t.ArrayUnbounded(
+    t.ObjectClosed({
+      id: uuid,
+      quantity: t.Integer(),
+      position: t.Integer(),
+      options: t.ArrayUnbounded(options),
+    }),
+  );
+
+const bundleVariantResult = t.ObjectClosed({
+  id: uuid,
+  sku: t.Nullable(t.String()),
+  price: t.Integer(),
+  currency,
+  available: t.Nullable(stockAmount),
+  stockState,
+  value: t.Integer({
+    description:
+      "What the contents cost bought apart: each component price times its slot quantity. Read only.",
+  }),
+  names: translated,
+  slots: bundleSlots(t.Union([componentOption(translated), stockOption])),
+});
+
+export const bundleResult = t.ObjectClosed({
+  ...productColumns,
+  kind: t.Literal("BUNDLE"),
+  categoryId: t.Null(),
+  translations: productTexts,
+  category: t.Null(),
+  images: t.ArrayUnbounded(imageResult),
+  variants: t.ArrayUnbounded(bundleVariantResult),
+  collectionIds: t.ArrayUnbounded(uuid),
+});
+export type bundleResult = UnwrapSchema<typeof bundleResult>;
+
+export const productResult = t.Union([singleResult, bundleResult]);
 export type productResult = UnwrapSchema<typeof productResult>;
 
 const STOCK_COUNTS = [
@@ -462,30 +708,69 @@ const STOCK_COUNTS = [
 ] as const;
 export const publicListItem = t.Omit(
   productListItem,
-  [...STOCK_COUNTS, "lowestStock"],
+  [...STOCK_COUNTS, "lowestStock", "bundleOnlyCount", "unsoldCount"],
   { additionalProperties: false },
 );
 export type publicListItem = UnwrapSchema<typeof publicListItem>;
-export const publicProductResult = t.ObjectClosed({
-  ...t.Omit(productResult, [
+const publicTexts = {
+  name: t.String(),
+  slug: t.String(),
+  description: t.String(),
+};
+
+export const publicSingleResult = t.ObjectClosed({
+  ...t.Omit(singleResult, [
     ...STOCK_COUNTS,
     "translations",
     "category",
     "inventories",
     "variants",
   ]).properties,
-  name: t.String(),
-  slug: t.String(),
-  description: t.String(),
+  ...publicTexts,
   category: categoryTree(t.String()),
   variants: t.ArrayUnbounded(
     t.ObjectClosed({
-      ...t.Omit(variantResult, ["available", "stock", "attributeValues"])
-        .properties,
+      ...t.Omit(variantResult, [
+        "available",
+        "stock",
+        "attributeValues",
+        "bundleOnly",
+        "bundles",
+      ]).properties,
       attributeValues: variantValues(t.String()),
+    }),
+    {
+      description:
+        "Variants sold on their own. Empty when the product is sold only inside the packs in bundles.",
+    },
+  ),
+  bundles: t.ArrayUnbounded(
+    t.ObjectClosed({ id: uuid, name: t.String(), slug: t.String() }),
+    { description: "Published packs that hold this product." },
+  ),
+});
+export type publicSingleResult = UnwrapSchema<typeof publicSingleResult>;
+
+export const publicBundleResult = t.ObjectClosed({
+  ...t.Omit(bundleResult, [...STOCK_COUNTS, "translations", "variants"])
+    .properties,
+  ...publicTexts,
+  variants: t.ArrayUnbounded(
+    t.ObjectClosed({
+      ...t.Omit(bundleVariantResult, ["available", "names", "slots"])
+        .properties,
+      name: t.String(),
+      slots: bundleSlots(
+        t.Union([componentOption(t.String()), publicStockOption]),
+      ),
     }),
   ),
 });
+
+export const publicProductResult = t.Union([
+  publicSingleResult,
+  publicBundleResult,
+]);
 export type publicProductResult = UnwrapSchema<typeof publicProductResult>;
 
 export function adminView<T extends object>(view: T) {

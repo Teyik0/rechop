@@ -42,6 +42,9 @@ const tables = {
   attributeTranslation: schema.attributeTranslationTable,
   attributeValueTranslation: schema.attributeValueTranslationTable,
   collectionTranslation: schema.collectionTranslationTable,
+  bundleVariantTranslation: schema.bundleVariantTranslationTable,
+  bundleSlot: schema.bundleSlotTable,
+  bundleSlotOption: schema.bundleSlotOptionTable,
 };
 
 export const relations = defineRelations(tables, (r) => ({
@@ -70,6 +73,44 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.product.id,
     }),
     stock: r.many.variantInventory(),
+    names: r.many.bundleVariantTranslation({
+      from: r.productVariant.id,
+      to: r.bundleVariantTranslation.variantId,
+    }),
+    slots: r.many.bundleSlot({
+      from: r.productVariant.id,
+      to: r.bundleSlot.bundleVariantId,
+    }),
+    holders: r.many.bundleSlotOption({
+      from: r.productVariant.id,
+      to: r.bundleSlotOption.componentVariantId,
+    }),
+  },
+  bundleSlot: {
+    options: r.many.bundleSlotOption({
+      from: r.bundleSlot.id,
+      to: r.bundleSlotOption.slotId,
+    }),
+    bundle: r.one.product({
+      from: r.bundleSlot.bundleProductId,
+      to: r.product.id,
+      optional: false,
+    }),
+  },
+  bundleSlotOption: {
+    slot: r.one.bundleSlot({
+      from: r.bundleSlotOption.slotId,
+      to: r.bundleSlot.id,
+      optional: false,
+    }),
+    variant: r.one.productVariant({
+      from: r.bundleSlotOption.componentVariantId,
+      to: r.productVariant.id,
+    }),
+    inventory: r.one.inventory({
+      from: r.bundleSlotOption.inventoryId,
+      to: r.inventory.id,
+    }),
   },
   variantInventory: {
     variant: r.one.productVariant({
@@ -157,7 +198,6 @@ export const relations = defineRelations(tables, (r) => ({
     category: r.one.category({
       from: r.product.categoryId,
       to: r.category.id,
-      optional: false,
     }),
     variants: r.many.productVariant(),
     inventories: r.many.inventory(),
@@ -204,6 +244,10 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.productVariant.id,
     }),
     stock: r.many.orderItemInventory(),
+    children: r.many.orderItem({
+      from: r.orderItem.id,
+      to: r.orderItem.parentId,
+    }),
   },
   orderItemInventory: {
     item: r.one.orderItem({

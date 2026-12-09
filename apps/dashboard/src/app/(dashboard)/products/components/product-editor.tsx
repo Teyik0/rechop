@@ -48,7 +48,13 @@ import { standardSchema } from "@spice-world/ui/lib/schema";
 import { useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
-import { CheckIcon, CircleAlertIcon, InfoIcon, PlusIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CircleAlertIcon,
+  InfoIcon,
+  PackageIcon,
+  PlusIcon,
+} from "lucide-react";
 import type { ComponentProps, Dispatch, SetStateAction } from "react";
 import { useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -75,7 +81,9 @@ import {
   productFormTool,
 } from "./chat-form";
 import { CollectionDialog, ProductCollections } from "./collection-dialog";
+import { packOnly, soldInPack, unsoldText } from "./pack-only";
 import { draftsOf, imageOperations, ProductImages } from "./product-images";
+import { variantName } from "./product-quick-edit";
 import {
   layoutText,
   ProductVariants,
@@ -250,7 +258,7 @@ function postOf({
   stock,
   translations,
   ...fields
-}: ReturnType<typeof fieldsOf>): ProductModel.postBody {
+}: ReturnType<typeof fieldsOf>): ProductModel.singlePostBody {
   return postBodyOf(
     {
       ...fields,
@@ -291,7 +299,18 @@ function ProductHeader({
           <Badge className={STATUS_BADGE[product.status]}>
             {label(product.status)}
           </Badge>
+          {packOnly(product) ? (
+            <Badge variant="outline">
+              <PackageIcon data-icon="inline-start" />
+              Pack only
+            </Badge>
+          ) : null}
         </div>
+        {packOnly(product) ? (
+          <p className="text-sm font-medium">
+            Pack only: not sold on its own in the store
+          </p>
+        ) : null}
         <p className="text-muted-foreground flex flex-wrap gap-x-4 text-sm">
           <span className="font-mono text-xs leading-5">
             /products/{product.slug}
@@ -357,6 +376,41 @@ function ListingSummary({ product }: { product: Product }) {
   );
 }
 
+const LIST = new Intl.ListFormat("en");
+
+function packChecks(
+  product: Product | undefined,
+  stock: StockDraft,
+  locale: languageCode,
+) {
+  const rows = stock.variants.filter(
+    ({ deleted, bundleOnly }) => bundleOnly && !deleted,
+  );
+  if (!rows.length) {
+    return [];
+  }
+  const saved = new Map(product?.variants.map((v) => [v.id, v]));
+  const unsold = rows.flatMap((row, index) => {
+    const variant = row.id ? saved.get(row.id) : undefined;
+    return soldInPack(variant?.bundles ?? [])
+      ? []
+      : [
+          {
+            name: variant ? variantName(variant) : `new variant ${index + 1}`,
+            bundles: variant?.bundles ?? [],
+          },
+        ];
+  });
+  const [only] = unsold;
+  let detail = "Every pack-only variant sits in a published pack";
+  if (only && unsold.length === 1) {
+    detail = unsoldText(only.name, only.bundles, locale);
+  } else if (unsold.length) {
+    detail = `${LIST.format(unsold.map(({ name }) => name))} are pack only but no published pack holds them: nobody can buy them.`;
+  }
+  return [{ label: "Packs", ok: unsold.length === 0, detail }];
+}
+
 function Readiness({
   product,
   values,
@@ -403,6 +457,7 @@ function Readiness({
         ? AVAILABILITY[product.stockState][1]
         : "Checked on first save",
     },
+    ...packChecks(product, stock, locale),
   ];
   const done = checks.filter(({ ok }) => ok).length;
   return (
@@ -496,6 +551,10 @@ export function ProductEditor({
 
       if (error) {
         toast.error(problemMessage(error.value));
+        return;
+      }
+      if (data.kind === "BUNDLE") {
+        toast.error("This editor saves single products, not packs.");
         return;
       }
 

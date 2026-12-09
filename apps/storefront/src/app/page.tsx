@@ -21,6 +21,7 @@ export const route = defineRoute("/")
           locale,
           collection: "featured",
           status: "PUBLISHED",
+          kind: "SINGLE",
           take: 4,
         },
       }),

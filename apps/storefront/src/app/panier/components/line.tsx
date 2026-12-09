@@ -19,7 +19,7 @@ export function Line({
   onQuantity: (quantity: number) => void;
   pending: boolean;
 }) {
-  const gone = line.issue === "UNAVAILABLE";
+  const gone = line.issue === "UNAVAILABLE" || line.issue === "BUNDLE_ONLY";
   const href = `/produits/${line.productSlug}`;
   const total = `text-[19px]/[1.2] tracking-[-0.01em] tabular-nums ${gone ? "text-mute line-through" : ""}`;
   return (
@@ -62,7 +62,9 @@ export function Line({
       </p>
       <div className="col-span-2 flex items-center justify-between gap-4 sm:col-start-2">
         {gone ? (
-          <span className="text-label text-mute uppercase">Épuisé</span>
+          <span className="text-label text-mute uppercase">
+            {line.issue === "BUNDLE_ONLY" ? "En coffret uniquement" : "Épuisé"}
+          </span>
         ) : (
           <Quantity
             disabled={pending}
@@ -94,6 +96,20 @@ function Issue({
   onQuantity: (quantity: number) => void;
   pending: boolean;
 }) {
+  if (line.issue === "BUNDLE_ONLY") {
+    return (
+      <p className={`${dot} before:bg-ember`}>
+        <span>
+          <b className="font-medium">Vendu uniquement en coffret.</b> Retirez-le
+          pour continuer, ou{" "}
+          <a className={textLink} href={`/produits/${line.productSlug}/`}>
+            choisissez un coffret qui le contient
+          </a>
+          .
+        </span>
+      </p>
+    );
+  }
   if (line.issue === "UNAVAILABLE") {
     return (
       <p className={`${dot} before:bg-ember`}>

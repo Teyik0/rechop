@@ -23,6 +23,7 @@ import {
   createTestProducts,
   expectDefined,
   expectNoDrift,
+  expectSingle,
   expireCdnCopies,
   file,
   inLocale,
@@ -99,7 +100,7 @@ describe.concurrent("products", () => {
       ]),
       images: [{ position: 0, file: file(filePath) }],
     });
-    expectDefined(posted);
+    expectSingle(posted);
     const [byId, bySlug, postedById] = await Promise.all([
       api.products({ id: product.id }).get({ query: { locale: LOCALE } }),
       api.products
@@ -418,7 +419,7 @@ describe.concurrent("products", () => {
         { variants: { update: [{ id: variant.id, sku }] } },
         { headers: { "x-version": product.version } },
       );
-    expectDefined(withSku);
+    expectSingle(withSku);
     const { data } = await api.products({ id: product.id }).patch(
       {
         inventories: { delete: withSku.inventories.map(({ id }) => id) },

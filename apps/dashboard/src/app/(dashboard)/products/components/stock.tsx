@@ -62,6 +62,7 @@ export const stockDraft = t.Object({
       deleted: t.Boolean(),
       attributeValueIds: t.Array(t.String()),
       price: ProductModel.variantCreate.properties.price,
+      bundleOnly: t.Boolean(),
       links: t.Array(
         t.Object({
           stock: t.String(),
@@ -158,11 +159,12 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     return { layout: "VARIANT", dimension: "COUNT", stocks: [], variants: [] };
   }
   const variants = product.variants.map(
-    ({ id, price, stock, attributeValues }) => ({
+    ({ id, price, stock, attributeValues, bundleOnly }) => ({
       id,
       deleted: false,
       attributeValueIds: attributeValues.map((value) => value.id),
       price,
+      bundleOnly,
       links: (stock ?? []).map(({ inventoryId, quantityPerUnit }) => ({
         stock: inventoryId,
         quantityPerUnit,
@@ -200,6 +202,7 @@ export const newRow = (): Row => ({
   deleted: false,
   attributeValueIds: [],
   price: Number.NaN,
+  bundleOnly: false,
   links: [],
 });
 
@@ -567,6 +570,7 @@ export function stockOperations(product: Product, draft: StockDraft) {
     }
     const fields = {
       ...(row.price !== was.price && { price: row.price }),
+      ...(row.bundleOnly !== was.bundleOnly && { bundleOnly: row.bundleOnly }),
       ...(row.attributeValueIds.toSorted().join() !==
         was.attributeValueIds.toSorted().join() && {
         attributeValueIds: row.attributeValueIds,
@@ -600,6 +604,7 @@ export function stockOperations(product: Product, draft: StockDraft) {
           attributeValueIds: row.attributeValueIds,
           price: row.price,
           stock: linksOf(row),
+          ...(row.bundleOnly && { bundleOnly: true }),
         })),
       delete: draft.variants.flatMap(({ id, deleted }) =>
         id && deleted ? [id] : [],
@@ -609,9 +614,9 @@ export function stockOperations(product: Product, draft: StockDraft) {
 }
 
 export const postBodyOf = (
-  fields: Omit<ProductModel.postBody, "inventories" | "variants">,
+  fields: Omit<ProductModel.singlePostBody, "inventories" | "variants">,
   draft: StockDraft,
-): ProductModel.postBody => {
+): ProductModel.singlePostBody => {
   const { create, linksOf } = stockPayload(draft);
   return {
     ...fields,
@@ -620,6 +625,7 @@ export const postBodyOf = (
       attributeValueIds: row.attributeValueIds,
       price: row.price,
       stock: linksOf(row),
+      ...(row.bundleOnly && { bundleOnly: true }),
     })),
   };
 };

@@ -6,10 +6,12 @@ import {
 } from "../errors";
 import type * as ProductModel from "../model";
 import { unknownIds } from "./operations";
+import type { Owner } from "./stock";
 import { ownedBy } from "./stock";
 
 export function referenceProblems(
-  current: ProductModel.productResult,
+  current: Owner &
+    Pick<ProductModel.productResult, "translations" | "images" | "variants">,
   {
     iOps,
     stockOps,
@@ -19,7 +21,7 @@ export function referenceProblems(
     iOps?: ProductModel.imageOperations;
     stockOps?: ProductModel.inventoryOperations;
     translations?: ProductModel.productTranslationEdits;
-    vOps?: ProductModel.variantOperations;
+    vOps?: { update?: { id: string }[]; delete?: string[] };
   },
 ) {
   const variants = unknownIds(current.variants, vOps);

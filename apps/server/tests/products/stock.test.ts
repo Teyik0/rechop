@@ -32,6 +32,7 @@ import {
   createTestUser,
   expectDefined,
   expectNoDrift,
+  expectSingle,
   file,
   inLocale,
   LOCALE,
@@ -61,8 +62,8 @@ const category = async (attributeCount = 1, attributeValueCount = 3) => {
   return { id: created.id, values, attributes: created.attributes };
 };
 
-type PostBody = Parameters<typeof api.products.post>[0];
-type Product = ProductModel.productResult;
+type PostBody = ProductModel.singlePostBody;
+type Product = ProductModel.singleResult;
 type Variant = Product["variants"][number];
 
 const post = async (body: {
@@ -91,7 +92,7 @@ const post = async (body: {
 
 const created = async (body: Parameters<typeof post>[0]) => {
   const { data } = await post(body);
-  expectDefined(data);
+  expectSingle(data);
   return data;
 };
 
@@ -128,7 +129,7 @@ const read = async (product: Product) => {
   const { data } = await api
     .products({ id: product.id })
     .get({ query: { locale: LOCALE } });
-  expectDefined(data);
+  expectSingle(data);
   return adminView(data);
 };
 
@@ -532,7 +533,7 @@ describe.concurrent("Product stock", () => {
           ],
         },
       });
-      expectDefined(data);
+      expectSingle(data);
       expect(data.version).toBe(product.version + 1);
       expect(data.variants.map(({ available }) => available)).toEqual([
         10, 5, 2,
@@ -605,7 +606,7 @@ describe.concurrent("Product stock", () => {
           ],
         },
       });
-      expectDefined(data);
+      expectSingle(data);
       expect(data.inventories).toHaveLength(1);
       expect(
         data.variants.find(
@@ -719,7 +720,7 @@ describe.concurrent("Product stock", () => {
           })),
         },
       });
-      expectDefined(data);
+      expectSingle(data);
       expect(data.inventories).toMatchObject([
         { name: "powder", dimension: "MASS", quantity: 1000 * g },
       ]);
@@ -762,7 +763,7 @@ describe.concurrent("Product stock", () => {
           ],
         },
       });
-      expectDefined(data);
+      expectSingle(data);
       expect(data.inventories).toHaveLength(3);
       expect(
         data.variants.map(({ available }) => available).toSorted(),
@@ -857,7 +858,7 @@ describe.concurrent("Product stock", () => {
           update: [{ id: component.inventories[0]?.id ?? "", adjust: -50 * g }],
         },
       });
-      expectDefined(drawn.data);
+      expectSingle(drawn.data);
       expect(await read(bundle)).toMatchObject({
         version: bundle.version,
         stockState: "in",
@@ -1342,7 +1343,7 @@ describe.concurrent("Product stock", () => {
       const { data, response } = await api.products
         .slug({ slug: inLocale(product.translations).slug })
         .get({ query: { locale: LOCALE } });
-      expectDefined(data);
+      expectSingle(data);
       expect(adminView(data)).toMatchObject({
         totalStock: 200 * g,
         variants: [{ available: 4 }, { available: 2 }, { available: 0 }],

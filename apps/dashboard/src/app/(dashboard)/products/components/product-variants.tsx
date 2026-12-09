@@ -30,13 +30,21 @@ import {
   FieldLabel,
 } from "@spice-world/ui/components/field";
 import { Input } from "@spice-world/ui/components/input";
+import { Switch } from "@spice-world/ui/components/switch";
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@spice-world/ui/components/tooltip";
+import {
   ChevronDownIcon,
+  CircleAlertIcon,
   EllipsisIcon,
+  InfoIcon,
   PackageOpenIcon,
   PlusIcon,
   Trash2Icon,
@@ -51,6 +59,8 @@ import { Value } from "typebox/value";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatCount, formatStock, label } from "../../../../lib/format";
+import { useLocales } from "../../../../lib/locales";
+import { soldInPack, unsoldText } from "./pack-only";
 import { variantName } from "./product-quick-edit";
 import type { Product } from "./product-view";
 import type { Layout, Stock, StockDraft } from "./stock";
@@ -602,9 +612,12 @@ function VariantRow({
   stocks: Stock[];
   taken: string[][];
 }) {
+  const { locale } = useLocales();
   const name = saved ? variantName(saved) : `New variant ${index + 1}`;
   const path = `stock.variants[${index}]`;
   const { deleted } = row;
+  const unsold =
+    row.bundleOnly && !deleted && !soldInPack(saved?.bundles ?? []);
   return (
     <div
       className={`${cols} ${deleted ? "opacity-50" : ""} ${saved ? "" : "bg-muted/60 -mx-2 rounded-lg px-2 py-2"}`}
@@ -655,6 +668,14 @@ function VariantRow({
         row={row}
         stocks={stocks}
       />
+      <span className="justify-center">
+        <Switch
+          aria-label={`${name} pack only`}
+          checked={row.bundleOnly}
+          disabled={deleted}
+          onCheckedChange={(bundleOnly) => onChange({ bundleOnly })}
+        />
+      </span>
       <Button
         aria-label={deleted ? `Keep ${name}` : `Delete ${name}`}
         onClick={onToggle}
@@ -665,6 +686,17 @@ function VariantRow({
       >
         {deleted ? <Undo2Icon /> : <Trash2Icon />}
       </Button>
+      {unsold ? (
+        <p className="bg-warning/10 text-warning col-span-full flex min-h-0! gap-2 rounded-lg px-3 py-2 text-sm text-pretty">
+          <CircleAlertIcon
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0"
+          />
+          {saved
+            ? unsoldText(name, saved.bundles, locale)
+            : `${name} is pack only: put it in a published pack once saved, or nobody can buy it.`}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -1673,7 +1705,7 @@ export function ProductVariants({
   const full =
     active.length >= shape.reduce((n, { values }) => n * values.length, 1);
   const cols =
-    "grid grid-cols-[minmax(10rem,1fr)_7rem_9rem_13rem_2rem] items-start gap-x-4 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
+    "grid grid-cols-[minmax(10rem,1fr)_7rem_9rem_minmax(9rem,13rem)_3rem_2rem] items-start gap-x-4 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
   const [third, fourth] = HEADS[value.layout];
 
   return (
@@ -1722,6 +1754,25 @@ export function ProductVariants({
               }
             >
               {fourth}
+            </span>
+            <span className="justify-center">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      className="focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm outline-none focus-visible:ring-3"
+                      type="button"
+                    />
+                  }
+                >
+                  Pack Only
+                  <InfoIcon aria-hidden="true" className="size-3" />
+                </TooltipTrigger>
+                <TooltipContent>
+                  Hidden from the store. Customers can only buy it inside a
+                  pack.
+                </TooltipContent>
+              </Tooltip>
             </span>
             <span className="sr-only">Actions</span>
           </div>
