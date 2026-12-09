@@ -1,5 +1,5 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
@@ -12,6 +12,7 @@ import {
   productVariantTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
+import { isChoiceSlot } from "../../products/helpers/slots";
 import { variantLabel } from "../../products/helpers/variants";
 import type { CartLine } from "./cart";
 
@@ -20,7 +21,7 @@ const componentTranslation = alias(
   "componentTranslation",
 );
 
-export const readSlots = (
+const readSlots = (
   tx: Tx | typeof db,
   bundleVariantIds: string[],
   locale: languageCode,
@@ -73,7 +74,7 @@ export const readSlots = (
       asc(bundleSlotOptionTable.id),
     );
 
-export const readPicks = (
+const readPicks = (
   tx: Tx | typeof db,
   variantIds: string[],
   locale: languageCode,
@@ -100,7 +101,7 @@ export const readPicks = (
     )
     .where(inArray(productVariantTable.id, variantIds));
 
-export const readMemberships = (tx: Tx | typeof db, productIds: string[]) =>
+const readMemberships = (tx: Tx | typeof db, productIds: string[]) =>
   tx
     .select({
       collectionId: collectionProductTable.collectionId,
@@ -109,8 +110,10 @@ export const readMemberships = (tx: Tx | typeof db, productIds: string[]) =>
     .from(collectionProductTable)
     .where(inArray(collectionProductTable.productId, productIds));
 
-export type SlotRow = Awaited<ReturnType<typeof readSlots>>[number];
-type PickRow = Awaited<ReturnType<typeof readPicks>>[number];
+type SlotRow = Awaited<ReturnType<typeof readSlots>>[number];
+type PickRow = Awaited<ReturnType<typeof readPicks>>[number] & {
+  collections: Set<string>;
+};
 
 export interface Child {
   collectionId: string | null;
@@ -127,10 +130,21 @@ export interface Child {
   variantId: string | null;
 }
 
+export interface ChoiceProblems {
+  ineligible: string[];
+  mismatched: string[];
+  missing: string[];
+  unfilled: string[];
+  unknown: string[];
+  unpublished: string[];
+}
+
 export interface Plan {
   children: Child[];
+  choice: boolean;
   chosen: Child[];
   problem: "incomplete" | "unavailable" | null;
+  problems: ChoiceProblems;
   surcharge: number;
 }
 
@@ -156,62 +170,88 @@ const childOf = (option: SlotRow, perPack: number, pick?: PickRow): Child => ({
   perPack,
 });
 
+const problemOf = ({ unpublished, ...broken }: ChoiceProblems) => {
+  if (Object.values(broken).some((ids) => ids.length)) {
+    return "incomplete";
+  }
+  return unpublished.length ? "unavailable" : null;
+};
+
 function planOf(
   options: SlotRow[],
   selections: Chosen[],
-  picks: Map<string, PickRow & { collections: Set<string> }>,
+  picks: Map<string, PickRow>,
+  held: boolean,
 ): Plan {
-  if (!options.length) {
-    return {
-      children: [],
-      chosen: [],
-      surcharge: 0,
-      problem: selections.length ? "incomplete" : null,
-    };
-  }
-  const slots = Map.groupBy(options, (option) => option.slotId);
-  const byId = new Map(options.map((option) => [option.optionId, option]));
-  let unavailable = false;
-  let incomplete = false;
+  const slots = [...Map.groupBy(options, (option) => option.slotId).values()];
+  const choosable = new Map(
+    slots
+      .filter((slot) => held || isChoiceSlot(slot))
+      .flat()
+      .map((option) => [option.optionId, option]),
+  );
+  const problems: ChoiceProblems = {
+    ineligible: [],
+    mismatched: [],
+    missing: [],
+    unfilled: [],
+    unknown: [],
+    unpublished: [],
+  };
   const chosen = selections.flatMap(({ optionId, variantId, quantity }) => {
-    const option = byId.get(optionId);
-    const pick = option?.picks ? picks.get(variantId as string) : undefined;
-    const resolved = option?.picks
-      ? pick?.kind === "SINGLE" &&
-        pick.collections.has(option.collectionId as string)
-      : option && !variantId;
-    if (!(option && resolved)) {
-      incomplete = true;
+    const option = choosable.get(optionId);
+    if (!option) {
+      problems.unknown.push(optionId);
       return [];
     }
-    unavailable ||= pick !== undefined && pick.status !== "PUBLISHED";
+    if (!option.picks) {
+      if (variantId) {
+        problems.ineligible.push(variantId);
+        return [];
+      }
+      return [childOf(option, quantity)];
+    }
+    if (!variantId) {
+      problems.missing.push(optionId);
+      return [];
+    }
+    const pick = picks.get(variantId);
+    if (!(
+      pick?.kind === "SINGLE" &&
+      pick.collections.has(option.collectionId as string)
+    )) {
+      problems.ineligible.push(variantId);
+      return [];
+    }
+    if (pick.status !== "PUBLISHED") {
+      problems.unpublished.push(variantId);
+    }
     return [childOf(option, quantity, pick)];
   });
-  const children = [...slots.values()].flatMap((slot) => {
+  const children = slots.flatMap((slot) => {
     const [first] = slot as [SlotRow, ...SlotRow[]];
-    const mine = chosen.filter((child) => child.slotId === first.slotId);
-    if (mine.length) {
-      incomplete ||=
-        mine.reduce((sum, child) => sum + child.perPack, 0) !==
-        first.slotQuantity;
-      return mine;
-    }
-    if (slot.length === 1 && !first.picks) {
+    const sent = selections.filter(
+      ({ optionId }) => choosable.get(optionId)?.slotId === first.slotId,
+    );
+    if (!(sent.length || isChoiceSlot(slot))) {
       return [childOf(first, first.slotQuantity)];
     }
-    incomplete = true;
-    return [];
+    if (!sent.length) {
+      problems.unfilled.push(first.slotId);
+    } else if (
+      sent.reduce((sum, { quantity }) => sum + quantity, 0) !==
+      first.slotQuantity
+    ) {
+      problems.mismatched.push(first.slotId);
+    }
+    return chosen.filter((child) => child.slotId === first.slotId);
   });
-  let problem: Plan["problem"] = null;
-  if (incomplete) {
-    problem = "incomplete";
-  } else if (unavailable) {
-    problem = "unavailable";
-  }
   return {
     children,
     chosen,
-    problem,
+    choice: slots.some(isChoiceSlot),
+    problems,
+    problem: problemOf(problems),
     surcharge: children.reduce(
       (sum, child) => sum + child.priceDelta * child.perPack,
       0,
@@ -219,10 +259,19 @@ function planOf(
   };
 }
 
+export const pickedVariants = (items: { selections?: Chosen[] }[]) => [
+  ...new Set(
+    items.flatMap(({ selections = [] }) =>
+      selections.flatMap(({ variantId }) => variantId ?? []),
+    ),
+  ),
+];
+
 export async function readPlans(
   tx: Tx | typeof db,
   items: { key: string; selections?: Chosen[]; variantId: string }[],
   locale: languageCode,
+  { held = true }: { held?: boolean } = {},
 ) {
   const slots = items.length
     ? await readSlots(
@@ -232,13 +281,7 @@ export async function readPlans(
       )
     : [];
   const packs = Map.groupBy(slots, (row) => row.bundleVariantId);
-  const pickedIds = [
-    ...new Set(
-      items.flatMap(({ selections = [] }) =>
-        selections.flatMap(({ variantId }) => variantId ?? []),
-      ),
-    ),
-  ];
+  const pickedIds = pickedVariants(items);
   const picked = pickedIds.length ? await readPicks(tx, pickedIds, locale) : [];
   const memberships = picked.length
     ? await readMemberships(
@@ -263,7 +306,7 @@ export async function readPlans(
     items.flatMap(({ key, variantId, selections = [] }) => {
       const options = packs.get(variantId) ?? [];
       return options.length || selections.length
-        ? [[key, planOf(options, selections, picks)] as const]
+        ? [[key, planOf(options, selections, picks, held)] as const]
         : [];
     }),
   );
@@ -279,47 +322,25 @@ export const planVariants = (plans: Plans) => [
   ),
 ];
 
-export async function lockPicks(tx: Tx, plans: Plans) {
-  const pairs = [
-    ...new Map(
-      [...plans.values()].flatMap(({ chosen }) =>
-        chosen.flatMap(({ collectionId, productId }) =>
-          collectionId && productId
-            ? [
-                [
-                  `${collectionId}:${productId}`,
-                  { collectionId, productId },
-                ] as const,
-              ]
-            : [],
-        ),
-      ),
-    ).values(),
-  ];
-  if (pairs.length) {
-    await tx
-      .select({ id: productTable.id })
-      .from(productTable)
-      .where(
-        inArray(productTable.id, [
-          ...new Set(pairs.map(({ productId }) => productId)),
-        ]),
-      )
-      .orderBy(asc(productTable.id))
-      .for("key share");
+export async function lockPicked(
+  tx: Tx,
+  productIds: string[],
+  { memberships }: { memberships: boolean },
+) {
+  if (!productIds.length) {
+    return;
+  }
+  await tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(inArray(productTable.id, productIds))
+    .orderBy(asc(productTable.id))
+    .for("key share");
+  if (memberships) {
     await tx
       .select({ productId: collectionProductTable.productId })
       .from(collectionProductTable)
-      .where(
-        or(
-          ...pairs.map(({ collectionId, productId }) =>
-            and(
-              eq(collectionProductTable.collectionId, collectionId),
-              eq(collectionProductTable.productId, productId),
-            ),
-          ),
-        ),
-      )
+      .where(inArray(collectionProductTable.productId, productIds))
       .orderBy(
         asc(collectionProductTable.collectionId),
         asc(collectionProductTable.productId),
@@ -327,6 +348,16 @@ export async function lockPicks(tx: Tx, plans: Plans) {
       .for("key share");
   }
 }
+
+export const pickedProducts = (plans: Plans) => [
+  ...new Set(
+    [...plans.values()].flatMap(({ chosen }) =>
+      chosen.flatMap(({ collectionId, productId }) =>
+        collectionId && productId ? [productId] : [],
+      ),
+    ),
+  ),
+];
 
 export function allocate(total: number, weights: number[]) {
   const counted = weights.some((weight) => weight > 0)
@@ -439,13 +470,19 @@ export const configKey = (
     variantId: string | null;
   }[],
 ) =>
-  choices
-    .map(
-      ({ slotId, optionId, variantId, quantity }) =>
-        `${slotId}:${optionId}:${variantId ?? "-"}:${quantity}`,
-    )
-    .toSorted()
-    .join(",");
+  choices.length
+    ? new Bun.CryptoHasher("sha256")
+        .update(
+          choices
+            .map(
+              ({ slotId, optionId, variantId, quantity }) =>
+                `${slotId}:${optionId}:${variantId ?? "-"}:${quantity}`,
+            )
+            .toSorted()
+            .join(","),
+        )
+        .digest("hex")
+    : "";
 
 export const chosenKey = (plan: Plan | undefined) =>
   plan

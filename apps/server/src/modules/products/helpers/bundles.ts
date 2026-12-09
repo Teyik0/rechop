@@ -14,10 +14,9 @@ import { RELINKED } from "../constants";
 import { ProductInBundle } from "../errors";
 import type * as ProductModel from "../model";
 import {
-  collectionPacks,
   lockCollections,
   membersOf,
-  newPacks,
+  offersMoved,
   stockOfProducts,
 } from "./choice";
 import {
@@ -262,13 +261,9 @@ export async function lockSinglePatch(
     ...(await adjustedConsumers(tx, stockUpdates)),
     ...bundles.map((bundle) => bundle.productId),
   ]);
-  await lockCollections(tx, collectionIds, "update");
   if (
     packs &&
-    newPacks(
-      await collectionPacks(tx, { productIds: [productId], collectionIds }),
-      packs,
-    )
+    (await offersMoved(tx, { productIds: [productId], collectionIds }, packs))
   ) {
     return RELINKED;
   }

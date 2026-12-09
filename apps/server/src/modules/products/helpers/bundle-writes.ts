@@ -305,7 +305,7 @@ export async function postBundle({
     ? [...new Set(components.map(({ productId }) => tag.product(productId)))]
     : [];
   return purgeOnSuccess(status("Created", product), {
-    stale: [tag.products, ...held],
+    stale: [tag.products, ...held, ...offered.map(tag.collection)],
     gone: freed.map(tag.product),
   });
 }
@@ -447,10 +447,15 @@ async function lockBundlePatch(
   const checked = [
     ...new Set([...kept.map((option) => option.variantId), ...sent]),
   ];
+  const drawnBeforePatch = resultingTargets(
+    resultingVariants(current.variants),
+  );
   const locked = await lockBundleWrite(tx, {
     bundleVariantIds: current.variants.map((variant) => variant.id),
     componentVariantIds: checked,
-    inventoryIds: targets.inventoryIds,
+    inventoryIds: [
+      ...new Set([...drawnBeforePatch.inventoryIds, ...targets.inventoryIds]),
+    ],
     collectionIds: targets.collectionIds,
     editedCollectionIds: referenced(collections),
     productIds: [
@@ -498,7 +503,8 @@ export async function patchBundle(
   if (reviewed instanceof Error || reviewed === current) {
     return reviewed;
   }
-  const { vOps, texts, sent, componentProductIds } = reviewed as Reviewed;
+  const { vOps, texts, sent, componentProductIds, targets } =
+    reviewed as Reviewed;
   const uploaded = await uploadImages(
     firstName({ ...current.translations, ...texts }),
     iOps,
@@ -582,6 +588,13 @@ export async function patchBundle(
     stale: [
       ...purged.stale,
       ...new Set([...components, ...componentProductIds].map(tag.product)),
+      ...new Set(
+        [
+          ...resultingTargets(resultingVariants(current.variants))
+            .collectionIds,
+          ...targets.collectionIds,
+        ].map(tag.collection),
+      ),
     ],
   });
 }

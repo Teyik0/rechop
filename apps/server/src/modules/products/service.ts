@@ -83,7 +83,7 @@ import {
   lockSinglePatch,
   packsHoldingStock,
 } from "./helpers/bundles";
-import { collectionPacks, lockCollections, newPacks } from "./helpers/choice";
+import { collectionPacks, offeredBy, offersMoved } from "./helpers/choice";
 import {
   applyCollections,
   planCollections,
@@ -513,13 +513,7 @@ export const productService = {
           }
           choicePacks = await collectionPacks(tx, { collectionIds: offered });
           await lockProducts(tx, choicePacks);
-          await lockCollections(tx, offered, "update");
-          if (
-            newPacks(
-              await collectionPacks(tx, { collectionIds: offered }),
-              choicePacks,
-            )
-          ) {
+          if (await offersMoved(tx, { collectionIds: offered }, choicePacks)) {
             return RELINKED;
           }
           await claimUploads(tx, uploads);
@@ -834,6 +828,7 @@ export const productService = {
     let freed: string[] = [];
     let neighbours: string[] = [];
     let choicePacks: string[] = [];
+    let renamedOffers: string[] = [];
     let pagesMayMove = false;
     const offered = [
       ...new Set(
@@ -859,17 +854,15 @@ export const productService = {
           if (locked === RELINKED) {
             return RELINKED;
           }
-          await lockCollections(tx, offered, "update");
+          const moved = await offersMoved(
+            tx,
+            { productIds: ids, collectionIds: offered },
+            choicePacks,
+          );
           const links = await bundleLinks(tx, ids);
           if (
-            linkedProducts(links).some((linked) => !related.includes(linked)) ||
-            newPacks(
-              await collectionPacks(tx, {
-                productIds: ids,
-                collectionIds: offered,
-              }),
-              choicePacks,
-            )
+            moved ||
+            linkedProducts(links).some((linked) => !related.includes(linked))
           ) {
             return RELINKED;
           }
@@ -884,6 +877,10 @@ export const productService = {
             }
             return changed.has(bundleId) ? [productId] : [];
           });
+          renamedOffers = await offeredBy(
+            tx,
+            ids.filter((id) => changed.has(id)),
+          );
           const reviewed = await reviewBulk(
             tx,
             products,
@@ -935,13 +932,14 @@ export const productService = {
       stale: [
         ...purged.stale,
         ...new Set([...neighbours, ...choicePacks].map(tag.product)),
-        ...offered.map(tag.collection),
+        ...new Set([...offered, ...renamedOffers].map(tag.collection)),
       ],
     });
   },
 
   async delete({ id }: uuidGuard) {
     let held: string[] = [];
+    let offered: string[] = [];
     let choicePacks: string[] = [];
     const attempt = () =>
       catchConstraints(
@@ -967,25 +965,21 @@ export const productService = {
           }
           if (
             (await relinkedStock(tx, [id], stocks)) ||
-            newPacks(
-              await collectionPacks(tx, { productIds: [id] }),
-              choicePacks,
-            )
+            (await offersMoved(tx, { productIds: [id] }, choicePacks))
           ) {
             return RELINKED;
           }
           held = (await bundleLinks(tx, [id])).flatMap(
             ({ bundleId, productId }) => (bundleId === id ? [productId] : []),
           );
-          const packs = await bundlesOf(
-            tx,
-            (
-              await tx
-                .select({ id: productVariantTable.id })
-                .from(productVariantTable)
-                .where(eq(productVariantTable.productId, id))
-            ).map((variant) => variant.id),
-          );
+          offered = await offeredBy(tx, [id]);
+          const variantIds = (
+            await tx
+              .select({ id: productVariantTable.id })
+              .from(productVariantTable)
+              .where(eq(productVariantTable.productId, id))
+          ).map((variant) => variant.id);
+          const packs = await bundlesOf(tx, variantIds);
           const holders = [...new Set(packs.map((pack) => pack.productId))];
           if (holders.length) {
             return new ProductInBundle(
@@ -1016,12 +1010,6 @@ export const productService = {
           if (stockPending) {
             return stockPending;
           }
-          const variantIds = (
-            await tx
-              .select({ id: productVariantTable.id })
-              .from(productVariantTable)
-              .where(eq(productVariantTable.productId, id))
-          ).map((variant) => variant.id);
           await writeCartSelections(tx, {
             drop: { variantIds, bundleVariantIds: variantIds },
           });
@@ -1057,6 +1045,7 @@ export const productService = {
       stale: [
         tag.products,
         ...new Set([...held, ...choicePacks].map(tag.product)),
+        ...offered.map(tag.collection),
       ],
       gone: [tag.product(id)],
     });

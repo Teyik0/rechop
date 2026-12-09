@@ -618,6 +618,24 @@ describe.concurrent("CDN cache", () => {
       );
       expect(sold.result.status).toBe(200);
       expect(sold.stale).toContain(page);
+
+      const held = await products
+        .slug({
+          slug: adminView(owner.data).translations[LOCALE]?.slug ?? "",
+        })
+        .get({ query: { locale: LOCALE }, ...visitor });
+      expect(held.data).toMatchObject({ bundles: [{ id: pack.id }] });
+      expect(tagOf(held)?.split(",")).toContain(offered);
+      const drafted = await recordPurges(() =>
+        products({ id: pack.id }).patch({ status: "DRAFT" }, at(pack.version)),
+      );
+      expect(drafted.result.status).toBe(200);
+      expect(drafted.stale).toContain(offered);
+      const dropped = await recordPurges(() =>
+        products({ id: pack.id }).delete(),
+      );
+      expect(dropped.result.status).toBe(200);
+      expect(dropped.stale).toContain(offered);
     });
 
     test("a renamed stock refreshes the packs it packs", async () => {
@@ -831,9 +849,12 @@ describe.concurrent("CDN cache", () => {
       ),
     );
     const deleted = await recordPurges(() => collections({ id }).delete());
-    expect(patched.stale).toEqual([`collection:${id}`, "products"]);
-    for (const { stale } of [created, deleted]) {
-      expect(stale).toEqual(["products"]);
+    expect(created.stale).toEqual(["products"]);
+    for (const { stale } of [patched, deleted]) {
+      expect(stale).toEqual(
+        expect.arrayContaining([`collection:${id}`, "products"]),
+      );
+      expect(stale).toHaveLength(2);
     }
     for (const { gone } of [created, patched, deleted]) {
       expect(gone).toEqual([]);

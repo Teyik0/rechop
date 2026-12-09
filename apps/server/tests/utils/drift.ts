@@ -417,7 +417,7 @@ export const cartKeyDrift = async ({ db }: Reader) => {
   const keys = db
     .select({
       cartItemId,
-      key: sql<string>`string_agg(${entry}, ',' order by ${entry} collate "C")`.as(
+      key: sql<string>`encode(sha256(convert_to(string_agg(${entry}, ',' order by ${entry} collate "C"), 'UTF8')), 'hex')`.as(
         "key",
       ),
     })

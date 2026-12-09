@@ -3,6 +3,7 @@ import {
   asc,
   DrizzleQueryError,
   inArray,
+  isNull,
   lte,
   or,
   sql,
@@ -11,7 +12,7 @@ import { Elysia } from "elysia";
 
 import { imageDeletionTable, imageTable } from "../../drizzle/schema";
 import { db } from "../lib/db";
-import { utapi } from "../lib/images";
+import { CLEANUP_LEASE_MINUTES, utapi } from "../lib/images";
 import { loggerPlugin } from "./logger.plugin";
 
 async function deleteFiles(keys: string[]) {
@@ -41,16 +42,32 @@ export const imageCleanupPlugin = new Elysia({
             imageDeletionTable.notBefore,
             sql`statement_timestamp()`,
           );
+          const free = or(
+            isNull(imageDeletionTable.leasedUntil),
+            lte(imageDeletionTable.leasedUntil, sql`statement_timestamp()`),
+          );
           const tasks = await db
-            .select({ fileKey: imageDeletionTable.fileKey })
-            .from(imageDeletionTable)
-            .where(due)
-            .orderBy(
-              asc(imageDeletionTable.attempts),
-              asc(imageDeletionTable.notBefore),
-              asc(imageDeletionTable.fileKey),
+            .update(imageDeletionTable)
+            .set({
+              leasedUntil: sql`statement_timestamp() + ${CLEANUP_LEASE_MINUTES}::int * interval '1 minute'`,
+            })
+            .where(
+              inArray(
+                imageDeletionTable.fileKey,
+                db
+                  .select({ fileKey: imageDeletionTable.fileKey })
+                  .from(imageDeletionTable)
+                  .where(and(due, free))
+                  .orderBy(
+                    asc(imageDeletionTable.attempts),
+                    asc(imageDeletionTable.notBefore),
+                    asc(imageDeletionTable.fileKey),
+                  )
+                  .limit(10)
+                  .for("update", { skipLocked: true }),
+              ),
             )
-            .limit(10);
+            .returning({ fileKey: imageDeletionTable.fileKey });
           if (tasks.length === 0) {
             return;
           }
@@ -88,7 +105,10 @@ export const imageCleanupPlugin = new Elysia({
           if (!deleted) {
             await db
               .update(imageDeletionTable)
-              .set({ attempts: sql`${imageDeletionTable.attempts} + 1` })
+              .set({
+                attempts: sql`${imageDeletionTable.attempts} + 1`,
+                leasedUntil: null,
+              })
               .where(and(inArray(imageDeletionTable.fileKey, deletable), due));
           }
         } catch (error) {

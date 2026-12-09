@@ -48,7 +48,16 @@ const kinds = {
       return;
     }
     if (typeof product.categoryId === "string") {
-      return [tag.product(product.id), tag.category(product.categoryId)];
+      const collections = Array.isArray(product.collectionIds)
+        ? product.collectionIds.flatMap((id) =>
+            typeof id === "string" ? [tag.collection(id)] : [],
+          )
+        : [];
+      return [
+        tag.product(product.id),
+        tag.category(product.categoryId),
+        ...collections,
+      ];
     }
     return product.kind === "BUNDLE" && Array.isArray(product.variants)
       ? packTags(product.id, product.variants)

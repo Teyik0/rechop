@@ -1,5 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db } from "@spice-world/server/lib/db";
+import { anyOf, db } from "@spice-world/server/lib/db";
 import {
   and,
   asc,
@@ -43,7 +43,8 @@ export const lowFlipped = ({
 const choiceSlot = alias(bundleSlotTable, "choiceSlot");
 const choiceOption = alias(bundleSlotOptionTable, "choiceOption");
 
-const choiceShape = sql`${count()} > 1 or bool_or(${choiceOption.collectionId} is not null)`;
+const choiceShape = (option: { collectionId: SQLWrapper }) =>
+  sql`${count()} > 1 or bool_or(${option.collectionId} is not null)`;
 
 const isChoice = (bundleVariantId: SQLWrapper) =>
   exists(
@@ -53,7 +54,7 @@ const isChoice = (bundleVariantId: SQLWrapper) =>
       .innerJoin(choiceOption, eq(choiceOption.slotId, choiceSlot.id))
       .where(eq(choiceSlot.bundleVariantId, bundleVariantId))
       .groupBy(choiceSlot.id)
-      .having(choiceShape),
+      .having(choiceShape(choiceOption)),
   );
 
 const pickable = (collectionId: SQLWrapper) => {
@@ -230,15 +231,11 @@ export function packStats(
     eq(bundleSlotOptionTable.slotId, bundleSlotTable.id),
     among(bundleSlotTable.bundleProductId),
   );
-  const listed = (pick: (fill: ChoiceFill) => boolean) =>
-    `{${[...fills].flatMap(([id, fill]) => (pick(fill) ? [id] : [])).join(",")}}`;
   const shapes = tx
     .select({
       id: bundleSlotTable.id,
       variantId: bundleSlotTable.bundleVariantId,
-      choice: sql`count(*) > 1 or bool_or(${collectionId} is not null)`.as(
-        "slotChoice",
-      ),
+      choice: choiceShape(bundleSlotOptionTable).as("slotChoice"),
       surcharge:
         sql`${bundleSlotTable.quantity} * coalesce(min(case when ${pickable(collectionId)} then ${bundleSlotOptionTable.priceDelta} end), min(${bundleSlotOptionTable.priceDelta}))`.as(
           "slotSurcharge",
@@ -248,17 +245,19 @@ export function packStats(
     .innerJoin(bundleSlotOptionTable, inPacks)
     .groupBy(bundleSlotTable.id)
     .as("shapes");
+  const listed = (pick: (fill: ChoiceFill) => boolean) =>
+    anyOf(
+      shapes.variantId,
+      [...fills].flatMap(([id, fill]) => (pick(fill) ? [id] : [])),
+    );
   return tx
     .select({
       variantId: shapes.variantId,
       choice: sql<boolean>`bool_or(${shapes.choice})`.as(`${name}Choice`),
-      sellable:
-        sql<boolean>`not (${shapes.variantId} = any(${listed((fill) => !fill.sellable)}::uuid[]))`.as(
-          `${name}Sellable`,
-        ),
-      low: sql<boolean>`${shapes.variantId} = any(${listed((fill) => fill.low)}::uuid[])`.as(
-        `${name}Low`,
+      sellable: sql<boolean>`not (${listed((fill) => !fill.sellable)})`.as(
+        `${name}Sellable`,
       ),
+      low: sql<boolean>`${listed((fill) => fill.low)}`.as(`${name}Low`),
       surcharge: sql<number>`sum(${shapes.surcharge})::int`.as(
         `${name}Surcharge`,
       ),
@@ -338,7 +337,7 @@ export async function choiceVariants(
     .innerJoin(choiceOption, eq(choiceOption.slotId, choiceSlot.id))
     .where(inArray(choiceSlot.bundleVariantId, bundleVariantIds))
     .groupBy(choiceSlot.id)
-    .having(choiceShape);
+    .having(choiceShape(choiceOption));
   return rows.map((row) => row.id);
 }
 
@@ -375,9 +374,6 @@ export async function collectionPacks(
   return rows.map((row) => row.id);
 }
 
-export const newPacks = (found: string[], locked: string[]) =>
-  found.some((id) => !locked.includes(id));
-
 export async function lockCollections(
   tx: Pick<Tx, "select">,
   collectionIds: string[],
@@ -391,6 +387,41 @@ export async function lockCollections(
       .orderBy(asc(collectionTable.id))
       .for(mode);
   }
+}
+
+export async function offeredBy(
+  tx: Pick<Tx, "selectDistinct">,
+  packIds: string[],
+) {
+  if (!packIds.length) {
+    return [];
+  }
+  const rows = await tx
+    .selectDistinct({ id: bundleSlotOptionTable.collectionId })
+    .from(bundleSlotOptionTable)
+    .innerJoin(
+      bundleSlotTable,
+      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+    )
+    .where(
+      and(
+        inArray(bundleSlotTable.bundleProductId, packIds),
+        isNotNull(bundleSlotOptionTable.collectionId),
+      ),
+    );
+  return rows.flatMap((row) => row.id ?? []);
+}
+
+type PackScope = Parameters<typeof collectionPacks>[1];
+
+export async function offersMoved(
+  tx: Pick<Tx, "select" | "selectDistinct">,
+  scope: PackScope,
+  packs: string[],
+) {
+  await lockCollections(tx, scope.collectionIds ?? [], "update");
+  const found = await collectionPacks(tx, scope);
+  return found.some((id) => !packs.includes(id));
 }
 
 export async function membersOf(

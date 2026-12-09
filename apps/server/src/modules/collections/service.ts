@@ -171,6 +171,8 @@ export const collectionService = {
     if (!deleted.length) {
       return new CollectionNotFound();
     }
-    return purgeOnSuccess(status("OK"), { stale: [tag.products] });
+    return purgeOnSuccess(status("OK"), {
+      stale: [tag.products, tag.collection(id)],
+    });
   },
 };

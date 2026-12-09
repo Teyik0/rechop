@@ -332,6 +332,7 @@ export const imageDeletionTable = pgTable(
     fileKey: text().primaryKey(),
     notBefore: timestamp({ withTimezone: true }).notNull(),
     attempts: integer().default(0).notNull(),
+    leasedUntil: timestamp({ withTimezone: true }),
   },
   (table) => [index("ImageDeletion_notBefore_idx").on(table.notBefore)],
 );

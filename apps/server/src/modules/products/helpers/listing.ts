@@ -1,6 +1,6 @@
 import { tag } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
-import { rowColumn } from "@spice-world/server/lib/db";
+import { anyOf, rowColumn } from "@spice-world/server/lib/db";
 import {
   and,
   asc,
@@ -50,8 +50,7 @@ export async function refreshListing(
   if (productIds?.length === 0) {
     return [];
   }
-  const among = (column: SQLWrapper) =>
-    productIds && sql`${column} = any(${`{${productIds.join(",")}}`}::uuid[])`;
+  const among = (column: SQLWrapper) => productIds && anyOf(column, productIds);
   const locked = await tx
     .select({ kind: productTable.kind })
     .from(productTable)

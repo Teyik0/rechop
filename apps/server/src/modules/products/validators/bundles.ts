@@ -13,6 +13,7 @@ import {
   VariantsValidationFailed,
 } from "../errors";
 import type { Components } from "../helpers/bundles";
+import { isChoiceSlot } from "../helpers/slots";
 import type * as ProductModel from "../model";
 import { MAX_BUNDLE_SLOTS, MAX_PRICE, MAX_SLOT_OPTIONS } from "../model";
 import { unknownIds } from "./operations";
@@ -212,10 +213,7 @@ export function choiceCountProblem(resulting: Resulting) {
       id,
       picked: slots.reduce(
         (sum, { quantity, options }) =>
-          options.length > 1 ||
-          options.some((option) => "collectionId" in option)
-            ? sum + quantity
-            : sum,
+          isChoiceSlot(options) ? sum + quantity : sum,
         0,
       ),
     }))

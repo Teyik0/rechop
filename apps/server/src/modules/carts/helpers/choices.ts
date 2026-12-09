@@ -1,17 +1,13 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { asc, inArray } from "drizzle-orm";
 
-import {
-  collectionProductTable,
-  productTable,
-  productVariantTable,
-} from "../../../../drizzle/schema";
+import { productVariantTable } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
-import type { SlotRow } from "../../orders/helpers/bundles";
+import type { Plan } from "../../orders/helpers/bundles";
 import {
-  readMemberships,
-  readPicks,
-  readSlots,
+  lockPicked,
+  pickedVariants,
+  readPlans,
 } from "../../orders/helpers/bundles";
 import type * as OrderModel from "../../orders/model";
 import {
@@ -44,20 +40,10 @@ export type ChoiceProblem =
   | ChoiceVariantMissing
   | ChoiceVariantNotEligible;
 
-const pickedIds = (items: OrderModel.cartItem[]) => [
-  ...new Set(
-    items.flatMap(({ selections = [] }) =>
-      selections.flatMap(({ variantId }) => variantId ?? []),
-    ),
-  ),
-];
-
 export async function lockChoices(tx: Tx, items: OrderModel.cartItem[]) {
+  const picked = new Set(pickedVariants(items));
   const variantIds = [
-    ...new Set([
-      ...items.map(({ variantId }) => variantId),
-      ...pickedIds(items),
-    ]),
+    ...new Set([...items.map(({ variantId }) => variantId), ...picked]),
   ];
   const locked = variantIds.length
     ? await tx
@@ -70,31 +56,17 @@ export async function lockChoices(tx: Tx, items: OrderModel.cartItem[]) {
         .orderBy(asc(productVariantTable.id))
         .for("share")
     : [];
-  const picked = new Set(pickedIds(items));
-  const products = [
-    ...new Set(
-      locked.flatMap(({ id, productId }) =>
-        picked.has(id) ? [productId] : [],
+  await lockPicked(
+    tx,
+    [
+      ...new Set(
+        locked.flatMap(({ id, productId }) =>
+          picked.has(id) ? [productId] : [],
+        ),
       ),
-    ),
-  ];
-  if (products.length) {
-    await tx
-      .select({ id: productTable.id })
-      .from(productTable)
-      .where(inArray(productTable.id, products))
-      .orderBy(asc(productTable.id))
-      .for("key share");
-    await tx
-      .select({ productId: collectionProductTable.productId })
-      .from(collectionProductTable)
-      .where(inArray(collectionProductTable.productId, products))
-      .orderBy(
-        asc(collectionProductTable.collectionId),
-        asc(collectionProductTable.productId),
-      )
-      .for("key share");
-  }
+    ],
+    { memberships: true },
+  );
   return new Set(locked.map(({ id }) => id));
 }
 
@@ -103,94 +75,14 @@ interface Reviewed {
   selections: Selection[];
 }
 
-const isChoiceSlot = (options: SlotRow[]) =>
-  options.length > 1 || options.some(({ picks }) => picks);
-
-type Eligible = (collectionId: string, variantId: string) => string | undefined;
-
-function resolveChoices(
-  variantId: string,
-  selections: OrderModel.choice[],
-  optionOf: Map<string, SlotRow>,
-  eligible: Eligible,
-) {
-  const unknown: string[] = [];
-  const missing: string[] = [];
-  const ineligible: string[] = [];
-  const rows: Selection[] = [];
-  for (const { optionId, variantId: picked, quantity } of selections) {
-    const option = optionOf.get(optionId);
-    const productId =
-      option?.picks && picked
-        ? eligible(option.collectionId as string, picked)
-        : undefined;
-    if (!option) {
-      unknown.push(optionId);
-    } else if (option.picks && !picked) {
-      missing.push(optionId);
-    } else if (picked && !productId) {
-      ineligible.push(picked);
-    } else {
-      rows.push({
-        bundleVariantId: variantId,
-        slotId: option.slotId,
-        optionId,
-        picks: option.picks,
-        collectionId: option.collectionId,
-        productId: productId ?? null,
-        variantId: picked ?? null,
-        quantity,
-      });
-    }
-  }
-  return {
-    rows,
-    problems: [
-      ...(unknown.length ? [new ChoiceOptionNotFound(unknown)] : []),
-      ...(missing.length ? [new ChoiceVariantMissing(missing)] : []),
-      ...(ineligible.length ? [new ChoiceVariantNotEligible(ineligible)] : []),
-    ],
-  };
-}
-
-function slotProblems(
-  choiceSlots: SlotRow[][],
-  selections: OrderModel.choice[],
-  optionOf: Map<string, SlotRow>,
-) {
-  const filled = choiceSlots.map((slot) => {
-    const [{ slotId, slotQuantity }] = slot as [SlotRow, ...SlotRow[]];
-    const sent = selections.filter(
-      ({ optionId }) => optionOf.get(optionId)?.slotId === slotId,
-    );
-    return {
-      slotId,
-      empty: !sent.length,
-      wrong:
-        sent.length > 0 &&
-        sent.reduce((sum, { quantity }) => sum + quantity, 0) !== slotQuantity,
-    };
-  });
-  const unfilled = filled.flatMap(({ slotId, empty }) =>
-    empty ? [slotId] : [],
-  );
-  const mismatched = filled.flatMap(({ slotId, wrong }) =>
-    wrong ? [slotId] : [],
-  );
-  return [
-    ...(unfilled.length ? [new ChoiceSlotMissing(unfilled)] : []),
-    ...(mismatched.length ? [new ChoiceQuantityMismatch(mismatched)] : []),
-  ];
-}
+const listed = <T>(ids: string[], problem: (ids: string[]) => T) =>
+  ids.length ? [problem(ids)] : [];
 
 function reviewItem(
   { variantId, selections = [] }: OrderModel.cartItem,
-  options: SlotRow[],
-  eligible: Eligible,
+  plan: Plan | undefined,
 ): Reviewed {
-  const slots = [...Map.groupBy(options, (option) => option.slotId).values()];
-  const choiceSlots = slots.filter(isChoiceSlot);
-  if (!choiceSlots.length) {
+  if (!plan?.choice) {
     return {
       problems: selections.length ? [new ChoiceNotExpected([variantId])] : [],
       selections: [],
@@ -199,15 +91,36 @@ function reviewItem(
   if (!selections.length) {
     return { problems: [new ChoiceRequired([variantId])], selections: [] };
   }
-  const optionOf = new Map(
-    choiceSlots.flat().map((option) => [option.optionId, option]),
-  );
-  const resolved = resolveChoices(variantId, selections, optionOf, eligible);
+  const { unknown, missing, ineligible, unpublished, unfilled, mismatched } =
+    plan.problems;
   const problems: ChoiceProblem[] = [
-    ...resolved.problems,
-    ...slotProblems(choiceSlots, selections, optionOf),
+    ...listed(unknown, (ids) => new ChoiceOptionNotFound(ids)),
+    ...listed(missing, (ids) => new ChoiceVariantMissing(ids)),
+    ...listed(
+      [...ineligible, ...unpublished],
+      (ids) => new ChoiceVariantNotEligible(ids),
+    ),
+    ...listed(unfilled, (ids) => new ChoiceSlotMissing(ids)),
+    ...listed(mismatched, (ids) => new ChoiceQuantityMismatch(ids)),
   ];
-  return { problems, selections: problems.length ? [] : resolved.rows };
+  return {
+    problems,
+    selections: problems.length
+      ? []
+      : plan.chosen.map((child) => {
+          const picks = child.collectionId !== null;
+          return {
+            bundleVariantId: variantId,
+            slotId: child.slotId,
+            optionId: child.optionId,
+            picks,
+            collectionId: child.collectionId,
+            productId: picks ? child.productId : null,
+            variantId: picks ? child.variantId : null,
+            quantity: child.perPack,
+          };
+        }),
+  };
 }
 
 export async function reviewChoices(
@@ -215,33 +128,11 @@ export async function reviewChoices(
   items: OrderModel.cartItem[],
   locale: languageCode,
 ) {
-  const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
-  const slots = variantIds.length
-    ? await readSlots(tx, variantIds, locale)
-    : [];
-  const packs = Map.groupBy(slots, (row) => row.bundleVariantId);
-  const picked = pickedIds(items);
-  const picks = picked.length ? await readPicks(tx, picked, locale) : [];
-  const memberships = picks.length
-    ? await readMemberships(
-        tx,
-        picks.map(({ productId }) => productId),
-      )
-    : [];
-  const eligible = (collectionId: string, variantId: string) => {
-    const pick = picks.find((one) => one.variantId === variantId);
-    return pick &&
-      pick.kind === "SINGLE" &&
-      pick.status === "PUBLISHED" &&
-      memberships.some(
-        (member) =>
-          member.collectionId === collectionId &&
-          member.productId === pick.productId,
-      )
-      ? pick.productId
-      : undefined;
-  };
-  return items.map((item) =>
-    reviewItem(item, packs.get(item.variantId) ?? [], eligible),
+  const plans = await readPlans(
+    tx,
+    items.map((item, index) => ({ ...item, key: String(index) })),
+    locale,
+    { held: false },
   );
+  return items.map((item, index) => reviewItem(item, plans.get(String(index))));
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "ImageDeletion" ADD COLUMN "leasedUntil" timestamp with time zone;

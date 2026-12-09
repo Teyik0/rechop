@@ -59,7 +59,12 @@ import {
   ShopOriginRequired,
   StripeUnavailable,
 } from "./errors";
-import { bundleChildren, lockPicks, planVariants } from "./helpers/bundles";
+import {
+  bundleChildren,
+  lockPicked,
+  pickedProducts,
+  planVariants,
+} from "./helpers/bundles";
 import {
   lineInventories,
   priceCart,
@@ -211,7 +216,9 @@ export const orderService = {
             )
             .orderBy(asc(productVariantTable.id))
             .for("share");
-          await lockPicks(tx, seen.plans);
+          await lockPicked(tx, pickedProducts(seen.plans), {
+            memberships: false,
+          });
           const discount = await readCode(tx, true);
           if (discount instanceof Error) {
             return discount;

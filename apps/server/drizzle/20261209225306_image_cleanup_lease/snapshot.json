@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "c4118a02-370a-48ec-95ef-42452862bd6a",
+  "prevIds": [
+    "8be619a7-97cc-4620-a45a-2b18abd1bc25"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ImageDeletion",
+        "leasedUntil"
+      ],
+      "writes": [
+        "s|col|public.ImageDeletion.leasedUntil",
+        "n|col|public.ImageDeletion.leasedUntil",
+        "e|col|public.ImageDeletion.leasedUntil"
+      ],
+      "reads": [
+        "n|tbl|public.ImageDeletion",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ImageDeletion",
+        "name": "leasedUntil",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

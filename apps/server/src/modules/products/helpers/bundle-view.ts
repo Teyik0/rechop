@@ -2,9 +2,9 @@ import type * as InventoryModel from "../../inventories/model";
 import { textByLocale } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import type * as ProductModel from "../model";
-import { MAX_PICKABLE_VARIANTS } from "../model";
-import type { ChoiceDraw } from "./fill";
-import { fillChoices } from "./fill";
+import { INLINE_PICKS } from "../model";
+import type { ChoiceFill } from "./fill";
+import { isChoiceSlot } from "./slots";
 
 interface Translated {
   locale: languageCode;
@@ -47,6 +47,7 @@ export interface LoadedOption {
     }[];
     translations: (Translated & { name: string })[];
   } | null;
+  collectionId: string | null;
   id: string;
   inventory: (Counted & { name: string }) | null;
   priceDelta: number;
@@ -129,52 +130,6 @@ const eligible = (option: LoadedOption) =>
       : [],
   );
 
-const sourcesOf = (option: LoadedOption): [string, Drawn[]][] => {
-  if (option.variant) {
-    return [[option.variant.id, option.variant.stock]];
-  }
-  if (option.inventory) {
-    return [
-      [
-        option.inventory.id,
-        [{ quantityPerUnit: 1, inventory: option.inventory }],
-      ],
-    ];
-  }
-  return eligible(option).map(({ variant }) => [variant.id, variant.stock]);
-};
-
-const drawsOf = (slots: LoadedSlot[]): ChoiceDraw[] =>
-  slots.flatMap(({ id: slotId, quantity, options }): ChoiceDraw[] => {
-    const sources = options.flatMap(sourcesOf);
-    const slot = { bundleVariantId: "", slotId, quantity };
-    if (!sources.length) {
-      return [
-        {
-          ...slot,
-          source: null,
-          stockId: null,
-          perUnit: null,
-          left: null,
-          low: null,
-        },
-      ];
-    }
-    return sources.flatMap(([source, stock]) =>
-      (stock.length ? stock : [null]).map((drawn) => ({
-        ...slot,
-        source,
-        stockId: drawn?.inventory.id ?? null,
-        perUnit: drawn?.quantityPerUnit ?? null,
-        left: drawn ? drawn.inventory.onHand - drawn.inventory.reserved : null,
-        low: drawn
-          ? drawn.inventory.onHand - drawn.inventory.reserved <=
-            drawn.inventory.lowStockAt
-          : null,
-      })),
-    );
-  });
-
 function optionView(option: LoadedOption): BundleOption {
   const { id, priceDelta, variant, inventory, collection } = option;
   if (variant) {
@@ -201,7 +156,7 @@ function optionView(option: LoadedOption): BundleOption {
         (a, b) =>
           Number(a.stockState === "out") - Number(b.stockState === "out"),
       )
-      .slice(0, MAX_PICKABLE_VARIANTS),
+      .slice(0, INLINE_PICKS),
   };
 }
 
@@ -225,25 +180,16 @@ const leastDelta = (options: LoadedOption[]) => {
   );
 };
 
-const isChoiceSlot = (options: { collection: unknown }[]) =>
-  options.length > 1 || options.some(({ collection }) => collection);
-
-function choiceStock(slots: LoadedSlot[]) {
-  const fill = fillChoices(drawsOf(slots)).get("") ?? {
-    sellable: true,
-    low: false,
-  };
-  return stateOf(fill.sellable ? null : 0, fill.low);
-}
-
 export function bundleVariantView(
   slots: LoadedSlot[],
   {
     price,
     available,
     stockState,
+    fill = { sellable: true, low: false },
   }: {
     available: number | null;
+    fill?: ChoiceFill;
     price: number;
     stockState: InventoryModel.stockState;
   },
@@ -251,7 +197,9 @@ export function bundleVariantView(
   const choice = slots.some(({ options }) => isChoiceSlot(options));
   return {
     available: choice ? null : available,
-    stockState: choice ? choiceStock(slots) : stockState,
+    stockState: choice
+      ? stateOf(fill.sellable ? null : 0, fill.low)
+      : stockState,
     choice,
     fromPrice:
       price +

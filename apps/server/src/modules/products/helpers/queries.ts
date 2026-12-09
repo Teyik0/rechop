@@ -36,6 +36,8 @@ import { LANGUAGES } from "../../locales/model";
 import { ProductNotFound } from "../errors";
 import type * as ProductModel from "../model";
 import { bundleVariantView, stateOf } from "./bundle-view";
+import { choiceDraws, collectionPacks } from "./choice";
+import { fillChoices } from "./fill";
 
 type ProductKey = { id: string } | { slug: string; locale: languageCode };
 
@@ -307,7 +309,7 @@ export async function find(
             orderBy: { position: "asc" },
             with: {
               options: {
-                columns: { id: true, priceDelta: true },
+                columns: { id: true, priceDelta: true, collectionId: true },
                 orderBy: { id: "asc" },
                 with: {
                   variant: {
@@ -366,6 +368,7 @@ export async function find(
     ),
     collectionIds: collections.map((c) => c.collectionId),
   };
+  const offering = await offeringPacks(tx, product);
   const stocked = variants.map(({ stock, holders, ...variant }) => {
     const drawn = stock.map(({ quantityPerUnit, inventory }) => ({
       quantityPerUnit,
@@ -382,7 +385,7 @@ export async function find(
       : null;
     return {
       ...variant,
-      bundles: packsOf(holders),
+      bundles: packsOf([...holders, ...offering]),
       stock,
       available: units,
       stockState: stateOf(
@@ -396,6 +399,9 @@ export async function find(
     };
   });
   if (shared.kind === "BUNDLE" || !category) {
+    const fills = fillChoices(
+      await choiceDraws(tx, (column) => eq(column, product.id)),
+    );
     return {
       ...shared,
       kind: "BUNDLE",
@@ -412,7 +418,10 @@ export async function find(
           ...variant
         }) => ({
           ...variant,
-          ...bundleVariantView(slots, variant),
+          ...bundleVariantView(slots, {
+            ...variant,
+            fill: fills.get(variant.id),
+          }),
           names: textByLocale(names, "name"),
         }),
       ),
@@ -478,6 +487,29 @@ interface Translated {
 }
 
 type Holder = ProductModel.singleResult["variants"][number]["bundles"][number];
+
+async function offeringPacks(
+  tx: Tx | typeof db,
+  product: { id: string; kind: ProductModel.productKind; status: string },
+) {
+  if (product.kind !== "SINGLE" || product.status !== "PUBLISHED") {
+    return [];
+  }
+  const ids = await collectionPacks(tx, { productIds: [product.id] });
+  const packs = ids.length
+    ? await tx.query.product.findMany({
+        where: { id: { in: ids } },
+        columns: { id: true, status: true },
+        with: {
+          translations: {
+            columns: { locale: true, name: true, slug: true },
+            orderBy: { locale: "asc" },
+          },
+        },
+      })
+    : [];
+  return packs.map((bundle) => ({ slot: { bundle } }));
+}
 
 const packsOf = (
   holders: {

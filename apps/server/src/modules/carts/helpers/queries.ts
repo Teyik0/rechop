@@ -72,6 +72,11 @@ export async function readItems(tx: Tx | typeof db, userId: string) {
             lines.map(({ id }) => id),
           ),
         )
+        .orderBy(
+          asc(cartItemSelectionTable.cartItemId),
+          asc(cartItemSelectionTable.optionId),
+          asc(cartItemSelectionTable.variantId),
+        )
     : [];
   const byLine = Map.groupBy(chosen, ({ cartItemId }) => cartItemId);
   return lines.map((line) => ({

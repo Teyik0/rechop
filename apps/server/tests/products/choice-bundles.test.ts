@@ -5,7 +5,10 @@ import { collectionRouter } from "@spice-world/server/modules/collections";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
+import {
+  adminView,
+  INLINE_PICKS,
+} from "@spice-world/server/modules/products/model";
 
 import { testDb } from "../setup";
 import {
@@ -422,6 +425,99 @@ describe.concurrent("Packs with choices", () => {
       .delete();
     expect(deleteError).toBeNull();
     expect(status).toBe(200);
+    await expectNoDrift(testDb);
+  });
+
+  it("stops counting a stock as drawn once its option, its slot, its variant or its pack is gone", async () => {
+    const [a, b, kraft, metal, ribbon, tin] = await Promise.all([
+      component(400, 10),
+      component(700, 10),
+      createTestStock(testDb),
+      createTestStock(testDb),
+      createTestStock(testDb),
+      createTestStock(testDb),
+    ]);
+    const pick = {
+      quantity: 1,
+      options: [{ variantId: a.id }, { variantId: b.id }],
+    };
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          pick,
+          {
+            quantity: 1,
+            options: [{ inventoryId: kraft.id }, { inventoryId: metal.id }],
+          },
+          { quantity: 2, options: [{ inventoryId: ribbon.id }] },
+        ]),
+        {
+          ...choiceBox([
+            pick,
+            { quantity: 1, options: [{ inventoryId: tin.id }] },
+          ]),
+          names: named(`tin ${randomLowerString(6)}`),
+        },
+      ]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const usage = async (id: string) => {
+      const { data, error } = await inventoriesApi.inventories({ id }).get();
+      expect(error).toBeNull();
+      expectDefined(data);
+      return { maxPerUnit: data.maxPerUnit, selling: data.selling };
+    };
+    const drawn = { maxPerUnit: 1, selling: true };
+    const idle = { maxPerUnit: null, selling: false };
+    expect(
+      await Promise.all([kraft, metal, ribbon, tin].map(({ id }) => usage(id))),
+    ).toEqual([drawn, drawn, { maxPerUnit: 2, selling: true }, drawn]);
+
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expectDefined(read);
+    const pack = adminView(read) as Bundle;
+    const [boxed, tinned] = pack.variants;
+    expectDefined(boxed);
+    expectDefined(tinned);
+    const [, packaging, ribbons] = boxed.slots;
+    expectDefined(packaging);
+    expectDefined(ribbons);
+    const metalOption = packaging.options.find(
+      (option) => "inventoryId" in option && option.inventoryId === metal.id,
+    );
+    expectDefined(metalOption);
+    const { error } = await api.products({ id: pack.id }).patch(
+      {
+        variants: {
+          update: [
+            {
+              id: boxed.id,
+              slots: {
+                update: [
+                  { id: packaging.id, options: { delete: [metalOption.id] } },
+                ],
+                delete: [ribbons.id],
+              },
+            },
+          ],
+          delete: [tinned.id],
+        },
+      },
+      { headers: { "x-version": pack.version } },
+    );
+    expect(error).toBeNull();
+    expect(
+      await Promise.all([kraft, metal, ribbon, tin].map(({ id }) => usage(id))),
+    ).toEqual([drawn, idle, idle, idle]);
+    await expectNoDrift(testDb);
+
+    const { error: deleteError } = await api.products({ id: pack.id }).delete();
+    expect(deleteError).toBeNull();
+    expect(await usage(kraft.id)).toEqual(idle);
     await expectNoDrift(testDb);
   });
 
@@ -853,7 +949,7 @@ describe.concurrent("Packs with choices", () => {
     if (!("variants" in picked)) {
       throw new Error("The second slot offers a collection");
     }
-    expect(picked.variants).toHaveLength(100);
+    expect(picked.variants).toHaveLength(INLINE_PICKS);
     expect(picked.variants.map((pick) => pick.variantId)).not.toContain(
       extra.id,
     );
@@ -864,7 +960,8 @@ describe.concurrent("Packs with choices", () => {
     const { data: first, error: firstError } = await picks.get({ query });
     expect(firstError).toBeNull();
     expectDefined(first);
-    expect(first.picks).toEqual(picked.variants);
+    expect(first.picks).toHaveLength(100);
+    expect(first.picks.slice(0, INLINE_PICKS)).toEqual(picked.variants);
     expectDefined(first.next);
     const { data: second, error: secondError } = await picks.get({
       query: { ...query, cursor: first.next },
@@ -1239,6 +1336,23 @@ describe.concurrent("Packs with choices", () => {
     ).toMatchObject({
       variants: [{ variantId: member.id }],
     });
+    const { data: held, error: heldError } = await api
+      .products({ id: member.productId })
+      .get({ query });
+    expect(heldError).toBeNull();
+    expectDefined(held);
+    const single = adminView(held);
+    if (single.kind !== "SINGLE") {
+      throw new Error("The member is a single product");
+    }
+    expect(single.variants[0]?.bundles).toMatchObject([
+      { id: posted.id, status: "PUBLISHED" },
+    ]);
+    const { data: shown, error: shownError } = await visitor
+      .products({ id: member.productId })
+      .get({ query });
+    expect(shownError).toBeNull();
+    expect(shown).toMatchObject({ variants: [], bundles: [{ id: posted.id }] });
     await expectNoDrift(testDb);
   });
 

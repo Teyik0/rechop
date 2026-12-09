@@ -6,6 +6,8 @@ import type { UploadedFileData } from "uploadthing/types";
 import { imageDeletionTable } from "../../drizzle/schema";
 import { db, rowColumn } from "./db";
 
+export const CLEANUP_LEASE_MINUTES = 5;
+
 /** Queue keys to be checked after the delay: deleted from UploadThing unless still referenced by "Image". */
 export const enqueueImageCheck = (
   exec: Pick<typeof db, "insert">,

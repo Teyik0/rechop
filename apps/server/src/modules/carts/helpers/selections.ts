@@ -1,6 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { rowColumn } from "@spice-world/server/lib/db";
-import type { SQLWrapper } from "drizzle-orm";
+import { anyOf, pgArray, rowColumn } from "@spice-world/server/lib/db";
 import { asc, eq, or, sql } from "drizzle-orm";
 
 import {
@@ -27,15 +26,6 @@ export interface ChoiceDrop {
 }
 
 const capped = (quantity: number) => Math.min(quantity, MAX_QUANTITY);
-
-const pgArray = (values: (string | number)[]) =>
-  `{${values.map((value) => JSON.stringify(String(value))).join(",")}}`;
-
-const anyOf = (
-  column: SQLWrapper,
-  values: string[],
-  type: "uuid" | "text" = "uuid",
-) => sql`${column} = any(${pgArray(values)}::${sql.raw(type)}[])`;
 
 const dropped = ({
   bundleVariantIds = [],

@@ -7,7 +7,7 @@ import { RELINKED } from "../../products/constants";
 import {
   collectionPacks,
   lockCollections,
-  newPacks,
+  offersMoved,
 } from "../../products/helpers/choice";
 import { lockBulk } from "../../products/helpers/stock";
 import type { ExpectedVersion } from "../../shared";
@@ -22,17 +22,18 @@ async function lockOfferingPacks(
   leaving: string[],
   submitted: () => Promise<Awaited<ReturnType<typeof missingProducts>>>,
 ) {
-  const offering = async () =>
-    leaving.length
-      ? await collectionPacks(tx, { collectionIds: [collectionId] })
-      : [];
-  const packs = await offering();
+  const scope = { collectionIds: [collectionId] };
+  if (!leaving.length) {
+    const missing = await submitted();
+    await lockCollections(tx, [collectionId], "update");
+    return { packs: [], missing };
+  }
+  const packs = await collectionPacks(tx, scope);
   if (packs.length && (await lockBulk(tx, leaving, packs)) === RELINKED) {
     return RELINKED;
   }
   const missing = await submitted();
-  await lockCollections(tx, [collectionId], "update");
-  return newPacks(await offering(), packs) ? RELINKED : { packs, missing };
+  return (await offersMoved(tx, scope, packs)) ? RELINKED : { packs, missing };
 }
 
 export async function reviewPatch(

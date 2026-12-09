@@ -39,6 +39,7 @@ export const MAX_BUNDLE_SLOTS = 20;
 export const MAX_SLOT_QUANTITY = 100;
 export const MAX_SLOT_OPTIONS = 20;
 export const MAX_PICKABLE_VARIANTS = 100;
+export const INLINE_PICKS = 12;
 const MAX_DESCRIPTION = 5000;
 
 const bundleOnly = t.Boolean({
@@ -633,7 +634,7 @@ const variantResult = t.ObjectClosed({
   bundleOnly,
   bundles: t.ArrayUnbounded(holder, {
     description:
-      "Packs holding this variant, in any status. A bundleOnly variant that no PUBLISHED pack holds cannot be bought.",
+      "Packs holding this variant, in any status: those naming it in a slot, and those offering a collection of its product while the product is published. A bundleOnly variant that no PUBLISHED pack holds cannot be bought.",
   }),
 });
 
@@ -702,8 +703,8 @@ const collectionOption = <T extends Text>(text: T) =>
       collectionName: text,
       ...optionPrice,
       variants: t.Array(pickable(text), {
-        maxItems: MAX_PICKABLE_VARIANTS,
-        description: `What the customer may pick: the variants of the published single products of the collection, bundle-only ones included, those in stock first, then in collection order, at most ${MAX_PICKABLE_VARIANTS}: page through all of them with GET /products/{id}/picks/{optionId}.`,
+        maxItems: INLINE_PICKS,
+        description: `What the customer may pick: the variants of the published single products of the collection, bundle-only ones included, those in stock first, then in collection order, the first ${INLINE_PICKS} only: page through all of them with GET /products/{id}/picks/{optionId} (list_option_picks).`,
       }),
     },
     { description: "Any variant of a collection." },
@@ -833,7 +834,10 @@ export const publicSingleResult = t.ObjectClosed({
   ),
   bundles: t.ArrayUnbounded(
     t.ObjectClosed({ id: uuid, name: t.String(), slug: t.String() }),
-    { description: "Published packs that hold this product." },
+    {
+      description:
+        "Published packs that hold this product, in a slot or through a collection they offer.",
+    },
   ),
 });
 export type publicSingleResult = UnwrapSchema<typeof publicSingleResult>;
