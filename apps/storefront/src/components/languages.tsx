@@ -4,8 +4,15 @@ import { Link, useRouter } from "@teyik0/furin/link";
 
 import { m } from "../paraglide/messages";
 
-const nameOf = (code: languageCode) =>
-  new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
+interface Language {
+  code: languageCode;
+  name: string;
+}
+
+export const languageOf = (code: languageCode): Language => ({
+  code,
+  name: new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code,
+});
 
 const unlocalized = (href: string) => {
   const { pathname } = new URL(href, "http://localhost");
@@ -13,7 +20,7 @@ const unlocalized = (href: string) => {
   return rest === -1 ? "/" : pathname.slice(rest);
 };
 
-export function Languages({ languages }: { languages: languageCode[] }) {
+export function Languages({ languages }: { languages: Language[] }) {
   const locale = useLocale();
   const { currentHref } = useRouter();
   if (languages.length < 2) {
@@ -23,7 +30,7 @@ export function Languages({ languages }: { languages: languageCode[] }) {
   return (
     <details className="group relative" key={currentHref}>
       <summary
-        aria-label={`${m.common_languages()}: ${nameOf(locale)}`}
+        aria-label={`${m.common_languages()}: ${languages.find(({ code }) => code === locale)?.name ?? locale}`}
         className="flex cursor-pointer list-none items-center gap-1 py-2 underline-offset-4 group-open:before:fixed group-open:before:inset-0 group-open:before:bg-black/35 hover:underline sm:group-open:before:bg-transparent [&::-webkit-details-marker]:hidden"
       >
         {locale}
@@ -42,7 +49,7 @@ export function Languages({ languages }: { languages: languageCode[] }) {
         aria-label={m.common_languages()}
         className="bg-soft text-ink fixed inset-x-0 bottom-0 rounded-t-2xl pt-2 pb-6 normal-case shadow-[0_18px_40px_rgb(0_0_0/0.18)] sm:absolute sm:top-[calc(100%+8px)] sm:right-0 sm:bottom-auto sm:left-auto sm:min-w-[180px] sm:rounded-none sm:py-1.5"
       >
-        {languages.map((code) => (
+        {languages.map(({ code, name }) => (
           <li key={code}>
             <Link
               aria-current={code === locale ? "true" : undefined}
@@ -53,7 +60,7 @@ export function Languages({ languages }: { languages: languageCode[] }) {
               resetScroll={false}
               to={path}
             >
-              {nameOf(code)}
+              {name}
             </Link>
           </li>
         ))}

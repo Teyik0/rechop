@@ -4,7 +4,7 @@ import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { CartLink } from "../components/cart-link";
-import { Languages } from "../components/languages";
+import { languageOf, Languages } from "../components/languages";
 import { api } from "../lib/api";
 import { freeShippingAbove } from "../lib/format";
 import { m } from "../paraglide/messages";
@@ -16,7 +16,7 @@ export const route = defineRootRoute()
     if (error) {
       throw error;
     }
-    return { languages: data.map(({ code }) => code) };
+    return { languages: data.map(({ code }) => languageOf(code)) };
   })
   .layout(({ children, languages, locale }) => (
     <html
