@@ -4,7 +4,10 @@ import { treaty } from "@elysia/eden";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
+import {
+  adminView,
+  MAX_BUNDLE_SLOTS,
+} from "@spice-world/server/modules/products/model";
 
 import { testDb } from "../setup";
 import {
@@ -297,6 +300,123 @@ describe.concurrent("Packs", () => {
     await expectNoDrift(testDb);
   });
 
+  it("keeps 1 to MAX_BUNDLE_SLOTS slots per variant, one option per slot, and a variant", async () => {
+    const [a, b, c] = await Promise.all([
+      component(400, 10),
+      component(700, 8),
+      component(300, 6),
+    ]);
+    const pack = await created([duo(a, b)]);
+    const variant = firstVariant(pack);
+    const [first, second] = variant.slots;
+    expectDefined(first);
+    expectDefined(second);
+    const [option] = first.options;
+    expectDefined(option);
+    const slots = (slotOps: ProductModel.slotOperations) => ({
+      variants: { update: [{ id: variant.id, slots: slotOps }] },
+    });
+    const invalid = { status: 400, value: { code: "INVALID_BUNDLE" } };
+
+    const refusals: [ProductModel.patchBody, object][] = [
+      [slots({ delete: [first.id, second.id] }), invalid],
+      [
+        slots({
+          create: Array.from({ length: MAX_BUNDLE_SLOTS - 1 }, () => ({
+            quantity: 1,
+            options: [{ variantId: c.id }],
+          })),
+        }),
+        invalid,
+      ],
+      [
+        slots({
+          update: [
+            { id: first.id, options: { create: [{ variantId: c.id }] } },
+          ],
+        }),
+        invalid,
+      ],
+      [
+        slots({
+          update: [{ id: first.id, options: { delete: [option.id] } }],
+        }),
+        invalid,
+      ],
+      [
+        { variants: { delete: [variant.id] } },
+        {
+          status: 400,
+          value: {
+            code: "VARIANTS_VALIDATION_FAILED",
+            details: { subErrors: [{ code: "VARIANT_COUNT_OUT_OF_RANGE" }] },
+          },
+        },
+      ],
+    ];
+    for (const [body, refused] of refusals) {
+      // biome-ignore lint/performance/noAwaitInLoops: each edit reads the same version
+      const { error } = await patchPack(pack, body);
+      expect(error).toMatchObject(refused);
+    }
+    expect(await readPack(pack.id)).toEqual(pack);
+  });
+
+  it("keeps the pack's stock exact while it and its components change at once", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([duo(a, b)]);
+    const variant = firstVariant(pack);
+    const [slot] = variant.slots;
+    expectDefined(slot);
+    const [first, second] = await Promise.all([
+      read(a.productId),
+      read(b.productId),
+    ]);
+
+    const outcomes = await Promise.all([
+      api.products({ id: b.productId }).patch(
+        {
+          inventories: {
+            create: [
+              {
+                ref: "small",
+                name: `small ${randomLowerString(8)}`,
+                dimension: "COUNT",
+                quantity: 3,
+              },
+            ],
+            delete: [b.inventoryId],
+          },
+          variants: {
+            update: [
+              { id: b.id, stock: [{ ref: "small", quantityPerUnit: 1 }] },
+            ],
+          },
+        },
+        { headers: { "x-version": second.version } },
+      ),
+      api
+        .products({ id: a.productId })
+        .patch(
+          { inventories: { update: [{ id: a.inventoryId, adjust: -4 }] } },
+          { headers: { "x-version": first.version } },
+        ),
+      patchPack(pack, {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              slots: { update: [{ id: slot.id, quantity: 3 }] },
+            },
+          ],
+        },
+      }),
+    ]);
+    expect(outcomes.map(({ status }) => status)).toEqual([200, 200, 200]);
+    expect(firstVariant(await readPack(pack.id)).available).toBe(2);
+    await expectNoDrift(testDb);
+  });
+
   it("changes nothing for an empty edit, and keeps the version", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);
@@ -481,16 +601,21 @@ describe.concurrent("Packs", () => {
         value: { code: "PRODUCT_IN_BUNDLE", ids: [pack.id] },
       });
     }
-    const { error: bulk } = await api.products.bulk.patch({
-      products: [{ id: single.id, version: single.version, status: "DRAFT" }],
-    });
-    expect(bulk).toMatchObject({
-      status: 422,
-      value: {
-        code: "BULK_PRODUCTS_REJECTED",
-        details: { products: [{ id: single.id, code: "PRODUCT_IN_BUNDLE" }] },
-      },
-    });
+    for (const status of ["ARCHIVED", "DRAFT"] as const) {
+      // biome-ignore lint/performance/noAwaitInLoops: each status reads the same version
+      const { error: bulk } = await api.products.bulk.patch({
+        products: [{ id: single.id, version: single.version, status }],
+      });
+      expect(bulk).toMatchObject({
+        status: 422,
+        value: {
+          code: "BULK_PRODUCTS_REJECTED",
+          details: {
+            products: [{ id: single.id, code: "PRODUCT_IN_BUNDLE" }],
+          },
+        },
+      });
+    }
     const { error: deleted } = await route.delete();
     expect(deleted).toMatchObject({
       status: 409,
