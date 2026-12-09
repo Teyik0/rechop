@@ -8,6 +8,27 @@ type Tags = (
   value: Record<string, unknown>,
 ) => string[] | undefined;
 
+type Slots = { options: { productId?: unknown }[] }[];
+
+const MAX_TAGS = 128;
+
+const packTags = (id: string, variants: { slots?: Slots }[]) => {
+  const tags = [
+    tag.product(id),
+    tag.categories,
+    ...new Set(
+      variants.flatMap(({ slots = [] }) =>
+        slots.flatMap(({ options }) =>
+          options.flatMap(({ productId }) =>
+            typeof productId === "string" ? [tag.product(productId)] : [],
+          ),
+        ),
+      ),
+    ),
+  ];
+  return tags.length < MAX_TAGS ? tags : undefined;
+};
+
 /**
  * The tags of a response the CDN may share, or `undefined` when it must not be shared.
  * A shared response must be the same for every user: a product one only when it is
@@ -16,12 +37,17 @@ type Tags = (
 const kinds = {
   products: (query) =>
     query.status === "PUBLISHED" ? [tag.products] : undefined,
-  product: (_, product) =>
-    product.status === "PUBLISHED" &&
-    typeof product.id === "string" &&
-    typeof product.categoryId === "string"
-      ? [tag.product(product.id), tag.category(product.categoryId)]
-      : undefined,
+  product: (_, product) => {
+    if (product.status !== "PUBLISHED" || typeof product.id !== "string") {
+      return;
+    }
+    if (typeof product.categoryId === "string") {
+      return [tag.product(product.id), tag.category(product.categoryId)];
+    }
+    return product.kind === "BUNDLE" && Array.isArray(product.variants)
+      ? packTags(product.id, product.variants)
+      : undefined;
+  },
   categories: () => [tag.categories],
   category: (_, category) =>
     typeof category.id === "string" ? [tag.category(category.id)] : undefined,

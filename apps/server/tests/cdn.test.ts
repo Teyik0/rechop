@@ -7,6 +7,7 @@ import { origins } from "@spice-world/server/lib/env";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import { collectionRouter } from "@spice-world/server/modules/collections";
+import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
@@ -22,6 +23,7 @@ import {
   createShopper,
   createTestCategory,
   createTestProducts,
+  createTestStock,
   createTestVariant,
   expectDefined,
   expectNoDrift,
@@ -48,6 +50,7 @@ const { products } = treaty(productsRouter, admin);
 const { categories } = treaty(categoryRouter, admin);
 const { collections } = treaty(collectionRouter, admin);
 const { locales } = treaty(localeRouter, admin);
+const { inventories } = treaty(inventoryRouter, admin);
 const image = file(`${import.meta.dir}/public/cumin.webp`);
 const at = (version: number) => ({
   headers: { ...admin.headers, "x-version": version },
@@ -55,6 +58,28 @@ const at = (version: number) => ({
 
 const tagOf = ({ response }: { response: Response }) =>
   response.headers.get("vercel-cache-tag");
+
+const postPack = async (
+  slots: ({ variantId: string } | { inventoryId: string })[],
+  status: "DRAFT" | "PUBLISHED" = "DRAFT",
+) => {
+  const { data, error } = await products.post({
+    kind: "BUNDLE",
+    translations: translated(`pack ${randomLowerString(8)}`),
+    status,
+    images: [{ position: 0, file: image }],
+    variants: [
+      {
+        price: 1200,
+        names: named("duo box"),
+        slots: slots.map((option) => ({ quantity: 1, options: [option] })),
+      },
+    ],
+  });
+  expect(error).toBeNull();
+  expectDefined(data);
+  return data;
+};
 
 /** A published product whose category has two attributes of two values. */
 const catalog = async () => {
@@ -133,6 +158,32 @@ describe.concurrent("CDN cache", () => {
         null,
         null,
       ]);
+    });
+
+    test("a pack page with the pages it embeds", async () => {
+      const [a, b] = await Promise.all([
+        createTestVariant(testDb),
+        createTestVariant(testDb),
+      ]);
+      const pack = await postPack(
+        [{ variantId: a.id }, { variantId: b.id }],
+        "PUBLISHED",
+      );
+      const slug = pack.translations[LOCALE]?.slug;
+      expectDefined(slug);
+      const read = await products
+        .slug({ slug })
+        .get({ query: { locale: LOCALE }, ...visitor });
+      expect(read.status).toBe(200);
+      expect(tagOf(read)?.split(",").sort()).toEqual(
+        [
+          `product:${pack.id}`,
+          "categories",
+          `product:${a.productId}`,
+          `product:${b.productId}`,
+          `locale:${LOCALE}`,
+        ].sort(),
+      );
     });
 
     test("categories on success only", async () => {
@@ -453,23 +504,7 @@ describe.concurrent("CDN cache", () => {
         createTestVariant(testDb),
         createTestVariant(testDb),
       ]);
-      const { data: pack } = await products.post({
-        kind: "BUNDLE",
-        translations: translated(`pack ${randomLowerString(8)}`),
-        status: "DRAFT",
-        images: [{ position: 0, file: image }],
-        variants: [
-          {
-            price: 1200,
-            names: named("duo box"),
-            slots: [
-              { quantity: 1, options: [{ variantId: a.id }] },
-              { quantity: 1, options: [{ variantId: b.id }] },
-            ],
-          },
-        ],
-      });
-      expectDefined(pack);
+      const pack = await postPack([{ variantId: a.id }, { variantId: b.id }]);
       const held = [a.productId, b.productId].map((id) => `product:${id}`);
 
       const single = await recordPurges(() =>
@@ -490,6 +525,59 @@ describe.concurrent("CDN cache", () => {
       );
       expect(bulk.result.status).toBe(200);
       expect(bulk.stale).toEqual(expect.arrayContaining(held));
+    });
+
+    test("a published pack refreshes the pages of the products it holds, from creation to deletion", async () => {
+      const [a, b] = await Promise.all([
+        createTestVariant(testDb),
+        createTestVariant(testDb),
+      ]);
+      const held = [a.productId, b.productId].map((id) => `product:${id}`);
+      const created = await recordPurges(() =>
+        products.post({
+          kind: "BUNDLE",
+          translations: translated(`pack ${randomLowerString(8)}`),
+          status: "PUBLISHED",
+          images: [{ position: 0, file: image }],
+          variants: [
+            {
+              price: 1200,
+              names: named("duo box"),
+              slots: [
+                { quantity: 1, options: [{ variantId: a.id }] },
+                { quantity: 1, options: [{ variantId: b.id }] },
+              ],
+            },
+          ],
+        }),
+      );
+      expect(created.result.status).toBe(201);
+      expect(created.stale).toEqual(expect.arrayContaining(held));
+      const packId = created.result.data?.id;
+      expectDefined(packId);
+
+      const deleted = await recordPurges(() =>
+        products({ id: packId }).delete(),
+      );
+      expect(deleted.result.status).toBe(200);
+      expect(deleted.stale).toEqual(expect.arrayContaining(held));
+      expect(deleted.gone).toEqual([`product:${packId}`]);
+    });
+
+    test("a renamed stock refreshes the packs it packs", async () => {
+      const component = await createTestVariant(testDb);
+      const box = await createTestStock(testDb, { onHand: 5 });
+      const pack = await postPack([
+        { variantId: component.id },
+        { inventoryId: box.id },
+      ]);
+      const renamed = await recordPurges(() =>
+        inventories({ id: box.id }).patch({
+          name: `box ${randomLowerString(8)}`,
+        }),
+      );
+      expect(renamed.result.status).toBe(200);
+      expect(renamed.stale).toContain(`product:${pack.id}`);
     });
 
     test("a delete drops the page", async () => {

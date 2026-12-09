@@ -1,5 +1,5 @@
 import type { Purge } from "@spice-world/server/lib/cdn";
-import { purgeOnSuccess } from "@spice-world/server/lib/cdn";
+import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
 import {
   and,
@@ -33,7 +33,7 @@ import {
   StockNameTaken,
   StockOwnedByProduct,
 } from "../products/errors";
-import { stockInBundle } from "../products/helpers/bundles";
+import { packsHoldingStock, stockInBundle } from "../products/helpers/bundles";
 import { refreshMoved } from "../products/helpers/listing";
 import { stockReserved, updateStock } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
@@ -211,7 +211,10 @@ export const inventoryService = {
           "count" in body
             ? await countStock(tx, id, body.count, locked.available)
             : await updateStock(tx, { id, ...body });
-        moved = await refreshMoved(tx, [move]);
+        const { stale } = await refreshMoved(tx, [move]);
+        const renamed = "name" in body && body.name !== locked.name;
+        const packs = renamed ? await packsHoldingStock(tx, id) : [];
+        moved = { stale: [...stale, ...packs.map(tag.product)] };
         return (await find(id, tx)) as InventoryModel.inventoryResult;
       }),
     );

@@ -10,6 +10,7 @@ export async function lockInventory(tx: Tx, id: string) {
   const [locked] = await tx
     .select({
       productId,
+      name: inventoryTable.name,
       reserved: inventoryTable.reserved,
       available: available.mapWith(Number),
     })
