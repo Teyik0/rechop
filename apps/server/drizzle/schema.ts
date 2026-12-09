@@ -439,15 +439,16 @@ export const orderItemTable = pgTable(
   (table): PgTableExtraConfigValue[] => [
     check(
       "OrderItem_discountAmount_check",
-      sql`${table.discountAmount} between 0 and ${table.totalPrice}`,
+      sql`${table.discountAmount} between 0 and coalesce(${table.allocatedAmount}, ${table.totalPrice})`,
     ),
     check(
       "OrderItem_parent_check",
-      sql`(${table.parentId} is null) = (${table.allocatedAmount} is null) and ${table.allocatedAmount} >= 0 and (${table.parentId} is null or ${table.discountAmount} = 0)`,
+      sql`(${table.parentId} is null) = (${table.allocatedAmount} is null) and ${table.allocatedAmount} >= 0`,
     ),
+    uniqueIndex("OrderItem_id_orderId_key").on(table.id, table.orderId),
     foreignKey({
-      columns: [table.parentId],
-      foreignColumns: [table.id],
+      columns: [table.parentId, table.orderId],
+      foreignColumns: [table.id, table.orderId],
       name: "OrderItem_parentId_fkey",
     })
       .onUpdate("cascade")
@@ -833,6 +834,9 @@ export const bundleSlotOptionTable = pgTable(
     index("BundleSlotOption_inventoryId_idx")
       .on(table.inventoryId)
       .where(sql`${table.inventoryId} is not null`),
+    index("BundleSlotOption_productId_idx")
+      .on(table.productId)
+      .where(sql`${table.productId} is not null`),
   ],
 );
 

@@ -85,9 +85,10 @@ export function allocate(total: number, weights: number[]) {
 
 export type ChildLine = Omit<
   CartLine,
-  "currency" | "productId" | "variantId"
+  "currency" | "discountAmount" | "productId" | "variantId"
 > & {
   allocatedAmount: number;
+  discountAmount: number;
   productId: string | null;
   variantId: string | null;
 };
@@ -96,7 +97,7 @@ const childOf = (
   parent: CartLine,
   content: Content,
   links: Awaited<ReturnType<typeof readStock>>,
-): Omit<ChildLine, "allocatedAmount"> => {
+): Omit<ChildLine, "allocatedAmount" | "discountAmount"> => {
   const quantity = parent.quantity * content.quantity;
   if (content.variantId) {
     const unitPrice = content.price ?? 0;
@@ -109,7 +110,6 @@ const childOf = (
       unitPrice,
       quantity,
       totalPrice: unitPrice * quantity,
-      discountAmount: 0,
       stock: links.flatMap(({ variantId, inventoryId, quantityPerUnit }) =>
         variantId === content.variantId
           ? [{ inventoryId, quantityPerUnit }]
@@ -126,7 +126,6 @@ const childOf = (
     unitPrice: 0,
     quantity,
     totalPrice: 0,
-    discountAmount: 0,
     stock: content.inventoryId
       ? [{ inventoryId: content.inventoryId, quantityPerUnit: 1 }]
       : [],
@@ -158,12 +157,14 @@ export async function bundleContents(
         line.totalPrice,
         children.map(({ totalPrice }) => totalPrice),
       );
+      const discounts = allocate(line.discountAmount ?? 0, shares);
       return [
         [
           line.variantId,
           children.map((child, index): ChildLine => ({
             ...child,
             allocatedAmount: shares[index] ?? 0,
+            discountAmount: discounts[index] ?? 0,
           })),
         ] as const,
       ];

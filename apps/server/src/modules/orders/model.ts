@@ -203,7 +203,7 @@ export const orderResult = t.ObjectClosed({
           ...orderLine,
           allocatedAmount: t.Integer({
             description:
-              "Share of the pack line's total price this content accounts for, in cents: the shares of a pack sum to its total.",
+              "Share of the pack line's total price this content accounts for, in cents: the shares of a pack sum to its total. Its discountAmount is the same share of the pack line's discount.",
           }),
         }),
       ),

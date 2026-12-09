@@ -38,8 +38,10 @@ ALTER TABLE "Product" ADD COLUMN "kind" "ProductKind" DEFAULT 'SINGLE'::"Product
 ALTER TABLE "Product" ALTER COLUMN "categoryId" DROP NOT NULL;--> statement-breakpoint
 CREATE INDEX "BundleSlotOption_variantId_idx" ON "BundleSlotOption" ("variantId") WHERE "variantId" is not null;--> statement-breakpoint
 CREATE INDEX "BundleSlotOption_inventoryId_idx" ON "BundleSlotOption" ("inventoryId") WHERE "inventoryId" is not null;--> statement-breakpoint
+CREATE INDEX "BundleSlotOption_productId_idx" ON "BundleSlotOption" ("productId") WHERE "productId" is not null;--> statement-breakpoint
 CREATE INDEX "BundleSlot_bundleProductId_idx" ON "BundleSlot" ("bundleProductId");--> statement-breakpoint
 CREATE UNIQUE INDEX "BundleVariantTranslation_productId_locale_name_key" ON "BundleVariantTranslation" ("productId","locale","name");--> statement-breakpoint
+CREATE UNIQUE INDEX "OrderItem_id_orderId_key" ON "OrderItem" ("id","orderId");--> statement-breakpoint
 CREATE INDEX "OrderItem_parentId_idx" ON "OrderItem" ("parentId") WHERE "parentId" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "Product_id_kind_key" ON "Product" ("id","kind");--> statement-breakpoint
 ALTER TABLE "BundleSlotOption" ADD CONSTRAINT "BundleSlotOption_slotId_fkey" FOREIGN KEY ("slotId") REFERENCES "BundleSlot"("id") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
@@ -50,6 +52,7 @@ ALTER TABLE "BundleSlot" ADD CONSTRAINT "BundleSlot_bundleVariantId_fkey" FOREIG
 ALTER TABLE "BundleSlot" ADD CONSTRAINT "BundleSlot_bundleProductId_fkey" FOREIGN KEY ("bundleProductId","bundleKind") REFERENCES "Product"("id","kind") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "BundleVariantTranslation" ADD CONSTRAINT "BundleVariantTranslation_variantId_fkey" FOREIGN KEY ("variantId","productId") REFERENCES "ProductVariant"("id","productId") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "BundleVariantTranslation" ADD CONSTRAINT "BundleVariantTranslation_locale_fkey" FOREIGN KEY ("locale") REFERENCES "Locale"("code") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
-ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "OrderItem"("id") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
-ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_parent_check" CHECK (("parentId" is null) = ("allocatedAmount" is null) and "allocatedAmount" >= 0 and ("parentId" is null or "discountAmount" = 0));--> statement-breakpoint
-ALTER TABLE "Product" ADD CONSTRAINT "Product_kind_category_check" CHECK (("kind" = 'BUNDLE') = ("categoryId" is null));
+ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_parentId_fkey" FOREIGN KEY ("parentId","orderId") REFERENCES "OrderItem"("id","orderId") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
+ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_parent_check" CHECK (("parentId" is null) = ("allocatedAmount" is null) and "allocatedAmount" >= 0);--> statement-breakpoint
+ALTER TABLE "Product" ADD CONSTRAINT "Product_kind_category_check" CHECK (("kind" = 'BUNDLE') = ("categoryId" is null));--> statement-breakpoint
+ALTER TABLE "OrderItem" DROP CONSTRAINT "OrderItem_discountAmount_check", ADD CONSTRAINT "OrderItem_discountAmount_check" CHECK ("discountAmount" between 0 and coalesce("allocatedAmount", "totalPrice"));
