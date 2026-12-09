@@ -3,11 +3,11 @@ import { and, eq, inArray, or } from "drizzle-orm";
 
 import {
   collectionTable,
+  localeTable,
   productTranslationTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
-import { defaultLocale } from "../../locales/helpers/queries";
 import {
   editedTexts,
   editProblems,
@@ -373,7 +373,12 @@ export async function reviewBulk(
   const renames: VariantRename[] = [];
   const fallback =
     locales.find((locale) => locale.isDefault)?.code ??
-    (await defaultLocale)[0]?.code;
+    (
+      await tx
+        .select({ code: localeTable.code })
+        .from(localeTable)
+        .where(eq(localeTable.isDefault, true))
+    )[0]?.code;
   const nameOf = (found: Found | undefined) =>
     found &&
     (

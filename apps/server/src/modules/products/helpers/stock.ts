@@ -21,7 +21,8 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
-import { RELINKED } from "../constants";
+import { CatalogBusy } from "../../errors";
+import { MAX_RELINKS, RELINKED } from "../constants";
 import { StockNotFound, StockReserved } from "../errors";
 import type * as ProductModel from "../model";
 import { refreshBundleStock } from "./bundle-stock";
@@ -46,13 +47,15 @@ import {
 
 export async function settle<T>(
   attempt: () => Promise<T | typeof RELINKED>,
-): Promise<T> {
-  let outcome = await attempt();
-  while (outcome === RELINKED) {
+): Promise<T | CatalogBusy> {
+  for (let tries = 0; tries < MAX_RELINKS; tries += 1) {
     // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
-    outcome = await attempt();
+    const outcome = await attempt();
+    if (outcome !== RELINKED) {
+      return outcome as T;
+    }
   }
-  return outcome as T;
+  return new CatalogBusy();
 }
 
 export async function updateStock(
