@@ -1,0 +1,19 @@
+AGENTS.md
+  s_82e1d616dee467::t_f89e38db42971a 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "723724febbc68d0cef2644907dd161ef3ab28145",
+  "prompts": {},
+  "sessions": {
+    "s_82e1d616dee467": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a69ef337-8516-4830-b5da-b05f893f2263",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
