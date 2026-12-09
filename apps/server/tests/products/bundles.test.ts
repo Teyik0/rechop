@@ -1,0 +1,596 @@
+import { describe, expect, it } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { inventoryRouter } from "@spice-world/server/modules/inventories";
+import { productsRouter } from "@spice-world/server/modules/products";
+import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { adminView } from "@spice-world/server/modules/products/model";
+
+import { testDb } from "../setup";
+import {
+  createSessionCookie,
+  createTestCategory,
+  createTestStock,
+  createTestVariant,
+  expectDefined,
+  expectNoDrift,
+  file,
+  insertVariant,
+  LOCALE,
+  mockUtapi,
+  named,
+  randomLowerString,
+  translated,
+} from "../utils/helper";
+
+await mockUtapi();
+const headers = { cookie: await createSessionCookie(testDb) };
+const api = treaty(productsRouter, { headers });
+const inventoriesApi = treaty(inventoryRouter, { headers });
+const visitor = treaty(productsRouter);
+const cumin = `${import.meta.dir}/../public/cumin.webp`;
+
+type BundleVariant = ProductModel.bundleVariantCreate;
+type Bundle = ProductModel.bundleResult;
+
+const postPack = (
+  variants: BundleVariant[],
+  status: ProductModel.productStatus = "PUBLISHED",
+) =>
+  api.products.post({
+    kind: "BUNDLE",
+    translations: translated(`pack ${randomLowerString(8)}`),
+    status,
+    images: [{ position: 0, file: file(cumin) }],
+    variants,
+  });
+
+const duo = (
+  first: { id: string },
+  second: { id: string },
+  price = 1200,
+): BundleVariant => ({
+  price,
+  names: named("duo box"),
+  slots: [
+    { quantity: 2, options: [{ variantId: first.id }] },
+    { quantity: 1, options: [{ variantId: second.id }] },
+  ],
+});
+
+const read = async (id: string) => {
+  const { data } = await api
+    .products({ id })
+    .get({ query: { locale: LOCALE } });
+  expectDefined(data);
+  return adminView(data);
+};
+
+const readPack = async (id: string) => {
+  const product = await read(id);
+  if (product.kind !== "BUNDLE") {
+    throw new Error("Expected a pack");
+  }
+  return product;
+};
+
+const created = async (variants: BundleVariant[], status?: "DRAFT") => {
+  const { data, error } = await postPack(variants, status);
+  expect(error).toBeNull();
+  expectDefined(data);
+  return await readPack(data.id);
+};
+
+const component = (price: number, stock: number, status?: "DRAFT") =>
+  createTestVariant(testDb, { price, stock, status });
+
+const patchPack = (pack: Bundle, body: ProductModel.patchBody) =>
+  api
+    .products({ id: pack.id })
+    .patch(body, { headers: { "x-version": pack.version } });
+
+const firstVariant = (pack: Bundle) => {
+  const [variant] = pack.variants;
+  expectDefined(variant);
+  return variant;
+};
+
+const listing = async (productId: string) => {
+  const row = await testDb.db.query.productListing.findFirst({
+    where: { productId },
+  });
+  expectDefined(row);
+  return row;
+};
+
+describe.concurrent("Packs", () => {
+  it("creates a pack and reads back its names, slots and value", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const { data, status } = await postPack([duo(a, b)]);
+    expect(status).toBe(201);
+    expectDefined(data);
+    expect(data).toMatchObject({
+      kind: "BUNDLE",
+      categoryId: null,
+      category: null,
+      variants: [
+        {
+          price: 1200,
+          value: 2 * 400 + 700,
+          names: { [LOCALE]: "duo box" },
+          available: 5,
+          slots: [
+            {
+              quantity: 2,
+              position: 0,
+              options: [
+                { variantId: a.id, productId: a.productId, price: 400 },
+              ],
+            },
+            {
+              quantity: 1,
+              position: 1,
+              options: [
+                { variantId: b.id, productId: b.productId, price: 700 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(await read(data.id)).toEqual(data);
+
+    const { data: shown } = await visitor
+      .products({ id: data.id })
+      .get({ query: { locale: LOCALE } });
+    expect(shown).toMatchObject({
+      kind: "BUNDLE",
+      category: null,
+      variants: [
+        {
+          name: "duo box",
+          value: 1500,
+          slots: [
+            { options: [{ variantId: a.id, productName: expect.any(String) }] },
+            { options: [{ variantId: b.id }] },
+          ],
+        },
+      ],
+    });
+    expect(shown?.variants[0]).not.toHaveProperty("available");
+    await expectNoDrift(testDb);
+  });
+
+  it("derives its stock from its components, as their links and its quantities change", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([duo(a, b)]);
+    expect(firstVariant(pack).available).toBe(5);
+    expect(await listing(pack.id)).toMatchObject({
+      stockState: "in",
+      priceMin: 1200,
+    });
+
+    const owner = await read(b.productId);
+    const { status } = await api.products({ id: b.productId }).patch(
+      {
+        inventories: {
+          create: [
+            {
+              ref: "small",
+              name: `small ${randomLowerString(8)}`,
+              dimension: "COUNT",
+              quantity: 3,
+            },
+          ],
+          delete: [b.inventoryId],
+        },
+        variants: {
+          update: [{ id: b.id, stock: [{ ref: "small", quantityPerUnit: 1 }] }],
+        },
+      },
+      { headers: { "x-version": owner.version } },
+    );
+    expect(status).toBe(200);
+    const relinked = await readPack(pack.id);
+    expect(relinked.version).toBe(pack.version);
+    expect(firstVariant(relinked).available).toBe(3);
+
+    const [slot] = firstVariant(pack).slots;
+    expectDefined(slot);
+    const { data } = await patchPack(relinked, {
+      variants: {
+        update: [
+          {
+            id: firstVariant(pack).id,
+            slots: { update: [{ id: slot.id, quantity: 5 }] },
+          },
+        ],
+      },
+    });
+    expectDefined(data);
+    expect(data.variants[0]?.available).toBe(2);
+
+    const drained = await read(a.productId);
+    const { status: drainedStatus } = await api
+      .products({ id: a.productId })
+      .patch(
+        { inventories: { update: [{ id: a.inventoryId, adjust: -10 }] } },
+        { headers: { "x-version": drained.version } },
+      );
+    expect(drainedStatus).toBe(200);
+    expect(firstVariant(await readPack(pack.id)).available).toBe(0);
+    expect(await listing(pack.id)).toMatchObject({ stockState: "out" });
+    await expectNoDrift(testDb);
+  });
+
+  it("filters the list by kind", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([duo(a, b)]);
+    const listed = async (kind: ProductModel.productKind) => {
+      const { data } = await api.products.get({
+        query: { locale: LOCALE, kind, take: 100 },
+      });
+      expectDefined(data);
+      return data;
+    };
+    const [packs, singles] = await Promise.all([
+      listed("BUNDLE"),
+      listed("SINGLE"),
+    ]);
+    expect(packs.map(({ id }) => id)).toContain(pack.id);
+    expect(packs.every((product) => product.kind === "BUNDLE")).toBe(true);
+    expect(singles.map(({ id }) => id)).not.toContain(pack.id);
+  });
+
+  it("adds, changes and removes slots and options", async () => {
+    const [a, b, c] = await Promise.all([
+      component(400, 10),
+      component(700, 8),
+      component(300, 6),
+    ]);
+    const box = await createTestStock(testDb, { onHand: 4 });
+    const pack = await created([duo(a, b)]);
+    const variant = firstVariant(pack);
+    const [first, second] = variant.slots;
+    expectDefined(first);
+    expectDefined(second);
+    const [option] = first.options;
+    expectDefined(option);
+
+    const { data, error } = await patchPack(pack, {
+      variants: {
+        update: [
+          {
+            id: variant.id,
+            slots: {
+              create: [{ quantity: 1, options: [{ inventoryId: box.id }] }],
+              update: [
+                {
+                  id: first.id,
+                  options: { update: [{ id: option.id, variantId: c.id }] },
+                },
+              ],
+              delete: [second.id],
+            },
+          },
+        ],
+      },
+    });
+    expect(error).toBeNull();
+    expectDefined(data);
+    expect(data.version).toBe(pack.version + 1);
+    expect(data.variants).toMatchObject([
+      {
+        value: 2 * 300,
+        available: 3,
+        slots: [
+          { id: first.id, quantity: 2, options: [{ variantId: c.id }] },
+          {
+            quantity: 1,
+            position: 2,
+            options: [{ inventoryId: box.id, inventoryName: box.name }],
+          },
+        ],
+      },
+    ]);
+    expect(firstVariant(await readPack(pack.id)).slots).toHaveLength(2);
+    await expectNoDrift(testDb);
+  });
+
+  it("changes nothing for an empty edit, and keeps the version", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([duo(a, b)]);
+    const variant = firstVariant(pack);
+    for (const body of [
+      {},
+      { variants: {} },
+      { variants: { update: [{ id: variant.id, price: variant.price }] } },
+      {
+        variants: {
+          update: [{ id: variant.id, slots: { create: [], delete: [] } }],
+        },
+      },
+    ]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each edit reads the same version
+      const { data, error } = await patchPack(pack, body);
+      expect(error).toBeNull();
+      expect(data).toMatchObject({ version: pack.version });
+    }
+  });
+
+  it("lists every reference of one patch that does not resolve", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([duo(a, b)]);
+    const variant = firstVariant(pack);
+    const [slot] = variant.slots;
+    expectDefined(slot);
+    const missing = crypto.randomUUID();
+    const { error } = await patchPack(pack, {
+      variants: {
+        update: [
+          {
+            id: variant.id,
+            slots: {
+              create: [{ quantity: 1, options: [{ variantId: missing }] }],
+              update: [
+                { id: missing, quantity: 3 },
+                {
+                  id: slot.id,
+                  options: { update: [{ id: missing, variantId: b.id }] },
+                },
+              ],
+            },
+          },
+          { id: missing, price: 10 },
+        ],
+      },
+    });
+    expect(error?.status).toBe(422);
+    const problems =
+      error?.status === 422 && error.value.code === "PATCH_REJECTED"
+        ? error.value.details.problems
+        : [];
+    expect(problems.map(({ code }) => code).toSorted()).toEqual([
+      "BUNDLE_COMPONENT_NOT_FOUND",
+      "BUNDLE_OPTION_NOT_FOUND",
+      "BUNDLE_SLOT_NOT_FOUND",
+      "PRODUCT_VARIANT_NOT_FOUND",
+    ]);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "BUNDLE_COMPONENT_NOT_FOUND",
+          ids: [missing],
+        }),
+      ]),
+    );
+    expect(await readPack(pack.id)).toEqual(pack);
+  });
+
+  it("never puts a pack inside a pack", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const inner = await created([duo(a, b)]);
+    const innerVariant = firstVariant(inner);
+
+    const { error: posted } = await postPack([duo(a, innerVariant)]);
+    expect(posted?.status).toBe(422);
+    expect(JSON.stringify(posted?.value)).toContain("BUNDLE_IN_BUNDLE");
+
+    const { error: patched } = await patchPack(inner, {
+      variants: {
+        update: [
+          {
+            id: innerVariant.id,
+            slots: {
+              create: [
+                { quantity: 1, options: [{ variantId: innerVariant.id }] },
+              ],
+            },
+          },
+        ],
+      },
+    });
+    expect(patched?.status).toBe(422);
+    const problems =
+      patched?.status === 422 && patched.value.code === "PATCH_REJECTED"
+        ? patched.value.details.problems
+        : [];
+    expect(problems).toEqual([
+      expect.objectContaining({
+        code: "BUNDLE_IN_BUNDLE",
+        ids: [innerVariant.id],
+      }),
+    ]);
+  });
+
+  it("keeps a product's kind, and a pack without a category", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([duo(a, b)]);
+    const single = await read(a.productId);
+    const category = await createTestCategory({ testDb });
+
+    const { error: kind } = await api
+      .products({ id: single.id })
+      .patch({ kind: "BUNDLE" }, { headers: { "x-version": single.version } });
+    expect(kind).toMatchObject({
+      status: 409,
+      value: { code: "PRODUCT_KIND_IMMUTABLE" },
+    });
+
+    const { error: categorized } = await patchPack(pack, {
+      categoryId: category.id,
+    });
+    expect(categorized).toMatchObject({
+      status: 400,
+      value: { code: "INVALID_BUNDLE", field: "categoryId" },
+    });
+
+    const { status: postedWithCategory } = await api.products.post({
+      kind: "BUNDLE",
+      categoryId: category.id,
+      translations: translated(`pack ${randomLowerString(8)}`),
+      status: "DRAFT",
+      images: [{ position: 0, file: file(cumin) }],
+      variants: [duo(a, b)],
+    } as unknown as ProductModel.bundlePostBody);
+    expect(postedWithCategory).toBe(422);
+
+    const { error: stocked } = await patchPack(pack, {
+      variants: {
+        update: [
+          {
+            id: firstVariant(pack).id,
+            stock: [{ inventoryId: a.inventoryId, quantityPerUnit: 1 }],
+          },
+        ],
+      },
+    });
+    expect(stocked).toMatchObject({
+      status: 400,
+      value: { code: "VARIANT_KIND_MISMATCH" },
+    });
+
+    const { error: renamedVariant } = await api
+      .products({ id: single.id })
+      .patch(
+        {
+          variants: {
+            update: [{ id: a.id, names: { create: named("odd name") } }],
+          },
+        },
+        { headers: { "x-version": single.version } },
+      );
+    expect(renamedVariant).toMatchObject({
+      status: 400,
+      value: { code: "VARIANT_KIND_MISMATCH" },
+    });
+  });
+
+  it("keeps a product in the shop while a pack holds it", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([duo(a, b)]);
+    const single = await read(a.productId);
+    const route = api.products({ id: single.id });
+    const options = { headers: { "x-version": single.version } };
+
+    for (const status of ["ARCHIVED", "DRAFT"] as const) {
+      // biome-ignore lint/performance/noAwaitInLoops: each status reads the same version
+      const { error } = await route.patch({ status }, options);
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "PRODUCT_IN_BUNDLE", ids: [pack.id] },
+      });
+    }
+    const { error: bulk } = await api.products.bulk.patch({
+      products: [{ id: single.id, version: single.version, status: "DRAFT" }],
+    });
+    expect(bulk).toMatchObject({
+      status: 422,
+      value: {
+        code: "BULK_PRODUCTS_REJECTED",
+        details: { products: [{ id: single.id, code: "PRODUCT_IN_BUNDLE" }] },
+      },
+    });
+    const { error: deleted } = await route.delete();
+    expect(deleted).toMatchObject({
+      status: 409,
+      value: { code: "PRODUCT_IN_BUNDLE", ids: [pack.id] },
+    });
+
+    const { status: together } = await api.products.bulk.patch({
+      products: [
+        { id: single.id, version: single.version, status: "ARCHIVED" },
+        { id: pack.id, version: pack.version, status: "ARCHIVED" },
+      ],
+    });
+    expect(together).toBe(200);
+    const { error: stillHeld } = await route.delete();
+    expect(stillHeld).toMatchObject({
+      status: 409,
+      value: { code: "PRODUCT_IN_BUNDLE" },
+    });
+    await expectNoDrift(testDb);
+  });
+
+  it("publishes a pack only once every product it holds is published", async () => {
+    const [a, b] = await Promise.all([
+      component(400, 10),
+      component(700, 8, "DRAFT"),
+    ]);
+    const { error: posted } = await postPack([duo(a, b)]);
+    expect(posted).toMatchObject({
+      status: 409,
+      value: { code: "BUNDLE_COMPONENT_UNPUBLISHED", ids: [b.productId] },
+    });
+
+    const pack = await created([duo(a, b)], "DRAFT");
+    const { error: patched } = await patchPack(pack, { status: "PUBLISHED" });
+    expect(patched).toMatchObject({
+      status: 409,
+      value: { code: "BUNDLE_COMPONENT_UNPUBLISHED", ids: [b.productId] },
+    });
+    const { error: bulk } = await api.products.bulk.patch({
+      products: [{ id: pack.id, version: pack.version, status: "PUBLISHED" }],
+    });
+    expect(bulk).toMatchObject({
+      status: 422,
+      value: {
+        details: {
+          products: [{ id: pack.id, code: "BUNDLE_COMPONENT_UNPUBLISHED" }],
+        },
+      },
+    });
+
+    const held = await read(b.productId);
+    const { status } = await api.products.bulk.patch({
+      products: [
+        { id: pack.id, version: pack.version, status: "PUBLISHED" },
+        { id: held.id, version: held.version, status: "PUBLISHED" },
+      ],
+    });
+    expect(status).toBe(200);
+    expect(await readPack(pack.id)).toMatchObject({ status: "PUBLISHED" });
+  });
+
+  it("refuses to delete a variant or a stock a pack holds", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const spare = await insertVariant(testDb.db, {
+      productId: b.productId,
+      price: 900,
+      sku: crypto.randomUUID(),
+    });
+    const box = await createTestStock(testDb, { onHand: 4 });
+    await created([
+      {
+        ...duo(a, b),
+        slots: [
+          { quantity: 1, options: [{ variantId: b.id }] },
+          { quantity: 1, options: [{ inventoryId: box.id }] },
+        ],
+      },
+    ]);
+    expect(spare.productId).toBe(b.productId);
+
+    const owner = await read(b.productId);
+    const { error: variant } = await api.products({ id: b.productId }).patch(
+      {
+        inventories: { delete: [b.inventoryId] },
+        variants: { delete: [b.id] },
+      },
+      { headers: { "x-version": owner.version } },
+    );
+    expect(variant).toMatchObject({
+      status: 409,
+      value: { code: "VARIANT_IN_BUNDLE" },
+    });
+
+    const { error: stock } = await inventoriesApi
+      .inventories({ id: box.id })
+      .delete();
+    expect(stock).toMatchObject({
+      status: 409,
+      value: { code: "STOCK_IN_BUNDLE" },
+    });
+    await expectNoDrift(testDb);
+  });
+});
