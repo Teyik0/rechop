@@ -39,7 +39,7 @@ const envSchema = t.Object({
 
   GOOGLE_CLIENT_ID: t.String({ minLength: 1 }),
   GOOGLE_CLIENT_SECRET: t.String({ minLength: 1 }),
-  AXIOM_TOKEN: t.String({ minLength: 1 }),
+  AXIOM_TOKEN: t.Optional(t.String({ minLength: 1 })),
 
   DASHBOARD_URL: t.String({
     format: "uri",
@@ -106,6 +106,13 @@ function validateEnv(): EnvSchema {
 
 // Run validation immediately on module load and get the parsed result
 export const env = validateEnv();
+
+export const deployed =
+  env.NODE_ENV === "production" || env.NODE_ENV === "preview";
+
+if (deployed && !env.AXIOM_TOKEN) {
+  throw new Error("AXIOM_TOKEN is required in production and preview");
+}
 
 export const shopOrigins = env.SHOP_ORIGINS.split(",");
 

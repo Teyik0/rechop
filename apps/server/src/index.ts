@@ -1,8 +1,7 @@
 import "@spice-world/server/lib/env";
+import "@spice-world/server/lib/telemetry";
 import { opentelemetry } from "@elysia/opentelemetry";
-import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
-import { BatchSpanProcessor } from "@opentelemetry/sdk-trace-node";
-import { env } from "@spice-world/server/lib/env";
+import { SERVICE_NAME } from "@spice-world/server/lib/telemetry";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { collectionRouter } from "@spice-world/server/modules/collections";
@@ -36,21 +35,7 @@ const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(cartRouter);
 
 const app = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
-  .use(
-    opentelemetry({
-      spanProcessors: [
-        new BatchSpanProcessor(
-          new OTLPTraceExporter({
-            url: "https://api.axiom.co/v1/traces",
-            headers: {
-              Authorization: `Bearer ${env.AXIOM_TOKEN}`,
-              "X-Axiom-Dataset": "spice-world",
-            },
-          }),
-        ),
-      ],
-    }),
-  )
+  .use(opentelemetry({ serviceName: SERVICE_NAME }))
   .use(loggerPlugin)
   .use(corsPlugin)
   .mount(authHandler)
