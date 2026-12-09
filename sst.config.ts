@@ -25,6 +25,19 @@ export default $config({
       // Stable web URL, known before deploying: the server must trust it as an origin.
       const webDomain = `spice-world-web-${$app.stage}-teyik0-team.vercel.app`;
       const storefrontDomain = `spice-world-storefront-${$app.stage}-teyik0-team.vercel.app`;
+      const storefrontProject = new vercel.Project(
+        "spice-world-storefront-pr",
+        {
+          name: `spice-world-storefront-${$app.stage}`,
+          rootDirectory: "apps/storefront",
+          ignoreCommand: '[ "$VERCEL_GIT_COMMIT_REF" = "main" ]',
+          resourceConfig: { functionDefaultRegions: ["fra1"] },
+          gitRepository: {
+            type: "github",
+            repo: "Teyik0/spice-world",
+          },
+        },
+      );
       const server = new vercel.Deployment("spice-world-server-pr", {
         projectId: process.env.VERCEL_SERVER_PROJECT_ID as string,
         ref: process.env.PR_SHA as string, // a new commit replaces the deployment
@@ -39,6 +52,7 @@ export default $config({
           DASHBOARD_URL: `https://${webDomain}`,
           PROXY_SECRET: proxySecret,
           BEHIND_EDGE: "1",
+          VERCEL_PROJECT_IDS: $interpolate`${process.env.VERCEL_SERVER_PROJECT_ID},${storefrontProject.id}`,
         },
         deleteOnDestroy: true,
       });
@@ -57,19 +71,6 @@ export default $config({
         alias: webDomain,
         deploymentId: web.id,
       });
-      const storefrontProject = new vercel.Project(
-        "spice-world-storefront-pr",
-        {
-          name: `spice-world-storefront-${$app.stage}`,
-          rootDirectory: "apps/storefront",
-          ignoreCommand: '[ "$VERCEL_GIT_COMMIT_REF" = "main" ]',
-          resourceConfig: { functionDefaultRegions: ["fra1"] },
-          gitRepository: {
-            type: "github",
-            repo: "Teyik0/spice-world",
-          },
-        },
-      );
       const storefront = new vercel.Deployment("spice-world-storefront-pr", {
         projectId: storefrontProject.id,
         ref: process.env.PR_SHA as string,
@@ -250,8 +251,8 @@ export default $config({
         },
         // CDN purge through the REST API (apps/server/src/lib/cdn.ts)
         {
-          key: "VERCEL_PROJECT_ID",
-          value: spiceWorldServer.id,
+          key: "VERCEL_PROJECT_IDS",
+          value: $interpolate`${spiceWorldServer.id},${spiceWorldStorefront.id}`,
           targets: ["production", "preview"], // a local write must not purge the deployed cache
           sensitive: false,
         },

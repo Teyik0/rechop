@@ -52,7 +52,7 @@ const envSchema = t.Object({
 
   // CDN purge through the Vercel REST API: required when deployed (lib/cdn.ts)
   VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
-  VERCEL_PROJECT_ID: t.Optional(t.String({ minLength: 1 })),
+  VERCEL_PROJECT_IDS: t.Optional(t.String({ minLength: 1 })),
   VERCEL_TEAM_ID: t.Optional(t.String({ minLength: 1 })),
 });
 export type EnvSchema = UnwrapSchema<typeof envSchema>;
@@ -88,7 +88,7 @@ function validateEnv(): EnvSchema {
       WEB_ORIGINS: process.env.WEB_ORIGINS,
       SHOP_ORIGINS: process.env.SHOP_ORIGINS,
       VERCEL_PURGE_TOKEN: process.env.VERCEL_PURGE_TOKEN,
-      VERCEL_PROJECT_ID: process.env.VERCEL_PROJECT_ID,
+      VERCEL_PROJECT_IDS: process.env.VERCEL_PROJECT_IDS,
       VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID,
     }),
   );

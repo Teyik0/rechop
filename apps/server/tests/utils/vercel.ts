@@ -1,14 +1,21 @@
+import { expect } from "bun:test";
 import { AsyncLocalStorage } from "node:async_hooks";
+
+interface Purged {
+  gone: string[];
+  stale: string[];
+}
 
 /**
  * Vercel REST API (third party) stand-in: `lib/cdn.ts` purges through it. Records the
  * purges made while `recordPurges` runs, isolated per call for concurrent tests.
  */
-const purges = new AsyncLocalStorage<{ stale: string[]; gone: string[] }>();
+const purges = new AsyncLocalStorage<Map<string, Purged>>();
 const EDGE_CACHE = "https://api.vercel.com/v1/edge-cache/";
+const PROJECTS = ["prj_server", "prj_storefront"];
 
 Bun.env.VERCEL_PURGE_TOKEN = "test-token";
-Bun.env.VERCEL_PROJECT_ID = "prj_test";
+Bun.env.VERCEL_PROJECT_IDS = PROJECTS.join(",");
 Bun.env.VERCEL_TEAM_ID = "team_test";
 
 const realFetch = globalThis.fetch;
@@ -28,7 +35,7 @@ globalThis.fetch = Object.assign(
     if (
       init?.method !== "POST" ||
       auth !== `Bearer ${Bun.env.VERCEL_PURGE_TOKEN}` ||
-      searchParams.get("projectIdOrName") !== Bun.env.VERCEL_PROJECT_ID ||
+      !PROJECTS.includes(searchParams.get("projectIdOrName") ?? "") ||
       searchParams.get("teamId") !== Bun.env.VERCEL_TEAM_ID ||
       !["production", "preview"].includes(target) ||
       tags.length === 0 ||
@@ -36,7 +43,9 @@ globalThis.fetch = Object.assign(
     ) {
       return Promise.resolve(new Response(null, { status: 400 }));
     }
-    const store = purges.getStore();
+    const store = purges
+      .getStore()
+      ?.get(searchParams.get("projectIdOrName") ?? "");
     if (store) {
       (url.includes("dangerously-delete") ? store.gone : store.stale).push(
         ...tags,
@@ -47,14 +56,26 @@ globalThis.fetch = Object.assign(
   realFetch,
 );
 
+const sameInEvery = (stores: Map<string, Purged>) => {
+  const [first, ...others] = [...stores.values()].map(({ stale, gone }) => ({
+    stale: stale.toSorted(),
+    gone: gone.toSorted(),
+  }));
+  for (const other of others) {
+    expect(other).toEqual(first as Purged);
+  }
+  return first as Purged;
+};
+
 export const recordPurges = async <T>(call: () => Promise<T>) => {
-  const store = { stale: [] as string[], gone: [] as string[] };
-  const result = await purges.run(store, call);
+  const stores = new Map(
+    PROJECTS.map((project) => [project, { stale: [], gone: [] } as Purged]),
+  );
+  const result = await purges.run(stores, call);
   return {
     result,
-    stale: store.stale.toSorted(),
-    gone: store.gone.toSorted(),
+    ...sameInEvery(stores),
     /** Every purge so far, including the delayed repeat. */
-    all: () => ({ stale: store.stale.toSorted(), gone: store.gone.toSorted() }),
+    all: () => sameInEvery(stores),
   };
 };

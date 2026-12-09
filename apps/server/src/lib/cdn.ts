@@ -34,15 +34,16 @@ const ATTEMPTS = 3; // a rejected purge (429) leaves the cache unchanged: retry 
 const REPURGE_MS = 5000; // longer than a read that started before the commit
 const TIMEOUT_MS = 5000; // the write already committed: a stalled API must not hold its response
 
-const { VERCEL_PURGE_TOKEN, VERCEL_PROJECT_ID, VERCEL_TEAM_ID } = env;
-const configured = VERCEL_PURGE_TOKEN && VERCEL_PROJECT_ID && VERCEL_TEAM_ID;
+const { VERCEL_PURGE_TOKEN, VERCEL_PROJECT_IDS, VERCEL_TEAM_ID } = env;
+const projects = VERCEL_PROJECT_IDS?.split(",") ?? [];
+const configured = VERCEL_PURGE_TOKEN && projects.length && VERCEL_TEAM_ID;
 if (
   !configured &&
   (env.NODE_ENV === "production" || env.NODE_ENV === "preview")
 ) {
   // Without them every write would leave the CDN serving old data, silently.
   throw new Error(
-    "VERCEL_PURGE_TOKEN, VERCEL_PROJECT_ID and VERCEL_TEAM_ID are required to purge the CDN",
+    "VERCEL_PURGE_TOKEN, VERCEL_PROJECT_IDS and VERCEL_TEAM_ID are required to purge the CDN",
   );
 }
 
@@ -54,13 +55,14 @@ type Action = "invalidate-by-tags" | "dangerously-delete-by-tags";
  */
 async function send(
   action: Action,
+  project: string,
   tags: string[],
   attempt = 1,
 ): Promise<void> {
   let response: unknown;
   try {
     response = await fetch(
-      `https://api.vercel.com/v1/edge-cache/${action}?projectIdOrName=${VERCEL_PROJECT_ID}&teamId=${VERCEL_TEAM_ID}`,
+      `https://api.vercel.com/v1/edge-cache/${action}?projectIdOrName=${project}&teamId=${VERCEL_TEAM_ID}`,
       {
         method: "POST",
         headers: {
@@ -82,11 +84,12 @@ async function send(
   }
   if (attempt < ATTEMPTS) {
     await Bun.sleep(1000 * attempt);
-    return send(action, tags, attempt + 1);
+    return send(action, project, tags, attempt + 1);
   }
   log.error({
     action: "cdn_purge",
     purge: action,
+    project,
     tags,
     error: await failure(response),
   });
@@ -94,8 +97,10 @@ async function send(
 
 const sendAll = (action: Action, tags: string[]) => {
   const batches: Promise<void>[] = [];
-  for (let i = 0; i < tags.length; i += TAGS_PER_CALL) {
-    batches.push(send(action, tags.slice(i, i + TAGS_PER_CALL)));
+  for (const project of projects) {
+    for (let i = 0; i < tags.length; i += TAGS_PER_CALL) {
+      batches.push(send(action, project, tags.slice(i, i + TAGS_PER_CALL)));
+    }
   }
   return Promise.all(batches);
 };
