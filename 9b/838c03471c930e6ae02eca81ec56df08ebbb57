@@ -1,0 +1,75 @@
+apps/server/src/modules/collections/helpers/queries.ts
+  s_afeb990a9ef05d::t_6d27dcafcf7baa 90-101,103
+lint/derived-data-writers.grit
+  s_afeb990a9ef05d::t_d324cf09327f4b 7
+apps/server/tests/products/choice-bundles.test.ts
+  s_afeb990a9ef05d::t_1e8dcd416ba502 606
+  s_afeb990a9ef05d::t_6dff97f8758db3 33,50,53-59,61-65,81-100,102-110,150,152-153,197-201,203-211,238-241,243-258,260-261,263-264,266-267,289-299,305-326,328-329,331-332,355-359,364-383,386,396-409,411-412,414-415,417-418,420,423-424,430-443,446-449,454-464,466-467,469-470,473-478,484-491,498-506,508-509,511-512,514-519,523-530,539-543,545-552,554-563,565,568-590,703-710,712-728,734-748,750-762,767,770-774,783-802,804-812,814-822,832-849,858-863,865,868-872,877,880-884,886-890,895,901-905,907-911,919-923,925,932-936,942-959,961-970,972-978,980,983-992,994-1000,1002,1005-1009,1016,1020-1024,1030-1034,1039,1042-1045,1047-1051,1053-1078,1086-1090,1092-1099,1112-1119,1121,1130-1144
+  s_afeb990a9ef05d::t_0f983d2859e3f7 591-592,658-692
+  s_afeb990a9ef05d::t_396f5c7031b4cb 594-605,607-652,654-657,1105,1145
+  s_afeb990a9ef05d::t_e6a21cec047f52 971,993,1013,1103
+  s_afeb990a9ef05d::t_1d65392a571aee 593,1012,1014-1015,1102,1104
+apps/server/src/modules/collections/helpers/review.ts
+  s_afeb990a9ef05d::t_6d27dcafcf7baa 23,33,35,56,60-63,65,68,78
+apps/server/src/modules/products/helpers/fill.ts
+  s_afeb990a9ef05d::t_ea4d6ca0b4858c 160
+  s_afeb990a9ef05d::t_f3defa7066a204 102-104,113-114
+  s_afeb990a9ef05d::t_fadb47eb56a4a6 1-101,105-112,115-159,161-198
+  s_afeb990a9ef05d::t_1af8434555fd01 199-202
+apps/server/src/modules/products/helpers/bundle-view.ts
+  s_afeb990a9ef05d::t_ca2bc1781cb9cf 6-7,14,51,129,131,137,144-169,223-224
+  s_afeb990a9ef05d::t_b103c6e465b605 141
+  s_afeb990a9ef05d::t_01906f71252709 216-218
+  s_afeb990a9ef05d::t_1f1588d21cc44d 83,91-94,198
+  s_afeb990a9ef05d::t_0baeaef6221daf 170-174,196-197,199-201,219-222,229-233,256
+apps/server/src/modules/products/helpers/listing.ts
+  s_afeb990a9ef05d::t_680eeea1b66d4b 29-35,204-221,224-225
+  s_afeb990a9ef05d::t_c47b07690801ba 36,63
+  s_afeb990a9ef05d::t_cae4bb9d01fc9a 47
+  s_afeb990a9ef05d::t_51e6e6a5cb77d3 226-228,285
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_afeb990a9ef05d::t_165719140b3a3f 40,218,382-383
+  s_afeb990a9ef05d::t_52f7d9dafc4d3f 58-62,254,423,455,543-548,559-560
+  s_afeb990a9ef05d::t_4acd95eed3b4d0 292
+apps/server/src/modules/products/helpers/stock.ts
+  s_afeb990a9ef05d::t_3be1998441ad94 283-285
+  s_afeb990a9ef05d::t_fb9b92a44711c2 10,15,18-19
+  s_afeb990a9ef05d::t_83f02d2f586763 276-282,286-298,306,318,320-321,323-325
+apps/server/src/modules/products/helpers/choice.ts
+  s_afeb990a9ef05d::t_680eeea1b66d4b 270-315
+  s_afeb990a9ef05d::t_cae4bb9d01fc9a 161
+  s_afeb990a9ef05d::t_c47b07690801ba 204
+  s_afeb990a9ef05d::t_3b3c0efdacd29d 511-513,516
+  s_afeb990a9ef05d::t_7e77d378398e7a 27,79,86,133,139,147-148,157-160,162-180,183,185-186,189-203,206-213,215-233,255,258
+apps/server/tests/utils/drift.ts
+  s_afeb990a9ef05d::t_d5a14cd6e0a59e 127-137
+  s_afeb990a9ef05d::t_1554286918f2e6 86
+  s_afeb990a9ef05d::t_b1c621d75c84d6 32-33,56-67,73-85,87-93,110-111,113,141
+  s_afeb990a9ef05d::t_5018846d176434 251-254,256-267,269
+apps/server/src/modules/products/constants.ts
+  s_afeb990a9ef05d::t_096316df08e4fc 5
+apps/server/src/modules/products/validators/bundles.ts
+  s_afeb990a9ef05d::t_165719140b3a3f 209-214,216-226
+  s_afeb990a9ef05d::t_d3d2dfdf9b0622 215
+  s_afeb990a9ef05d::t_4cae0322c03979 2,227-231
+apps/server/src/modules/products/helpers/bundles.ts
+  s_afeb990a9ef05d::t_52f7d9dafc4d3f 125,131,158-162
+apps/server/src/modules/products/model.ts
+  s_afeb990a9ef05d::t_88fef3275dc51a 694
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9b838c03471c930e6ae02eca81ec56df08ebbb57",
+  "prompts": {},
+  "sessions": {
+    "s_afeb990a9ef05d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15781dd0-20c3-49fc-86f8-537e2498e97d",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
