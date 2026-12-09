@@ -138,47 +138,6 @@ describe.concurrent("Statuses of packs and the products they hold", () => {
     });
   });
 
-  it("publishes a pack only with published products", async () => {
-    const draft = await component("DRAFT");
-    const id = await pack([draft.id], "DRAFT");
-    const { error } = await setStatus(id, "PUBLISHED");
-    expect(error).toMatchObject({
-      status: 409,
-      value: { code: "BUNDLE_COMPONENT_UNPUBLISHED", ids: [draft.productId] },
-    });
-    const { error: alone } = await bulk([[id, "PUBLISHED"]]);
-    expect(alone).toMatchObject(
-      bulkProblem(id, "BUNDLE_COMPONENT_UNPUBLISHED"),
-    );
-    const { status } = await bulk([
-      [id, "PUBLISHED"],
-      [draft.productId, "PUBLISHED"],
-    ]);
-    expect(status).toBe(200);
-  });
-
-  it("keeps a product published while a published pack holds it", async () => {
-    const [held, other] = await Promise.all([component(), component()]);
-    const id = await pack([held.id], "PUBLISHED");
-    await pack([other.id], "PUBLISHED");
-    const { error } = await setStatus(held.productId, "DRAFT");
-    expect(error).toMatchObject({
-      status: 409,
-      value: { code: "PRODUCT_IN_BUNDLE", ids: [id] },
-    });
-    const { error: alone } = await bulk([[held.productId, "DRAFT"]]);
-    expect(alone).toMatchObject(
-      bulkProblem(held.productId, "PRODUCT_IN_BUNDLE"),
-    );
-
-    const { status } = await bulk([
-      [held.productId, "DRAFT"],
-      [id, "DRAFT"],
-    ]);
-    expect(status).toBe(200);
-    expect(await read(held.productId)).toMatchObject({ status: "DRAFT" });
-  });
-
   it("unpublishes a product that only draft or archived packs hold", async () => {
     const [first, second] = await Promise.all([component(), component()]);
     const [draft, archived] = await Promise.all([

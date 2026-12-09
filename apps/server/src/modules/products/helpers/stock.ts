@@ -44,6 +44,17 @@ import {
   updateVariants,
 } from "./variants";
 
+export async function settle<T>(
+  attempt: () => Promise<T | typeof RELINKED>,
+): Promise<T> {
+  let outcome = await attempt();
+  while (outcome === RELINKED) {
+    // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
+    outcome = await attempt();
+  }
+  return outcome as T;
+}
+
 export async function updateStock(
   tx: Pick<Tx, "update">,
   {

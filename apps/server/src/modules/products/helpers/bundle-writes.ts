@@ -52,6 +52,7 @@ import { refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
 import { missingReferences } from "./references";
+import { settle } from "./stock";
 import {
   createdTranslations,
   editedTranslations,
@@ -166,15 +167,6 @@ async function componentsReady(
   return publishing && unpublished.length
     ? new BundleComponentUnpublished(unpublished)
     : undefined;
-}
-
-async function settle<T>(attempt: () => Promise<T | typeof RELINKED>) {
-  let outcome = await attempt();
-  while (outcome === RELINKED) {
-    // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
-    outcome = await attempt();
-  }
-  return outcome;
 }
 
 export async function postBundle({

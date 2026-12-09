@@ -105,6 +105,7 @@ import {
   lockBulk,
   lockProductStock,
   relinkedStock,
+  settle,
   stockConflict,
   stockReserved,
   writeStock,
@@ -699,11 +700,7 @@ export const productService = {
           return (await find({ id }, tx)) as ProductModel.productResult;
         }),
       );
-    let outcome = await attempt();
-    while (outcome === RELINKED) {
-      // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
-      outcome = await attempt();
-    }
+    const outcome = await settle(attempt);
     const purged = productPurge(
       [id],
       renamed(translations, current.translations) ||
@@ -790,11 +787,7 @@ export const productService = {
           };
         }),
       );
-    let outcome = await attempt();
-    while (outcome === RELINKED) {
-      // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
-      outcome = await attempt();
-    }
+    const outcome = await settle(attempt);
     const purged = productPurge(ids, pagesMayMove, freed);
     return purgeOnSuccess(outcome, {
       ...purged,
@@ -888,11 +881,7 @@ export const productService = {
           return status("OK");
         }),
       );
-    let outcome = await attempt();
-    while (outcome === RELINKED) {
-      // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
-      outcome = await attempt();
-    }
+    const outcome = await settle(attempt);
     return purgeOnSuccess(outcome, {
       stale: [tag.products],
       gone: [tag.product(id)],
