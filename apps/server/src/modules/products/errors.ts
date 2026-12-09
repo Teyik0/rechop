@@ -371,7 +371,7 @@ export class BundleSlotNotFound extends unresolved("BUNDLE_SLOT_NOT_FOUND") {
   constructor(ids: string[]) {
     super(
       "variants",
-      `This pack variant has no slot ${ids.join(", ")} to update or delete. Use slot ids from get_product.`,
+      `This pack variant has no slot ${ids.join(", ")} to update, delete or order. Use slot ids from get_product.`,
       { ids },
     );
   }

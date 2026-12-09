@@ -55,7 +55,7 @@ async function insertSlots(
     })),
   );
   if (!slots.length) {
-    return;
+    return [];
   }
   await tx.insert(bundleSlotTable).values(slots.map(({ row }) => row));
   await tx
@@ -65,6 +65,7 @@ async function insertSlots(
         options.map((option) => optionRow(row.id, option, productOf)),
       ),
     );
+  return slots.map(({ row }) => row.id);
 }
 
 async function insertNames(
@@ -177,6 +178,43 @@ async function writeOptions(
   }
 }
 
+async function placeSlots(
+  tx: Tx,
+  variantId: string,
+  placed: { id: string; position: number }[],
+) {
+  if (placed.every(({ position }, index) => position === index)) {
+    return;
+  }
+  const slotOf = and(
+    eq(bundleSlotTable.bundleVariantId, variantId),
+    inArray(
+      bundleSlotTable.id,
+      placed.map(({ id }) => id),
+    ),
+  );
+  const above = Math.max(
+    placed.length,
+    ...placed.map((slot) => slot.position + 1),
+  );
+  await tx
+    .update(bundleSlotTable)
+    .set({ position: sql`${bundleSlotTable.position} + ${above}::int` })
+    .where(slotOf);
+  await tx
+    .update(bundleSlotTable)
+    .set({
+      position: sql`case ${sql.join(
+        placed.map(
+          ({ id }, index) =>
+            sql`when ${bundleSlotTable.id} = ${id} then ${index}::int`,
+        ),
+        sql` `,
+      )} end`,
+    })
+    .where(slotOf);
+}
+
 async function writeSlots(
   tx: Tx,
   productId: string,
@@ -186,6 +224,7 @@ async function writeSlots(
     update = [],
     delete: deleted = [],
   }: ProductModel.slotOperations,
+  slotIds: string[] | undefined,
   productOf: ProductOf,
 ) {
   if (deleted.length) {
@@ -205,18 +244,25 @@ async function writeSlots(
       await writeOptions(tx, id, options, productOf);
     }
   }
-  await insertSlots(
+  const from = Math.max(-1, ...variant.slots.map((slot) => slot.position)) + 1;
+  const created = await insertSlots(
     tx,
     productId,
-    [
-      {
-        variantId: variant.id,
-        slots: create,
-        from: Math.max(-1, ...variant.slots.map((slot) => slot.position)) + 1,
-      },
-    ],
+    [{ variantId: variant.id, slots: create, from }],
     productOf,
   );
+  const kept = new Map(
+    variant.slots.flatMap(({ id, position }) =>
+      deleted.includes(id) ? [] : [[id, position] as const],
+    ),
+  );
+  await placeSlots(tx, variant.id, [
+    ...(slotIds ?? [...kept.keys()]).map((id) => ({
+      id,
+      position: kept.get(id) as number,
+    })),
+    ...created.map((id, index) => ({ id, position: from + index })),
+  ]);
 }
 
 export async function writeBundleVariants(
@@ -236,7 +282,7 @@ export async function writeBundleVariants(
       .where(inArray(productVariantTable.id, deleted));
   }
   const restocked: string[] = [];
-  for (const { id, price, sku, currency, slots } of update) {
+  for (const { id, price, sku, currency, slots, slotIds } of update) {
     if (price !== undefined || sku !== undefined || currency !== undefined) {
       // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
       await tx
@@ -245,8 +291,10 @@ export async function writeBundleVariants(
         .where(eq(productVariantTable.id, id));
     }
     const variant = current.find((one) => one.id === id);
-    if (slots && variant) {
-      await writeSlots(tx, productId, variant, slots, productOf);
+    if ((slots || slotIds) && variant) {
+      await writeSlots(tx, productId, variant, slots ?? {}, slotIds, productOf);
+    }
+    if (slots) {
       restocked.push(id);
     }
   }

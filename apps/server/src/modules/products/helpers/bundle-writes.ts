@@ -36,6 +36,7 @@ import {
   bundleShapeProblem,
   componentProblems,
   sentComponents,
+  slotOrderProblem,
   splitVariantOperations,
 } from "../validators/bundles";
 import { hasProductChanges } from "../validators/has-changes";
@@ -343,7 +344,8 @@ async function reviewBundlePatch(
   const invalid =
     rejected ??
     validateImages({ imagesOps: iOps, currentImages: current.images }) ??
-    bundleShapeProblem(current.variants, vOps);
+    bundleShapeProblem(current.variants, vOps) ??
+    slotOrderProblem(current.variants, vOps);
   if (invalid) {
     return invalid;
   }

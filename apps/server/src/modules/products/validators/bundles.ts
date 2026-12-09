@@ -40,10 +40,13 @@ export function splitVariantOperations(
   }
   const bundle =
     create.some((variant) => "slots" in variant) ||
-    update.some((variant) => "slots" in variant || "names" in variant);
+    update.some(
+      (variant) =>
+        "slots" in variant || "slotIds" in variant || "names" in variant,
+    );
   return bundle
     ? new VariantKindMismatch(
-        "A single product's variant takes attributeValueIds and stock, not names or slots",
+        "A single product's variant takes attributeValueIds and stock, not names, slots or slotIds",
       )
     : { single: vOps as ProductModel.singleVariantOperations | undefined };
 }
@@ -106,12 +109,18 @@ export function bundleReferenceProblems(
   const slots: string[] = [];
   const options: string[] = [];
   const texts: ReturnType<typeof editProblems> = [];
-  for (const { id, slots: slotOps, names } of vOps.update ?? []) {
+  for (const { id, slots: slotOps, slotIds = [], names } of vOps.update ?? []) {
     const variant = current.find((one) => one.id === id);
     if (!variant) {
       continue;
     }
-    slots.push(...unknownIds(variant.slots, slotOps));
+    const known = new Set(variant.slots.map((slot) => slot.id));
+    slots.push(
+      ...new Set([
+        ...unknownIds(variant.slots, slotOps),
+        ...slotIds.filter((slotId) => !known.has(slotId)),
+      ]),
+    );
     for (const { id: slotId, options: optionOps } of slotOps?.update ?? []) {
       const slot = variant.slots.find((one) => one.id === slotId);
       if (slot) {
@@ -142,6 +151,38 @@ const keptCount = (
     delete: deleted = [],
   }: { create?: unknown[]; delete?: string[] },
 ) => current.filter(({ id }) => !deleted.includes(id)).length + create.length;
+
+export function slotOrderProblem(
+  current: BundleVariant[],
+  vOps: ProductModel.bundleVariantOperations = {},
+) {
+  for (const { id, slots: slotOps, slotIds } of vOps.update ?? []) {
+    const variant = current.find((one) => one.id === id);
+    const unordered =
+      variant && slotIds && misordered(variant, slotIds, slotOps);
+    if (unordered) {
+      return unordered;
+    }
+  }
+}
+
+function misordered(
+  variant: BundleVariant,
+  slotIds: string[],
+  slotOps: ProductModel.slotOperations = {},
+) {
+  const kept = variant.slots.flatMap(({ id }) =>
+    slotOps.delete?.includes(id) ? [] : [id],
+  );
+  const missing = kept.filter((id) => !slotIds.includes(id));
+  const deleted = slotIds.filter((id) => !kept.includes(id));
+  if (missing.length || deleted.length) {
+    return new InvalidBundle(
+      "variants",
+      `Variant ${variant.id}: slotIds lists every slot it keeps after slots.delete, each once (${kept.join(", ")}).${missing.length ? ` Missing ${missing.join(", ")}.` : ""}${deleted.length ? ` Deleted in this edit: ${deleted.join(", ")}.` : ""} Slots created in the same edit go after them.`,
+    );
+  }
+}
 
 export function bundleShapeProblem(
   current: BundleVariant[],
@@ -236,6 +277,8 @@ export function hasBundleVariantChanges(
         ({ locale, name }) => variant.names[locale] !== name,
       ) ||
       Boolean(op.slots?.create?.length || op.slots?.delete?.length) ||
+      (op.slotIds !== undefined &&
+        op.slotIds.join() !== variant.slots.map((slot) => slot.id).join()) ||
       (op.slots?.update ?? []).some((slotOp) => {
         const slot = variant.slots.find((one) => one.id === slotOp.id);
         const options = slotOp.options ?? {};

@@ -339,6 +339,14 @@ const bundleVariantEdit = t.Edit({
   currency: t.Optional(currency),
   names: t.Optional(textEdits(bundleVariantName)),
   slots: t.Optional(slotOperations),
+  slotIds: t.Optional(
+    t.Array(uuid, {
+      uniqueItems: true,
+      maxItems: MAX_BUNDLE_SLOTS,
+      description:
+        "The display order, replaced whole: every slot the variant keeps after slots.delete, each once. Slots created in the same edit go after them, in the order sent.",
+    }),
+  ),
 });
 
 export const bundleVariantOperations = t.CrudOperations(

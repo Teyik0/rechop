@@ -171,6 +171,32 @@ describe.concurrent("Checkout of a pack", () => {
     await expectNoDrift(testDb);
   });
 
+  test("writes the child lines in the pack's slot order", async () => {
+    const { a, b, box, pack, variant } = await setup();
+    const [first, second, third] = "slots" in variant ? variant.slots : [];
+    expectDefined(first);
+    expectDefined(second);
+    expectDefined(third);
+    const { error } = await productsApi.products({ id: pack.id }).patch(
+      {
+        variants: {
+          update: [
+            { id: variant.id, slotIds: [third.id, second.id, first.id] },
+          ],
+        },
+      },
+      { headers: { "x-version": pack.version } },
+    );
+    expect(error).toBeNull();
+    const order = await placed([{ variantId: variant.id, quantity: 1 }]);
+    expect(order.items[0]?.children).toMatchObject([
+      { variantId: null, productName: box.name },
+      { variantId: b.id },
+      { variantId: a.id },
+    ]);
+    await expectNoDrift(testDb);
+  });
+
   test("releases the stock of a cancelled pack order", async () => {
     const { a, box, variant } = await setup();
     const order = await placed([{ variantId: variant.id, quantity: 1 }]);

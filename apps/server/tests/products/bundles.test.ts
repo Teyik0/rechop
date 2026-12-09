@@ -290,7 +290,7 @@ describe.concurrent("Packs", () => {
           { id: first.id, quantity: 2, options: [{ variantId: c.id }] },
           {
             quantity: 1,
-            position: 2,
+            position: 1,
             options: [{ inventoryId: box.id, inventoryName: box.name }],
           },
         ],
@@ -298,6 +298,134 @@ describe.concurrent("Packs", () => {
     ]);
     expect(firstVariant(await readPack(pack.id)).slots).toHaveLength(2);
     await expectNoDrift(testDb);
+  });
+
+  it("reorders a variant's slots with the whole ordered slotIds", async () => {
+    const [a, b, c] = await Promise.all([
+      component(400, 10),
+      component(700, 8),
+      component(300, 6),
+    ]);
+    const box = await createTestStock(testDb, { onHand: 4 });
+    const pack = await created([
+      {
+        ...duo(a, b),
+        slots: [
+          { quantity: 2, options: [{ variantId: a.id }] },
+          { quantity: 1, options: [{ variantId: b.id }] },
+          { quantity: 1, options: [{ variantId: c.id }] },
+        ],
+      },
+    ]);
+    const variant = firstVariant(pack);
+    const [first, second, third] = variant.slots;
+    expectDefined(first);
+    expectDefined(second);
+    expectDefined(third);
+
+    const { data: swapped, error } = await patchPack(pack, {
+      variants: {
+        update: [{ id: variant.id, slotIds: [third.id, first.id, second.id] }],
+      },
+    });
+    expect(error).toBeNull();
+    expectDefined(swapped);
+    expect(swapped.version).toBe(pack.version + 1);
+    expect(
+      firstVariant(await readPack(pack.id)).slots.map(({ id, position }) => [
+        id,
+        position,
+      ]),
+    ).toEqual([
+      [third.id, 0],
+      [first.id, 1],
+      [second.id, 2],
+    ]);
+
+    const reordered = await readPack(pack.id);
+    const { data, error: mixed } = await patchPack(reordered, {
+      variants: {
+        update: [
+          {
+            id: variant.id,
+            slots: {
+              create: [{ quantity: 1, options: [{ inventoryId: box.id }] }],
+              delete: [first.id],
+            },
+            slotIds: [second.id, third.id],
+          },
+        ],
+      },
+    });
+    expect(mixed).toBeNull();
+    expectDefined(data);
+    const after = firstVariant(await readPack(pack.id));
+    expect(after.slots).toMatchObject([
+      { id: second.id, position: 0, options: [{ variantId: b.id }] },
+      { id: third.id, position: 1, options: [{ variantId: c.id }] },
+      { position: 2, options: [{ inventoryId: box.id }] },
+    ]);
+    expect(after.available).toBe(4);
+    await expectNoDrift(testDb);
+  });
+
+  it("refuses slotIds that do not list each kept slot exactly once", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([duo(a, b)]);
+    const variant = firstVariant(pack);
+    const [first, second] = variant.slots;
+    expectDefined(first);
+    expectDefined(second);
+    const order = (slotIds: string[], removed: string[] = []) =>
+      patchPack(pack, {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              slotIds,
+              ...(removed.length ? { slots: { delete: removed } } : {}),
+            },
+          ],
+        },
+      });
+    const missing = crypto.randomUUID();
+    const [unknown, partial, deleted, repeated, same] = await Promise.all([
+      order([second.id, first.id, missing]),
+      order([second.id]),
+      order([second.id, first.id], [first.id]),
+      order([second.id, second.id]),
+      order([first.id, second.id]),
+    ]);
+    expect(unknown.error?.status).toBe(422);
+    expect(
+      unknown.error?.status === 422 &&
+        unknown.error.value.code === "PATCH_REJECTED"
+        ? unknown.error.value.details.problems
+        : [],
+    ).toEqual([
+      expect.objectContaining({
+        code: "BUNDLE_SLOT_NOT_FOUND",
+        ids: [missing],
+      }),
+    ]);
+    for (const refused of [partial, deleted]) {
+      expect(refused.error?.status).toBe(400);
+      expect(refused.error?.value).toMatchObject({ code: "INVALID_BUNDLE" });
+    }
+    expect(repeated.error?.status).toBe(422);
+    expect(same.error).toBeNull();
+    expect(same.data).toMatchObject({ version: pack.version });
+    expect(await readPack(pack.id)).toEqual(pack);
+
+    const single = await component(500, 3);
+    const product = await read(single.productId);
+    const { error } = await api
+      .products({ id: product.id })
+      .patch(
+        { variants: { update: [{ id: single.id, slotIds: [] }] } },
+        { headers: { "x-version": product.version } },
+      );
+    expect(error?.value).toMatchObject({ code: "VARIANT_KIND_MISMATCH" });
   });
 
   it("keeps 1 to MAX_BUNDLE_SLOTS slots per variant, one option per slot, and a variant", async () => {
