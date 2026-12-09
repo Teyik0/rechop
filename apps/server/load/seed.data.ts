@@ -1590,7 +1590,9 @@ async function seedCatalog(
       ),
   );
   await analyze(tx);
-  await step("packs", seedPacks(tx, packaging));
+  if (NUM_PACKS) {
+    await step("packs", seedPacks(tx, packaging));
+  }
   await analyze(tx);
   const { placed, withPacks } = await step("orders", seedOrders(tx, customers));
   console.log(
