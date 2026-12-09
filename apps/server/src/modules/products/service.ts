@@ -38,6 +38,7 @@ import {
   productTranslationTable,
   productVariantTable,
 } from "../../../drizzle/schema";
+import { SNAPSHOT } from "../carts/constants";
 import { writeCartSelections } from "../carts/helpers/selections";
 import { categoryService } from "../categories/service";
 import { CollectionFull } from "../collections/errors";
@@ -95,6 +96,7 @@ import {
   refreshPerUnit,
   stockRatio,
 } from "./helpers/listing";
+import { pagePicks, pickOption } from "./helpers/picks";
 import { productPurge, renamed } from "./helpers/purge";
 import {
   bundleOnlyCounts,
@@ -286,6 +288,28 @@ export const productService = {
 
   async getById(query: uuidGuard & ProductModel.countQuery) {
     return (await find(query)) ?? new ProductNotFound();
+  },
+
+  async picks({
+    id,
+    optionId,
+    status: productStatus,
+    ...page
+  }: uuidGuard & { optionId: string } & Omit<
+      ProductModel.picksQuery,
+      "locale"
+    > &
+    ProductModel.countQuery) {
+    return await db.transaction(async (tx) => {
+      const collectionId = await pickOption(tx, {
+        id,
+        optionId,
+        status: productStatus,
+      });
+      return collectionId instanceof Error
+        ? collectionId
+        : await pagePicks(tx, collectionId, page);
+    }, SNAPSHOT);
   },
 
   async getBySlug({

@@ -109,7 +109,10 @@ const labelsOf = (
   return Object.keys(labels).length ? labels : null;
 };
 
-const pickable = (variant: LoadedVariant, product: LoadedProduct | null) => ({
+export const pickView = (
+  variant: LoadedVariant,
+  product: LoadedProduct | null,
+) => ({
   variantId: variant.id,
   productId: variant.productId,
   productName: textByLocale(product?.translations ?? [], "name"),
@@ -175,7 +178,7 @@ const drawsOf = (slots: LoadedSlot[]): ChoiceDraw[] =>
 function optionView(option: LoadedOption): BundleOption {
   const { id, priceDelta, variant, inventory, collection } = option;
   if (variant) {
-    return { id, ...pickable(variant, variant.product), priceDelta };
+    return { id, ...pickView(variant, variant.product), priceDelta };
   }
   if (inventory) {
     return {
@@ -193,7 +196,7 @@ function optionView(option: LoadedOption): BundleOption {
     collectionName: textByLocale(picked.translations, "name"),
     priceDelta,
     variants: eligible(option)
-      .map(({ variant: one, product }) => pickable(one, product))
+      .map(({ variant: one, product }) => pickView(one, product))
       .toSorted(
         (a, b) =>
           Number(a.stockState === "out") - Number(b.stockState === "out"),

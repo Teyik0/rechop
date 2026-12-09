@@ -199,6 +199,18 @@ export const commentsQuery = t.ObjectClosed({
   take: take(15, 50),
 });
 export type commentsQuery = UnwrapSchema<typeof commentsQuery>;
+export const picksQuery = t.ObjectClosed({
+  locale: localeCode,
+  cursor: t.Optional(
+    t.String({
+      pattern:
+        "^[01]\\.[0-9]{1,9}\\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      description: "The next of the page before. Omit it for the first page.",
+    }),
+  ),
+  take: take(MAX_PICKABLE_VARIANTS, MAX_PICKABLE_VARIANTS),
+});
+export type picksQuery = UnwrapSchema<typeof picksQuery>;
 export const countQuery = t.ObjectClosed({
   status: t.Optional(productStatus),
 });
@@ -691,11 +703,30 @@ const collectionOption = <T extends Text>(text: T) =>
       ...optionPrice,
       variants: t.Array(pickable(text), {
         maxItems: MAX_PICKABLE_VARIANTS,
-        description: `What the customer may pick: the variants of the published single products of the collection, bundle-only ones included, those in stock first, then in collection order, at most ${MAX_PICKABLE_VARIANTS}.`,
+        description: `What the customer may pick: the variants of the published single products of the collection, bundle-only ones included, those in stock first, then in collection order, at most ${MAX_PICKABLE_VARIANTS}: page through all of them with GET /products/{id}/picks/{optionId}.`,
       }),
     },
     { description: "Any variant of a collection." },
   );
+
+const picksPage = <T extends Text>(text: T) =>
+  t.ObjectClosed({
+    picks: t.Array(pickable(text), {
+      maxItems: MAX_PICKABLE_VARIANTS,
+      description:
+        "What the customer may pick in a collection option, in the order of its inline variants: those in stock first, then in collection order, then by variant id.",
+    }),
+    next: t.Nullable(
+      t.String({
+        description:
+          "Pass it as cursor to read the next page, or null on the last one.",
+      }),
+    ),
+  });
+
+export const picksResult = picksPage(translated);
+export type picksResult = UnwrapSchema<typeof picksResult>;
+export const publicPicksResult = picksPage(t.String());
 
 const bundleSlots = <O extends Parameters<typeof t.ArrayUnbounded>[0]>(
   options: O,

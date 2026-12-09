@@ -47,7 +47,7 @@ const countedStock = {
   lowStockAt: true,
 } as const;
 
-const pickableVariant = {
+export const pickableVariant = {
   columns: { id: true, sku: true, price: true, productId: true },
   orderBy: { id: "asc" },
   with: {

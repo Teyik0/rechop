@@ -813,6 +813,129 @@ describe.concurrent("Packs with choices", () => {
     await expectNoDrift(testDb);
   });
 
+  it("pages through every pick of a collection, past the ones inlined in the pack", async () => {
+    const [shared, extra] = await Promise.all([
+      createSharedVariants(testDb, {
+        quantity: 1,
+        usages: Array.from({ length: 100 }, () => 1),
+      }),
+      component(900, 5),
+    ]);
+    const [fixed] = shared;
+    expectDefined(fixed);
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post(
+        collectionBody([fixed.productId, extra.productId]),
+      );
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+    const { data: posted, error: postError } = await api.products.post(
+      packBody([
+        choiceBox([
+          { quantity: 1, options: [{ variantId: fixed.id }] },
+          { quantity: 1, options: [{ collectionId: collection.id }] },
+        ]),
+      ]),
+    );
+    expect(postError).toBeNull();
+    expectDefined(posted);
+    const { data: read, error: readError } = await api
+      .products({ id: posted.id })
+      .get({ query });
+    expect(readError).toBeNull();
+    expectDefined(read);
+    const variant = firstVariant(adminView(read) as Bundle);
+    expect(variant.stockState).toBe("in");
+    const [fixedOption] = variant.slots[0]?.options ?? [];
+    const [picked] = variant.slots[1]?.options ?? [];
+    expectDefined(fixedOption);
+    expectDefined(picked);
+    if (!("variants" in picked)) {
+      throw new Error("The second slot offers a collection");
+    }
+    expect(picked.variants).toHaveLength(100);
+    expect(picked.variants.map((pick) => pick.variantId)).not.toContain(
+      extra.id,
+    );
+
+    const picks = api.products({ id: posted.id }).picks({
+      optionId: picked.id,
+    });
+    const { data: first, error: firstError } = await picks.get({ query });
+    expect(firstError).toBeNull();
+    expectDefined(first);
+    expect(first.picks).toEqual(picked.variants);
+    expectDefined(first.next);
+    const { data: second, error: secondError } = await picks.get({
+      query: { ...query, cursor: first.next },
+    });
+    expect(secondError).toBeNull();
+    expect(second).toEqual({
+      picks: [
+        {
+          variantId: extra.id,
+          productId: extra.productId,
+          productName: expect.any(Object),
+          label: null,
+          sku: expect.any(String),
+          price: 900,
+          stockState: "in",
+        },
+      ],
+      next: null,
+    });
+
+    const { data: small, error: smallError } = await picks.get({
+      query: { ...query, take: 60 },
+    });
+    expect(smallError).toBeNull();
+    expectDefined(small?.next);
+    const { data: rest, error: restError } = await picks.get({
+      query: { ...query, take: 60, cursor: small.next },
+    });
+    expect(restError).toBeNull();
+    expect([...small.picks, ...(rest?.picks ?? [])]).toEqual([
+      ...first.picks,
+      ...(second?.picks ?? []),
+    ]);
+    expect(rest?.next).toBeNull();
+
+    const { data: shown, error: shownError } = await visitor
+      .products({ id: posted.id })
+      .picks({ optionId: picked.id })
+      .get({ query: { ...query, cursor: first.next } });
+    expect(shownError).toBeNull();
+    expect(shown?.picks).toMatchObject([
+      { variantId: extra.id, productName: expect.any(String) },
+    ]);
+
+    const missing = await Promise.all([
+      api
+        .products({ id: posted.id })
+        .picks({ optionId: fixedOption.id })
+        .get({ query }),
+      api
+        .products({ id: posted.id })
+        .picks({ optionId: Bun.randomUUIDv7() })
+        .get({ query }),
+      api
+        .products({ id: Bun.randomUUIDv7() })
+        .picks({ optionId: picked.id })
+        .get({ query }),
+      picks.get({ query: { ...query, cursor: "next" } }),
+    ]);
+    expect(missing.map(({ error }) => error?.status)).toEqual([
+      404, 404, 404, 422,
+    ]);
+    expect(missing.map(({ error }) => error?.value)).toMatchObject([
+      { code: "OPTION_NOT_FOUND" },
+      { code: "OPTION_NOT_FOUND" },
+      { code: "PRODUCT_NOT_FOUND" },
+      {},
+    ]);
+    await expectNoDrift(testDb);
+  });
+
   it("follows the stock of a collection's products", async () => {
     const [first, second] = await Promise.all([
       component(300, 1),

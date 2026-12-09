@@ -10,6 +10,14 @@ export class ProductNotFound extends HTTPError.id(
   override readonly detail = "Product not found";
 }
 
+export class PickOptionNotFound extends HTTPError.id(
+  "OPTION_NOT_FOUND",
+  "Not Found",
+) {
+  override readonly detail =
+    "This pack has no collection option with this id. Use an option id from get_product.";
+}
+
 export class ProductNameTaken extends HTTPError.id(
   "PRODUCT_NAME_ALREADY_EXISTS",
   "Conflict",

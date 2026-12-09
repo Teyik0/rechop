@@ -14,7 +14,7 @@ import { localeQuery } from "../locales/model";
 import { localePlugin } from "../locales/plugin";
 import { resolveProduct, resolveText } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
-import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
+import { t, TAKE_MAX, uuid, uuidGuard, versionHeaders } from "../shared";
 import { BundleOnlyFilterForbidden, StockSortForbidden } from "./errors";
 import * as ProductModel from "./model";
 import { productService } from "./service";
@@ -321,6 +321,39 @@ export const productsRouter = new Elysia({
       return product instanceof Error || isAdmin(user)
         ? product
         : publicProduct(product, query.locale);
+    },
+  )
+  .get(
+    "/:id/picks/:optionId",
+    {
+      access: "optional",
+      liveLocale: true,
+      params: t.Object({ optionId: uuid }),
+      query: ProductModel.picksQuery,
+      response: {
+        200: t.Union([
+          ProductModel.picksResult,
+          ProductModel.publicPicksResult,
+        ]),
+      },
+      mcp: {
+        name: "list_option_picks",
+        audience: ["admin", "shop"],
+        description: `Page through every variant a customer may pick in a collection option of a pack, ${ProductModel.MAX_PICKABLE_VARIANTS} at most per page, in the order get_product lists them inline. Pass next back as cursor until it is null.`,
+      },
+    },
+    async ({ params, query: { locale, ...page }, user }) => {
+      const picks = await productService.picks({
+        ...params,
+        ...page,
+        ...visibility(user),
+      });
+      return picks instanceof Error || isAdmin(user)
+        ? picks
+        : {
+            ...picks,
+            picks: picks.picks.map((pick) => resolvePickable(pick, locale)),
+          };
     },
   )
   .get(
