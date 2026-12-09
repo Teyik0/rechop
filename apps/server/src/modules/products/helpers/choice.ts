@@ -7,6 +7,7 @@ import {
   eq,
   exists,
   inArray,
+  isNotNull,
   isNull,
   or,
   sql,
@@ -267,12 +268,15 @@ export function packStats(
     .as(name);
 }
 
-export function stockUses(tx: Pick<Tx, "select">, inventoryId: SQLWrapper) {
+export function stockUses(tx: Pick<Tx, "select">, inventoryIds?: string[]) {
   const sibling = alias(bundleSlotOptionTable, "sibling");
   const { quantityPerUnit } = variantInventoryTable;
   return unionAll(
     tx
       .select({
+        inventoryId: sql<string>`${variantInventoryTable.inventoryId}`.as(
+          "inventoryId",
+        ),
         least: sql<number>`${quantityPerUnit}`.as("least"),
         most: sql<number>`${quantityPerUnit}`.as("most"),
         productId: sql<string>`${variantInventoryTable.productId}`.as(
@@ -280,9 +284,15 @@ export function stockUses(tx: Pick<Tx, "select">, inventoryId: SQLWrapper) {
         ),
       })
       .from(variantInventoryTable)
-      .where(eq(variantInventoryTable.inventoryId, inventoryId)),
+      .where(
+        inventoryIds &&
+          inArray(variantInventoryTable.inventoryId, inventoryIds),
+      ),
     tx
       .select({
+        inventoryId: sql<string>`${bundleSlotOptionTable.inventoryId}`.as(
+          "inventoryId",
+        ),
         least: sql<number>`case when ${exists(
           tx
             .select({ id: sibling.id })
@@ -306,7 +316,9 @@ export function stockUses(tx: Pick<Tx, "select">, inventoryId: SQLWrapper) {
       )
       .where(
         and(
-          eq(bundleSlotOptionTable.inventoryId, inventoryId),
+          inventoryIds
+            ? inArray(bundleSlotOptionTable.inventoryId, inventoryIds)
+            : isNotNull(bundleSlotOptionTable.inventoryId),
           isChoice(bundleSlotTable.bundleVariantId),
         ),
       ),

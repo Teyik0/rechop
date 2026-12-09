@@ -6,7 +6,6 @@ import {
   asc,
   count,
   eq,
-  exists,
   gt,
   inArray,
   lte,
@@ -16,6 +15,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import {
   inventoryTable,
@@ -52,15 +52,18 @@ export async function refreshListing(
   }
   const among = (column: SQLWrapper) =>
     productIds && sql`${column} = any(${`{${productIds.join(",")}}`}::uuid[])`;
-  await tx
-    .select({ id: productTable.id })
+  const locked = await tx
+    .select({ kind: productTable.kind })
     .from(productTable)
     .where(among(productTable.id))
     .orderBy(asc(productTable.id))
     .for("no key update");
   const { quantityPerUnit } = variantInventoryTable;
   const { lowStockAt, dimension } = inventoryTable;
-  const packs = packStats(tx, among, fillChoices(await choiceDraws(tx, among)));
+  const draws = locked.some(({ kind }) => kind === "BUNDLE")
+    ? await choiceDraws(tx, among)
+    : [];
+  const packs = packStats(tx, among, fillChoices(draws));
   const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
   const variants = tx
     .select({
@@ -201,32 +204,33 @@ export async function refreshPerUnit(
   if (inventoryIds?.length === 0) {
     return;
   }
-  const drawn = (pick: (uses: ReturnType<typeof stockUses>) => SQLWrapper) => {
-    const uses = stockUses(tx, inventoryTable.id);
-    return sql`${tx.select({ value: sql`${pick(uses)}` }).from(uses)}`;
-  };
-  const selling = sql`coalesce(${drawn(
-    (uses) =>
-      sql`bool_or(${exists(
-        tx
-          .select({ id: productTable.id })
-          .from(productTable)
-          .where(
-            and(
-              eq(productTable.id, uses.productId),
-              eq(productTable.status, "PUBLISHED"),
-            ),
-          ),
-      )})`,
-  )}, false)`;
+  const stock = alias(inventoryTable, "stock");
+  const uses = stockUses(tx, inventoryIds);
+  const drawn = tx
+    .select({
+      id: stock.id,
+      least: min(uses.least).as("drawnLeast"),
+      most: max(uses.most).as("drawnMost"),
+      selling:
+        sql<boolean>`coalesce(bool_or(${eq(productTable.status, "PUBLISHED")}), false)`.as(
+          "drawnSelling",
+        ),
+    })
+    .from(stock)
+    .leftJoin(uses, eq(uses.inventoryId, stock.id))
+    .leftJoin(productTable, eq(productTable.id, uses.productId))
+    .where(inventoryIds && inArray(stock.id, inventoryIds))
+    .groupBy(stock.id)
+    .as("drawn");
   await tx
     .update(inventoryTable)
     .set({
-      minPerUnit: drawn((uses) => min(uses.least)),
-      maxPerUnit: drawn((uses) => max(uses.most)),
-      selling,
+      minPerUnit: sql`${drawn.least}`,
+      maxPerUnit: sql`${drawn.most}`,
+      selling: sql`${drawn.selling}`,
     })
-    .where(inventoryIds && inArray(inventoryTable.id, inventoryIds));
+    .from(drawn)
+    .where(eq(inventoryTable.id, drawn.id));
 }
 
 export interface StockMove {
