@@ -1,0 +1,22 @@
+apps/storefront/src/app/layout.tsx
+  s_5392197dc266a6::t_57f2c471a2f1f0 81
+apps/storefront/src/components/languages.tsx
+  s_5392197dc266a6::t_67cb24ef449a7c 30-39
+  s_5392197dc266a6::t_fd9e47ade7d686 24-29,40-44,49,53,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ed181a5f6e8bc6948cd66e9b142b1892174f21ad",
+  "prompts": {},
+  "sessions": {
+    "s_5392197dc266a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdbdbda7-c008-4263-81d9-4616b4cd2454",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
