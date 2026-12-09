@@ -693,6 +693,44 @@ describe.concurrent("Packs with choices", () => {
     await expectNoDrift(testDb);
   });
 
+  it("keeps a pack sellable while too many allocations stand between it and a proof it is out", async () => {
+    const units = await Promise.all(
+      Array.from({ length: 7 }, (_, index) => component(400 + index, 1)),
+    );
+    const pigeonholes = (count: number) =>
+      choiceBox(
+        Array.from({ length: count + 1 }, () => ({
+          quantity: 1,
+          options: units
+            .slice(0, count)
+            .map((unit) => ({ variantId: unit.id })),
+        })),
+      );
+    const states = await Promise.all(
+      [3, 7].map(async (count) => {
+        const { data: posted, error: postError } = await api.products.post(
+          packBody([pigeonholes(count)]),
+        );
+        expect(postError).toBeNull();
+        expectDefined(posted);
+        const { data: read, error: readError } = await api
+          .products({ id: posted.id })
+          .get({ query });
+        expect(readError).toBeNull();
+        expectDefined(read);
+        return [
+          read.stockState,
+          firstVariant(adminView(read) as Bundle).stockState,
+        ];
+      }),
+    );
+    expect(states).toEqual([
+      ["out", "out"],
+      ["in", "in"],
+    ]);
+    await expectNoDrift(testDb);
+  });
+
   it("counts a stock its options share once, and prices from the options a customer can pick", async () => {
     const [light, heavy] = await createSharedVariants(testDb, {
       quantity: 500,
