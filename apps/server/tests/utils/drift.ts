@@ -225,7 +225,7 @@ export const bundleStockDrift = async ({ db }: Reader) => {
             "inventoryId",
           ),
         quantityPerUnit:
-          sql<number>`sum(${bundleSlotTable.quantity} * coalesce(${component.quantityPerUnit}, 1))::int`.as(
+          sql<number>`sum(${bundleSlotTable.quantity} * coalesce(${component.quantityPerUnit}, 1))::bigint`.as(
             "quantityPerUnit",
           ),
       })

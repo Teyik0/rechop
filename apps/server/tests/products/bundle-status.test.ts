@@ -257,6 +257,7 @@ describe.concurrent("Statuses of packs and the products they hold", () => {
     ]);
     expect(status).toBe(200);
     expect(await read(id)).toMatchObject({ status: "PUBLISHED" });
+    expect(await read(held.productId)).toMatchObject({ status: "PUBLISHED" });
     await expectNoDrift(testDb);
   });
 
