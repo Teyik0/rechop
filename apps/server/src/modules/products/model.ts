@@ -465,6 +465,21 @@ export const patchBody = t.Refine(
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
+const bulkVariants = t.IdOperations(
+  "Variant",
+  {
+    update: t.OptionalArray(
+      t.ObjectClosed({
+        id: uuid,
+        names: textEdits(nameLowerPatternWithNumber),
+      }),
+      MAX_OPERATIONS,
+    ),
+  },
+  "Only a pack's variants, and only their names.",
+);
+export type bulkVariants = UnwrapSchema<typeof bulkVariants>;
+
 const bulkProduct = t.ObjectClosed(
   {
     id: uuid,
@@ -472,6 +487,7 @@ const bulkProduct = t.ObjectClosed(
     translations: t.Optional(productTranslationEdits),
     status: t.Optional(productStatus),
     collections: t.Optional(t.References("Collection")),
+    variants: t.Optional(bulkVariants),
   },
   { minProperties: 3 },
 );

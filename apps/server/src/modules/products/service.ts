@@ -51,6 +51,7 @@ import { referenced, uploadFileErrStatus } from "../shared";
 import { RELINKED } from "./constants";
 import {
   BundleStockTooLarge,
+  BundleVariantNameTaken,
   InsufficientStock,
   ProductCategoryNotFound,
   ProductCollectionNotFound,
@@ -69,6 +70,7 @@ import {
   VariantSkuTaken,
 } from "./errors";
 import { readBulk, reviewBulk } from "./helpers/bulk";
+import { renameBundleVariants } from "./helpers/bundle-variants";
 import { patchBundle, postBundle } from "./helpers/bundle-writes";
 import {
   blockingPacks,
@@ -722,13 +724,20 @@ export const productService = {
 
   async bulkPatch({ products }: ProductModel.bulkPatchBody) {
     const ids = products.map((product) => product.id);
-    const translating = products.some((product) => product.translations);
+    const translating = products.some(
+      (product) => product.translations || product.variants,
+    );
     let freed: string[] = [];
     let neighbours: string[] = [];
     let pagesMayMove = false;
     const attempt = () =>
       catchConstraints(
-        [ProductNameTaken, ProductCollectionNotFound, CollectionFull],
+        [
+          ProductNameTaken,
+          BundleVariantNameTaken,
+          ProductCollectionNotFound,
+          CollectionFull,
+        ],
         db.transaction(async (tx) => {
           const locales = translating ? await lockLocales(tx) : [];
           const related = linkedProducts(await bundleLinks(tx, ids));
@@ -780,6 +789,7 @@ export const productService = {
             reviewed.translations,
             locales,
           );
+          await renameBundleVariants(tx, reviewed.renames);
           await setCollections(tx, reviewed.memberships);
           await refreshPerUnit(
             tx,
@@ -804,6 +814,7 @@ export const productService = {
   },
 
   async delete({ id }: uuidGuard) {
+    let held: string[] = [];
     const attempt = () =>
       catchConstraints(
         [
@@ -827,6 +838,9 @@ export const productService = {
           if (await relinkedStock(tx, [id], stocks)) {
             return RELINKED;
           }
+          held = (await bundleLinks(tx, [id])).flatMap(
+            ({ bundleId, productId }) => (bundleId === id ? [productId] : []),
+          );
           const packs = await bundlesOf(
             tx,
             (
@@ -891,7 +905,7 @@ export const productService = {
       );
     const outcome = await settle(attempt);
     return purgeOnSuccess(outcome, {
-      stale: [tag.products],
+      stale: [tag.products, ...new Set(held.map(tag.product))],
       gone: [tag.product(id)],
     });
   },

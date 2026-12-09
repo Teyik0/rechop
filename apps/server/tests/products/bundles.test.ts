@@ -891,6 +891,80 @@ describe.concurrent("Packs", () => {
     });
   });
 
+  it("renames pack variants in a bulk edit", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const [first, second] = await Promise.all([
+      created([
+        { ...duo(a, b), names: named("small") },
+        { ...duo(b, a), names: named("large") },
+      ]),
+      created([duo(a, b)]),
+    ]);
+    const [small, large] = first.variants;
+    expectDefined(small);
+    expectDefined(large);
+    const single = await read(a.productId);
+    const rename = (id: string, name: string) => ({
+      id,
+      names: { update: named(name) },
+    });
+
+    const { error: refused } = await api.products.bulk.patch({
+      products: [
+        {
+          id: first.id,
+          version: first.version,
+          variants: { update: [rename(small.id, "large")] },
+        },
+        {
+          id: second.id,
+          version: second.version,
+          variants: { update: [rename(small.id, "spare")] },
+        },
+        {
+          id: single.id,
+          version: single.version,
+          variants: { update: [rename(a.id, "loose")] },
+        },
+      ],
+    });
+    expect(refused).toMatchObject({
+      status: 422,
+      value: {
+        code: "BULK_PRODUCTS_REJECTED",
+        details: {
+          products: expect.arrayContaining(
+            [
+              { id: first.id, code: "BUNDLE_VARIANT_NAME_ALREADY_EXISTS" },
+              { id: second.id, code: "PRODUCT_VARIANT_NOT_FOUND" },
+              { id: single.id, code: "VARIANT_KIND_MISMATCH" },
+            ].map(expect.objectContaining),
+          ),
+        },
+      },
+    });
+
+    const { error } = await api.products.bulk.patch({
+      products: [
+        {
+          id: first.id,
+          version: first.version,
+          variants: {
+            update: [rename(small.id, "large"), rename(large.id, "small")],
+          },
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    expect(await readPack(first.id)).toMatchObject({
+      version: first.version + 1,
+      variants: [
+        { id: small.id, names: { [LOCALE]: "large" } },
+        { id: large.id, names: { [LOCALE]: "small" } },
+      ],
+    });
+  });
+
   it("keeps a product in the shop while a pack holds it", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);

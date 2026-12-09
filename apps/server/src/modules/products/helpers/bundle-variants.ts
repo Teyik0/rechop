@@ -9,6 +9,7 @@ import {
   productVariantTable,
 } from "../../../../drizzle/schema";
 import type { textEdits, textTranslation } from "../../locales/model";
+import { written } from "../../locales/model";
 import type * as ProductModel from "../model";
 
 export type ProductOf = Map<string, string>;
@@ -70,10 +71,9 @@ async function insertSlots(
 
 async function insertNames(
   tx: Tx,
-  productId: string,
-  names: { variantId: string; texts: textTranslation[] }[],
+  names: { productId: string; variantId: string; texts: textTranslation[] }[],
 ) {
-  const rows = names.flatMap(({ variantId, texts }) =>
+  const rows = names.flatMap(({ productId, variantId, texts }) =>
     texts.map(({ locale, name }) => ({ variantId, productId, locale, name })),
   );
   if (rows.length) {
@@ -111,8 +111,7 @@ export async function insertBundleVariants(
     .values(rows.map(({ names, slots, ...row }) => row));
   await insertNames(
     tx,
-    productId,
-    rows.map(({ id, names }) => ({ variantId: id, texts: names })),
+    rows.map(({ id, names }) => ({ productId, variantId: id, texts: names })),
   );
   await insertSlots(
     tx,
@@ -123,10 +122,25 @@ export async function insertBundleVariants(
   return rows.map(({ id }) => id);
 }
 
-async function deleteNames(
-  tx: Tx,
-  removed: { variantId: string; edits: textEdits }[],
-) {
+export interface VariantRename {
+  edits: textEdits;
+  productId: string;
+  variantId: string;
+}
+
+export async function renameBundleVariants(tx: Tx, renamed: VariantRename[]) {
+  await deleteNames(tx, renamed);
+  await insertNames(
+    tx,
+    renamed.map(({ productId, variantId, edits }) => ({
+      productId,
+      variantId,
+      texts: written(edits),
+    })),
+  );
+}
+
+async function deleteNames(tx: Tx, removed: VariantRename[]) {
   const cleared = removed.flatMap(({ variantId, edits }) => {
     const locales = [
       ...(edits.delete ?? []),
@@ -301,17 +315,11 @@ export async function writeBundleVariants(
       restocked.push(id);
     }
   }
-  const renamed = update.flatMap(({ id, names }) =>
-    names ? [{ variantId: id, edits: names }] : [],
-  );
-  await deleteNames(tx, renamed);
-  await insertNames(
+  await renameBundleVariants(
     tx,
-    productId,
-    renamed.map(({ variantId, edits }) => ({
-      variantId,
-      texts: [...(edits.create ?? []), ...(edits.update ?? [])],
-    })),
+    update.flatMap(({ id, names }) =>
+      names ? [{ productId, variantId: id, edits: names }] : [],
+    ),
   );
   const created = await insertBundleVariants(tx, productId, create, productOf);
   return [...restocked, ...created];

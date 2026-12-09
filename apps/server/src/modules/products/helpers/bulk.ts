@@ -9,24 +9,29 @@ import { VersionConflict } from "../../errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
 import { defaultLocale } from "../../locales/helpers/queries";
 import {
+  editedTexts,
   editProblems,
   translationProblems,
 } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
-import { localeEntries } from "../../locales/model";
+import { localeEntries, written } from "../../locales/model";
 import type { References } from "../../shared";
-import { referenced } from "../../shared";
+import { referenced, repeated } from "../../shared";
 import {
   BulkProductsRejected,
   BundleComponentArchived,
   BundleComponentUnpublished,
+  BundleVariantNameTaken,
   ProductCollectionNotFound,
   ProductNameTaken,
   ProductNotFound,
+  ProductVariantNotFound,
+  VariantKindMismatch,
 } from "../errors";
 import type * as ProductModel from "../model";
 import { bundlePublishProblem } from "../validators/bundles";
 import { validateChange } from "../validators/change";
+import type { VariantRename } from "./bundle-variants";
 import type { BundleLink } from "./bundles";
 import { blockingPacks, inBundleProblem } from "./bundles";
 import { renamed } from "./purge";
@@ -53,18 +58,27 @@ export async function readBulk(tx: Tx, ids: string[]) {
       },
       variants: {
         columns: { id: true, price: true },
-        with: { attributeValues: { columns: { id: true } } },
+        with: {
+          attributeValues: { columns: { id: true } },
+          names: { columns: { locale: true, name: true } },
+        },
       },
     },
   });
   return new Map(
-    products.map(({ translations, ...product }) => [
+    products.map(({ translations, variants, ...product }) => [
       product.id,
       {
         ...product,
         translations: Object.fromEntries(
           translations.map(({ locale, ...text }) => [locale, text]),
         ) as ProductModel.productResult["translations"],
+        variants: variants.map(({ names, ...variant }) => ({
+          ...variant,
+          names: Object.fromEntries(
+            names.map(({ locale, name }) => [locale, name]),
+          ) as { [code in languageCode]?: string },
+        })),
       },
     ]),
   );
@@ -91,6 +105,59 @@ const problemOf = (
 });
 
 type Found = NonNullable<ReturnType<Current["get"]>>;
+
+type Renames = NonNullable<ProductModel.bulkVariants["update"]>;
+
+function variantNameProblems(
+  found: Found,
+  renames: Renames,
+  locales: LockedLocales,
+): Error[] {
+  if (!renames.length) {
+    return [];
+  }
+  if (found.kind !== "BUNDLE") {
+    return [
+      new VariantKindMismatch(
+        "A single product's variants have no names to edit: their labels come from their attribute values",
+      ),
+    ];
+  }
+  const unknown = renames.flatMap(({ id }) =>
+    found.variants.some((variant) => variant.id === id) ? [] : [id],
+  );
+  if (unknown.length) {
+    return [new ProductVariantNotFound(unknown)];
+  }
+  const after = found.variants.map((variant) => {
+    const edits = renames.find(({ id }) => id === variant.id)?.names;
+    const names = { ...variant.names };
+    for (const locale of edits?.delete ?? []) {
+      delete names[locale];
+    }
+    for (const { locale, name } of written(edits)) {
+      names[locale] = name;
+    }
+    return localeEntries(names).map(([locale, name]) => `${locale}:${name}`);
+  });
+  const taken = repeated(after.flat());
+  return [
+    ...renames.flatMap(({ id, names }) =>
+      editProblems(
+        { field: "variants", owner: `Variant ${id}`, id },
+        found.variants.find((variant) => variant.id === id)?.names ?? {},
+        names,
+      ),
+    ),
+    ...translationProblems(locales, {
+      edited: renames.map(({ names }) => ({
+        field: "variants",
+        texts: editedTexts(names),
+      })),
+    }),
+    ...(taken ? [new BundleVariantNameTaken()] : []),
+  ];
+}
 
 function changeProblems(
   product: ProductModel.bulkPatchBody["products"][number],
@@ -135,6 +202,9 @@ function changeProblems(
   );
   const problems: Problem[] = [
     ...untranslated.map((error) => ({ error })),
+    ...variantNameProblems(found, product.variants?.update ?? [], locales).map(
+      (error) => ({ error }),
+    ),
     ...(invalid ? [{ error: invalid }] : []),
     ...(missing.length
       ? [{ error: new ProductCollectionNotFound(missing) }]
@@ -300,6 +370,7 @@ export async function reviewBulk(
   const collections = await knownCollections(tx, products);
   const translations: TranslationChange[] = [];
   const memberships: ({ productId: string } & References)[] = [];
+  const renames: VariantRename[] = [];
   const fallback =
     locales.find((locale) => locale.isDefault)?.code ??
     (await defaultLocale)[0]?.code;
@@ -342,6 +413,13 @@ export async function reviewBulk(
     if (product.collections) {
       memberships.push({ productId: product.id, ...product.collections });
     }
+    renames.push(
+      ...(product.variants?.update ?? []).map(({ id, names }) => ({
+        productId: product.id,
+        variantId: id,
+        edits: names,
+      })),
+    );
     pagesMayMove ||=
       product.status !== undefined ||
       renamed(product.translations, found.translations);
@@ -358,5 +436,5 @@ export async function reviewBulk(
 
   return problems.length
     ? new BulkProductsRejected(problems)
-    : { translations, memberships, pagesMayMove };
+    : { translations, memberships, renames, pagesMayMove };
 }
