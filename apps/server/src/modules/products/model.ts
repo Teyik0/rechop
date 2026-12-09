@@ -322,13 +322,11 @@ export const slotOperations = t.CrudOperations(
 );
 export type slotOperations = UnwrapSchema<typeof slotOperations>;
 
-const bundleVariantName = nameLowerPatternWithNumber;
-
 export const bundleVariantCreate = t.ObjectClosed({
   price,
   sku: t.Optional(t.String({ minLength: 3 })),
   currency: t.Optional(currency),
-  names: textTranslations(bundleVariantName),
+  names: textTranslations(nameLowerPatternWithNumber),
   slots: t.Array(slotCreate, { minItems: 1, maxItems: MAX_BUNDLE_SLOTS }),
 });
 export type bundleVariantCreate = UnwrapSchema<typeof bundleVariantCreate>;
@@ -337,7 +335,7 @@ const bundleVariantEdit = t.Edit({
   price: t.Optional(price),
   sku: t.Optional(t.String({ minLength: 3 })),
   currency: t.Optional(currency),
-  names: t.Optional(textEdits(bundleVariantName)),
+  names: t.Optional(textEdits(nameLowerPatternWithNumber)),
   slots: t.Optional(slotOperations),
   slotIds: t.Optional(
     t.Array(uuid, {
