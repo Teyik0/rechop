@@ -1,5 +1,7 @@
 import type { itemsBody } from "@spice-world/server/modules/carts/model";
 
+import { m } from "../paraglide/messages";
+
 export type CartItems = itemsBody["items"];
 
 const KEY = "spice-world:panier";
@@ -89,36 +91,32 @@ export const withQuantity = (
 export const countOf = (items: readonly { quantity: number }[]) =>
   items.reduce((sum, { quantity }) => sum + quantity, 0);
 
-const ERRORS: Record<string, string> = {
-  ADDRESS_NOT_FOUND:
-    "Cette adresse est introuvable. Vérifiez le numéro, la rue, le code postal et la ville.",
-  CART_EMPTY: "Votre panier est vide.",
-  CART_FULL: "Votre panier contient déjà 100 articles différents.",
-  DISCOUNT_ALREADY_USED: "Vous avez déjà utilisé ce code.",
-  DISCOUNT_ATTEMPTS_EXCEEDED: "Trop d’essais. Réessayez dans quelques minutes.",
-  DISCOUNT_CODE_NOT_FOUND: "Ce code n’existe pas.",
-  DISCOUNT_EXHAUSTED: "Ce code n’est plus disponible.",
-  DISCOUNT_HELD: "Ce code est réservé par une commande en cours de paiement.",
-  DISCOUNT_NOT_APPLICABLE: "Ce code ne s’applique pas à ce panier.",
-  INSUFFICIENT_STOCK: "Stock insuffisant pour cette quantité.",
-  ORDER_AMOUNT_TOO_LARGE:
-    "Ce panier dépasse le montant maximal d’une commande.",
-  PRICE_CHANGED: "Un prix vient de changer. Vérifiez votre panier.",
-  QUANTITY_TOO_LARGE: "Une ligne ne peut pas dépasser 10 000 articles.",
-  STRIPE_UNAVAILABLE: "Le paiement est momentanément indisponible. Réessayez.",
-  VARIANT_BUNDLE_ONLY: "Cet article se vend uniquement en coffret.",
-  VARIANT_NOT_AVAILABLE: "Cet article n’est plus disponible.",
+const ERRORS: Record<string, () => string> = {
+  ADDRESS_NOT_FOUND: m.cart_error_address_not_found,
+  CART_EMPTY: m.cart_error_empty,
+  CART_FULL: m.cart_error_full,
+  DISCOUNT_ALREADY_USED: m.cart_error_discount_already_used,
+  DISCOUNT_ATTEMPTS_EXCEEDED: m.cart_error_discount_attempts_exceeded,
+  DISCOUNT_CODE_NOT_FOUND: m.cart_error_discount_not_found,
+  DISCOUNT_EXHAUSTED: m.cart_error_discount_exhausted,
+  DISCOUNT_HELD: m.cart_error_discount_held,
+  DISCOUNT_NOT_APPLICABLE: m.cart_error_discount_not_applicable,
+  INSUFFICIENT_STOCK: m.cart_error_insufficient_stock,
+  ORDER_AMOUNT_TOO_LARGE: m.cart_error_order_amount_too_large,
+  PRICE_CHANGED: m.cart_error_price_changed,
+  QUANTITY_TOO_LARGE: m.cart_error_quantity_too_large,
+  STRIPE_UNAVAILABLE: m.cart_error_stripe_unavailable,
+  VARIANT_BUNDLE_ONLY: m.cart_error_variant_bundle_only,
+  VARIANT_NOT_AVAILABLE: m.cart_error_variant_not_available,
 };
 
 export const stockError = (available: number, held: number) => {
   if (available <= held) {
-    return held
-      ? "Votre panier contient déjà tout le stock disponible."
-      : "Le stock restant ne permet pas d’en ajouter.";
+    return held ? m.cart_stock_all_held() : m.cart_stock_none_left();
   }
   return held
-    ? `Il n’en reste que ${available}, dont ${held} déjà dans votre panier.`
-    : `Il n’en reste que ${available}.`;
+    ? m.cart_stock_left_held({ available, held })
+    : m.cart_stock_left({ available });
 };
 
 export const codeOf = (body: unknown) =>
@@ -130,4 +128,4 @@ export const codeOf = (body: unknown) =>
     : undefined;
 
 export const cartError = (code?: string) =>
-  (code && ERRORS[code]) || "Le panier est indisponible. Réessayez.";
+  (code && ERRORS[code]?.()) || m.cart_error_unavailable();

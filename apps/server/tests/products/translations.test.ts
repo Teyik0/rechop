@@ -547,6 +547,18 @@ describe.concurrent("Product translations", () => {
     expect(elsewhere.error).toMatchObject({ status: 404 });
   });
 
+  it("finds a product by its slug in another language", async () => {
+    const { product, names } = await bilingual();
+    const { data } = await anyone.products
+      .slug({ slug: names.fr.replaceAll(" ", "-") })
+      .get({ query: { locale: ENABLED } });
+    expect(data).toMatchObject({
+      id: product.id,
+      name: names.en,
+      slug: names.en.replaceAll(" ", "-"),
+    });
+  });
+
   it("gives an old slug back to a new product", async () => {
     const { product, names } = await bilingual();
     const { data: renamed } = await api.products({ id: product.id }).patch(

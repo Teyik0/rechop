@@ -1,0 +1,43 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "checkout_meta_title": "Checkout — Spice World",
+  "checkout_meta_description": "Complete your Spice World order: delivery and payment.",
+  "checkout_step": "Step 1 of 2 · Payment next",
+  "checkout_title": "Delivery",
+  "checkout_items": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item",
+        "countPlural=other": "{count} items"
+      }
+    }
+  ],
+  "checkout_edit_cart": "Edit cart",
+  "checkout_name_label": "Full name",
+  "checkout_name_error": "Enter the recipient’s name.",
+  "checkout_street_label": "Address",
+  "checkout_street_placeholder": "Street number and name",
+  "checkout_street_error": "Enter the street number and name.",
+  "checkout_line2_label": "Address line 2 (optional)",
+  "checkout_line2_placeholder": "Building, floor, door code…",
+  "checkout_line2_error": "200 characters maximum.",
+  "checkout_postal_code_label": "Postal code",
+  "checkout_postal_code_error": "Enter a 5-digit postal code.",
+  "checkout_city_label": "City",
+  "checkout_city_error": "Enter the city.",
+  "checkout_delivery_note": "Delivery within France only, shipped within 48 h.",
+  "checkout_fix_cart": "Fix the cart",
+  "checkout_address_unconfirmed": "{#b}We couldn’t verify this address.{/b} Correct it if needed, or confirm that it is accurate.",
+  "checkout_redirecting": "Redirecting to Stripe…",
+  "checkout_confirm_and_pay": "Confirm address and pay",
+  "checkout_pay": "Pay with Stripe",
+  "checkout_success_meta_title": "Order confirmed — Spice World",
+  "checkout_success_meta_description": "Your Spice World order is confirmed.",
+  "checkout_success_eyebrow": "Order confirmed",
+  "checkout_success_title": "Thank you, your spices are on their way.",
+  "checkout_success_detail": "A confirmation email is on its way. We ship your order within 48 h from Paris.",
+  "checkout_success_track": "Track my order",
+  "checkout_success_continue": "Continue shopping"
+}

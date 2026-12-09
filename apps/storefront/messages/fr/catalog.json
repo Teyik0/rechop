@@ -1,0 +1,89 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "catalog_collection_meta_title": "La collection — Spice World",
+  "catalog_collection_meta_description": "Toutes nos épices, choisies à la source et conditionnées à Paris.",
+  "catalog_collection_title": "La collection",
+  "catalog_collection_subtitle": "Toutes nos épices, choisies à la source.",
+  "catalog_families": "Familles",
+  "catalog_family_all": "Tout",
+  "catalog_sort_by": "Trier {#wide}par{/wide} {#current}{sort}{/current}",
+  "catalog_sort_newest": "Nouveautés",
+  "catalog_sort_price_asc": "Prix croissant",
+  "catalog_sort_price_desc": "Prix décroissant",
+  "catalog_sort_name": "Nom, de A à Z",
+  "catalog_results_for": "Résultats pour « {name} »",
+  "catalog_all_spices": "Toutes les épices",
+  "catalog_empty_search": "Rien pour « {name} ».",
+  "catalog_empty": "Aucune épice ici pour l’instant.",
+  "catalog_empty_hint": "Essayez un autre mot, ou parcourez toute la collection.",
+  "catalog_see_all": "Voir toutes les épices",
+  "catalog_suggestions": "Suggestions",
+  "catalog_load_more_failed": "Impossible de charger la suite, réessayez.",
+  "catalog_loading": "Chargement…",
+  "catalog_load_more": "Voir plus d’épices",
+  "catalog_shown": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} épice affichée",
+        "countPlural=other": "{count} épices affichées"
+      }
+    }
+  ],
+  "catalog_search_label": "Rechercher une épice",
+  "catalog_search_placeholder": "Rechercher une épice…",
+  "catalog_sold_out": "Épuisé",
+  "catalog_new": "Nouveau",
+  "catalog_view_product": "Voir le produit",
+  "catalog_price_from": "dès {price}",
+  "catalog_adding": "Ajout…",
+  "catalog_add_to_cart": "Ajouter au panier",
+  "catalog_added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Ajouté au panier.",
+        "countPlural=other": "{count} articles ajoutés au panier."
+      }
+    }
+  ],
+  "catalog_view_cart": "Voir le panier",
+  "catalog_quantity_of": "Quantité de {name}",
+  "catalog_quantity_decrease": "Diminuer la quantité",
+  "catalog_quantity_increase": "Augmenter la quantité",
+  "catalog_related": "Dans la même famille",
+  "catalog_stock_in": "En stock — expédié sous 48 h",
+  "catalog_stock_low": "Stock limité — expédié sous 48 h",
+  "catalog_reassurance_shipping": "Livraison offerte",
+  "catalog_reassurance_shipping_detail": "au-delà de {amount}",
+  "catalog_reassurance_returns": "Retours",
+  "catalog_reassurance_returns_detail": "30 jours",
+  "catalog_reassurance_packed": "Conditionné",
+  "catalog_reassurance_packed_detail": "à Paris",
+  "catalog_gallery": "Photos du produit",
+  "catalog_photo_alt": "{name}, photo {index} sur {total}",
+  "catalog_photo": "Photo {index}",
+  "catalog_breadcrumb": "Fil d’Ariane",
+  "catalog_breadcrumb_collection": "Collection",
+  "catalog_tax_included": "TTC",
+  "catalog_option_sold_out": "(épuisé)",
+  "catalog_also_in_packs": "Aussi en coffret : {packs}",
+  "catalog_details": "Détails",
+  "catalog_family": "Famille",
+  "catalog_reviews": "Avis ({total})",
+  "catalog_customer": "Client",
+  "catalog_pack_only": "Vendu uniquement en coffret",
+  "catalog_pack_only_in": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Retrouvez-le dans ce coffret :",
+        "countPlural=other": "Retrouvez-le dans ces coffrets :"
+      }
+    }
+  ],
+  "catalog_pack_only_none": "Aucun coffret ne le propose pour le moment."
+}

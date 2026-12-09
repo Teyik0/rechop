@@ -1,20 +1,20 @@
+import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { ProductCard } from "../components/product-card";
 import { api } from "../lib/api";
 import { freeShippingAbove } from "../lib/format";
-import { storeLocale } from "../lib/locale";
 import { btn } from "../lib/styles";
+import { m } from "../paraglide/messages";
 
 export const route = defineRoute("/")
   .config({
     mode: "isr",
     revalidate: 600,
-    tags: ["products", "categories", "locales"],
+    tags: ["products", "categories"],
   })
-  .loader(async () => {
-    const locale = await storeLocale();
+  .loader(async ({ locale }) => {
     const [products, categories] = await Promise.all([
       api.products.get({
         query: {
@@ -37,24 +37,27 @@ export const route = defineRoute("/")
   })
   .head(() => ({
     meta: [
-      { title: "Spice World — Épices d’exception" },
-      {
-        name: "description",
-        content:
-          "Épices d’exception choisies à la source et conditionnées à Paris.",
-      },
+      { title: m.home_meta_title() },
+      { name: "description", content: m.home_meta_description() },
     ],
   }))
   .page(({ categories, products }) => (
     <>
       <section className="fog px-gutter text-soft bg-(image:--spot-hero) pt-[130px] pb-10 text-center sm:pt-[150px]">
-        <p className="text-label uppercase opacity-80">Nouvelle collection</p>
-        <h1 className="mt-3.5 text-[clamp(52px,9vw,120px)] leading-[0.95] font-light tracking-[-0.035em]">
-          Épices <em className="not-italic opacity-70">d’exception.</em>
-        </h1>
-        <p className="mt-4 text-base/[1.6]">
-          Choisies à la source, conditionnées à Paris.
+        <p className="text-label uppercase opacity-80">
+          {m.home_hero_eyebrow()}
         </p>
+        <h1 className="mt-3.5 text-[clamp(52px,9vw,120px)] leading-[0.95] font-light tracking-[-0.035em]">
+          <ParaglideMessage
+            markup={{
+              em: ({ children }) => (
+                <em className="not-italic opacity-70">{children}</em>
+              ),
+            }}
+            message={m.home_hero_title}
+          />
+        </h1>
+        <p className="mt-4 text-base/[1.6]">{m.home_hero_subtitle()}</p>
         <img
           alt=""
           className="mx-auto mt-2 block aspect-[1440/926] h-auto w-[min(100%,720px)]"
@@ -66,17 +69,17 @@ export const route = defineRoute("/")
           width={720}
         />
         <div className="flex flex-wrap justify-center gap-3">
-          <a
+          <Link
             className={`${btn} bg-ink text-soft basis-full hover:bg-black sm:basis-auto`}
-            href="/collection"
+            to="/collection"
           >
-            Découvrir la collection
-          </a>
+            {m.home_hero_shop()}
+          </Link>
           <a
             className={`${btn} bg-soft/92 text-ink hover:bg-soft basis-full sm:basis-auto`}
-            href="#coffret"
+            href="#gift-box"
           >
-            Coffrets cadeaux
+            {m.home_hero_gifts()}
           </a>
         </div>
       </section>
@@ -88,7 +91,7 @@ export const route = defineRoute("/")
           id="collection"
         >
           <h2 className="text-title mb-6" id="collection-title">
-            Les incontournables
+            {m.home_featured_title()}
           </h2>
           <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
             {products.map((product) => (
@@ -99,9 +102,9 @@ export const route = defineRoute("/")
       ) : null}
 
       <section
-        aria-labelledby="coffret-title"
+        aria-labelledby="gift-box-title"
         className="fog mx-gutter text-soft mt-24 grid min-h-[420px] scroll-mt-6 items-center bg-(image:--spot-gift) md:grid-cols-[1.2fr_1fr]"
-        id="coffret"
+        id="gift-box"
       >
         <img
           alt=""
@@ -114,14 +117,14 @@ export const route = defineRoute("/")
           width={650}
         />
         <div className="px-gutter grid gap-3.5 pb-10 md:py-10 md:pl-0">
-          <p className="text-label uppercase opacity-80">Coffret</p>
-          <h2 className="text-title" id="coffret-title">
-            Le coffret Découverte
-          </h2>
-          <p className="max-w-[30ch]">
-            Trois épices essentielles dans un écrin, prêt à offrir.
+          <p className="text-label uppercase opacity-80">
+            {m.home_gift_eyebrow()}
           </p>
-          <p className="text-label uppercase">Bientôt disponible</p>
+          <h2 className="text-title" id="gift-box-title">
+            {m.home_gift_title()}
+          </h2>
+          <p className="max-w-[30ch]">{m.home_gift_description()}</p>
+          <p className="text-label uppercase">{m.home_gift_soon()}</p>
         </div>
       </section>
 
@@ -132,7 +135,7 @@ export const route = defineRoute("/")
           id="familles"
         >
           <h2 className="text-title mb-6" id="familles-title">
-            Par famille
+            {m.home_families_title()}
           </h2>
           <ul className="grid gap-3.5 sm:grid-cols-3">
             {categories.map((category) => (
@@ -161,25 +164,28 @@ export const route = defineRoute("/")
       ) : null}
 
       <ul
-        aria-label="Nos engagements"
+        aria-label={m.home_promises()}
         className="mx-gutter border-line mt-24 grid grid-cols-2 border-y md:grid-cols-4"
       >
-        {REASSURANCE.map(([title, detail]) => (
-          <li
-            className="text-mute grid gap-1 py-[22px] pr-4 text-sm/[1.6]"
-            key={title}
-          >
-            <span className="text-ink text-label uppercase">{title}</span>
-            <span>{detail}</span>
-          </li>
-        ))}
+        {PROMISES.map(([title, detail]) => {
+          const label = title();
+          return (
+            <li
+              className="text-mute grid gap-1 py-[22px] pr-4 text-sm/[1.6]"
+              key={label}
+            >
+              <span className="text-ink text-label uppercase">{label}</span>
+              <span>{detail({ amount: freeShippingAbove() })}</span>
+            </li>
+          );
+        })}
       </ul>
     </>
   ));
 
-const REASSURANCE = [
-  ["Livraison offerte", `Au-delà de ${freeShippingAbove} d’achat`],
-  ["Expédié sous 48 h", "Depuis Paris"],
-  ["Paiement sécurisé", "Carte, Apple Pay"],
-  ["Retours 30 jours", "Sans justification"],
+const PROMISES = [
+  [m.home_promise_shipping, m.home_promise_shipping_detail],
+  [m.home_promise_dispatch, m.home_promise_dispatch_detail],
+  [m.home_promise_payment, m.home_promise_payment_detail],
+  [m.home_promise_returns, m.home_promise_returns_detail],
 ] as const;

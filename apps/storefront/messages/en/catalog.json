@@ -1,0 +1,89 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "catalog_collection_meta_title": "The collection — Spice World",
+  "catalog_collection_meta_description": "All our spices, sourced at origin and packed in Paris.",
+  "catalog_collection_title": "The collection",
+  "catalog_collection_subtitle": "All our spices, sourced at origin.",
+  "catalog_families": "Families",
+  "catalog_family_all": "All",
+  "catalog_sort_by": "Sort {#wide}by{/wide} {#current}{sort}{/current}",
+  "catalog_sort_newest": "Newest",
+  "catalog_sort_price_asc": "Price, low to high",
+  "catalog_sort_price_desc": "Price, high to low",
+  "catalog_sort_name": "Name, A to Z",
+  "catalog_results_for": "Results for “{name}”",
+  "catalog_all_spices": "All spices",
+  "catalog_empty_search": "Nothing for “{name}”.",
+  "catalog_empty": "No spices here yet.",
+  "catalog_empty_hint": "Try another word, or browse the whole collection.",
+  "catalog_see_all": "See all spices",
+  "catalog_suggestions": "Suggestions",
+  "catalog_load_more_failed": "Couldn’t load more, please try again.",
+  "catalog_loading": "Loading…",
+  "catalog_load_more": "Show more spices",
+  "catalog_shown": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} spice shown",
+        "countPlural=other": "{count} spices shown"
+      }
+    }
+  ],
+  "catalog_search_label": "Search for a spice",
+  "catalog_search_placeholder": "Search for a spice…",
+  "catalog_sold_out": "Sold out",
+  "catalog_new": "New",
+  "catalog_view_product": "View product",
+  "catalog_price_from": "from {price}",
+  "catalog_adding": "Adding…",
+  "catalog_add_to_cart": "Add to cart",
+  "catalog_added": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Added to cart.",
+        "countPlural=other": "{count} items added to cart."
+      }
+    }
+  ],
+  "catalog_view_cart": "View cart",
+  "catalog_quantity_of": "Quantity of {name}",
+  "catalog_quantity_decrease": "Decrease quantity",
+  "catalog_quantity_increase": "Increase quantity",
+  "catalog_related": "From the same family",
+  "catalog_stock_in": "In stock — ships within 48 h",
+  "catalog_stock_low": "Low stock — ships within 48 h",
+  "catalog_reassurance_shipping": "Free shipping",
+  "catalog_reassurance_shipping_detail": "over {amount}",
+  "catalog_reassurance_returns": "Returns",
+  "catalog_reassurance_returns_detail": "30 days",
+  "catalog_reassurance_packed": "Packed",
+  "catalog_reassurance_packed_detail": "in Paris",
+  "catalog_gallery": "Product photos",
+  "catalog_photo_alt": "{name}, photo {index} of {total}",
+  "catalog_photo": "Photo {index}",
+  "catalog_breadcrumb": "Breadcrumb",
+  "catalog_breadcrumb_collection": "Collection",
+  "catalog_tax_included": "Incl. VAT",
+  "catalog_option_sold_out": "(sold out)",
+  "catalog_also_in_packs": "Also in a gift box: {packs}",
+  "catalog_details": "Details",
+  "catalog_family": "Family",
+  "catalog_reviews": "Reviews ({total})",
+  "catalog_customer": "Customer",
+  "catalog_pack_only": "Sold only in a gift box",
+  "catalog_pack_only_in": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Find it in this gift box:",
+        "countPlural=other": "Find it in these gift boxes:"
+      }
+    }
+  ],
+  "catalog_pack_only_none": "Not in any gift box yet."
+}

@@ -1,15 +1,27 @@
 import "./globals.css";
+import "../lib/i18n";
 import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
+import { Link } from "@teyik0/furin/link";
 
 import { CartLink } from "../components/cart-link";
+import { Languages } from "../components/languages";
+import { api } from "../lib/api";
 import { freeShippingAbove } from "../lib/format";
+import { m } from "../paraglide/messages";
 
 export const route = defineRootRoute()
   .config({ mode: "ssg" })
-  .layout(({ children }) => (
+  .loader(async () => {
+    const { data, error } = await api.locales.get();
+    if (error) {
+      throw error;
+    }
+    return { languages: data.map(({ code }) => code) };
+  })
+  .layout(({ children, languages, locale }) => (
     <html
       className="scroll-smooth scheme-light motion-reduce:scroll-auto"
-      lang="fr"
+      lang={locale}
     >
       <head>
         <meta content="#4b4c4d" name="theme-color" />
@@ -41,30 +53,30 @@ export const route = defineRootRoute()
           className="left-gutter bg-ink text-soft absolute -top-25 z-2 px-3.5 py-2.5 focus:top-2"
           href="#contenu"
         >
-          Aller au contenu
+          {m.common_skip_to_content()}
         </a>
         <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
           <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
-            Livraison offerte au-delà de {freeShippingAbove} — Expédié sous
-            48&nbsp;h
+            {m.common_shipping_banner({ amount: freeShippingAbove() })}
           </p>
           <nav
-            aria-label="Principale"
+            aria-label={m.common_main_nav()}
             className="px-gutter flex items-center justify-between gap-4 py-5 sm:gap-6"
           >
-            <a
+            <Link
               className={`${logo} whitespace-nowrap max-sm:text-[17px]`}
-              href="/"
+              to="/"
               translate="no"
             >
               Spice World
-            </a>
+            </Link>
             <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
-              {LINKS.map(([href, label]) => (
-                <a className={navLink} href={href} key={href}>
-                  {label}
-                </a>
-              ))}
+              <Link className={navLink} to="/collection">
+                {m.common_nav_catalog()}
+              </Link>
+              <Link className={navLink} to="/account">
+                {m.common_nav_account()}
+              </Link>
               <CartLink className={navLink} />
             </span>
           </nav>
@@ -74,7 +86,8 @@ export const route = defineRootRoute()
           <p className={`${logo} text-bone`} translate="no">
             Spice World
           </p>
-          <p>Épices d’exception, conditionnées à Paris.</p>
+          <p>{m.common_footer_tagline()}</p>
+          <Languages languages={languages} />
           <p className="text-label uppercase">© 2026 Spice World</p>
         </footer>
         <Scripts />
@@ -84,11 +97,6 @@ export const route = defineRootRoute()
 
 const FONTS =
   "@font-face{font-family:'Hanken Grotesk';src:url(/public/fonts/hanken-grotesk.woff2) format(woff2);font-weight:300 600;font-display:swap}:root{--clouds:url(/public/img/clouds.webp);--grain:url(/public/img/grain.webp)}";
-
-const LINKS = [
-  ["/collection", "Catalogue"],
-  ["/compte", "Compte"],
-] as const;
 
 const navLink = "py-2 underline-offset-4 hover:underline";
 

@@ -297,8 +297,21 @@ export const productService = {
           eq(productSlugRedirectTable.slug, slug),
         ),
       );
+    if (moved) {
+      return (
+        (await find({ id: moved.id, status: productStatus })) ??
+        new ProductNotFound()
+      );
+    }
+    const [translated] = await db
+      .select({ id: productTranslationTable.productId })
+      .from(productTranslationTable)
+      .where(eq(productTranslationTable.slug, slug))
+      .orderBy(productTranslationTable.locale)
+      .limit(1);
     return (
-      (moved && (await find({ id: moved.id, status: productStatus }))) ??
+      (translated &&
+        (await find({ id: translated.id, status: productStatus }))) ??
       new ProductNotFound()
     );
   },
