@@ -6,6 +6,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { readDiscount } from "../discounts/helpers/redeem";
 import type * as LocaleModel from "../locales/model";
 import { orderService } from "../orders/service";
+import { SNAPSHOT } from "./constants";
 import { CartEmpty, CartFull } from "./errors";
 import { lockChoices, reviewChoices } from "./helpers/choices";
 import { patchedItems } from "./helpers/patch";
@@ -22,28 +23,33 @@ import type * as CartModel from "./model";
 
 export const cartService = {
   async get({ userId, locale }: LocaleModel.localeQuery & { userId: string }) {
-    return await readPricedCart(db, userId, locale);
+    return await db.transaction(
+      async (tx) => await readPricedCart(tx, userId, locale),
+      SNAPSHOT,
+    );
   },
 
   async quote({
     items,
     locale,
   }: CartModel.itemsBody & LocaleModel.localeQuery) {
-    const live = new Set(
-      (
-        await liveVariants(
-          db,
-          items.map(({ variantId }) => variantId),
-        )
-      ).map(({ id }) => id),
-    );
-    return await priceItems(
-      db,
-      items
-        .filter(({ variantId }) => live.has(variantId))
-        .map((item) => ({ ...item, id: null, addedBy: null })),
-      locale,
-    );
+    return await db.transaction(async (tx) => {
+      const live = new Set(
+        (
+          await liveVariants(
+            tx,
+            items.map(({ variantId }) => variantId),
+          )
+        ).map(({ id }) => id),
+      );
+      return await priceItems(
+        tx,
+        items
+          .filter(({ variantId }) => live.has(variantId))
+          .map((item) => ({ ...item, id: null, addedBy: null })),
+        locale,
+      );
+    }, SNAPSHOT);
   },
 
   async patch({
@@ -84,7 +90,7 @@ export const cartService = {
         if (discount instanceof Error) {
           return discount;
         }
-        if (items?.remove) {
+        if (items?.remove?.length) {
           await tx
             .delete(cartItemTable)
             .where(
@@ -187,7 +193,7 @@ export const cartService = {
         items: await readItems(tx, userId),
         discountCode: await readCode(tx, userId),
       }),
-      { isolationLevel: "repeatable read", accessMode: "read only" },
+      SNAPSHOT,
     );
     if (!items.length) {
       return new CartEmpty();

@@ -20,6 +20,7 @@ import { MAX_PRICE } from "../../products/model";
 import { CARD_MINIMUM, FREE_SHIPPING_ABOVE, SHIPPING_COST } from "../constants";
 import {
   ChoiceIncomplete,
+  ChoiceOutOfStock,
   ChoiceUnavailable,
   OrderAmountTooLarge,
   VariantBundleOnly,
@@ -80,6 +81,8 @@ export const readCart = (
       ),
     )
     .where(inArray(productVariantTable.id, variantIds));
+
+type StockLink = Awaited<ReturnType<typeof readStock>>[number];
 
 export const readCovers = (tx: Tx | typeof db, productIds: string[]) =>
   tx
@@ -155,7 +158,13 @@ export async function readLines(
 ) {
   const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
   if (!variantIds.length) {
-    return { rows: [], links: [], levels: [], plans: new Map() as Plans };
+    return {
+      rows: [],
+      links: [],
+      linksOf: new Map<string, StockLink[]>(),
+      levels: [],
+      plans: new Map() as Plans,
+    };
   }
   const plans = await readPlans(tx, items, locale);
   const direct = [
@@ -165,9 +174,11 @@ export async function readLines(
       ),
     ),
   ];
+  const links = await readStock(tx, [...variantIds, ...planVariants(plans)]);
   return {
     rows: await readCart(tx, variantIds, locale),
-    links: await readStock(tx, [...variantIds, ...planVariants(plans)]),
+    links,
+    linksOf: Map.groupBy(links, (link) => link.variantId),
     levels: direct.length
       ? await tx
           .select({
@@ -241,7 +252,7 @@ function shortIssue(
   const empty = rooms.filter((one) => !one.room);
   return empty.length &&
     empty.every(({ inventoryId }) => chosen.has(inventoryId))
-    ? new ChoiceUnavailable(variantId)
+    ? new ChoiceOutOfStock(variantId)
     : new InsufficientStock(
         `Insufficient stock for variant ${variantId}`,
         room,
@@ -250,11 +261,10 @@ function shortIssue(
 
 export function checkLines(
   items: CartItem[],
-  { rows, links, levels, plans }: ReadLines,
+  { rows, links, linksOf, levels, plans }: ReadLines,
   lockedIds?: Set<string>,
 ) {
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const stockOf = Map.groupBy(links, (link) => link.variantId);
   const demand = new Map<string, number>();
   const lines: CartLine[] = [];
   const issues = new Map<string, LineIssue>();
@@ -275,11 +285,11 @@ export function checkLines(
       continue;
     }
     const stock = plan
-      ? packStock(plan, links).map((link) => ({
+      ? packStock(plan, linksOf).map((link) => ({
           ...link,
           left: leftOf.get(link.inventoryId) ?? 0,
         }))
-      : (stockOf.get(variantId) ?? []);
+      : (linksOf.get(variantId) ?? []);
     const unitPrice = variant.price + (plan?.surcharge ?? 0);
     lines.push({
       key,
@@ -313,7 +323,7 @@ export function checkLines(
       short.push({
         key,
         variantId,
-        chosen: chosenStock(plan, links),
+        chosen: chosenStock(plan, linksOf),
         stock,
       });
       continue;

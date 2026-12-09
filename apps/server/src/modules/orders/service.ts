@@ -45,6 +45,7 @@ import {
 import {
   AddressNotFound,
   AddressUnconfirmed,
+  ChoiceOutOfStock,
   InvalidShippingTransition,
   NoPaymentToRefund,
   OrderAlreadyPaid,
@@ -159,6 +160,7 @@ export const orderService = {
     let quote = await quoteCart();
     if (
       quote instanceof InsufficientStock ||
+      quote instanceof ChoiceOutOfStock ||
       quote instanceof DiscountExhausted
     ) {
       await this.reconcileExpired(
@@ -256,7 +258,7 @@ export const orderService = {
           const children = lines.flatMap((parent) => {
             const plan = read.plans.get(parent.key);
             return plan
-              ? bundleChildren(parent, plan, read.links).map((child) => ({
+              ? bundleChildren(parent, plan, read.linksOf).map((child) => ({
                   ...child,
                   id: Bun.randomUUIDv7(),
                   orderId,

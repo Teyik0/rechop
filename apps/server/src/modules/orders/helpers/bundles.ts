@@ -169,29 +169,24 @@ function planOf(
       problem: selections.length ? "incomplete" : null,
     };
   }
+  const slots = Map.groupBy(options, (option) => option.slotId);
   const byId = new Map(options.map((option) => [option.optionId, option]));
   let unavailable = false;
+  let incomplete = false;
   const chosen = selections.flatMap(({ optionId, variantId, quantity }) => {
     const option = byId.get(optionId);
-    if (!option || option.picks !== Boolean(variantId)) {
+    const pick = option?.picks ? picks.get(variantId as string) : undefined;
+    const resolved = option?.picks
+      ? pick?.kind === "SINGLE" &&
+        pick.collections.has(option.collectionId as string)
+      : option && !variantId;
+    if (!(option && resolved)) {
+      incomplete = true;
       return [];
     }
-    if (!option.picks) {
-      return [childOf(option, quantity)];
-    }
-    const pick = picks.get(variantId as string);
-    if (!(
-      pick &&
-      pick.kind === "SINGLE" &&
-      pick.collections.has(option.collectionId as string)
-    )) {
-      return [];
-    }
-    unavailable ||= pick.status !== "PUBLISHED";
+    unavailable ||= pick !== undefined && pick.status !== "PUBLISHED";
     return [childOf(option, quantity, pick)];
   });
-  const slots = Map.groupBy(options, (option) => option.slotId);
-  let incomplete = false;
   const children = [...slots.values()].flatMap((slot) => {
     const [first] = slot as [SlotRow, ...SlotRow[]];
     const mine = chosen.filter((child) => child.slotId === first.slotId);
@@ -372,27 +367,24 @@ export type ChildLine = Omit<
   variantId: string | null;
 };
 
-const stockOf = (
-  child: Child,
-  links: { inventoryId: string; quantityPerUnit: number; variantId: string }[],
-) =>
+export type StockLinks = Map<
+  string,
+  { inventoryId: string; quantityPerUnit: number }[]
+>;
+
+const stockOf = (child: Child, links: StockLinks) =>
   child.variantId
-    ? links.flatMap(({ variantId, inventoryId, quantityPerUnit }) =>
-        variantId === child.variantId ? [{ inventoryId, quantityPerUnit }] : [],
-      )
+    ? (links.get(child.variantId) ?? [])
     : [{ inventoryId: child.inventoryId as string, quantityPerUnit: 1 }];
 
-export const chosenStock = (
-  plan: Plan | undefined,
-  links: Parameters<typeof stockOf>[1],
-) =>
+export const chosenStock = (plan: Plan | undefined, links: StockLinks) =>
   new Set(
     (plan?.chosen ?? []).flatMap((child) =>
       stockOf(child, links).map(({ inventoryId }) => inventoryId),
     ),
   );
 
-export function packStock(plan: Plan, links: Parameters<typeof stockOf>[1]) {
+export function packStock(plan: Plan, links: StockLinks) {
   const perPack = new Map<string, number>();
   for (const child of plan.children) {
     for (const { inventoryId, quantityPerUnit } of stockOf(child, links)) {
@@ -408,11 +400,7 @@ export function packStock(plan: Plan, links: Parameters<typeof stockOf>[1]) {
   }));
 }
 
-export function bundleChildren(
-  line: CartLine,
-  plan: Plan,
-  links: Parameters<typeof stockOf>[1],
-) {
+export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
   const children = plan.children.map((child) => {
     const quantity = line.quantity * child.perPack;
     return {

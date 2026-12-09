@@ -135,7 +135,9 @@ const readProducts = (
   tx
     .select({
       id: productTranslationTable.productId,
-      slug: productTranslationTable.slug,
+      slug: sql<
+        string | null
+      >`case when ${productTable.kind} = 'SINGLE' then ${productTranslationTable.slug} end`,
       image: sql<string | null>`(${tx
         .select({ urlThumb: imageTable.urlThumb })
         .from(imageTable)
@@ -144,6 +146,10 @@ const readProducts = (
         .limit(1)})`,
     })
     .from(productTranslationTable)
+    .innerJoin(
+      productTable,
+      eq(productTable.id, productTranslationTable.productId),
+    )
     .where(
       and(
         inArray(productTranslationTable.productId, productIds),
@@ -263,7 +269,7 @@ export async function priceItems(
       selections: choicesView(plans.get(line.key)),
       productId: line.productId,
       productName: line.productName,
-      productSlug: productOf.get(line.productId)?.slug ?? "",
+      productSlug: productOf.get(line.productId)?.slug ?? null,
       productImage: productOf.get(line.productId)?.image ?? null,
       variantName: line.variantName ?? null,
       variantSku: line.variantSku ?? null,

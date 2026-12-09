@@ -16,41 +16,34 @@ export const patchBody = t.Refine(
   t.ObjectClosed(
     {
       items: t.Optional(
-        t.ObjectClosed(
-          {
-            add: t.Optional(
-              t.Array(cartItem, {
-                minItems: 1,
-                maxItems: 100,
-                description:
-                  "Units to add: an item with the same variant and the same choices as a line raises its quantity, any other item becomes a new line.",
-              }),
-            ),
-            set: t.Optional(
-              t.Array(t.ObjectClosed({ id: uuid, quantity }), {
-                minItems: 1,
-                maxItems: 100,
-                description: "The total quantity wanted for each line, by id.",
-              }),
-            ),
-            remove: t.Optional(
-              t.Array(uuid, {
-                minItems: 1,
-                maxItems: 100,
-                uniqueItems: true,
-                description: "Ids of the lines to remove.",
-              }),
-            ),
-          },
-          { minProperties: 1 },
-        ),
+        t.ObjectClosed({
+          add: t.Optional(
+            t.Array(cartItem, {
+              maxItems: 100,
+              description:
+                "Units to add: an item with the same variant and the same choices as a line raises its quantity, any other item becomes a new line.",
+            }),
+          ),
+          set: t.Optional(
+            t.Array(t.ObjectClosed({ id: uuid, quantity }), {
+              maxItems: 100,
+              description: "The total quantity wanted for each line, by id.",
+            }),
+          ),
+          remove: t.Optional(
+            t.Array(uuid, {
+              maxItems: 100,
+              uniqueItems: true,
+              description: "Ids of the lines to remove.",
+            }),
+          ),
+        }),
       ),
       discountCode: t.Optional(t.Nullable(discountCode)),
     },
     {
-      minProperties: 1,
       description:
-        "Each line id at most once across set and remove, and each choice once per item.",
+        "Each line id at most once across set and remove, and each choice once per item. An empty body or list changes nothing.",
     },
   ),
   ({ items }) => {
@@ -104,7 +97,12 @@ export const cart = t.ObjectClosed({
       selections: t.ArrayUnbounded(pickedChoice),
       productId: uuid,
       productName: t.String(),
-      productSlug: t.String(),
+      productSlug: t.Nullable(
+        t.String({
+          description:
+            "The product page of a single product; null for a pack, which has no page of its own.",
+        }),
+      ),
       productImage: t.Nullable(t.String()),
       variantName: t.Nullable(t.String()),
       variantSku: t.Nullable(t.String()),

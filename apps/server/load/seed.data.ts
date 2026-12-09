@@ -65,11 +65,15 @@ import {
   planVariants,
   readPlans,
 } from "../src/modules/orders/helpers/bundles";
+import type { ReadLines } from "../src/modules/orders/helpers/cart";
 import {
+  checkLines,
   priceCart,
   readCart,
+  readLines,
   readStock,
 } from "../src/modules/orders/helpers/cart";
+import { InsufficientStock } from "../src/modules/products/errors";
 import { refreshBundleStock } from "../src/modules/products/helpers/bundle-stock";
 import {
   refreshListing,
@@ -732,14 +736,16 @@ async function seedLines(
       );
     }
   }
+  const links = [
+    ...new Set([
+      ...keyed.map(({ variantId }) => variantId),
+      ...planVariants(plans),
+    ]),
+  ].flatMap((variantId) => stockRows.get(variantId) ?? []);
   return {
     rows: keyed.flatMap(({ variantId }) => cartRows.get(variantId) ?? []),
-    links: [
-      ...new Set([
-        ...keyed.map(({ variantId }) => variantId),
-        ...planVariants(plans),
-      ]),
-    ].flatMap((variantId) => stockRows.get(variantId) ?? []),
+    links,
+    linksOf: Map.groupBy(links, (link) => link.variantId),
     levels: [...plans.values()].flatMap(({ children }) =>
       children.flatMap(({ inventoryId }) =>
         inventoryId ? [{ inventoryId, left: Number.POSITIVE_INFINITY }] : [],
@@ -843,7 +849,7 @@ async function seedOrders(
     const children = lines.flatMap((parent) => {
       const plan = plans.get(parent.key);
       return plan
-        ? bundleChildren(parent, plan, read.links).map((child) => ({
+        ? bundleChildren(parent, plan, read.linksOf).map((child) => ({
             ...child,
             id: nextId(),
             orderId: id,
@@ -943,13 +949,47 @@ async function seedCarts(
       };
     }),
   }));
-  await writeCarts(tx, carts);
+  const read = await readLines(
+    tx,
+    carts.flatMap(({ userId, lines }) => keyedLines(userId, lines)),
+    LOCALE,
+  );
+  const stocked = carts.map(({ userId, lines }) => ({
+    userId,
+    lines: fitStock(keyedLines(userId, lines), read),
+  }));
+  await writeCarts(tx, stocked);
   return {
-    carts: carts.length,
-    withChoices: carts.filter(({ lines }) =>
+    carts: stocked.length,
+    withChoices: stocked.filter(({ lines }) =>
       lines.some(({ selections }) => selections.length),
     ).length,
   };
+}
+
+const keyedLines = (userId: string, lines: CartLineWrite[]) =>
+  lines.map((line, n) => ({ ...line, key: `${userId}:${n}` }));
+
+function fitStock(
+  lines: ReturnType<typeof keyedLines>,
+  read: ReadLines,
+): CartLineWrite[] {
+  let kept = lines;
+  let { issues } = checkLines(kept, read);
+  while (issues.size) {
+    const found = issues;
+    kept = kept.flatMap((line) => {
+      const issue = found.get(line.key);
+      if (!issue) {
+        return [line];
+      }
+      return issue instanceof InsufficientStock && issue.available
+        ? [{ ...line, quantity: issue.available }]
+        : [];
+    });
+    ({ issues } = checkLines(kept, read));
+  }
+  return kept.map(({ key, ...line }) => line);
 }
 
 function holdOpenOrders(tx: Tx) {
@@ -1402,9 +1442,12 @@ function packParts(
   }));
 }
 
-async function seedPacks(tx: Tx, packaging: { id: string }[]) {
-  const { singles, published, hot } = await readComponents(tx);
-  const members = await seedCollections(tx, published);
+async function seedPacks(
+  tx: Tx,
+  packaging: { id: string }[],
+  { singles, published, hot }: Awaited<ReturnType<typeof readComponents>>,
+  members: Packed["members"],
+) {
   const collectionIds = [...members.keys()];
   const bundleOnly = pickBundleOnly(singles, hot.id);
   const statusOf = new Map(singles.map(({ id, status }) => [id, status]));
@@ -1455,9 +1498,8 @@ async function seedPacks(tx: Tx, packaging: { id: string }[]) {
       });
     }
   }
-  const left = queues.PUBLISHED.length + queues.DRAFT.length;
-  if (left) {
-    throw new Error(`${left} bundleOnly variants found no pack to hold them`);
+  for (const id of [...queues.PUBLISHED, ...queues.DRAFT]) {
+    bundleOnly.delete(id);
   }
   await tx.insert(inventoryTable).values(sleeve);
   await insertPacks(tx, rows, bundleOnly);
@@ -1909,9 +1951,14 @@ async function seedCatalog(
       ),
   );
   await analyze(tx);
+  const components = await readComponents(tx);
+  const members = await step(
+    "collections",
+    seedCollections(tx, components.published),
+  );
   const packed: Packed = NUM_PACKS
-    ? await step("packs", seedPacks(tx, packaging))
-    : { choices: new Map(), members: new Map() };
+    ? await step("packs", seedPacks(tx, packaging, components, members))
+    : { choices: new Map(), members };
   await analyze(tx);
   const sellable = await readSellable(tx);
   const { placed, withPacks, withChoices } = await step(

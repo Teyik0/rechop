@@ -28,7 +28,6 @@ export function Line({
   pending: boolean;
 }) {
   const gone = Boolean(line.issue && line.issue !== "INSUFFICIENT_STOCK");
-  const href = `/produits/${line.productSlug}`;
   const total = `text-[19px]/[1.2] tracking-[-0.01em] tabular-nums ${gone ? "text-mute line-through" : ""}`;
   return (
     <li className="border-line grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-3 border-b py-6 sm:grid-cols-[104px_minmax(0,1fr)_auto] sm:gap-x-6">
@@ -45,13 +44,19 @@ export function Line({
         ) : null}
       </div>
       <div className="grid min-w-0 content-start gap-1.5">
-        <h2 className="text-[19px]/[1.2] tracking-[-0.01em]">
-          <a
-            className={`underline-offset-4 hover:underline ${gone ? "text-mute" : ""}`}
-            href={href}
-          >
-            {line.productName}
-          </a>
+        <h2
+          className={`text-[19px]/[1.2] tracking-[-0.01em] ${gone ? "text-mute" : ""}`}
+        >
+          {line.productSlug ? (
+            <a
+              className="underline-offset-4 hover:underline"
+              href={`/produits/${line.productSlug}/`}
+            >
+              {line.productName}
+            </a>
+          ) : (
+            line.productName
+          )}
         </h2>
         <p className="text-label uppercase opacity-80">
           {line.variantName ? `${line.variantName} · ` : null}
@@ -119,10 +124,15 @@ function Issue({
       <p className={`${dot} before:bg-ember`}>
         <span>
           <b className="font-medium">Vendu uniquement en coffret.</b> Retirez-le
-          pour continuer, ou{" "}
-          <a className={textLink} href={`/produits/${line.productSlug}/`}>
-            choisissez un coffret qui le contient
-          </a>
+          pour continuer
+          {line.productSlug ? (
+            <>
+              , ou{" "}
+              <a className={textLink} href={`/produits/${line.productSlug}/`}>
+                choisissez un coffret qui le contient
+              </a>
+            </>
+          ) : null}
           .
         </span>
       </p>
@@ -140,11 +150,7 @@ function Issue({
               ? "Ce coffret a changé."
               : "Un article choisi n’est plus disponible."}
           </b>{" "}
-          Retirez-le puis{" "}
-          <a className={textLink} href={`/produits/${line.productSlug}/`}>
-            composez-le à nouveau
-          </a>
-          .
+          Retirez-le pour continuer.
         </span>
       </p>
     );

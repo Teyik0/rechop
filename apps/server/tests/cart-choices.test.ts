@@ -47,38 +47,23 @@ const shopper = async () =>
     },
   });
 
-const newCollection = async (productIds: string[]) => {
-  const { data, error } = await collections.collections.post({
-    handle: `picks-${randomLowerString(10)}`,
-    translations: named("picks"),
-    productIds,
-  });
-  expect(error).toBeNull();
-  expectDefined(data);
-  return data;
-};
+const collectionBody = (productIds: string[]) => ({
+  handle: `picks-${randomLowerString(10)}`,
+  translations: named("picks"),
+  productIds,
+});
 
-const readCollection = async (id: string) => {
-  const { data } = await collections.collections({ id }).get();
-  expectDefined(data);
-  return data;
-};
+type ProductRead = NonNullable<
+  Awaited<ReturnType<ReturnType<typeof admin.products>["get"]>>["data"]
+>;
 
-const readProduct = async (id: string) => {
-  const { data } = await admin.products({ id }).get(query);
-  expectDefined(data);
-  return adminView(data);
-};
-
-const readPack = async (id: string) => {
-  const product = await readProduct(id);
-  if (product.kind !== "BUNDLE") {
+const packOf = (product: ProductRead) => {
+  const pack = adminView(product);
+  if (pack.kind !== "BUNDLE") {
     throw new Error("Expected a pack");
   }
-  return product;
+  return pack;
 };
-
-const versionOf = async (id: string) => (await readProduct(id)).version;
 
 const reservedOf = async (inventoryId: string) => {
   const [stock] = await testDb.db
@@ -88,7 +73,7 @@ const reservedOf = async (inventoryId: string) => {
   return stock?.reserved;
 };
 
-const choicePack = async () => {
+const packStock = async () => {
   const [a, b, m1, m2] = await Promise.all([
     createTestVariant(testDb, { price: 400, stock: 20 }),
     createTestVariant(testDb, { price: 700, stock: 20 }),
@@ -96,28 +81,44 @@ const choicePack = async () => {
     createTestVariant(testDb, { price: 350, stock: 20 }),
   ]);
   const box = await createTestStock(testDb, { onHand: 20 });
-  const collection = await newCollection([m1.productId, m2.productId]);
-  const slots: ProductModel.bundleVariantCreate["slots"] = [
+  return { a, b, m1, m2, box };
+};
+
+type PackStock = Awaited<ReturnType<typeof packStock>>;
+
+const packBody = (
+  { a, b, box }: PackStock,
+  collectionId: string,
+): ProductModel.postBody => ({
+  kind: "BUNDLE",
+  translations: translated(`pack ${randomLowerString(8)}`),
+  status: "PUBLISHED",
+  images: [{ position: 0, file: file(cumin) }],
+  variants: [
     {
-      quantity: 2,
-      options: [{ variantId: a.id }, { variantId: b.id, priceDelta: 150 }],
+      price: 1500,
+      names: named("choice box"),
+      slots: [
+        {
+          quantity: 2,
+          options: [{ variantId: a.id }, { variantId: b.id, priceDelta: 150 }],
+        },
+        {
+          quantity: 1,
+          options: [{ collectionId, priceDelta: 50 }],
+        },
+        { quantity: 1, options: [{ inventoryId: box.id }] },
+      ],
     },
-    {
-      quantity: 1,
-      options: [{ collectionId: collection.id, priceDelta: 50 }],
-    },
-    { quantity: 1, options: [{ inventoryId: box.id }] },
-  ];
-  const { data, error } = await admin.products.post({
-    kind: "BUNDLE",
-    translations: translated(`pack ${randomLowerString(8)}`),
-    status: "PUBLISHED",
-    images: [{ position: 0, file: file(cumin) }],
-    variants: [{ price: 1500, names: named("choice box"), slots }],
-  });
-  expect(error).toBeNull();
-  expectDefined(data);
-  const pack = await readPack(data.id);
+  ],
+});
+
+const setupOf = <Collection>(
+  stock: PackStock,
+  collection: Collection,
+  product: ProductRead,
+) => {
+  const pack = packOf(product);
   const [variant] = pack.variants;
   expectDefined(variant);
   const [first, second, boxed] = variant.slots;
@@ -134,20 +135,20 @@ const choicePack = async () => {
   const [picks] = second.options;
   expectDefined(picks);
   return {
+    ...stock,
     pack,
     variant,
     collection,
-    box,
-    a,
-    b,
-    m1,
-    m2,
     slots: { first, second, boxed },
-    options: { a: optionOf(a.id), b: optionOf(b.id), picks: picks.id },
+    options: {
+      a: optionOf(stock.a.id),
+      b: optionOf(stock.b.id),
+      picks: picks.id,
+    },
   };
 };
 
-type Setup = Awaited<ReturnType<typeof choicePack>>;
+type Setup = ReturnType<typeof setupOf>;
 
 const chosen = (
   { variant, options }: Setup,
@@ -176,7 +177,23 @@ describe.concurrent("cart choices", () => {
   });
 
   test("adds the same choices to one line and other choices to another", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const api = await shopper();
     const first = chosen(setup, { a: 1, b: 1 }, setup.m1.id);
     const { error } = await api.account.cart.patch(
@@ -234,7 +251,23 @@ describe.concurrent("cart choices", () => {
   });
 
   test("lists every problem of the choices at once", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const [single, draft] = await Promise.all([
       createTestVariant(testDb),
       createTestVariant(testDb, { status: "DRAFT" }),
@@ -322,20 +355,51 @@ describe.concurrent("cart choices", () => {
   });
 
   test("quotes a guest cart with choices and merges it on sign-in, idempotently", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const item = chosen(setup, { b: 2 }, setup.m2.id, 2);
     const broken = {
       variantId: setup.variant.id,
       quantity: 1,
       selections: [{ optionId: setup.options.b, quantity: 2 }],
     };
-    const { data: quoted } = await treaty(cartRouter).cart.quote.post(
-      { items: [item, broken] },
-      query,
-    );
+    const stray = {
+      ...item,
+      quantity: 1,
+      selections: [
+        ...item.selections,
+        { optionId: Bun.randomUUIDv7(), quantity: 1 },
+      ],
+    };
+    const { data: quoted, error: quoteError } = await treaty(
+      cartRouter,
+    ).cart.quote.post({ items: [item, broken, stray] }, query);
+    expect(quoteError).toBeNull();
     expect(quoted).toMatchObject({
       lines: [
-        { id: null, quantity: 2, unitPrice: 1500 + 300 + 50, issue: null },
+        {
+          id: null,
+          quantity: 2,
+          unitPrice: 1500 + 300 + 50,
+          issue: null,
+          productSlug: null,
+        },
+        { id: null, quantity: 1, issue: "CHOICE_INCOMPLETE" },
         { id: null, quantity: 1, issue: "CHOICE_INCOMPLETE" },
       ],
     });
@@ -355,7 +419,23 @@ describe.concurrent("cart choices", () => {
   });
 
   test("keeps a line whose choices the shop removes as incomplete, and merges the lines that become one", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const api = await shopper();
     await api.account.cart.patch(
       {
@@ -368,7 +448,11 @@ describe.concurrent("cart choices", () => {
       },
       query,
     );
-    const collection = await readCollection(setup.collection.id);
+    const { data: collection, error: collectionError } = await collections
+      .collections({ id: setup.collection.id })
+      .get();
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
     const { error: reordered } = await collections
       .collections({ id: collection.id })
       .patch(
@@ -376,7 +460,11 @@ describe.concurrent("cart choices", () => {
         { headers: { "x-version": collection.version } },
       );
     expect(reordered).toBeNull();
-    expect((await readCollection(collection.id)).productIds).toEqual([
+    const { data: reread, error: rereadError } = await collections
+      .collections({ id: collection.id })
+      .get();
+    expect(rereadError).toBeNull();
+    expect(reread?.productIds).toEqual([
       setup.m2.productId,
       setup.m1.productId,
     ]);
@@ -422,7 +510,23 @@ describe.concurrent("cart choices", () => {
   });
 
   test("drops the choices of a deleted option, slot or variant", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const extra = await insertVariant(testDb.db, {
       productId: setup.m1.productId,
       price: 320,
@@ -440,6 +544,11 @@ describe.concurrent("cart choices", () => {
       },
       query,
     );
+    const { data: owner, error: ownerError } = await admin
+      .products({ id: setup.m1.productId })
+      .get(query);
+    expect(ownerError).toBeNull();
+    expectDefined(owner);
     const { error: deletedVariant } = await admin
       .products({ id: setup.m1.productId })
       .patch(
@@ -447,7 +556,7 @@ describe.concurrent("cart choices", () => {
           variants: { delete: [extra.id] },
           inventories: { delete: [extra.inventoryId] },
         },
-        { headers: { "x-version": await versionOf(setup.m1.productId) } },
+        { headers: { "x-version": adminView(owner).version } },
       );
     expect(deletedVariant).toBeNull();
     const { data: afterVariant } = await api.account.cart.get(query);
@@ -456,7 +565,12 @@ describe.concurrent("cart choices", () => {
       { issue: "CHOICE_INCOMPLETE" },
     ]);
 
-    const pack = await readPack(setup.pack.id);
+    const { data: packRead, error: packReadError } = await admin
+      .products({ id: setup.pack.id })
+      .get(query);
+    expect(packReadError).toBeNull();
+    expectDefined(packRead);
+    const pack = packOf(packRead);
     const { error: deletedOption } = await admin
       .products({ id: pack.id })
       .patch(
@@ -494,7 +608,40 @@ describe.concurrent("cart choices", () => {
   });
 
   test("deletes a pack variant or a whole pack that carts hold with choices", async () => {
-    const [kept, deleted] = await Promise.all([choicePack(), choicePack()]);
+    const keptStock = await packStock();
+    const { data: keptCollection, error: keptCollectionError } =
+      await collections.collections.post(
+        collectionBody([keptStock.m1.productId, keptStock.m2.productId]),
+      );
+    expect(keptCollectionError).toBeNull();
+    expectDefined(keptCollection);
+    const { data: keptPosted, error: keptPostError } =
+      await admin.products.post(packBody(keptStock, keptCollection.id));
+    expect(keptPostError).toBeNull();
+    expectDefined(keptPosted);
+    const { data: keptRead, error: keptReadError } = await admin
+      .products({ id: keptPosted.id })
+      .get(query);
+    expect(keptReadError).toBeNull();
+    expectDefined(keptRead);
+    const kept = setupOf(keptStock, keptCollection, keptRead);
+    const deletedStock = await packStock();
+    const { data: deletedCollection, error: deletedCollectionError } =
+      await collections.collections.post(
+        collectionBody([deletedStock.m1.productId, deletedStock.m2.productId]),
+      );
+    expect(deletedCollectionError).toBeNull();
+    expectDefined(deletedCollection);
+    const { data: deletedPosted, error: deletedPostError } =
+      await admin.products.post(packBody(deletedStock, deletedCollection.id));
+    expect(deletedPostError).toBeNull();
+    expectDefined(deletedPosted);
+    const { data: deletedRead, error: deletedReadError } = await admin
+      .products({ id: deletedPosted.id })
+      .get(query);
+    expect(deletedReadError).toBeNull();
+    expectDefined(deletedRead);
+    const deleted = setupOf(deletedStock, deletedCollection, deletedRead);
     const api = await shopper();
     const { error: added } = await api.account.cart.patch(
       {
@@ -538,7 +685,23 @@ describe.concurrent("cart choices", () => {
   });
 
   test("drops the choices of a product leaving the collection through its own PATCH or a bulk PATCH", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const api = await shopper();
     await api.account.cart.patch(
       {
@@ -551,11 +714,16 @@ describe.concurrent("cart choices", () => {
       },
       query,
     );
+    const { data: firstMember, error: firstMemberError } = await admin
+      .products({ id: setup.m1.productId })
+      .get(query);
+    expect(firstMemberError).toBeNull();
+    expectDefined(firstMember);
     const { error: single } = await admin
       .products({ id: setup.m1.productId })
       .patch(
         { collections: { remove: [setup.collection.id] } },
-        { headers: { "x-version": await versionOf(setup.m1.productId) } },
+        { headers: { "x-version": adminView(firstMember).version } },
       );
     expect(single).toBeNull();
     const { data: afterSingle } = await api.account.cart.get(query);
@@ -566,11 +734,16 @@ describe.concurrent("cart choices", () => {
       },
       { issue: null },
     ]);
+    const { data: secondMember, error: secondMemberError } = await admin
+      .products({ id: setup.m2.productId })
+      .get(query);
+    expect(secondMemberError).toBeNull();
+    expectDefined(secondMember);
     const { error: bulk } = await admin.products.bulk.patch({
       products: [
         {
           id: setup.m2.productId,
-          version: await versionOf(setup.m2.productId),
+          version: adminView(secondMember).version,
           collections: { remove: [setup.collection.id] },
         },
       ],
@@ -591,8 +764,29 @@ describe.concurrent("cart choices", () => {
   });
 
   test("leaves the packs offering a collection alone when a member changes nothing they read", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const member = setup.m1.productId;
+    const { data: describedMember, error: describedMemberError } = await admin
+      .products({ id: member })
+      .get(query);
+    expect(describedMemberError).toBeNull();
+    expectDefined(describedMember);
     const described = await recordPurges(async () =>
       admin.products({ id: member }).patch(
         {
@@ -600,17 +794,22 @@ describe.concurrent("cart choices", () => {
             update: [{ locale: LOCALE, description: "fresh" }],
           },
         },
-        { headers: { "x-version": await versionOf(member) } },
+        { headers: { "x-version": adminView(describedMember).version } },
       ),
     );
     expect(described.result.error).toBeNull();
     expect(described.stale).not.toContain(`product:${setup.pack.id}`);
+    const { data: draftedMember, error: draftedMemberError } = await admin
+      .products({ id: member })
+      .get(query);
+    expect(draftedMemberError).toBeNull();
+    expectDefined(draftedMember);
     const drafted = await recordPurges(async () =>
       admin
         .products({ id: member })
         .patch(
           { status: "DRAFT" },
-          { headers: { "x-version": await versionOf(member) } },
+          { headers: { "x-version": adminView(draftedMember).version } },
         ),
     );
     expect(drafted.result.error).toBeNull();
@@ -619,7 +818,23 @@ describe.concurrent("cart choices", () => {
   });
 
   test("checks out a pack with choices, reserving what was chosen", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const api = await shopper();
     await api.account.cart.patch(
       { items: { add: [chosen(setup, { a: 1, b: 1 }, setup.m1.id, 2)] } },
@@ -671,7 +886,23 @@ describe.concurrent("cart choices", () => {
   });
 
   test("adds a pick while the shop removes it from the collection, without a deadlock", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const api = await shopper();
     const rounds = Array.from({ length: 12 }, () =>
       createTestVariant(testDb, { price: 300, stock: 20 }),
@@ -711,7 +942,23 @@ describe.concurrent("cart choices", () => {
   });
 
   test("reports a short fixed part of a pack with choices as insufficient stock", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const api = await shopper();
     await api.account.cart.patch(
       { items: { add: [chosen(setup, { a: 2 }, setup.m1.id)] } },
@@ -735,7 +982,23 @@ describe.concurrent("cart choices", () => {
   });
 
   test("refuses a choice no longer for sale or out of stock", async () => {
-    const setup = await choicePack();
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
     const api = await shopper();
     await api.account.cart.patch(
       {
@@ -748,11 +1011,16 @@ describe.concurrent("cart choices", () => {
       },
       query,
     );
+    const { data: owner, error: ownerError } = await admin
+      .products({ id: setup.m1.productId })
+      .get(query);
+    expect(ownerError).toBeNull();
+    expectDefined(owner);
     const { error: unpublished } = await admin
       .products({ id: setup.m1.productId })
       .patch(
         { status: "DRAFT" },
-        { headers: { "x-version": await versionOf(setup.m1.productId) } },
+        { headers: { "x-version": adminView(owner).version } },
       );
     expect(unpublished).toBeNull();
     const { error: emptied } = await inventories

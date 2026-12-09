@@ -140,10 +140,9 @@ const ERRORS: Record<string, string> = {
     "Cette adresse est introuvable. Vérifiez le numéro, la rue, le code postal et la ville.",
   CART_EMPTY: "Votre panier est vide.",
   CART_FULL: "Votre panier contient déjà 100 articles différents.",
-  CHOICE_INCOMPLETE:
-    "Ce coffret a changé : retirez-le et composez-le à nouveau.",
+  CHOICE_INCOMPLETE: "Ce coffret a changé : retirez-le pour continuer.",
   CHOICE_UNAVAILABLE:
-    "Un article choisi dans ce coffret n’est plus disponible : retirez-le et composez-le à nouveau.",
+    "Un article choisi dans ce coffret n’est plus disponible : retirez-le pour continuer.",
   DISCOUNT_ALREADY_USED: "Vous avez déjà utilisé ce code.",
   DISCOUNT_ATTEMPTS_EXCEEDED: "Trop d’essais. Réessayez dans quelques minutes.",
   DISCOUNT_CODE_NOT_FOUND: "Ce code n’existe pas.",

@@ -1,6 +1,7 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { rowColumn } from "@spice-world/server/lib/db";
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
+import { asc, eq, or, sql } from "drizzle-orm";
 
 import {
   cartItemSelectionTable,
@@ -30,6 +31,12 @@ const capped = (quantity: number) => Math.min(quantity, MAX_QUANTITY);
 const pgArray = (values: (string | number)[]) =>
   `{${values.map((value) => JSON.stringify(String(value))).join(",")}}`;
 
+const anyOf = (
+  column: SQLWrapper,
+  values: string[],
+  type: "uuid" | "text" = "uuid",
+) => sql`${column} = any(${pgArray(values)}::${sql.raw(type)}[])`;
+
 const dropped = ({
   bundleVariantIds = [],
   optionIds = [],
@@ -47,17 +54,14 @@ const dropped = ({
   } = cartItemSelectionTable;
   return or(
     bundleVariantIds.length
-      ? inArray(bundleVariantId, bundleVariantIds)
+      ? anyOf(bundleVariantId, bundleVariantIds)
       : undefined,
-    optionIds.length ? inArray(optionId, optionIds) : undefined,
-    slotIds.length ? inArray(slotId, slotIds) : undefined,
-    variantIds.length ? inArray(variantId, variantIds) : undefined,
-    ...memberships.map((member) =>
-      and(
-        eq(collectionId, member.collectionId),
-        eq(productId, member.productId),
-      ),
-    ),
+    optionIds.length ? anyOf(optionId, optionIds) : undefined,
+    slotIds.length ? anyOf(slotId, slotIds) : undefined,
+    variantIds.length ? anyOf(variantId, variantIds) : undefined,
+    memberships.length
+      ? sql`(${collectionId}, ${productId}) in (select * from unnest(${pgArray(memberships.map((member) => member.collectionId))}::uuid[], ${pgArray(memberships.map((member) => member.productId))}::uuid[]))`
+      : undefined,
   );
 };
 
@@ -152,9 +156,10 @@ export async function writeCartSelections(
     .select({ userId: cartTable.userId })
     .from(cartTable)
     .where(
-      inArray(
+      anyOf(
         cartTable.userId,
         holders.map(({ userId }) => userId),
+        "text",
       ),
     )
     .orderBy(asc(cartTable.userId))
@@ -170,7 +175,7 @@ export async function writeCartSelections(
     })
     .from(cartItemTable)
     .where(
-      inArray(cartItemTable.id, [
+      anyOf(cartItemTable.id, [
         ...new Set(removed.map(({ cartItemId }) => cartItemId)),
       ]),
     );
@@ -197,7 +202,7 @@ export async function writeCartSelections(
     })
     .from(cartItemSelectionTable)
     .where(
-      inArray(
+      anyOf(
         cartItemSelectionTable.cartItemId,
         lines.map(({ id }) => id),
       ),
@@ -214,7 +219,7 @@ export async function writeCartSelections(
     rest.map(({ id }) => id),
   );
   if (losers.length) {
-    await tx.delete(cartItemTable).where(inArray(cartItemTable.id, losers));
+    await tx.delete(cartItemTable).where(anyOf(cartItemTable.id, losers));
   }
   const updates = [...groups.values()].flatMap((group) => {
     const [first] = group as [(typeof group)[number]];
@@ -236,11 +241,6 @@ export async function writeCartSelections(
       .from(
         sql`unnest(${pgArray(ids)}::uuid[], ${pgArray(updates.map((update) => update.configKey))}::text[], ${pgArray(updates.map(({ quantity }) => quantity))}::int[]) as changed(id, key, quantity)`,
       )
-      .where(
-        and(
-          inArray(cartItemTable.id, ids),
-          eq(cartItemTable.id, sql`changed.id`),
-        ),
-      );
+      .where(eq(cartItemTable.id, sql`changed.id`));
   }
 }

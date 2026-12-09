@@ -26,6 +26,16 @@ export class CartLineNotFound extends unresolved("CART_LINE_NOT_FOUND") {
   }
 }
 
+export class CartVariantNotFound extends unresolved("VARIANT_NOT_FOUND") {
+  constructor(ids: string[]) {
+    super(
+      "items.add",
+      `There is no variant ${ids.join(", ")}. Use variant ids from get_product.`,
+      { ids },
+    );
+  }
+}
+
 export class ChoiceNotExpected extends unresolved("CHOICE_NOT_EXPECTED") {
   constructor(ids: string[]) {
     super(

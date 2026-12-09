@@ -89,6 +89,8 @@ export class ChoiceUnavailable extends choiceProblem(
   "include an item no longer for sale or out of stock: remove the line and choose another",
 ) {}
 
+export class ChoiceOutOfStock extends ChoiceUnavailable {}
+
 export class OrderAlreadyPaid extends HTTPError.id(
   "ORDER_ALREADY_PAID",
   "Conflict",

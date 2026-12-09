@@ -178,6 +178,29 @@ describe.concurrent("cart", () => {
     ).toEqual([{ id: cuminLine.id, variantId: cumin.id, quantity: 4 }]);
   });
 
+  test("changes nothing for an empty patch or empty operations", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb);
+    const { data: filled, error: fillError } = await api.account.cart.patch(
+      { items: { add: [{ variantId: variant.id, quantity: 2 }] } },
+      { query: { locale: LOCALE } },
+    );
+    expect(fillError).toBeNull();
+    expectDefined(filled);
+    for (const body of [
+      {},
+      { items: {} },
+      { items: { add: [], set: [], remove: [] } },
+    ]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each patch reads the cart the previous one left
+      const { data, error } = await api.account.cart.patch(body, {
+        query: { locale: LOCALE },
+      });
+      expect(error).toBeNull();
+      expect(data?.lines).toEqual(filled.lines);
+    }
+  });
+
   test("refuses a line named twice and unknown lines in one patch", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb);
@@ -236,14 +259,27 @@ describe.concurrent("cart", () => {
       status: 409,
       value: { code: "VARIANT_NOT_AVAILABLE" },
     });
+    const [ghost, noLine] = [Bun.randomUUIDv7(), Bun.randomUUIDv7()];
     const missing = await api.account.cart.patch(
       {
-        items: { add: [{ variantId: Bun.randomUUIDv7(), quantity: 1 }] },
+        items: {
+          add: [{ variantId: ghost, quantity: 1 }],
+          remove: [noLine],
+        },
       },
       { query: { locale: LOCALE } },
     );
     expect(missing.error).toMatchObject({
-      value: { code: "VARIANT_NOT_AVAILABLE" },
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            { code: "CART_LINE_NOT_FOUND", ids: [noLine] },
+            { code: "VARIANT_NOT_FOUND", field: "items.add", ids: [ghost] },
+          ],
+        },
+      },
     });
     const short = await api.account.cart.patch(
       {

@@ -3,10 +3,13 @@ import type { Tx } from "@spice-world/server/lib/db";
 import { patchProblem } from "../../errors";
 import type { languageCode } from "../../locales/model";
 import { MAX_QUANTITY } from "../../orders/constants";
-import { VariantNotAvailable } from "../../orders/errors";
 import { configKey } from "../../orders/helpers/bundles";
 import { refusal, sumLines } from "../../orders/helpers/cart";
-import { CartLineNotFound, QuantityTooLarge } from "../errors";
+import {
+  CartLineNotFound,
+  CartVariantNotFound,
+  QuantityTooLarge,
+} from "../errors";
 import type * as CartModel from "../model";
 import { lockChoices, reviewChoices } from "./choices";
 import type { PricedItem } from "./queries";
@@ -29,16 +32,17 @@ export async function patchedItems(
   const unknown = [...set.map(({ id }) => id), ...removed].filter(
     (id) => !current.some((line) => line.id === id),
   );
-  const gone = added.filter(({ variantId }) => !locked.has(variantId));
+  const gone = [
+    ...new Set(
+      added.flatMap(({ variantId }) =>
+        locked.has(variantId) ? [] : variantId,
+      ),
+    ),
+  ];
   const rejected = patchProblem([
     ...(unknown.length ? [new CartLineNotFound("items", unknown)] : []),
+    ...(gone.length ? [new CartVariantNotFound(gone)] : []),
     ...reviewed.flatMap(({ problems }) => problems),
-    ...gone.map(
-      ({ variantId }) =>
-        new VariantNotAvailable(
-          `Variant ${variantId} is not available for purchase`,
-        ),
-    ),
   ]);
   if (rejected) {
     return rejected;
