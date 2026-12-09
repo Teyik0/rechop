@@ -1,0 +1,26 @@
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_afeb990a9ef05d::t_73f1ae596e48f1 49
+  s_afeb990a9ef05d::t_d4cf4ba240da9d 45
+apps/server/src/modules/products/helpers/stock.ts
+  s_afeb990a9ef05d::t_73f1ae596e48f1 27
+apps/server/src/modules/products/helpers/bundles.ts
+  s_afeb990a9ef05d::t_73f1ae596e48f1 2
+apps/server/src/modules/products/helpers/bundle-stock.ts
+  s_afeb990a9ef05d::t_021eae96956256 1-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4f617992c8ce6e6f548439c3796d164354003058",
+  "prompts": {},
+  "sessions": {
+    "s_afeb990a9ef05d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15781dd0-20c3-49fc-86f8-537e2498e97d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
