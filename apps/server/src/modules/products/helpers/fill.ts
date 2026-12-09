@@ -84,12 +84,27 @@ const covers = (lighter: Uses, heavier: Uses) =>
     ([stockId, perUnit]) => perUnit <= (heavier.get(stockId) ?? 0),
   );
 
+const usesKey = (uses: Uses) =>
+  [...uses]
+    .map(([stockId, perUnit]) => `${stockId}:${perUnit}`)
+    .toSorted()
+    .join(",");
+
 function useful(candidates: Uses[], left: Map<string, number>) {
-  const usable = candidates.filter((uses) =>
-    [...uses].every(
-      ([stockId, perUnit]) => perUnit <= (left.get(stockId) ?? 0),
-    ),
-  );
+  const usable = [
+    ...new Map(
+      candidates
+        .filter((uses) =>
+          [...uses].every(
+            ([stockId, perUnit]) => perUnit <= (left.get(stockId) ?? 0),
+          ),
+        )
+        .map((uses) => [usesKey(uses), uses]),
+    ).values(),
+  ];
+  if (usable.length ** 2 > MAX_FILL_STEPS) {
+    return usable;
+  }
   return usable.filter(
     (uses, index) =>
       !usable.some(
@@ -130,11 +145,12 @@ function floorOf(slots: Open[]) {
   const running = new Map<string, number>();
   for (let at = slots.length - 1; at >= 0; at -= 1) {
     const { quantity, sources } = slots[at] as Open;
-    for (const stockId of new Set(
-      sources.flatMap((uses) => [...uses.keys()]),
-    )) {
+    const [first = new Map<string, number>()] = sources;
+    for (const stockId of first.keys()) {
       const least = Math.min(...sources.map((uses) => uses.get(stockId) ?? 0));
-      running.set(stockId, (running.get(stockId) ?? 0) + quantity * least);
+      if (least > 0) {
+        running.set(stockId, (running.get(stockId) ?? 0) + quantity * least);
+      }
     }
     floors[at] = new Map(running);
   }

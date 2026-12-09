@@ -1,5 +1,5 @@
 import { env } from "@spice-world/server/lib/env";
-import { and, DrizzleQueryError, gt, inArray, sql } from "drizzle-orm";
+import { and, DrizzleQueryError, gt, inArray, isNull, sql } from "drizzle-orm";
 import { UTApi, UTFile } from "uploadthing/server";
 import type { UploadedFileData } from "uploadthing/types";
 
@@ -47,6 +47,7 @@ export async function claimUploads(
       and(
         inArray(imageDeletionTable.fileKey, keys),
         gt(imageDeletionTable.notBefore, sql`statement_timestamp()`),
+        isNull(imageDeletionTable.leasedUntil),
       ),
     )
     .returning({ fileKey: imageDeletionTable.fileKey });
