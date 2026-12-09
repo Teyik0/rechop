@@ -263,9 +263,10 @@ export async function lockSinglePatch(
 ) {
   const bundles = await bundlesOf(tx, restocked);
   const bundleVariants = bundles.map((bundle) => bundle.variantId);
+  const drawn = await drawnBy(tx, bundleVariants);
   const conflict = await stockConflict(tx, {
     ...refs,
-    held: [...held, ...(await drawnBy(tx, bundleVariants))],
+    held: [...held, ...drawn],
     updated: [...updated, ...bundleVariants],
   });
   if (conflict) {
@@ -273,6 +274,11 @@ export async function lockSinglePatch(
   }
   const settled = await bundlesOf(tx, restocked);
   if (settled.some(({ variantId }) => !bundleVariants.includes(variantId))) {
+    return RELINKED;
+  }
+  const locked = new Set([...held, ...drawn, ...refs.linked]);
+  const redrawn = await drawnBy(tx, bundleVariants);
+  if (redrawn.some((inventoryId) => !locked.has(inventoryId))) {
     return RELINKED;
   }
   await lockProducts(tx, [
