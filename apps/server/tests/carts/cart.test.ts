@@ -9,9 +9,9 @@ import { orderService } from "@spice-world/server/modules/orders/service";
 import { productService } from "@spice-world/server/modules/products/service";
 import { eq, sql } from "drizzle-orm";
 
-import { orderTable, productTable } from "../drizzle/schema";
-import { testDb } from "./setup";
-import { DOUBTFUL_STREET } from "./utils/address-validation";
+import { orderTable, productTable } from "../../drizzle/schema";
+import { testDb } from "../setup";
+import { DOUBTFUL_STREET } from "../utils/address-validation";
 import {
   createSessionCookie,
   createSharedVariants,
@@ -24,7 +24,7 @@ import {
   randomLowerString,
   shippingAddress,
   shopOrigin,
-} from "./utils/helper";
+} from "../utils/helper";
 
 const shopper = async () =>
   treaty(cartRouter, {

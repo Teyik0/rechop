@@ -10,8 +10,8 @@ import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
 import { eq } from "drizzle-orm";
 
-import { inventoryTable } from "../drizzle/schema";
-import { testDb } from "./setup";
+import { inventoryTable } from "../../drizzle/schema";
+import { testDb } from "../setup";
 import {
   createSessionCookie,
   createTestStock,
@@ -28,15 +28,15 @@ import {
   shippingAddress,
   shopOrigin,
   translated,
-} from "./utils/helper";
-import { recordPurges } from "./utils/vercel";
+} from "../utils/helper";
+import { recordPurges } from "../utils/vercel";
 
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const admin = treaty(productsRouter, { headers });
 const collections = treaty(collectionRouter, { headers });
 const inventories = treaty(inventoryRouter, { headers });
-const cumin = `${import.meta.dir}/public/cumin.webp`;
+const cumin = `${import.meta.dir}/../public/cumin.webp`;
 const query = { query: { locale: LOCALE } };
 
 const shopper = async () =>
