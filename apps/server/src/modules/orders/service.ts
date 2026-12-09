@@ -209,7 +209,7 @@ export const orderService = {
             .from(productVariantTable)
             .where(inArray(productVariantTable.id, variantIds))
             .orderBy(asc(productVariantTable.id))
-            .for("key share");
+            .for("share");
           const discount = await readCode(tx, true);
           if (discount instanceof Error) {
             return discount;
