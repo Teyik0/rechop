@@ -332,7 +332,8 @@ export async function find(
         units,
         drawn.some(
           ({ productId, quantity, lowStockAt }) =>
-            productId === product.id && quantity <= lowStockAt,
+            (product.kind === "BUNDLE" || productId === product.id) &&
+            quantity <= lowStockAt,
         ),
       ),
     };

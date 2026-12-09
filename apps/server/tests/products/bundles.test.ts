@@ -226,6 +226,57 @@ describe.concurrent("Packs", () => {
     await expectNoDrift(testDb);
   });
 
+  it("is low while a stock it draws on is low, and back in once restocked", async () => {
+    const [a, b] = await Promise.all([
+      createTestVariant(testDb, { price: 400, stock: 10, lowStockAt: 3 }),
+      component(700, 8),
+    ]);
+    const pack = await created([duo(a, b)]);
+    const state = async () => {
+      const [admin, shop, page] = await Promise.all([
+        api.products.get({
+          query: { locale: LOCALE, kind: "BUNDLE", stock: "low", take: 100 },
+        }),
+        visitor.products.get({
+          query: { locale: LOCALE, kind: "BUNDLE", take: 100 },
+        }),
+        visitor.products({ id: pack.id }).get({ query: { locale: LOCALE } }),
+      ]);
+      return {
+        flagged: admin.data?.some(({ id }) => id === pack.id),
+        listed: shop.data?.find(({ id }) => id === pack.id)?.stockState,
+        shown: page.data?.variants[0]?.stockState,
+      };
+    };
+    const low = { flagged: true, listed: "low", shown: "low" } as const;
+    const stocked = { flagged: false, listed: "in", shown: "in" } as const;
+    expect(await state()).toEqual(stocked);
+
+    const { error } = await inventoriesApi
+      .inventories({ id: a.inventoryId })
+      .patch({ adjust: -8 });
+    expect(error).toBeNull();
+    expect(await state()).toEqual(low);
+    await expectNoDrift(testDb);
+
+    const owner = await read(a.productId);
+    const { error: restocked } = await api
+      .products({ id: owner.id })
+      .patch(
+        { inventories: { update: [{ id: a.inventoryId, adjust: 8 }] } },
+        { headers: { "x-version": owner.version } },
+      );
+    expect(restocked).toBeNull();
+    expect(await state()).toEqual(stocked);
+
+    const { error: raised } = await inventoriesApi
+      .inventories({ id: a.inventoryId })
+      .patch({ lowStockAt: 20 });
+    expect(raised).toBeNull();
+    expect(await state()).toEqual(low);
+    await expectNoDrift(testDb);
+  });
+
   it("filters the list by kind", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);

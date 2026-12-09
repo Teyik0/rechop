@@ -47,7 +47,7 @@ export const listingDrift = async ({ db }: Reader) => {
         sql<boolean>`coalesce(bool_and(${available} >= ${variantInventoryTable.quantityPerUnit}), true)`.as(
           "sellable",
         ),
-      low: sql<boolean>`coalesce(${own(sql`bool_or(${available} <= ${inventoryTable.lowStockAt})`)}, false)`.as(
+      low: sql<boolean>`coalesce(bool_or(${available} <= ${inventoryTable.lowStockAt}) filter (where ${or(eq(inventoryTable.productId, productTable.id), eq(productTable.kind, "BUNDLE"))}), false)`.as(
         "low",
       ),
     })

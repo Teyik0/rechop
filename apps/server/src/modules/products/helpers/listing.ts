@@ -61,11 +61,12 @@ export async function refreshListing(
         sql<boolean>`coalesce(bool_and(${available} >= ${quantityPerUnit}), true)`.as(
           "sellable",
         ),
-      low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId}), false)`.as(
+      low: sql<boolean>`coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId} or ${productTable.kind} = 'BUNDLE'), false)`.as(
         "low",
       ),
     })
     .from(productVariantTable)
+    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
     .leftJoin(
       variantInventoryTable,
       eq(variantInventoryTable.variantId, productVariantTable.id),
@@ -213,9 +214,18 @@ export interface StockMove {
   productId: string | null;
 }
 
+const lowFlipped = ({
+  before,
+  after,
+  lowStockAt,
+  lowStockBefore = lowStockAt,
+}: Pick<StockMove, "before" | "after" | "lowStockAt" | "lowStockBefore">) =>
+  before <= lowStockBefore !== after <= lowStockAt;
+
 export const crossedConsumers = async (
   tx: Pick<Tx, "selectDistinct">,
-  moves: Pick<StockMove, "id" | "before" | "after">[],
+  moves: (Pick<StockMove, "id" | "before" | "after"> &
+    Partial<Pick<StockMove, "lowStockAt" | "lowStockBefore">>)[],
 ) => {
   const { inventoryId, quantityPerUnit, productId } = variantInventoryTable;
   const crossing = moves
@@ -227,13 +237,26 @@ export const crossedConsumers = async (
         lte(quantityPerUnit, Math.max(before, after)),
       ),
     );
-  if (!crossing.length) {
+  const lowered = moves.flatMap(({ lowStockAt, ...move }) =>
+    lowStockAt !== undefined && lowFlipped({ ...move, lowStockAt })
+      ? [move.id]
+      : [],
+  );
+  if (!(crossing.length || lowered.length)) {
     return [];
   }
   const consumers = await tx
     .selectDistinct({ productId })
     .from(variantInventoryTable)
-    .where(or(...crossing));
+    .innerJoin(productTable, eq(productTable.id, productId))
+    .where(
+      or(
+        ...crossing,
+        lowered.length
+          ? and(inArray(inventoryId, lowered), eq(productTable.kind, "BUNDLE"))
+          : undefined,
+      ),
+    );
   return consumers.map((consumer) => consumer.productId);
 };
 
@@ -244,11 +267,8 @@ export async function refreshMoved(
   const crossed = await crossedConsumers(tx, moves);
   const owners = moves.flatMap(({ productId }) => productId ?? []);
   const shown = await refreshListing(tx, [...new Set([...owners, ...crossed])]);
-  const lowered = moves.flatMap(
-    ({ productId, before, after, lowStockAt, lowStockBefore = lowStockAt }) =>
-      productId && before <= lowStockBefore !== after <= lowStockAt
-        ? [productId]
-        : [],
+  const lowered = moves.flatMap((move) =>
+    move.productId && lowFlipped(move) ? [move.productId] : [],
   );
   return {
     stale: [

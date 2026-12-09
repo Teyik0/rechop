@@ -197,6 +197,33 @@ describe.concurrent("Checkout of a pack", () => {
     await expectNoDrift(testDb);
   });
 
+  test("turns a pack low once its checkout takes a component under its threshold", async () => {
+    const { a, pack, variant } = await setup();
+    const { data: owner } = await productsApi
+      .products({ id: a.productId })
+      .get({ query: { locale: LOCALE } });
+    expectDefined(owner);
+    const { error } = await productsApi.products({ id: a.productId }).patch(
+      { inventories: { update: [{ id: a.inventoryId, lowStockAt: 7 }] } },
+      {
+        headers: {
+          "x-version": "version" in owner ? owner.version : 0,
+        },
+      },
+    );
+    expect(error).toBeNull();
+    const lowPacks = async () => {
+      const { data } = await productsApi.products.get({
+        query: { locale: LOCALE, kind: "BUNDLE", stock: "low", take: 100 },
+      });
+      return data?.map(({ id }) => id);
+    };
+    expect(await lowPacks()).not.toContain(pack.id);
+    await placed([{ variantId: variant.id, quantity: 2 }]);
+    expect(await lowPacks()).toContain(pack.id);
+    await expectNoDrift(testDb);
+  });
+
   test("releases the stock of a cancelled pack order", async () => {
     const { a, box, variant } = await setup();
     const order = await placed([{ variantId: variant.id, quantity: 1 }]);
