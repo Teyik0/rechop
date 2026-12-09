@@ -27,11 +27,14 @@ export function splitVariantOperations(
     const single =
       create.some((variant) => "stock" in variant) ||
       update.some(
-        (variant) => "stock" in variant || "attributeValueIds" in variant,
+        (variant) =>
+          "stock" in variant ||
+          "attributeValueIds" in variant ||
+          "bundleOnly" in variant,
       );
     return single
       ? new VariantKindMismatch(
-          "A pack variant takes names and slots, not attributeValueIds or stock",
+          "A pack variant takes names and slots, not attributeValueIds, stock or bundleOnly",
         )
       : { bundle: vOps as ProductModel.bundleVariantOperations | undefined };
   }

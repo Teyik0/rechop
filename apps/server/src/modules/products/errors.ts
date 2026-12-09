@@ -288,6 +288,14 @@ export class StockSortForbidden extends HTTPError.id(
   override readonly detail = "Only admins can sort products by stock";
 }
 
+export class BundleOnlyFilterForbidden extends HTTPError.id(
+  "BUNDLE_ONLY_FILTER_FORBIDDEN",
+  "Forbidden",
+) {
+  override readonly detail =
+    "Only admins can filter products by their pack-only variants";
+}
+
 export class BulkProductsRejected extends HTTPError.id(
   "BULK_PRODUCTS_REJECTED",
   "Unprocessable Content",
@@ -409,6 +417,24 @@ export class BundleComponentUnpublished extends HTTPError.id(
   constructor(productIds: string[] = []) {
     super(
       `A published pack holds only published products: publish ${productIds.join(", ")} first, or keep the pack unpublished.`,
+    );
+    this.productIds = productIds;
+  }
+
+  override extension() {
+    return { ids: this.productIds };
+  }
+}
+
+export class BundleComponentArchived extends HTTPError.id(
+  "BUNDLE_COMPONENT_ARCHIVED",
+  "Conflict",
+) {
+  readonly productIds: string[];
+
+  constructor(productIds: string[] = []) {
+    super(
+      `Products ${productIds.join(", ")} are archived: unarchive them first. A pack never holds an archived product unless it is archived too.`,
     );
     this.productIds = productIds;
   }

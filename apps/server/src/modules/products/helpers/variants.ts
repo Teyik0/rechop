@@ -157,11 +157,17 @@ export async function updateVariants(
   tx: Tx,
   updates: NonNullable<ProductModel.singleVariantOperations["update"]>,
 ) {
-  for (const { id, price, sku, currency } of updates) {
+  for (const { id, price, sku, currency, bundleOnly } of updates) {
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await tx
       .update(productVariantTable)
-      .set({ price, sku, currency, updatedAt: sql`CURRENT_TIMESTAMP` })
+      .set({
+        price,
+        sku,
+        currency,
+        bundleOnly,
+        updatedAt: sql`CURRENT_TIMESTAMP`,
+      })
       .where(eq(productVariantTable.id, id));
   }
   const restocked = updates.filter(({ stock }) => stock !== undefined);

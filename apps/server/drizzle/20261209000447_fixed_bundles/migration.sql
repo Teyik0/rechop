@@ -35,6 +35,7 @@ CREATE TABLE "BundleVariantTranslation" (
 ALTER TABLE "OrderItem" ADD COLUMN "parentId" uuid;--> statement-breakpoint
 ALTER TABLE "OrderItem" ADD COLUMN "allocatedAmount" integer;--> statement-breakpoint
 ALTER TABLE "Product" ADD COLUMN "kind" "ProductKind" DEFAULT 'SINGLE'::"ProductKind" NOT NULL;--> statement-breakpoint
+ALTER TABLE "ProductVariant" ADD COLUMN "bundleOnly" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "Product" ALTER COLUMN "categoryId" DROP NOT NULL;--> statement-breakpoint
 CREATE INDEX "BundleSlotOption_variantId_idx" ON "BundleSlotOption" ("variantId") WHERE "variantId" is not null;--> statement-breakpoint
 CREATE INDEX "BundleSlotOption_inventoryId_idx" ON "BundleSlotOption" ("inventoryId") WHERE "inventoryId" is not null;--> statement-breakpoint

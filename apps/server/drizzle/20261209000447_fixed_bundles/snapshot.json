@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "88d00405-3355-44cd-a5d0-e98701a772b9",
+  "id": "c68a305d-08dd-4c56-8e15-2ef98d6b9859",
   "prevIds": [
     "f3fa9f1c-fd76-4a16-97b4-a7fb2e9db3e5"
   ],
@@ -138,6 +138,24 @@
         "n|tbl|public.Product",
         "n|sch|public",
         "n|enum|public.ProductKind"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ProductVariant",
+        "bundleOnly"
+      ],
+      "writes": [
+        "s|col|public.ProductVariant.bundleOnly",
+        "n|col|public.ProductVariant.bundleOnly",
+        "e|col|public.ProductVariant.bundleOnly"
+      ],
+      "reads": [
+        "n|tbl|public.ProductVariant",
+        "n|sch|public"
       ]
     },
     {
@@ -942,6 +960,22 @@
         "notNull": true,
         "dimensions": 0,
         "default": "'SINGLE'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductVariant",
+        "name": "bundleOnly",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
         "generated": null,
         "identity": null,
         "entityType": "columns"

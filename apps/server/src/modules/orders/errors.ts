@@ -47,6 +47,24 @@ export class VariantNotAvailable extends HTTPError.id(
   "Conflict",
 ) {}
 
+export class VariantBundleOnly extends HTTPError.id(
+  "VARIANT_BUNDLE_ONLY",
+  "Conflict",
+) {
+  readonly variantId: string;
+
+  constructor(variantId: string) {
+    super(
+      `Variant ${variantId} is sold only inside packs: add a pack that holds it instead`,
+    );
+    this.variantId = variantId;
+  }
+
+  override extension() {
+    return { ids: [this.variantId] };
+  }
+}
+
 export class OrderAlreadyPaid extends HTTPError.id(
   "ORDER_ALREADY_PAID",
   "Conflict",

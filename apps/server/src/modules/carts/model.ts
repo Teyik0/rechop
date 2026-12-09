@@ -60,6 +60,7 @@ export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 export const LineIssue = t.Union([
   t.Literal("UNAVAILABLE"),
   t.Literal("INSUFFICIENT_STOCK"),
+  t.Literal("BUNDLE_ONLY"),
 ]);
 export type LineIssue = UnwrapSchema<typeof LineIssue>;
 

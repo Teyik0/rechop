@@ -81,14 +81,28 @@ export const relations = defineRelations(tables, (r) => ({
       from: r.productVariant.id,
       to: r.bundleSlot.bundleVariantId,
     }),
+    holders: r.many.bundleSlotOption({
+      from: r.productVariant.id,
+      to: r.bundleSlotOption.variantId,
+    }),
   },
   bundleSlot: {
     options: r.many.bundleSlotOption({
       from: r.bundleSlot.id,
       to: r.bundleSlotOption.slotId,
     }),
+    bundle: r.one.product({
+      from: r.bundleSlot.bundleProductId,
+      to: r.product.id,
+      optional: false,
+    }),
   },
   bundleSlotOption: {
+    slot: r.one.bundleSlot({
+      from: r.bundleSlotOption.slotId,
+      to: r.bundleSlot.id,
+      optional: false,
+    }),
     variant: r.one.productVariant({
       from: r.bundleSlotOption.variantId,
       to: r.productVariant.id,

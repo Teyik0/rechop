@@ -654,6 +654,7 @@ export const productVariantTable = pgTable(
     sku: text(),
     price: integer().notNull(),
     currency: currency().default("EUR").notNull(),
+    bundleOnly: boolean().default(false).notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

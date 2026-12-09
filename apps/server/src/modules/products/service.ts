@@ -72,9 +72,9 @@ import {
 import { readBulk, reviewBulk } from "./helpers/bulk";
 import { patchBundle, postBundle } from "./helpers/bundle-writes";
 import {
+  blockingPacks,
   bundleLinks,
   bundlesOf,
-  leavesShop,
   linkedProducts,
   lockSinglePatch,
 } from "./helpers/bundles";
@@ -88,7 +88,9 @@ import {
 } from "./helpers/listing";
 import { productPurge, renamed } from "./helpers/purge";
 import {
+  bundleOnlyCounts,
   find,
+  forSaleFilter,
   listedProduct,
   listingFilters,
   staleProduct,
@@ -125,8 +127,9 @@ import { referenceProblems } from "./validators/patch";
 import { validateStock } from "./validators/stock";
 
 export const productService = {
-  async get(query: ProductModel.getQuery) {
-    const { locale, skip, take, collection, sortBy, sortDir, stock } = query;
+  async get(query: ProductModel.getQuery & { forSale?: boolean }) {
+    const { locale, skip, take, collection, sortBy, sortDir, stock, forSale } =
+      query;
     return await db.transaction(
       async (tx) => {
         const page = tx
@@ -137,6 +140,7 @@ export const productService = {
           .$dynamic();
         if (
           stock ||
+          forSale ||
           sortBy === "priceMin" ||
           sortBy === "priceMax" ||
           sortBy === "stock" ||
@@ -226,6 +230,7 @@ export const productService = {
               .limit(1)}`,
             img: cover.urlThumb,
             imgMedium: cover.urlMedium,
+            ...bundleOnlyCounts,
           })
           .from(productTable)
           .innerJoin(productTranslationTable, translatedIn(locale))
@@ -295,11 +300,21 @@ export const productService = {
     );
   },
 
-  async count({ status: productStatus }: ProductModel.countQuery) {
-    return await db.$count(
-      productTable,
-      productStatus && eq(productTable.status, productStatus),
-    );
+  async count({
+    status: productStatus,
+    forSale,
+  }: ProductModel.countQuery & { forSale?: boolean }) {
+    const [counted] = await db
+      .select({ count: count() })
+      .from(productTable)
+      .innerJoin(productListingTable, listedProduct)
+      .where(
+        and(
+          productStatus && eq(productTable.status, productStatus),
+          forSale ? forSaleFilter : undefined,
+        ),
+      );
+    return counted?.count ?? 0;
   },
 
   async facets(query: ProductModel.facetsQuery) {
@@ -599,7 +614,7 @@ export const productService = {
       vOps,
       categoryChanged,
     );
-    const leaving = leavesShop(current.status, requestedStatus);
+    const blocking = blockingPacks(current.status, requestedStatus);
 
     const held = heldStock(current, vOps, stockOps, requestedStatus);
     const packs = await bundlesOf(
@@ -635,7 +650,8 @@ export const productService = {
             productId: id,
             variantIds: current.variants.map((variant) => variant.id),
             restocked,
-            leaving,
+            blocking,
+            to: requestedStatus,
             stockUpdates: stockOps?.update ?? [],
             held,
             linked,

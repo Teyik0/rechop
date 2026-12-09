@@ -15,7 +15,7 @@ import { localePlugin } from "../locales/plugin";
 import { resolveProduct, resolveText } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
 import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
-import { StockSortForbidden } from "./errors";
+import { BundleOnlyFilterForbidden, StockSortForbidden } from "./errors";
 import * as ProductModel from "./model";
 import { productService } from "./service";
 
@@ -28,6 +28,8 @@ const publicItem = ({
   stockDimension: _dimension,
   version: _version,
   lowestStock: _lowest,
+  bundleOnlyCount: _bundleOnly,
+  unsoldCount: _unsold,
   ...item
 }: ProductModel.productListItem): ProductModel.publicListItem => item;
 
@@ -47,11 +49,28 @@ const publicSingle = (
     variants,
     ...resolved
   } = resolveProduct(product, locale);
+  const packs = new Map(
+    variants.flatMap(({ bundles }) =>
+      bundles.flatMap(({ id, status, translations }) => {
+        const text = translations[locale];
+        return status === "PUBLISHED" && text
+          ? [[id, { id, ...text }] as const]
+          : [];
+      }),
+    ),
+  );
   return {
     ...resolved,
-    variants: variants.map(
-      ({ available: _available, stock: _stock, ...variant }) => variant,
+    variants: variants.flatMap(
+      ({
+        available: _available,
+        stock: _stock,
+        bundleOnly,
+        bundles: _bundles,
+        ...variant
+      }) => (bundleOnly ? [] : [variant]),
     ),
+    bundles: [...packs.values()],
   };
 };
 
@@ -137,9 +156,12 @@ export const productsRouter = new Elysia({
       ) {
         return new StockSortForbidden();
       }
+      if (query.bundleOnly && !isAdmin(user)) {
+        return new BundleOnlyFilterForbidden();
+      }
       const products = await productService.get({
         ...query,
-        ...(isAdmin(user) ? {} : { status: "PUBLISHED" }),
+        ...(isAdmin(user) ? {} : { status: "PUBLISHED", forSale: true }),
       });
       return products instanceof Error || isAdmin(user)
         ? products
@@ -158,7 +180,10 @@ export const productsRouter = new Elysia({
       },
     },
     async ({ query, user }) =>
-      await productService.count({ ...query, ...visibility(user) }),
+      await productService.count({
+        ...query,
+        ...(isAdmin(user) ? {} : { status: "PUBLISHED", forSale: true }),
+      }),
   )
   .get(
     "/facets",
@@ -313,7 +338,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "update_product",
         description:
-          "Update a product's fields, translations, variants, inventories and collections in one atomic call. Prices are in euro cents. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.",
+          "Update a product's fields, translations, variants, inventories and collections in one atomic call. Prices are in euro cents. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. A single product's variant takes bundleOnly: true to sell it only inside packs, hidden from the store. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.",
       },
     },
     async ({ params, body, headers, invalidate }) => {

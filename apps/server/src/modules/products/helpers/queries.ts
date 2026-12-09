@@ -1,11 +1,26 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { db } from "@spice-world/server/lib/db";
-import { and, EmptyFilter, eq, inArray, notExists, sql } from "drizzle-orm";
+import {
+  and,
+  EmptyFilter,
+  eq,
+  exists,
+  gt,
+  inArray,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import {
+  bundleSlotOptionTable,
+  bundleSlotTable,
   productListingTable,
   productTable,
   productTranslationTable,
+  productVariantTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import type * as InventoryModel from "../../inventories/model";
@@ -39,6 +54,51 @@ export const translatedIn = (locale: languageCode) =>
     eq(productTranslationTable.locale, locale),
   );
 
+const bundleOnlyVariants = (where?: SQL, counted = false) =>
+  db
+    .select(
+      counted
+        ? { count: sql<number>`count(*)::int` }
+        : { id: productVariantTable.id },
+    )
+    .from(productVariantTable)
+    .where(
+      and(
+        eq(productVariantTable.productId, productTable.id),
+        eq(productVariantTable.bundleOnly, true),
+        where,
+      ),
+    );
+
+const pack = alias(productTable, "pack");
+
+const unsold = notExists(
+  db
+    .select({ id: bundleSlotOptionTable.id })
+    .from(bundleSlotOptionTable)
+    .innerJoin(
+      bundleSlotTable,
+      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+    )
+    .innerJoin(pack, eq(pack.id, bundleSlotTable.bundleProductId))
+    .where(
+      and(
+        eq(bundleSlotOptionTable.variantId, productVariantTable.id),
+        eq(pack.status, "PUBLISHED"),
+      ),
+    ),
+);
+
+export const forSaleFilter = or(
+  gt(productListingTable.variantCount, 0),
+  notExists(bundleOnlyVariants()),
+);
+
+export const bundleOnlyCounts = {
+  bundleOnlyCount: sql<number>`(${bundleOnlyVariants(undefined, true)})`,
+  unsoldCount: sql<number>`(${bundleOnlyVariants(unsold, true)})`,
+};
+
 export const listingFilters = ({
   locale,
   name,
@@ -47,12 +107,24 @@ export const listingFilters = ({
   categories,
   stock,
   untranslated,
+  bundleOnly,
+  forSale,
 }: Pick<
   ProductModel.getQuery,
-  "locale" | "name" | "status" | "categories" | "stock" | "untranslated"
-> & { kind?: ProductModel.productKind }) =>
+  | "locale"
+  | "name"
+  | "status"
+  | "categories"
+  | "stock"
+  | "untranslated"
+  | "bundleOnly"
+> & { kind?: ProductModel.productKind; forSale?: boolean }) =>
   and(
     productStatus && eq(productTable.status, productStatus),
+    forSale ? forSaleFilter : undefined,
+    bundleOnly
+      ? exists(bundleOnlyVariants(bundleOnly === "unsold" ? unsold : undefined))
+      : undefined,
     kind && eq(productTable.kind, kind),
     name
       ? sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${LANGUAGES[locale]}::regconfig, ${name})`
@@ -122,9 +194,29 @@ export async function find(
           sku: true,
           price: true,
           currency: true,
+          bundleOnly: true,
         },
         orderBy: { id: "asc" },
         with: {
+          holders: {
+            columns: {},
+            with: {
+              slot: {
+                columns: {},
+                with: {
+                  bundle: {
+                    columns: { id: true, status: true },
+                    with: {
+                      translations: {
+                        columns: { locale: true, name: true, slug: true },
+                        orderBy: { locale: "asc" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
           stock: {
             columns: { inventoryId: true, quantityPerUnit: true },
             orderBy: { inventoryId: "asc" },
@@ -217,7 +309,7 @@ export async function find(
     ),
     collectionIds: collections.map((c) => c.collectionId),
   };
-  const stocked = variants.map(({ stock, ...variant }) => {
+  const stocked = variants.map(({ stock, holders, ...variant }) => {
     const drawn = stock.map(({ quantityPerUnit, inventory }) => ({
       quantityPerUnit,
       productId: inventory.productId,
@@ -233,6 +325,7 @@ export async function find(
       : null;
     return {
       ...variant,
+      bundles: packsOf(holders),
       stock,
       available: units,
       stockState: variantState(
@@ -251,7 +344,15 @@ export async function find(
       categoryId: null,
       category: null,
       variants: stocked.map(
-        ({ stock: _, attributeValues: __, names, slots, ...variant }) => {
+        ({
+          stock: _,
+          attributeValues: __,
+          names,
+          slots,
+          bundleOnly: ___,
+          bundles: ____,
+          ...variant
+        }) => {
           const resolved = slots.map(({ options, ...slot }) => ({
             ...slot,
             options: options.map(bundleOption),
@@ -334,6 +435,30 @@ export async function find(
 interface Translated {
   locale: languageCode;
 }
+
+type Holder = ProductModel.singleResult["variants"][number]["bundles"][number];
+
+const packsOf = (
+  holders: {
+    slot: {
+      bundle: Omit<Holder, "translations"> & {
+        translations: (Translated & { name: string; slug: string })[];
+      };
+    };
+  }[],
+) =>
+  [
+    ...new Map(
+      holders.map(({ slot: { bundle } }) => [bundle.id, bundle]),
+    ).values(),
+  ]
+    .toSorted((a, b) => a.id.localeCompare(b.id))
+    .map(({ translations, ...bundle }): Holder => ({
+      ...bundle,
+      translations: Object.fromEntries(
+        translations.map(({ locale, ...text }) => [locale, text]),
+      ),
+    }));
 
 type BundleOption =
   ProductModel.bundleResult["variants"][number]["slots"][number]["options"][number];

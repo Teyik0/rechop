@@ -18,9 +18,9 @@ import type { References } from "../../shared";
 import { referenced } from "../../shared";
 import {
   BulkProductsRejected,
+  BundleComponentArchived,
   BundleComponentUnpublished,
   ProductCollectionNotFound,
-  ProductInBundle,
   ProductNameTaken,
   ProductNotFound,
 } from "../errors";
@@ -28,7 +28,7 @@ import type * as ProductModel from "../model";
 import { bundlePublishProblem } from "../validators/bundles";
 import { validateChange } from "../validators/change";
 import type { BundleLink } from "./bundles";
-import { leavesShop } from "./bundles";
+import { blockingPacks, inBundleProblem } from "./bundles";
 import { renamed } from "./purge";
 import { slugOf } from "./slug";
 import type { TranslationChange } from "./translations";
@@ -236,39 +236,52 @@ function bundleStatusProblems(
 ): Problem[] {
   const after = (id: string, saved: ProductModel.productStatus) =>
     next.get(id) ?? saved;
-  if (found.kind === "SINGLE" && leavesShop(found.status, product.status)) {
+  if (found.kind === "SINGLE") {
+    const blocking = blockingPacks(found.status, product.status);
     const bundles = [
       ...new Set(
         links.flatMap(({ bundleId, bundleStatus, productId }) =>
           productId === product.id &&
-          after(bundleId, bundleStatus) !== "ARCHIVED"
+          blocking.includes(after(bundleId, bundleStatus))
             ? [bundleId]
             : [],
         ),
       ),
     ];
-    return bundles.length ? [{ error: new ProductInBundle(bundles) }] : [];
-  }
-  if (
-    found.kind === "BUNDLE" &&
-    product.status === "PUBLISHED" &&
-    found.status !== "PUBLISHED"
-  ) {
-    const unpublished = [
-      ...new Set(
-        links.flatMap(({ bundleId, productId, productStatus }) =>
-          bundleId === product.id &&
-          after(productId, productStatus) !== "PUBLISHED"
-            ? [productId]
-            : [],
-        ),
-      ),
-    ];
-    return unpublished.length
-      ? [{ error: new BundleComponentUnpublished(unpublished) }]
+    return bundles.length
+      ? [{ error: inBundleProblem(bundles, product.status) }]
       : [];
   }
-  return [];
+  if (product.status === undefined || product.status === found.status) {
+    return [];
+  }
+  const components = (
+    keep: (status: ProductModel.productStatus) => boolean,
+  ) => [
+    ...new Set(
+      links.flatMap(({ bundleId, productId, productStatus }) =>
+        bundleId === product.id && keep(after(productId, productStatus))
+          ? [productId]
+          : [],
+      ),
+    ),
+  ];
+  const archived =
+    found.status === "ARCHIVED" || product.status === "PUBLISHED"
+      ? components((status) => status === "ARCHIVED")
+      : [];
+  const unpublished =
+    product.status === "PUBLISHED"
+      ? components((status) => status === "DRAFT")
+      : [];
+  return [
+    ...(archived.length
+      ? [{ error: new BundleComponentArchived(archived) }]
+      : []),
+    ...(unpublished.length
+      ? [{ error: new BundleComponentUnpublished(unpublished) }]
+      : []),
+  ];
 }
 
 export async function reviewBulk(

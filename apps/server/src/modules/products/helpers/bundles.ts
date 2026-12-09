@@ -1,5 +1,5 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { and, asc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
@@ -21,13 +21,29 @@ import {
   stockConflict,
 } from "./stock";
 
-export const leavesShop = (
+export const blockingPacks = (
   from: ProductModel.productStatus,
   to: ProductModel.productStatus | undefined,
+): ProductModel.productStatus[] => {
+  if (to === undefined || to === from) {
+    return [];
+  }
+  if (to === "ARCHIVED") {
+    return ["DRAFT", "PUBLISHED"];
+  }
+  return from === "PUBLISHED" ? ["PUBLISHED"] : [];
+};
+
+export const inBundleProblem = (
+  bundleIds: string[],
+  to: ProductModel.productStatus | undefined,
 ) =>
-  to !== undefined &&
-  to !== from &&
-  (from === "PUBLISHED" || to === "ARCHIVED");
+  new ProductInBundle(
+    bundleIds,
+    to === "ARCHIVED"
+      ? undefined
+      : `Published packs ${bundleIds.join(", ")} hold a variant of this product: unpublish them or remove the variant from their slots first.`,
+  );
 
 export async function refreshBundleStock(
   tx: Tx,
@@ -123,11 +139,6 @@ export async function bundlesOf(
     .where(and(inArray(bundleSlotOptionTable.variantId, variantIds), where))
     .orderBy(bundleSlotTable.bundleVariantId);
 }
-
-export const liveBundlesOf = (
-  tx: Pick<Tx, "selectDistinct">,
-  variantIds: string[],
-) => bundlesOf(tx, variantIds, ne(productTable.status, "ARCHIVED"));
 
 export async function drawnBy(
   tx: Pick<Tx, "selectDistinct">,
@@ -248,16 +259,18 @@ export async function lockSinglePatch(
     productId,
     variantIds,
     restocked,
-    leaving,
+    blocking,
+    to,
     stockUpdates,
     held = [],
     updated = [],
     ...refs
   }: Parameters<typeof stockConflict>[1] & {
-    leaving: boolean;
+    blocking: ProductModel.productStatus[];
     productId: string;
     restocked: string[];
     stockUpdates: Parameters<typeof adjustedConsumers>[1];
+    to: ProductModel.productStatus | undefined;
     variantIds: string[];
   },
 ) {
@@ -286,11 +299,14 @@ export async function lockSinglePatch(
     ...(await adjustedConsumers(tx, stockUpdates)),
     ...bundles.map((bundle) => bundle.productId),
   ]);
-  const live = leaving ? await liveBundlesOf(tx, variantIds) : [];
+  const live = blocking.length
+    ? await bundlesOf(tx, variantIds, inArray(productTable.status, blocking))
+    : [];
   if (live.length) {
-    return new ProductInBundle([
-      ...new Set(live.map((bundle) => bundle.productId)),
-    ]);
+    return inBundleProblem(
+      [...new Set(live.map((bundle) => bundle.productId))],
+      to,
+    );
   }
   return bundleVariants;
 }

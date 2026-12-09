@@ -39,6 +39,11 @@ export const MAX_BUNDLE_SLOTS = 20;
 export const MAX_SLOT_QUANTITY = 100;
 const MAX_DESCRIPTION = 5000;
 
+const bundleOnly = t.Boolean({
+  description:
+    "Sold only inside packs: hidden from the store and refused alone in the cart.",
+});
+
 const productName = t.String({
   pattern: `^(?!new$)${WORD}(?: ${WORD})*$`,
   minLength: 3,
@@ -167,6 +172,12 @@ export const getQuery = t.ObjectClosed({
   collection: t.Optional(t.String()),
   untranslated: t.Optional(localeCode),
   stock: t.Optional(t.Union([t.Literal("low"), t.Literal("out")])),
+  bundleOnly: t.Optional(
+    t.Union([t.Literal("some"), t.Literal("unsold")], {
+      description:
+        "Admins only. some: products with a variant sold only inside packs. unsold: products with such a variant that no published pack holds.",
+    }),
+  ),
   sortBy: t.Optional(
     t.Union([
       t.Literal("name"),
@@ -245,6 +256,7 @@ export const variantCreate = t.ObjectClosed({
   currency: t.Optional(currency),
   attributeValueIds: t.Array(uuid, { maxItems: MAX_ATTRIBUTES }),
   stock: variantStock,
+  bundleOnly: t.Optional(bundleOnly),
 });
 
 const variantEdit = t.Edit({
@@ -253,6 +265,7 @@ const variantEdit = t.Edit({
   currency: t.Optional(currency),
   attributeValueIds: t.Optional(t.Array(uuid, { maxItems: MAX_ATTRIBUTES })),
   stock: t.Optional(variantStock),
+  bundleOnly: t.Optional(bundleOnly),
 });
 
 export const singleVariantOperations = t.CrudOperations(
@@ -343,7 +356,7 @@ export const variantOperations = t.CrudOperations(
   t.Union([variantCreate, bundleVariantCreate]),
   t.Union([variantEdit, bundleVariantEdit]),
   MAX_OPERATIONS,
-  "A single product's variants take attributeValueIds and stock; a pack's take names and slots.",
+  "A single product's variants take attributeValueIds, stock and bundleOnly; a pack's take names and slots.",
 );
 export type variantOperations = UnwrapSchema<typeof variantOperations>;
 
@@ -519,6 +532,13 @@ export const productListItem = t.ObjectClosed({
   ),
   img: t.Nullable(t.String()),
   imgMedium: t.Nullable(t.String()),
+  bundleOnlyCount: t.Integer({
+    description: "Variants sold only inside packs.",
+  }),
+  unsoldCount: t.Integer({
+    description:
+      "Variants sold only inside packs that no published pack holds: nobody can buy them.",
+  }),
 });
 export type productListItem = UnwrapSchema<typeof productListItem>;
 
@@ -542,6 +562,14 @@ const categoryTree = <T extends Text>(text: T) =>
     ),
   });
 
+const holder = t.ObjectClosed({
+  id: uuid,
+  status: productStatus,
+  translations: localized(
+    t.ObjectClosed({ name: t.String(), slug: t.String() }),
+  ),
+});
+
 const variantResult = t.ObjectClosed({
   id: uuid,
   sku: t.Nullable(t.String()),
@@ -556,6 +584,11 @@ const variantResult = t.ObjectClosed({
     }),
   ),
   attributeValues: variantValues(translated),
+  bundleOnly,
+  bundles: t.ArrayUnbounded(holder, {
+    description:
+      "Packs holding this variant, in any status. A bundleOnly variant that no PUBLISHED pack holds cannot be bought.",
+  }),
 });
 
 const productTexts = localized(
@@ -644,7 +677,7 @@ const STOCK_COUNTS = [
 ] as const;
 export const publicListItem = t.Omit(
   productListItem,
-  [...STOCK_COUNTS, "lowestStock"],
+  [...STOCK_COUNTS, "lowestStock", "bundleOnlyCount", "unsoldCount"],
   { additionalProperties: false },
 );
 export type publicListItem = UnwrapSchema<typeof publicListItem>;
@@ -666,10 +699,23 @@ export const publicSingleResult = t.ObjectClosed({
   category: categoryTree(t.String()),
   variants: t.ArrayUnbounded(
     t.ObjectClosed({
-      ...t.Omit(variantResult, ["available", "stock", "attributeValues"])
-        .properties,
+      ...t.Omit(variantResult, [
+        "available",
+        "stock",
+        "attributeValues",
+        "bundleOnly",
+        "bundles",
+      ]).properties,
       attributeValues: variantValues(t.String()),
     }),
+    {
+      description:
+        "Variants sold on their own. Empty when the product is sold only inside the packs in bundles.",
+    },
+  ),
+  bundles: t.ArrayUnbounded(
+    t.ObjectClosed({ id: uuid, name: t.String(), slug: t.String() }),
+    { description: "Published packs that hold this product." },
   ),
 });
 export type publicSingleResult = UnwrapSchema<typeof publicSingleResult>;

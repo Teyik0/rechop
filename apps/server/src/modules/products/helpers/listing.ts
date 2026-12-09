@@ -56,6 +56,7 @@ export async function refreshListing(
     .select({
       productId: productVariantTable.productId,
       price: productVariantTable.price,
+      alone: sql<boolean>`not ${productVariantTable.bundleOnly}`.as("alone"),
       sellable:
         sql<boolean>`coalesce(bool_and(${available} >= ${quantityPerUnit}), true)`.as(
           "sellable",
@@ -76,16 +77,25 @@ export async function refreshListing(
     .where(among(productVariantTable.productId))
     .groupBy(productVariantTable.id)
     .as("variants");
+  const alone = sql`filter (where ${variants.alone})`;
+  const state = (scope = sql``) =>
+    sql`case when not bool_or(${variants.sellable}) ${scope} then 'out'
+        when bool_or(not ${variants.sellable} or ${variants.low}) ${scope} then 'low'
+        else 'in' end`;
   const sales = tx
     .select({
       productId: variants.productId,
       stockState:
-        sql<InventoryModel.stockState>`(case when not bool_or(${variants.sellable}) then 'out'
-        when bool_or(not ${variants.sellable} or ${variants.low}) then 'low'
-        else 'in' end)::"StockState"`.as("salesStockState"),
-      priceMin: sql<number>`min(${variants.price})`.as("salesPriceMin"),
-      priceMax: sql<number>`max(${variants.price})`.as("salesPriceMax"),
-      variantCount: count().as("salesVariantCount"),
+        sql<InventoryModel.stockState>`(case when bool_or(${variants.alone}) then ${state(alone)} else ${state()} end)::"StockState"`.as(
+          "salesStockState",
+        ),
+      priceMin: sql<number>`min(${variants.price}) ${alone}`.as(
+        "salesPriceMin",
+      ),
+      priceMax: sql<number>`max(${variants.price}) ${alone}`.as(
+        "salesPriceMax",
+      ),
+      variantCount: sql<number>`count(*) ${alone}`.as("salesVariantCount"),
     })
     .from(variants)
     .groupBy(variants.productId)

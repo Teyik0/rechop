@@ -18,6 +18,7 @@ import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
 import { RELINKED } from "../constants";
 import {
+  BundleComponentArchived,
   BundleComponentNotFound,
   BundleComponentUnpublished,
   BundleStockTooLarge,
@@ -122,15 +123,37 @@ function resultingComponents(
 
 async function componentsReady(
   tx: Tx,
-  variantIds: string[],
-  publishing: boolean,
+  {
+    checked,
+    sent,
+    publishing,
+    unarchiving,
+  }: {
+    checked: string[];
+    publishing: boolean;
+    sent: string[];
+    unarchiving: boolean;
+  },
 ) {
-  const components = await readComponents(tx, variantIds);
-  const missing = variantIds.filter(
+  const components = await readComponents(tx, checked);
+  const missing = checked.filter(
     (id) => !components.some((component) => component.id === id),
   );
   if (missing.length) {
     return patchProblem([new BundleComponentNotFound(missing)]);
+  }
+  const archived = [
+    ...new Set(
+      components.flatMap(({ id, productId, status: productStatus }) =>
+        productStatus === "ARCHIVED" &&
+        (unarchiving || publishing || sent.includes(id))
+          ? [productId]
+          : [],
+      ),
+    ),
+  ];
+  if (archived.length) {
+    return new BundleComponentArchived(archived);
   }
   const unpublished = [
     ...new Set(
@@ -221,7 +244,12 @@ export async function postBundle({
         if (gone.length) {
           return new StockNotFound(gone);
         }
-        const refused = await componentsReady(tx, variantIds, publishing);
+        const refused = await componentsReady(tx, {
+          checked: variantIds,
+          sent: variantIds,
+          publishing,
+          unarchiving: false,
+        });
         if (refused) {
           return refused;
         }
@@ -398,11 +426,15 @@ async function lockBundlePatch(
   }
   const statusChanged =
     requestedStatus !== undefined && requestedStatus !== current.status;
-  const refused = await componentsReady(
-    tx,
-    statusChanged || sent.length ? checked : sent,
+  const refused = await componentsReady(tx, {
+    checked: statusChanged || sent.length ? checked : sent,
+    sent,
     publishing,
-  );
+    unarchiving:
+      statusChanged &&
+      current.status === "ARCHIVED" &&
+      requestedStatus !== "ARCHIVED",
+  });
   return refused ?? { locales, locked };
 }
 
