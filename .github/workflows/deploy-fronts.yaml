@@ -1,0 +1,73 @@
+name: Deploy Fronts
+
+# The storefront and the dashboard deploy once the server of the same commit is live:
+# their build prerenders ISR pages against the production API, and their code may need
+# what this commit adds to it. Vercel's Git integration only deploys the server.
+on:
+  deployment_status:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-fronts
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Production – spice-world-server')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [spice-world-storefront, spice-world-web]
+    steps:
+      - name: Deploy ${{ matrix.project }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+          VERCEL_API: https://api.vercel.com
+          TEAM: team_jKy3xXivkDGmI01SAr9Bo9d1
+          PROJECT: ${{ matrix.project }}
+          SHA: ${{ github.event.deployment.sha }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          sha=${SHA:-$head}
+          # A server deployment that finishes after a newer commit's must not roll the fronts back.
+          if [ "$sha" != "$head" ]; then
+            echo "::notice::$sha is no longer main ($head), its own server deployment deploys the fronts"
+            exit 0
+          fi
+          body=$(jq -n --arg project "$PROJECT" --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" '{
+            name: $project,
+            project: $project,
+            target: "production",
+            gitSource: {
+              type: "github",
+              org: ($repo | split("/")[0]),
+              repo: ($repo | split("/")[1]),
+              ref: "main",
+              sha: $sha
+            }
+          }')
+          id=$(curl -sSf -X POST "$VERCEL_API/v13/deployments?teamId=$TEAM&forceNew=1" \
+            -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+            -d "$body" | jq -r .id)
+          echo "Deploying $PROJECT at $sha: $id"
+          for _ in $(seq 120); do
+            state=$(curl -sSf "$VERCEL_API/v13/deployments/$id?teamId=$TEAM" \
+              -H "Authorization: Bearer $VERCEL_TOKEN" | jq -r .readyState)
+            case "$state" in
+              READY) echo "$PROJECT is live"; exit 0 ;;
+              ERROR | CANCELED)
+                echo "::error::$PROJECT deployment $id ended $state, see https://vercel.com/teyik0-team/$PROJECT"
+                exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::$PROJECT deployment $id still building after 20 minutes"
+          exit 1

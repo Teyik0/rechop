@@ -4,5 +4,5 @@
   "bunVersion": "1.4.x",
   "framework": null,
   "installCommand": "bun install --ignore-scripts",
-  "git": { "deploymentEnabled": { "**": false, "main": true } }
+  "git": { "deploymentEnabled": false }
 }
