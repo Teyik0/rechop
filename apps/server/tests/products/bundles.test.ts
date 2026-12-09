@@ -277,6 +277,42 @@ describe.concurrent("Packs", () => {
     await expectNoDrift(testDb);
   });
 
+  it("shows a visitor a pack's contents without its internal stock fields", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const box = await createTestStock(testDb, { onHand: 4 });
+    const variant = duo(a, b);
+    const pack = await created([
+      {
+        ...variant,
+        slots: [
+          ...variant.slots,
+          { quantity: 1, options: [{ inventoryId: box.id }] },
+        ],
+      },
+    ]);
+    const slug = pack.translations[LOCALE]?.slug;
+    expectDefined(slug);
+    const [byId, bySlug] = await Promise.all([
+      visitor.products({ id: pack.id }).get({ query: { locale: LOCALE } }),
+      visitor.products.slug({ slug }).get({ query: { locale: LOCALE } }),
+    ]);
+    for (const { data } of [byId, bySlug]) {
+      expectDefined(data);
+      const serialized = JSON.stringify(data);
+      expect(serialized).not.toContain("inventoryId");
+      expect(serialized).not.toContain("inventoryName");
+      expect(data.variants).toMatchObject([
+        {
+          slots: [
+            { options: [{ variantId: a.id }] },
+            { options: [{ variantId: b.id }] },
+            { quantity: 1, options: [{ name: box.name }] },
+          ],
+        },
+      ]);
+    }
+  });
+
   it("filters the list by kind", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);

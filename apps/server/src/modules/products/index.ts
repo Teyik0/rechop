@@ -101,7 +101,7 @@ const publicBundle = (
                 productName: resolveText(option.productName, locale),
                 label: option.label && resolveText(option.label, locale),
               }
-            : option,
+            : { id: option.id, name: option.inventoryName },
         ),
       })),
     }),

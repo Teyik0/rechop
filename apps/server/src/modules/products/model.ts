@@ -637,13 +637,23 @@ const stockOption = t.ObjectClosed({
   inventoryName: t.String(),
 });
 
-const bundleSlots = <T extends Text>(text: T) =>
+const publicStockOption = t.ObjectClosed(
+  { id: uuid, name: t.String() },
+  {
+    description:
+      "A stock such as a gift box, by the name the order lines show.",
+  },
+);
+
+const bundleSlots = <O extends Parameters<typeof t.ArrayUnbounded>[0]>(
+  options: O,
+) =>
   t.ArrayUnbounded(
     t.ObjectClosed({
       id: uuid,
       quantity: t.Integer(),
       position: t.Integer(),
-      options: t.ArrayUnbounded(t.Union([componentOption(text), stockOption])),
+      options: t.ArrayUnbounded(options),
     }),
   );
 
@@ -659,7 +669,7 @@ const bundleVariantResult = t.ObjectClosed({
       "What the contents cost bought apart: each component price times its slot quantity. Read only.",
   }),
   names: translated,
-  slots: bundleSlots(translated),
+  slots: bundleSlots(t.Union([componentOption(translated), stockOption])),
 });
 
 export const bundleResult = t.ObjectClosed({
@@ -737,7 +747,9 @@ export const publicBundleResult = t.ObjectClosed({
       ...t.Omit(bundleVariantResult, ["available", "names", "slots"])
         .properties,
       name: t.String(),
-      slots: bundleSlots(t.String()),
+      slots: bundleSlots(
+        t.Union([componentOption(t.String()), publicStockOption]),
+      ),
     }),
   ),
 });
