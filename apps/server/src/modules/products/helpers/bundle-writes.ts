@@ -42,10 +42,11 @@ import {
 import { hasProductChanges } from "../validators/has-changes";
 import { validateImages } from "../validators/images";
 import { referenceProblems } from "../validators/patch";
+import { refreshBundleStock } from "./bundle-stock";
 import type { ProductOf } from "./bundle-variants";
 import { insertBundleVariants, writeBundleVariants } from "./bundle-variants";
 import type { Components } from "./bundles";
-import { lockBundleWrite, readComponents, refreshBundleStock } from "./bundles";
+import { lockBundleWrite, readComponents } from "./bundles";
 import { setCollections } from "./collections";
 import { uploadImages, writeImages } from "./images";
 import { refreshListing, refreshPerUnit } from "./listing";

@@ -24,7 +24,7 @@ import {
 import { RELINKED } from "../constants";
 import { StockNotFound, StockReserved } from "../errors";
 import type * as ProductModel from "../model";
-import { refreshBundleStock } from "./bundles";
+import { refreshBundleStock } from "./bundle-stock";
 import type { StockMove } from "./listing";
 import {
   available,

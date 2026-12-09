@@ -1,5 +1,5 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
@@ -13,7 +13,6 @@ import { patchProblem } from "../../errors";
 import { RELINKED } from "../constants";
 import { ProductInBundle } from "../errors";
 import type * as ProductModel from "../model";
-import { refreshListing, refreshPerUnit } from "./listing";
 import {
   adjustedConsumers,
   lockProducts,
@@ -44,78 +43,6 @@ export const inBundleProblem = (
       ? undefined
       : `Published packs ${bundleIds.join(", ")} hold a variant of this product: unpublish them or remove the variant from their slots first.`,
   );
-
-export async function refreshBundleStock(
-  tx: Tx,
-  bundleVariantIds: string[],
-): Promise<string[]> {
-  if (!bundleVariantIds.length) {
-    return [];
-  }
-  const removed = await tx
-    .delete(variantInventoryTable)
-    .where(inArray(variantInventoryTable.variantId, bundleVariantIds))
-    .returning({ inventoryId: variantInventoryTable.inventoryId });
-  const drawn = tx
-    .select({
-      variantId: sql<string>`${bundleSlotTable.bundleVariantId}`.as(
-        "variantId",
-      ),
-      productId: sql<string>`${bundleSlotTable.bundleProductId}`.as(
-        "productId",
-      ),
-      inventoryId:
-        sql<string>`coalesce(${variantInventoryTable.inventoryId}, ${bundleSlotOptionTable.inventoryId})`.as(
-          "inventoryId",
-        ),
-      quantityPerUnit:
-        sql<number>`${bundleSlotTable.quantity}::bigint * coalesce(${variantInventoryTable.quantityPerUnit}, 1)`.as(
-          "quantityPerUnit",
-        ),
-    })
-    .from(bundleSlotTable)
-    .innerJoin(
-      bundleSlotOptionTable,
-      eq(bundleSlotOptionTable.slotId, bundleSlotTable.id),
-    )
-    .leftJoin(
-      variantInventoryTable,
-      eq(
-        variantInventoryTable.variantId,
-        bundleSlotOptionTable.componentVariantId,
-      ),
-    )
-    .where(inArray(bundleSlotTable.bundleVariantId, bundleVariantIds))
-    .as("drawn");
-  const added = await tx
-    .insert(variantInventoryTable)
-    .select(
-      tx
-        .select({
-          variantId: drawn.variantId,
-          inventoryId: drawn.inventoryId,
-          productId: drawn.productId,
-          quantityPerUnit: sql<number>`sum(${drawn.quantityPerUnit})`.as(
-            "quantityPerUnit",
-          ),
-        })
-        .from(drawn)
-        .where(isNotNull(drawn.inventoryId))
-        .groupBy(drawn.variantId, drawn.inventoryId, drawn.productId),
-    )
-    .returning({ inventoryId: variantInventoryTable.inventoryId });
-  await refreshPerUnit(tx, [
-    ...new Set([...removed, ...added].map((row) => row.inventoryId)),
-  ]);
-  const owners = await tx
-    .selectDistinct({ productId: productVariantTable.productId })
-    .from(productVariantTable)
-    .where(inArray(productVariantTable.id, bundleVariantIds));
-  return await refreshListing(
-    tx,
-    owners.map((owner) => owner.productId),
-  );
-}
 
 export async function bundlesOf(
   tx: Pick<Tx, "selectDistinct">,
