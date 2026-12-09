@@ -138,6 +138,52 @@ describe.concurrent("Statuses of packs and the products they hold", () => {
     });
   });
 
+  it("publishes a pack or unpublishes a product it holds, never both at once", async () => {
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        const held = await component();
+        const id = await pack([held.id], "DRAFT");
+        const [bundle, product] = await Promise.all([
+          read(id),
+          read(held.productId),
+        ]);
+        const [published, unpublished] = await Promise.all([
+          api
+            .products({ id })
+            .patch(
+              { status: "PUBLISHED" },
+              { headers: { "x-version": bundle.version } },
+            ),
+          api
+            .products({ id: held.productId })
+            .patch(
+              { status: "DRAFT" },
+              { headers: { "x-version": product.version } },
+            ),
+        ]);
+        const after = await Promise.all([read(id), read(held.productId)]);
+        if (published.error) {
+          expect(unpublished.error).toBeNull();
+          expect(published.error).toMatchObject({
+            status: 409,
+            value: { code: "BUNDLE_COMPONENT_UNPUBLISHED" },
+          });
+          expect(after.map(({ status }) => status)).toEqual(["DRAFT", "DRAFT"]);
+        } else {
+          expect(unpublished.error).toMatchObject({
+            status: 409,
+            value: { code: "PRODUCT_IN_BUNDLE", ids: [id] },
+          });
+          expect(after.map(({ status }) => status)).toEqual([
+            "PUBLISHED",
+            "PUBLISHED",
+          ]);
+        }
+      }),
+    );
+    await expectNoDrift(testDb);
+  });
+
   it("unpublishes a product that only draft or archived packs hold", async () => {
     const [first, second] = await Promise.all([component(), component()]);
     const [draft, archived] = await Promise.all([
