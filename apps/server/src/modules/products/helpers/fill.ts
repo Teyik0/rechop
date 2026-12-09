@@ -145,9 +145,18 @@ function floorOf(slots: Open[]) {
   const running = new Map<string, number>();
   for (let at = slots.length - 1; at >= 0; at -= 1) {
     const { quantity, sources } = slots[at] as Open;
-    const [first = new Map<string, number>()] = sources;
-    for (const stockId of first.keys()) {
-      const least = Math.min(...sources.map((uses) => uses.get(stockId) ?? 0));
+    const fewest = sources.reduce<Uses>(
+      (least, uses) => (uses.size < least.size ? uses : least),
+      sources[0] ?? new Map(),
+    );
+    for (const [stockId, perUnit] of fewest) {
+      let least = perUnit;
+      for (const uses of sources) {
+        least = Math.min(least, uses.get(stockId) ?? 0);
+        if (least === 0) {
+          break;
+        }
+      }
       if (least > 0) {
         running.set(stockId, (running.get(stockId) ?? 0) + quantity * least);
       }
