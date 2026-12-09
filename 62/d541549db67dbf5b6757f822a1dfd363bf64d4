@@ -1,0 +1,23 @@
+apps/server/tests/products/bundles.test.ts
+  s_82e1d616dee467::t_70ee88523f05cd 7-10,604-618
+  s_82e1d616dee467::t_5e227e1e9ca6c7 303-320,322-355,358-387,389-416,418
+  s_82e1d616dee467::t_4855725e79cb84 321,356-357
+  s_82e1d616dee467::t_78556d1e63c327 388
+  s_82e1d616dee467::t_6bd0c0cd7cec31 417,419
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "62d541549db67dbf5b6757f822a1dfd363bf64d4",
+  "prompts": {},
+  "sessions": {
+    "s_82e1d616dee467": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a69ef337-8516-4830-b5da-b05f893f2263",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
