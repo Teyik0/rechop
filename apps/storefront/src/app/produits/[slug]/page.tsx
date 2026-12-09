@@ -89,13 +89,15 @@ export const route = defineRoute("/produits/$slug/")
           name: product.name,
           description: product.description,
           image: product.images.map(({ urlLarge }) => urlLarge),
-          offers: product.variants.map((variant) => ({
-            "@type": "Offer",
-            availability: `https://schema.org/${variant.stockState === "out" ? "OutOfStock" : "InStock"}`,
-            price: (variant.price / 100).toFixed(2),
-            priceCurrency: variant.currency,
-            sku: variant.sku ?? undefined,
-          })),
+          offers: product.variants.length
+            ? product.variants.map((variant) => ({
+                "@type": "Offer",
+                availability: `https://schema.org/${variant.stockState === "out" ? "OutOfStock" : "InStock"}`,
+                price: (variant.price / 100).toFixed(2),
+                priceCurrency: variant.currency,
+                sku: variant.sku ?? undefined,
+              }))
+            : undefined,
         }).replaceAll("<", "\\u003c"),
       },
     ],
@@ -344,7 +346,24 @@ function ProductView({
               ))}
             </div>
           ) : null}
-          <AddToCart locale={locale} name={product.name} variant={variant} />
+          {variant ? (
+            <AddToCart locale={locale} name={product.name} variant={variant} />
+          ) : (
+            <PackOnly bundles={product.bundles} />
+          )}
+          {variant && product.bundles.length ? (
+            <p className="text-label text-mute uppercase">
+              Aussi en coffret :{" "}
+              {product.bundles.map((pack, index) => (
+                <span key={pack.id}>
+                  {index ? ", " : null}
+                  <a className={crumb} href={packHref(pack)}>
+                    {pack.name}
+                  </a>
+                </span>
+              ))}
+            </p>
+          ) : null}
           {variant ? (
             <p
               className={`text-label flex items-center gap-2 uppercase before:size-[7px] before:rounded-full ${STOCK[variant.stockState][1]}`}
@@ -418,6 +437,42 @@ function ProductView({
 
 const crumb =
   "underline decoration-line underline-offset-4 hover:decoration-current";
+
+type Pack = publicSingleResult["bundles"][number];
+
+const packHref = ({ slug }: Pack) => `/produits/${encodeURIComponent(slug)}/`;
+
+function PackOnly({ bundles }: { bundles: Pack[] }) {
+  return (
+    <div className="border-line grid gap-3 border-y py-[22px]">
+      <p className="text-label uppercase">Vendu uniquement en coffret</p>
+      {bundles.length ? (
+        <>
+          <p className="text-mute text-[13px]">
+            Retrouvez-le dans{" "}
+            {bundles.length > 1 ? "ces coffrets" : "ce coffret"} :
+          </p>
+          <ul className="grid gap-1.5">
+            {bundles.map((pack) => (
+              <li key={pack.id}>
+                <a
+                  className={`${crumb} inline-block text-[19px]/[1.2] tracking-[-0.01em] first-letter:uppercase`}
+                  href={packHref(pack)}
+                >
+                  {pack.name}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="text-mute text-[13px]">
+          Aucun coffret ne le propose pour le moment.
+        </p>
+      )}
+    </div>
+  );
+}
 
 const row =
   "grid grid-cols-[minmax(120px,1fr)_2fr] gap-6 border-line border-b py-3.5";

@@ -76,6 +76,9 @@ async function addAsGuest(
   if (line?.issue === "INSUFFICIENT_STOCK") {
     return tooMany(line.available ?? 0, held);
   }
+  if (line?.issue === "BUNDLE_ONLY") {
+    return { error: cartError("VARIANT_BUNDLE_ONLY") };
+  }
   if (!line || line.issue) {
     return { error: cartError("VARIANT_NOT_AVAILABLE") };
   }
