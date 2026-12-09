@@ -1,0 +1,19 @@
+apps/storefront/src/components/languages.tsx
+  s_5392197dc266a6::t_82032b52bc957b 25,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6d4901642aaeac7461108746fbca2830a0389445",
+  "prompts": {},
+  "sessions": {
+    "s_5392197dc266a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdbdbda7-c008-4263-81d9-4616b4cd2454",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
