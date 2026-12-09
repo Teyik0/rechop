@@ -1,0 +1,50 @@
+apps/server/tests/mcp/routes.test.ts
+  s_afeb990a9ef05d::t_116a91265c8e19 215,327
+apps/server/src/modules/products/index.ts
+  s_afeb990a9ef05d::t_3d74f6e448a686 328-357
+  s_afeb990a9ef05d::t_365a258077560b 17,326-327
+  s_afeb990a9ef05d::t_318b64dd64035c 358
+apps/server/src/modules/products/helpers/picks.ts
+  s_afeb990a9ef05d::t_ec35f65cc910a5 92
+  s_afeb990a9ef05d::t_015adaf37b1c3f 16,75
+  s_afeb990a9ef05d::t_49157b96edf883 1,3-13,15,17-46,49-56,58,65,70-74,76-91,93-144
+  s_afeb990a9ef05d::t_1a92aaacb237d2 2,14,47-48,57,59-64,66-69
+apps/server/src/modules/products/helpers/bundle-view.ts
+  s_afeb990a9ef05d::t_716be451f9514a 112-115,181,199
+apps/server/src/modules/products/model.ts
+  s_afeb990a9ef05d::t_f14a3252044b9b 202-213,712-729
+  s_afeb990a9ef05d::t_8415852732cad9 706
+  s_afeb990a9ef05d::t_4e8de1a59f2279 730
+apps/server/src/modules/products/helpers/queries.ts
+  s_afeb990a9ef05d::t_716be451f9514a 50
+apps/server/tests/products/choice-bundles.test.ts
+  s_afeb990a9ef05d::t_8a080edef3ba37 816-860,862,864-904,907-914,917-918,921-922,925-935
+  s_afeb990a9ef05d::t_365a258077560b 861,863,905-906,915-916,919-920,923-924
+  s_afeb990a9ef05d::t_76b78737190703 936-938
+apps/server/src/modules/products/errors.ts
+  s_afeb990a9ef05d::t_f14a3252044b9b 13-20
+apps/server/src/modules/products/service.ts
+  s_afeb990a9ef05d::t_21b09d42e74b1a 99
+  s_afeb990a9ef05d::t_9ea8adf9f5fe68 293-308,312
+  s_afeb990a9ef05d::t_1a92aaacb237d2 41,309-310
+  s_afeb990a9ef05d::t_015adaf37b1c3f 311
+  s_afeb990a9ef05d::t_efa99b5a31f61f 313-314
+apps/server/tests/mcp/shop.test.ts
+  s_afeb990a9ef05d::t_116a91265c8e19 316
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "92b6a95517326dd769c675971787121f56f0bfc0",
+  "prompts": {},
+  "sessions": {
+    "s_afeb990a9ef05d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15781dd0-20c3-49fc-86f8-537e2498e97d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
