@@ -127,18 +127,21 @@ async function deleteNames(
   tx: Tx,
   removed: { variantId: string; edits: textEdits }[],
 ) {
-  const deleted = removed.filter(({ edits }) => edits.delete?.length);
-  if (!deleted.length) {
-    return;
-  }
-  for (const { variantId, edits } of deleted) {
+  const cleared = removed.flatMap(({ variantId, edits }) => {
+    const locales = [
+      ...(edits.delete ?? []),
+      ...(edits.update ?? []).map(({ locale }) => locale),
+    ];
+    return locales.length ? [{ variantId, locales }] : [];
+  });
+  for (const { variantId, locales } of cleared) {
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await tx
       .delete(bundleVariantTranslationTable)
       .where(
         and(
           eq(bundleVariantTranslationTable.variantId, variantId),
-          inArray(bundleVariantTranslationTable.locale, edits.delete ?? []),
+          inArray(bundleVariantTranslationTable.locale, locales),
         ),
       );
   }

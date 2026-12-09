@@ -843,6 +843,54 @@ describe.concurrent("Packs", () => {
     });
   });
 
+  it("moves names between pack variants in a single PATCH", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([
+      { ...duo(a, b), names: named("small") },
+      { ...duo(b, a), names: named("large") },
+    ]);
+    const [small, large] = pack.variants;
+    expectDefined(small);
+    expectDefined(large);
+    const rename = (id: string, name: string) => ({
+      id,
+      names: { update: named(name) },
+    });
+
+    const { data: chained, error } = await patchPack(pack, {
+      variants: {
+        update: [rename(small.id, "large"), rename(large.id, "deluxe")],
+      },
+    });
+    expect(error).toBeNull();
+    expectDefined(chained);
+    const moved = await readPack(pack.id);
+    expect(moved.variants).toMatchObject([
+      { id: small.id, names: { [LOCALE]: "large" } },
+      { id: large.id, names: { [LOCALE]: "deluxe" } },
+    ]);
+
+    const { error: swapped } = await patchPack(moved, {
+      variants: {
+        update: [rename(small.id, "deluxe"), rename(large.id, "large")],
+      },
+    });
+    expect(swapped).toBeNull();
+    const traded = await readPack(pack.id);
+    expect(traded.variants).toMatchObject([
+      { id: small.id, names: { [LOCALE]: "deluxe" } },
+      { id: large.id, names: { [LOCALE]: "large" } },
+    ]);
+
+    const { error: taken } = await patchPack(traded, {
+      variants: { update: [rename(small.id, "large")] },
+    });
+    expect(taken).toMatchObject({
+      status: 409,
+      value: { code: "BUNDLE_VARIANT_NAME_ALREADY_EXISTS" },
+    });
+  });
+
   it("keeps a product in the shop while a pack holds it", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);
@@ -932,6 +980,7 @@ describe.concurrent("Packs", () => {
     });
     expect(status).toBe(200);
     expect(await readPack(pack.id)).toMatchObject({ status: "PUBLISHED" });
+    expect(await read(held.id)).toMatchObject({ status: "PUBLISHED" });
   });
 
   it("refuses to delete a variant or a stock a pack holds", async () => {
