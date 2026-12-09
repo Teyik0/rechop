@@ -724,7 +724,7 @@ export const productService = {
     const ids = products.map((product) => product.id);
     const translating = products.some((product) => product.translations);
     let freed: string[] = [];
-    let packs: string[] = [];
+    let neighbours: string[] = [];
     let pagesMayMove = false;
     const attempt = () =>
       catchConstraints(
@@ -742,9 +742,17 @@ export const productService = {
           ) {
             return RELINKED;
           }
-          packs = links.flatMap(({ bundleId }) =>
-            ids.includes(bundleId) ? [] : [bundleId],
+          const changed = new Set(
+            products.flatMap((product) =>
+              product.status || product.translations ? [product.id] : [],
+            ),
           );
+          neighbours = links.flatMap(({ bundleId, productId }) => {
+            if (!ids.includes(bundleId)) {
+              return [bundleId];
+            }
+            return changed.has(bundleId) ? [productId] : [];
+          });
           const reviewed = await reviewBulk(
             tx,
             products,
@@ -791,7 +799,7 @@ export const productService = {
     const purged = productPurge(ids, pagesMayMove, freed);
     return purgeOnSuccess(outcome, {
       ...purged,
-      stale: [...purged.stale, ...new Set(packs.map(tag.product))],
+      stale: [...purged.stale, ...new Set(neighbours.map(tag.product))],
     });
   },
 

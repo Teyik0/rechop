@@ -450,7 +450,7 @@ export async function patchBundle(
   if (reviewed instanceof Error || reviewed === current) {
     return reviewed;
   }
-  const { vOps, texts, sent } = reviewed as Reviewed;
+  const { vOps, texts, sent, componentProductIds } = reviewed as Reviewed;
   const uploaded = await uploadImages(
     firstName({ ...current.translations, ...texts }),
     iOps,
@@ -516,5 +516,18 @@ export async function patchBundle(
       shown.length > 0,
     freed,
   );
-  return purgeOnSuccess(outcome, purged);
+  const components = current.variants.flatMap(({ slots }) =>
+    slots.flatMap(({ options }) =>
+      options.flatMap((option) =>
+        "variantId" in option ? [option.productId] : [],
+      ),
+    ),
+  );
+  return purgeOnSuccess(outcome, {
+    ...purged,
+    stale: [
+      ...purged.stale,
+      ...new Set([...components, ...componentProductIds].map(tag.product)),
+    ],
+  });
 }

@@ -448,6 +448,50 @@ describe.concurrent("CDN cache", () => {
       expect(status.gone).toEqual(pages);
     });
 
+    test("a pack's status refreshes the pages of the products it holds", async () => {
+      const [a, b] = await Promise.all([
+        createTestVariant(testDb),
+        createTestVariant(testDb),
+      ]);
+      const { data: pack } = await products.post({
+        kind: "BUNDLE",
+        translations: translated(`pack ${randomLowerString(8)}`),
+        status: "DRAFT",
+        images: [{ position: 0, file: image }],
+        variants: [
+          {
+            price: 1200,
+            names: named("duo box"),
+            slots: [
+              { quantity: 1, options: [{ variantId: a.id }] },
+              { quantity: 1, options: [{ variantId: b.id }] },
+            ],
+          },
+        ],
+      });
+      expectDefined(pack);
+      const held = [a.productId, b.productId].map((id) => `product:${id}`);
+
+      const single = await recordPurges(() =>
+        products({ id: pack.id }).patch(
+          { status: "PUBLISHED" },
+          at(pack.version),
+        ),
+      );
+      expect(single.result.status).toBe(200);
+      expect(single.stale).toEqual(expect.arrayContaining(held));
+
+      const bulk = await recordPurges(() =>
+        products.bulk.patch({
+          products: [
+            { id: pack.id, version: pack.version + 1, status: "DRAFT" },
+          ],
+        }),
+      );
+      expect(bulk.result.status).toBe(200);
+      expect(bulk.stale).toEqual(expect.arrayContaining(held));
+    });
+
     test("a delete drops the page", async () => {
       const [product] = await createTestProducts(testDb, 1);
       expectDefined(product);
