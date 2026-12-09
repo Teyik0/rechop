@@ -258,6 +258,9 @@ export const allocationDrift = async ({ db }: Reader) => {
       allocated: sql<number>`sum(${orderItemTable.allocatedAmount})`.as(
         "allocated",
       ),
+      discounted: sql<number>`sum(${orderItemTable.discountAmount})`.as(
+        "discounted",
+      ),
     })
     .from(orderItemTable)
     .where(isNotNull(orderItemTable.parentId))
@@ -267,6 +270,11 @@ export const allocationDrift = async ({ db }: Reader) => {
     .select({ id: orderItemTable.id })
     .from(orderItemTable)
     .innerJoin(children, eq(children.parentId, orderItemTable.id))
-    .where(ne(orderItemTable.totalPrice, children.allocated));
+    .where(
+      or(
+        ne(orderItemTable.totalPrice, children.allocated),
+        ne(orderItemTable.discountAmount, children.discounted),
+      ),
+    );
   return rows.map(({ id }) => id);
 };

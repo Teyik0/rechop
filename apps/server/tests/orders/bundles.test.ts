@@ -212,6 +212,41 @@ describe.concurrent("Checkout of a pack", () => {
     await expectNoDrift(testDb);
   });
 
+  test("spreads the discount of a pack line over its contents like its price", async () => {
+    const { pack, variant } = await setup(1001);
+    const { data: discount, error } = await discountsApi.discounts.post({
+      name: "pack discount",
+      codes: { code: `T${randomLowerString(12).toUpperCase()}` },
+      kind: "PERCENT",
+      value: 10,
+      appliesTo: "ITEMS",
+      targets: [{ productId: pack.id }],
+    });
+    expect(error).toBeNull();
+    expectDefined(discount);
+    const [code] = discount.codes;
+    expectDefined(code);
+    const order = await placed(
+      [{ variantId: variant.id, quantity: 2 }],
+      code.code,
+    );
+    const [line] = order.items;
+    expectDefined(line);
+    expect(line.discountAmount).toBe(200);
+    expect(
+      line.children.map(({ allocatedAmount, discountAmount }) => [
+        allocatedAmount,
+        discountAmount,
+      ]),
+    ).toEqual([
+      [1068, 107],
+      [934, 93],
+      [0, 0],
+    ]);
+    expect(order.discountAmount).toBe(200);
+    await expectNoDrift(testDb);
+  });
+
   test("never discounts a pack line by a stock it draws from", async () => {
     const { a, variant } = await setup();
     const { data: discount, error } = await discountsApi.discounts.post({
