@@ -7,6 +7,7 @@ import { CartLink } from "../components/cart-link";
 import { languageOf, Languages } from "../components/languages";
 import { api } from "../lib/api";
 import { freeShippingAbove } from "../lib/format";
+import { shopLocales } from "../lib/locales";
 import { m } from "../paraglide/messages";
 
 export const route = defineRootRoute()
@@ -16,7 +17,7 @@ export const route = defineRootRoute()
     if (error) {
       throw error;
     }
-    return { languages: data.map(({ code }) => languageOf(code)) };
+    return { languages: shopLocales(data).locales.map(languageOf) };
   })
   .layout(({ children, languages, locale }) => (
     <html
