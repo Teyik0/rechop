@@ -1,0 +1,19 @@
+apps/server/src/modules/products/model.ts
+  s_5bf399136d77ee::t_8216619f2c97ad 329,338
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5125be41d655b31ebfea870de929b5ce3333b818",
+  "prompts": {},
+  "sessions": {
+    "s_5bf399136d77ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6c6f59a0-cbb8-4ade-962e-1e49df9e6ca1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
