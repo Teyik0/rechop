@@ -143,30 +143,34 @@ export const inventoryService = {
   },
 
   async products({ id, skip, take }: InventoryModel.productsQuery & uuidGuard) {
-    const consumer = variantInventoryTable.productId;
-    const cover = coverOf(consumer);
+    const consumers = db
+      .select({
+        productId: variantInventoryTable.productId,
+        variants: count().as("variants"),
+        minPerUnit: min(variantInventoryTable.quantityPerUnit).as("minPerUnit"),
+        maxPerUnit: max(variantInventoryTable.quantityPerUnit).as("maxPerUnit"),
+      })
+      .from(variantInventoryTable)
+      .where(eq(variantInventoryTable.inventoryId, id))
+      .groupBy(variantInventoryTable.productId)
+      .as("consumers");
+    const cover = coverOf(consumers.productId);
     const [found, products] = await Promise.all([
       db.$count(inventoryTable, eq(inventoryTable.id, id)),
       db
         .select({
-          productId: consumer,
+          productId: consumers.productId,
           productName: productTranslationTable.name,
           productSlug: productTranslationTable.slug,
-          productImg: max(cover.urlThumb),
-          variants: count(),
-          minPerUnit: min(variantInventoryTable.quantityPerUnit),
-          maxPerUnit: max(variantInventoryTable.quantityPerUnit),
+          productImg: cover.urlThumb,
+          variants: consumers.variants,
+          minPerUnit: consumers.minPerUnit,
+          maxPerUnit: consumers.maxPerUnit,
         })
-        .from(variantInventoryTable)
-        .innerJoin(productTranslationTable, translationOf(consumer))
+        .from(consumers)
+        .innerJoin(productTranslationTable, translationOf(consumers.productId))
         .leftJoinLateral(cover, sql`true`)
-        .where(eq(variantInventoryTable.inventoryId, id))
-        .groupBy(
-          consumer,
-          productTranslationTable.name,
-          productTranslationTable.slug,
-        )
-        .orderBy(asc(productTranslationTable.name), asc(consumer))
+        .orderBy(asc(productTranslationTable.name), asc(consumers.productId))
         .limit(take ?? 50)
         .offset(skip ?? 0),
     ]);
