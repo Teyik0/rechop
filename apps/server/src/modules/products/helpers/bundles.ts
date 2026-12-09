@@ -137,7 +137,7 @@ export async function lockBundleWrite(
       .orderBy(asc(productVariantTable.id))
       .for("no key update");
   }
-  const drawn = await drawnBy(tx, componentVariantIds);
+  const drawn = await drawnBy(tx, variantIds);
   if (drawn.some((inventoryId) => !locked.has(inventoryId))) {
     return RELINKED;
   }
