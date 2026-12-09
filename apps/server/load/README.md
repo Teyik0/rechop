@@ -11,31 +11,35 @@ Resets the catalog and orders (identities included), then seeds a fine-food spic
 **What it creates:**
 
 - 8 categories (peppers, spices, chillies, vanilla, herbs, blends, salts, teas and infusions), 2 attributes each
-- 100,000 products named `base origin range house` (e.g. `smoked paprika from hungary grand cru maison verdier`), 85% published, 10% draft, 5% archived, created over the last 400 days
-- 5 variants and 2 images per product; prices follow the weight for products sold by weight
+- 100,000 products: 97% single products named `base origin range house` (e.g. `smoked paprika from hungary grand cru maison verdier`) and 3% packs (below), 85% published, 10% draft, 5% archived, created over the last 400 days
+- 5 variants and 2 images per single product; prices follow the weight for products sold by weight
 - Stocks named like the dashboard does (`product`, `product · value`, `product · values`), in every layout:
   - one COUNT stock per variant by default
   - one shared MASS stock for products whose variants carry a `weight` value (`VariantInventory.quantityPerUnit` from the weight)
   - one stock per `harvest` value for half the products of chillies and vanilla
   - kits (~5%): each variant also draws one unit from a shared, ownerless packaging stock (`kraft pouch`, `glass jar`, `gift box`)
-  - bundles (~2%): each variant draws from the stocks of two other products
+  - cross-product stocks (~2%): each variant draws from the stocks of two other products
   - untracked (~3%): variants without stock
+- packs (`kind` BUNDLE, 3,000 at 100,000): no category, one image, 1 to 3 variants named in English and French (`classic`, `large`, `gift edition`), each with 2 to 4 slots of single variants (quantity 1 to 3, one option per slot) priced at 90% of their content; a fifth of the pack variants add a packaging slot. Strict status rules hold: a published pack only holds published components, no pack holds an archived component
+  - bundleOnly: 1% of the single variants (~4,600), a fifth of them on products sold only inside packs (every variant bundleOnly). Each is held by at least one pack; those of draft products only by draft packs, so `?bundleOnly=unsold` finds them
+  - fan-out: one hot single variant with its own COUNT stock sits in every variant of 500 published packs (~1,000 pack variants), and one ownerless `pack sleeve` stock fills the packaging slot of 1,000 pack variants; the other packaging slots use the kit packaging
+  - a pack's stock links (`VariantInventory`) come from `refreshBundleStock`, its listing from `refreshListing`, as in the API
 - two live languages: English (`en`, the default) and French (`fr`); every category, attribute, value and product is written in both, stocks and orders use English
 - 1 customer per product (100,000) and a dev admin (`admin@seed.spiceworld.test` / `spice-world-admin`, two-factor setup on first sign-in), all under `@seed.spiceworld.test` and recreated on each run; other users are kept
-- 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by one of the buyers (one customer in three, so two thirds of the accounts never order) and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. `onHand` is the stock left today, after the past sales; paid orders reserve their stock on top of it. No PENDING order: its fake Stripe session could never be cancelled or reconciled
+- 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by one of the buyers (one customer in three, so two thirds of the accounts never order) and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. About 5% of the lines are published packs, split into child lines by `bundleContents` as checkout does: the child lines hold the stock and share the pack price in `allocatedAmount`. `onHand` is the stock left today, after the past sales; paid orders reserve their stock on top of it. No PENDING order: its fake Stripe session could never be cancelled or reconciled
 
 **Usage:**
 
 ```bash
 bun run load/seed.data.ts        # 100,000 products
-bun run load/seed.data.ts 2000   # any count up to 103,680 (distinct names), checked before the reset
+bun run load/seed.data.ts 2000   # any count up to 106,886 (103,680 distinct single names), checked before the reset
 ```
 
-Before the commit it checks the derived data with the drifts the tests use (`listingDrift`, `usageDrift`, `reservedDrift` from `tests/utils/drift.ts`): any drift throws and rolls the whole seed back.
+Before the commit it checks the derived data with the drifts the tests use (`listingDrift`, `usageDrift`, `reservedDrift`, `bundleStockDrift`, `allocationDrift` from `tests/utils/drift.ts`): any drift throws and rolls the whole seed back.
 
 After the commit it runs `VACUUM (ANALYZE)`: without it, the first reads after a bulk load rewrite every page and the dashboard hits the 8s statement timeout. A failure there keeps the seeded data: rerun `VACUUM (ANALYZE)` alone, no new reset needed.
 
-Reproducible: random choices use a fixed seed and ids are deterministic (sequential UUIDs, `md5` for rows created in SQL), so two runs with the same count produce the same products, variants, stocks and order structure. Timestamps follow the run time and password hashes are salted, so they differ between runs.
+Reproducible: random choices use a fixed seed and ids are deterministic (sequential UUIDs, `md5` for rows created in SQL), so two runs with the same count produce the same products, packs, variants, stocks and order structure. Timestamps follow the run time and password hashes are salted, so they differ between runs.
 
 ### `load.test.ts`
 
