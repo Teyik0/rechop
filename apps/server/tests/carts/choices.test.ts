@@ -418,6 +418,65 @@ describe.concurrent("cart choices", () => {
     await expectNoDrift(testDb);
   });
 
+  test("merges a guest line whose chosen option is left alone in its slot", async () => {
+    const setupStock = await packStock();
+    const { data: setupCollection, error: setupCollectionError } =
+      await collections.collections.post(
+        collectionBody([setupStock.m1.productId, setupStock.m2.productId]),
+      );
+    expect(setupCollectionError).toBeNull();
+    expectDefined(setupCollection);
+    const { data: setupPosted, error: setupPostError } =
+      await admin.products.post(packBody(setupStock, setupCollection.id));
+    expect(setupPostError).toBeNull();
+    expectDefined(setupPosted);
+    const { data: setupRead, error: setupReadError } = await admin
+      .products({ id: setupPosted.id })
+      .get(query);
+    expect(setupReadError).toBeNull();
+    expectDefined(setupRead);
+    const setup = setupOf(setupStock, setupCollection, setupRead);
+    const item = chosen(setup, { a: 2 }, setup.m1.id, 2);
+    const { error: deletedOption } = await admin
+      .products({ id: setup.pack.id })
+      .patch(
+        {
+          variants: {
+            update: [
+              {
+                id: setup.variant.id,
+                slots: {
+                  update: [
+                    {
+                      id: setup.slots.first.id,
+                      options: { delete: [setup.options.b] },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+        { headers: { "x-version": setup.pack.version } },
+      );
+    expect(deletedOption).toBeNull();
+
+    const { data: quoted, error: quoteError } = await treaty(
+      cartRouter,
+    ).cart.quote.post({ items: [item] }, query);
+    expect(quoteError).toBeNull();
+    expect(quoted?.lines).toMatchObject([{ quantity: 2, issue: null }]);
+    const api = await shopper();
+    const { data: merged, error: mergeError } =
+      await api.account.cart.merge.post({ items: [item] }, query);
+    expect(mergeError).toBeNull();
+    expect(merged?.skipped).toEqual([]);
+    expect(merged?.cart.lines).toMatchObject([
+      { quantity: 2, unitPrice: quoted?.lines[0]?.unitPrice, issue: null },
+    ]);
+    await expectNoDrift(testDb);
+  });
+
   test("keeps a line whose choices the shop removes as incomplete, and merges the lines that become one", async () => {
     const setupStock = await packStock();
     const { data: setupCollection, error: setupCollectionError } =

@@ -81,14 +81,15 @@ const listed = <T>(ids: string[], problem: (ids: string[]) => T) =>
 function reviewItem(
   { variantId, selections = [] }: OrderModel.cartItem,
   plan: Plan | undefined,
+  held: boolean,
 ): Reviewed {
-  if (!plan?.choice) {
+  if (!(plan && (held || plan.choice))) {
     return {
       problems: selections.length ? [new ChoiceNotExpected([variantId])] : [],
       selections: [],
     };
   }
-  if (!selections.length) {
+  if (!(held || selections.length)) {
     return { problems: [new ChoiceRequired([variantId])], selections: [] };
   }
   const { unknown, missing, ineligible, unpublished, unfilled, mismatched } =
@@ -127,12 +128,15 @@ export async function reviewChoices(
   tx: Tx,
   items: OrderModel.cartItem[],
   locale: languageCode,
+  { held = false }: { held?: boolean } = {},
 ) {
   const plans = await readPlans(
     tx,
     items.map((item, index) => ({ ...item, key: String(index) })),
     locale,
-    { held: false },
+    { held },
   );
-  return items.map((item, index) => reviewItem(item, plans.get(String(index))));
+  return items.map((item, index) =>
+    reviewItem(item, plans.get(String(index)), held),
+  );
 }

@@ -25,6 +25,11 @@ export const rowColumn = <TColumn extends AnyColumn>(
     TColumn["_"]["data"]
   >`${sql.raw(row)}.${sql.identifier(column.name)}`.mapWith(column);
 
+export const SNAPSHOT = {
+  isolationLevel: "repeatable read",
+  accessMode: "read only",
+} as const;
+
 export const pgArray = (values: readonly (string | number)[]) =>
   `{${values.map((value) => JSON.stringify(String(value))).join(",")}}`;
 

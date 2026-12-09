@@ -1,5 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db } from "@spice-world/server/lib/db";
+import { db, SNAPSHOT } from "@spice-world/server/lib/db";
 import {
   and,
   EmptyFilter,
@@ -202,8 +202,14 @@ export async function find(
     status: productStatus,
     ...key
   }: ProductKey & { status?: ProductModel.productStatus },
-  tx: Tx | typeof db = db,
+  tx?: Tx,
 ): Promise<ProductModel.productResult | undefined> {
+  if (!tx) {
+    return await db.transaction(
+      (snapshot) => find({ status: productStatus, ...key }, snapshot),
+      SNAPSHOT,
+    );
+  }
   const product = await tx.query.product.findFirst({
     where: {
       ...("id" in key

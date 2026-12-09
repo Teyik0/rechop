@@ -90,6 +90,9 @@ const usesKey = (uses: Uses) =>
     .toSorted()
     .join(",");
 
+const unitsOf = (uses: Uses) =>
+  [...uses.values()].reduce((sum, perUnit) => sum + perUnit, 0);
+
 function useful(candidates: Uses[], left: Map<string, number>) {
   const usable = [
     ...new Map(
@@ -102,18 +105,18 @@ function useful(candidates: Uses[], left: Map<string, number>) {
         .map((uses) => [usesKey(uses), uses]),
     ).values(),
   ];
-  if (usable.length ** 2 > MAX_FILL_STEPS) {
-    return usable;
+  const kept = new Set<Uses>();
+  let comparisons = 0;
+  for (const uses of usable.toSorted((a, b) => unitsOf(a) - unitsOf(b))) {
+    comparisons += kept.size;
+    if (
+      comparisons > MAX_FILL_STEPS ||
+      ![...kept].some((other) => covers(other, uses))
+    ) {
+      kept.add(uses);
+    }
   }
-  return usable.filter(
-    (uses, index) =>
-      !usable.some(
-        (other, at) =>
-          at !== index &&
-          covers(other, uses) &&
-          (!covers(uses, other) || at < index),
-      ),
-  );
+  return usable.filter((uses) => kept.has(uses));
 }
 
 const byKey = <T>(entries: Map<string, T>) =>

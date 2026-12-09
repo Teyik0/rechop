@@ -1,4 +1,4 @@
-import { catchConstraints, db } from "@spice-world/server/lib/db";
+import { catchConstraints, db, SNAPSHOT } from "@spice-world/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { cartItemTable, cartTable } from "../../../drizzle/schema";
@@ -6,7 +6,6 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { readDiscount } from "../discounts/helpers/redeem";
 import type * as LocaleModel from "../locales/model";
 import { orderService } from "../orders/service";
-import { SNAPSHOT } from "./constants";
 import { CartEmpty, CartFull } from "./errors";
 import { lockChoices, reviewChoices } from "./helpers/choices";
 import { patchedItems } from "./helpers/patch";
@@ -142,7 +141,9 @@ export const cartService = {
             )
           ).map(({ id }) => id),
         );
-        const reviewed = await reviewChoices(tx, items, locale);
+        const reviewed = await reviewChoices(tx, items, locale, {
+          held: true,
+        });
         const accepted = items.map(
           ({ variantId }, index) =>
             live.has(variantId) && !reviewed[index]?.problems.length,

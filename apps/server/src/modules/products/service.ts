@@ -4,7 +4,7 @@ import {
   tag,
 } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
-import { catchConstraints, db } from "@spice-world/server/lib/db";
+import { catchConstraints, db, SNAPSHOT } from "@spice-world/server/lib/db";
 import {
   claimUploads,
   enqueueImageCheck,
@@ -38,7 +38,6 @@ import {
   productTranslationTable,
   productVariantTable,
 } from "../../../drizzle/schema";
-import { SNAPSHOT } from "../carts/constants";
 import { writeCartSelections } from "../carts/helpers/selections";
 import { categoryService } from "../categories/service";
 import { CollectionFull } from "../collections/errors";
@@ -144,118 +143,115 @@ export const productService = {
   async get(query: ProductModel.getQuery & { forSale?: boolean }) {
     const { locale, skip, take, collection, sortBy, sortDir, stock, forSale } =
       query;
-    return await db.transaction(
-      async (tx) => {
-        const page = tx
-          .select({ id: productTable.id })
-          .from(productTable)
-          .innerJoin(productTranslationTable, translatedIn(locale))
-          .where(listingFilters(query))
-          .$dynamic();
-        if (
-          stock ||
-          forSale ||
-          sortBy === "priceMin" ||
-          sortBy === "priceMax" ||
-          sortBy === "stock" ||
-          sortBy === "level"
-        ) {
-          page.innerJoin(productListingTable, listedProduct);
-        }
-        if (collection) {
-          page
-            .innerJoin(
-              collectionProductTable,
-              eq(collectionProductTable.productId, productTable.id),
-            )
-            .innerJoin(
-              collectionTable,
-              and(
-                eq(collectionTable.id, collectionProductTable.collectionId),
-                eq(collectionTable.handle, collection),
-              ),
-            );
-        }
-        const {
-          stockState,
-          stockDimension,
-          totalStock,
-          priceMin,
-          priceMax,
-          stockRatio: ratio,
-        } = productListingTable;
-        const sortKeys = {
-          name: [productTranslationTable.name, productTable.id],
-          createdAt: [productTable.createdAt, productTable.id],
-          updatedAt: [productTable.updatedAt, productTable.id],
-          priceMin: [priceMin, productTable.id],
-          priceMax: [priceMax, productTable.id],
-          stock: [stockState, stockDimension, totalStock, productTable.id],
-          level: [ratio, productTable.id],
-          position: [collectionProductTable.position],
-        };
-        const sort = sortBy ?? (collection ? "position" : "name");
-        const direction = sortDir === "desc" ? desc : asc;
-        const order = sortKeys[sort].map((key, index) =>
-          sort === "level" && index === 0
-            ? sql`${direction(key)} nulls last`
-            : direction(key),
-        );
-        const ids = (
-          await page
-            .orderBy(...order)
-            .limit(take ?? 25)
-            .offset(skip ?? 0)
-        ).map(({ id }) => id);
-
-        const cover = db
-          .select({
-            urlThumb: imageTable.urlThumb,
-            urlMedium: imageTable.urlMedium,
-          })
-          .from(imageTable)
-          .where(
-            and(
-              eq(imageTable.productId, productTable.id),
-              eq(imageTable.position, 0),
-            ),
+    return await db.transaction(async (tx) => {
+      const page = tx
+        .select({ id: productTable.id })
+        .from(productTable)
+        .innerJoin(productTranslationTable, translatedIn(locale))
+        .where(listingFilters(query))
+        .$dynamic();
+      if (
+        stock ||
+        forSale ||
+        sortBy === "priceMin" ||
+        sortBy === "priceMax" ||
+        sortBy === "stock" ||
+        sortBy === "level"
+      ) {
+        page.innerJoin(productListingTable, listedProduct);
+      }
+      if (collection) {
+        page
+          .innerJoin(
+            collectionProductTable,
+            eq(collectionProductTable.productId, productTable.id),
           )
-          .limit(1)
-          .as("cover");
-        const {
-          productId: _,
-          stockRatio: __,
-          ...listed
-        } = getColumns(productListingTable);
-        const rows = await tx
-          .select({
-            ...getColumns(productTable),
-            name: productTranslationTable.name,
-            slug: productTranslationTable.slug,
-            description: productTranslationTable.description,
-            ...listed,
-            lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${db
-              .select({
-                value: sql`json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})`,
-              })
-              .from(inventoryTable)
-              .where(eq(inventoryTable.productId, productTable.id))
-              .orderBy(stockRatio, inventoryTable.id)
-              .limit(1)}`,
-            img: cover.urlThumb,
-            imgMedium: cover.urlMedium,
-            ...bundleOnlyCounts(!forSale),
-          })
-          .from(productTable)
-          .innerJoin(productTranslationTable, translatedIn(locale))
-          .innerJoin(productListingTable, listedProduct)
-          .leftJoinLateral(cover, sql`true`)
-          .where(inArray(productTable.id, ids));
-        const byId = new Map(rows.map((row) => [row.id, row]));
-        return ids.flatMap((id) => byId.get(id) ?? []);
-      },
-      { isolationLevel: "repeatable read", accessMode: "read only" },
-    );
+          .innerJoin(
+            collectionTable,
+            and(
+              eq(collectionTable.id, collectionProductTable.collectionId),
+              eq(collectionTable.handle, collection),
+            ),
+          );
+      }
+      const {
+        stockState,
+        stockDimension,
+        totalStock,
+        priceMin,
+        priceMax,
+        stockRatio: ratio,
+      } = productListingTable;
+      const sortKeys = {
+        name: [productTranslationTable.name, productTable.id],
+        createdAt: [productTable.createdAt, productTable.id],
+        updatedAt: [productTable.updatedAt, productTable.id],
+        priceMin: [priceMin, productTable.id],
+        priceMax: [priceMax, productTable.id],
+        stock: [stockState, stockDimension, totalStock, productTable.id],
+        level: [ratio, productTable.id],
+        position: [collectionProductTable.position],
+      };
+      const sort = sortBy ?? (collection ? "position" : "name");
+      const direction = sortDir === "desc" ? desc : asc;
+      const order = sortKeys[sort].map((key, index) =>
+        sort === "level" && index === 0
+          ? sql`${direction(key)} nulls last`
+          : direction(key),
+      );
+      const ids = (
+        await page
+          .orderBy(...order)
+          .limit(take ?? 25)
+          .offset(skip ?? 0)
+      ).map(({ id }) => id);
+
+      const cover = db
+        .select({
+          urlThumb: imageTable.urlThumb,
+          urlMedium: imageTable.urlMedium,
+        })
+        .from(imageTable)
+        .where(
+          and(
+            eq(imageTable.productId, productTable.id),
+            eq(imageTable.position, 0),
+          ),
+        )
+        .limit(1)
+        .as("cover");
+      const {
+        productId: _,
+        stockRatio: __,
+        ...listed
+      } = getColumns(productListingTable);
+      const rows = await tx
+        .select({
+          ...getColumns(productTable),
+          name: productTranslationTable.name,
+          slug: productTranslationTable.slug,
+          description: productTranslationTable.description,
+          ...listed,
+          lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${db
+            .select({
+              value: sql`json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})`,
+            })
+            .from(inventoryTable)
+            .where(eq(inventoryTable.productId, productTable.id))
+            .orderBy(stockRatio, inventoryTable.id)
+            .limit(1)}`,
+          img: cover.urlThumb,
+          imgMedium: cover.urlMedium,
+          ...bundleOnlyCounts(!forSale),
+        })
+        .from(productTable)
+        .innerJoin(productTranslationTable, translatedIn(locale))
+        .innerJoin(productListingTable, listedProduct)
+        .leftJoinLateral(cover, sql`true`)
+        .where(inArray(productTable.id, ids));
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      return ids.flatMap((id) => byId.get(id) ?? []);
+    }, SNAPSHOT);
   },
 
   /** Newest first; only the author's display name leaves the server. */
