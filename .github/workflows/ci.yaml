@@ -133,6 +133,18 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # Test databases are dropped after each file: commits need not wait for the disk.
+      - name: Turn off Postgres durability for the test databases
+        env:
+          PGPASSWORD: postgres
+        run: >-
+          psql -h localhost -U postgres -d test_db -v ON_ERROR_STOP=1
+          -c "ALTER SYSTEM SET fsync = off"
+          -c "ALTER SYSTEM SET synchronous_commit = off"
+          -c "ALTER SYSTEM SET full_page_writes = off"
+          -c "SELECT pg_reload_conf()"
+          -c "SHOW fsync"
+
       - name: Run tests
         working-directory: apps/server
         env:
