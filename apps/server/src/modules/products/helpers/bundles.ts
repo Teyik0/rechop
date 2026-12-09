@@ -80,7 +80,10 @@ export async function refreshBundleStock(
     )
     .leftJoin(
       variantInventoryTable,
-      eq(variantInventoryTable.variantId, bundleSlotOptionTable.variantId),
+      eq(
+        variantInventoryTable.variantId,
+        bundleSlotOptionTable.componentVariantId,
+      ),
     )
     .where(inArray(bundleSlotTable.bundleVariantId, bundleVariantIds))
     .as("drawn");
@@ -136,7 +139,9 @@ export async function bundlesOf(
       productTable,
       eq(productTable.id, bundleSlotTable.bundleProductId),
     )
-    .where(and(inArray(bundleSlotOptionTable.variantId, variantIds), where))
+    .where(
+      and(inArray(bundleSlotOptionTable.componentVariantId, variantIds), where),
+    )
     .orderBy(bundleSlotTable.bundleVariantId);
 }
 
@@ -237,12 +242,12 @@ export async function bundleLinks(
     )
     .innerJoin(
       productTable,
-      eq(productTable.id, bundleSlotOptionTable.productId),
+      eq(productTable.id, bundleSlotOptionTable.componentProductId),
     )
     .where(
       or(
         inArray(bundleSlotTable.bundleProductId, productIds),
-        inArray(bundleSlotOptionTable.productId, productIds),
+        inArray(bundleSlotOptionTable.componentProductId, productIds),
       ),
     );
 }

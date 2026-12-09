@@ -22,8 +22,8 @@ export const readBundles = (
     .select({
       bundleVariantId: bundleSlotTable.bundleVariantId,
       quantity: bundleSlotTable.quantity,
-      variantId: bundleSlotOptionTable.variantId,
-      productId: bundleSlotOptionTable.productId,
+      variantId: bundleSlotOptionTable.componentVariantId,
+      productId: bundleSlotOptionTable.componentProductId,
       inventoryId: bundleSlotOptionTable.inventoryId,
       inventoryName: inventoryTable.name,
       price: productVariantTable.price,
@@ -38,12 +38,15 @@ export const readBundles = (
     )
     .leftJoin(
       productVariantTable,
-      eq(productVariantTable.id, bundleSlotOptionTable.variantId),
+      eq(productVariantTable.id, bundleSlotOptionTable.componentVariantId),
     )
     .leftJoin(
       productTranslationTable,
       and(
-        eq(productTranslationTable.productId, bundleSlotOptionTable.productId),
+        eq(
+          productTranslationTable.productId,
+          bundleSlotOptionTable.componentProductId,
+        ),
         eq(productTranslationTable.locale, locale),
       ),
     )

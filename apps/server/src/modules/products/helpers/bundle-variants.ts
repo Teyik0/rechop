@@ -25,11 +25,15 @@ const optionRow = (
   slotId,
   ...("variantId" in option
     ? {
-        variantId: option.variantId,
-        productId: productOf.get(option.variantId) as string,
+        componentVariantId: option.variantId,
+        componentProductId: productOf.get(option.variantId) as string,
         inventoryId: null,
       }
-    : { variantId: null, productId: null, inventoryId: option.inventoryId }),
+    : {
+        componentVariantId: null,
+        componentProductId: null,
+        inventoryId: option.inventoryId,
+      }),
 });
 
 async function insertSlots(
@@ -155,7 +159,7 @@ async function writeOptions(
       .where(inArray(bundleSlotOptionTable.id, deleted));
   }
   for (const { id, ...option } of update) {
-    const { variantId, productId, inventoryId } = optionRow(
+    const { componentVariantId, componentProductId, inventoryId } = optionRow(
       slotId,
       option,
       productOf,
@@ -163,7 +167,7 @@ async function writeOptions(
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await tx
       .update(bundleSlotOptionTable)
-      .set({ variantId, productId, inventoryId })
+      .set({ componentVariantId, componentProductId, inventoryId })
       .where(eq(bundleSlotOptionTable.id, id));
   }
   if (create.length) {

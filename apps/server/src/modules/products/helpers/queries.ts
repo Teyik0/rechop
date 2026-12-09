@@ -83,7 +83,7 @@ const unsold = notExists(
     .innerJoin(pack, eq(pack.id, bundleSlotTable.bundleProductId))
     .where(
       and(
-        eq(bundleSlotOptionTable.variantId, productVariantTable.id),
+        eq(bundleSlotOptionTable.componentVariantId, productVariantTable.id),
         eq(pack.status, "PUBLISHED"),
       ),
     ),
@@ -260,7 +260,7 @@ export async function find(
             orderBy: { position: "asc" },
             with: {
               options: {
-                columns: { id: true, variantId: true, inventoryId: true },
+                columns: { id: true },
                 orderBy: { id: "asc" },
                 with: {
                   variant: {

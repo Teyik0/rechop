@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "c68a305d-08dd-4c56-8e15-2ef98d6b9859",
+  "id": "f3308291-9339-428d-9c48-4c557c800cc3",
   "prevIds": [
     "f3fa9f1c-fd76-4a16-97b4-a7fb2e9db3e5"
   ],
@@ -182,18 +182,18 @@
         "index",
         "public",
         "BundleSlotOption",
-        "BundleSlotOption_variantId_idx"
+        "BundleSlotOption_componentVariantId_idx"
       ],
       "writes": [
-        "s|idx|public.BundleSlotOption_variantId_idx",
-        "n|idx|public.BundleSlotOption_variantId_idx",
-        "e|idx|public.BundleSlotOption_variantId_idx",
-        "n|rel|public.BundleSlotOption_variantId_idx"
+        "s|idx|public.BundleSlotOption_componentVariantId_idx",
+        "n|idx|public.BundleSlotOption_componentVariantId_idx",
+        "e|idx|public.BundleSlotOption_componentVariantId_idx",
+        "n|rel|public.BundleSlotOption_componentVariantId_idx"
       ],
       "reads": [
         "n|tbl|public.BundleSlotOption",
         "n|sch|public",
-        "n|col|public.BundleSlotOption.variantId"
+        "n|col|public.BundleSlotOption.componentVariantId"
       ]
     },
     {
@@ -222,18 +222,18 @@
         "index",
         "public",
         "BundleSlotOption",
-        "BundleSlotOption_productId_idx"
+        "BundleSlotOption_componentProductId_idx"
       ],
       "writes": [
-        "s|idx|public.BundleSlotOption_productId_idx",
-        "n|idx|public.BundleSlotOption_productId_idx",
-        "e|idx|public.BundleSlotOption_productId_idx",
-        "n|rel|public.BundleSlotOption_productId_idx"
+        "s|idx|public.BundleSlotOption_componentProductId_idx",
+        "n|idx|public.BundleSlotOption_componentProductId_idx",
+        "e|idx|public.BundleSlotOption_componentProductId_idx",
+        "n|rel|public.BundleSlotOption_componentProductId_idx"
       ],
       "reads": [
         "n|tbl|public.BundleSlotOption",
         "n|sch|public",
-        "n|col|public.BundleSlotOption.productId"
+        "n|col|public.BundleSlotOption.componentProductId"
       ]
     },
     {
@@ -371,18 +371,18 @@
         "BundleSlotOption"
       ],
       "writes": [
-        "s|fk|public.BundleSlotOption.BundleSlotOption_variantId_fkey",
-        "n|fk|public.BundleSlotOption.BundleSlotOption_variantId_fkey",
-        "e|fk|public.BundleSlotOption.BundleSlotOption_variantId_fkey",
-        "n|con|public.BundleSlotOption.BundleSlotOption_variantId_fkey"
+        "s|fk|public.BundleSlotOption.BundleSlotOption_componentVariantId_fkey",
+        "n|fk|public.BundleSlotOption.BundleSlotOption_componentVariantId_fkey",
+        "e|fk|public.BundleSlotOption.BundleSlotOption_componentVariantId_fkey",
+        "n|con|public.BundleSlotOption.BundleSlotOption_componentVariantId_fkey"
       ],
       "reads": [
         "n|tbl|public.BundleSlotOption",
         "n|sch|public",
         "n|tbl|public.ProductVariant",
         "n|sch|public",
-        "n|col|public.BundleSlotOption.variantId",
-        "n|col|public.BundleSlotOption.productId",
+        "n|col|public.BundleSlotOption.componentVariantId",
+        "n|col|public.BundleSlotOption.componentProductId",
         "n|col|public.ProductVariant.id",
         "n|col|public.ProductVariant.productId",
         "e|uniqueness|public.ProductVariant.id.productId"
@@ -396,18 +396,18 @@
         "BundleSlotOption"
       ],
       "writes": [
-        "s|fk|public.BundleSlotOption.BundleSlotOption_productId_fkey",
-        "n|fk|public.BundleSlotOption.BundleSlotOption_productId_fkey",
-        "e|fk|public.BundleSlotOption.BundleSlotOption_productId_fkey",
-        "n|con|public.BundleSlotOption.BundleSlotOption_productId_fkey"
+        "s|fk|public.BundleSlotOption.BundleSlotOption_componentProductId_fkey",
+        "n|fk|public.BundleSlotOption.BundleSlotOption_componentProductId_fkey",
+        "e|fk|public.BundleSlotOption.BundleSlotOption_componentProductId_fkey",
+        "n|con|public.BundleSlotOption.BundleSlotOption_componentProductId_fkey"
       ],
       "reads": [
         "n|tbl|public.BundleSlotOption",
         "n|sch|public",
         "n|tbl|public.Product",
         "n|sch|public",
-        "n|col|public.BundleSlotOption.productId",
-        "n|col|public.BundleSlotOption.productKind",
+        "n|col|public.BundleSlotOption.componentProductId",
+        "n|col|public.BundleSlotOption.componentKind",
         "n|col|public.Product.id",
         "n|col|public.Product.kind",
         "e|uniqueness|public.Product.id.kind"
@@ -698,7 +698,7 @@
       "row": {
         "schema": "public",
         "table": "BundleSlotOption",
-        "name": "variantId",
+        "name": "componentVariantId",
         "type": "uuid",
         "typeSchema": null,
         "notNull": false,
@@ -714,7 +714,7 @@
       "row": {
         "schema": "public",
         "table": "BundleSlotOption",
-        "name": "productId",
+        "name": "componentProductId",
         "type": "uuid",
         "typeSchema": null,
         "notNull": false,
@@ -730,7 +730,7 @@
       "row": {
         "schema": "public",
         "table": "BundleSlotOption",
-        "name": "productKind",
+        "name": "componentKind",
         "type": "ProductKind",
         "typeSchema": "public",
         "notNull": true,
@@ -986,11 +986,11 @@
       "row": {
         "schema": "public",
         "table": "BundleSlotOption",
-        "name": "BundleSlotOption_variantId_idx",
+        "name": "BundleSlotOption_componentVariantId_idx",
         "nameExplicit": true,
         "columns": [
           {
-            "value": "variantId",
+            "value": "componentVariantId",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,
@@ -998,7 +998,7 @@
           }
         ],
         "isUnique": false,
-        "where": "\"variantId\" is not null",
+        "where": "\"componentVariantId\" is not null",
         "with": "",
         "method": "btree",
         "concurrently": false,
@@ -1034,11 +1034,11 @@
       "row": {
         "schema": "public",
         "table": "BundleSlotOption",
-        "name": "BundleSlotOption_productId_idx",
+        "name": "BundleSlotOption_componentProductId_idx",
         "nameExplicit": true,
         "columns": [
           {
-            "value": "productId",
+            "value": "componentProductId",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,
@@ -1046,7 +1046,7 @@
           }
         ],
         "isUnique": false,
-        "where": "\"productId\" is not null",
+        "where": "\"componentProductId\" is not null",
         "with": "",
         "method": "btree",
         "concurrently": false,
@@ -1226,11 +1226,11 @@
       "row": {
         "schema": "public",
         "table": "BundleSlotOption",
-        "name": "BundleSlotOption_variantId_fkey",
+        "name": "BundleSlotOption_componentVariantId_fkey",
         "nameExplicit": true,
         "columns": [
-          "variantId",
-          "productId"
+          "componentVariantId",
+          "componentProductId"
         ],
         "schemaTo": "public",
         "tableTo": "ProductVariant",
@@ -1248,11 +1248,11 @@
       "row": {
         "schema": "public",
         "table": "BundleSlotOption",
-        "name": "BundleSlotOption_productId_fkey",
+        "name": "BundleSlotOption_componentProductId_fkey",
         "nameExplicit": true,
         "columns": [
-          "productId",
-          "productKind"
+          "componentProductId",
+          "componentKind"
         ],
         "schemaTo": "public",
         "tableTo": "Product",
@@ -1442,7 +1442,7 @@
         "nameExplicit": true,
         "columns": [
           "slotId",
-          "variantId",
+          "componentVariantId",
           "inventoryId"
         ],
         "nullsNotDistinct": true,
@@ -1470,7 +1470,7 @@
         "schema": "public",
         "table": "BundleSlotOption",
         "name": "BundleSlotOption_one_check",
-        "value": "num_nonnulls(\"variantId\", \"inventoryId\") = 1 and (\"variantId\" is null) = (\"productId\" is null)",
+        "value": "num_nonnulls(\"componentVariantId\", \"inventoryId\") = 1 and (\"componentVariantId\" is null) = (\"componentProductId\" is null)",
         "entityType": "checks"
       }
     },
@@ -1479,8 +1479,8 @@
       "row": {
         "schema": "public",
         "table": "BundleSlotOption",
-        "name": "BundleSlotOption_productKind_check",
-        "value": "\"productKind\" = 'SINGLE'",
+        "name": "BundleSlotOption_componentKind_check",
+        "value": "\"componentKind\" = 'SINGLE'",
         "entityType": "checks"
       }
     },

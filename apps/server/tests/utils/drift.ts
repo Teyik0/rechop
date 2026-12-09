@@ -236,7 +236,7 @@ export const bundleStockDrift = async ({ db }: Reader) => {
       )
       .leftJoin(
         component,
-        eq(component.variantId, bundleSlotOptionTable.variantId),
+        eq(component.variantId, bundleSlotOptionTable.componentVariantId),
       )
       .where(
         or(

@@ -2,13 +2,13 @@ CREATE TYPE "ProductKind" AS ENUM('SINGLE', 'BUNDLE');--> statement-breakpoint
 CREATE TABLE "BundleSlotOption" (
 	"id" uuid PRIMARY KEY,
 	"slotId" uuid NOT NULL,
-	"variantId" uuid,
-	"productId" uuid,
-	"productKind" "ProductKind" DEFAULT 'SINGLE'::"ProductKind" NOT NULL,
+	"componentVariantId" uuid,
+	"componentProductId" uuid,
+	"componentKind" "ProductKind" DEFAULT 'SINGLE'::"ProductKind" NOT NULL,
 	"inventoryId" uuid,
-	CONSTRAINT "BundleSlotOption_key" UNIQUE NULLS NOT DISTINCT("slotId","variantId","inventoryId"),
-	CONSTRAINT "BundleSlotOption_one_check" CHECK (num_nonnulls("variantId", "inventoryId") = 1 and ("variantId" is null) = ("productId" is null)),
-	CONSTRAINT "BundleSlotOption_productKind_check" CHECK ("productKind" = 'SINGLE')
+	CONSTRAINT "BundleSlotOption_key" UNIQUE NULLS NOT DISTINCT("slotId","componentVariantId","inventoryId"),
+	CONSTRAINT "BundleSlotOption_one_check" CHECK (num_nonnulls("componentVariantId", "inventoryId") = 1 and ("componentVariantId" is null) = ("componentProductId" is null)),
+	CONSTRAINT "BundleSlotOption_componentKind_check" CHECK ("componentKind" = 'SINGLE')
 );
 --> statement-breakpoint
 CREATE TABLE "BundleSlot" (
@@ -37,17 +37,17 @@ ALTER TABLE "OrderItem" ADD COLUMN "allocatedAmount" integer;--> statement-break
 ALTER TABLE "Product" ADD COLUMN "kind" "ProductKind" DEFAULT 'SINGLE'::"ProductKind" NOT NULL;--> statement-breakpoint
 ALTER TABLE "ProductVariant" ADD COLUMN "bundleOnly" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "Product" ALTER COLUMN "categoryId" DROP NOT NULL;--> statement-breakpoint
-CREATE INDEX "BundleSlotOption_variantId_idx" ON "BundleSlotOption" ("variantId") WHERE "variantId" is not null;--> statement-breakpoint
+CREATE INDEX "BundleSlotOption_componentVariantId_idx" ON "BundleSlotOption" ("componentVariantId") WHERE "componentVariantId" is not null;--> statement-breakpoint
 CREATE INDEX "BundleSlotOption_inventoryId_idx" ON "BundleSlotOption" ("inventoryId") WHERE "inventoryId" is not null;--> statement-breakpoint
-CREATE INDEX "BundleSlotOption_productId_idx" ON "BundleSlotOption" ("productId") WHERE "productId" is not null;--> statement-breakpoint
+CREATE INDEX "BundleSlotOption_componentProductId_idx" ON "BundleSlotOption" ("componentProductId") WHERE "componentProductId" is not null;--> statement-breakpoint
 CREATE INDEX "BundleSlot_bundleProductId_idx" ON "BundleSlot" ("bundleProductId");--> statement-breakpoint
 CREATE UNIQUE INDEX "BundleVariantTranslation_productId_locale_name_key" ON "BundleVariantTranslation" ("productId","locale","name");--> statement-breakpoint
 CREATE UNIQUE INDEX "OrderItem_id_orderId_key" ON "OrderItem" ("id","orderId");--> statement-breakpoint
 CREATE INDEX "OrderItem_parentId_idx" ON "OrderItem" ("parentId") WHERE "parentId" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX "Product_id_kind_key" ON "Product" ("id","kind");--> statement-breakpoint
 ALTER TABLE "BundleSlotOption" ADD CONSTRAINT "BundleSlotOption_slotId_fkey" FOREIGN KEY ("slotId") REFERENCES "BundleSlot"("id") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
-ALTER TABLE "BundleSlotOption" ADD CONSTRAINT "BundleSlotOption_variantId_fkey" FOREIGN KEY ("variantId","productId") REFERENCES "ProductVariant"("id","productId") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
-ALTER TABLE "BundleSlotOption" ADD CONSTRAINT "BundleSlotOption_productId_fkey" FOREIGN KEY ("productId","productKind") REFERENCES "Product"("id","kind") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
+ALTER TABLE "BundleSlotOption" ADD CONSTRAINT "BundleSlotOption_componentVariantId_fkey" FOREIGN KEY ("componentVariantId","componentProductId") REFERENCES "ProductVariant"("id","productId") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
+ALTER TABLE "BundleSlotOption" ADD CONSTRAINT "BundleSlotOption_componentProductId_fkey" FOREIGN KEY ("componentProductId","componentKind") REFERENCES "Product"("id","kind") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "BundleSlotOption" ADD CONSTRAINT "BundleSlotOption_inventoryId_fkey" FOREIGN KEY ("inventoryId") REFERENCES "Inventory"("id") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "BundleSlot" ADD CONSTRAINT "BundleSlot_bundleVariantId_fkey" FOREIGN KEY ("bundleVariantId","bundleProductId") REFERENCES "ProductVariant"("id","productId") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "BundleSlot" ADD CONSTRAINT "BundleSlot_bundleProductId_fkey" FOREIGN KEY ("bundleProductId","bundleKind") REFERENCES "Product"("id","kind") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint

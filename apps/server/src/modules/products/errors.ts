@@ -449,8 +449,8 @@ export class VariantInBundle extends HTTPError.id(
   "Conflict",
 ) {
   static readonly constraints = [
-    "23001:BundleSlotOption_variantId_fkey",
-    "23001:BundleSlotOption_productId_fkey",
+    "23001:BundleSlotOption_componentVariantId_fkey",
+    "23001:BundleSlotOption_componentProductId_fkey",
   ];
   override readonly detail =
     "A pack slot holds this variant: remove it from the pack before deleting it";

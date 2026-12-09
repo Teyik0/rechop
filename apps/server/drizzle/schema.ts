@@ -784,9 +784,9 @@ export const bundleSlotOptionTable = pgTable(
   {
     id: uuid().primaryKey(),
     slotId: uuid().notNull(),
-    variantId: uuid(),
-    productId: uuid(),
-    productKind: productKind().default("SINGLE").notNull(),
+    componentVariantId: uuid(),
+    componentProductId: uuid(),
+    componentKind: productKind().default("SINGLE").notNull(),
     inventoryId: uuid(),
   },
   (table) => [
@@ -798,16 +798,16 @@ export const bundleSlotOptionTable = pgTable(
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.variantId, table.productId],
+      columns: [table.componentVariantId, table.componentProductId],
       foreignColumns: [productVariantTable.id, productVariantTable.productId],
-      name: "BundleSlotOption_variantId_fkey",
+      name: "BundleSlotOption_componentVariantId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
     foreignKey({
-      columns: [table.productId, table.productKind],
+      columns: [table.componentProductId, table.componentKind],
       foreignColumns: [productTable.id, productTable.kind],
-      name: "BundleSlotOption_productId_fkey",
+      name: "BundleSlotOption_componentProductId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
@@ -820,24 +820,24 @@ export const bundleSlotOptionTable = pgTable(
       .onDelete("restrict"),
     check(
       "BundleSlotOption_one_check",
-      sql`num_nonnulls(${table.variantId}, ${table.inventoryId}) = 1 and (${table.variantId} is null) = (${table.productId} is null)`,
+      sql`num_nonnulls(${table.componentVariantId}, ${table.inventoryId}) = 1 and (${table.componentVariantId} is null) = (${table.componentProductId} is null)`,
     ),
     check(
-      "BundleSlotOption_productKind_check",
-      sql`${table.productKind} = 'SINGLE'`,
+      "BundleSlotOption_componentKind_check",
+      sql`${table.componentKind} = 'SINGLE'`,
     ),
     unique("BundleSlotOption_key")
-      .on(table.slotId, table.variantId, table.inventoryId)
+      .on(table.slotId, table.componentVariantId, table.inventoryId)
       .nullsNotDistinct(),
-    index("BundleSlotOption_variantId_idx")
-      .on(table.variantId)
-      .where(sql`${table.variantId} is not null`),
+    index("BundleSlotOption_componentVariantId_idx")
+      .on(table.componentVariantId)
+      .where(sql`${table.componentVariantId} is not null`),
     index("BundleSlotOption_inventoryId_idx")
       .on(table.inventoryId)
       .where(sql`${table.inventoryId} is not null`),
-    index("BundleSlotOption_productId_idx")
-      .on(table.productId)
-      .where(sql`${table.productId} is not null`),
+    index("BundleSlotOption_componentProductId_idx")
+      .on(table.componentProductId)
+      .where(sql`${table.componentProductId} is not null`),
   ],
 );
 
