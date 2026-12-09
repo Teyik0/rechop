@@ -78,6 +78,7 @@ export const route = defineRootRoute()
                 {m.common_nav_account()}
               </Link>
               <CartLink className={navLink} />
+              <Languages languages={languages} />
             </span>
           </nav>
         </header>
@@ -87,7 +88,6 @@ export const route = defineRootRoute()
             Spice World
           </p>
           <p>{m.common_footer_tagline()}</p>
-          <Languages languages={languages} />
           <p className="text-label uppercase">© 2026 Spice World</p>
         </footer>
         <Scripts />

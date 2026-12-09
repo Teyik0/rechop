@@ -21,16 +21,36 @@ export function Languages({ languages }: { languages: languageCode[] }) {
   }
   const path = unlocalized(currentHref);
   return (
-    <nav aria-label={m.common_languages()}>
-      <ul className="text-label flex flex-wrap gap-x-4 gap-y-1 uppercase">
+    <details className="group relative" key={currentHref}>
+      <summary
+        aria-label={`${m.common_languages()}: ${nameOf(locale)}`}
+        className="flex cursor-pointer list-none items-center gap-1 py-2 underline-offset-4 group-open:before:fixed group-open:before:inset-0 group-open:before:bg-black/35 hover:underline sm:group-open:before:bg-transparent [&::-webkit-details-marker]:hidden"
+      >
+        {locale}
+        <svg
+          aria-hidden="true"
+          className="size-2 group-open:rotate-180"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          viewBox="0 0 8 8"
+        >
+          <path d="M1 2.5 4 5.5 7 2.5" />
+        </svg>
+      </summary>
+      <ul
+        aria-label={m.common_languages()}
+        className="bg-soft text-ink fixed inset-x-0 bottom-0 rounded-t-2xl pt-2 pb-6 normal-case shadow-[0_18px_40px_rgb(0_0_0/0.18)] sm:absolute sm:top-[calc(100%+8px)] sm:right-0 sm:bottom-auto sm:left-auto sm:min-w-[180px] sm:rounded-none sm:py-1.5"
+      >
         {languages.map((code) => (
           <li key={code}>
             <Link
               aria-current={code === locale ? "true" : undefined}
-              className="text-ash hover:text-bone aria-[current]:text-bone underline-offset-4 hover:underline"
+              className="px-gutter hover:bg-ink/6 flex min-h-12 items-center justify-between text-[13px] capitalize aria-[current]:after:content-['✓'] sm:min-h-0 sm:px-[18px] sm:py-2.5"
               hrefLang={code}
               lang={code}
               locale={code}
+              resetScroll={false}
               to={path}
             >
               {nameOf(code)}
@@ -38,6 +58,6 @@ export function Languages({ languages }: { languages: languageCode[] }) {
           </li>
         ))}
       </ul>
-    </nav>
+    </details>
   );
 }
