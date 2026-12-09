@@ -42,6 +42,7 @@ export const listingDrift = async ({ db }: Reader) => {
   const variants = db
     .select({
       price: productVariantTable.price,
+      bundleOnly: productVariantTable.bundleOnly,
       sellable:
         sql<boolean>`coalesce(bool_and(${available} >= ${variantInventoryTable.quantityPerUnit}), true)`.as(
           "sellable",
@@ -62,17 +63,35 @@ export const listingDrift = async ({ db }: Reader) => {
     .where(eq(productVariantTable.productId, productTable.id))
     .groupBy(productVariantTable.id)
     .as("v");
+  const shown = db
+    .select({
+      sellable: variants.sellable,
+      low: variants.low,
+      price: sql<
+        number | null
+      >`case when not ${variants.bundleOnly} then ${variants.price} end`.as(
+        "shownPrice",
+      ),
+    })
+    .from(variants)
+    .where(
+      or(
+        eq(variants.bundleOnly, false),
+        sql`not exists (select 1 from ${productVariantTable} where ${productVariantTable.productId} = ${productTable.id} and not ${productVariantTable.bundleOnly})`,
+      ),
+    )
+    .as("shown");
   const sales = db
     .select({
       state:
-        sql<string>`case when not coalesce(bool_or(${variants.sellable}), false) then 'out'
-        when bool_or(not ${variants.sellable} or ${variants.low}) then 'low'
+        sql<string>`case when not coalesce(bool_or(${shown.sellable}), false) then 'out'
+        when bool_or(not ${shown.sellable} or ${shown.low}) then 'low'
         else 'in' end`.as("state"),
-      priceMin: min(variants.price).as("priceMin"),
-      priceMax: max(variants.price).as("priceMax"),
-      variants: count(variants.price).as("variants"),
+      priceMin: min(shown.price).as("priceMin"),
+      priceMax: max(shown.price).as("priceMax"),
+      variants: count(shown.price).as("variants"),
     })
-    .from(variants)
+    .from(shown)
     .as("s");
   const drawn = db
     .selectDistinct({ inventoryId: variantInventoryTable.inventoryId })
