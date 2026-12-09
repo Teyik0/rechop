@@ -2,6 +2,7 @@ import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type {
   commentsResult,
   publicProductResult,
+  publicSingleResult,
 } from "@spice-world/server/modules/products/model";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
@@ -39,6 +40,9 @@ export const route = defineRoute("/produits/$slug/")
     }
     if ("translations" in product) {
       throw new Error("The storefront reads products without a session");
+    }
+    if (product.kind === "BUNDLE") {
+      notFound();
     }
     if (product.slug !== params.slug) {
       throw redirect(`/produits/${encodeURIComponent(product.slug)}/`, 301);
@@ -119,7 +123,7 @@ export const route = defineRoute("/produits/$slug/")
     </>
   ));
 
-type Variant = publicProductResult["variants"][number];
+type Variant = publicSingleResult["variants"][number];
 
 const STOCK = {
   in: ["En stock — expédié sous 48\u00a0h", "before:bg-leaf"],
@@ -234,7 +238,7 @@ function ProductView({
 }: {
   comments: commentsResult;
   locale: languageCode;
-  product: publicProductResult;
+  product: publicSingleResult;
 }) {
   const [variant, setVariant] = useState(
     () =>

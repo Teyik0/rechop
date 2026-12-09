@@ -1,5 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { and, eq, exists, gt, gte, sql } from "drizzle-orm";
+import { and, eq, exists, gt, gte, isNull, sql } from "drizzle-orm";
 
 import {
   cartItemTable,
@@ -21,7 +21,9 @@ export async function removeOrdered(
       quantity: orderItemTable.quantity,
     })
     .from(orderItemTable)
-    .where(eq(orderItemTable.orderId, orderId))
+    .where(
+      and(eq(orderItemTable.orderId, orderId), isNull(orderItemTable.parentId)),
+    )
     .as("ordered");
   await tx
     .select({ userId: cartTable.userId })
@@ -38,6 +40,7 @@ export async function removeOrdered(
           .where(
             and(
               eq(orderItemTable.orderId, orderId),
+              isNull(orderItemTable.parentId),
               eq(orderItemTable.variantId, cartItemTable.variantId),
               gte(orderItemTable.quantity, cartItemTable.quantity),
             ),

@@ -31,6 +31,26 @@ export const sinceShopDay = (daysAgo: number) =>
   sql`${shopDay(daysAgo)}::timestamp at time zone ${zone}`;
 export const paidStatus = inArray(orderTable.status, PAID_STATUSES);
 
+const lineExtras = {
+  productSlug: (item: typeof orderItemTable) =>
+    sql<string | null>`${db
+      .select({ slug: productTranslationTable.slug })
+      .from(productTranslationTable)
+      .where(
+        and(
+          eq(productTranslationTable.productId, item.productId),
+          eq(productTranslationTable.locale, sql`${defaultLocale}`),
+        ),
+      )}`,
+  productImage: (item: typeof orderItemTable) =>
+    sql<string | null>`${db
+      .select({ urlThumb: imageTable.urlThumb })
+      .from(imageTable)
+      .where(eq(imageTable.productId, item.productId))
+      .orderBy(imageTable.position)
+      .limit(1)}`,
+};
+
 export const findOptions = {
   columns: { stripeCouponId: false as const },
   with: {
@@ -42,26 +62,24 @@ export const findOptions = {
       },
     },
     items: {
-      extras: {
-        productSlug: (item: typeof orderItemTable) =>
-          sql<string | null>`${db
-            .select({ slug: productTranslationTable.slug })
-            .from(productTranslationTable)
-            .where(
-              and(
-                eq(productTranslationTable.productId, item.productId),
-                eq(productTranslationTable.locale, sql`${defaultLocale}`),
-              ),
-            )}`,
-        productImage: (item: typeof orderItemTable) =>
-          sql<string | null>`${db
-            .select({ urlThumb: imageTable.urlThumb })
-            .from(imageTable)
-            .where(eq(imageTable.productId, item.productId))
-            .orderBy(imageTable.position)
-            .limit(1)}`,
-      },
+      where: { parentId: { isNull: true as const } },
+      columns: { parentId: false as const, allocatedAmount: false as const },
+      extras: lineExtras,
       orderBy: { id: "asc" as const },
+      with: {
+        children: {
+          columns: {
+            parentId: false as const,
+            allocatedAmount: false as const,
+          },
+          extras: {
+            ...lineExtras,
+            allocatedAmount: (item: typeof orderItemTable) =>
+              sql<number>`${item.allocatedAmount}`,
+          },
+          orderBy: { id: "asc" as const },
+        },
+      },
     },
   },
 };

@@ -166,6 +166,24 @@ export const updateShippingBody = t.Union([
 ]);
 export type updateShippingBody = UnwrapSchema<typeof updateShippingBody>;
 
+const orderLine = {
+  id: uuid,
+  orderId: uuid,
+  productId: t.Nullable(uuid),
+  productName: t.String(),
+  productSlug: t.Nullable(t.String()),
+  productImage: t.Nullable(t.String()),
+  variantId: t.Nullable(uuid),
+  variantName: t.Nullable(t.String()),
+  variantSku: t.Nullable(t.String()),
+  unitPrice: t.Integer(),
+  quantity: t.Integer(),
+  totalPrice: t.Integer(),
+  discountAmount: t.Integer(),
+  createdAt: t.Date(),
+  updatedAt: t.Date(),
+};
+
 export const orderResult = t.ObjectClosed({
   id: uuid,
   number: t.Integer(),
@@ -179,21 +197,16 @@ export const orderResult = t.ObjectClosed({
   }),
   items: t.ArrayUnbounded(
     t.ObjectClosed({
-      id: uuid,
-      orderId: uuid,
-      productId: t.Nullable(uuid),
-      productName: t.String(),
-      productSlug: t.Nullable(t.String()),
-      productImage: t.Nullable(t.String()),
-      variantId: t.Nullable(uuid),
-      variantName: t.Nullable(t.String()),
-      variantSku: t.Nullable(t.String()),
-      unitPrice: t.Integer(),
-      quantity: t.Integer(),
-      totalPrice: t.Integer(),
-      discountAmount: t.Integer(),
-      createdAt: t.Date(),
-      updatedAt: t.Date(),
+      ...orderLine,
+      children: t.ArrayUnbounded(
+        t.ObjectClosed({
+          ...orderLine,
+          allocatedAmount: t.Integer({
+            description:
+              "Share of the pack line's total price this content accounts for, in cents: the shares of a pack sum to its total.",
+          }),
+        }),
+      ),
     }),
   ),
   metadata: t.Unknown(),

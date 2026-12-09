@@ -12,6 +12,7 @@ import {
   createTestProducts,
   expectDefined,
   expectNoDrift,
+  expectSingle,
   file,
   LOCALE,
   mockUtapi,
@@ -38,7 +39,7 @@ const read = async (id: string) => {
   const { data } = await api
     .products({ id })
     .get({ query: { locale: LOCALE } });
-  expectDefined(data);
+  expectSingle(data);
   if (!("translations" in data)) {
     throw new Error("Expected the admin view of the product");
   }

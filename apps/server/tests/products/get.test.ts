@@ -169,7 +169,9 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expect(Array.isArray(data)).toBe(true);
 
       for (const product of data) {
-        expect([category1.id, category2.id]).toContain(product.categoryId);
+        expect<(string | null)[]>([category1.id, category2.id]).toContain(
+          product.categoryId,
+        );
       }
 
       const category1Products = data.filter(
@@ -363,7 +365,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
   it("orders ties by id so pages never overlap", async () => {
     const products = await createTestProducts(testDb, 6);
     const [first] = products;
-    expectDefined(first);
+    expectDefined(first?.categoryId);
     const category = await testDb.db.query.category.findFirst({
       where: { id: first.categoryId },
     });
@@ -517,7 +519,9 @@ describe.concurrent("GET /products - Integration Tests", () => {
         where: { id: { in: [own.productId, shared.productId] } },
         with: { category: true },
       });
-      const categories = products.map(({ categoryId }) => categoryId);
+      const categories = products.flatMap(({ categoryId }) =>
+        categoryId ? [categoryId] : [],
+      );
 
       const [admin, visitor, byLevel, visitorByLevel] = await Promise.all([
         api.products.get({ query: { locale: LOCALE, categories } }),

@@ -27,11 +27,13 @@ import {
 } from "../../../drizzle/schema";
 import {
   InsufficientStock,
+  StockInBundle,
   StockInUse,
   StockLimitExceeded,
   StockNameTaken,
   StockOwnedByProduct,
 } from "../products/errors";
+import { stockInBundle } from "../products/helpers/bundles";
 import { refreshMoved } from "../products/helpers/listing";
 import { stockReserved, updateStock } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
@@ -217,7 +219,7 @@ export const inventoryService = {
   },
   async delete({ id }: uuidGuard) {
     return await catchConstraints(
-      [StockInUse],
+      [StockInBundle, StockInUse],
       db.transaction(async (tx) => {
         const locked = await lockInventory(tx, id);
         if (locked instanceof Error) {
@@ -225,6 +227,9 @@ export const inventoryService = {
         }
         if (locked.productId) {
           return new StockOwnedByProduct();
+        }
+        if (await stockInBundle(tx, id)) {
+          return new StockInBundle();
         }
         const held = await stockReserved(tx, [id]);
         if (held) {

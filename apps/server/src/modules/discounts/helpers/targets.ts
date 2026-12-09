@@ -146,10 +146,17 @@ export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
         tx
           .select({ id: variantInventoryTable.variantId })
           .from(variantInventoryTable)
+          .innerJoin(
+            productTable,
+            eq(productTable.id, variantInventoryTable.productId),
+          )
           .where(
-            inArray(
-              variantInventoryTable.inventoryId,
-              targeted(discountTargetTable.inventoryId),
+            and(
+              eq(productTable.kind, "SINGLE"),
+              inArray(
+                variantInventoryTable.inventoryId,
+                targeted(discountTargetTable.inventoryId),
+              ),
             ),
           ),
       ),

@@ -353,7 +353,9 @@ export function ProductsTable({
                   </Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden md:table-cell">
-                  {categoryName.get(product.categoryId) ?? "—"}
+                  {(product.categoryId &&
+                    categoryName.get(product.categoryId)) ??
+                    "—"}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   <Price {...product} />

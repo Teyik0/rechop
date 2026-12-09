@@ -12,6 +12,7 @@ import {
   createTestProducts,
   expectDefined,
   expectNoDrift,
+  expectSingle,
   file,
   inLocale,
   inventoryOf,
@@ -740,7 +741,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         );
 
       expect(status).toBe(200);
-      expectDefined(data);
+      expectSingle(data);
       expect(data.categoryId).toBe(herbsCategory.id);
       expect(
         data.variants.map(({ attributeValues }) =>
@@ -791,7 +792,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
         });
 
       expect(createStatus).toBe(201);
-      expectDefined(createdProduct);
+      expectSingle(createdProduct);
 
       const existingVariantId = createdProduct.variants[0]?.id;
       expectDefined(existingVariantId);
@@ -926,7 +927,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
       );
 
       expect(status).toBe(200);
-      expectDefined(data);
+      expectSingle(data);
       expect(inLocale(data.translations)).toMatchObject({
         name: "updated spice",
         description: "an updated description",
@@ -1116,7 +1117,7 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
           },
           { headers: { "x-version": product.version } },
         );
-      expectDefined(patchedData);
+      expectSingle(patchedData);
 
       const allVariantIds = patchedData.variants.map((v) => v.id);
       const variantToDelete = allVariantIds[0] as string;

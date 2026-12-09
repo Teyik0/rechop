@@ -58,24 +58,28 @@ export const inDefaultLocale = (translation: { locale: AnyPgColumn }): SQL =>
 export async function untranslated(tx: Tx, code: languageCode) {
   const counts = await Promise.all(
     TRANSLATED.map(
-      async ([kind, table, id, translations, owner]) =>
+      async ([kind, table, id, translations, owner, scope]) =>
         [
           kind,
           await tx.$count(
             table,
-            notExists(
-              tx
-                .select({ owner })
-                .from(translations)
-                .where(
-                  and(
-                    eq(owner, id),
-                    eq(
-                      (translations as typeof categoryTranslationTable).locale,
-                      code,
+            and(
+              scope,
+              notExists(
+                tx
+                  .select({ owner })
+                  .from(translations)
+                  .where(
+                    and(
+                      eq(owner, id),
+                      eq(
+                        (translations as typeof categoryTranslationTable)
+                          .locale,
+                        code,
+                      ),
                     ),
                   ),
-                ),
+              ),
             ),
           ),
         ] as const,

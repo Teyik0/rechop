@@ -18,12 +18,17 @@ import type { References } from "../../shared";
 import { referenced } from "../../shared";
 import {
   BulkProductsRejected,
+  BundleComponentUnpublished,
   ProductCollectionNotFound,
+  ProductInBundle,
   ProductNameTaken,
   ProductNotFound,
 } from "../errors";
 import type * as ProductModel from "../model";
+import { bundlePublishProblem } from "../validators/bundles";
 import { validateChange } from "../validators/change";
+import type { BundleLink } from "./bundles";
+import { leavesShop } from "./bundles";
 import { renamed } from "./purge";
 import { slugOf } from "./slug";
 import type { TranslationChange } from "./translations";
@@ -32,7 +37,7 @@ import { editedTranslations } from "./translations";
 export async function readBulk(tx: Tx, ids: string[]) {
   const products = await tx.query.product.findMany({
     where: { id: { in: ids } },
-    columns: { id: true, status: true, version: true },
+    columns: { id: true, status: true, version: true, kind: true },
     with: {
       translations: {
         columns: { locale: true, name: true, slug: true, description: true },
@@ -116,12 +121,15 @@ function changeProblems(
         }),
       ]
     : [];
-  const invalid = validateChange({
-    product: found,
-    category: found.category,
-    categoryChanged: false,
-    requestedStatus: product.status,
-  });
+  const invalid = found.category
+    ? validateChange({
+        product: found,
+        category: found.category,
+        categoryChanged: false,
+        requestedStatus: product.status,
+      })
+    : product.status === "PUBLISHED" &&
+      bundlePublishProblem(found.variants, {});
   const missing = referenced(product.collections).filter(
     (id) => !collections.has(id),
   );
@@ -220,12 +228,61 @@ async function nameClashes(tx: Tx, changes: TranslationChange[]) {
   });
 }
 
+function bundleStatusProblems(
+  product: ProductModel.bulkPatchBody["products"][number],
+  found: Found,
+  links: BundleLink[],
+  next: Map<string, ProductModel.productStatus>,
+): Problem[] {
+  const after = (id: string, saved: ProductModel.productStatus) =>
+    next.get(id) ?? saved;
+  if (found.kind === "SINGLE" && leavesShop(found.status, product.status)) {
+    const bundles = [
+      ...new Set(
+        links.flatMap(({ bundleId, bundleStatus, productId }) =>
+          productId === product.id &&
+          after(bundleId, bundleStatus) !== "ARCHIVED"
+            ? [bundleId]
+            : [],
+        ),
+      ),
+    ];
+    return bundles.length ? [{ error: new ProductInBundle(bundles) }] : [];
+  }
+  if (
+    found.kind === "BUNDLE" &&
+    product.status === "PUBLISHED" &&
+    found.status !== "PUBLISHED"
+  ) {
+    const unpublished = [
+      ...new Set(
+        links.flatMap(({ bundleId, productId, productStatus }) =>
+          bundleId === product.id &&
+          after(productId, productStatus) !== "PUBLISHED"
+            ? [productId]
+            : [],
+        ),
+      ),
+    ];
+    return unpublished.length
+      ? [{ error: new BundleComponentUnpublished(unpublished) }]
+      : [];
+  }
+  return [];
+}
+
 export async function reviewBulk(
   tx: Tx,
   products: ProductModel.bulkPatchBody["products"],
   current: Current,
   locales: LockedLocales,
+  links: BundleLink[],
 ) {
+  const next = new Map(
+    products.flatMap(({ id, status: requested }) =>
+      requested ? [[id, requested] as const] : [],
+    ),
+  );
   const problems: ProductModel.bulkProblem[] = [];
   const collections = await knownCollections(tx, products);
   const translations: TranslationChange[] = [];
@@ -250,12 +307,16 @@ export async function reviewBulk(
       continue;
     }
     const checked = changeProblems(product, found, locales, collections);
+    const linked =
+      found.version === product.version
+        ? bundleStatusProblems(product, found, links, next)
+        : [];
     problems.push(
-      ...checked.problems.map((problem) =>
+      ...[...checked.problems, ...linked].map((problem) =>
         problemOf(product.id, nameOf(found), problem),
       ),
     );
-    if (!checked.texts) {
+    if (!checked.texts || linked.length) {
       continue;
     }
     if (Object.keys(checked.texts).length) {

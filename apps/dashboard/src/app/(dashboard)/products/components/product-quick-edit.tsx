@@ -197,7 +197,9 @@ function Loaded({
   const { data, error } = useQuery(
     api.products({ id }).get.live({ query: { locale } }),
   );
-  const live = data && productView(ProductModel.adminView(data), locale);
+  const product = data && ProductModel.adminView(data);
+  const live =
+    product?.kind === "SINGLE" ? productView(product, locale) : undefined;
   const [held, setHeld] = useState(live);
   if (live && live.version !== held?.version && !(held && dirty.current)) {
     setHeld(live);
@@ -209,6 +211,14 @@ function Loaded({
         <SheetDescription>
           {error.value.detail ?? error.value.title}
         </SheetDescription>
+      </SheetHeader>
+    );
+  }
+  if (product?.kind === "BUNDLE") {
+    return (
+      <SheetHeader>
+        <SheetTitle>{product.translations[locale]?.name ?? "Pack"}</SheetTitle>
+        <SheetDescription>Packs can’t be edited here yet.</SheetDescription>
       </SheetHeader>
     );
   }

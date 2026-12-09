@@ -12,7 +12,7 @@ import { imageCleanupPlugin } from "../../plugins/image.plugin";
 import type { languageCode } from "../locales/model";
 import { localeQuery } from "../locales/model";
 import { localePlugin } from "../locales/plugin";
-import { resolveProduct } from "../locales/resolve";
+import { resolveProduct, resolveText } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
 import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
 import { StockSortForbidden } from "./errors";
@@ -31,7 +31,7 @@ const publicItem = ({
   ...item
 }: ProductModel.productListItem): ProductModel.publicListItem => item;
 
-const publicProduct = (
+const publicSingle = (
   {
     totalStock: _,
     stockCount: _count,
@@ -39,7 +39,7 @@ const publicProduct = (
     version: _version,
     inventories: _inventories,
     ...product
-  }: ProductModel.productResult,
+  }: ProductModel.singleResult,
   locale: languageCode,
 ): ProductModel.publicProductResult => {
   const {
@@ -54,6 +54,48 @@ const publicProduct = (
     ),
   };
 };
+
+const publicBundle = (
+  {
+    totalStock: _,
+    stockCount: _count,
+    stockDimension: _dimension,
+    version: _version,
+    translations,
+    variants,
+    ...product
+  }: ProductModel.bundleResult,
+  locale: languageCode,
+): ProductModel.publicProductResult => ({
+  ...product,
+  ...(translations[locale] as NonNullable<(typeof translations)[languageCode]>),
+  variants: variants.map(
+    ({ available: _available, names, slots, ...variant }) => ({
+      ...variant,
+      name: resolveText(names, locale),
+      slots: slots.map(({ options, ...slot }) => ({
+        ...slot,
+        options: options.map((option) =>
+          "variantId" in option
+            ? {
+                ...option,
+                productName: resolveText(option.productName, locale),
+                label: option.label && resolveText(option.label, locale),
+              }
+            : option,
+        ),
+      })),
+    }),
+  ),
+});
+
+const publicProduct = (
+  product: ProductModel.productResult,
+  locale: languageCode,
+) =>
+  product.kind === "BUNDLE"
+    ? publicBundle(product, locale)
+    : publicSingle(product, locale);
 
 export const productsRouter = new Elysia({
   normalize: false,

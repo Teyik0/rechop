@@ -23,7 +23,7 @@ export function validateChange({
     }[];
   };
   requestedStatus?: ProductModel.productStatus;
-  vOps?: ProductModel.variantOperations;
+  vOps?: ProductModel.singleVariantOperations;
 }) {
   const variants = applyVariantOperations(
     product.variants.map(({ id, price, attributeValues }) => ({

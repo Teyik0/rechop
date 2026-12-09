@@ -1,5 +1,6 @@
 import type { References } from "../../shared";
 import type * as ProductModel from "../model";
+import { hasBundleVariantChanges } from "./bundles";
 
 export function hasProductChanges({
   newData,
@@ -23,7 +24,8 @@ export function hasProductChanges({
     (newData.categoryId !== undefined &&
       newData.categoryId !== currentProduct.categoryId) ||
     hasCollectionChanges(currentProduct.collectionIds, newData.collections) ||
-    hasStockChanges(newData.stockOps, currentProduct.inventories);
+    (currentProduct.kind === "SINGLE" &&
+      hasStockChanges(newData.stockOps, currentProduct.inventories));
 
   return (
     hasProductFieldsChange ||
@@ -31,10 +33,15 @@ export function hasProductChanges({
       imagesOps: newData.iOps,
       currentImages: currentProduct.images,
     }) ||
-    hasVariantChanges({
-      vOps: newData.vOps,
-      currentVariants: currentProduct.variants,
-    })
+    (currentProduct.kind === "BUNDLE"
+      ? hasBundleVariantChanges(
+          currentProduct.variants,
+          newData.vOps as ProductModel.bundleVariantOperations,
+        )
+      : hasVariantChanges({
+          vOps: newData.vOps as ProductModel.singleVariantOperations,
+          currentVariants: currentProduct.variants,
+        }))
   );
 }
 
@@ -80,7 +87,7 @@ function hasVariantChanges({
   vOps,
   currentVariants,
 }: {
-  vOps?: ProductModel.variantOperations;
+  vOps?: ProductModel.singleVariantOperations;
   currentVariants: Array<{
     id: string;
     price: number;

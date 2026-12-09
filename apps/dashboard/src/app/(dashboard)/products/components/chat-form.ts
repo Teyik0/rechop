@@ -11,7 +11,7 @@ type Attribute = Product["category"]["attributes"][number];
 const stockPlan = t.Refine(
   t.Object(
     {
-      inventories: ProductModel.postBody.properties.inventories,
+      inventories: ProductModel.singlePostBody.properties.inventories,
       variants: t.Array(
         t.Pick(
           ProductModel.variantCreate,
@@ -36,8 +36,12 @@ type StockPlan = UnwrapSchema<typeof stockPlan>;
 
 const productForm = t.Object(
   {
-    ...t.Omit(ProductModel.postBody, ["images", "inventories", "variants"])
-      .properties,
+    ...t.Omit(ProductModel.singlePostBody, [
+      "kind",
+      "images",
+      "inventories",
+      "variants",
+    ]).properties,
     stock: stockPlan,
   },
   { additionalProperties: false },

@@ -1,7 +1,21 @@
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import { count, eq, inArray, isNull, max, min, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+  min,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import {
+  bundleSlotOptionTable,
+  bundleSlotTable,
   discountCodeTable,
   inventoryTable,
   orderItemInventoryTable,
@@ -178,5 +192,81 @@ export const discountUsedDrift = async ({ db }: Reader) => {
     .from(discountCodeTable)
     .leftJoin(redeemed, eq(redeemed.codeId, discountCodeTable.id))
     .where(ne(discountCodeTable.used, sql`coalesce(${redeemed.total}, 0)`));
+  return rows.map(({ id }) => id);
+};
+
+export const bundleStockDrift = async ({ db }: Reader) => {
+  const component = variantInventoryTable;
+  const expected = () =>
+    db
+      .select({
+        variantId: bundleSlotTable.bundleVariantId,
+        inventoryId:
+          sql<string>`coalesce(${component.inventoryId}, ${bundleSlotOptionTable.inventoryId})`.as(
+            "inventoryId",
+          ),
+        quantityPerUnit:
+          sql<number>`sum(${bundleSlotTable.quantity} * coalesce(${component.quantityPerUnit}, 1))::int`.as(
+            "quantityPerUnit",
+          ),
+      })
+      .from(bundleSlotTable)
+      .innerJoin(
+        bundleSlotOptionTable,
+        eq(bundleSlotOptionTable.slotId, bundleSlotTable.id),
+      )
+      .leftJoin(
+        component,
+        eq(component.variantId, bundleSlotOptionTable.variantId),
+      )
+      .where(
+        or(
+          isNotNull(component.inventoryId),
+          isNotNull(bundleSlotOptionTable.inventoryId),
+        ),
+      )
+      .groupBy(
+        bundleSlotTable.bundleVariantId,
+        sql`coalesce(${component.inventoryId}, ${bundleSlotOptionTable.inventoryId})`,
+      );
+  const actual = () =>
+    db
+      .select({
+        variantId: variantInventoryTable.variantId,
+        inventoryId: variantInventoryTable.inventoryId,
+        quantityPerUnit: variantInventoryTable.quantityPerUnit,
+      })
+      .from(variantInventoryTable)
+      .innerJoin(
+        productTable,
+        and(
+          eq(productTable.id, variantInventoryTable.productId),
+          eq(productTable.kind, "BUNDLE"),
+        ),
+      );
+  const [missing, extra] = await Promise.all([
+    expected().except(actual()),
+    actual().except(expected()),
+  ]);
+  return [...new Set([...missing, ...extra].map(({ variantId }) => variantId))];
+};
+
+export const allocationDrift = async ({ db }: Reader) => {
+  const children = db
+    .select({
+      parentId: orderItemTable.parentId,
+      allocated: sql<number>`sum(${orderItemTable.allocatedAmount})`.as(
+        "allocated",
+      ),
+    })
+    .from(orderItemTable)
+    .where(isNotNull(orderItemTable.parentId))
+    .groupBy(orderItemTable.parentId)
+    .as("children");
+  const rows = await db
+    .select({ id: orderItemTable.id })
+    .from(orderItemTable)
+    .innerJoin(children, eq(children.parentId, orderItemTable.id))
+    .where(ne(orderItemTable.totalPrice, children.allocated));
   return rows.map(({ id }) => id);
 };

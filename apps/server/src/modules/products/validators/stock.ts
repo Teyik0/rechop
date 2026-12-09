@@ -13,7 +13,7 @@ const linkedAfter = (
     create = [],
     update = [],
     delete: deleted = [],
-  }: ProductModel.variantOperations,
+  }: ProductModel.singleVariantOperations,
 ) => {
   const restocked = new Map(update.map((op) => [op.id, op.stock]));
   return new Set(
@@ -32,13 +32,15 @@ const linkedAfter = (
   );
 };
 
-export const ownedBy = (current: Current) =>
+export type Owner = Pick<Current, "id" | "inventories">;
+
+export const ownedBy = (current: Owner) =>
   current.inventories.filter(({ productId }) => productId === current.id);
 
 export function validateStock(
   current: Current,
   stockOps: ProductModel.inventoryOperations = {},
-  vOps: ProductModel.variantOperations = {},
+  vOps: ProductModel.singleVariantOperations = {},
 ) {
   const linked = linkedAfter(current, vOps);
   const deleted = stockOps.delete?.find((id) => linked.has(id));

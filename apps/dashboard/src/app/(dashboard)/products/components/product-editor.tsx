@@ -250,7 +250,7 @@ function postOf({
   stock,
   translations,
   ...fields
-}: ReturnType<typeof fieldsOf>): ProductModel.postBody {
+}: ReturnType<typeof fieldsOf>): ProductModel.singlePostBody {
   return postBodyOf(
     {
       ...fields,
@@ -496,6 +496,10 @@ export function ProductEditor({
 
       if (error) {
         toast.error(problemMessage(error.value));
+        return;
+      }
+      if (data.kind === "BUNDLE") {
+        toast.error("This editor saves single products, not packs.");
         return;
       }
 

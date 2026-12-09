@@ -260,7 +260,7 @@ describe.concurrent("Checkout with a discount code", () => {
       .select({ id: productTable.categoryId })
       .from(productTable)
       .where(eq(productTable.id, byCategory.productId));
-    expectDefined(category);
+    expectDefined(category?.id);
     const collectionId = Bun.randomUUIDv7();
     await testDb.db.transaction(async (tx) => {
       await tx

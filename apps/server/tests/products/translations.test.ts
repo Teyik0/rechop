@@ -21,6 +21,7 @@ import {
   createTestCategory,
   expectDefined,
   expectNoDrift,
+  expectSingle,
   file,
   LOCALE,
   mockUtapi,
@@ -109,7 +110,7 @@ const bilingual = async () => {
     { locale: LOCALE, name: names.fr, description: "description française" },
     { locale: ENABLED, name: names.en, description: "english description" },
   ]);
-  expectDefined(data);
+  expectSingle(data);
   return { product: data, names };
 };
 

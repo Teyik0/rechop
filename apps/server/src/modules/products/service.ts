@@ -4,7 +4,6 @@ import {
   tag,
 } from "@spice-world/server/lib/cdn";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
-import type { MultiSizeUploadData } from "@spice-world/server/lib/images";
 import {
   claimUploads,
   enqueueImageCheck,
@@ -18,6 +17,7 @@ import {
   eq,
   getColumns,
   inArray,
+  isNotNull,
   sql,
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
@@ -50,23 +50,36 @@ import type { ExpectedVersion, uuidGuard } from "../shared";
 import { referenced, uploadFileErrStatus } from "../shared";
 import { RELINKED } from "./constants";
 import {
+  BundleStockTooLarge,
   InsufficientStock,
   ProductCategoryNotFound,
   ProductCollectionNotFound,
   ProductHasComments,
+  ProductInBundle,
+  ProductKindImmutable,
   ProductNameTaken,
   ProductNotFound,
   ProductReserved,
   ProductStockShared,
+  StockInBundle,
   StockInUse,
   StockLimitExceeded,
   StockNameTaken,
   VariantAttributeValueNotFound,
+  VariantInBundle,
   VariantSkuTaken,
 } from "./errors";
 import { readBulk, reviewBulk } from "./helpers/bulk";
+import { patchBundle, postBundle } from "./helpers/bundle-writes";
+import {
+  bundleLinks,
+  bundlesOf,
+  leavesShop,
+  linkedProducts,
+  lockSinglePatch,
+} from "./helpers/bundles";
 import { setCollections } from "./helpers/collections";
-import { insertImages, updateImages } from "./helpers/images";
+import { insertImages, uploadImages, writeImages } from "./helpers/images";
 import {
   available,
   refreshListing,
@@ -83,13 +96,12 @@ import {
 } from "./helpers/queries";
 import { missingReferences } from "./helpers/references";
 import {
-  adjustedConsumers,
+  editedVariants,
   heldStock,
   insertInventories,
   linkedBy,
   linkedIds,
   lockBulk,
-  lockProducts,
   lockProductStock,
   relinkedStock,
   stockConflict,
@@ -105,6 +117,7 @@ import {
 } from "./helpers/translations";
 import { insertVariants, lockVariants } from "./helpers/variants";
 import type * as ProductModel from "./model";
+import { splitVariantOperations } from "./validators/bundles";
 import { validateChange } from "./validators/change";
 import { hasProductChanges } from "./validators/has-changes";
 import { validateImages } from "./validators/images";
@@ -304,7 +317,7 @@ export const productService = {
       .$dynamic();
     const byCategory = db
       .select({
-        categoryId: productTable.categoryId,
+        categoryId: sql<string>`${productTable.categoryId}`,
         count: count(),
       })
       .from(productTable)
@@ -328,7 +341,12 @@ export const productService = {
         .innerJoin(productListingTable, listedProduct)
         .where(listingFilters({ ...query, stock: undefined })),
       byCategory
-        .where(listingFilters({ ...query, categories: undefined }))
+        .where(
+          and(
+            listingFilters({ ...query, categories: undefined }),
+            isNotNull(productTable.categoryId),
+          ),
+        )
         .groupBy(productTable.categoryId),
       db
         .select({
@@ -363,15 +381,19 @@ export const productService = {
     };
   },
 
-  async post({
-    translations,
-    status: requestedStatus,
-    categoryId,
-    variants,
-    images,
-    collectionIds,
-    inventories = [],
-  }: ProductModel.postBody) {
+  async post(body: ProductModel.postBody) {
+    if (body.kind === "BUNDLE") {
+      return await postBundle(body);
+    }
+    const {
+      translations,
+      status: requestedStatus,
+      categoryId,
+      variants,
+      images,
+      collectionIds,
+      inventories = [],
+    } = body;
     const category = await categoryService.getById({ id: categoryId });
     if (category instanceof Error) {
       return new ProductCategoryNotFound([categoryId]);
@@ -468,12 +490,13 @@ export const productService = {
 
   async patch({
     id,
+    kind,
     translations,
     status: requestedStatus,
     categoryId,
     inventories: stockOps,
     images: iOps,
-    variants: vOps,
+    variants,
     collections,
     expectedVersion,
   }: ProductModel.patchBody & uuidGuard & ExpectedVersion) {
@@ -484,6 +507,26 @@ export const productService = {
     if (current.version !== expectedVersion) {
       return new VersionConflict("product", expectedVersion, current.version);
     }
+    if (kind !== undefined && kind !== current.kind) {
+      return new ProductKindImmutable();
+    }
+    if (current.kind === "BUNDLE") {
+      return await patchBundle(current, {
+        translations,
+        status: requestedStatus,
+        categoryId,
+        inventories: stockOps,
+        images: iOps,
+        variants,
+        collections,
+        expectedVersion,
+      });
+    }
+    const split = splitVariantOperations("SINGLE", variants);
+    if (split instanceof Error) {
+      return split;
+    }
+    const vOps = split.single;
     const categoryChanged =
       categoryId !== undefined && categoryId !== current.categoryId;
     const category = categoryChanged
@@ -543,136 +586,113 @@ export const productService = {
     if (invalid) {
       return invalid;
     }
-    const createdImages = iOps?.create ?? [];
-    const updatedImages = iOps?.update ?? [];
-    const replacedImages = updatedImages.flatMap(({ id: imageId, file }) =>
-      file ? [{ id: imageId, file }] : [],
+    const uploaded = await uploadImages(
+      firstName({ ...current.translations, ...texts }),
+      iOps,
     );
-    const files = [...createdImages, ...replacedImages].map(({ file }) => file);
-    const { data: uploads, error } = files.length
-      ? await uploadFiles(
-          firstName({ ...current.translations, ...texts }),
-          files,
-        )
-      : { data: [], error: null };
-    if (error || uploads?.length !== files.length) {
-      return uploadFileErrStatus(error);
+    if (uploaded instanceof Error) {
+      return uploaded;
     }
-    const replacements = new Map(
-      replacedImages.map((image, index) => [
-        image.id,
-        uploads[createdImages.length + index] as MultiSizeUploadData,
-      ]),
-    );
 
-    const relinkedVariants = (vOps?.update ?? []).filter(
-      ({ attributeValueIds }) => attributeValueIds,
+    const { relinked, unlinked, changed, restocked } = editedVariants(
+      current,
+      vOps,
+      categoryChanged,
     );
-    const relabeled = (
-      categoryChanged ? current.variants : relinkedVariants
-    ).map((variant) => variant.id);
+    const leaving = leavesShop(current.status, requestedStatus);
 
     const held = heldStock(current, vOps, stockOps, requestedStatus);
+    const packs = await bundlesOf(
+      db,
+      current.variants.map((variant) => variant.id),
+    );
     let consumers: string[] = [];
     let freed: string[] = [];
 
-    const outcome = await catchConstraints(
-      [
-        ProductNameTaken,
-        VariantSkuTaken,
-        ProductCategoryNotFound,
-        ProductCollectionNotFound,
-        CollectionFull,
-        VariantAttributeValueNotFound,
-        InsufficientStock,
-        StockLimitExceeded,
-        StockNameTaken,
-        StockInUse,
-      ],
-      db.transaction(async (tx) => {
-        const locales = await lockEdited(tx, edited);
-        if (locales instanceof Error) {
-          return locales;
-        }
-        const conflict = await stockConflict(tx, {
-          held,
-          linked,
-          deletedVariants: vOps?.delete,
-          relabeled,
-          updated: vOps?.update?.map((variant) => variant.id),
-          deletedStocks: stockOps?.delete,
-        });
-        if (conflict) {
-          return patchProblem([conflict]);
-        }
-        await lockProducts(tx, [
-          id,
-          ...(await adjustedConsumers(tx, stockOps?.update ?? [])),
-        ]);
-        const [updated] = await tx
-          .update(productTable)
-          .set({
-            categoryId,
-            status: requestedStatus,
-            version: expectedVersion + 1,
-          })
-          .where(
-            and(
-              eq(productTable.id, id),
-              eq(productTable.version, expectedVersion),
-            ),
-          )
-          .returning({ id: productTable.id });
-        // Everything above was validated against this version. Nothing written yet: safe to return.
-        if (!updated) {
-          return await staleProduct(tx, id, expectedVersion);
-        }
-
-        freed = await writeProductTranslations(
-          tx,
-          [{ productId: id, texts, current: current.translations }],
-          locales,
-        );
-        if (uploads.length) {
-          await claimUploads(tx, uploads);
-        }
-        const deletedImages = iOps?.delete ?? [];
-        await enqueueImageCheck(
-          tx,
-          current.images
-            .filter(
-              (image) =>
-                deletedImages.includes(image.id) || replacements.has(image.id),
+    const attempt = () =>
+      catchConstraints(
+        [
+          ProductNameTaken,
+          VariantSkuTaken,
+          ProductCategoryNotFound,
+          ProductCollectionNotFound,
+          CollectionFull,
+          VariantAttributeValueNotFound,
+          InsufficientStock,
+          StockLimitExceeded,
+          StockNameTaken,
+          StockInUse,
+          VariantInBundle,
+          StockInBundle,
+          BundleStockTooLarge,
+        ],
+        db.transaction(async (tx) => {
+          const locales = await lockEdited(tx, edited);
+          if (locales instanceof Error) {
+            return locales;
+          }
+          const bundleVariants = await lockSinglePatch(tx, {
+            productId: id,
+            variantIds: current.variants.map((variant) => variant.id),
+            restocked,
+            leaving,
+            stockUpdates: stockOps?.update ?? [],
+            held,
+            linked,
+            deletedVariants: vOps?.delete,
+            relabeled: unlinked.map((variant) => variant.id),
+            updated: changed,
+            deletedStocks: stockOps?.delete,
+          });
+          if (bundleVariants === RELINKED || bundleVariants instanceof Error) {
+            return bundleVariants;
+          }
+          const [updated] = await tx
+            .update(productTable)
+            .set({
+              categoryId,
+              status: requestedStatus,
+              version: expectedVersion + 1,
+            })
+            .where(
+              and(
+                eq(productTable.id, id),
+                eq(productTable.version, expectedVersion),
+              ),
             )
-            .flatMap((image) => [
-              image.keyThumb,
-              image.keyMedium,
-              image.keyLarge,
-            ]),
-          MAX_CDN_AGE_MINUTES, // a cached copy may still show the image
-        );
-        if (deletedImages.length) {
-          await tx
-            .delete(imageTable)
-            .where(inArray(imageTable.id, deletedImages));
-        }
-        await updateImages(tx, updatedImages, replacements);
-        await insertImages(tx, updated.id, createdImages, uploads);
+            .returning({ id: productTable.id });
+          // Everything above was validated against this version. Nothing written yet: safe to return.
+          if (!updated) {
+            return await staleProduct(tx, id, expectedVersion);
+          }
 
-        consumers = await writeStock(tx, id, {
-          vOps,
-          stockOps,
-          unlinked: categoryChanged ? current.variants : relinkedVariants,
-          relinked: relinkedVariants,
-          touched: [...held, ...linked],
-        });
-        if (collections) {
-          await setCollections(tx, [{ productId: id, ...collections }]);
-        }
+          freed = await writeProductTranslations(
+            tx,
+            [{ productId: id, texts, current: current.translations }],
+            locales,
+          );
+          await writeImages(tx, id, current.images, iOps, uploaded);
 
-        return (await find({ id }, tx)) as ProductModel.productResult;
-      }),
-    );
+          consumers = await writeStock(tx, id, {
+            vOps,
+            stockOps,
+            unlinked,
+            relinked,
+            touched: [...held, ...linked],
+            bundleVariants,
+          });
+          if (collections) {
+            await setCollections(tx, [{ productId: id, ...collections }]);
+          }
+
+          return (await find({ id }, tx)) as ProductModel.productResult;
+        }),
+      );
+    let outcome = await attempt();
+    while (outcome === RELINKED) {
+      // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
+      outcome = await attempt();
+    }
     const purged = productPurge(
       [id],
       renamed(translations, current.translations) ||
@@ -683,7 +703,11 @@ export const productService = {
       ...purged,
       stale: [
         ...purged.stale,
-        ...consumers.filter((consumer) => consumer !== id).map(tag.product),
+        ...new Set(
+          [...consumers, ...packs.map((pack) => pack.productId)]
+            .filter((consumer) => consumer !== id)
+            .map(tag.product),
+        ),
       ],
     });
   },
@@ -692,21 +716,33 @@ export const productService = {
     const ids = products.map((product) => product.id);
     const translating = products.some((product) => product.translations);
     let freed: string[] = [];
+    let packs: string[] = [];
     let pagesMayMove = false;
     const attempt = () =>
       catchConstraints(
         [ProductNameTaken, ProductCollectionNotFound, CollectionFull],
         db.transaction(async (tx) => {
           const locales = translating ? await lockLocales(tx) : [];
-          const locked = await lockBulk(tx, ids);
+          const related = linkedProducts(await bundleLinks(tx, ids));
+          const locked = await lockBulk(tx, ids, related);
           if (locked === RELINKED) {
             return RELINKED;
           }
+          const links = await bundleLinks(tx, ids);
+          if (
+            linkedProducts(links).some((linked) => !related.includes(linked))
+          ) {
+            return RELINKED;
+          }
+          packs = links.flatMap(({ bundleId }) =>
+            ids.includes(bundleId) ? [] : [bundleId],
+          );
           const reviewed = await reviewBulk(
             tx,
             products,
             await readBulk(tx, locked.found),
             locales,
+            links,
           );
           if (reviewed instanceof Error) {
             return reviewed;
@@ -748,13 +784,22 @@ export const productService = {
       // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
       outcome = await attempt();
     }
-    return purgeOnSuccess(outcome, productPurge(ids, pagesMayMove, freed));
+    const purged = productPurge(ids, pagesMayMove, freed);
+    return purgeOnSuccess(outcome, {
+      ...purged,
+      stale: [...purged.stale, ...new Set(packs.map(tag.product))],
+    });
   },
 
   async delete({ id }: uuidGuard) {
     const attempt = () =>
       catchConstraints(
-        [ProductHasComments, ProductStockShared],
+        [
+          ProductHasComments,
+          ProductStockShared,
+          StockInBundle,
+          VariantInBundle,
+        ],
         db.transaction(async (tx) => {
           const stocks = await lockProductStock(tx, [id]);
           await lockVariants(tx, eq(productVariantTable.productId, id));
@@ -769,6 +814,22 @@ export const productService = {
           }
           if (await relinkedStock(tx, [id], stocks)) {
             return RELINKED;
+          }
+          const packs = await bundlesOf(
+            tx,
+            (
+              await tx
+                .select({ id: productVariantTable.id })
+                .from(productVariantTable)
+                .where(eq(productVariantTable.productId, id))
+            ).map((variant) => variant.id),
+          );
+          const holders = [...new Set(packs.map((pack) => pack.productId))];
+          if (holders.length) {
+            return new ProductInBundle(
+              holders,
+              `Packs ${holders.join(", ")} hold a variant of this product: remove it from their slots before deleting it.`,
+            );
           }
           const [reserved] = await tx
             .select({ id: orderItemTable.id })

@@ -14,7 +14,7 @@ export interface VariantState {
 /** The variants as the operations would leave them. */
 export function applyVariantOperations(
   current: (VariantState & { id: string })[],
-  vOps: ProductModel.variantOperations = {},
+  vOps: ProductModel.singleVariantOperations = {},
 ): VariantState[] {
   const updates = new Map(vOps.update?.map((op) => [op.id, op]));
   const deletedIds = new Set(vOps.delete);

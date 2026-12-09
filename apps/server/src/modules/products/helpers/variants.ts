@@ -6,6 +6,7 @@ import type { SQL } from "drizzle-orm";
 import {
   attributeValueToProductVariantTable,
   attributeValueTranslationTable,
+  bundleVariantTranslationTable,
   orderItemTable,
   orderTable,
   productVariantTable,
@@ -18,7 +19,7 @@ import type * as ProductModel from "../model";
 export type StockRefs = Map<string, string>;
 
 export const variantLabel = (locale: languageCode | SQL) =>
-  sql<string | null>`${db
+  sql<string | null>`coalesce(${db
     .select({
       label: sql`string_agg(${attributeValueTranslationTable.value}, ' · ' order by ${attributeValueTranslationTable.attributeValueId})`,
     })
@@ -33,7 +34,17 @@ export const variantLabel = (locale: languageCode | SQL) =>
         eq(attributeValueTranslationTable.locale, locale),
       ),
     )
-    .where(eq(attributeValueToProductVariantTable.b, productVariantTable.id))}`;
+    .where(
+      eq(attributeValueToProductVariantTable.b, productVariantTable.id),
+    )}, ${db
+    .select({ name: bundleVariantTranslationTable.name })
+    .from(bundleVariantTranslationTable)
+    .where(
+      and(
+        eq(bundleVariantTranslationTable.variantId, productVariantTable.id),
+        eq(bundleVariantTranslationTable.locale, locale),
+      ),
+    )})`;
 
 export async function linkAttributeValues(
   tx: Tx,
@@ -76,7 +87,7 @@ export async function linkStock(
 export async function insertVariants(
   tx: Tx,
   productId: string,
-  variants: NonNullable<ProductModel.variantOperations["create"]>,
+  variants: NonNullable<ProductModel.singleVariantOperations["create"]>,
   refs: StockRefs,
 ) {
   const rows = variants.map((variant) => ({
@@ -144,7 +155,7 @@ function relabeledConflict(reserved: Set<string | null>, relabeled: string[]) {
 
 export async function updateVariants(
   tx: Tx,
-  updates: NonNullable<ProductModel.variantOperations["update"]>,
+  updates: NonNullable<ProductModel.singleVariantOperations["update"]>,
 ) {
   for (const { id, price, sku, currency } of updates) {
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time

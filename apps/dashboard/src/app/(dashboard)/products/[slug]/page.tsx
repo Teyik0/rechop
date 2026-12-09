@@ -37,7 +37,11 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       }
       throw product.error;
     }
-    const { categoryId } = product.data;
+    const view = adminView(product.data);
+    if (view.kind === "BUNDLE") {
+      notFound();
+    }
+    const { categoryId } = view;
     const options = (async () => {
       const settled = await lists;
       if ("error" in settled) {
@@ -69,7 +73,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
     })();
     return defer({
       options,
-      product: productView(adminView(product.data), locale),
+      product: productView(view, locale),
     });
   })
   .head(({ product }) => ({

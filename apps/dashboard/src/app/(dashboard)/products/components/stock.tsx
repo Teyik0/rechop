@@ -609,9 +609,9 @@ export function stockOperations(product: Product, draft: StockDraft) {
 }
 
 export const postBodyOf = (
-  fields: Omit<ProductModel.postBody, "inventories" | "variants">,
+  fields: Omit<ProductModel.singlePostBody, "inventories" | "variants">,
   draft: StockDraft,
-): ProductModel.postBody => {
+): ProductModel.singlePostBody => {
   const { create, linksOf } = stockPayload(draft);
   return {
     ...fields,
