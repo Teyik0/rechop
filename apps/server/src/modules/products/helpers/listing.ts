@@ -66,10 +66,19 @@ export async function refreshListing(
       ),
     })
     .from(productVariantTable)
-    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
+    .innerJoin(
+      productTable,
+      and(
+        eq(productTable.id, productVariantTable.productId),
+        among(productTable.id),
+      ),
+    )
     .leftJoin(
       variantInventoryTable,
-      eq(variantInventoryTable.variantId, productVariantTable.id),
+      and(
+        eq(variantInventoryTable.variantId, productVariantTable.id),
+        among(variantInventoryTable.productId),
+      ),
     )
     .leftJoin(
       inventoryTable,
