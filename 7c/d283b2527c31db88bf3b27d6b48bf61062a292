@@ -1,0 +1,200 @@
+apps/storefront/src/app/account/components/profile.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-224
+apps/storefront/src/lib/i18n.ts
+  s_5392197dc266a6::t_d9594122b7e687 1-8
+apps/storefront/messages/fr/account.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_69f401dd9dee61 2-95
+apps/storefront/messages/en/catalog.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_bec8dbe4015546 2-89
+apps/storefront/src/app/cart/components/line.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-152
+  s_5392197dc266a6::t_71060e970c374d 153-156,168,175
+apps/storefront/src/app/account/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-246
+apps/storefront/src/app/cart/components/summary.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-294
+  s_5392197dc266a6::t_feee600731e783 301,304-305
+apps/storefront/src/lib/format.ts
+  s_5392197dc266a6::t_3f64c2037b4f28 2-55
+apps/storefront/src/components/languages.tsx
+  s_5392197dc266a6::t_83522f0452943d 1-43
+apps/storefront/src/app/(auth)/sign-up/verification/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-113
+apps/storefront/.gitignore
+  s_5392197dc266a6::t_c4f8908300b13a 3
+apps/storefront/src/app/checkout/components/address-form.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-188
+  s_5392197dc266a6::t_ffd99715de137a 189-190,195-196
+bun.lock
+  s_5392197dc266a6::t_23b78a0fc698fe 101,104,116-117,343-366,571-580,599-600,729-768,911-912,1167-1168,1185-1186,1241-1242,1247-1248,1305,1381-1382,1635-1636,1903-1904,1911-1912,1917-1920,1935-1936,2031-2032,2037-2038,2049-2056,2161-2164,2173-2174,2349-2354
+apps/storefront/src/app/checkout/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-103
+apps/storefront/messages/fr/catalog.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_7f32dbdf68fb0e 2-89
+apps/storefront/messages/en/common.json
+  s_5392197dc266a6::t_76591f7f8417a1 4
+  s_5392197dc266a6::t_a2a6c85676cf30 1-3,5-12
+apps/storefront/src/app/(auth)/consent/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-230
+  s_5392197dc266a6::t_6e20a754d74490 233
+apps/storefront/messages/en/home.json
+  s_5392197dc266a6::t_678cf6aca2c099 1-25
+apps/storefront/src/app/(auth)/reset-password/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-62
+  s_5392197dc266a6::t_b9c1afddb04701 63
+apps/storefront/src/app/cart/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-316
+apps/storefront/src/app/(auth)/forgot-password/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-39
+apps/storefront/messages/en/auth.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_e270a6c8385978 2-4
+  s_6ac208c414ba68::t_69c84eb9d1972c 5-83
+apps/storefront/src/app/layout.tsx
+  s_5392197dc266a6::t_93637eead67664 2,4,7-8,10,14-21,24,56,60,63,66,68,72,74-79,89-90
+apps/storefront/messages/en/checkout.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_955895e574b7b8 2-43
+apps/storefront/messages/fr/checkout.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_a1a3f45e75f708 2-43
+apps/storefront/messages/fr/home.json
+  s_5392197dc266a6::t_678cf6aca2c099 1-25
+apps/storefront/src/app/checkout/success/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-45
+apps/storefront/src/lib/auth.ts
+  s_5392197dc266a6::t_378a5f96f28eba 11-12,22
+  s_5392197dc266a6::t_783cf66ce643dd 20-21
+  s_5392197dc266a6::t_a34967ec81ae5a 16
+apps/storefront/src/app/(auth)/sign-in/2fa/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-59
+apps/storefront/messages/fr/auth.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_f38c86cee3dc66 2-4
+  s_dd12cd1518751d::t_cfa99c74c7499f 5-83
+apps/storefront/src/app/collection/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 198
+  s_5392197dc266a6::t_e54f28059d479f 1,5,13,28,80,83,90,98,101,108,118,135,138-151,154-169,177-178,184-185,187,189,193,199-202,204,235-238,320,328,332,340,358,386,393
+apps/storefront/package.json
+  s_5392197dc266a6::t_81061d2ffe25cd 18
+  s_5392197dc266a6::t_9e71b3ef50335e 21,33-34
+  s_5392197dc266a6::t_c4f8908300b13a 6-10
+apps/storefront/src/app/(auth)/sign-in/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-102
+apps/storefront/src/app/account/components/orders.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-304
+  s_5392197dc266a6::t_4d7f9fab7e6962 305,307,312,317-322
+apps/storefront/src/app/(auth)/sign-up/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-50
+apps/storefront/messages/fr/common.json
+  s_5392197dc266a6::t_76591f7f8417a1 4
+  s_5392197dc266a6::t_a2a6c85676cf30 1-3,5-12
+apps/storefront/src/components/product-card.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 21
+  s_5392197dc266a6::t_8b876a569e7425 2,6,18,22-25,50,59-63,70
+apps/storefront/src/components/auth-panel.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 29,32,37-39,44-54,60,64-65,67,70-71
+  s_5392197dc266a6::t_3630ddeb3bd191 1-2,6,11-14,21-24,28,73
+apps/storefront/src/lib/sign-in.ts
+  s_5392197dc266a6::t_48186ed4f8dec5 24-25,29,34-35,43,51,70
+  s_5392197dc266a6::t_c2ba40d471e069 1,20-22
+apps/storefront/src/components/add-to-cart.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 164
+  s_5392197dc266a6::t_f14ed2bcb4d81d 3,18,137-138,161-163
+apps/storefront/src/i18n.d.ts
+  s_5392197dc266a6::t_d9594122b7e687 1-7
+apps/storefront/src/server.ts
+  s_5392197dc266a6::t_7025fdc436d2ef 2-3,8,19-37
+  s_5392197dc266a6::t_48186ed4f8dec5 17-18
+apps/storefront/src/app/page.tsx
+  s_5392197dc266a6::t_a9a31ab568e2ee 188-190
+  s_5392197dc266a6::t_678cf6aca2c099 1,9,15,17,40-41,47-49,51-58,60,72,74,76-77,82,94,120-121,124-127,138,167,170-181,186-187
+  s_5392197dc266a6::t_48186ed4f8dec5 80,105,107,123
+apps/storefront/project.inlang/settings.json
+  s_5392197dc266a6::t_f5d0db98192fa3 1-4,6,16-17
+  s_5392197dc266a6::t_ad575042f288f3 5
+  s_5392197dc266a6::t_81061d2ffe25cd 7-15
+apps/storefront/src/components/cart-link.tsx
+  s_5392197dc266a6::t_76591f7f8417a1 1-2,13,33,70-71,73
+apps/server/src/modules/locales/model.ts
+  s_5392197dc266a6::t_d9594122b7e687 38
+apps/storefront/src/app/(auth)/sign-in/email/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-71
+apps/storefront/src/app/products/[slug]/page.tsx
+  s_5392197dc266a6::t_48186ed4f8dec5 1-466
+  s_5392197dc266a6::t_d5c8a5504f2cbf 476
+apps/storefront/messages/en/cart.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_2c1502f91144da 2-102
+apps/storefront/messages/fr/cart.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_963feff09a26ab 2-89
+apps/storefront/messages/en/account.json
+  s_5392197dc266a6::t_a2a6c85676cf30 1
+  s_5392197dc266a6::t_71db62b8cb95a5 2-95
+apps/server/src/modules/products/index.ts
+  s_5392197dc266a6::t_81636b3d4c491a 263-264
+apps/server/src/modules/products/service.ts
+  s_5392197dc266a6::t_0a6908afd649ee 300-311,313-314
+apps/server/tests/products/translations.test.ts
+  s_5392197dc266a6::t_442e60f650f709 550-561
+apps/storefront/src/app/(auth)/consent/constants.ts
+  s_5392197dc266a6::t_a5fc7f8e8d0ff9 1-9,13-15
+apps/storefront/src/app/account/components/row.tsx
+  s_5392197dc266a6::t_ef142666861ee0 6-7,43,135
+apps/storefront/src/app/account/components/security.tsx
+  s_5392197dc266a6::t_96877cf6e27748 8,31,34,51,54-56,58,67,72,76,84,96,102-105,108,120
+apps/storefront/src/app/checkout/components/street.tsx
+  s_5392197dc266a6::t_bdd0fc5ded6370 13,115-120,148
+apps/storefront/src/components/quantity.tsx
+  s_5392197dc266a6::t_b213e9d5575b8f 3-4,21,26,41
+apps/storefront/src/lib/cart.ts
+  s_5392197dc266a6::t_ef19c090b84276 3-4,94-110,115,118-119,131
+knip.json
+  s_5392197dc266a6::t_623840eb64a649 16-17
+apps/storefront/src/app/account/components/assistants.tsx
+  s_5c372b3342a48b::t_e11ad0d7f14c8c 7,13,16,20-34,37,79,87,97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7cd283b2527c31db88bf3b27d6b48bf61062a292",
+  "prompts": {},
+  "sessions": {
+    "s_5392197dc266a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdbdbda7-c008-4263-81d9-4616b4cd2454",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_5c372b3342a48b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-aea6636ec9f48951c",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_6ac208c414ba68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a38aa480b785c3bab",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_dd12cd1518751d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-ac72583bb6726f413",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
