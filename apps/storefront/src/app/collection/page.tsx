@@ -62,6 +62,7 @@ export const route = defineRoute("/collection/")
         locale,
         collection: "featured",
         status: "PUBLISHED",
+        kind: "SINGLE",
         take: 3,
       },
     });
@@ -245,6 +246,7 @@ const listQuery = (
   categories,
   name: query.name,
   status: "PUBLISHED" as const,
+  kind: "SINGLE" as const,
   skip: index * PAGE,
   take: PAGE + 1,
 });

@@ -53,6 +53,7 @@ export const route = defineRoute("/produits/$slug/")
           locale,
           categories: [product.category.id],
           status: "PUBLISHED",
+          kind: "SINGLE",
           take: 5,
         },
       }),
@@ -354,14 +355,7 @@ function ProductView({
           {variant && product.bundles.length ? (
             <p className="text-label text-mute uppercase">
               Aussi en coffret :{" "}
-              {product.bundles.map((pack, index) => (
-                <span key={pack.id}>
-                  {index ? ", " : null}
-                  <a className={crumb} href={packHref(pack)}>
-                    {pack.name}
-                  </a>
-                </span>
-              ))}
+              {product.bundles.map((pack) => pack.name).join(", ")}
             </p>
           ) : null}
           {variant ? (
@@ -440,8 +434,6 @@ const crumb =
 
 type Pack = publicSingleResult["bundles"][number];
 
-const packHref = ({ slug }: Pack) => `/produits/${encodeURIComponent(slug)}/`;
-
 function PackOnly({ bundles }: { bundles: Pack[] }) {
   return (
     <div className="border-line grid gap-3 border-y py-[22px]">
@@ -454,13 +446,11 @@ function PackOnly({ bundles }: { bundles: Pack[] }) {
           </p>
           <ul className="grid gap-1.5">
             {bundles.map((pack) => (
-              <li key={pack.id}>
-                <a
-                  className={`${crumb} inline-block text-[19px]/[1.2] tracking-[-0.01em] first-letter:uppercase`}
-                  href={packHref(pack)}
-                >
-                  {pack.name}
-                </a>
+              <li
+                className="text-[19px]/[1.2] tracking-[-0.01em] first-letter:uppercase"
+                key={pack.id}
+              >
+                {pack.name}
               </li>
             ))}
           </ul>
