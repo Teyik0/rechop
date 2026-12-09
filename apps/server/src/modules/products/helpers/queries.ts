@@ -128,7 +128,12 @@ export const listingFilters = ({
     bundleOnly
       ? exists(bundleOnlyVariants(bundleOnly === "unsold" ? unsold : undefined))
       : undefined,
-    kind && eq(productTable.kind, kind),
+    kind === "BUNDLE"
+      ? sql`${productTable.id} = any(array(${db
+          .select({ id: pack.id })
+          .from(pack)
+          .where(eq(pack.kind, "BUNDLE"))}))`
+      : kind && eq(productTable.kind, kind),
     name
       ? sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${LANGUAGES[locale]}::regconfig, ${name})`
       : undefined,

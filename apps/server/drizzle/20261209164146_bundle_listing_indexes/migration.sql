@@ -1,0 +1,2 @@
+CREATE INDEX "Product_bundle_id_idx" ON "Product" ("id") WHERE "kind" = 'BUNDLE';--> statement-breakpoint
+CREATE INDEX "ProductVariant_bundleOnly_productId_idx" ON "ProductVariant" ("productId") WHERE "bundleOnly";

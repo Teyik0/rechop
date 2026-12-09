@@ -509,6 +509,9 @@ export const productTable = pgTable(
       sql`(${table.kind} = 'BUNDLE') = (${table.categoryId} is null)`,
     ),
     uniqueIndex("Product_id_kind_key").on(table.id, table.kind),
+    index("Product_bundle_id_idx")
+      .on(table.id)
+      .where(sql`${table.kind} = 'BUNDLE'`),
     foreignKey({
       columns: [table.categoryId],
       foreignColumns: [categoryTable.id],
@@ -666,6 +669,9 @@ export const productVariantTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+    index("ProductVariant_bundleOnly_productId_idx")
+      .on(table.productId)
+      .where(sql`${table.bundleOnly}`),
     index("ProductVariant_productId_idx").on(
       table.productId,
       table.id,
