@@ -2,66 +2,73 @@ import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { Value } from "typebox/value";
 
-const envSchema = t.Object({
-  DATABASE_URL: t.String({ format: "uri" }),
-  UPLOADTHING_TOKEN: t.String({ minLength: 1 }),
-  BETTER_AUTH_SECRET: t.String({ minLength: 1 }),
-  BETTER_AUTH_URL: t.String({
-    format: "uri",
-    default: "http://localhost:3001",
-  }),
-  // Set on PR previews only: OAuth providers redirect to this registered URL,
-  // which hands the session back to BETTER_AUTH_URL (Better Auth oAuthProxy).
-  BETTER_AUTH_PRODUCTION_URL: t.Optional(t.String({ format: "uri" })),
-  NODE_ENV: t.Union(
-    [
-      t.Literal("development"),
-      t.Literal("test"),
-      t.Literal("production"),
-      t.Literal("preview"),
-    ],
-    { default: "development" },
-  ),
-  PORT: t.String({ default: "3001" }),
-  WEB_ORIGINS: t.String({
-    pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
-    default:
-      "http://localhost:3000,http://localhost:3001,http://localhost:4172,http://localhost:5174",
-  }),
-  SHOP_ORIGINS: t.String({
-    pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
-    default: "http://localhost:4172",
-  }),
-  STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
-  STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),
-  STRIPE_PUBLISHABLE_KEY: t.String({ minLength: 1 }),
-  RESEND_API_KEY: t.String(),
+const isDeployed = (nodeEnv: string) =>
+  nodeEnv === "production" || nodeEnv === "preview";
 
-  GOOGLE_CLIENT_ID: t.String({ minLength: 1 }),
-  GOOGLE_CLIENT_SECRET: t.String({ minLength: 1 }),
-  AXIOM_TOKEN: t.Optional(t.String({ minLength: 1 })),
+const envSchema = t.Refine(
+  t.Object({
+    DATABASE_URL: t.String({ format: "uri" }),
+    UPLOADTHING_TOKEN: t.String({ minLength: 1 }),
+    BETTER_AUTH_SECRET: t.String({ minLength: 1 }),
+    BETTER_AUTH_URL: t.String({
+      format: "uri",
+      default: "http://localhost:3001",
+    }),
+    // Set on PR previews only: OAuth providers redirect to this registered URL,
+    // which hands the session back to BETTER_AUTH_URL (Better Auth oAuthProxy).
+    BETTER_AUTH_PRODUCTION_URL: t.Optional(t.String({ format: "uri" })),
+    NODE_ENV: t.Union(
+      [
+        t.Literal("development"),
+        t.Literal("test"),
+        t.Literal("production"),
+        t.Literal("preview"),
+      ],
+      { default: "development" },
+    ),
+    PORT: t.String({ default: "3001" }),
+    WEB_ORIGINS: t.String({
+      pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
+      default:
+        "http://localhost:3000,http://localhost:3001,http://localhost:4172,http://localhost:5174",
+    }),
+    SHOP_ORIGINS: t.String({
+      pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
+      default: "http://localhost:4172",
+    }),
+    STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
+    STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),
+    STRIPE_PUBLISHABLE_KEY: t.String({ minLength: 1 }),
+    RESEND_API_KEY: t.String(),
 
-  DASHBOARD_URL: t.String({
-    format: "uri",
-    default: "http://localhost:5174",
+    GOOGLE_CLIENT_ID: t.String({ minLength: 1 }),
+    GOOGLE_CLIENT_SECRET: t.String({ minLength: 1 }),
+    AXIOM_TOKEN: t.Optional(t.String({ minLength: 1 })),
+
+    DASHBOARD_URL: t.String({
+      format: "uri",
+      default: "http://localhost:5174",
+    }),
+    AI_API_KEY: t.Optional(t.String({ minLength: 1 })),
+    GOOGLE_ADDRESS_KEY: t.Optional(t.String({ minLength: 1 })),
+    PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
+    BEHIND_EDGE: t.Optional(t.Literal("1")),
+
+    // CDN purge through the Vercel REST API: required when deployed (lib/cdn.ts)
+    VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
+    VERCEL_PROJECT_IDS: t.Optional(t.String({ minLength: 1 })),
+    VERCEL_TEAM_ID: t.Optional(t.String({ minLength: 1 })),
+    VERCEL_ENV: t.Optional(
+      t.Union([
+        t.Literal("production"),
+        t.Literal("preview"),
+        t.Literal("development"),
+      ]),
+    ),
   }),
-  AI_API_KEY: t.Optional(t.String({ minLength: 1 })),
-  GOOGLE_ADDRESS_KEY: t.Optional(t.String({ minLength: 1 })),
-  PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
-  BEHIND_EDGE: t.Optional(t.Literal("1")),
-
-  // CDN purge through the Vercel REST API: required when deployed (lib/cdn.ts)
-  VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
-  VERCEL_PROJECT_IDS: t.Optional(t.String({ minLength: 1 })),
-  VERCEL_TEAM_ID: t.Optional(t.String({ minLength: 1 })),
-  VERCEL_ENV: t.Optional(
-    t.Union([
-      t.Literal("production"),
-      t.Literal("preview"),
-      t.Literal("development"),
-    ]),
-  ),
-});
+  ({ AXIOM_TOKEN, NODE_ENV }) => !isDeployed(NODE_ENV) || Boolean(AXIOM_TOKEN),
+  () => "AXIOM_TOKEN is required in production and preview",
+);
 export type EnvSchema = UnwrapSchema<typeof envSchema>;
 
 /**
@@ -81,7 +88,7 @@ function validateEnv(): EnvSchema {
       GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
       GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
       RESEND_API_KEY: process.env.RESEND_API_KEY,
-      AXIOM_TOKEN: process.env.AXIOM_TOKEN,
+      AXIOM_TOKEN: process.env.AXIOM_TOKEN || undefined,
       DASHBOARD_URL: process.env.DASHBOARD_URL,
       AI_API_KEY: process.env.AI_API_KEY,
       GOOGLE_ADDRESS_KEY: process.env.GOOGLE_ADDRESS_KEY || undefined,
@@ -107,12 +114,7 @@ function validateEnv(): EnvSchema {
 // Run validation immediately on module load and get the parsed result
 export const env = validateEnv();
 
-export const deployed =
-  env.NODE_ENV === "production" || env.NODE_ENV === "preview";
-
-if (deployed && !env.AXIOM_TOKEN) {
-  throw new Error("AXIOM_TOKEN is required in production and preview");
-}
+export const deployed = isDeployed(env.NODE_ENV);
 
 export const shopOrigins = env.SHOP_ORIGINS.split(",");
 
