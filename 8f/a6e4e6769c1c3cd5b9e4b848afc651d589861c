@@ -1,0 +1,21 @@
+apps/storefront/package.json
+  s_5392197dc266a6::t_dab34e61c2059f 22
+bun.lock
+  s_5392197dc266a6::t_2225f6133bec5f 104,2178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8fa6e4e6769c1c3cd5b9e4b848afc651d589861c",
+  "prompts": {},
+  "sessions": {
+    "s_5392197dc266a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bdbdbda7-c008-4263-81d9-4616b4cd2454",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
