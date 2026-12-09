@@ -61,6 +61,7 @@ import {
   nameTaken,
   writeProductTranslations,
 } from "./translations";
+import { pendingVariants, reservedConflict } from "./variants";
 
 type BundleVariant = ProductModel.bundleResult["variants"][number];
 
@@ -277,8 +278,11 @@ export async function postBundle({
   if (product instanceof Error) {
     return product;
   }
+  const held = publishing
+    ? [...new Set(components.map(({ productId }) => tag.product(productId)))]
+    : [];
   return purgeOnSuccess(status("Created", product), {
-    stale: [tag.products],
+    stale: [tag.products, ...held],
     gone: freed.map(tag.product),
   });
 }
@@ -424,6 +428,13 @@ async function lockBundlePatch(
   const gone = inventoryIds.filter((stockId) => !locked.has(stockId));
   if (gone.length) {
     return patchProblem([new StockNotFound(gone)]);
+  }
+  const reserved = reservedConflict(
+    await pendingVariants(tx, vOps.delete ?? []),
+    vOps.delete,
+  );
+  if (reserved) {
+    return reserved;
   }
   const statusChanged =
     requestedStatus !== undefined && requestedStatus !== current.status;

@@ -275,6 +275,40 @@ describe.concurrent("Checkout of a pack", () => {
     await expectNoDrift(testDb);
   });
 
+  test("keeps a pack variant while a pending order holds it", async () => {
+    const { a, pack, variant } = await setup();
+    const order = await placed([{ variantId: variant.id, quantity: 1 }]);
+    const replace = () =>
+      productsApi.products({ id: pack.id }).patch(
+        {
+          variants: {
+            delete: [variant.id],
+            create: [
+              {
+                price: 900,
+                names: named("solo box"),
+                slots: [{ quantity: 1, options: [{ variantId: a.id }] }],
+              },
+            ],
+          },
+        },
+        { headers: { "x-version": pack.version } },
+      );
+    const { error } = await replace();
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "VARIANT_RESERVED" },
+    });
+
+    const { error: cancelled } = await ordersApi
+      .orders({ id: order.id })
+      .status.patch({ status: "CANCELLED" });
+    expect(cancelled).toBeNull();
+    const { error: replaced } = await replace();
+    expect(replaced).toBeNull();
+    await expectNoDrift(testDb);
+  });
+
   test("releases the stock of an expired pack checkout", async () => {
     const { b, box, variant } = await setup();
     const order = await placed([{ variantId: variant.id, quantity: 3 }]);
