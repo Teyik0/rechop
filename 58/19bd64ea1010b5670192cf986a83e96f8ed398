@@ -1,0 +1,103 @@
+apps/server/src/modules/products/helpers/queries.ts
+  s_f7b6c6397f52e7::t_d632d55ccfc81b 203-205
+apps/dashboard/src/app/(dashboard)/products/components/pack-only.ts
+  s_f7b6c6397f52e7::t_77eee65169a859 3
+  s_f7b6c6397f52e7::t_c0c95818e6e5d1 26
+apps/dashboard/src/app/(dashboard)/products/components/pack-chat-form.ts
+  s_f7b6c6397f52e7::t_b8161e827509ce 7-13,32
+  s_f7b6c6397f52e7::t_174621b8146b84 24
+  s_f7b6c6397f52e7::t_28ea5be2156725 31,35,52,89-107
+  s_f7b6c6397f52e7::t_91d6beb7debada 108-109
+apps/dashboard/package.json
+  s_f7b6c6397f52e7::t_27d7991aacad3c 10
+apps/dashboard/src/lib/format.ts
+  s_f7b6c6397f52e7::t_c0c95818e6e5d1 21-22
+apps/server/src/modules/products/helpers/components.ts
+  s_f7b6c6397f52e7::t_c0c95818e6e5d1 66,100,115,123
+  s_f7b6c6397f52e7::t_91316b9c8aefb2 101,116,124
+  s_f7b6c6397f52e7::t_d81487b5749a52 127-128,131,140,163-170
+  s_f7b6c6397f52e7::t_2e231d75617138 151-153,162
+apps/dashboard/src/app/(dashboard)/products/components/pack-variants.tsx
+  s_f7b6c6397f52e7::t_77eee65169a859 46
+  s_f7b6c6397f52e7::t_b8161e827509ce 53,64
+  s_f7b6c6397f52e7::t_8c7e82c9946c27 122-129,152-153,155,157,162,165-168,170,180,183-184,186,194,206-209,214,255-269
+  s_f7b6c6397f52e7::t_4074b8f028885a 189-192,222,512,667,683-687,875-877,935-936
+  s_f7b6c6397f52e7::t_694a313a82f9ae 745
+  s_f7b6c6397f52e7::t_c0c95818e6e5d1 626
+apps/dashboard/src/app/(dashboard)/products/components/products-toolbar.tsx
+  s_f7b6c6397f52e7::t_6f547c29dc41eb 36-40
+  s_f7b6c6397f52e7::t_e5ee24f20694fd 18
+apps/dashboard/src/app/(dashboard)/products/components/pack-conflict.tsx
+  s_f7b6c6397f52e7::t_c0c95818e6e5d1 1,17
+apps/server/tests/products/get.test.ts
+  s_f7b6c6397f52e7::t_26a813fafb35c0 21,26,30-31,35,681-690,692-708
+  s_f7b6c6397f52e7::t_22996522505d01 691
+  s_f7b6c6397f52e7::t_10c38005881464 709-710
+apps/dashboard/src/app/(dashboard)/products/components/pack-draft.ts
+  s_f7b6c6397f52e7::t_17efa491e2b8f9 339-342
+  s_f7b6c6397f52e7::t_4074b8f028885a 162-165,167
+  s_f7b6c6397f52e7::t_694a313a82f9ae 5-8
+  s_f7b6c6397f52e7::t_d47d4d19ada7cd 337,343
+  s_f7b6c6397f52e7::t_831d8a46e373e9 32-40,212-218,221-222,226,288-292,304,312,368-372,377
+apps/server/tests/products/components.test.ts
+  s_f7b6c6397f52e7::t_d81487b5749a52 6-9,184-210
+  s_f7b6c6397f52e7::t_a6ca915777ce62 211-212
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_f7b6c6397f52e7::t_77eee65169a859 36
+  s_f7b6c6397f52e7::t_17efa491e2b8f9 569-572
+  s_f7b6c6397f52e7::t_694a313a82f9ae 42,294-297,359,382,385,566-568,573-574
+  s_f7b6c6397f52e7::t_c0c95818e6e5d1 212
+  s_f7b6c6397f52e7::t_9f2b741069b129 432-443,483,596
+  s_f7b6c6397f52e7::t_28ea5be2156725 48,407-411,413,420
+apps/server/src/modules/collections/errors.ts
+  s_f7b6c6397f52e7::t_0caa561c87daf4 4,48
+apps/dashboard/src/lib/locales.tsx
+  s_f7b6c6397f52e7::t_694a313a82f9ae 87
+apps/server/src/modules/products/errors.ts
+  s_f7b6c6397f52e7::t_0caa561c87daf4 4,424,443,461,490-493
+apps/dashboard/src/app/(dashboard)/products/components/product-variants.tsx
+  s_f7b6c6397f52e7::t_77eee65169a859 62-67
+  s_f7b6c6397f52e7::t_c0c95818e6e5d1 124,752
+apps/dashboard/src/app/(dashboard)/products/components/products-table.tsx
+  s_f7b6c6397f52e7::t_7a9b371ae212c7 130,135,137,220-221,469,473-482
+  s_f7b6c6397f52e7::t_6f547c29dc41eb 61-65,357,373-378
+  s_f7b6c6397f52e7::t_b0944ccb9f5e5f 60,138-140,142-159,261-267,271,291,397-410
+  s_f7b6c6397f52e7::t_e10dd5aefb1b51 7-8,11,160-184,186-198,200-202,204
+  s_f7b6c6397f52e7::t_e0606c4926119f 379
+apps/dashboard/src/app/(dashboard)/products/components/stock.tsx
+  s_f7b6c6397f52e7::t_9f2b741069b129 158-162
+apps/server/src/modules/products/index.ts
+  s_f7b6c6397f52e7::t_91316b9c8aefb2 220
+apps/server/src/modules/products/constants.ts
+  s_f7b6c6397f52e7::t_0caa561c87daf4 18-25
+apps/dashboard/tests/pack-form.eval.ts
+  s_f7b6c6397f52e7::t_621f739c5125db 1-111,115-125,127-134,136-140,142-152,154-192
+  s_f7b6c6397f52e7::t_27d7991aacad3c 112-114,126,135,153
+  s_f7b6c6397f52e7::t_e63dc95c7543c5 141
+apps/server/src/modules/products/model.ts
+  s_f7b6c6397f52e7::t_d632d55ccfc81b 188-193,253-257
+  s_f7b6c6397f52e7::t_c0c95818e6e5d1 97-100,294,303,377,386
+  s_f7b6c6397f52e7::t_91316b9c8aefb2 784,830-832
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_f7b6c6397f52e7::t_77eee65169a859 67-72
+  s_f7b6c6397f52e7::t_c0c95818e6e5d1 420,595
+apps/server/src/modules/products/service.ts
+  s_f7b6c6397f52e7::t_d632d55ccfc81b 436
+  s_f7b6c6397f52e7::t_26a813fafb35c0 481
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5819bd64ea1010b5670192cf986a83e96f8ed398",
+  "prompts": {},
+  "sessions": {
+    "s_f7b6c6397f52e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67d97d6f-09ca-4c16-8ecb-8deb5fcd730d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
