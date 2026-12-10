@@ -33,23 +33,19 @@ import { api } from "../../../../lib/api";
 import {
   formatAgo,
   formatCount,
+  formatList,
   formatPrice,
   label,
 } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import {
+  failingField,
   LanguageSwitch,
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
 import type { PackForm } from "./pack-chat-form";
-import {
-  filledVariants,
-  foundByTarget,
-  packFormTool,
-  packRecap,
-  targetIds,
-} from "./pack-chat-form";
+import { filledFrom, packFormTool, packRecap } from "./pack-chat-form";
 import type { Linked, PackConflict } from "./pack-conflict";
 import { conflictOf, isPackProblem, PackConflictDialog } from "./pack-conflict";
 import type {
@@ -88,7 +84,6 @@ import {
 import { STATUS_BADGE } from "./products-table";
 
 const DESCRIPTION_MIN = 80;
-const LIST = new Intl.ListFormat("en");
 const VARIANT_FIELD = /^variants\[(?<index>\d+)\]\./u;
 const textsSchema = standardSchema(
   t.Object({ translations: localized(ProductModel.productTranslation) }),
@@ -214,7 +209,7 @@ function Readiness({
       label: "Items",
       ok: options.length > 0 && unpublished.length === 0,
       detail: unpublished.length
-        ? `Publish ${LIST.format(unpublished.map((option) => option.name))} before the pack`
+        ? `Publish ${formatList(unpublished.map((option) => option.name))} before the pack`
         : "Every item is published",
     },
     {
@@ -296,14 +291,10 @@ const packErrors = (
   value: PackFields,
   live: languageCode[],
   saved: PackDetails | undefined,
-): FieldErrors => {
-  const cover = coverProblem(value.images, !saved);
-  return {
-    ...textErrors(value.translations),
-    ...(cover ? { images: { message: cover } } : {}),
-    ...variantErrors(value.variants, live, saved?.variants),
-  };
-};
+): FieldErrors => ({
+  ...textErrors(value.translations),
+  ...variantErrors(value.variants, live, saved?.variants),
+});
 
 const messagesOf = (
   fieldMeta: Record<string, { errors: unknown[] } | undefined>,
@@ -365,9 +356,7 @@ export function PackEditor({
       },
     },
     onSubmitInvalid: (submit) => {
-      const failing = Object.entries(submit.formApi.state.fieldMeta).find(
-        ([, meta]) => meta && !meta.isValid,
-      )?.[0];
+      const failing = failingField(submit.formApi.state.fieldMeta);
       const index = VARIANT_FIELD.exec(failing ?? "")?.groups?.index;
       const variant = submit.value.variants[Number(index)];
       if (variant) {
@@ -390,8 +379,10 @@ export function PackEditor({
         return;
       }
       const view = packView(data, locale);
+      const index = value.variants.findIndex(({ key }) => key === selectedKey);
       setSaved(view);
       formApi.reset(fieldsOf(view));
+      setSelectedKey(view.variants[Math.max(index, 0)]?.id);
       toast.success(saved ? "Pack saved." : "Pack created.");
       if (view.slug !== saved?.slug) {
         await navigate({
@@ -413,29 +404,21 @@ export function PackEditor({
       if (!variants) {
         return filled;
       }
-      const ids = targetIds(variants);
-      const pages = await Promise.all(
-        Array.from(
-          { length: Math.ceil(ids.length / ProductModel.MAX_COMPONENT_HITS) },
-          async (_, page) => {
+      return {
+        ...filled,
+        variants: await filledFrom(
+          variants,
+          async (ids) => {
             const { data, error } = await api.products.components.get({
-              query: {
-                ids: ids.slice(
-                  page * ProductModel.MAX_COMPONENT_HITS,
-                  (page + 1) * ProductModel.MAX_COMPONENT_HITS,
-                ),
-              },
+              query: { ids },
             });
             if (error) {
               throw new Error(problemMessage(error.value));
             }
             return data;
           },
+          locale,
         ),
-      );
-      return {
-        ...filled,
-        variants: filledVariants(variants, foundByTarget(pages, locale)),
       };
     },
     [form, locale],
@@ -445,6 +428,18 @@ export function PackEditor({
     [form],
   );
   const aiFilled = useChatForm(form, { ...packFormTool, toForm, recap });
+
+  const languageSwitch = (
+    <form.Subscribe selector={(state) => state.fieldMeta}>
+      {(fieldMeta) => (
+        <LanguageSwitch
+          fieldMeta={fieldMeta}
+          onChange={setShown}
+          value={shown}
+        />
+      )}
+    </form.Subscribe>
+  );
 
   const linkOf = (id: string): Linked | undefined => {
     const option = form
@@ -485,17 +480,7 @@ export function PackEditor({
                   <CardDescription>
                     What customers read in the store.
                   </CardDescription>
-                  <CardAction>
-                    <form.Subscribe selector={(state) => state.fieldMeta}>
-                      {(fieldMeta) => (
-                        <LanguageSwitch
-                          fieldMeta={fieldMeta}
-                          onChange={setShown}
-                          value={shown}
-                        />
-                      )}
-                    </form.Subscribe>
-                  </CardAction>
+                  <CardAction>{languageSwitch}</CardAction>
                 </CardHeader>
                 <CardContent>
                   <FieldGroup>
@@ -578,7 +563,15 @@ export function PackEditor({
                 </CardContent>
               </Card>
 
-              <form.Field name="images">
+              <form.Field
+                name="images"
+                validators={{
+                  onDynamic: ({ value }) => {
+                    const message = coverProblem(value, !saved);
+                    return message && { message };
+                  },
+                }}
+              >
                 {(field) => (
                   <ImagesCard
                     description="For the pack itself. Drag to reorder: the first is the cover. Items keep their own photos, shown in “Dans ce coffret”."
@@ -600,17 +593,7 @@ export function PackEditor({
                     Each variant is a set of items, fixed or for the customer to
                     choose. Its stock follows its contents.
                   </CardDescription>
-                  <CardAction>
-                    <form.Subscribe selector={(state) => state.fieldMeta}>
-                      {(fieldMeta) => (
-                        <LanguageSwitch
-                          fieldMeta={fieldMeta}
-                          onChange={setShown}
-                          value={shown}
-                        />
-                      )}
-                    </form.Subscribe>
-                  </CardAction>
+                  <CardAction>{languageSwitch}</CardAction>
                 </CardHeader>
                 <CardContent>
                   <form.Field name="variants">

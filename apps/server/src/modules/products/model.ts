@@ -94,6 +94,10 @@ const stockRef = t.String({
 });
 
 export const MAX_PRICE = 99_999_999;
+export const variantSku = t.String({
+  minLength: 3,
+  error: "Use 3 characters or more.",
+});
 const price = t.Integer({ minimum: 0, maximum: MAX_PRICE });
 
 const inventoryCreate = t.ObjectClosed({
@@ -181,7 +185,12 @@ export const getQuery = t.ObjectClosed({
   ),
   collection: t.Optional(t.String()),
   untranslated: t.Optional(localeCode),
-  stock: t.Optional(t.Union([t.Literal("low"), t.Literal("out")])),
+  stock: t.Optional(
+    t.Union([t.Literal("low"), t.Literal("out"), t.Literal("untracked")], {
+      description:
+        "low or out keeps the products at that stock level; untracked keeps those that count no stock, always available.",
+    }),
+  ),
   bundleOnly: t.Optional(
     t.Union([t.Literal("some"), t.Literal("unsold")], {
       description:
@@ -241,7 +250,11 @@ export const facets = t.ObjectClosed({
     { ALL: t.Integer(), SINGLE: t.Integer(), BUNDLE: t.Integer() },
     { description: "Products and packs matching every other filter." },
   ),
-  stock: t.ObjectClosed({ low: t.Integer(), out: t.Integer() }),
+  stock: t.ObjectClosed({
+    low: t.Integer(),
+    out: t.Integer(),
+    untracked: t.Integer(),
+  }),
   category: t.Record(t.String(), t.Integer()),
   stats: t.ObjectClosed({
     all: t.Integer(),
@@ -278,7 +291,7 @@ export type imageOperations = UnwrapSchema<typeof imageOperations>;
 
 export const variantCreate = t.ObjectClosed({
   price,
-  sku: t.Optional(t.String({ minLength: 3 })),
+  sku: t.Optional(variantSku),
   currency: t.Optional(currency),
   attributeValueIds: t.Array(uuid, { maxItems: MAX_ATTRIBUTES }),
   stock: variantStock,
@@ -287,7 +300,7 @@ export const variantCreate = t.ObjectClosed({
 
 const variantEdit = t.Edit({
   price: t.Optional(price),
-  sku: t.Optional(t.String({ minLength: 3 })),
+  sku: t.Optional(variantSku),
   currency: t.Optional(currency),
   attributeValueIds: t.Optional(t.Array(uuid, { maxItems: MAX_ATTRIBUTES })),
   stock: t.Optional(variantStock),
@@ -361,7 +374,7 @@ export type slotOperations = UnwrapSchema<typeof slotOperations>;
 
 export const bundleVariantCreate = t.ObjectClosed({
   price,
-  sku: t.Optional(t.String({ minLength: 3 })),
+  sku: t.Optional(variantSku),
   currency: t.Optional(currency),
   names: textTranslations(nameLowerPatternWithNumber),
   slots: t.Array(slotCreate, { minItems: 1, maxItems: MAX_BUNDLE_SLOTS }),
@@ -370,7 +383,7 @@ export type bundleVariantCreate = UnwrapSchema<typeof bundleVariantCreate>;
 
 const bundleVariantEdit = t.Edit({
   price: t.Optional(price),
-  sku: t.Optional(t.String({ minLength: 3 })),
+  sku: t.Optional(variantSku),
   currency: t.Optional(currency),
   names: t.Optional(textEdits(nameLowerPatternWithNumber)),
   slots: t.Optional(slotOperations),
@@ -768,6 +781,7 @@ export const componentsQuery = t.Union([
       description:
         'Part of a stock name or a collection name. Variants match when every word is part of their product\'s name in any language, their SKU or one of their attribute values, such as "cumin 100g".',
     }),
+    skip,
   }),
   t.ObjectClosed({
     ids: t.Array(uuid, {
@@ -813,6 +827,9 @@ export const componentsResult = t.ObjectClosed({
     t.ObjectClosed({ collectionId: uuid, name: translated }),
     { maxItems: MAX_COMPONENT_HITS },
   ),
+  more: t.Boolean({
+    description: `True when a list holds more matches: search again with skip raised by ${MAX_COMPONENT_HITS} to read them.`,
+  }),
 });
 export type componentsResult = UnwrapSchema<typeof componentsResult>;
 

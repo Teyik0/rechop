@@ -1,3 +1,4 @@
+import { PACK_CONFLICTS } from "@spice-world/server/modules/products/constants";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -13,13 +14,7 @@ import { Link } from "@teyik0/furin/link";
 import { label } from "../../../../lib/format";
 import { STATUS_BADGE } from "./products-table";
 
-const PACK_CODES = [
-  "PRODUCT_IN_BUNDLE",
-  "BUNDLE_COMPONENT_UNPUBLISHED",
-  "BUNDLE_COMPONENT_ARCHIVED",
-  "STOCK_IN_BUNDLE",
-  "COLLECTION_IN_BUNDLE",
-] as const;
+const PACK_CODES = Object.values(PACK_CONFLICTS);
 
 export interface PackProblem {
   code: (typeof PACK_CODES)[number];

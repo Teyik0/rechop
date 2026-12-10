@@ -7,7 +7,7 @@
     "build": "furin build --target bun",
     "build:vercel": "furin build --target vercel",
     "start": "NODE_ENV=production bun .furin/build/bun/server.js",
-    "eval": "bun --env-file=../server/.env test ./tests/product-form.eval.ts --preload ../server/tests/setup.ts --timeout=180000"
+    "eval": "bun --env-file=../server/.env test ./tests/product-form.eval.ts ./tests/pack-form.eval.ts --preload ../server/tests/setup.ts --timeout=180000"
   },
   "dependencies": {
     "@better-auth/api-key": "catalog:",

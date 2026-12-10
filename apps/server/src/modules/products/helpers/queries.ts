@@ -200,7 +200,9 @@ export const listingFilters = ({
       ? inArray(productTable.categoryId, categories)
       : undefined,
     ids?.length ? inArray(productTable.id, ids) : undefined,
-    stock && eq(productListingTable.stockState, stock),
+    stock === "untracked"
+      ? eq(productListingTable.stockCount, 0)
+      : stock && eq(productListingTable.stockState, stock),
     untranslated
       ? notExists(
           db

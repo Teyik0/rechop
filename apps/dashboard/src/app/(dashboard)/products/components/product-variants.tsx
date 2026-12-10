@@ -59,7 +59,12 @@ import { Value } from "typebox/value";
 
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, formatStock, label } from "../../../../lib/format";
+import {
+  formatCount,
+  formatList,
+  formatStock,
+  label,
+} from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import { soldInPack, unsoldText } from "./pack-only";
 import { variantName } from "./product-quick-edit";
@@ -86,8 +91,6 @@ import {
 
 type Row = StockDraft["variants"][number];
 type Attribute = Product["category"]["attributes"][number];
-
-const LIST = new Intl.ListFormat("en");
 
 const LAYOUT_TEXT = {
   VARIANT: "Each variant counts its own units, like the sizes of a shirt.",
@@ -118,7 +121,7 @@ const layoutTitle = ({ attributeId, layout }: StockDraft, shape: Attribute[]) =>
 const UNTRACKED = "UNTRACKED";
 
 export const replacedText = (product: Product | undefined, draft: StockDraft) =>
-  LIST.format(
+  formatList(
     replacedStocks(product, draft).map(
       ({ name, quantity, dimension }) =>
         `${name} (${formatStock(quantity, dimension)})`,
@@ -746,7 +749,7 @@ const attributesInUse = (category: Product["category"], product?: Product) => {
 };
 
 const names = (attributes: Attribute[]) =>
-  LIST.format(attributes.map(({ name }) => name));
+  formatList(attributes.map(({ name }) => name));
 
 function VariantAttributes({
   attributes,

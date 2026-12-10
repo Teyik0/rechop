@@ -3,7 +3,10 @@ import { describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { collectionRouter } from "@spice-world/server/modules/collections";
 import { productsRouter } from "@spice-world/server/modules/products";
-import { adminView } from "@spice-world/server/modules/products/model";
+import {
+  adminView,
+  MAX_COMPONENT_HITS,
+} from "@spice-world/server/modules/products/model";
 
 import { testDb } from "../setup";
 import {
@@ -176,6 +179,35 @@ describe.concurrent("GET /products/components", () => {
     expect(data?.collections).toEqual([
       { collectionId: collection.id, name: { fr: `boxes ${tag}` } },
     ]);
+  });
+
+  it("pages through more matches than one search shows", async () => {
+    const tag = randomLowerString(12);
+    const stocks = await Promise.all(
+      Array.from({ length: MAX_COMPONENT_HITS + 1 }, (_, index) =>
+        createTestStock(testDb, {
+          name: `jar ${tag} ${String(index).padStart(2, "0")}`,
+          onHand: 1,
+        }),
+      ),
+    );
+
+    const [first, second] = await Promise.all([
+      api.products.components.get({ query: { q: tag } }),
+      api.products.components.get({
+        query: { q: tag, skip: MAX_COMPONENT_HITS },
+      }),
+    ]);
+
+    expect(first.error).toBeNull();
+    expect(second.error).toBeNull();
+    expect(first.data?.more).toBe(true);
+    expect(second.data?.more).toBe(false);
+    expect(
+      [...(first.data?.stocks ?? []), ...(second.data?.stocks ?? [])].map(
+        ({ inventoryId }) => inventoryId,
+      ),
+    ).toEqual(stocks.map(({ id }) => id));
   });
 
   it("reads variants, stocks and collections again by their ids", async () => {

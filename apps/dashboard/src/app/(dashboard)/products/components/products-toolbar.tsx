@@ -2,12 +2,10 @@ import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   MENU_CONTENT,
   MENU_ITEM,
@@ -17,34 +15,17 @@ import {
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
 import { Link } from "@teyik0/furin/link";
-import {
-  ChevronDownIcon,
-  ListFilterIcon,
-  PackageIcon,
-  PlusIcon,
-} from "lucide-react";
+import { ChevronDownIcon, PackageIcon, PlusIcon } from "lucide-react";
 
 import {
   ActiveFilters,
   FilterGroup,
-  MenuCount,
   SearchInput,
   Shortcut,
-  SortMenu,
 } from "../../../../components/filters";
 import { formatCount, label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
 import { STATUSES, usePrefetchQuery, useProductsQuery } from "./products-query";
-
-const SORTS = {
-  name: "Name",
-  createdAt: "Created",
-  updatedAt: "Updated",
-  priceMin: "Lowest Price",
-  priceMax: "Highest Price",
-  stock: "Stock",
-  level: "Stock Level",
-} satisfies Record<NonNullable<ProductsQuery["sortBy"]>, string>;
 
 const KINDS = [
   ["ALL", "All", undefined],
@@ -52,56 +33,15 @@ const KINDS = [
   ["BUNDLE", "Packs", "BUNDLE"],
 ] as const;
 
-const STOCK_LABELS = { low: "Low", out: "Out of Stock" } as const;
+const STOCK_LABELS = {
+  low: "Low",
+  out: "Out of Stock",
+  untracked: "Not Tracked",
+} as const satisfies Record<NonNullable<ProductsQuery["stock"]>, string>;
 const PACK_ONLY_LABELS = {
   some: "Has Pack-Only Variants",
   unsold: "Not for Sale",
 } as const satisfies Record<NonNullable<ProductsQuery["bundleOnly"]>, string>;
-
-export function CategoryFilter({
-  categories,
-  counts,
-}: {
-  categories: { id: string; name: string }[];
-  counts: ProductModel.facets["category"];
-}) {
-  const [query, update] = useProductsQuery();
-  const picked = new Set(query.categories);
-  return (
-    <FilterGroup>
-      {categories.map(({ id, name }) => (
-        <DropdownMenuCheckboxItem
-          checked={picked.has(id)}
-          className={MENU_ITEM}
-          key={id}
-          onCheckedChange={(checked) => {
-            const next = new Set(picked);
-            if (checked) {
-              next.add(id);
-            } else {
-              next.delete(id);
-            }
-            update({ categories: next.size ? [...next] : undefined });
-          }}
-        >
-          {name}
-          <MenuCount value={counts[id] ?? 0} />
-        </DropdownMenuCheckboxItem>
-      ))}
-      {picked.size ? (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className={MENU_ITEM}
-            onClick={() => update({ categories: undefined })}
-          >
-            Clear categories
-          </DropdownMenuItem>
-        </>
-      ) : null}
-    </FilterGroup>
-  );
-}
 
 export function ProductsToolbar({
   categories,
@@ -187,18 +127,6 @@ export function ProductsToolbar({
         </ToggleGroup>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" />}>
-            <ListFilterIcon data-icon="inline-start" />
-            Category
-            {query.categories ? (
-              <span className="tabular-nums">· {query.categories.length}</span>
-            ) : null}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className={MENU_CONTENT}>
-            <CategoryFilter categories={categories} counts={facets.category} />
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" />}>
             <PackageIcon data-icon="inline-start" />
             Pack Only
           </DropdownMenuTrigger>
@@ -231,12 +159,6 @@ export function ProductsToolbar({
             </FilterGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <SortMenu
-          onChange={update}
-          sortBy={query.sortBy ?? "name"}
-          sortDir={query.sortDir ?? "asc"}
-          sorts={SORTS}
-        />
         <div className="ml-auto flex">
           <Button
             className="rounded-r-none"

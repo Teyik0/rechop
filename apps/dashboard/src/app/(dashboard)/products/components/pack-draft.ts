@@ -2,6 +2,10 @@ import type * as InventoryModel from "@spice-world/server/modules/inventories/mo
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 import { resolveText } from "@spice-world/server/modules/locales/resolve";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
+import {
+  MAX_PRICE,
+  variantSku,
+} from "@spice-world/server/modules/products/model";
 import { nameLowerPatternWithNumber } from "@spice-world/server/modules/shared";
 import { standardSchema } from "@spice-world/ui/lib/schema";
 
@@ -25,8 +29,15 @@ export const packView = (pack: Pack, locale: languageCode) => ({
 });
 export type PackDetails = ReturnType<typeof packView>;
 
-export type Target =
-  { variantId: string } | { inventoryId: string } | { collectionId: string };
+type WithoutDelta<T> = T extends unknown ? Omit<T, "priceDelta"> : never;
+export type Target = WithoutDelta<ProductModel.slotOption>;
+
+export function targetId(target: Target) {
+  if ("variantId" in target) {
+    return target.variantId;
+  }
+  return "inventoryId" in target ? target.inventoryId : target.collectionId;
+}
 
 export interface OptionDraft {
   detail: string | null;
@@ -74,9 +85,6 @@ export function targetKey(target: Target) {
 
 export const isChoice = ({ options }: Pick<SlotDraft, "options">) =>
   options.length > 1 || options.some(({ kind }) => kind === "collection");
-
-const cheapest = (prices: number[]) =>
-  prices.length ? Math.min(...prices) : null;
 
 function optionDraft(option: SavedOption, locale: languageCode): OptionDraft {
   if ("variantId" in option) {
@@ -151,15 +159,12 @@ export const newVariant = (names: Texts<string> = {}): VariantDraft => ({
   slots: [],
 });
 
-type Found = FoundComponents;
+export type Found =
+  | ({ kind: "variant" } & FoundComponents["variants"][number])
+  | ({ kind: "stock" } & FoundComponents["stocks"][number])
+  | ({ kind: "collection" } & FoundComponents["collections"][number]);
 
-export function foundOption(
-  found:
-    | ({ kind: "variant" } & Found["variants"][number])
-    | ({ kind: "stock" } & Found["stocks"][number])
-    | ({ kind: "collection" } & Found["collections"][number]),
-  locale: languageCode,
-): OptionDraft {
+export function foundOption(found: Found, locale: languageCode): OptionDraft {
   const key = crypto.randomUUID();
   if (found.kind === "variant") {
     const label = found.label && resolveText(found.label, locale);
@@ -204,17 +209,21 @@ export function foundOption(
   };
 }
 
+export const slotPrice = ({ options, quantity }: SlotDraft) => {
+  const prices = options.flatMap(({ price }) => (price === null ? [] : price));
+  return prices.length === options.length && prices.length
+    ? Math.min(...prices) * quantity
+    : null;
+};
+
 export function apartValue({ slots }: Pick<VariantDraft, "slots">) {
   let sum = 0;
-  for (const { options, quantity } of slots) {
-    const prices = options.flatMap(({ price: one }) =>
-      one === null ? [] : [one],
-    );
-    const price = prices.length === options.length ? cheapest(prices) : null;
+  for (const slot of slots) {
+    const price = slotPrice(slot);
     if (price === null) {
       return null;
     }
-    sum += price * quantity;
+    sum += price;
   }
   return sum;
 }
@@ -276,6 +285,11 @@ function slotOperations(saved: SavedVariant, draft: VariantDraft) {
   };
 }
 
+const trimmed = (names: Texts<string>): Texts<string> =>
+  Object.fromEntries(
+    Object.entries(names).map(([code, name]) => [code, name?.trim()]),
+  );
+
 export function variantOperations(
   saved: SavedVariant[],
   drafts: VariantDraft[],
@@ -287,7 +301,7 @@ export function variantOperations(
       .map(({ names, price, sku, slots }) => ({
         price,
         ...(sku.trim() ? { sku: sku.trim() } : {}),
-        names: translationsOf(names),
+        names: translationsOf(trimmed(names)),
         slots: slots.map(slotBody),
       })),
     update: drafts.flatMap((draft) => {
@@ -295,7 +309,7 @@ export function variantOperations(
       if (!(draft.id && before)) {
         return [];
       }
-      const names = nameEdits(before.names, draft.names);
+      const names = nameEdits(before.names, trimmed(draft.names));
       const sku = draft.sku.trim();
       const edit = {
         ...(before.price === draft.price ? {} : { price: draft.price }),
@@ -320,11 +334,13 @@ export const createdVariants = (drafts: VariantDraft[]) =>
 export type FieldErrors = Record<string, { message: string }>;
 
 const variantName = standardSchema(nameLowerPatternWithNumber)["~standard"];
+const skuRule = standardSchema(variantSku)["~standard"];
 
-const nameProblem = (name: string) => {
-  const result = variantName.validate(name);
-  return result instanceof Promise ? undefined : result.issues?.[0]?.message;
-};
+const firstIssue = (
+  result: { issues?: readonly { message: string }[] } | Promise<unknown>,
+) => (result instanceof Promise ? undefined : result.issues?.[0]?.message);
+const nameProblem = (name: string) => firstIssue(variantName.validate(name));
+const skuProblem = (text: string) => firstIssue(skuRule.validate(text));
 
 function variantFieldErrors(
   draft: VariantDraft,
@@ -349,12 +365,16 @@ function variantFieldErrors(
     ...names,
     [
       "price",
-      Number.isInteger(draft.price) && draft.price >= 0 ? "" : "Set a price.",
+      Number.isInteger(draft.price) &&
+      draft.price >= 0 &&
+      draft.price <= MAX_PRICE
+        ? ""
+        : "Set a price.",
     ],
     ["slots", draft.slots.length ? "" : "Add an item to this variant."],
     [
       "sku",
-      (sku && sku.length < 3 && "Use 3 characters or more.") ||
+      (sku && skuProblem(sku)) ||
         (!sku &&
           saved.some(({ id, sku: kept }) => id === draft.id && kept) &&
           "A saved SKU can be changed but not cleared.") ||
@@ -368,11 +388,6 @@ export function variantErrors(
   live: languageCode[],
   saved: SavedVariant[] = [],
 ): FieldErrors {
-  if (!drafts.length) {
-    return {
-      variants: { message: "Add a variant: a pack sells at least one." },
-    };
-  }
   const taken = new Set<string>();
   return Object.fromEntries(
     drafts.flatMap((draft, index) =>

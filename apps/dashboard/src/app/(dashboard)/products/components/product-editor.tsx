@@ -64,7 +64,12 @@ import { AiFilled, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { problemLines, toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
+import {
+  formatAgo,
+  formatList,
+  formatTotalStock,
+  label,
+} from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import {
   LanguageSwitch,
@@ -384,8 +389,6 @@ function ListingSummary({ product }: { product: Product }) {
   );
 }
 
-const LIST = new Intl.ListFormat("en");
-
 function packChecks(
   product: Product | undefined,
   stock: StockDraft,
@@ -414,7 +417,7 @@ function packChecks(
   if (only && unsold.length === 1) {
     detail = unsoldText(only.name, only.bundles, locale);
   } else if (unsold.length) {
-    detail = `${LIST.format(unsold.map(({ name }) => name))} are pack only but no published pack holds them: nobody can buy them.`;
+    detail = `${formatList(unsold.map(({ name }) => name))} are pack only but no published pack holds them: nobody can buy them.`;
   }
   return [{ label: "Packs", ok: unsold.length === 0, detail }];
 }
@@ -589,7 +592,7 @@ function InPacksCard({ product }: { product: Product }) {
                 <span className="text-muted-foreground truncate text-xs">
                   {pack.variants.length === every && every > 1
                     ? "Every variant"
-                    : LIST.format(pack.variants)}
+                    : formatList(pack.variants)}
                 </span>
               </span>
               {pack.status ? (

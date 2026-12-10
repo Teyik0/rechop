@@ -63,6 +63,7 @@ export async function searchComponents(
   query: ProductModel.componentsQuery,
 ): Promise<ProductModel.componentsResult> {
   return await db.transaction(async (tx) => {
+    const offset = "ids" in query ? 0 : (query.skip ?? 0);
     const filters =
       "ids" in query
         ? {
@@ -96,7 +97,8 @@ export async function searchComponents(
           asc(productVariantTable.productId),
           asc(productVariantTable.id),
         )
-        .limit(MAX_COMPONENT_HITS),
+        .offset(offset)
+        .limit(MAX_COMPONENT_HITS + 1),
       tx.query.inventory.findMany({
         columns: {
           id: true,
@@ -110,20 +112,23 @@ export async function searchComponents(
           product: { columns: { id: true }, with: { translations: nameTexts } },
         },
         orderBy: { name: "asc", id: "asc" },
-        limit: MAX_COMPONENT_HITS,
+        offset,
+        limit: MAX_COMPONENT_HITS + 1,
       }),
       tx.query.collection.findMany({
         columns: { id: true },
         where: filters.collections,
         with: { translations: nameTexts },
         orderBy: { id: "asc" },
-        limit: MAX_COMPONENT_HITS,
+        offset,
+        limit: MAX_COMPONENT_HITS + 1,
       }),
     ]);
-    const variants = hits.length
+    const shown = hits.slice(0, MAX_COMPONENT_HITS);
+    const variants = shown.length
       ? await tx.query.productVariant.findMany({
           ...pickableVariant,
-          where: { id: { in: hits.map(({ id }) => id) } },
+          where: { id: { in: shown.map(({ id }) => id) } },
           with: {
             ...pickableVariant.with,
             product: componentProduct,
@@ -132,7 +137,7 @@ export async function searchComponents(
       : [];
     const found = new Map(variants.map((variant) => [variant.id, variant]));
     return {
-      variants: hits.flatMap(({ id }) => {
+      variants: shown.flatMap(({ id }) => {
         const variant = found.get(id);
         return variant?.product
           ? [
@@ -143,8 +148,9 @@ export async function searchComponents(
             ]
           : [];
       }),
-      stocks: stocks.map(
-        ({ id, name, onHand, reserved, lowStockAt, product }) => ({
+      stocks: stocks
+        .slice(0, MAX_COMPONENT_HITS)
+        .map(({ id, name, onHand, reserved, lowStockAt, product }) => ({
           inventoryId: id,
           name,
           owner: product ? textByLocale(product.translations, "name") : null,
@@ -153,12 +159,16 @@ export async function searchComponents(
             onHand - reserved,
             onHand - reserved <= lowStockAt,
           ),
-        }),
+        })),
+      collections: collections
+        .slice(0, MAX_COMPONENT_HITS)
+        .map(({ id, translations }) => ({
+          collectionId: id,
+          name: textByLocale(translations, "name"),
+        })),
+      more: [hits, stocks, collections].some(
+        (list) => list.length > MAX_COMPONENT_HITS,
       ),
-      collections: collections.map(({ id, translations }) => ({
-        collectionId: id,
-        name: textByLocale(translations, "name"),
-      })),
     };
   }, SNAPSHOT);
 }

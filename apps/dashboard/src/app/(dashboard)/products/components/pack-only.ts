@@ -1,10 +1,9 @@
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 
+import { formatList } from "../../../../lib/format";
 import type { Product } from "./product-view";
 
 type Holder = Product["variants"][number]["bundles"][number];
-
-const LIST = new Intl.ListFormat("en");
 
 const packName = ({ translations }: Holder, locale: languageCode) =>
   translations[locale]?.name ??
@@ -24,7 +23,7 @@ export const unsoldText = (
   );
   return `${name} is pack only but no published pack holds it: nobody can buy it.${
     drafts.length
-      ? ` Publish ${drafts.length > 1 ? "one of the draft packs" : "the draft pack"} ${LIST.format(drafts)}, or sell it on its own.`
+      ? ` Publish ${drafts.length > 1 ? "one of the draft packs" : "the draft pack"} ${formatList(drafts)}, or sell it on its own.`
       : " Put it in a published pack, or sell it on its own."
   }`;
 };

@@ -433,6 +433,7 @@ export const productService = {
           .select({
             low: counted(eq(state, "low")),
             out: counted(eq(state, "out")),
+            untracked: counted(eq(productListingTable.stockCount, 0)),
           })
           .from(productTable)
           .innerJoin(productTranslationTable, translated)
@@ -477,7 +478,7 @@ export const productService = {
         SINGLE: kinds?.single ?? 0,
         BUNDLE: kinds?.bundle ?? 0,
       },
-      stock: byStock ?? { low: 0, out: 0 },
+      stock: byStock ?? { low: 0, out: 0, untracked: 0 },
       category: Object.fromEntries(
         categories.map((c) => [c.categoryId, c.count]),
       ),

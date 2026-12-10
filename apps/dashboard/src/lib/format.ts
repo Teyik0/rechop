@@ -18,6 +18,8 @@ const share = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 1,
 });
 export const formatPercent = (ratio: number) => share.format(ratio);
+const list = new Intl.ListFormat("en");
+export const formatList = (items: string[]) => list.format(items);
 
 export const label = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase();

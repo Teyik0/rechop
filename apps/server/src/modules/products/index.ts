@@ -217,7 +217,7 @@ export const productsRouter = new Elysia({
       response: { 200: ProductModel.componentsResult },
       mcp: {
         name: "search_pack_components",
-        description: `Search what can go in a pack slot, by name, SKU or attribute value: variants of draft or published single products (variantId, with price and available units), stocks such as gift boxes (inventoryId) and collections (collectionId), ${ProductModel.MAX_COMPONENT_HITS} of each at most. Pass the ids as slot options to update_product.`,
+        description: `Search what can go in a pack slot, by name, SKU or attribute value: variants of draft or published single products (variantId, with price and available units), stocks such as gift boxes (inventoryId) and collections (collectionId), ${ProductModel.MAX_COMPONENT_HITS} of each at most: when more is true, raise skip by ${ProductModel.MAX_COMPONENT_HITS} to read the next ones. Pass the ids as slot options to update_product.`,
       },
     },
     async ({ query }) => await productService.components(query),

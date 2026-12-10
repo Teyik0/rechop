@@ -43,13 +43,14 @@ import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
   formatCount,
+  formatList,
   formatPercent,
   formatPrice,
   label,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import type {
-  FoundComponents,
+  Found,
   OptionDraft,
   Pack,
   SlotDraft,
@@ -60,22 +61,16 @@ import {
   foundOption,
   isChoice,
   newVariant,
+  slotPrice,
   targetKey,
 } from "./pack-draft";
 import { PriceInput } from "./product-variants";
-
-const LIST = new Intl.ListFormat("en");
 
 const STOCK_TONE = {
   in: ["text-muted-foreground", "In stock"],
   low: ["text-warning", "Low stock"],
   out: ["text-destructive", "Out of stock"],
 } as const;
-
-type Found =
-  | ({ kind: "variant" } & FoundComponents["variants"][number])
-  | ({ kind: "stock" } & FoundComponents["stocks"][number])
-  | ({ kind: "collection" } & FoundComponents["collections"][number]);
 
 const FOUND = {
   variant: (
@@ -124,6 +119,14 @@ const shownOf = (found: Found, locale: languageCode): Shown =>
     locale,
   );
 
+const NOTHING_FOUND = {
+  q: "",
+  items: [],
+  more: false,
+  skip: 0,
+  status: "done" as const,
+};
+
 const SEARCH_EMPTY = {
   searching: "Searching…",
   failed: "Search failed. Edit the text to retry.",
@@ -131,13 +134,11 @@ const SEARCH_EMPTY = {
 };
 
 function ComponentPicker({
-  collections = true,
   label: text,
   onPick,
   placeholder,
   taken,
 }: {
-  collections?: boolean;
   label: string;
   placeholder?: string;
   onPick: (option: OptionDraft) => void;
@@ -148,21 +149,25 @@ function ComponentPicker({
   const [found, setFound] = useState<{
     q: string;
     items: Found[];
+    more: boolean;
+    skip: number;
     status: keyof typeof SEARCH_EMPTY;
-  }>({ q: "", items: [], status: "done" });
+  }>(NOTHING_FOUND);
   const request = useRef(0);
-  const search = async (next: string) => {
-    setQuery(next);
+  const search = async (next: string, skip = 0) => {
     request.current += 1;
     const id = request.current;
     const q = next.trim();
     if (!q) {
-      setFound({ q: "", items: [], status: "done" });
+      setFound(NOTHING_FOUND);
       return;
     }
-    setFound({ q: next, items: [], status: "searching" });
+    setFound((current) => ({
+      ...(skip ? current : { ...NOTHING_FOUND, q: next }),
+      status: "searching",
+    }));
     const { data, error } = await api.products.components.get({
-      query: { q },
+      query: { q, skip },
     });
     if (id !== request.current) {
       return;
@@ -172,20 +177,21 @@ function ComponentPicker({
       setFound((current) => ({ ...current, status: "failed" }));
       return;
     }
-    setFound({
+    setFound((current) => ({
       q: next,
       status: "done",
+      more: data.more,
+      skip,
       items: [
+        ...(skip ? current.items : []),
         ...data.variants.map((one) => ({ kind: "variant" as const, ...one })),
         ...data.stocks.map((one) => ({ kind: "stock" as const, ...one })),
-        ...(collections
-          ? data.collections.map((one) => ({
-              kind: "collection" as const,
-              ...one,
-            }))
-          : []),
+        ...data.collections.map((one) => ({
+          kind: "collection" as const,
+          ...one,
+        })),
       ],
-    });
+    }));
   };
   const items = found.items.filter(
     (item) => !taken.has(shownOf(item, locale).key),
@@ -197,12 +203,15 @@ function ComponentPicker({
       inputValue={query}
       items={found.q === query ? items : []}
       itemToStringLabel={name}
-      onInputValueChange={search}
+      onInputValueChange={(next) => {
+        setQuery(next);
+        search(next);
+      }}
       onValueChange={(item: Found | null) => {
         if (item) {
           onPick(foundOption(item, locale));
           setQuery("");
-          setFound({ q: "", items: [], status: "done" });
+          setFound(NOTHING_FOUND);
         }
       }}
       value={null}
@@ -210,10 +219,7 @@ function ComponentPicker({
       <ComboboxInput
         aria-label={text}
         placeholder={
-          placeholder ??
-          (collections
-            ? "Search variants, SKUs, stocks, collections…"
-            : "Search variants, SKUs, stocks…")
+          placeholder ?? "Search variants, SKUs, stocks, collections…"
         }
       />
       <ComboboxContent>
@@ -246,6 +252,21 @@ function ComponentPicker({
             );
           }}
         </ComboboxList>
+        {found.more && found.q === query ? (
+          <Button
+            className="m-1"
+            disabled={found.status === "searching"}
+            onClick={() =>
+              search(query, found.skip + ProductModel.MAX_COMPONENT_HITS)
+            }
+            onMouseDown={(event) => event.preventDefault()}
+            size="sm"
+            type="button"
+            variant="ghost"
+          >
+            {found.status === "searching" ? "Searching…" : "Show more"}
+          </Button>
+        ) : null}
       </ComboboxContent>
     </Combobox>
   );
@@ -377,13 +398,6 @@ function Stepper({
   );
 }
 
-const slotPrice = ({ options, quantity }: SlotDraft) => {
-  const prices = options.flatMap(({ price }) => (price === null ? [] : price));
-  return prices.length === options.length && prices.length
-    ? Math.min(...prices) * quantity
-    : null;
-};
-
 const swappable = ({ id, slots }: VariantDraft, above: number) => {
   const [upper, lower] = [slots[above], slots[above + 1]];
   return Boolean(upper && lower && (!id || (upper.id && lower.id)));
@@ -495,7 +509,7 @@ function SlotRow({
                   id={option.key}
                   onChange={(cents) =>
                     setOption(option.key, {
-                      priceDelta: Number.isNaN(cents) ? 0 : cents,
+                      priceDelta: Number.isNaN(cents) ? 0 : Math.max(0, cents),
                     })
                   }
                   placeholder="+0.00"
@@ -609,7 +623,7 @@ function AssembleNote({
   const limiting = variant.slots
     .flatMap(({ options }) => options)
     .filter(({ stockState }) => stockState === "out" || stockState === "low");
-  const names = LIST.format(
+  const names = formatList(
     limiting.map(({ name, detail }) => (detail ? `${name} (${detail})` : name)),
   );
   let text =
@@ -650,7 +664,7 @@ function VariantFields({
   shown: languageCode;
   variant: VariantDraft;
 }) {
-  const { locale } = useLocales();
+  const { locale, withText } = useLocales();
   const nameError = errorOf(`name.${shown}`);
   return (
     <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
@@ -666,10 +680,11 @@ function VariantFields({
           name={fieldOf(`name.${shown}`)}
           onChange={(e) =>
             onChange({
-              names: {
-                ...variant.names,
-                [shown]: e.target.value.toLowerCase(),
-              },
+              names: withText(
+                variant.names,
+                shown,
+                e.target.value.toLowerCase(),
+              ),
             })
           }
           placeholder={
@@ -727,8 +742,7 @@ export function PackVariants({
   value: VariantDraft[];
 }) {
   const { locale } = useLocales();
-  const selected =
-    value.find(({ key }) => key === selectedKey) ?? value[0] ?? undefined;
+  const selected = value.find(({ key }) => key === selectedKey) ?? value[0];
   const fieldOf = (field: string) =>
     selected ? `variants[${value.indexOf(selected)}].${field}` : field;
   const errorOf = (field: string) => errors[fieldOf(field)];
@@ -858,7 +872,9 @@ export function PackVariants({
             </div>
           ) : (
             <p
-              className={`rounded-lg border border-dashed px-4 py-6 text-center text-sm ${errorOf("slots") ? "border-destructive text-destructive" : "text-muted-foreground"}`}
+              className={`rounded-lg border border-dashed px-4 py-6 text-center text-sm outline-none ${errorOf("slots") ? "border-destructive text-destructive" : "text-muted-foreground"}`}
+              id={fieldOf("slots")}
+              tabIndex={-1}
             >
               {errorOf("slots") ??
                 "No items yet. Search the variants, stocks or collections this pack holds."}
@@ -916,10 +932,8 @@ export function PackVariants({
           ) : null}
         </div>
       ) : (
-        <p
-          className={`text-sm ${errors.variants ? "text-destructive" : "text-muted-foreground"}`}
-        >
-          {errors.variants ?? "Add a variant to choose what the pack holds."}
+        <p className="text-muted-foreground text-sm">
+          Add a variant to choose what the pack holds.
         </p>
       )}
     </div>

@@ -155,8 +155,11 @@ export const shaped = (
   };
 };
 
-export const hasValueOf = (row: Row) => (attribute: Attribute) =>
-  attribute.values.some(({ id }) => row.attributeValueIds.includes(id));
+export const hasValueOf = (row: Row) => {
+  const picked = new Set(row.attributeValueIds);
+  return (attribute: Attribute) =>
+    attribute.values.some(({ id }) => picked.has(id));
+};
 
 export const initialShape = (
   attributes: Attribute[],

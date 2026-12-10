@@ -1,0 +1,192 @@
+import { describe, expect, test } from "bun:test";
+
+import { inventoryRouter } from "@spice-world/server/modules/inventories";
+import { localeRouter } from "@spice-world/server/modules/locales";
+import { routeTools } from "@spice-world/server/modules/mcp/tools";
+import { productsRouter } from "@spice-world/server/modules/products";
+import { standardSchema } from "@spice-world/ui/lib/schema";
+import { toolDefinition } from "@tanstack/ai";
+import { Elysia, t } from "elysia";
+
+import { testDb } from "../../server/tests/setup";
+import type { Call } from "../../server/tests/utils/chat";
+import {
+  asker,
+  createAdmin,
+  expectCalls,
+  trials,
+} from "../../server/tests/utils/chat";
+import {
+  createTestCategory,
+  createTestStock,
+  expectDefined,
+  insertProducts,
+  insertVariant,
+  LOCALE,
+} from "../../server/tests/utils/helper";
+import type { PackForm } from "../src/app/(dashboard)/products/components/pack-chat-form";
+import {
+  filledFrom,
+  packFormTool,
+  packRecap,
+} from "../src/app/(dashboard)/products/components/pack-chat-form";
+import type {
+  FoundComponents,
+  VariantDraft,
+} from "../src/app/(dashboard)/products/components/pack-draft";
+
+const api = new Elysia()
+  .use(localeRouter)
+  .use(productsRouter)
+  .use(inventoryRouter);
+const components = routeTools(api, "admin").find(
+  ({ name }) => name === "search_pack_components",
+);
+expectDefined(components);
+const admin = await createAdmin(testDb);
+const category = await createTestCategory({ testDb, name: "pack herbs" });
+
+const variantOf = async (name: string, price: number) => {
+  const [product] = await insertProducts(testDb.db, [
+    {
+      id: Bun.randomUUIDv7(),
+      name,
+      description: `${name}, sold by the jar.`,
+      status: "PUBLISHED",
+      categoryId: category.id,
+      updatedAt: new Date(),
+    },
+  ]);
+  expectDefined(product);
+  const { id } = await insertVariant(testDb.db, {
+    productId: product.id,
+    price,
+    stock: 50,
+    sku: `${name.replaceAll(" ", "-")}-jar`,
+  });
+  return id;
+};
+const [dill, paprika, moroccanMint, greekMint, sleeve] = await Promise.all([
+  variantOf("dill", 450),
+  variantOf("smoked paprika", 520),
+  variantOf("moroccan mint", 690),
+  variantOf("greek mint", 720),
+  createTestStock(testDb, { name: "gift sleeve", onHand: 80 }),
+]);
+
+const packForm = () => {
+  let variants: VariantDraft[] = [];
+  return toolDefinition({
+    name: packFormTool.name,
+    description: packFormTool.description,
+    inputSchema: standardSchema(
+      t.Partial(packFormTool.schema, { additionalProperties: false }),
+    ),
+  }).server(async (fields) => {
+    if (fields.variants) {
+      variants = await filledFrom(
+        fields.variants,
+        async (ids) =>
+          (await (
+            await components.call(
+              { ids },
+              { agent: { id: "eval", via: "chat" }, user: admin },
+            )
+          ).json()) as FoundComponents,
+        LOCALE,
+      );
+    }
+    return { filled: Object.keys(fields), form: packRecap(variants) };
+  });
+};
+const ask = (question: string) => asker(api, admin, [packForm()])(question);
+
+type Option = PackForm["variants"][number]["slots"][number]["options"][number];
+const targetOf = (option: Option) => {
+  if ("variantId" in option) {
+    return option.variantId;
+  }
+  return "inventoryId" in option ? option.inventoryId : option.collectionId;
+};
+
+const byFirstTarget = (a: { targets: string[] }, b: { targets: string[] }) =>
+  (a.targets[0] ?? "").localeCompare(b.targets[0] ?? "");
+
+const filledPack = (calls: Call[]) => {
+  const fill = calls.findLast(({ name }) => name === packFormTool.name);
+  expectDefined(fill);
+  const { variants = [] } = fill.args as Partial<PackForm>;
+  return variants.map(({ price, slots }) => ({
+    price,
+    slots: slots
+      .map(({ quantity, options }) => ({
+        quantity,
+        targets: options.map(targetOf).toSorted(),
+      }))
+      .toSorted(byFirstTarget),
+  }));
+};
+
+const slot = (quantity: number, ...targets: string[]) => ({
+  quantity,
+  targets: targets.toSorted(),
+});
+const sortedSlots = (...slots: ReturnType<typeof slot>[]) =>
+  slots.toSorted(byFirstTarget);
+
+const cases = [
+  {
+    id: "fixed items",
+    request:
+      '"spice duo": one variant named "small box" at 9.90 € holding one jar of dill and one jar of smoked paprika',
+    expected: [
+      { price: 990, slots: sortedSlots(slot(1, dill), slot(1, paprika)) },
+    ],
+  },
+  {
+    id: "customer choice and quantity",
+    request:
+      '"mint trio": one variant at 14 € with two jars of smoked paprika, plus one mint the customer picks between moroccan mint and greek mint',
+    expected: [
+      {
+        price: 1400,
+        slots: sortedSlots(slot(2, paprika), slot(1, moroccanMint, greekMint)),
+      },
+    ],
+  },
+  {
+    id: "stock item",
+    request:
+      '"gift dill": one variant at 8 € holding one jar of dill and one gift sleeve taken from our stock',
+    expected: [
+      { price: 800, slots: sortedSlots(slot(1, dill), slot(1, sleeve.id)) },
+    ],
+  },
+];
+
+describe.concurrent(
+  `Pack form chat: ${cases.length} cases × ${trials} trials`,
+  () => {
+    test.each(cases)(
+      "$id",
+      async ({ request, expected }) => {
+        const runs = await Promise.all(
+          Array.from({ length: trials }, () =>
+            ask(`Fill the pack form: ${request}, with a short description.`),
+          ),
+        );
+        for (const { calls } of runs) {
+          expectCalls(calls, {
+            expected: ["search_pack_components", packFormTool.name],
+            forbid: routeTools(api, "admin")
+              .filter(({ scope }) => scope === "mcp:write")
+              .map((tool) => tool.name),
+            maxCalls: 8,
+          });
+          expect(filledPack(calls)).toEqual(expected);
+        }
+      },
+      180_000,
+    );
+  },
+);

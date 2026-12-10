@@ -18,16 +18,21 @@ import { createDummyProducts } from "../utils/dummy-products";
 import {
   createSessionCookie,
   createSharedVariants,
+  createTestCategory,
   createTestProducts,
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  file,
   insertVariant,
   LOCALE,
   mockUtapi,
+  randomLowerString,
+  translated,
 } from "../utils/helper";
 
 await mockUtapi();
+const cumin = `${import.meta.dir}/../public/cumin.webp`;
 const api = treaty(productsRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
@@ -671,6 +676,36 @@ describe.concurrent("GET /products - Integration Tests", () => {
         low: 1,
         out: 2,
       });
+    });
+
+    it("filters and counts the products that count no stock", async () => {
+      const [counted, category] = await Promise.all([
+        createTestVariant(testDb, { stock: 3 }),
+        createTestCategory({ testDb }),
+      ]);
+      const { data: untracked, error } = await api.products.post({
+        translations: translated(`herb ${randomLowerString(12)}`),
+        status: "PUBLISHED",
+        categoryId: category.id,
+        images: [{ position: 0, file: file(cumin) }],
+        variants: [{ price: 500, attributeValueIds: [], stock: null }],
+      });
+      expect(error).toBeNull();
+      expectDefined(untracked);
+      const countedProduct = await testDb.db.query.product.findFirst({
+        where: { id: counted.productId },
+      });
+      const categories = [category.id, countedProduct?.categoryId ?? ""];
+
+      const [listing, facets] = await Promise.all([
+        api.products.get({
+          query: { locale: LOCALE, categories, stock: "untracked" },
+        }),
+        api.products.facets.get({ query: { locale: LOCALE, categories } }),
+      ]);
+
+      expect(listing.data?.map(({ id }) => id)).toEqual([untracked.id]);
+      expect(facets.data?.stock).toEqual({ low: 0, out: 0, untracked: 1 });
     });
 
     it("rejects an unknown stock level", async () => {
