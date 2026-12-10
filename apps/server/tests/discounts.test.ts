@@ -190,12 +190,14 @@ describe.concurrent("Discount routes", () => {
         expect.objectContaining({ type: "variant", id: variant.id }),
         {
           type: "product",
+          role: "BUY",
           id: other.productId,
           name: product?.name,
           detail: null,
         },
         {
           type: "inventory",
+          role: "BUY",
           id: stock.id,
           name: stock.name,
           detail: "Shared",

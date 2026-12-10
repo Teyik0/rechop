@@ -23,7 +23,11 @@ export async function removeOrdered(
     })
     .from(orderItemTable)
     .where(
-      and(eq(orderItemTable.orderId, orderId), isNull(orderItemTable.parentId)),
+      and(
+        eq(orderItemTable.orderId, orderId),
+        isNull(orderItemTable.parentId),
+        isNull(orderItemTable.giftOf),
+      ),
     )
     .as("ordered");
   await tx
@@ -42,6 +46,7 @@ export async function removeOrdered(
             and(
               eq(orderItemTable.orderId, orderId),
               isNull(orderItemTable.parentId),
+              isNull(orderItemTable.giftOf),
               eq(orderItemTable.variantId, cartItemTable.variantId),
               eq(orderItemTable.configKey, cartItemTable.configKey),
               gte(orderItemTable.quantity, cartItemTable.quantity),

@@ -41,6 +41,7 @@ export const labeledTargets = (tx: Tx | typeof db, discountIds: string[]) =>
     .select({
       discountId: discountTargetTable.discountId,
       type: targetType,
+      role: discountTargetTable.role,
       id: sql<string>`coalesce(${discountTargetTable.productId}, ${discountTargetTable.variantId}, ${discountTargetTable.categoryId}, ${discountTargetTable.collectionId}, ${discountTargetTable.inventoryId})`,
       name: sql<string>`coalesce(${productTranslationTable.name}, ${ownerProduct.name}, ${categoryTranslationTable.name}, ${collectionTranslationTable.name}, ${inventoryTable.name})`,
       detail: sql<

@@ -35,7 +35,7 @@ export async function createStripeCheckout({
   metadata: Record<string, string>;
   expiresAt: Date;
   customerEmail?: string;
-  discount?: { code: string; amount: number };
+  discount?: { name: string; amount: number };
   origin: string;
   locale: string;
 }) {
@@ -48,7 +48,7 @@ export async function createStripeCheckout({
         currency: items[0]?.currency.toLowerCase() ?? "eur",
         duration: "once",
         max_redemptions: 1,
-        name: discount.code,
+        name: discount.name,
       }));
     const session = await stripeClient.checkout.sessions.create({
       locale: isStripeLocale(locale) ? locale : "auto",

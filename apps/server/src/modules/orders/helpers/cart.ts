@@ -11,13 +11,15 @@ import {
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { DiscountNotApplicable } from "../../discounts/errors";
-import type { readDiscount } from "../../discounts/helpers/redeem";
+import type { Applied, Offer } from "../../discounts/helpers/engine";
+import { applyOffers, isGift } from "../../discounts/helpers/engine";
+import type { Offers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
 import { InsufficientStock } from "../../products/errors";
 import { available } from "../../products/helpers/listing";
 import { variantLabel } from "../../products/helpers/variants";
 import { MAX_PRICE } from "../../products/model";
-import { CARD_MINIMUM, FREE_SHIPPING_ABOVE, SHIPPING_COST } from "../constants";
+import { CARD_MINIMUM } from "../constants";
 import {
   ChoiceIncomplete,
   ChoiceOutOfStock,
@@ -34,6 +36,7 @@ import {
   planVariants,
   readPlans,
 } from "./bundles";
+import type { Totals } from "./totals";
 
 export type CartLine = Omit<
   typeof orderItemTable.$inferInsert,
@@ -108,48 +111,6 @@ export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
       eq(inventoryTable.id, variantInventoryTable.inventoryId),
     )
     .where(inArray(variantInventoryTable.variantId, variantIds));
-
-export type CartDiscount = Exclude<
-  Awaited<ReturnType<typeof readDiscount>>,
-  Error
->;
-
-function discountLines(
-  lines: CartLine[],
-  { kind, value, minSubtotal, eligible }: CartDiscount,
-) {
-  const targeted = lines.filter(({ variantId }) =>
-    eligible.includes(variantId),
-  );
-  const base = targeted.reduce((sum, { totalPrice }) => sum + totalPrice, 0);
-  if (!targeted.length) {
-    return new DiscountNotApplicable(
-      "No item of the cart is eligible for this code",
-      minSubtotal,
-    );
-  }
-  if (base < minSubtotal) {
-    return new DiscountNotApplicable(
-      `This code needs ${minSubtotal} cents of eligible items`,
-      minSubtotal - base,
-    );
-  }
-  const off =
-    kind === "PERCENT"
-      ? Math.floor((base * (value ?? 0)) / 100)
-      : Math.min(kind === "AMOUNT" ? (value ?? 0) : 0, base);
-  const upTo = (subtotal: number) =>
-    base ? Number((BigInt(off) * BigInt(subtotal)) / BigInt(base)) : 0;
-  let before = 0;
-  return lines.map((line) => {
-    if (!targeted.includes(line)) {
-      return line;
-    }
-    const start = upTo(before);
-    before += line.totalPrice;
-    return { ...line, discountAmount: upTo(before) - start };
-  });
-}
 
 export async function readLines(
   tx: Tx | typeof db,
@@ -338,47 +299,71 @@ export function checkLines(
   return { lines, issues };
 }
 
-const shipping = (amount: number) =>
-  amount > FREE_SHIPPING_ABOVE ? 0 : SHIPPING_COST;
+export type Gifts = Map<string, CartLine | Error>;
 
-export function sumLines(lines: CartLine[], freeShipping = false) {
-  const total = (key: "totalPrice" | "discountAmount") =>
-    lines.reduce((sum, line) => sum + (line[key] ?? 0), 0);
-  const subtotalAmount = total("totalPrice");
-  const discountAmount = total("discountAmount");
-  const shippingAmount = freeShipping
-    ? 0
-    : shipping(subtotalAmount - discountAmount);
+export function splitGifts(lines: CartLine[], issues: Map<string, Error>) {
+  const paid = lines.filter(({ key }) => !isGift(key));
+  const gifts: Gifts = new Map(
+    lines
+      .filter(({ key }) => isGift(key))
+      .map((line) => [line.key, issues.get(line.key) ?? line]),
+  );
+  return { paid, gifts };
+}
+
+const codeApplied = (cart: Applied, code: Offer) =>
+  cart.promotions.some(
+    ({ discountId, status }) =>
+      discountId === code.discountId && status === "applied",
+  );
+
+function codeProblem(cart: Applied, code: Offer) {
+  const verdict = cart.verdictOf(code);
+  if (!verdict.ok) {
+    return new DiscountNotApplicable(
+      verdict.reason,
+      verdict.missingAmount ?? undefined,
+    );
+  }
+  if (
+    codeApplied(cart, code) &&
+    cart.totalAmount > 0 &&
+    cart.totalAmount < CARD_MINIMUM
+  ) {
+    return new DiscountNotApplicable(
+      "This code brings the total under the 0.50 card payment minimum",
+    );
+  }
+}
+
+export function priceLines(lines: CartLine[], gifts: Gifts, offers?: Offers) {
+  const cart = applyOffers(lines, offers?.list ?? [], gifts);
+  const code = offers?.code;
   return {
-    lines,
-    subtotalAmount,
-    discountAmount,
-    shippingAmount,
-    totalAmount: subtotalAmount - discountAmount + shippingAmount,
+    cart,
+    code: code
+      ? {
+          offer: code,
+          applied: codeApplied(cart, code),
+          problem: codeProblem(cart, code),
+        }
+      : undefined,
   };
 }
 
-export function priceLines(lines: CartLine[], discount?: CartDiscount) {
-  const priced = discount ? discountLines(lines, discount) : lines;
-  if (priced instanceof Error) {
-    return priced;
-  }
-  return sumLines(priced, discount?.kind === "FREE_SHIPPING");
-}
-
 export function refusal(
-  { subtotalAmount, shippingAmount, totalAmount }: ReturnType<typeof sumLines>,
-  discount?: CartDiscount,
+  { subtotalAmount, shippingAmount, totalAmount }: Totals<CartLine>,
+  problem?: DiscountNotApplicable,
 ) {
   if (subtotalAmount + shippingAmount > MAX_PRICE) {
     return new OrderAmountTooLarge();
   }
-  if (discount && totalAmount >= subtotalAmount + shipping(subtotalAmount)) {
-    return new DiscountNotApplicable("This code takes nothing off this cart");
+  if (problem) {
+    return problem;
   }
-  if (discount && totalAmount > 0 && totalAmount < CARD_MINIMUM) {
+  if (totalAmount > 0 && totalAmount < CARD_MINIMUM) {
     return new DiscountNotApplicable(
-      "This code brings the total under the 0.50 card payment minimum",
+      "The promotions bring the total under the 0.50 card payment minimum",
     );
   }
 }
@@ -387,16 +372,21 @@ export function priceCart(
   items: CartItem[],
   read: ReadLines,
   lockedIds?: Set<string>,
-  discount?: CartDiscount,
+  offers?: Offers,
 ) {
   const { lines, issues } = checkLines(items, read, lockedIds);
-  const [issue] = issues.values();
+  const [issue] = [...issues].flatMap(([key, problem]) =>
+    isGift(key) ? [] : [problem],
+  );
   if (issue) {
     return issue;
   }
-  const cart = priceLines(lines, discount);
-  if (cart instanceof Error) {
-    return cart;
-  }
-  return refusal(cart, discount) ?? cart;
+  const { paid, gifts } = splitGifts(lines, issues);
+  const { cart, code } = priceLines(paid, gifts, offers);
+  return (
+    refusal(cart, code?.problem) ?? {
+      ...cart,
+      code: code?.applied ? code.offer : null,
+    }
+  );
 }

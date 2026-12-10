@@ -230,6 +230,13 @@ export const orderResult = t.ObjectClosed({
   items: t.ArrayUnbounded(
     t.ObjectClosed({
       ...orderLine,
+      giftOf: t.Nullable(
+        t.String({
+          format: "uuid",
+          description:
+            "The promotion that added this line as a gift; null for a line the customer bought.",
+        }),
+      ),
       children: t.ArrayUnbounded(
         t.ObjectClosed({
           ...orderLine,
@@ -262,6 +269,15 @@ export const orderResult = t.ObjectClosed({
   discountCodeId: t.Nullable(uuid),
   discountCode: t.Nullable(t.String()),
   discountAmount: t.Integer(),
+  discounts: t.ArrayUnbounded(
+    t.ObjectClosed(
+      { discountId: uuid, name: t.String(), amount: t.Integer() },
+      {
+        description:
+          "Every promotion the order was given, code or automatic, with the cents it took off (shipping included).",
+      },
+    ),
+  ),
   trackingNumber: t.Nullable(t.String()),
   expiresAt: t.Date(),
   createdAt: t.Date(),

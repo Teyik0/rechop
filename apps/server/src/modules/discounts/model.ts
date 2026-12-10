@@ -7,8 +7,26 @@ export const discountKind = t.Union([
   t.Literal("PERCENT"),
   t.Literal("AMOUNT"),
   t.Literal("FREE_SHIPPING"),
+  t.Literal("FIXED_PRICE"),
 ]);
 export type discountKind = UnwrapSchema<typeof discountKind>;
+
+export const discountType = t.Union([
+  t.Literal("STANDARD"),
+  t.Literal("BUY_GET"),
+]);
+export type discountType = UnwrapSchema<typeof discountType>;
+
+export const targetRole = t.Union([t.Literal("BUY"), t.Literal("GET")]);
+export type targetRole = UnwrapSchema<typeof targetRole>;
+
+export const promotionStatus = t.Union([
+  t.Literal("applied"),
+  t.Literal("almost"),
+  t.Literal("unavailable"),
+  t.Literal("outranked"),
+]);
+export type promotionStatus = UnwrapSchema<typeof promotionStatus>;
 
 export const discountScope = t.Union([t.Literal("ORDER"), t.Literal("ITEMS")]);
 export type discountScope = UnwrapSchema<typeof discountScope>;
@@ -41,12 +59,13 @@ export const CODES_SHOWN = 500;
 
 const usageLimit = t.Integer({ minimum: 1, maximum: 1_000_000 });
 
+const roleField = { role: t.Optional(targetRole) };
 const target = t.Union([
-  t.ObjectClosed({ productId: uuid }),
-  t.ObjectClosed({ variantId: uuid }),
-  t.ObjectClosed({ categoryId: uuid }),
-  t.ObjectClosed({ collectionId: uuid }),
-  t.ObjectClosed({ inventoryId: uuid }),
+  t.ObjectClosed({ productId: uuid, ...roleField }),
+  t.ObjectClosed({ variantId: uuid, ...roleField }),
+  t.ObjectClosed({ categoryId: uuid, ...roleField }),
+  t.ObjectClosed({ collectionId: uuid, ...roleField }),
+  t.ObjectClosed({ inventoryId: uuid, ...roleField }),
 ]);
 export type target = UnwrapSchema<typeof target>;
 
@@ -65,44 +84,80 @@ type When = Date | string | number;
 interface DiscountRule {
   appliesTo: discountScope;
   endsAt?: When | null;
+  getQuantity?: number | null;
   kind: discountKind;
+  minQuantity?: number;
   startsAt?: When;
   targets?: target[];
+  type?: discountType;
   value?: number | null;
 }
 
-const ruleBreak = ({
+const kindBreak = ({
   kind,
   value,
   appliesTo,
-  targets = [],
-  startsAt,
-  endsAt,
+  minQuantity = 1,
 }: DiscountRule) => {
   if (kind === "PERCENT" && !(value && value <= 100)) {
     return "A PERCENT discount needs a value from 1 to 100";
   }
-  if (kind === "AMOUNT" && !value) {
-    return "An AMOUNT discount needs a value in cents";
+  if ((kind === "AMOUNT" || kind === "FIXED_PRICE") && !value) {
+    return `An ${kind} discount needs a value in cents`;
   }
   if (kind === "FREE_SHIPPING" && value !== undefined && value !== null) {
     return "A FREE_SHIPPING discount takes no value";
   }
-  if ((appliesTo === "ITEMS") !== targets.length > 0) {
-    return "ITEMS needs at least one target, ORDER takes none";
-  }
-  const keys = targets.map((one) => Object.entries(one).join(":"));
-  if (new Set(keys).size !== keys.length) {
-    return "A target can only appear once";
-  }
-  if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
-    return "endsAt must come after startsAt";
+  if (kind === "FIXED_PRICE" && (appliesTo !== "ITEMS" || minQuantity < 2)) {
+    return "A FIXED_PRICE discount prices groups of minQuantity (2 or more) targeted items";
   }
   return "";
 };
 
+const typeBreak = ({
+  type = "STANDARD",
+  kind,
+  appliesTo,
+  getQuantity,
+  targets = [],
+}: DiscountRule) => {
+  const gets = targets.filter(({ role }) => role === "GET").length;
+  if (type === "STANDARD") {
+    if (getQuantity !== undefined && getQuantity !== null) {
+      return "Only a BUY_GET discount takes a getQuantity";
+    }
+    if (gets) {
+      return "Only a BUY_GET discount takes GET targets";
+    }
+    return (appliesTo === "ITEMS") === targets.length > 0
+      ? ""
+      : "ITEMS needs at least one target, ORDER takes none";
+  }
+  if (kind !== "PERCENT" || appliesTo !== "ITEMS") {
+    return "A BUY_GET discount is a PERCENT off its GET items, with appliesTo ITEMS";
+  }
+  if (!getQuantity) {
+    return "A BUY_GET discount needs a getQuantity";
+  }
+  return gets ? "" : "A BUY_GET discount needs at least one GET target";
+};
+
+const ruleBreak = (rule: DiscountRule) => {
+  const { targets = [], startsAt, endsAt } = rule;
+  const keys = targets.map(({ role = "BUY", ...one }) =>
+    [role, ...Object.entries(one)].join(":"),
+  );
+  if (new Set(keys).size !== keys.length) {
+    return "A target can only appear once per role";
+  }
+  if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
+    return "endsAt must come after startsAt";
+  }
+  return kindBreak(rule) || typeBreak(rule);
+};
+
 const DISCOUNT_RULES =
-  "PERCENT takes a value from 1 to 100, AMOUNT a value in cents, FREE_SHIPPING none. ITEMS needs at least one target, ORDER none; each target once. endsAt comes after startsAt.";
+  "PERCENT takes a value from 1 to 100, AMOUNT a value in cents, FIXED_PRICE the price in cents of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING none. STANDARD: ITEMS needs at least one target, ORDER none. BUY_GET: a PERCENT off getQuantity GET items for each minQuantity BUY items (every item when it has no BUY target), appliesTo ITEMS; a single GET variant target is added to the cart as a gift, once per order. Each target once per role. endsAt comes after startsAt. An automatic discount applies without a code; combinable discounts stack, the others never.";
 
 export const ruleFields = {
   name: t.String({
@@ -111,16 +166,28 @@ export const ruleFields = {
     pattern: "\\S",
     error: "Name the discount with at least one non-space character.",
   }),
+  type: t.Optional(discountType),
   kind: discountKind,
   value: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: MAX_PRICE }))),
   appliesTo: discountScope,
+  automatic: t.Optional(t.Boolean()),
+  combinable: t.Optional(t.Boolean()),
   targets: t.Optional(t.Array(target, { maxItems: 500 })),
   minSubtotal: t.Integer({ minimum: 0, maximum: MAX_PRICE }),
+  minQuantity: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+  getQuantity: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: 100 }))),
   oncePerCustomer: t.Boolean(),
   active: t.Boolean(),
   startsAt: t.Date(),
   endsAt: t.Nullable(t.Date()),
 };
+
+const postBreak = (
+  body: DiscountRule & { automatic?: boolean; codes?: unknown },
+) =>
+  Boolean(body.automatic) === Boolean(body.codes)
+    ? "An automatic discount takes no codes, any other needs its first codes"
+    : ruleBreak(body);
 
 export const postBody = t.Refine(
   t.ObjectClosed(
@@ -131,12 +198,12 @@ export const postBody = t.Refine(
       active: t.Optional(ruleFields.active),
       startsAt: t.Optional(ruleFields.startsAt),
       endsAt: t.Optional(ruleFields.endsAt),
-      codes: codesBody,
+      codes: t.Optional(codesBody),
     },
     { description: DISCOUNT_RULES },
   ),
-  (body) => !ruleBreak(body),
-  ruleBreak,
+  (body) => !postBreak(body),
+  postBreak,
 );
 export type postBody = UnwrapSchema<typeof postBody>;
 
@@ -189,13 +256,26 @@ export const targetResult = t.ObjectClosed({
 });
 export type targetResult = UnwrapSchema<typeof targetResult>;
 
+export const discountTarget = t.ObjectClosed({
+  type: targetType,
+  role: targetRole,
+  id: uuid,
+  name: t.String(),
+  detail: t.Nullable(t.String()),
+});
+
 const discountFields = {
   id: uuid,
   name: ruleFields.name,
+  type: discountType,
   kind: discountKind,
   value: t.Nullable(t.Integer()),
   appliesTo: discountScope,
+  automatic: t.Boolean(),
+  combinable: t.Boolean(),
   minSubtotal: t.Integer(),
+  minQuantity: t.Integer(),
+  getQuantity: t.Nullable(t.Integer()),
   oncePerCustomer: t.Boolean(),
   active: t.Boolean(),
   startsAt: t.Date(),
@@ -212,7 +292,12 @@ export const discountRow = t.ObjectClosed({
     limit: t.Nullable(t.Integer()),
   }),
   targets: t.ArrayUnbounded(
-    t.ObjectClosed({ type: targetType, count: t.Integer(), name: t.String() }),
+    t.ObjectClosed({
+      type: targetType,
+      role: targetRole,
+      count: t.Integer(),
+      name: t.String(),
+    }),
   ),
 });
 export type discountRow = UnwrapSchema<typeof discountRow>;
@@ -222,7 +307,7 @@ export const discountResult = t.ObjectClosed({
   version: t.Integer(),
   createdAt: t.Date(),
   updatedAt: t.Date(),
-  targets: t.ArrayUnbounded(targetResult),
+  targets: t.ArrayUnbounded(discountTarget),
   codes: t.Array(codeResult, { maxItems: CODES_SHOWN }),
   codeCount: t.Integer(),
   reach: t.ObjectClosed({

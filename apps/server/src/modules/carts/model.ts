@@ -1,6 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
-import { discountCode } from "../discounts/model";
+import { discountCode, promotionStatus } from "../discounts/model";
 import { MAX_QUANTITY } from "../orders/constants";
 import {
   cartItem,
@@ -89,11 +89,37 @@ export const pickedChoice = t.ObjectClosed({
 });
 export type LineIssue = UnwrapSchema<typeof LineIssue>;
 
+export const promotion = t.ObjectClosed(
+  {
+    discountId: uuid,
+    name: t.String(),
+    code: t.Nullable(t.String()),
+    status: promotionStatus,
+    amount: t.Integer({
+      description:
+        "Cents this promotion takes off the cart, shipping included; 0 unless applied.",
+    }),
+    missingQuantity: t.Nullable(t.Integer({ minimum: 0 })),
+    missingAmount: t.Nullable(t.Integer({ minimum: 0 })),
+  },
+  {
+    description:
+      "A promotion the cart reaches: applied, almost (missingQuantity more items or missingAmount more cents of eligible items unlock it), unavailable (its gift is out of stock) or outranked (another promotion gives more and they do not stack).",
+  },
+);
+
 export const cart = t.ObjectClosed({
   lines: t.ArrayUnbounded(
     t.ObjectClosed({
       id: t.Nullable(uuid),
       variantId: uuid,
+      giftOf: t.Nullable(
+        t.String({
+          format: "uuid",
+          description:
+            "The promotion that adds this line to the cart as a gift; null for a line the customer added. A gift line is not part of the stored cart: it follows its promotion.",
+        }),
+      ),
       selections: t.ArrayUnbounded(pickedChoice),
       productId: uuid,
       productName: t.String(),
@@ -122,6 +148,7 @@ export const cart = t.ObjectClosed({
       missing: t.Nullable(t.Integer({ minimum: 0 })),
     }),
   ),
+  promotions: t.ArrayUnbounded(promotion),
   subtotalAmount: t.Integer(),
   discountAmount: t.Integer(),
   shippingAmount: t.Integer(),

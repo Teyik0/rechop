@@ -4,6 +4,9 @@ or {
   `$db.update(orderItemTable)` as $call where {
     register_diagnostic(span=$call, message="OrderItem is a checkout snapshot: never update it")
   },
+  `$db.update(orderDiscountTable)` as $call where {
+    register_diagnostic(span=$call, message="OrderDiscount is a checkout snapshot: never update it")
+  },
   or {
     JsPropertyObjectMember(name = $column),
     JsShorthandPropertyObjectMember(name = $column)

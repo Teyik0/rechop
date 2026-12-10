@@ -70,9 +70,13 @@ export class DiscountCodeTaken extends HTTPError.id(
 }
 
 export class DiscountInUse extends HTTPError.id("DISCOUNT_IN_USE", "Conflict") {
-  static readonly constraints = ["23001:Order_discountCodeId_fkey"];
+  static readonly constraints = [
+    "23001:Order_discountCodeId_fkey",
+    "23001:OrderDiscount_discountId_fkey",
+    "23001:OrderItem_giftOf_fkey",
+  ];
   override readonly detail =
-    "Orders used this code: deactivate the discount instead of deleting it";
+    "Orders used this discount: deactivate it instead of deleting it";
 }
 
 export class DiscountTargetNotFound extends HTTPError.id(
@@ -95,4 +99,12 @@ export class DiscountPeriodInvalid extends HTTPError.id(
 ) {
   static readonly constraints = ["23514:Discount_period_check"];
   override readonly detail = "endsAt must come after startsAt";
+}
+
+export class DiscountAutomatic extends HTTPError.id(
+  "DISCOUNT_AUTOMATIC",
+  "Conflict",
+) {
+  override readonly detail =
+    "An automatic discount applies without codes: delete its codes or keep it manual";
 }

@@ -234,7 +234,7 @@ describe.concurrent("MCP", () => {
     });
     expect(tools.get("create_discount")).toMatchObject({
       annotations: { readOnlyHint: false, destructiveHint: false },
-      inputSchema: { required: expect.arrayContaining(["codes"]) },
+      inputSchema: { required: ["name", "kind", "appliesTo"] },
     });
     expect(tools.get("update_discount")).toMatchObject({
       inputSchema: { required: expect.arrayContaining(["x_version", "id"]) },

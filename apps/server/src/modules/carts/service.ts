@@ -3,7 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { cartItemTable, cartTable } from "../../../drizzle/schema";
 import { limitAttempts } from "../discounts/helpers/attempts";
-import { readDiscount } from "../discounts/helpers/redeem";
+import { readOffers } from "../discounts/helpers/redeem";
 import type * as LocaleModel from "../locales/model";
 import { orderService } from "../orders/service";
 import { CartEmpty, CartFull } from "./errors";
@@ -79,7 +79,7 @@ export const cartService = {
         }
         const { next, writes } = patched;
         const discount = discountCode
-          ? await readDiscount(tx, {
+          ? await readOffers(tx, {
               code: discountCode,
               userId,
               variantIds: next.map(({ variantId }) => variantId),
@@ -114,7 +114,7 @@ export const cartService = {
         if (discountCode !== undefined) {
           await tx
             .update(cartTable)
-            .set({ discountCodeId: discount?.codeId ?? null })
+            .set({ discountCodeId: discount?.code?.codeId ?? null })
             .where(eq(cartTable.userId, userId));
         }
         return await readPricedCart(tx, userId, locale);

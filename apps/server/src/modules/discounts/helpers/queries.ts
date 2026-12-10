@@ -24,6 +24,7 @@ import {
   discountCodeTable,
   discountTable,
   discountTargetTable,
+  orderDiscountTable,
   orderTable,
 } from "../../../../drizzle/schema";
 import { PAID_STATUSES } from "../../orders/constants";
@@ -60,7 +61,12 @@ const untargeted = and(
     db
       .select({ id: discountTargetTable.id })
       .from(discountTargetTable)
-      .where(eq(discountTargetTable.discountId, discountTable.id)),
+      .where(
+        and(
+          eq(discountTargetTable.discountId, discountTable.id),
+          sql`${discountTargetTable.role} = case ${discountTable.type} when 'BUY_GET' then 'GET' else 'BUY' end::"DiscountTargetRole"`,
+        ),
+      ),
   ),
 );
 export const state = sql<DiscountModel.discountState>`case
@@ -68,16 +74,21 @@ export const state = sql<DiscountModel.discountState>`case
   when ${untargeted} then 'ended'
   when ${discountTable.startsAt} > ${clock} then 'scheduled'
   when ${discountTable.endsAt} <= ${clock} then 'ended'
-  when not ${redeemable} then 'used_up'
+  when not (${discountTable.automatic} or ${redeemable}) then 'used_up'
   else 'live' end`;
 
 export const discountColumns = {
   id: discountTable.id,
   name: discountTable.name,
+  type: discountTable.type,
   kind: discountTable.kind,
   value: discountTable.value,
   appliesTo: discountTable.appliesTo,
+  automatic: discountTable.automatic,
+  combinable: discountTable.combinable,
   minSubtotal: discountTable.minSubtotal,
+  minQuantity: discountTable.minQuantity,
+  getQuantity: discountTable.getQuantity,
   oncePerCustomer: discountTable.oncePerCustomer,
   active: discountTable.active,
   startsAt: discountTable.startsAt,
@@ -105,11 +116,11 @@ export const searched = (q?: string) =>
 
 export const usedBy = (discountId: SQL | AnyColumn) =>
   inArray(
-    orderTable.discountCodeId,
+    orderTable.id,
     db
-      .select({ id: discountCodeTable.id })
-      .from(discountCodeTable)
-      .where(eq(discountCodeTable.discountId, discountId)),
+      .select({ id: orderDiscountTable.orderId })
+      .from(orderDiscountTable)
+      .where(eq(orderDiscountTable.discountId, discountId)),
   );
 
 const codeColumns = {
