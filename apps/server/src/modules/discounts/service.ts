@@ -241,7 +241,7 @@ export const discountService = {
     ...discount
   }: DiscountModel.patchBody & uuidGuard & ExpectedVersion) {
     return await catchConstraints(
-      [...writeFailures, DiscountAutomatic],
+      writeFailures,
       db.transaction(async (tx) => {
         const invalid = await reviewNames(tx, id, translations);
         if (invalid) {
@@ -256,7 +256,6 @@ export const discountService = {
           .update(discountTable)
           .set({
             type: "STANDARD",
-            automatic: false,
             combinable: false,
             minQuantity: 1,
             getQuantity: null,

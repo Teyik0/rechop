@@ -110,5 +110,5 @@
     }
   ],
   "cart_promotion_missing_amount": "Encore {amount} d’articles éligibles pour profiter de « {promotion} ».",
-  "cart_promotion_unavailable": "Le cadeau de « {promotion} » est épuisé pour le moment."
+  "cart_promotion_unavailable": "Le cadeau de « {promotion} » est indisponible pour le moment."
 }

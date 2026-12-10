@@ -193,7 +193,6 @@ export const ruleFields = {
   kind: discountKind,
   value: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: MAX_PRICE }))),
   appliesTo: discountScope,
-  automatic: t.Optional(t.Boolean()),
   combinable: t.Optional(t.Boolean()),
   targets: t.Optional(t.Array(target, { maxItems: 500 })),
   minSubtotal: t.Integer({ minimum: 0, maximum: MAX_PRICE }),
@@ -217,6 +216,7 @@ export const postBody = t.Refine(
   t.ObjectClosed(
     {
       ...ruleFields,
+      automatic: t.Optional(t.Boolean()),
       translations: textTranslations(discountName),
       minSubtotal: t.Optional(ruleFields.minSubtotal),
       oncePerCustomer: t.Optional(ruleFields.oncePerCustomer),

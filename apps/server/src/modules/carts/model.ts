@@ -107,7 +107,7 @@ export const promotion = t.ObjectClosed(
   },
   {
     description:
-      "A promotion the cart reaches: applied, almost (missingQuantity more items or missingAmount more cents of eligible items unlock it), unavailable (its gift is out of stock) or outranked (another promotion gives more and they do not stack).",
+      "A promotion the cart reaches: applied, almost (missingQuantity more items or missingAmount more cents of eligible items unlock it), unavailable (its gift cannot be added for now: out of stock or no longer sold on its own) or outranked (another promotion gives more and they do not stack).",
   },
 );
 

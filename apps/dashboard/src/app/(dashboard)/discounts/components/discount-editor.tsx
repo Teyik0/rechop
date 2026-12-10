@@ -208,8 +208,7 @@ const shopTime = t.String({
 });
 const savedFields = t.Object({
   name: localized(DiscountModel.discountName),
-  ...t.Omit(t.Object(DiscountModel.ruleFields), ["targets", "automatic"])
-    .properties,
+  ...t.Omit(t.Object(DiscountModel.ruleFields), ["targets"]).properties,
   targets: t.Array(DiscountModel.discountTarget, {
     description:
       "Copy each target as search_discount_targets returns it, with role BUY (eligible or bought items) or GET (offered items, BUY_GET only).",
@@ -219,7 +218,7 @@ const savedFields = t.Object({
 });
 const newFields = t.Object({
   ...savedFields.properties,
-  automatic: DiscountModel.ruleFields.automatic,
+  automatic: DiscountModel.postBody.properties.automatic,
   codes: DiscountModel.codesBody,
 });
 
@@ -304,7 +303,6 @@ function ruleOf(value: Fields, saved?: Discount) {
     kind,
     ...(kind === "FREE_SHIPPING" ? {} : { value: value.value ?? 0 }),
     appliesTo,
-    automatic: saved ? saved.automatic : value.automatic,
     combinable: value.combinable,
     targets:
       appliesTo === "ITEMS" || buyGet
@@ -1421,6 +1419,7 @@ async function createDiscount(
   const codes = value.automatic ? undefined : value.codes;
   const { data, error } = await api.discounts.post({
     ...rule,
+    automatic: value.automatic,
     translations: translationsOf(value.name),
     ...(value.startsAt ? { startsAt } : {}),
     ...(codes ? { codes } : {}),

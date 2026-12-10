@@ -123,5 +123,5 @@
     }
   ],
   "cart_promotion_missing_amount": "Add {amount} more in eligible items to get “{promotion}”.",
-  "cart_promotion_unavailable": "The gift from “{promotion}” is out of stock for now."
+  "cart_promotion_unavailable": "The gift from “{promotion}” is unavailable for now."
 }

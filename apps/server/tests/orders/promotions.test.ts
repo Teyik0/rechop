@@ -801,7 +801,7 @@ describe.concurrent("Promotions", () => {
     await expectNoDrift(testDb);
   });
 
-  test("a discount with codes never becomes automatic, through the API or the database", async () => {
+  test("a discount keeps the trigger it was created with; the database refuses codes on an automatic one", async () => {
     const [spice] = await variants(1000);
     expectDefined(spice);
     const rule = {
@@ -810,28 +810,35 @@ describe.concurrent("Promotions", () => {
       appliesTo: "ITEMS" as const,
       targets: [{ variantId: spice.id }],
     };
-    const promo = await withCode(rule);
-    const { error } = await admin.discounts({ id: promo.id }).patch(
-      {
-        ...rule,
-        automatic: true,
-        minSubtotal: 0,
-        oncePerCustomer: false,
-        active: true,
-        startsAt: promo.startsAt,
-        endsAt: null,
-      },
-      { headers: { "x-version": promo.version } },
-    );
-    expect(error?.value).toMatchObject({ code: "DISCOUNT_AUTOMATIC" });
+    const promo = await automatic(rule);
+    const replaced = {
+      ...rule,
+      value: 200,
+      minSubtotal: 0,
+      oncePerCustomer: false,
+      active: true,
+      startsAt: promo.startsAt,
+      endsAt: null,
+    };
+    const { data: edited } = await admin
+      .discounts({ id: promo.id })
+      .patch(replaced, { headers: { "x-version": promo.version } });
+    expect(edited).toMatchObject({ automatic: true, value: 200, version: 2 });
+    const switched = await admin
+      .discounts({ id: promo.id })
+      .patch({ ...replaced, automatic: false } as typeof replaced, {
+        headers: { "x-version": 2 },
+      });
+    expect(switched.status).toBe(422);
+    const coded = await withCode(rule);
     expect(
       (async () =>
         await testDb.db
           .update(discountTable)
           .set({ automatic: true })
-          .where(eq(discountTable.id, promo.id)))(),
+          .where(eq(discountTable.id, coded.id)))(),
     ).rejects.toThrow();
-    const { data } = await admin.discounts({ id: promo.id }).get();
+    const { data } = await admin.discounts({ id: coded.id }).get();
     expect(data).toMatchObject({ automatic: false, version: 1 });
   });
 

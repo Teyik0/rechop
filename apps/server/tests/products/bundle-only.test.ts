@@ -417,6 +417,7 @@ describe.concurrent("Variants sold only inside packs", () => {
         appliesTo: "ORDER",
         getQuantity: 1,
         automatic: true,
+        active: false,
         gift: true,
         targets: [{ variantId, role: "GET" }],
       });
