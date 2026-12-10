@@ -99,10 +99,12 @@ const ACTION =
 
 export function ImagesCard({
   description,
+  disabled = false,
   onChange,
   value,
 }: {
   description: string;
+  disabled?: boolean;
   onChange: (value: ImageDraft[]) => void;
   value: ImageDraft[];
 }) {
@@ -115,16 +117,18 @@ export function ImagesCard({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ProductImages onChange={onChange} value={value} />
+        <ProductImages disabled={disabled} onChange={onChange} value={value} />
       </CardContent>
     </Card>
   );
 }
 
 export function ProductImages({
+  disabled = false,
   onChange,
   value,
 }: {
+  disabled?: boolean;
   onChange: (value: ImageDraft[]) => void;
   value: ImageDraft[];
 }) {
@@ -165,6 +169,7 @@ export function ProductImages({
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {value.map((draft, index) => (
           <ImageTile
+            disabled={disabled}
             draft={draft}
             index={index}
             key={draft.key}
@@ -209,26 +214,33 @@ export function ProductImages({
 }
 
 function ImageTile({
+  disabled,
   draft,
   index,
   onCover,
   onRemove,
   onReplace,
 }: {
+  disabled: boolean;
   draft: ImageDraft;
   index: number;
   onCover: () => void;
   onRemove?: () => void;
   onReplace: (file: File) => void;
 }) {
-  const { isDragging, ref } = useSortable({ id: draft.key, index });
+  const { isDragging, ref } = useSortable({
+    disabled,
+    id: draft.key,
+    index,
+  });
   const src = useObjectUrl(draft.file) ?? draft.url;
 
   return (
     <li
       aria-label={`Image ${index + 1}${index ? "" : ", cover"}`}
       className={cn(
-        "group bg-muted focus-visible:ring-ring/50 relative aspect-square cursor-grab touch-manipulation overflow-hidden rounded-lg border outline-none first:col-span-2 first:row-span-2 focus-visible:ring-3",
+        "group bg-muted focus-visible:ring-ring/50 relative aspect-square touch-manipulation overflow-hidden rounded-lg border outline-none first:col-span-2 first:row-span-2 focus-visible:ring-3",
+        disabled ? "cursor-default" : "cursor-grab",
         isDragging && "cursor-grabbing opacity-60 shadow-lg",
       )}
       ref={ref}

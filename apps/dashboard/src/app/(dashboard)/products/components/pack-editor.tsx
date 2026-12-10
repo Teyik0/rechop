@@ -471,6 +471,7 @@ export function PackEditor({
                 {(field) => (
                   <ImagesCard
                     description="For the pack itself. Drag to reorder: the first is the cover. Items keep their own photos, shown in “Dans ce coffret”."
+                    disabled={busy}
                     onChange={field.handleChange}
                     value={field.state.value}
                   />
