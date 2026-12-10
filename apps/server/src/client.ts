@@ -1,9 +1,10 @@
 import { treaty } from "@elysia/eden";
+import { furinSync } from "@teyik0/furin/client";
 
 import type { App } from "./index";
 
 /** Typed Eden client for apps that cannot share this package's Elysia version. */
-export const createApiClient = (url: string) => treaty<App>(url);
+export const createApiClient = (url: string) => treaty<App>(url).use(furinSync);
 
 export const PUBLIC_ORIGIN_HEADER = "x-public-origin";
 export const SHOPPER_IP_HEADER = "x-shopper-ip";

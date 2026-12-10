@@ -1,11 +1,11 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
-import type { publicListItem } from "@spice-world/server/modules/products/model";
 import { getQuery } from "@spice-world/server/modules/products/model";
 import { defineRoute, useLocale } from "@teyik0/furin";
+import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import { ProductCard } from "../../components/product-card";
 import { api } from "../../lib/api";
@@ -35,7 +35,7 @@ export const route = defineRoute("/collection/")
           familyIds((await listed).data ?? [], query.categories);
         return families?.length === 0
           ? null
-          : await api.products.get({
+          : await api.products.get.live({
               query: listQuery(query, locale, families, 0),
             });
       })(),
@@ -226,7 +226,6 @@ export const route = defineRoute("/collection/")
             <Results
               categoryIds={familyIds(categories, query.categories)}
               families={families}
-              first={products}
               key={JSON.stringify([locale, query])}
               locale={locale}
               query={query}
@@ -284,59 +283,42 @@ const listQuery = (
 function Results({
   categoryIds,
   families,
-  first,
   locale,
   query,
   since,
 }: {
   categoryIds: string[] | undefined;
   families: Map<string, string>;
-  first: publicListItem[];
   locale: languageCode;
   query: CatalogQuery;
   since: number;
 }) {
-  const [pages, setPages] = useState([first]);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
+    (index) =>
+      api.products.get.live({
+        query: listQuery(query, locale, categoryIds, index),
+      }),
+    { next: (last) => last.length > PAGE },
+  );
   const sentinel = useRef<HTMLDivElement>(null);
   const products = pages.flatMap((page) => page.slice(0, PAGE));
-  const hasNext = (pages.at(-1)?.length ?? 0) > PAGE;
-  const loadMore = async () => {
-    setLoading(true);
-    try {
-      const { data, error } = await api.products.get({
-        query: listQuery(query, locale, categoryIds, pages.length),
-      });
-      setFailed(error !== null);
-      if (data) {
-        setPages((previous) => [...previous, data]);
-      }
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  };
-  const autoLoad = hasNext && !(loading || failed);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: observe again after each page, so a sentinel still in view loads the next one
   useEffect(() => {
     const target = sentinel.current;
-    if (!(autoLoad && target)) {
+    if (!(target && hasNext) || isFetching || error) {
       return;
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry?.isIntersecting) {
           observer.disconnect();
-          loadMore();
+          fetchNext();
         }
       },
       { rootMargin: "800px 0px" },
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [autoLoad, pages.length]);
+  }, [error, fetchNext, hasNext, isFetching]);
   return (
     <>
       <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 md:grid-cols-4">
@@ -355,18 +337,18 @@ function Results({
         className="text-label grid justify-items-center gap-3 pt-10 uppercase"
         ref={sentinel}
       >
-        {failed ? <p role="alert">{m.catalog_load_more_failed()}</p> : null}
-        {loading && !failed ? (
+        {error ? <p role="alert">{m.catalog_load_more_failed()}</p> : null}
+        {isFetching && !error ? (
           <p aria-live="polite">{m.catalog_loading()}</p>
         ) : null}
-        {hasNext && failed ? (
+        {error ? (
           <button
             className={ghost}
-            disabled={loading}
-            onClick={loadMore}
+            disabled={isFetching}
+            onClick={fetchNext}
             type="button"
           >
-            {loading ? m.catalog_loading() : m.catalog_load_more()}
+            {isFetching ? m.catalog_loading() : m.catalog_load_more()}
           </button>
         ) : null}
         <p className="opacity-80">
