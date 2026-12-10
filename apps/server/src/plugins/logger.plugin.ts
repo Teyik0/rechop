@@ -39,7 +39,8 @@ export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
   })
   .derive("global", () => {
     const log = useLogger();
-    log.set({ traceId: getCurrentSpan()?.spanContext().traceId });
+    const span = getCurrentSpan()?.spanContext();
+    log.set({ traceId: span?.traceId, spanId: span?.spanId });
     return { log };
   })
   .onError("global", ({ error }) => {

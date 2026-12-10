@@ -146,9 +146,8 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          # Dummies: tests/setup.ts overrides the Stripe secret keys, Axiom is disabled in test.
+          # Dummy: tests/setup.ts overrides the Stripe secret keys.
           STRIPE_PUBLISHABLE_KEY: pk_test_dummy
-          AXIOM_TOKEN: dummy
         run: bun run test
 
   build:
