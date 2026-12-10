@@ -25,7 +25,7 @@ const provider = new NodeTracerProvider({
               url: "https://api.axiom.co/v1/traces",
               headers: {
                 Authorization: `Bearer ${env.AXIOM_TOKEN}`,
-                "X-Axiom-Dataset": "spice-world",
+                "X-Axiom-Dataset": "spice-world-traces",
               },
             }),
           ),
