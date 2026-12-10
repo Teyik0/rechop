@@ -17,7 +17,7 @@ import { Security } from "./components/security";
 
 export const route = defineRoute("/account/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers, locale, redirect }) => {
+  .loader(async ({ headers, locale, redirect, request }) => {
     const cookie = { cookie: headers.cookie ?? "" };
     const session = await authClient.getSession({
       query: { disableCookieCache: true },
@@ -75,6 +75,7 @@ export const route = defineRoute("/account/")
       apps,
       current: session.data.session.id,
       hasPassword,
+      mcpUrl: new URL("/shop/mcp", request.url).href,
       orders,
       security,
       user,
@@ -87,7 +88,7 @@ export const route = defineRoute("/account/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ apps, current, hasPassword, orders, security, user }) => (
+  .page(({ apps, current, hasPassword, mcpUrl, orders, security, user }) => (
     <>
       <Hero
         aside={<SignOut />}
@@ -140,7 +141,7 @@ export const route = defineRoute("/account/")
           </Section>
           <Section id="assistants" title={m.account_section_assistants()}>
             <Deferred resolve={apps}>
-              {(list) => <Assistants apps={list} />}
+              {(list) => <Assistants apps={list} mcpUrl={mcpUrl} />}
             </Deferred>
           </Section>
         </div>

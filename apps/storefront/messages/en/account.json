@@ -91,5 +91,11 @@
   "account_assistant_write": "Authorized on {date} · Read and edit",
   "account_assistants_empty": "No assistant has access to your account.",
   "account_assistant_revoke": "Revoke access",
-  "account_assistant_revoke_confirm": "Confirm removal"
+  "account_assistant_revoke_confirm": "Confirm removal",
+  "account_connect_title": "Connect an assistant",
+  "account_connect_hint": "Add this address to an AI assistant that supports MCP connectors, then sign in to approve access.",
+  "account_connect_claude": "In Claude: Customize → Connectors → Add custom connector.",
+  "account_connect_copy": "Copy",
+  "account_connect_copied": "Copied",
+  "account_connect_copy_failed": "Couldn’t copy. Select the address to copy it."
 }

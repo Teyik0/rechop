@@ -5,11 +5,20 @@ import { api } from "../../../lib/api";
 import { formatDate } from "../../../lib/format";
 import { textLink } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
-import { Action, Item, Row } from "./row";
+import { Action, Failure, Item, Row } from "./row";
 
-export function Assistants({ apps }: { apps: appItem[] }) {
+export function Assistants({
+  apps,
+  mcpUrl,
+}: {
+  apps: appItem[];
+  mcpUrl: string;
+}) {
   return (
     <div className="border-ink border-t">
+      <Row label={m.account_connect_title()}>
+        <Connect mcpUrl={mcpUrl} />
+      </Row>
       <Row label={m.account_assistants_title()}>
         <div className="col-span-2 grid gap-3.5">
           <p className="text-mute max-w-[52ch] text-[13px]">
@@ -96,5 +105,41 @@ function Revoke({ clientId }: { clientId: string }) {
     >
       {m.account_assistant_revoke()}
     </button>
+  );
+}
+
+function Connect({ mcpUrl }: { mcpUrl: string }) {
+  const [copied, setCopied] = useState<boolean>();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(mcpUrl);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="col-span-2 grid gap-3.5">
+      <p className="text-mute max-w-[52ch] text-[13px]">
+        {m.account_connect_hint()}
+      </p>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <code
+          className="border-ink/24 min-w-0 flex-1 truncate border bg-white px-3 py-2.5 font-mono text-[13px]"
+          translate="no"
+        >
+          {mcpUrl}
+        </code>
+        <button className={textLink} onClick={copy} type="button">
+          <span aria-live="polite">
+            {copied ? m.account_connect_copied() : m.account_connect_copy()}
+          </span>
+        </button>
+      </div>
+      {copied === false ? (
+        <Failure>{m.account_connect_copy_failed()}</Failure>
+      ) : null}
+      <p className="text-mute text-[13px]">{m.account_connect_claude()}</p>
+    </div>
   );
 }
