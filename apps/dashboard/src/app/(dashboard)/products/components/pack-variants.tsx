@@ -71,12 +71,7 @@ import {
   targetKey,
 } from "./pack-draft";
 import { PriceInput } from "./product-variants";
-
-const STOCK_TONE = {
-  in: ["text-muted-foreground", "In stock"],
-  low: ["text-warning", "Low stock"],
-  out: ["text-destructive", "Out of stock"],
-} as const;
+import { STOCK_STATE } from "./stock";
 
 const FOUND = {
   variant: (
@@ -360,7 +355,7 @@ function StockCell({ options }: { options: OptionDraft[] }) {
       state = "low";
     }
   }
-  const [tone, text] = STOCK_TONE[state];
+  const [tone, text] = STOCK_STATE[state];
   return <span className={`text-xs ${tone}`}>{text}</span>;
 }
 

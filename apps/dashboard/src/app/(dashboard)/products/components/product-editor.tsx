@@ -1,6 +1,5 @@
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
-import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 import {
   localeEntries,
@@ -116,6 +115,7 @@ import {
   replacedStocks,
   sentStock,
   settle,
+  STOCK_STATE,
   stockDraft,
   stockDraftOf,
   stockOperations,
@@ -128,14 +128,6 @@ export const STATUS_HINTS = {
   PUBLISHED: "Visible in the store.",
   ARCHIVED: "Hidden, kept for past orders.",
 } satisfies Record<Product["status"], string>;
-const AVAILABILITY = {
-  in: ["text-success", "In stock"],
-  low: ["text-warning", "Low stock"],
-  out: ["text-destructive", "Out of stock"],
-} as const satisfies Record<
-  InventoryModel.stockState,
-  readonly [string, string]
->;
 const STOCK_LAYOUT = {
   VARIANT: "stock per variant",
   SHARED: "shared stock",
@@ -357,7 +349,7 @@ function ProductHeader({
 
 function ListingSummary({ product }: { product: Product }) {
   const { layout } = stockDraftOf(product);
-  const [tone, availability] = AVAILABILITY[product.stockState];
+  const [tone, availability] = STOCK_STATE[product.stockState];
   const soldOut = product.variants.filter((v) => v.stockState === "out").length;
   const stats = [
     ["Price Range", <Price key="price" {...product} />],
@@ -472,7 +464,7 @@ function Readiness({
       label: "Stock",
       ok: product?.stockState === "in",
       detail: product
-        ? AVAILABILITY[product.stockState][1]
+        ? STOCK_STATE[product.stockState][1]
         : "Checked on first save",
     },
     ...packChecks(product, stock, locale),

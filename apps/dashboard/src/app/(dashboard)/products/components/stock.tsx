@@ -20,6 +20,15 @@ import { Value } from "typebox/value";
 import { unitsOf } from "../../../../lib/format";
 import type { Product } from "./product-view";
 
+export const STOCK_STATE = {
+  in: ["text-muted-foreground", "In stock"],
+  low: ["text-warning", "Low stock"],
+  out: ["text-destructive", "Out of stock"],
+} as const satisfies Record<
+  InventoryModel.stockState,
+  readonly [string, string]
+>;
+
 type Attribute = Product["category"]["attributes"][number];
 type Update = NonNullable<ProductModel.variantOperations["update"]>[number];
 
