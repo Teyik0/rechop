@@ -1,0 +1,48 @@
+packages/ui/src/components/form.tsx
+  s_f7b6c6397f52e7::t_c0c6673f690729 230-234
+  s_f7b6c6397f52e7::t_45125fa307921b 60
+apps/dashboard/src/lib/format.ts
+  s_f7b6c6397f52e7::t_9b22b3e287af01 16,20
+  s_f7b6c6397f52e7::t_1364e01a49ddbb 17-19
+apps/dashboard/src/app/(dashboard)/products/components/pack-variants.tsx
+  s_f7b6c6397f52e7::t_1364e01a49ddbb 44-49,584
+  s_f7b6c6397f52e7::t_b07d11210dbb59 287
+  s_f7b6c6397f52e7::t_e0cf28ac8d62f3 137,142,213-214,216,325-327,337,422,465,518-526
+  s_f7b6c6397f52e7::t_6e2d90bba751fc 28,412,509-516,527-528,530-531
+  s_f7b6c6397f52e7::t_8c6e39e3878206 424-426,428-436,438-443,446-455,485-507,816
+  s_f7b6c6397f52e7::t_64867ff67839c1 437
+  s_f7b6c6397f52e7::t_2500fd351af158 444-445
+  s_f7b6c6397f52e7::t_445f12d5bd07d9 421
+apps/dashboard/src/app/(dashboard)/products/components/product-variants.tsx
+  s_f7b6c6397f52e7::t_8c6e39e3878206 156
+  s_f7b6c6397f52e7::t_75eb3f5247790e 169,171-172
+  s_f7b6c6397f52e7::t_64867ff67839c1 43
+  s_f7b6c6397f52e7::t_fff8f1b632cf0b 165,170,176
+  s_f7b6c6397f52e7::t_390af9ea4e0dca 157,175,177-182,186,1722,1758,1777
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_f7b6c6397f52e7::t_75eb3f5247790e 1184,1192,1231
+apps/server/src/modules/products/model.ts
+  s_f7b6c6397f52e7::t_75eb3f5247790e 61
+apps/dashboard/src/app/(dashboard)/products/components/collection-dialog.tsx
+  s_f7b6c6397f52e7::t_75eb3f5247790e 231,238,325-327
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_f7b6c6397f52e7::t_75eb3f5247790e 604
+apps/server/tests/products/translations.test.ts
+  s_f7b6c6397f52e7::t_74f00a2530f4d6 518
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "863844505f98ad29f5bcf258f15c9232a42934e5",
+  "prompts": {},
+  "sessions": {
+    "s_f7b6c6397f52e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67d97d6f-09ca-4c16-8ecb-8deb5fcd730d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
