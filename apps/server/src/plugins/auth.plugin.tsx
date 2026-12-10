@@ -51,6 +51,11 @@ import type Stripe from "stripe";
 import { userTable } from "../../drizzle/schema";
 import { orderService } from "../modules/orders/service";
 import { isFullyRefunded } from "../modules/orders/stripe";
+import {
+  API_KEY_DEFAULT_DAYS,
+  API_KEY_MAX_DAYS,
+  DAY,
+} from "../modules/users/constants";
 import { loggerPlugin } from "./logger.plugin";
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -77,6 +82,8 @@ const publicLink = (url: string, request?: Request) => {
 const from = "Spice World <noreply@teyik0.dev>";
 
 export const API_KEY_PREFIX = "sw_";
+const requiredScope = (method: string) =>
+  method === "GET" || method === "HEAD" ? "mcp:read" : "mcp:write";
 
 const IDENTITY_SCOPES = ["openid", "profile", "email", "offline_access"];
 
@@ -99,19 +106,15 @@ export const auth = betterAuth({
     fallback: env.BETTER_AUTH_URL,
   },
   database: drizzleAdapter(db, { provider: "pg" }),
-  disabledPaths: ["/token"],
+  disabledPaths: ["/token", "/api-key/create", "/api-key/update"],
   trustedOrigins: origins,
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path === "/oauth2/consent" || ctx.path === "/api-key/create") {
+      if (ctx.path === "/oauth2/consent") {
         const session = await getSessionFromCtx<UserRow>(ctx, {
           disableCookieCache: true,
         });
-        if (
-          session &&
-          !isMcpAdmin(session.user) &&
-          !(ctx.path === "/oauth2/consent" && grantsShopOnly(ctx.body))
-        ) {
+        if (session && !isMcpAdmin(session.user) && !grantsShopOnly(ctx.body)) {
           throw new APIError("FORBIDDEN", {
             code: "MCP_ADMIN_REQUIRED",
             message:
@@ -272,7 +275,11 @@ export const auth = betterAuth({
     apiKey({
       defaultPrefix: API_KEY_PREFIX,
       requireName: true,
-      keyExpiration: { defaultExpiresIn: 30 * 24 * 60 * 60, maxExpiresIn: 90 },
+      keyExpiration: {
+        defaultExpiresIn: API_KEY_DEFAULT_DAYS * DAY,
+        minExpiresIn: 1,
+        maxExpiresIn: API_KEY_MAX_DAYS,
+      },
       rateLimit: { timeWindow: 60_000, maxRequests: 120 },
     }),
     haveIBeenPwned(),
@@ -415,6 +422,7 @@ export const isMcpAdmin = (
 
 export interface Delegation {
   agent: { id: string; via: "api-key" | "chat" | "mcp" };
+  apiKeyScopes?: ReadonlySet<string>;
   user: User;
 }
 
@@ -435,7 +443,13 @@ const apiKeyDelegation = async (
     .from(userTable)
     .where(eq(userTable.id, verified.referenceId));
   return user && isMcpAdmin(user)
-    ? { agent: { id: verified.id, via: "api-key" }, user }
+    ? {
+        agent: { id: verified.id, via: "api-key" },
+        apiKeyScopes: new Set(
+          (verified.permissions?.mcp ?? []).map((action) => `mcp:${action}`),
+        ),
+        user,
+      }
     : null;
 };
 
@@ -486,6 +500,14 @@ export const betterAuthPlugin = new Elysia({
           return problem("Forbidden", {
             code: "TWO_FACTOR_SETUP_REQUIRED",
             detail: "Admins must enable two-factor authentication.",
+          });
+        }
+
+        const scope = requiredScope(request.method);
+        if (delegation?.apiKeyScopes && !delegation.apiKeyScopes.has(scope)) {
+          return problem("Forbidden", {
+            code: "INSUFFICIENT_SCOPE",
+            detail: `This API key lacks the ${scope} scope.`,
           });
         }
 

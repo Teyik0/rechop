@@ -21,7 +21,7 @@ import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatAgo } from "../../../../lib/format";
 
-const scopeLabels: Record<string, string> = {
+export const scopeLabels: Record<string, string> = {
   email: "Email",
   "mcp:read": "Read data",
   "mcp:write": "Write data",

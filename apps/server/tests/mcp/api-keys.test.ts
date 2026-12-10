@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { env } from "@spice-world/server/lib/env";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { accountRouter, userRouter } from "@spice-world/server/modules/users";
 import { auth } from "@spice-world/server/plugins/auth.plugin";
@@ -20,15 +21,35 @@ await mockUtapi();
 const photo = `${import.meta.dir}/../public/cumin.webp`;
 const API_KEY = /^sw_/u;
 
-const createKey = async (role: "user" | "admin" = "admin") => {
-  const cookie = await createSessionCookie(testDb, role);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const createKey = async (
+  scopes: ("mcp:read" | "mcp:write")[] = ["mcp:write"],
+  expiresInDays = 30,
+) => {
+  const cookie = await createSessionCookie(testDb, "admin");
   const session = await auth.api.getSession({ headers: { cookie } });
-  const { key } = await auth.api.createApiKey({
+  const { data, error } = await treaty(accountRouter, {
     headers: { cookie },
-    body: { name: "agent" },
-  });
-  return { cookie, id: String(session?.user.id), key };
+  }).account["api-keys"].post({ name: "agent", scopes, expiresInDays });
+  if (error) {
+    throw new Error(JSON.stringify(error.value));
+  }
+  return { cookie, userId: String(session?.user.id), ...data };
 };
+
+const authRequest = (cookie: string, path: string, body: unknown) =>
+  auth.handler(
+    new Request(`${env.BETTER_AUTH_URL}/api/auth${path}`, {
+      method: "POST",
+      headers: {
+        cookie,
+        "content-type": "application/json",
+        origin: env.BETTER_AUTH_URL,
+      },
+      body: JSON.stringify(body),
+    }),
+  );
 
 const addImage = async (key: string | null) => {
   const [product] = await createTestProducts(testDb, 1, "DRAFT");
@@ -72,13 +93,80 @@ describe.concurrent("API keys", () => {
     expect(wrongKey.status).toBe(401);
   });
 
-  test("refuses a key to a user who is not an admin with two-factor", () =>
-    expect(createKey("user")).rejects.toMatchObject({
-      body: { code: "MCP_ADMIN_REQUIRED" },
-    }));
+  test("refuses a key to a user who is not an admin with two-factor", async () => {
+    const cookie = await createSessionCookie(testDb, "user");
+    const { error } = await treaty(accountRouter, {
+      headers: { cookie },
+    }).account["api-keys"].post({
+      name: "agent",
+      scopes: ["mcp:read"],
+      expiresInDays: 30,
+    });
+
+    expect(error).toMatchObject({
+      status: 403,
+      value: { code: "MCP_ADMIN_REQUIRED" },
+    });
+  });
+
+  test("a read-only key reads but cannot write", async () => {
+    const { key, scopes } = await createKey(["mcp:read"]);
+
+    const [read, write] = await Promise.all([listUsers(key), addImage(key)]);
+
+    expect(scopes).toEqual(["mcp:read"]);
+    expect(read.status).toBe(200);
+    expect(write.status).toBe(403);
+    expect(await write.json()).toMatchObject({ code: "INSUFFICIENT_SCOPE" });
+  });
+
+  test("mcp:write also grants mcp:read", async () => {
+    const { key, scopes } = await createKey(["mcp:write"]);
+
+    const [read, write] = await Promise.all([listUsers(key), addImage(key)]);
+
+    expect(scopes).toEqual(["mcp:read", "mcp:write"]);
+    expect(read.status).toBe(200);
+    expect(write.status).toBe(200);
+  });
+
+  test("expires after the chosen number of days, at most 90", async () => {
+    const before = Date.now();
+    const { cookie, expiresAt } = await createKey(["mcp:read"], 7);
+    const { error } = await treaty(accountRouter, {
+      headers: { cookie },
+    }).account["api-keys"].post({
+      name: "agent",
+      scopes: ["mcp:read"],
+      expiresInDays: 91,
+    });
+
+    expect(expiresAt?.getTime()).toBeGreaterThanOrEqual(before + 7 * DAY_MS);
+    expect(expiresAt?.getTime()).toBeLessThanOrEqual(Date.now() + 7 * DAY_MS);
+    expect(error).toMatchObject({ status: 422 });
+  });
+
+  test("Better Auth cannot create a key, nor change its scopes or expiry", async () => {
+    const { cookie, id, expiresAt } = await createKey(["mcp:read"]);
+
+    const [create, update] = await Promise.all([
+      authRequest(cookie, "/api-key/create", { name: "agent" }),
+      authRequest(cookie, "/api-key/update", { keyId: id, expiresIn: null }),
+    ]);
+    const [after] = (await auth.api.listApiKeys({ headers: { cookie } }))
+      .apiKeys;
+
+    expect(create.status).toBe(404);
+    expect(update.status).toBe(404);
+    expect(after).toMatchObject({
+      id,
+      expiresAt,
+      permissions: { mcp: ["read"] },
+    });
+  });
 
   test("stops a key once its owner is no longer an admin with two-factor", async () => {
-    const { id: userId, key } = await createKey();
+    const { userId, key } = await createKey();
     await testDb.db
       .update(userTable)
       .set({ twoFactorEnabled: false })
@@ -130,6 +218,7 @@ describe.concurrent("API keys", () => {
       id: before.id,
       name: before.name,
       expiresAt: before.expiresAt,
+      permissions: { mcp: ["read", "write"] },
       start: data.key.slice(0, 6),
     });
     const [oldKey, newKey] = await Promise.all([

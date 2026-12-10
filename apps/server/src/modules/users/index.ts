@@ -113,6 +113,15 @@ export const accountRouter = new Elysia({
       await userService.revokeApp(user.id, params.clientId),
   )
   .post(
+    "/api-keys",
+    {
+      access: "login",
+      body: UserModel.apiKeyCreate,
+      response: { 200: UserModel.createdApiKey },
+    },
+    async ({ body, user }) => await userService.createApiKey(user.id, body),
+  )
+  .post(
     "/api-keys/:id/roll",
     {
       access: "login",

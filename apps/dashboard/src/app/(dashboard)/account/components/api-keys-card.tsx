@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@spice-world/ui/components/alert-dialog";
+import { Badge } from "@spice-world/ui/components/badge";
 import { Button } from "@spice-world/ui/components/button";
 import {
   DropdownMenu,
@@ -17,6 +18,10 @@ import {
   DropdownMenuTrigger,
 } from "@spice-world/ui/components/dropdown-menu";
 import { Input } from "@spice-world/ui/components/input";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@spice-world/ui/components/toggle-group";
 import { useRouter } from "@teyik0/furin/link";
 import {
   CheckIcon,
@@ -34,14 +39,37 @@ import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
 import { api, authClient } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/format";
+import { scopeLabels } from "./apps-card";
 
 export type ApiKey = NonNullable<
   Awaited<ReturnType<typeof authClient.apiKey.list>>["data"]
 >["apiKeys"][number];
 
+const ACCESS = [
+  { value: "mcp:read", label: "Read only" },
+  { value: "mcp:write", label: "Read & write" },
+] as const;
+
+const EXPIRIES = [7, 30, 90] as const;
+
+const SEGMENTED = "bg-muted rounded-lg p-0.5";
+const SEGMENT =
+  "data-pressed:bg-background h-7 rounded-md! px-2.5 text-xs data-pressed:shadow-sm";
+
+const keyScopes = (apiKey: ApiKey): string[] => {
+  const actions: unknown = apiKey.permissions?.mcp;
+  return Array.isArray(actions)
+    ? actions.map((action) => `mcp:${String(action)}`)
+    : [];
+};
+
 export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
   const { refresh } = useRouter();
   const [name, setName] = useState("");
+  const [access, setAccess] =
+    useState<(typeof ACCESS)[number]["value"]>("mcp:read");
+  const [expiresInDays, setExpiresInDays] =
+    useState<(typeof EXPIRIES)[number]>(30);
   const [created, setCreated] = useState<string>();
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -85,11 +113,13 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
 
   const create = () =>
     startTransition(async () => {
-      const { data, error } = await authClient.apiKey.create({
+      const { data, error } = await api.account["api-keys"].post({
         name: name.trim(),
+        scopes: [access],
+        expiresInDays,
       });
       if (error) {
-        toast.error(error.message ?? "Couldn’t create the key.");
+        toastProblem(error.value);
         return;
       }
       show(data.key);
@@ -109,20 +139,67 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
   return (
     <SettingsCard
       className="@3xl/main:col-span-2"
-      description="Lets an agent with a shell, such as Claude Code, upload images and create products or categories over the API. Each key acts as you and expires after 30 days."
+      description="Lets an agent with a shell, such as Claude Code, call the API as you. A read-only key can only look things up; a read & write key can also upload images and create or edit products and categories."
       footer={
         <>
+          <ToggleGroup
+            aria-label="Access"
+            className={SEGMENTED}
+            onValueChange={([next]) => {
+              const scope = ACCESS.find((option) => option.value === next);
+              if (scope) {
+                setAccess(scope.value);
+              }
+            }}
+            size="sm"
+            spacing={0}
+            value={[access]}
+          >
+            {ACCESS.map((option) => (
+              <ToggleGroupItem
+                className={SEGMENT}
+                key={option.value}
+                value={option.value}
+              >
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <ToggleGroup
+            aria-label="Expires after"
+            className={SEGMENTED}
+            onValueChange={([next]) => {
+              const days = EXPIRIES.find((option) => String(option) === next);
+              if (days) {
+                setExpiresInDays(days);
+              }
+            }}
+            size="sm"
+            spacing={0}
+            value={[String(expiresInDays)]}
+          >
+            {EXPIRIES.map((days) => (
+              <ToggleGroupItem
+                aria-label={`Expires after ${days} days`}
+                className={SEGMENT}
+                key={days}
+                value={String(days)}
+              >
+                {days} days
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
           <Input
             aria-label="Key name"
             autoComplete="off"
-            className="h-8 max-w-64"
+            className="h-8 w-40 flex-1"
             maxLength={32}
             name="api-key-name"
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) =>
               e.key === "Enter" && name.trim() && !pending ? create() : null
             }
-            placeholder="Claude Code on my laptop…"
+            placeholder="Claude Code…"
             value={name}
           />
           <Button disabled={pending || !name.trim()} onClick={create} size="sm">
@@ -133,7 +210,7 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
       title="API Keys"
     >
       {created ? (
-        <div className="border-success/30 bg-success/5 mx-4 mb-4 grid gap-2 rounded-lg border p-3">
+        <div className="border-success/30 bg-success/5 mx-4 mb-4 grid min-w-0 grid-cols-1 gap-2 rounded-lg border p-3">
           <p className="text-sm font-medium">
             Copy this key now. It won’t be shown again.
           </p>
@@ -175,7 +252,7 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
               <span className="bg-muted text-muted-foreground grid size-8 shrink-0 place-items-center rounded-lg">
                 <KeySquareIcon aria-hidden="true" className="size-4" />
               </span>
-              <div className="grid min-w-0 flex-1 text-sm">
+              <div className="grid min-w-0 flex-1 gap-1 text-sm">
                 <span className="flex items-center gap-2 font-medium">
                   <span className="truncate">{apiKey.name}</span>
                   <span
@@ -185,17 +262,24 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
                     {apiKey.start}…
                   </span>
                 </span>
-                <span
-                  className="text-muted-foreground text-xs"
-                  suppressHydrationWarning
-                >
-                  Created {formatDate(apiKey.createdAt)}
-                  {apiKey.expiresAt
-                    ? ` · Expires ${formatDate(apiKey.expiresAt)}`
-                    : null}
-                  {apiKey.lastRequest
-                    ? ` · Last used ${formatDate(apiKey.lastRequest)}`
-                    : null}
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {keyScopes(apiKey).map((scope) => (
+                    <Badge key={scope} variant="secondary">
+                      {scopeLabels[scope] ?? scope}
+                    </Badge>
+                  ))}
+                  <span
+                    className="text-muted-foreground text-xs"
+                    suppressHydrationWarning
+                  >
+                    Created {formatDate(apiKey.createdAt)}
+                    {apiKey.expiresAt
+                      ? ` · Expires ${formatDate(apiKey.expiresAt)}`
+                      : null}
+                    {apiKey.lastRequest
+                      ? ` · Last used ${formatDate(apiKey.lastRequest)}`
+                      : null}
+                  </span>
                 </span>
               </div>
               <DropdownMenu>
