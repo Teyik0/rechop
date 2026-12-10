@@ -1,0 +1,55 @@
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_f7b6c6397f52e7::t_e3725417f1b72b 465-480,487-488
+  s_f7b6c6397f52e7::t_c969213d28ee80 75,190
+  s_f7b6c6397f52e7::t_6020b790a8ad50 481-486
+  s_f7b6c6397f52e7::t_abee081c276a6d 46
+packages/ui/src/components/form.tsx
+  s_f7b6c6397f52e7::t_2b40ea752d185c 240
+apps/dashboard/src/app/(dashboard)/products/components/pack-draft.ts
+  s_f7b6c6397f52e7::t_c9584949229ab6 90-94,96,104,112-113
+  s_f7b6c6397f52e7::t_ede63a763445f2 149-160
+  s_f7b6c6397f52e7::t_516ea9eb9111cb 99-101,106-110
+packages/ui/src/components/tabs.tsx
+  s_f7b6c6397f52e7::t_84bba0c32fb290 4-13,15,18-19,21-34,37-44,46-49,51-60,62,64-65,67-72,74-75,77-78
+  s_f7b6c6397f52e7::t_8162f0b3db4bc4 16-17,45,63,73
+  s_f7b6c6397f52e7::t_516ea9eb9111cb 1-3,14,20,35-36,50,61,66,76,79
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_f7b6c6397f52e7::t_83d1e51a6656ac 88
+  s_f7b6c6397f52e7::t_ee31ab94da0486 628
+  s_f7b6c6397f52e7::t_c969213d28ee80 146-164,458
+  s_f7b6c6397f52e7::t_e3725417f1b72b 830-849
+apps/dashboard/src/app/(dashboard)/products/components/products-toolbar.tsx
+  s_f7b6c6397f52e7::t_5b278ebcf4bb43 28,179-187,219
+  s_f7b6c6397f52e7::t_c45f4dc851c1a3 226-228
+apps/dashboard/src/components/chat.tsx
+  s_f7b6c6397f52e7::t_37597b1f2ebe33 261-299,387-394
+apps/dashboard/src/app/(dashboard)/products/components/details-card.tsx
+  s_f7b6c6397f52e7::t_6020b790a8ad50 30-34
+  s_f7b6c6397f52e7::t_2b40ea752d185c 1-29,35-96,98-111
+  s_f7b6c6397f52e7::t_abee081c276a6d 97
+apps/server/src/modules/products/model.ts
+  s_f7b6c6397f52e7::t_13c1291d079b44 427
+apps/server/tests/products/post.test.ts
+  s_f7b6c6397f52e7::t_06650ef62af850 97-117
+apps/dashboard/src/app/(dashboard)/products/components/products-query.tsx
+  s_f7b6c6397f52e7::t_c45f4dc851c1a3 3
+apps/dashboard/src/app/(dashboard)/products/components/pack-variants.tsx
+  s_f7b6c6397f52e7::t_516ea9eb9111cb 28-33
+  s_f7b6c6397f52e7::t_b46ab9494a4daa 775-779,781,783-784,786-792,794-795,797,799-807,821,939,945
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eb9632291b9e40d225cb147495aa1935ade9a043",
+  "prompts": {},
+  "sessions": {
+    "s_f7b6c6397f52e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67d97d6f-09ca-4c16-8ecb-8deb5fcd730d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
