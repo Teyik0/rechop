@@ -1,11 +1,24 @@
 import { db } from "@spice-world/server/lib/db";
 import type { Tx } from "@spice-world/server/lib/db";
-import type { AnyColumn, SQL } from "drizzle-orm";
-import { and, asc, eq, ilike, inArray, isNotNull, sql } from "drizzle-orm";
+import type { AnyColumn } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  gt,
+  ilike,
+  inArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { alias, union } from "drizzle-orm/pg-core";
 
 import {
+  bundleSlotOptionTable,
+  bundleSlotTable,
   categoryTranslationTable,
   collectionProductTable,
   collectionTranslationTable,
@@ -20,6 +33,7 @@ import { defaultLocale, inDefaultLocale } from "../../locales/helpers/queries";
 import { variantLabel } from "../../products/helpers/variants";
 import { likePattern } from "../../shared";
 import { targetTables, TRIGRAM_LENGTH } from "../constants";
+import { DiscountGiftInvalid } from "../errors";
 import type * as DiscountModel from "../model";
 
 const ownerProduct = alias(productTranslationTable, "ownerProduct");
@@ -87,83 +101,122 @@ export const labeledTargets = (tx: Tx | typeof db, discountIds: string[]) =>
     .where(inArray(discountTargetTable.discountId, discountIds))
     .orderBy(asc(discountTargetTable.id));
 
-export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
-  const targeted = (column: AnyColumn) =>
-    tx
-      .select({ id: sql`${column}` })
-      .from(discountTargetTable)
-      .where(
-        and(eq(discountTargetTable.discountId, discountId), isNotNull(column)),
-      );
-  const variants = (where: SQL) =>
+export const targetedVariants = (
+  tx: Tx | typeof db,
+  discountIds: string[],
+  variantIds?: string[],
+) => {
+  const matched = () =>
     tx
       .select({
-        id: productVariantTable.id,
+        discountId: discountTargetTable.discountId,
+        role: discountTargetTable.role,
+        variantId: productVariantTable.id,
         productId: productVariantTable.productId,
       })
-      .from(productVariantTable)
-      .where(where);
+      .from(discountTargetTable);
+  const scope = and(
+    inArray(discountTargetTable.discountId, discountIds),
+    variantIds ? inArray(productVariantTable.id, variantIds) : undefined,
+  );
   return union(
-    variants(
-      inArray(productVariantTable.id, targeted(discountTargetTable.variantId)),
-    ),
-    variants(
-      inArray(
-        productVariantTable.productId,
-        targeted(discountTargetTable.productId),
-      ),
-    ),
-    variants(
-      inArray(
-        productVariantTable.productId,
-        tx
-          .select({ id: productTable.id })
-          .from(productTable)
-          .where(
-            inArray(
-              productTable.categoryId,
-              targeted(discountTargetTable.categoryId),
-            ),
-          ),
-      ),
-    ),
-    variants(
-      inArray(
-        productVariantTable.productId,
-        tx
-          .select({ id: collectionProductTable.productId })
-          .from(collectionProductTable)
-          .where(
-            inArray(
-              collectionProductTable.collectionId,
-              targeted(discountTargetTable.collectionId),
-            ),
-          ),
-      ),
-    ),
-    variants(
-      inArray(
-        productVariantTable.id,
-        tx
-          .select({ id: variantInventoryTable.variantId })
-          .from(variantInventoryTable)
-          .innerJoin(
-            productTable,
-            eq(productTable.id, variantInventoryTable.productId),
-          )
-          .where(
-            and(
-              eq(productTable.kind, "SINGLE"),
-              inArray(
-                variantInventoryTable.inventoryId,
-                targeted(discountTargetTable.inventoryId),
-              ),
-            ),
-          ),
-      ),
-    ),
-  ).as("eligible");
+    matched()
+      .innerJoin(
+        productVariantTable,
+        eq(productVariantTable.id, discountTargetTable.variantId),
+      )
+      .where(scope),
+    matched()
+      .innerJoin(
+        productVariantTable,
+        eq(productVariantTable.productId, discountTargetTable.productId),
+      )
+      .where(scope),
+    matched()
+      .innerJoin(
+        productTable,
+        eq(productTable.categoryId, discountTargetTable.categoryId),
+      )
+      .innerJoin(
+        productVariantTable,
+        eq(productVariantTable.productId, productTable.id),
+      )
+      .where(scope),
+    matched()
+      .innerJoin(
+        collectionProductTable,
+        eq(
+          collectionProductTable.collectionId,
+          discountTargetTable.collectionId,
+        ),
+      )
+      .innerJoin(
+        productVariantTable,
+        eq(productVariantTable.productId, collectionProductTable.productId),
+      )
+      .where(scope),
+    matched()
+      .innerJoin(
+        variantInventoryTable,
+        eq(variantInventoryTable.inventoryId, discountTargetTable.inventoryId),
+      )
+      .innerJoin(
+        productTable,
+        and(
+          eq(productTable.id, variantInventoryTable.productId),
+          eq(productTable.kind, "SINGLE"),
+        ),
+      )
+      .innerJoin(
+        productVariantTable,
+        eq(productVariantTable.id, variantInventoryTable.variantId),
+      )
+      .where(scope),
+  ).as("targeted");
 };
+
+export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
+  const targeted = targetedVariants(tx, [discountId]);
+  return tx
+    .selectDistinct({ id: targeted.variantId, productId: targeted.productId })
+    .from(targeted)
+    .as("eligible");
+};
+
+export async function giftProblem(
+  tx: Tx,
+  { gift, targets = [] }: { gift?: boolean; targets?: DiscountModel.target[] },
+) {
+  const [get] = targets.filter(({ role }) => role === "GET");
+  if (!(gift && get && "variantId" in get)) {
+    return;
+  }
+  const choiceSlots = tx
+    .select({ id: bundleSlotOptionTable.slotId })
+    .from(bundleSlotOptionTable)
+    .innerJoin(
+      bundleSlotTable,
+      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+    )
+    .where(eq(bundleSlotTable.bundleVariantId, get.variantId))
+    .groupBy(bundleSlotOptionTable.slotId)
+    .having(
+      or(
+        gt(count(), 1),
+        sql`bool_or(${bundleSlotOptionTable.collectionId} is not null)`,
+      ),
+    );
+  const [variant] = await tx
+    .select({
+      bundleOnly: productVariantTable.bundleOnly,
+      choice: sql<boolean>`${exists(choiceSlots)}`,
+    })
+    .from(productVariantTable)
+    .where(eq(productVariantTable.id, get.variantId));
+  return variant?.bundleOnly || variant?.choice
+    ? new DiscountGiftInvalid()
+    : undefined;
+}
 
 export async function setTargets(
   tx: Tx,

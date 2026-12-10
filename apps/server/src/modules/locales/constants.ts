@@ -14,6 +14,8 @@ import {
   categoryTranslationTable,
   collectionTable,
   collectionTranslationTable,
+  discountTable,
+  discountTranslationTable,
   productSlugRedirectTable,
   productTable,
   productTranslationTable,
@@ -62,6 +64,13 @@ export const TRANSLATED: [
     collectionTable.id,
     collectionTranslationTable,
     collectionTranslationTable.collectionId,
+  ],
+  [
+    "discounts",
+    discountTable,
+    discountTable.id,
+    discountTranslationTable,
+    discountTranslationTable.discountId,
   ],
   [
     "pack variants",

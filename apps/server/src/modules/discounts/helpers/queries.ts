@@ -24,9 +24,11 @@ import {
   discountCodeTable,
   discountTable,
   discountTargetTable,
+  discountTranslationTable,
   orderDiscountTable,
   orderTable,
 } from "../../../../drizzle/schema";
+import type { Texts } from "../../locales/helpers/translations";
 import { PAID_STATUSES } from "../../orders/constants";
 import type { uuidGuard } from "../../shared";
 import { likePattern } from "../../shared";
@@ -79,9 +81,16 @@ export const state = sql<DiscountModel.discountState>`case
   when not (${discountTable.automatic} or ${redeemable}) then 'used_up'
   else 'live' end`;
 
+const names = sql<Texts>`(${db
+  .select({
+    names: sql`jsonb_object_agg(${discountTranslationTable.locale}, ${discountTranslationTable.name})`,
+  })
+  .from(discountTranslationTable)
+  .where(eq(discountTranslationTable.discountId, discountTable.id))})`;
+
 export const discountColumns = {
   id: discountTable.id,
-  name: discountTable.name,
+  name: names,
   type: discountTable.type,
   kind: discountTable.kind,
   value: discountTable.value,
@@ -102,7 +111,17 @@ export const discountColumns = {
 export const searched = (q?: string) =>
   q
     ? or(
-        ilike(discountTable.name, likePattern(q)),
+        exists(
+          db
+            .select({ id: discountTranslationTable.discountId })
+            .from(discountTranslationTable)
+            .where(
+              and(
+                eq(discountTranslationTable.discountId, discountTable.id),
+                ilike(discountTranslationTable.name, likePattern(q)),
+              ),
+            ),
+        ),
         exists(
           db
             .select({ id: discountCodeTable.id })

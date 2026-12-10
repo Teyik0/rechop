@@ -1155,7 +1155,6 @@ export const discountTable = pgTable(
   "Discount",
   {
     id: uuid().primaryKey(),
-    name: text().notNull(),
     type: discountType().default("STANDARD").notNull(),
     kind: discountKind().notNull(),
     value: integer(),
@@ -1197,13 +1196,13 @@ export const discountTable = pgTable(
       "Discount_minQuantity_check",
       sql`${table.minQuantity} between 1 and 100`,
     ),
+    unique("Discount_id_automatic_key").on(table.id, table.automatic),
     index("Discount_automatic_idx")
       .on(table.id)
       .where(sql`${table.automatic} and ${table.active}`),
     check("Discount_minSubtotal_check", sql`${table.minSubtotal} >= 0`),
     check("Discount_period_check", sql`${table.endsAt} > ${table.startsAt}`),
     index("Discount_createdAt_id_idx").on(table.createdAt, table.id),
-    index("Discount_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
   ],
 );
 
@@ -1268,14 +1267,24 @@ export const discountCodeTable = pgTable(
   {
     id: uuid().primaryKey(),
     code: text().notNull(),
-    discountId: uuid()
-      .notNull()
-      .references(() => discountTable.id, { onDelete: "cascade" }),
+    discountId: uuid().notNull(),
+    discountAutomatic: boolean().default(false).notNull(),
     usageLimit: integer(),
     used: integer().default(0).notNull(),
     createdAt: createdAt(),
   },
   (table) => [
+    foreignKey({
+      columns: [table.discountId, table.discountAutomatic],
+      foreignColumns: [discountTable.id, discountTable.automatic],
+      name: "DiscountCode_discountId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    check(
+      "DiscountCode_discountAutomatic_check",
+      sql`not ${table.discountAutomatic}`,
+    ),
     uniqueIndex("DiscountCode_code_key").on(table.code),
     index("DiscountCode_discountId_idx").on(table.discountId, table.code),
     index("DiscountCode_discountId_id_idx").on(table.discountId, table.id),
@@ -1802,6 +1811,33 @@ export const collectionTranslationTable = pgTable(
       .onUpdate("cascade")
       .onDelete("cascade"),
     localeReference(table, "CollectionTranslation"),
+  ],
+);
+
+export const discountTranslationTable = pgTable(
+  "DiscountTranslation",
+  {
+    discountId: uuid().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    name: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.discountId, table.locale],
+      name: "DiscountTranslation_pkey",
+    }),
+    foreignKey({
+      columns: [table.discountId],
+      foreignColumns: [discountTable.id],
+      name: "DiscountTranslation_discountId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    localeReference(table, "DiscountTranslation"),
+    index("DiscountTranslation_name_trgm_idx").using(
+      "gin",
+      table.name.op("gin_trgm_ops"),
+    ),
   ],
 );
 

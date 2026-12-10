@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "64c9ff00-430a-4377-b598-c750f5c55b6e",
+  "id": "46d6d206-3969-45ff-ad19-155e66599701",
   "prevIds": [
     "c4118a02-370a-48ec-95ef-42452862bd6a"
   ],
@@ -60,6 +60,25 @@
       "statementTarget": [
         "table",
         "public",
+        "DiscountTranslation"
+      ],
+      "writes": [
+        "s|tbl|public.DiscountTranslation",
+        "n|tbl|public.DiscountTranslation",
+        "e|tbl|public.DiscountTranslation",
+        "n|rel|public.DiscountTranslation",
+        "n|type|public.DiscountTranslation",
+        "n|rel|public.DiscountTranslation_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
         "OrderDiscount"
       ],
       "writes": [
@@ -71,6 +90,64 @@
         "n|rel|public.OrderDiscount_pkey"
       ],
       "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountCode"
+      ],
+      "writes": [
+        "s|fk|public.DiscountCode.DiscountCode_discountId_Discount_id_fkey",
+        "n|fk|public.DiscountCode.DiscountCode_discountId_Discount_id_fkey",
+        "e|fk|public.DiscountCode.DiscountCode_discountId_Discount_id_fkey",
+        "n|con|public.DiscountCode.DiscountCode_discountId_Discount_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "e|col|public.DiscountCode.discountId"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Discount",
+        "Discount_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.Discount_name_trgm_idx",
+        "n|idx|public.Discount_name_trgm_idx",
+        "e|idx|public.Discount_name_trgm_idx",
+        "n|rel|public.Discount_name_trgm_idx"
+      ],
+      "reads": [
+        "e|tbl|public.Discount",
+        "n|sch|public",
+        "e|col|public.Discount.name"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "DiscountCode",
+        "discountAutomatic"
+      ],
+      "writes": [
+        "s|col|public.DiscountCode.discountAutomatic",
+        "n|col|public.DiscountCode.discountAutomatic",
+        "e|col|public.DiscountCode.discountAutomatic"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
         "n|sch|public"
       ]
     },
@@ -221,6 +298,45 @@
       ]
     },
     {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Discount",
+        "name"
+      ],
+      "writes": [
+        "s|col|public.Discount.name",
+        "n|col|public.Discount.name",
+        "e|col|public.Discount.name"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|uq|public.Discount.Discount_id_automatic_key",
+        "n|uq|public.Discount.Discount_id_automatic_key",
+        "e|uq|public.Discount.Discount_id_automatic_key",
+        "n|con|public.Discount.Discount_id_automatic_key",
+        "n|rel|public.Discount_id_automatic_key"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.id",
+        "n|col|public.Discount.automatic"
+      ]
+    },
+    {
       "statementType": "alter_unique",
       "statementTarget": [
         "table",
@@ -277,6 +393,26 @@
       "statementTarget": [
         "index",
         "public",
+        "DiscountTranslation",
+        "DiscountTranslation_name_trgm_idx"
+      ],
+      "writes": [
+        "s|idx|public.DiscountTranslation_name_trgm_idx",
+        "n|idx|public.DiscountTranslation_name_trgm_idx",
+        "e|idx|public.DiscountTranslation_name_trgm_idx",
+        "n|rel|public.DiscountTranslation_name_trgm_idx"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTranslation",
+        "n|sch|public",
+        "n|col|public.DiscountTranslation.name"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
         "OrderDiscount",
         "OrderDiscount_discountId_orderId_idx"
       ],
@@ -291,6 +427,77 @@
         "n|sch|public",
         "n|col|public.OrderDiscount.discountId",
         "n|col|public.OrderDiscount.orderId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountCode"
+      ],
+      "writes": [
+        "s|fk|public.DiscountCode.DiscountCode_discountId_fkey",
+        "n|fk|public.DiscountCode.DiscountCode_discountId_fkey",
+        "e|fk|public.DiscountCode.DiscountCode_discountId_fkey",
+        "n|con|public.DiscountCode.DiscountCode_discountId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.DiscountCode.discountId",
+        "n|col|public.DiscountCode.discountAutomatic",
+        "n|col|public.Discount.id",
+        "n|col|public.Discount.automatic",
+        "e|uniqueness|public.Discount.automatic.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTranslation"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTranslation.DiscountTranslation_discountId_fkey",
+        "n|fk|public.DiscountTranslation.DiscountTranslation_discountId_fkey",
+        "e|fk|public.DiscountTranslation.DiscountTranslation_discountId_fkey",
+        "n|con|public.DiscountTranslation.DiscountTranslation_discountId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTranslation",
+        "n|sch|public",
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.DiscountTranslation.discountId",
+        "n|col|public.Discount.id",
+        "e|uniqueness|public.Discount.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTranslation"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTranslation.DiscountTranslation_locale_fkey",
+        "n|fk|public.DiscountTranslation.DiscountTranslation_locale_fkey",
+        "e|fk|public.DiscountTranslation.DiscountTranslation_locale_fkey",
+        "n|con|public.DiscountTranslation.DiscountTranslation_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTranslation",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.DiscountTranslation.locale",
+        "n|col|public.Locale.code",
+        "e|uniqueness|public.Locale.code"
       ]
     },
     {
@@ -362,6 +569,25 @@
         "n|col|public.OrderDiscount.orderId",
         "n|col|public.OrderDiscount.discountId",
         "e|uniqueness|public.OrderDiscount.discountId.orderId"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountCode"
+      ],
+      "writes": [
+        "s|ck|public.DiscountCode.DiscountCode_discountAutomatic_check",
+        "n|ck|public.DiscountCode.DiscountCode_discountAutomatic_check",
+        "e|ck|public.DiscountCode.DiscountCode_discountAutomatic_check",
+        "n|con|public.DiscountCode.DiscountCode_discountAutomatic_check"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "n|col|public.DiscountCode.discountAutomatic"
       ]
     },
     {
@@ -517,6 +743,15 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "name": "DiscountTranslation",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "name": "OrderDiscount",
         "isRlsEnabled": false,
         "entityType": "tables"
@@ -544,6 +779,22 @@
           "BUY_GET"
         ],
         "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountCode",
+        "name": "discountAutomatic",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
       }
     },
     {
@@ -653,6 +904,54 @@
         "notNull": true,
         "dimensions": 0,
         "default": "'BUY'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTranslation",
+        "name": "discountId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTranslation",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTranslation",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
         "generated": null,
         "identity": null,
         "entityType": "columns"
@@ -782,6 +1081,33 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "DiscountTranslation",
+        "name": "DiscountTranslation_name_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "name",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": {
+              "name": "gin_trgm_ops",
+              "default": false
+            }
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "OrderDiscount",
         "name": "OrderDiscount_discountId_orderId_idx",
         "nameExplicit": true,
@@ -807,6 +1133,68 @@
         "method": "btree",
         "concurrently": false,
         "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountCode",
+        "name": "DiscountCode_discountId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "discountId",
+          "discountAutomatic"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Discount",
+        "columnsTo": [
+          "id",
+          "automatic"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTranslation",
+        "name": "DiscountTranslation_discountId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "discountId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Discount",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTranslation",
+        "name": "DiscountTranslation_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locale"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "code"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
       }
     },
     {
@@ -875,6 +1263,20 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "DiscountTranslation",
+        "name": "DiscountTranslation_pkey",
+        "columns": [
+          "discountId",
+          "locale"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "OrderDiscount",
         "name": "OrderDiscount_pkey",
         "columns": [
@@ -883,6 +1285,31 @@
         ],
         "nameExplicit": true,
         "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Discount",
+        "name": "Discount_id_automatic_key",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "automatic"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountCode",
+        "name": "DiscountCode_discountAutomatic_check",
+        "value": "not \"discountAutomatic\"",
+        "entityType": "checks"
       }
     },
     {
@@ -944,6 +1371,18 @@
         "value": "\"giftOf\" is null or (\"parentId\" is null and \"discountAmount\" > 0)",
         "entityType": "checks"
       }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Discount\",\"name\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Discount_name_trgm_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"DiscountCode\",\"DiscountCode_discountId_Discount_id_fkey\"]"
     },
     {
       "op": "alter",

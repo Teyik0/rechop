@@ -829,7 +829,7 @@ async function seedOrders(
     // biome-ignore lint/performance/noAwaitInLoops: Keep seed reads sequential inside the transaction.
     const read = await seedLines(tx, keyed, { packs, cartRows, stockRows });
     const { plans } = read;
-    const cart = priceCart(keyed, read);
+    const cart = priceCart(keyed, read, { code: null, list: [] });
     if (cart instanceof Error) {
       throw cart;
     }

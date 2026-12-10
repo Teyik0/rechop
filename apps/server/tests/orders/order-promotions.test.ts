@@ -11,6 +11,7 @@ import {
   createTestVariant,
   expectDefined,
   LOCALE,
+  named,
   shopOrigin,
 } from "../utils/helper";
 
@@ -20,7 +21,7 @@ describe.concurrent("Stacked order promotions", () => {
       headers: { cookie: await createSessionCookie(testDb) },
     });
     const half = await admin.discounts.post({
-      name: "Half off",
+      translations: named("Half off"),
       kind: "PERCENT",
       value: 50,
       appliesTo: "ORDER",
@@ -29,7 +30,7 @@ describe.concurrent("Stacked order promotions", () => {
     });
     expect(half.error).toBeNull();
     const fifth = await admin.discounts.post({
-      name: "A fifth off from 50",
+      translations: named("A fifth off from 50"),
       kind: "PERCENT",
       value: 20,
       appliesTo: "ORDER",

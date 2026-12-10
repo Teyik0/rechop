@@ -13,6 +13,7 @@ import {
   expectNoDrift,
   LOCALE,
   mockStripe,
+  named,
   shippingAddress,
   shopOrigin,
 } from "../utils/helper";
@@ -41,7 +42,7 @@ describe.concurrent("Cart-wide promotions", () => {
     ]);
     const [order, gift] = await Promise.all([
       admin.discounts.post({
-        name: "Welcome",
+        translations: named("Welcome"),
         kind: "PERCENT",
         value: 10,
         appliesTo: "ORDER",
@@ -49,7 +50,7 @@ describe.concurrent("Cart-wide promotions", () => {
         combinable: true,
       }),
       admin.discounts.post({
-        name: "Free grinder",
+        translations: named("Free grinder"),
         type: "BUY_GET",
         kind: "PERCENT",
         value: 100,

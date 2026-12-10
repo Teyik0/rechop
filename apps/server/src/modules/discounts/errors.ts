@@ -100,10 +100,22 @@ export class DiscountPeriodInvalid extends HTTPError.id(
   override readonly detail = "endsAt must come after startsAt";
 }
 
+export class DiscountGiftInvalid extends HTTPError.id(
+  "DISCOUNT_GIFT_INVALID",
+  "Unprocessable Content",
+) {
+  override readonly detail =
+    "A gift is a variant sold on its own: not one sold only in packs, nor a pack with choices";
+}
+
 export class DiscountAutomatic extends HTTPError.id(
   "DISCOUNT_AUTOMATIC",
   "Conflict",
 ) {
+  static readonly constraints = [
+    "23514:DiscountCode_discountAutomatic_check",
+    "23503:DiscountCode_discountId_fkey",
+  ];
   override readonly detail =
     "An automatic discount applies without codes: delete its codes or keep it manual";
 }

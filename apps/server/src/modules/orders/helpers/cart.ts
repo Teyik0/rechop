@@ -25,6 +25,7 @@ import {
   ChoiceOutOfStock,
   ChoiceUnavailable,
   OrderAmountTooLarge,
+  PriceChanged,
   VariantBundleOnly,
   VariantNotAvailable,
 } from "../errors";
@@ -301,7 +302,7 @@ export function checkLines(
 
 export type Gifts = Map<string, CartLine | Error>;
 
-export function checkGifted(
+function checkGifted(
   items: CartItem[],
   read: ReadLines,
   offers: Offer[],
@@ -317,7 +318,7 @@ export function checkGifted(
     : first;
 }
 
-export function splitGifts(lines: CartLine[], issues: Map<string, Error>) {
+function splitGifts(lines: CartLine[], issues: Map<string, Error>) {
   const paid = lines.filter(({ key }) => !isGift(key));
   const gifts: Gifts = new Map(
     lines
@@ -346,9 +347,9 @@ function codeProblem(cart: Applied, code: Offer) {
   }
 }
 
-export function priceLines(lines: CartLine[], gifts: Gifts, offers?: Offers) {
-  const cart = applyOffers(lines, offers?.list ?? [], gifts);
-  const code = offers?.code;
+function priceLines(lines: CartLine[], gifts: Gifts, offers: Offers) {
+  const cart = applyOffers(lines, offers.list, gifts);
+  const { code } = offers;
   return {
     cart,
     code: code
@@ -378,27 +379,45 @@ export function refusal(
   }
 }
 
-export function priceCart(
+export const unseenTotal = (
+  { totalAmount }: { totalAmount: number },
+  expected: number | undefined,
+) =>
+  expected === undefined || expected === totalAmount
+    ? undefined
+    : new PriceChanged();
+
+export const readOffered = (
+  tx: Tx | typeof db,
+  items: CartItem[],
+  offers: Offers,
+  locale: languageCode,
+) => readLines(tx, [...items, ...giftItems(offers.list)], locale);
+
+export function quoteLines(
   items: CartItem[],
   read: ReadLines,
+  offers: Offers,
   lockedIds?: Set<string>,
-  offers?: Offers,
 ) {
-  const { lines, issues } = checkGifted(
-    items,
-    read,
-    offers?.list ?? [],
-    lockedIds,
-  );
+  const { lines, issues } = checkGifted(items, read, offers.list, lockedIds);
+  const sellable = lines.filter(({ key }) => !(issues.has(key) || isGift(key)));
+  const { gifts } = splitGifts(lines, issues);
   const [issue] = [...issues].flatMap(([key, problem]) =>
     isGift(key) ? [] : [problem],
   );
-  if (issue) {
-    return issue;
-  }
-  const { paid, gifts } = splitGifts(lines, issues);
-  const { cart, code } = priceLines(paid, gifts, offers);
+  return { lines, issues, issue, ...priceLines(sellable, gifts, offers) };
+}
+
+export function priceCart(
+  items: CartItem[],
+  read: ReadLines,
+  offers: Offers,
+  lockedIds?: Set<string>,
+) {
+  const { issue, cart, code } = quoteLines(items, read, offers, lockedIds);
   return (
+    issue ??
     refusal(cart, code?.problem) ?? {
       ...cart,
       code: code?.applied ? code.offer : null,

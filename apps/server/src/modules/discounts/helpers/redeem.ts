@@ -15,16 +15,14 @@ import {
 } from "drizzle-orm";
 
 import {
-  collectionProductTable,
   discountCodeTable,
   discountTable,
   discountTargetTable,
+  discountTranslationTable,
   orderTable,
-  productTable,
-  productVariantTable,
   userTable,
-  variantInventoryTable,
 } from "../../../../drizzle/schema";
+import type { languageCode } from "../../locales/model";
 import { HOLD_REPLACEABLE_AFTER } from "../../orders/constants";
 import {
   DiscountAlreadyUsed,
@@ -33,6 +31,7 @@ import {
 } from "../errors";
 import type { Offer } from "./engine";
 import { liveAt, untargeted, usedBy } from "./queries";
+import { targetedVariants } from "./targets";
 
 export interface Offers {
   code: Offer | null;
@@ -41,14 +40,23 @@ export interface Offers {
 
 interface OfferQuery {
   code?: string;
+  locale: languageCode;
   releasable?: boolean;
   userId?: string;
   variantIds: string[];
 }
 
-const ruleColumns = {
+const ruleColumns = (tx: Tx | typeof db, locale: languageCode) => ({
   discountId: discountTable.id,
-  name: discountTable.name,
+  name: sql<string>`(${tx
+    .select({ name: discountTranslationTable.name })
+    .from(discountTranslationTable)
+    .where(
+      and(
+        eq(discountTranslationTable.discountId, discountTable.id),
+        eq(discountTranslationTable.locale, locale),
+      ),
+    )})`,
   type: discountTable.type,
   kind: discountTable.kind,
   value: discountTable.value,
@@ -58,7 +66,7 @@ const ruleColumns = {
   minQuantity: discountTable.minQuantity,
   getQuantity: discountTable.getQuantity,
   addsGift: discountTable.gift,
-};
+});
 
 type Rule = Omit<Offer, "buys" | "gets" | "gift" | "code" | "codeId"> & {
   addsGift: boolean;
@@ -151,7 +159,7 @@ async function readCode(
       : sql`0`;
   const [found] = await tx
     .select({
-      ...ruleColumns,
+      ...ruleColumns(tx, query.locale),
       codeId: discountCodeTable.id,
       isLive: sql<boolean>`${liveAt(sql`clock_timestamp()`)}`,
       exhausted: sql<boolean>`${discountCodeTable.used} - ${released} >= coalesce(${discountCodeTable.usageLimit}, ${discountCodeTable.used} + 1)`,
@@ -181,65 +189,6 @@ async function readCode(
   return rule;
 }
 
-const reached = (
-  tx: Tx | typeof db,
-  discountIds: string[],
-  variantIds: string[],
-) =>
-  tx
-    .selectDistinct({
-      discountId: discountTargetTable.discountId,
-      role: discountTargetTable.role,
-      variantId: productVariantTable.id,
-    })
-    .from(discountTargetTable)
-    .innerJoin(productVariantTable, inArray(productVariantTable.id, variantIds))
-    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
-    .where(
-      and(
-        inArray(discountTargetTable.discountId, discountIds),
-        or(
-          eq(discountTargetTable.variantId, productVariantTable.id),
-          eq(discountTargetTable.productId, productVariantTable.productId),
-          eq(discountTargetTable.categoryId, productTable.categoryId),
-          exists(
-            tx
-              .select({ id: collectionProductTable.productId })
-              .from(collectionProductTable)
-              .where(
-                and(
-                  eq(
-                    collectionProductTable.collectionId,
-                    discountTargetTable.collectionId,
-                  ),
-                  eq(
-                    collectionProductTable.productId,
-                    productVariantTable.productId,
-                  ),
-                ),
-              ),
-          ),
-          and(
-            eq(productTable.kind, "SINGLE"),
-            exists(
-              tx
-                .select({ id: variantInventoryTable.variantId })
-                .from(variantInventoryTable)
-                .where(
-                  and(
-                    eq(variantInventoryTable.variantId, productVariantTable.id),
-                    eq(
-                      variantInventoryTable.inventoryId,
-                      discountTargetTable.inventoryId,
-                    ),
-                  ),
-                ),
-            ),
-          ),
-        ),
-      ),
-    );
-
 async function toOffers(
   tx: Tx | typeof db,
   rules: (Rule & { codeId?: string; code?: string })[],
@@ -256,7 +205,9 @@ async function toOffers(
           })
           .from(discountTargetTable)
           .where(inArray(discountTargetTable.discountId, ids)),
-        variantIds.length ? reached(tx, ids, variantIds) : [],
+        variantIds.length
+          ? tx.select().from(targetedVariants(tx, ids, variantIds))
+          : [],
       ])
     : [[], []];
   const targetsOf = Map.groupBy(targets, ({ discountId }) => discountId);
@@ -302,7 +253,7 @@ export async function readOffers(
   }
   const automatic = await tx
     .select({
-      ...ruleColumns,
+      ...ruleColumns(tx, query.locale),
       usedByCustomer: usedByCustomer(tx, query, discountTable.id),
     })
     .from(discountTable)

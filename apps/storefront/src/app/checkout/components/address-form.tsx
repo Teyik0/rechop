@@ -43,10 +43,12 @@ export function AddressForm({
   mapsKey,
   name: fullName,
   saved,
+  total,
 }: {
   mapsKey: string | null;
   name?: string;
   saved: orderResult["shippingAddress"];
+  total: number;
 }) {
   const [failure, setFailure] = useState<{ error: string; fix: boolean }>();
   const [leaving, setLeaving] = useState(false);
@@ -75,6 +77,7 @@ export function AddressForm({
           country: "FR",
         },
         locale,
+        expectedTotal: total,
         ...(doubtful === typed && { addressConfirmed: true }),
       });
       if (error) {

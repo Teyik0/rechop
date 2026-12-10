@@ -34,6 +34,7 @@ import {
   formatPrice,
   formatShopDay,
 } from "../../../../lib/format";
+import { useLocales } from "../../../../lib/locales";
 
 export const discountsQuery = t.Omit(DiscountModel.getQuery, ["skip", "take"], {
   additionalProperties: false,
@@ -265,6 +266,7 @@ export function Discounts({
   stale: boolean;
 }) {
   const navigate = useNavigate();
+  const { inDefault } = useLocales();
   const { isNavigating } = useRouter();
   const [current, update] = useQueryState(query, (search) =>
     navigate({ to: "/discounts", search, replace: true }),
@@ -348,7 +350,7 @@ export function Discounts({
                           params={{ id: discount.id }}
                           to="/discounts/:id"
                         >
-                          {discount.name}
+                          {inDefault(discount.name)}
                         </Link>
                         <span className="text-muted-foreground truncate text-xs">
                           {discount.automatic ? "Automatic" : null}
@@ -381,7 +383,7 @@ export function Discounts({
                         </span>
                       ) : (
                         <UsageMeter
-                          label={`${discount.name} usage`}
+                          label={`${inDefault(discount.name)} usage`}
                           limit={discount.codes.limit}
                           used={discount.codes.used}
                         />

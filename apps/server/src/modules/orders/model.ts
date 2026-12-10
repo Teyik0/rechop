@@ -2,6 +2,7 @@ import type { UnwrapSchema } from "elysia";
 
 import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
+import { MAX_PRICE } from "../products/model";
 import { skip, t, take, TAKE_MAX, uuid } from "../shared";
 import { MAX_CHOICE_QUANTITY, MAX_CHOICES, MAX_QUANTITY } from "./constants";
 
@@ -102,6 +103,14 @@ export const checkoutBody = t.ObjectClosed({
   addressConfirmed: t.Optional(t.Boolean()),
   discountCode: t.Optional(discountCode),
   locale: localeCode,
+  expectedTotal: t.Optional(
+    t.Integer({
+      minimum: 0,
+      maximum: MAX_PRICE,
+      description:
+        "The total in euro cents the customer saw. A different total returns PRICE_CHANGED.",
+    }),
+  ),
 });
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 

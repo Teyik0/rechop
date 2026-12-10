@@ -86,7 +86,7 @@ export const route = defineRoute("/(dashboard)/orders/")
       additionalProperties: false,
     }),
   })
-  .loader(({ headers: { cookie }, query }) => {
+  .loader(({ headers: { cookie }, locale, query }) => {
     const listed = { ...query };
     const list = (async () => {
       const [orders, facets, stock, discount] = await Promise.all([
@@ -132,7 +132,10 @@ export const route = defineRoute("/(dashboard)/orders/")
       return {
         facets: facets.data,
         listed,
-        names: { stock: stock?.data?.name, discount: discount?.data?.name },
+        names: {
+          stock: stock?.data?.name,
+          discount: discount?.data?.name[await locale],
+        },
       };
     })();
     return defer({ list });

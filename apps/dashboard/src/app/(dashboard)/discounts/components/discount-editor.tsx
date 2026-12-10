@@ -1,4 +1,5 @@
 import * as DiscountModel from "@spice-world/server/modules/discounts/model";
+import { localized } from "@spice-world/server/modules/locales/model";
 import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
 import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
@@ -35,12 +36,11 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@spice-world/ui/components/field";
-import type { AnyFormApi } from "@spice-world/ui/components/form";
-import {
+import type {
+  AnyFormApi,
   focusFirstError,
-  submitOnce,
-  useAppForm,
 } from "@spice-world/ui/components/form";
+import { submitOnce, useAppForm } from "@spice-world/ui/components/form";
 import {
   InputGroup,
   InputGroupAddon,
@@ -89,6 +89,15 @@ import {
   fromShopInput,
   toShopInput,
 } from "../../../../lib/format";
+import type { Texts } from "../../../../lib/locales";
+import {
+  hasEdits,
+  LanguageSwitch,
+  nameEdits,
+  translationsOf,
+  useLocales,
+  useShownLanguage,
+} from "../../../../lib/locales";
 import {
   problemMessage,
   UnsavedBar,
@@ -198,6 +207,7 @@ const shopTime = t.String({
   description: "Paris time as YYYY-MM-DDTHH:mm, or an empty string for none.",
 });
 const savedFields = t.Object({
+  name: localized(DiscountModel.discountName),
   ...t.Omit(t.Object(DiscountModel.ruleFields), ["targets", "automatic"])
     .properties,
   targets: t.Array(DiscountModel.discountTarget, {
@@ -217,8 +227,10 @@ const CODE_PATTERN = /^[A-Z0-9_-]{3,32}$/u;
 const PREFIX_PATTERN = /^[A-Z0-9_-]{0,16}$/u;
 const codeText = (text: string) => text.toUpperCase().replace(/\s/gu, "");
 
-const fieldsOf = (discount?: Discount) => ({
-  name: discount?.name ?? "",
+type Names = (saved?: Texts<string>) => Texts<string>;
+
+const fieldsOf = (names: Names, discount?: Discount) => ({
+  name: names(discount?.name),
   type: discount?.type ?? ("STANDARD" as DiscountModel.discountType),
   kind: discount?.kind ?? ("PERCENT" as DiscountModel.discountKind),
   value: discount?.value ?? (null as number | null),
@@ -288,7 +300,6 @@ function ruleOf(value: Fields, saved?: Discount) {
     scopeOf({ ...value, appliesTo }),
   ).map(([role]) => role);
   return {
-    name: value.name.trim(),
     type: value.type,
     kind,
     ...(kind === "FREE_SHIPPING" ? {} : { value: value.value ?? 0 }),
@@ -762,6 +773,7 @@ function AddCodesDialog({
   discount: Discount;
   onSaved: (discount: Discount) => void;
 }) {
+  const { inDefault } = useLocales();
   const [open, setOpen] = useState(false);
   const [codes, setCodes] = useState<Codes>({ code: "" });
   const [pending, setPending] = useState(false);
@@ -789,7 +801,7 @@ function AddCodesDialog({
       if (!("code" in codes)) {
         const known = new Set(discount.codes.map(({ id }) => id));
         downloadCodes(
-          discount.name,
+          inDefault(discount.name),
           data.codes.filter(({ id }) => !known.has(id)),
         );
       }
@@ -838,6 +850,7 @@ function CodesCard({
   discount: Discount;
   onSaved: (discount: Discount) => void;
 }) {
+  const { inDefault } = useLocales();
   const [deleting, setDeleting] = useState(false);
   const exportCodes = async () => {
     const codes = [...discount.codes];
@@ -855,7 +868,7 @@ function CodesCard({
       }
       codes.push(...data);
     }
-    downloadCodes(discount.name, codes);
+    downloadCodes(inDefault(discount.name), codes);
   };
   const remove = async (codeId: string, code: string) => {
     setDeleting(true);
@@ -1217,6 +1230,7 @@ function PerformanceCard({ discount }: { discount: Discount }) {
 
 function DeleteCard({ discount }: { discount: Discount }) {
   const navigate = useNavigate();
+  const { inDefault } = useLocales();
   return (
     <Card className="ring-destructive/25">
       <CardHeader>
@@ -1229,7 +1243,7 @@ function DeleteCard({ discount }: { discount: Discount }) {
         <ConfirmDelete
           description="Its codes go with it. Refused once an order used it. This cannot be undone."
           kind="Discount"
-          name={discount.name}
+          name={inDefault(discount.name)}
           onConfirm={async () => {
             const { error } = await api.discounts({ id: discount.id }).delete();
             if (error) {
@@ -1251,10 +1265,11 @@ type Label = (text: string, ...fields: (keyof Fields)[]) => ReactNode;
 function useDiscountForm(
   fields: Fields,
   submit: (value: Fields, formApi: AnyFormApi) => Promise<void>,
+  onSubmitInvalid: typeof focusFirstError,
 ) {
   return useAppForm({
     defaultValues: fields,
-    onSubmitInvalid: focusFirstError,
+    onSubmitInvalid,
     onSubmit: ({ value, formApi }) => submit(value, formApi),
   });
 }
@@ -1401,10 +1416,12 @@ function ValueFields({ form, label }: { form: DiscountForm; label: Label }) {
 async function createDiscount(
   value: Fields,
   { startsAt, ...rule }: ReturnType<typeof ruleOf>,
+  inDefault: (text: Texts<string>) => string,
 ) {
   const codes = value.automatic ? undefined : value.codes;
   const { data, error } = await api.discounts.post({
     ...rule,
+    translations: translationsOf(value.name),
     ...(value.startsAt ? { startsAt } : {}),
     ...(codes ? { codes } : {}),
   });
@@ -1414,7 +1431,7 @@ async function createDiscount(
   }
   toast.success("Discount created.");
   if (codes && "count" in codes) {
-    downloadCodes(data.name, data.codes);
+    downloadCodes(inDefault(data.name), data.codes);
   }
   return data;
 }
@@ -1431,16 +1448,23 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
   const navigate = useNavigate();
   const [saved, setSaved] = useState(discount);
   const [base, setBase] = useState(discount);
-  const [blank] = useState(() => fieldsOf());
+  const { draftOf, inDefault, locale, locales, withText } = useLocales();
+  const { shown, setShown, showFirstError } = useShownLanguage();
+  const names: Names = (texts) => draftOf("", texts);
+  const [blank] = useState(() => fieldsOf(names));
 
   const form = useDiscountForm(
-    saved ? fieldsOf(saved) : blank,
+    saved ? fieldsOf(names, saved) : blank,
     async (value, formApi) => {
       const rule = ruleOf(value, base);
       if (base) {
+        const edits = nameEdits(base.name, value.name);
         const { data, error } = await api
           .discounts({ id: base.id })
-          .patch(rule, { headers: { "x-version": base.version } });
+          .patch(
+            { ...rule, ...(hasEdits(edits) && { translations: edits }) },
+            { headers: { "x-version": base.version } },
+          );
         if (error) {
           toast.error(problemMessage(error.value));
           return;
@@ -1448,7 +1472,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         setSaved(data);
         setBase(data);
         const current = formApi.state.values as Fields;
-        formApi.reset(fieldsOf(data));
+        formApi.reset(fieldsOf(names, data));
         for (const field of Object.keys(value) as (keyof Fields)[]) {
           if (current[field] !== value[field]) {
             formApi.setFieldValue(field, current[field]);
@@ -1457,7 +1481,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         toast.success("Discount saved.");
         return;
       }
-      const data = await createDiscount(value, rule);
+      const data = await createDiscount(value, rule, inDefault);
       if (!data) {
         return;
       }
@@ -1467,6 +1491,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         replace: true,
       });
     },
+    showFirstError,
   );
 
   const aiFilled = useChatForm(form, {
@@ -1491,7 +1516,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
     >
       <div className="flex flex-wrap items-center gap-3 @3xl/main:col-span-2">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {saved ? saved.name : "New Discount"}
+          {saved ? inDefault(saved.name) : "New Discount"}
         </h1>
         {saved ? <StateBadge state={saved.state} /> : null}
       </div>
@@ -1507,22 +1532,48 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
           </CardHeader>
           <CardContent>
             <FieldGroup>
-              <form.AppField
-                name="name"
-                validators={{
-                  onSubmit: ({ value }) =>
-                    value.trim() ? undefined : "Name the discount",
-                }}
-              >
-                {(field) => (
-                  <field.TextField
-                    autoComplete="off"
-                    label={label("Name", "name")}
-                    maxLength={100}
-                    placeholder="Christmas 2026…"
+              <form.Subscribe selector={(state) => state.fieldMeta}>
+                {(fieldMeta) => (
+                  <LanguageSwitch
+                    fieldMeta={fieldMeta}
+                    onChange={setShown}
+                    value={shown}
                   />
                 )}
-              </form.AppField>
+              </form.Subscribe>
+              {locales.map((language) => (
+                <form.AppField
+                  key={language.code}
+                  name={`name.${language.code}`}
+                  validators={{
+                    onSubmit: ({ value }) =>
+                      !language.enabled || value?.trim()
+                        ? undefined
+                        : "Name the discount",
+                  }}
+                >
+                  {(field) => (
+                    <div hidden={language.code !== shown} lang={language.code}>
+                      <field.TextField
+                        autoComplete="off"
+                        label={label("Name", "name")}
+                        maxLength={100}
+                        onChange={(e) =>
+                          form.setFieldValue("name", (texts) =>
+                            withText(texts, language.code, e.target.value),
+                          )
+                        }
+                        placeholder={
+                          language.code === locale
+                            ? "Christmas 2026…"
+                            : form.getFieldValue("name")[locale]
+                        }
+                        value={field.state.value ?? ""}
+                      />
+                    </div>
+                  )}
+                </form.AppField>
+              ))}
               {saved ? null : (
                 <form.Field name="automatic">
                   {(field) => (

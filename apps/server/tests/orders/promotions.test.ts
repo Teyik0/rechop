@@ -9,15 +9,21 @@ import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { eq, sql } from "drizzle-orm";
 
-import { discountCodeTable, orderTable } from "../../drizzle/schema";
+import {
+  discountCodeTable,
+  discountTable,
+  orderTable,
+} from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createSessionCookie,
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  inLocale,
   LOCALE,
   mockStripe,
+  named,
   randomLowerString,
   shippingAddress,
   shopOrigin,
@@ -42,9 +48,9 @@ const shopper = async () =>
 
 type Shop = Awaited<ReturnType<typeof shopper>>;
 
-const promote = async (body: Omit<DiscountModel.postBody, "name">) => {
+const promote = async (body: Omit<DiscountModel.postBody, "translations">) => {
   const { data, error } = await admin.discounts.post({
-    name: `promo ${randomLowerString(6)}`,
+    translations: named(`promo ${randomLowerString(6)}`),
     ...body,
   });
   expect(error).toBeNull();
@@ -52,11 +58,12 @@ const promote = async (body: Omit<DiscountModel.postBody, "name">) => {
   return data;
 };
 
-const automatic = (body: Omit<DiscountModel.postBody, "name" | "automatic">) =>
-  promote({ ...body, automatic: true });
+const automatic = (
+  body: Omit<DiscountModel.postBody, "translations" | "automatic">,
+) => promote({ ...body, automatic: true });
 
 const withCode = async (
-  body: Omit<DiscountModel.postBody, "name" | "codes">,
+  body: Omit<DiscountModel.postBody, "translations" | "codes">,
 ) => {
   const code = `P${randomLowerString(12).toUpperCase()}`;
   const created = await promote({ ...body, codes: { code } });
@@ -140,10 +147,12 @@ describe.concurrent("Promotions", () => {
       discountCodeId: null,
       discountAmount: 300,
       totalAmount: 3200,
-      discounts: [{ discountId: promo.id, name: promo.name, amount: 300 }],
+      discounts: [
+        { discountId: promo.id, name: inLocale(promo.name), amount: 300 },
+      ],
     });
     expect(stripe.coupons).toHaveBeenCalledWith(
-      expect.objectContaining({ amount_off: 300, name: promo.name }),
+      expect.objectContaining({ amount_off: 300, name: inLocale(promo.name) }),
     );
     await expectNoDrift(testDb);
   });
@@ -441,7 +450,7 @@ describe.concurrent("Promotions", () => {
     expect(first.discounts).toEqual([
       {
         discountId: promo.id,
-        name: promo.name,
+        name: inLocale(promo.name),
         amount: 300,
         shippingAmount: 0,
       },
@@ -728,7 +737,7 @@ describe.concurrent("Promotions", () => {
     const [spice] = await variants(1000);
     expectDefined(spice);
     const withCodes = await admin.discounts.post({
-      name: "automatic with codes",
+      translations: named("automatic with codes"),
       kind: "PERCENT",
       value: 10,
       appliesTo: "ORDER",
@@ -737,7 +746,7 @@ describe.concurrent("Promotions", () => {
     });
     expect(withCodes.status).toBe(422);
     const noGet = await admin.discounts.post({
-      name: "buy get without get",
+      translations: named("buy get without get"),
       type: "BUY_GET",
       kind: "PERCENT",
       value: 100,
@@ -749,7 +758,7 @@ describe.concurrent("Promotions", () => {
     expect(noGet.status).toBe(422);
     const gift = await createTestVariant(testDb, { price: 500 });
     const halfGift = await admin.discounts.post({
-      name: "half price gift",
+      translations: named("half price gift"),
       type: "BUY_GET",
       kind: "PERCENT",
       value: 50,
@@ -764,7 +773,7 @@ describe.concurrent("Promotions", () => {
     });
     expect(halfGift.status).toBe(422);
     const noBuy = await admin.discounts.post({
-      name: "items without buy",
+      translations: named("items without buy"),
       type: "BUY_GET",
       kind: "PERCENT",
       value: 100,
@@ -789,6 +798,61 @@ describe.concurrent("Promotions", () => {
     await checkout(api);
     const deleted = await admin.discounts({ id: promo.id }).delete();
     expect(deleted.error?.value).toMatchObject({ code: "DISCOUNT_IN_USE" });
+    await expectNoDrift(testDb);
+  });
+
+  test("a discount with codes never becomes automatic, through the API or the database", async () => {
+    const [spice] = await variants(1000);
+    expectDefined(spice);
+    const rule = {
+      kind: "AMOUNT" as const,
+      value: 100,
+      appliesTo: "ITEMS" as const,
+      targets: [{ variantId: spice.id }],
+    };
+    const promo = await withCode(rule);
+    const { error } = await admin.discounts({ id: promo.id }).patch(
+      {
+        ...rule,
+        automatic: true,
+        minSubtotal: 0,
+        oncePerCustomer: false,
+        active: true,
+        startsAt: promo.startsAt,
+        endsAt: null,
+      },
+      { headers: { "x-version": promo.version } },
+    );
+    expect(error?.value).toMatchObject({ code: "DISCOUNT_AUTOMATIC" });
+    expect(
+      (async () =>
+        await testDb.db
+          .update(discountTable)
+          .set({ automatic: true })
+          .where(eq(discountTable.id, promo.id)))(),
+    ).rejects.toThrow();
+    const { data } = await admin.discounts({ id: promo.id }).get();
+    expect(data).toMatchObject({ automatic: false, version: 1 });
+  });
+
+  test("checkout refuses a total the customer did not see", async () => {
+    const api = await shopper();
+    const [spice] = await variants(1000);
+    expectDefined(spice);
+    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const stale = await api.account.cart.checkout.post({
+      shippingAddress,
+      locale: LOCALE,
+      expectedTotal: cart.totalAmount + 100,
+    });
+    expect(stale.error?.value).toMatchObject({ code: "PRICE_CHANGED" });
+    const { data, error } = await api.account.cart.checkout.post({
+      shippingAddress,
+      locale: LOCALE,
+      expectedTotal: cart.totalAmount,
+    });
+    expect(error).toBeNull();
+    expect(data?.order.totalAmount).toBe(cart.totalAmount);
     await expectNoDrift(testDb);
   });
 });

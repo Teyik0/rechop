@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
+import { textEdits, textTranslations, translated } from "../locales/model";
 import { MAX_PRICE } from "../products/model";
 import { skip, t, take, uuid } from "../shared";
 
@@ -180,13 +181,14 @@ const ruleBreak = (rule: DiscountRule) => {
 const DISCOUNT_RULES =
   "PERCENT takes a value from 1 to 100, AMOUNT a value in cents, FIXED_PRICE the price in cents of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING none. STANDARD: ITEMS needs at least one target, ORDER none. BUY_GET: a PERCENT off getQuantity GET items for each minQuantity items bought: the BUY targets with appliesTo ITEMS, every item with appliesTo ORDER (no BUY target); gift: true adds its single GET variant to the cart once per order, with value 100; otherwise the cheapest GET items of the cart come off. Each target once per role. endsAt comes after startsAt. An automatic discount applies without a code; combinable discounts stack, the others never.";
 
+export const discountName = t.String({
+  minLength: 1,
+  maxLength: 100,
+  pattern: "\\S",
+  error: "Name the discount with at least one non-space character.",
+});
+
 export const ruleFields = {
-  name: t.String({
-    minLength: 1,
-    maxLength: 100,
-    pattern: "\\S",
-    error: "Name the discount with at least one non-space character.",
-  }),
   type: t.Optional(discountType),
   kind: discountKind,
   value: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: MAX_PRICE }))),
@@ -215,6 +217,7 @@ export const postBody = t.Refine(
   t.ObjectClosed(
     {
       ...ruleFields,
+      translations: textTranslations(discountName),
       minSubtotal: t.Optional(ruleFields.minSubtotal),
       oncePerCustomer: t.Optional(ruleFields.oncePerCustomer),
       active: t.Optional(ruleFields.active),
@@ -230,7 +233,10 @@ export const postBody = t.Refine(
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Refine(
-  t.ObjectClosed(ruleFields, { description: DISCOUNT_RULES }),
+  t.ObjectClosed(
+    { ...ruleFields, translations: t.Optional(textEdits(discountName)) },
+    { description: DISCOUNT_RULES },
+  ),
   (body) => !ruleBreak(body),
   ruleBreak,
 );
@@ -288,7 +294,7 @@ export const discountTarget = t.ObjectClosed({
 
 const discountFields = {
   id: uuid,
-  name: ruleFields.name,
+  name: translated,
   type: discountType,
   kind: discountKind,
   value: t.Nullable(t.Integer()),

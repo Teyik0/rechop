@@ -81,6 +81,7 @@ export const cartService = {
         const discount = discountCode
           ? await readOffers(tx, {
               code: discountCode,
+              locale,
               userId,
               variantIds: next.map(({ variantId }) => variantId),
               releasable: true,
@@ -184,6 +185,7 @@ export const cartService = {
     addressConfirmed,
     origin,
     locale,
+    expectedTotal,
   }: CartModel.checkoutBody & {
     userId: string;
     ip?: string | null;
@@ -212,6 +214,7 @@ export const cartService = {
       discountCode,
       origin,
       locale,
+      expectedTotal,
     });
   },
 };

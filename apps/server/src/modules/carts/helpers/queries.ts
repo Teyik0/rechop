@@ -12,7 +12,7 @@ import {
   productVariantTable,
 } from "../../../../drizzle/schema";
 import { DiscountNotApplicable } from "../../discounts/errors";
-import { giftItems, giftOf, isGift } from "../../discounts/helpers/engine";
+import { giftOf, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
 import { readOffers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
@@ -24,12 +24,11 @@ import {
 import type { Plan } from "../../orders/helpers/bundles";
 import type { CartItem } from "../../orders/helpers/cart";
 import {
-  checkGifted,
   checkLines,
-  priceLines,
+  quoteLines,
   readLines,
+  readOffered,
   refusal,
-  splitGifts,
 } from "../../orders/helpers/cart";
 import type * as OrderModel from "../../orders/model";
 import { InsufficientStock } from "../../products/errors";
@@ -213,9 +212,11 @@ export async function readPricedCart(
 async function readCartOffers(
   tx: Tx | typeof db,
   items: CartItem[],
+  locale: languageCode,
   applied?: { code?: string; userId?: string },
 ) {
   const query = {
+    locale,
     userId: applied?.userId,
     variantIds: [...new Set(items.map(({ variantId }) => variantId))],
     releasable: true,
@@ -237,17 +238,21 @@ export async function priceItems(
   applied?: { code?: string; userId?: string },
 ): Promise<CartModel.cart> {
   const items = keyed(held);
-  const { offers, codeError } = await readCartOffers(tx, items, applied);
-  const read = await readLines(
+  const { offers, codeError } = await readCartOffers(
     tx,
-    [...items, ...giftItems(offers.list)],
+    items,
     locale,
+    applied,
   );
+  const read = await readOffered(tx, items, offers, locale);
   const { plans } = read;
-  const { lines, issues } = checkGifted(items, read, offers.list);
-  const sellable = lines.filter(({ key }) => !(issues.has(key) || isGift(key)));
-  const { gifts } = splitGifts(lines, issues);
-  const { cart: totals, code } = priceLines(sellable, gifts, offers);
+  const {
+    lines,
+    issues,
+    issue,
+    cart: totals,
+    code,
+  } = quoteLines(items, read, offers);
   const blocking = codeError ?? code?.problem;
   const outranked = code && !(code.applied || code.problem);
   const discountOf = new Map(
@@ -273,9 +278,6 @@ export async function priceItems(
     blocking instanceof DiscountNotApplicable
       ? (blocking.missing ?? null)
       : null;
-  const [issue] = [...issues].flatMap(([key, lineIssue]) =>
-    isGift(key) ? [] : [lineIssue],
-  );
   const availableOf = (key: string) => {
     const lineIssue = issues.get(key);
     return lineIssue instanceof InsufficientStock

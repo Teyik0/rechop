@@ -66,7 +66,12 @@ export const route = defineRoute("/checkout/")
             {m.checkout_title()}
           </h1>
         </header>
-        <AddressForm mapsKey={mapsKey} name={name} saved={saved} />
+        <AddressForm
+          mapsKey={mapsKey}
+          name={name}
+          saved={saved}
+          total={cart.totalAmount}
+        />
       </div>
       <aside
         aria-labelledby="recap"

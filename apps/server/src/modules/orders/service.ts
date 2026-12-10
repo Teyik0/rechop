@@ -32,7 +32,7 @@ import {
 import { removeOrdered } from "../carts/helpers/ordered";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
-import { giftItems, isGift } from "../discounts/helpers/engine";
+import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
 import { InsufficientStock } from "../products/errors";
@@ -73,6 +73,8 @@ import {
   priceCart,
   readCovers,
   readLines,
+  readOffered,
+  unseenTotal,
 } from "./helpers/cart";
 import { couponName, moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
@@ -114,6 +116,7 @@ export const orderService = {
     addressConfirmed,
     discountCode,
     origin,
+    expectedTotal,
   }: OrderModel.checkoutBody & {
     userId: string;
     ip?: string | null;
@@ -142,6 +145,7 @@ export const orderService = {
         tx,
         {
           code: discountCode,
+          locale,
           userId,
           variantIds: items.map(({ variantId }) => variantId),
           releasable: !lock,
@@ -156,8 +160,7 @@ export const orderService = {
       }
       const quoted = priceCart(
         lineItems,
-        await readLines(db, [...lineItems, ...giftItems(offers.list)], locale),
-        undefined,
+        await readOffered(db, lineItems, offers, locale),
         offers,
       );
       if (!(quoted instanceof Error)) {
@@ -190,6 +193,10 @@ export const orderService = {
     }
     if (quote instanceof Error) {
       return quote;
+    }
+    const unseen = unseenTotal(quote, expectedTotal);
+    if (unseen) {
+      return unseen;
     }
     await this.releaseHolds(userId, {
       automaticIds: quote.promotions.flatMap((promotion) =>
@@ -248,7 +255,7 @@ export const orderService = {
             return offers;
           }
           const read = await readLines(tx, quoteItems, locale);
-          const cart = priceCart(lineItems, read, locked, offers);
+          const cart = priceCart(lineItems, read, offers, locked);
           if (cart instanceof Error) {
             return cart;
           }
