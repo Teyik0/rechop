@@ -449,11 +449,13 @@ function Items({ order }: { order: Order }) {
   const units = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   const totals = [
     ["Subtotal", formatPrice(order.subtotalAmount)],
-    ...(order.discountAmount
+    ...(order.discountAmount || order.discounts.length
       ? [
           [
-            `Discount · ${[order.discountCode, ...order.discounts.map(({ name }) => name)].filter(Boolean).join(", ")}`,
-            `−${formatPrice(order.discountAmount)}`,
+            `Discount · ${[...order.discounts.map(({ name }) => name), order.discountCode].filter(Boolean).join(" · ")}`,
+            order.discountAmount
+              ? `−${formatPrice(order.discountAmount)}`
+              : "Free shipping",
           ] as const,
         ]
       : []),

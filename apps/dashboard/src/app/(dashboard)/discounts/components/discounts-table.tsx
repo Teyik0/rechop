@@ -177,7 +177,7 @@ function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
       {limits.join(" · ")}
     </span>
   ) : null;
-  if (discount.appliesTo === "ORDER") {
+  if (discount.appliesTo === "ORDER" && discount.type === "STANDARD") {
     return (
       <div className="grid">
         Whole order

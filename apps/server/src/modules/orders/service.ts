@@ -167,7 +167,7 @@ export const orderService = {
         return limited;
       }
     }
-    await this.releaseHolds(userId, discountCode);
+    await this.releaseHolds(userId, { discountCode });
     let quote = await quoteCart();
     if (
       quote instanceof InsufficientStock ||
@@ -182,6 +182,13 @@ export const orderService = {
     if (quote instanceof Error) {
       return quote;
     }
+    await this.releaseHolds(userId, {
+      automaticIds: quote.promotions.flatMap((promotion) =>
+        promotion.code === null && promotion.status === "applied"
+          ? [promotion.discountId]
+          : [],
+      ),
+    });
     const orderId = Bun.randomUUIDv7();
     const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
     const checkout = await createStripeCheckout({
@@ -334,7 +341,13 @@ export const orderService = {
     }
   },
 
-  async releaseHolds(userId: string, discountCode?: string) {
+  async releaseHolds(
+    userId: string,
+    {
+      discountCode,
+      automaticIds = [],
+    }: { discountCode?: string; automaticIds?: string[] },
+  ) {
     const ofCode = discountCode
       ? inArray(
           orderTable.discountCodeId,
@@ -362,22 +375,28 @@ export const orderService = {
             ),
         )
       : undefined;
-    const ofAutomatic = inArray(
-      orderTable.id,
-      db
-        .select({ id: orderDiscountTable.orderId })
-        .from(orderDiscountTable)
-        .innerJoin(
-          discountTable,
-          eq(discountTable.id, orderDiscountTable.discountId),
+    const ofAutomatic = automaticIds.length
+      ? inArray(
+          orderTable.id,
+          db
+            .select({ id: orderDiscountTable.orderId })
+            .from(orderDiscountTable)
+            .innerJoin(
+              discountTable,
+              eq(discountTable.id, orderDiscountTable.discountId),
+            )
+            .where(
+              and(
+                inArray(discountTable.id, automaticIds),
+                eq(discountTable.automatic, true),
+                eq(discountTable.oncePerCustomer, true),
+              ),
+            ),
         )
-        .where(
-          and(
-            eq(discountTable.automatic, true),
-            eq(discountTable.oncePerCustomer, true),
-          ),
-        ),
-    );
+      : undefined;
+    if (!(ofCode || ofAutomatic)) {
+      return;
+    }
     const held = await db
       .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
       .from(orderTable)

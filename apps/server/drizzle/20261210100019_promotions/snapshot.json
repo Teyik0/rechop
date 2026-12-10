@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "585977f3-f964-4ab6-8214-78c0016de645",
+  "id": "e8ce368c-22df-4873-bc54-6dd189605f48",
   "prevIds": [
     "c4118a02-370a-48ec-95ef-42452862bd6a"
   ],
@@ -381,7 +381,6 @@
         "n|sch|public",
         "n|col|public.Discount.type",
         "n|col|public.Discount.kind",
-        "n|col|public.Discount.appliesTo",
         "n|col|public.Discount.getQuantity"
       ]
     },
@@ -853,7 +852,7 @@
         "schema": "public",
         "table": "Discount",
         "name": "Discount_type_check",
-        "value": "case \"type\" when 'BUY_GET' then \"kind\" = 'PERCENT' and \"appliesTo\" = 'ITEMS' and coalesce(\"getQuantity\" between 1 and 100, false) else \"getQuantity\" is null end",
+        "value": "case \"type\" when 'BUY_GET' then \"kind\" = 'PERCENT' and coalesce(\"getQuantity\" between 1 and 100, false) else \"getQuantity\" is null end",
         "entityType": "checks"
       }
     },

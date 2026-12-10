@@ -123,7 +123,7 @@ const TRIGGERS = [
 ] as const;
 
 const ROLES = [
-  ["BUY", "Customer Buys", "Empty: any item of the cart counts as bought."],
+  ["BUY", "Customer Buys", ""],
   [
     "GET",
     "Customer Gets",
@@ -252,14 +252,21 @@ const QUANTITY_LABELS = {
 } as const;
 
 const itemsOnly = ({ type, kind }: Pick<Fields, "type" | "kind">) =>
-  type === "BUY_GET" || kind === "FIXED_PRICE";
+  type === "STANDARD" && kind === "FIXED_PRICE";
 
 const scopeOf = (value: Pick<Fields, "type" | "kind" | "appliesTo">) => {
   if (value.type === "BUY_GET") {
-    return "BUY_GET";
+    return value.appliesTo === "ITEMS" ? "BUY_GET" : "GET_ONLY";
   }
   return itemsOnly(value) || value.appliesTo === "ITEMS" ? "ITEMS" : "ORDER";
 };
+
+const rolesOf = (scope: ReturnType<typeof scopeOf>) =>
+  ROLES.filter(
+    ([role]) =>
+      scope === "BUY_GET" ||
+      (scope === "GET_ONLY" ? role === "GET" : role === "BUY"),
+  );
 
 const quantityError = (value: number | null, least: number) =>
   value !== null && Number.isInteger(value) && value >= least && value <= 100
@@ -274,6 +281,9 @@ function ruleOf(value: Fields, saved?: Discount) {
   const buyGet = value.type === "BUY_GET";
   const kind = buyGet ? "PERCENT" : value.kind;
   const appliesTo = itemsOnly(value) ? "ITEMS" : value.appliesTo;
+  const roles: DiscountModel.targetRole[] = rolesOf(
+    scopeOf({ ...value, appliesTo }),
+  ).map(([role]) => role);
   return {
     name: value.name.trim(),
     type: value.type,
@@ -283,9 +293,9 @@ function ruleOf(value: Fields, saved?: Discount) {
     automatic: value.automatic,
     combinable: value.combinable,
     targets:
-      appliesTo === "ITEMS"
+      appliesTo === "ITEMS" || buyGet
         ? value.targets
-            .filter(({ role }) => buyGet || role === "BUY")
+            .filter(({ role }) => roles.includes(role))
             .map(
               ({ type, id, role }) =>
                 ({
@@ -339,7 +349,9 @@ const scopeText = (value: Fields) => {
   const of = (role: DiscountModel.targetRole) =>
     countsText(value.targets.filter((target) => target.role === role));
   if (value.type === "BUY_GET") {
-    return `buying ${of("BUY") || "any item"}, getting ${of("GET") || "no item yet"}`;
+    const bought =
+      value.appliesTo === "ITEMS" ? of("BUY") || "no item yet" : "any item";
+    return `buying ${bought}, getting ${of("GET") || "no item yet"}`;
   }
   return itemsOnly(value) || value.appliesTo === "ITEMS"
     ? `on ${of("BUY") || "no item yet"}`
@@ -1454,7 +1466,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
   const aiFilled = useChatForm(form, {
     name: "fill_discount_form",
     description:
-      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. automatic: applies without a code (codes is then ignored). type STANDARD: value PERCENT 1 to 100, AMOUNT or FIXED_PRICE (price of each group of minQuantity items, 2 or more) in euro cents, null for FREE_SHIPPING; minQuantity is the number of eligible items needed. type BUY_GET: value is the percent off (100 = free) of getQuantity GET items for every minQuantity BUY items; it needs GET targets, a single GET variant being added as a gift. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS (BUY_GET and FIXED_PRICE always are). codes exists only on a new discount.",
+      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. automatic: applies without a code (codes is then ignored). type STANDARD: value PERCENT 1 to 100, AMOUNT or FIXED_PRICE (price of each group of minQuantity items, 2 or more) in euro cents, null for FREE_SHIPPING; minQuantity is the number of eligible items needed. type BUY_GET: value is the percent off (100 = free) of getQuantity GET items for every minQuantity items bought: its BUY targets with appliesTo ITEMS, any item with appliesTo ORDER; it needs GET targets, a single GET variant being a gift with value 100. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS, except the GET targets of a BUY_GET; FIXED_PRICE is always ITEMS. codes exists only on a new discount.",
     schema: saved ? savedFields : newFields,
     clears: CHAT_CLEARS,
   });
@@ -1618,17 +1630,33 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
           </CardHeader>
           <CardContent>
             <FieldGroup>
-              <form.Subscribe selector={(state) => itemsOnly(state.values)}>
-                {(forced) =>
-                  forced ? null : (
+              <form.Subscribe
+                selector={(state) =>
+                  itemsOnly(state.values) ? null : state.values.type
+                }
+              >
+                {(type) =>
+                  type === null ? null : (
                     <form.Field name="appliesTo">
                       {(field) => (
                         <ChoiceGroup
-                          label="Applies to"
+                          label={
+                            type === "BUY_GET" ? "Customer buys" : "Applies to"
+                          }
                           onChange={field.handleChange}
                           options={[
-                            ["ORDER", "Whole order"],
-                            ["ITEMS", "Specific items"],
+                            [
+                              "ORDER",
+                              type === "BUY_GET"
+                                ? "Buys any item"
+                                : "Whole order",
+                            ],
+                            [
+                              "ITEMS",
+                              type === "BUY_GET"
+                                ? "Buys specific items"
+                                : "Specific items",
+                            ],
                           ]}
                           value={field.state.value}
                         />
@@ -1644,21 +1672,22 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                       name="targets"
                       validators={{
                         onSubmit: ({ value }) => {
-                          const role = scope === "BUY_GET" ? "GET" : "BUY";
-                          if (value.some((target) => target.role === role)) {
-                            return;
+                          const has = (role: DiscountModel.targetRole) =>
+                            value.some((target) => target.role === role);
+                          if (scope !== "ITEMS" && !has("GET")) {
+                            return "Add at least one offered item";
                           }
-                          return scope === "BUY_GET"
-                            ? "Add at least one offered item"
-                            : "Add at least one target";
+                          if (scope !== "GET_ONLY" && !has("BUY")) {
+                            return scope === "BUY_GET"
+                              ? "Add at least one bought item"
+                              : "Add at least one target";
+                          }
                         },
                       }}
                     >
                       {(field) => (
                         <Field data-invalid={!field.state.meta.isValid}>
-                          {ROLES.filter(
-                            ([role]) => scope === "BUY_GET" || role === "BUY",
-                          ).map(([role, title, hint]) => {
+                          {rolesOf(scope).map(([role, title, hint]) => {
                             const own = field.state.value.filter(
                               (target) => target.role === role,
                             );
@@ -1667,9 +1696,9 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                             );
                             return (
                               <div className="grid gap-3" key={role}>
-                                {scope === "BUY_GET" ? (
+                                {scope === "ITEMS" ? null : (
                                   <FieldLabel>{title}</FieldLabel>
-                                ) : null}
+                                )}
                                 <TargetPicker
                                   label={`Add a target to ${title.toLowerCase()}`}
                                   onPick={(target) =>
@@ -1692,7 +1721,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                                   }
                                   value={own}
                                 />
-                                {scope === "BUY_GET" ? (
+                                {hint ? (
                                   <FieldDescription>{hint}</FieldDescription>
                                 ) : null}
                               </div>

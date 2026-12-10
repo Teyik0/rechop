@@ -5,6 +5,7 @@ import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { discountRouter } from "@spice-world/server/modules/discounts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
+import { productsRouter } from "@spice-world/server/modules/products";
 import { eq } from "drizzle-orm";
 
 import { discountCodeTable } from "../../drizzle/schema";
@@ -23,6 +24,10 @@ import {
 } from "../utils/helper";
 
 const admin = treaty(discountRouter, {
+  headers: { cookie: await createSessionCookie(testDb) },
+});
+
+const catalog = treaty(productsRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
 
@@ -438,6 +443,92 @@ describe.concurrent("Promotions", () => {
     await expectNoDrift(testDb);
   });
 
+  test("a code can give a gift: the gift line is free and the code is not refused", async () => {
+    const api = await shopper();
+    const [spice] = await variants(1000);
+    const gift = await createTestVariant(testDb, { price: 1500, stock: 5 });
+    expectDefined(spice);
+    const promo = await withCode({
+      type: "BUY_GET",
+      kind: "PERCENT",
+      value: 100,
+      appliesTo: "ITEMS",
+      getQuantity: 1,
+      targets: [
+        { variantId: spice.id, role: "BUY" },
+        { variantId: gift.id, role: "GET" },
+      ],
+    });
+    const cart = await set(
+      api,
+      [{ variantId: spice.id, quantity: 1 }],
+      promo.code,
+    );
+    expect(cart).toMatchObject({
+      blockedBy: null,
+      discount: { code: promo.code, problem: null },
+      subtotalAmount: 2500,
+      discountAmount: 1500,
+      totalAmount: 1500,
+    });
+    const order = await checkout(api);
+    expect(order).toMatchObject({ discountCode: promo.code });
+    expect(order.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ variantId: gift.id, giftOf: promo.id }),
+      ]),
+    );
+    await expectNoDrift(testDb);
+  });
+
+  test("a promotion that would raise the total, by losing free shipping, is left out", async () => {
+    const api = await shopper();
+    const [spice] = await variants(5050);
+    expectDefined(spice);
+    const promo = await automatic({
+      kind: "PERCENT",
+      value: 2,
+      appliesTo: "ITEMS",
+      combinable: true,
+      targets: [{ variantId: spice.id }],
+    });
+    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    expect(cart).toMatchObject({
+      discountAmount: 0,
+      shippingAmount: 0,
+      totalAmount: 5050,
+      promotions: [{ discountId: promo.id, status: "outranked", amount: 0 }],
+    });
+  });
+
+  test("a BUY_GET whose bought product is deleted ends instead of applying to any item", async () => {
+    const api = await shopper();
+    const [spice] = await variants(1000);
+    const bought = await createTestVariant(testDb, { status: "DRAFT" });
+    const gift = await createTestVariant(testDb, { price: 800, stock: 5 });
+    expectDefined(spice);
+    const promo = await automatic({
+      type: "BUY_GET",
+      kind: "PERCENT",
+      value: 100,
+      appliesTo: "ITEMS",
+      getQuantity: 1,
+      targets: [
+        { productId: bought.productId, role: "BUY" },
+        { variantId: gift.id, role: "GET" },
+      ],
+    });
+    const removed = await catalog.products({ id: bought.productId }).delete();
+    expect(removed.error).toBeNull();
+    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    expect(cart).toMatchObject({ discountAmount: 0, promotions: [] });
+    expect(cart.lines).toHaveLength(1);
+    const { data, error } = await admin.discounts({ id: promo.id }).get();
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ state: "ended" });
+    await expectNoDrift(testDb);
+  });
+
   test("an automatic discount takes no codes, a BUY_GET needs a GET target, a used one cannot be deleted", async () => {
     const [spice] = await variants(1000);
     expectDefined(spice);
@@ -461,6 +552,32 @@ describe.concurrent("Promotions", () => {
       targets: [{ variantId: spice.id }],
     });
     expect(noGet.status).toBe(422);
+    const gift = await createTestVariant(testDb, { price: 500 });
+    const halfGift = await admin.discounts.post({
+      name: "half price gift",
+      type: "BUY_GET",
+      kind: "PERCENT",
+      value: 50,
+      appliesTo: "ITEMS",
+      getQuantity: 1,
+      automatic: true,
+      targets: [
+        { variantId: spice.id, role: "BUY" },
+        { variantId: gift.id, role: "GET" },
+      ],
+    });
+    expect(halfGift.status).toBe(422);
+    const noBuy = await admin.discounts.post({
+      name: "items without buy",
+      type: "BUY_GET",
+      kind: "PERCENT",
+      value: 100,
+      appliesTo: "ITEMS",
+      getQuantity: 1,
+      automatic: true,
+      targets: [{ variantId: gift.id, role: "GET" }],
+    });
+    expect(noBuy.status).toBe(422);
     const promo = await automatic({
       kind: "AMOUNT",
       value: 100,

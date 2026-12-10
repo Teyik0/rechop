@@ -55,8 +55,7 @@ const redeemable = exists(
       ),
     ),
 );
-const untargeted = and(
-  eq(discountTable.appliesTo, "ITEMS"),
+const lacks = (role: "BUY" | "GET") =>
   notExists(
     db
       .select({ id: discountTargetTable.id })
@@ -64,11 +63,14 @@ const untargeted = and(
       .where(
         and(
           eq(discountTargetTable.discountId, discountTable.id),
-          sql`${discountTargetTable.role} = case ${discountTable.type} when 'BUY_GET' then 'GET' else 'BUY' end::"DiscountTargetRole"`,
+          eq(discountTargetTable.role, role),
         ),
       ),
-  ),
-);
+  );
+export const untargeted = or(
+  and(eq(discountTable.appliesTo, "ITEMS"), lacks("BUY")),
+  and(eq(discountTable.type, "BUY_GET"), lacks("GET")),
+) as SQL;
 export const state = sql<DiscountModel.discountState>`case
   when not ${discountTable.active} then 'disabled'
   when ${untargeted} then 'ended'

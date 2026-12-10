@@ -304,7 +304,12 @@ function stack(
     discountAmount: best.get(line.key)?.amount ?? 0,
   }));
   const dropped = new Map<string, Verdict>();
-  for (const offer of chosen.filter((one) => classOf(one) === "order")) {
+  const orderOffers = chosen
+    .filter((one) => classOf(one) === "order")
+    .toSorted(
+      (a, b) => Number(b.kind === "PERCENT") - Number(a.kind === "PERCENT"),
+    );
+  for (const offer of orderOffers) {
     const verdict = standard(
       offer,
       priced
@@ -343,7 +348,11 @@ function candidates(offers: Offer[]) {
   const alone = offers
     .filter(({ combinable }) => !combinable)
     .map((offer) => [offer]);
-  return together.length || !alone.length ? [together, ...alone] : alone;
+  const withoutOne =
+    together.length > 1
+      ? together.map((left) => together.filter((offer) => offer !== left))
+      : [];
+  return [...(together.length ? [together] : []), ...withoutOne, ...alone, []];
 }
 
 function statusOf(verdict: Verdict, amount: number) {
@@ -381,10 +390,11 @@ export function applyOffers(
   const qualified = offers.filter(
     ({ discountId }) => verdicts.get(discountId)?.ok,
   );
-  const [chosen] = candidates(qualified)
+  const [result] = candidates(qualified)
     .map((group) => stack(group, verdicts, lines))
-    .toSorted((a, b) => a.totals.totalAmount - b.totals.totalAmount);
-  const result = chosen ?? stack([], verdicts, lines);
+    .toSorted((a, b) => a.totals.totalAmount - b.totals.totalAmount) as [
+    ReturnType<typeof stack>,
+  ];
   const promotions = offers.flatMap((offer) => {
     const verdict =
       result.dropped.get(offer.discountId) ??
@@ -401,8 +411,9 @@ export function applyOffers(
     if (!verdict.ok) {
       return verdict;
     }
-    const { totals } = stack([offer], verdicts, lines);
-    return totals.totalAmount < sumLines(lines).totalAmount
+    const { totals, applied } = stack([offer], verdicts, lines);
+    return applied.get(offer.discountId) &&
+      totals.totalAmount <= sumLines(lines).totalAmount
       ? verdict
       : refused("none", "This code takes nothing off this cart");
   };

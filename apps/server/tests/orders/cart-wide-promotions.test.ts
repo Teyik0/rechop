@@ -53,7 +53,7 @@ describe.concurrent("Cart-wide promotions", () => {
         type: "BUY_GET",
         kind: "PERCENT",
         value: 100,
-        appliesTo: "ITEMS",
+        appliesTo: "ORDER",
         automatic: true,
         combinable: true,
         minSubtotal: 5000,

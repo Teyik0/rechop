@@ -114,32 +114,47 @@ const kindBreak = ({
   return "";
 };
 
-const typeBreak = ({
-  type = "STANDARD",
+const buyGetBreak = ({
   kind,
+  value,
   appliesTo,
   getQuantity,
   targets = [],
 }: DiscountRule) => {
-  const gets = targets.filter(({ role }) => role === "GET").length;
-  if (type === "STANDARD") {
-    if (getQuantity !== undefined && getQuantity !== null) {
-      return "Only a BUY_GET discount takes a getQuantity";
-    }
-    if (gets) {
-      return "Only a BUY_GET discount takes GET targets";
-    }
-    return (appliesTo === "ITEMS") === targets.length > 0
-      ? ""
-      : "ITEMS needs at least one target, ORDER takes none";
-  }
-  if (kind !== "PERCENT" || appliesTo !== "ITEMS") {
-    return "A BUY_GET discount is a PERCENT off its GET items, with appliesTo ITEMS";
+  const gets = targets.filter(({ role }) => role === "GET");
+  if (kind !== "PERCENT") {
+    return "A BUY_GET discount is a PERCENT off its GET items";
   }
   if (!getQuantity) {
     return "A BUY_GET discount needs a getQuantity";
   }
-  return gets ? "" : "A BUY_GET discount needs at least one GET target";
+  if (!gets.length) {
+    return "A BUY_GET discount needs at least one GET target";
+  }
+  if ((appliesTo === "ITEMS") !== targets.length > gets.length) {
+    return "A BUY_GET discount with appliesTo ITEMS needs BUY targets; with ORDER every item counts as bought and it takes none";
+  }
+  const [gift] = gets;
+  return gets.length === 1 && gift && "variantId" in gift && value !== 100
+    ? "A single GET variant is a gift: its value must be 100"
+    : "";
+};
+
+const typeBreak = (rule: DiscountRule) => {
+  const { type = "STANDARD", appliesTo, getQuantity, targets = [] } = rule;
+  if (type === "BUY_GET") {
+    return buyGetBreak(rule);
+  }
+  const gets = targets.filter(({ role }) => role === "GET").length;
+  if (getQuantity !== undefined && getQuantity !== null) {
+    return "Only a BUY_GET discount takes a getQuantity";
+  }
+  if (gets) {
+    return "Only a BUY_GET discount takes GET targets";
+  }
+  return (appliesTo === "ITEMS") === targets.length > 0
+    ? ""
+    : "ITEMS needs at least one target, ORDER takes none";
 };
 
 const ruleBreak = (rule: DiscountRule) => {
@@ -157,7 +172,7 @@ const ruleBreak = (rule: DiscountRule) => {
 };
 
 const DISCOUNT_RULES =
-  "PERCENT takes a value from 1 to 100, AMOUNT a value in cents, FIXED_PRICE the price in cents of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING none. STANDARD: ITEMS needs at least one target, ORDER none. BUY_GET: a PERCENT off getQuantity GET items for each minQuantity BUY items (every item when it has no BUY target), appliesTo ITEMS; a single GET variant target is added to the cart as a gift, once per order. Each target once per role. endsAt comes after startsAt. An automatic discount applies without a code; combinable discounts stack, the others never.";
+  "PERCENT takes a value from 1 to 100, AMOUNT a value in cents, FIXED_PRICE the price in cents of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING none. STANDARD: ITEMS needs at least one target, ORDER none. BUY_GET: a PERCENT off getQuantity GET items for each minQuantity items bought: the BUY targets with appliesTo ITEMS, every item with appliesTo ORDER (no BUY target); a single GET variant target is a gift added to the cart once per order, with value 100. Each target once per role. endsAt comes after startsAt. An automatic discount applies without a code; combinable discounts stack, the others never.";
 
 export const ruleFields = {
   name: t.String({

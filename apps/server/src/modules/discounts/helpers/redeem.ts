@@ -32,7 +32,7 @@ import {
   DiscountExhausted,
 } from "../errors";
 import type { Offer } from "./engine";
-import { liveAt, usedBy } from "./queries";
+import { liveAt, untargeted, usedBy } from "./queries";
 
 export interface Offers {
   code: Offer | null;
@@ -270,9 +270,7 @@ async function toOffers(
   return rules.map(({ codeId, code, ...rule }): Offer => {
     const own = targetsOf.get(rule.discountId) ?? [];
     const gets = own.filter(({ role }) => role === "GET");
-    const everyLine =
-      rule.appliesTo === "ORDER" ||
-      (rule.type === "BUY_GET" && !own.some(({ role }) => role === "BUY"));
+    const everyLine = rule.appliesTo === "ORDER";
     return {
       ...rule,
       code: code ?? null,
@@ -309,7 +307,11 @@ export async function readOffers(
     })
     .from(discountTable)
     .where(
-      and(eq(discountTable.automatic, true), liveAt(sql`clock_timestamp()`)),
+      and(
+        eq(discountTable.automatic, true),
+        liveAt(sql`clock_timestamp()`),
+        not(untargeted),
+      ),
     )
     .orderBy(asc(discountTable.createdAt), asc(discountTable.id));
   const list = await toOffers(

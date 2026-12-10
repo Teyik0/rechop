@@ -1182,7 +1182,7 @@ export const discountTable = pgTable(
     ),
     check(
       "Discount_type_check",
-      sql`case ${table.type} when 'BUY_GET' then ${table.kind} = 'PERCENT' and ${table.appliesTo} = 'ITEMS' and coalesce(${table.getQuantity} between 1 and 100, false) else ${table.getQuantity} is null end`,
+      sql`case ${table.type} when 'BUY_GET' then ${table.kind} = 'PERCENT' and coalesce(${table.getQuantity} between 1 and 100, false) else ${table.getQuantity} is null end`,
     ),
     check(
       "Discount_fixedPrice_check",
