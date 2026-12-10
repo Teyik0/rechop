@@ -8,5 +8,6 @@
   "common_nav_cart": "Panier",
   "common_footer_tagline": "Épices d’exception, conditionnées à Paris.",
   "common_languages": "Langues",
-  "common_service_unavailable": "Service indisponible. Réessayez dans un instant."
+  "common_service_unavailable": "Service indisponible. Réessayez dans un instant.",
+  "common_nav_packs": "Coffrets"
 }

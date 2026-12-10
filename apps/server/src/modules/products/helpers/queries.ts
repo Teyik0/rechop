@@ -49,6 +49,22 @@ const countedStock = {
   lowStockAt: true,
 } as const;
 
+export const componentTexts = {
+  columns: { locale: true, name: true, slug: true },
+  orderBy: { locale: "asc" },
+} as const;
+
+export const componentCover = {
+  columns: { urlThumb: true },
+  orderBy: { position: "asc" },
+  limit: 1,
+} as const;
+
+export const componentProduct = {
+  columns: { id: true, status: true },
+  with: { translations: componentTexts, images: componentCover },
+} as const;
+
 export const pickableVariant = {
   columns: { id: true, sku: true, price: true, productId: true },
   orderBy: { id: "asc" },
@@ -149,6 +165,7 @@ export const listingFilters = ({
   status: productStatus,
   kind,
   categories,
+  ids,
   stock,
   untranslated,
   bundleOnly,
@@ -159,6 +176,7 @@ export const listingFilters = ({
   | "name"
   | "status"
   | "categories"
+  | "ids"
   | "stock"
   | "untranslated"
   | "bundleOnly"
@@ -181,7 +199,10 @@ export const listingFilters = ({
     categories?.length
       ? inArray(productTable.categoryId, categories)
       : undefined,
-    stock && eq(productListingTable.stockState, stock),
+    ids?.length ? inArray(productTable.id, ids) : undefined,
+    stock === "untracked"
+      ? eq(productListingTable.stockCount, 0)
+      : stock && eq(productListingTable.stockState, stock),
     untranslated
       ? notExists(
           db
@@ -322,10 +343,7 @@ export async function find(
                     ...pickableVariant,
                     with: {
                       ...pickableVariant.with,
-                      product: {
-                        columns: { id: true },
-                        with: { translations: nameTexts },
-                      },
+                      product: componentProduct,
                     },
                   },
                   inventory: { columns: countedStock },
@@ -340,7 +358,8 @@ export async function find(
                           product: {
                             columns: { id: true, status: true, kind: true },
                             with: {
-                              translations: nameTexts,
+                              translations: componentTexts,
+                              images: componentCover,
                               variants: pickableVariant,
                             },
                           },

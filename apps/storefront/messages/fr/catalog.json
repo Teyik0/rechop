@@ -69,7 +69,7 @@
   "catalog_breadcrumb_collection": "Collection",
   "catalog_tax_included": "TTC",
   "catalog_option_sold_out": "(épuisé)",
-  "catalog_also_in_packs": "Aussi en coffret : {packs}",
+  "catalog_also_in_packs": "Existe en coffret :",
   "catalog_details": "Détails",
   "catalog_family": "Famille",
   "catalog_reviews": "Avis ({total})",
@@ -85,5 +85,38 @@
       }
     }
   ],
-  "catalog_pack_only_none": "Aucun coffret ne le propose pour le moment."
+  "catalog_pack_only_none": "Aucun coffret ne le propose pour le moment.",
+  "catalog_packs": "Coffrets",
+  "catalog_pack_badge": "Coffret",
+  "catalog_bought_apart": "Acheté séparément : {value} · {#b}vous économisez {saving}{/b}",
+  "catalog_pack_format": "Format",
+  "catalog_pack_contents": "Dans ce coffret",
+  "catalog_pack_free": "offert",
+  "catalog_add_to_cart_price": "Ajouter au panier — {price}",
+  "catalog_also_alone": "Aussi à l’unité",
+  "catalog_compose": "Composez votre coffret",
+  "catalog_compose_cta": "Composer mon coffret",
+  "catalog_slot_choice": "Au choix",
+  "catalog_slot_legend": "{position} — {name}",
+  "catalog_slot_chosen": "choisi",
+  "catalog_slot_to_choose": "à choisir",
+  "catalog_slot_progress": "{picked} sur {quantity}",
+  "catalog_slot_split": "Répartissez {quantity} pièces entre vos choix.",
+  "catalog_option_included": "inclus",
+  "catalog_option_extra": "+ {price}",
+  "catalog_always_included": "{position} — Toujours inclus",
+  "catalog_your_box": "Votre coffret",
+  "catalog_choose": "À choisir : {name}",
+  "catalog_more_picks": "Voir plus de choix",
+  "catalog_more_picks_failed": "Impossible de charger plus de choix, réessayez.",
+  "catalog_pack_badge_pieces": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Coffret · {count} pièce",
+        "countPlural=other": "Coffret · {count} pièces"
+      }
+    }
+  ]
 }

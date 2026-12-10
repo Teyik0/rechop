@@ -69,6 +69,52 @@ describe.concurrent("POST /products - Integration Tests", () => {
       expect(data.images[0]?.position).toBe(0);
     });
 
+    it.each([
+      ["a single product", "SINGLE"],
+      ["a pack", "BUNDLE"],
+    ] as const)(
+      "asks for a variant on %s sent without any",
+      async (_, kind) => {
+        const category = await createTestCategory({ testDb });
+        const { error } = await api.products.post({
+          kind,
+          translations: translated(
+            `no variant ${randomLowerString(8)}`,
+            "A product sent without variants.",
+          ),
+          status: "DRAFT",
+          ...(kind === "SINGLE" ? { categoryId: category.id } : {}),
+          images: [{ position: 0, file: file(filePath1) }],
+          variants: [],
+        } as never);
+        expect(error).toMatchObject({
+          status: 422,
+          value: { property: "/variants", detail: "Add 1 to 100 variants." },
+        });
+      },
+    );
+
+    it("asks for 1 to 10 images, the first being the cover", async () => {
+      const category = await createTestCategory({ testDb });
+      const { error } = await api.products.post({
+        translations: translated(
+          `no image ${randomLowerString(8)}`,
+          "A product sent without images.",
+        ),
+        status: "DRAFT",
+        categoryId: category.id,
+        images: [],
+        variants: [{ price: 500, attributeValueIds: [], stock: null }],
+      });
+      expect(error).toMatchObject({
+        status: 422,
+        value: {
+          property: "/images",
+          detail: "Add 1 to 10 images: the first is the cover.",
+        },
+      });
+    });
+
     it("should create product with accented lowercase name", async () => {
       const category = await createTestCategory({ testDb, attributeCount: 1 });
       expectDefined(category.attributes[0]);
@@ -169,7 +215,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
 
       expect(status).toBe(422);
       expect(error).toMatchObject({
-        value: expect.stringContaining("cannot be named new"),
+        value: { detail: expect.stringContaining("cannot be named new") },
       });
     });
 

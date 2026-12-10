@@ -418,6 +418,11 @@ function downloadCodes(name: string, codes: Discount["codes"]) {
   URL.revokeObjectURL(url);
 }
 
+const DISCOUNT_STARTER = {
+  label: "Fill this discount form",
+  prompt: "Fill the discount form: ",
+};
+
 const CHAT_CLEARS = { kind: ["value"], type: ["value"] };
 
 const SEARCH_EMPTY = {
@@ -1495,6 +1500,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
 
   const aiFilled = useChatForm(form, {
     name: "fill_discount_form",
+    starter: DISCOUNT_STARTER,
     description:
       "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. automatic: applies without a code (codes is then ignored). type STANDARD: value PERCENT 1 to 100, AMOUNT or FIXED_PRICE (price of each group of minQuantity items, 2 or more) in euro cents, null for FREE_SHIPPING; minQuantity is the number of eligible items needed. type BUY_GET: value is the percent off (100 = free) of getQuantity GET items for every minQuantity items bought: its BUY targets with appliesTo ITEMS, any item with appliesTo ORDER; it needs GET targets; gift: true adds its single GET variant to the cart, with value 100. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS, except the GET targets of a BUY_GET; FIXED_PRICE is always ITEMS. codes exists only on a new discount.",
     schema: saved ? savedFields : newFields,

@@ -7,7 +7,7 @@
     "build": "furin build --target bun",
     "build:vercel": "furin build --target vercel",
     "start": "NODE_ENV=production bun .furin/build/bun/server.js",
-    "eval": "bun --env-file=../server/.env test ./tests/product-form.eval.ts --preload ../server/tests/setup.ts --timeout=180000"
+    "eval": "bun --env-file=../server/.env test ./tests/product-form.eval.ts ./tests/pack-form.eval.ts --preload ../server/tests/setup.ts --timeout=180000"
   },
   "dependencies": {
     "@better-auth/api-key": "catalog:",
@@ -21,7 +21,7 @@
     "@tanstack/ai": "^1.11.0",
     "@tanstack/ai-react": "1.3.0",
     "@tanstack/markdown": "^1.2.1",
-    "@teyik0/furin": "0.9.0-alpha.8",
+    "@teyik0/furin": "catalog:",
     "@vercel/functions": "^3.10.4",
     "better-auth": "catalog:",
     "elysia": "catalog:",

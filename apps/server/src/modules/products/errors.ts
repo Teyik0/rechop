@@ -1,6 +1,7 @@
 import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
+import { PACK_CONFLICTS } from "./constants";
 import type * as ProductModel from "./model";
 
 export class ProductNotFound extends HTTPError.id(
@@ -420,7 +421,7 @@ export class BundleCollectionNotFound extends unresolved(
 }
 
 export class ProductInBundle extends HTTPError.id(
-  "PRODUCT_IN_BUNDLE",
+  PACK_CONFLICTS.productInPack,
   "Conflict",
 ) {
   readonly bundleIds: string[];
@@ -439,7 +440,7 @@ export class ProductInBundle extends HTTPError.id(
 }
 
 export class BundleComponentUnpublished extends HTTPError.id(
-  "BUNDLE_COMPONENT_UNPUBLISHED",
+  PACK_CONFLICTS.itemUnpublished,
   "Conflict",
 ) {
   readonly productIds: string[];
@@ -457,7 +458,7 @@ export class BundleComponentUnpublished extends HTTPError.id(
 }
 
 export class BundleComponentArchived extends HTTPError.id(
-  "BUNDLE_COMPONENT_ARCHIVED",
+  PACK_CONFLICTS.itemArchived,
   "Conflict",
 ) {
   readonly productIds: string[];
@@ -486,7 +487,10 @@ export class VariantInBundle extends HTTPError.id(
     "A pack slot holds this variant: remove it from the pack before deleting it";
 }
 
-export class StockInBundle extends HTTPError.id("STOCK_IN_BUNDLE", "Conflict") {
+export class StockInBundle extends HTTPError.id(
+  PACK_CONFLICTS.stockInPack,
+  "Conflict",
+) {
   static readonly constraints = ["23001:BundleSlotOption_inventoryId_fkey"];
   override readonly detail =
     "A pack slot holds this stock: remove it from the pack before deleting it";

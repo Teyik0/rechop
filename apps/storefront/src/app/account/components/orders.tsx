@@ -236,6 +236,21 @@ function OrderDetail({ order }: { order: orderResult }) {
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
+                {item.children.length ? (
+                  <span className="text-mute block text-[13px]">
+                    {m.account_order_contents({
+                      items: item.children
+                        .map(({ productName, quantity, variantName }) => {
+                          const perPack = quantity / item.quantity;
+                          const name = variantName
+                            ? `${productName} ${variantName}`
+                            : productName;
+                          return perPack > 1 ? `${name} ×${perPack}` : name;
+                        })
+                        .join(", "),
+                    })}
+                  </span>
+                ) : null}
               </span>
               <span className="tabular-nums">
                 {formatPrice(item.totalPrice)}

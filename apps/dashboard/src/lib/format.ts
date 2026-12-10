@@ -13,6 +13,13 @@ const eurShort = new Intl.NumberFormat("fr-FR", {
   style: "currency",
 });
 export const formatPriceShort = (cents: number) => eurShort.format(cents / 100);
+const share = new Intl.NumberFormat("fr-FR", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+export const formatPercent = (ratio: number) => share.format(ratio);
+const list = new Intl.ListFormat("en");
+export const formatList = (items: string[]) => list.format(items);
 
 export const label = (value: string) =>
   value.charAt(0) + value.slice(1).toLowerCase();

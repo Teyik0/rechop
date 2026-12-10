@@ -20,7 +20,14 @@ export const route = defineRoute("/(dashboard)/products/")
   .config({ mode: "ssr", query: productsQuery })
   .loader(({ headers: { cookie }, locale: defaultLocale, query }) => {
     const listed = listQuery(query);
-    const { name, categories: picked, status, stock, bundleOnly } = listed;
+    const {
+      name,
+      categories: picked,
+      status,
+      stock,
+      bundleOnly,
+      kind,
+    } = listed;
     const list = (async () => {
       const locale = await defaultLocale;
       const [products, categories, facets] = await Promise.all([
@@ -38,6 +45,7 @@ export const route = defineRoute("/(dashboard)/products/")
             name,
             categories: picked,
             status,
+            kind,
             stock,
             bundleOnly,
           },
@@ -74,7 +82,6 @@ export const route = defineRoute("/(dashboard)/products/")
                 <ProductsTable
                   categories={categories}
                   facets={facets}
-                  key={JSON.stringify(listed)}
                   query={listed}
                   stale={stale}
                 />

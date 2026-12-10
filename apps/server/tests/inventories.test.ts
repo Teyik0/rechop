@@ -716,16 +716,31 @@ describe.concurrent("Inventory routes", () => {
   });
 
   test.each([
-    ["a zero adjustment", { adjust: 0 }],
-    ["a count with a name", { count: 3, name: "x" }],
-    ["a count with an adjustment", { count: 3, adjust: 1 }],
-    ["a negative count", { count: -1 }],
-  ])("rejects %s", async (_, body) => {
+    [
+      "a zero adjustment",
+      { adjust: 0 },
+      "/adjust",
+      "Adjust by a whole number from -1000000000000 to 1000000000000, other than 0.",
+    ],
+    [
+      "a count with a name",
+      { count: 3, name: "x" },
+      "/count",
+      "There is no field count in the body: send only the fields this route documents.",
+    ],
+    [
+      "a count with an adjustment",
+      { count: 3, adjust: 1 },
+      "/count",
+      "There is no field count in the body: send only the fields this route documents.",
+    ],
+    ["a negative count", { count: -1 }, "/count", "must be >= 0"],
+  ])("rejects %s", async (_, body, property, detail) => {
     const stock = await sachets();
-    const { status } = await api
+    const { error } = await api
       .inventories({ id: stock.id })
       .patch(body as never);
-    expect(status).toBe(422);
+    expect(error).toMatchObject({ status: 422, value: { detail, property } });
   });
 
   test("finds stocks by their product's name, and takes wildcards literally", async () => {

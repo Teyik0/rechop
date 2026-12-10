@@ -97,5 +97,6 @@
   "account_connect_claude": "In Claude: Customize → Connectors → Add custom connector.",
   "account_connect_copy": "Copy",
   "account_connect_copied": "Copied",
-  "account_connect_copy_failed": "Couldn’t copy. Select the address to copy it."
+  "account_connect_copy_failed": "Couldn’t copy. Select the address to copy it.",
+  "account_order_contents": "Contains: {items}"
 }

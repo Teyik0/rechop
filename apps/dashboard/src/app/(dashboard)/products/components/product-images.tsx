@@ -7,6 +7,14 @@ import * as ProductModel from "@spice-world/server/modules/products/model";
 import type { ImageResult } from "@spice-world/server/modules/shared";
 import { Badge } from "@spice-world/ui/components/badge";
 import { Button, buttonVariants } from "@spice-world/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@spice-world/ui/components/card";
+import { FieldError } from "@spice-world/ui/components/field";
 import { standardSchema } from "@spice-world/ui/lib/schema";
 import { cn } from "@spice-world/ui/lib/utils";
 import {
@@ -87,13 +95,54 @@ const announcements = Accessibility.configure({
   },
 });
 
+export const coverProblem = (images: ImageDraft[], creating: boolean) =>
+  creating && images.length === 0 ? "Add a cover image." : undefined;
+
 const ACTION =
   "bg-background/85 hover:bg-background size-8 rounded-full backdrop-blur-sm";
 
-export function ProductImages({
+export function ImagesCard({
+  description,
+  disabled = false,
+  error,
   onChange,
   value,
 }: {
+  description: string;
+  disabled?: boolean;
+  error?: string;
+  onChange: (value: ImageDraft[]) => void;
+  value: ImageDraft[];
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Images</CardTitle>
+        <CardDescription>
+          Up to {ProductModel.MAX_IMAGES_PER_PRODUCT}. {description}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ProductImages
+          disabled={disabled}
+          invalid={Boolean(error)}
+          onChange={onChange}
+          value={value}
+        />
+        <FieldError className="mt-3">{error}</FieldError>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function ProductImages({
+  disabled = false,
+  invalid = false,
+  onChange,
+  value,
+}: {
+  disabled?: boolean;
+  invalid?: boolean;
   onChange: (value: ImageDraft[]) => void;
   value: ImageDraft[];
 }) {
@@ -134,6 +183,7 @@ export function ProductImages({
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {value.map((draft, index) => (
           <ImageTile
+            disabled={disabled}
             draft={draft}
             index={index}
             key={draft.key}
@@ -155,14 +205,16 @@ export function ProductImages({
         ))}
         {value.length < ProductModel.MAX_IMAGES_PER_PRODUCT ? (
           <li className="relative">
-            <label className="border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground has-focus-visible:ring-ring/50 flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
+            <label className="border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
               <ImagePlusIcon className="size-5" />
               Add images
               <input
                 accept="image/*"
+                aria-invalid={invalid}
                 aria-label="Add images"
                 className="absolute inset-0 cursor-pointer opacity-0"
                 multiple
+                name="images"
                 onChange={(e) => {
                   add([...(e.target.files ?? [])]);
                   e.target.value = "";
@@ -178,26 +230,33 @@ export function ProductImages({
 }
 
 function ImageTile({
+  disabled,
   draft,
   index,
   onCover,
   onRemove,
   onReplace,
 }: {
+  disabled: boolean;
   draft: ImageDraft;
   index: number;
   onCover: () => void;
   onRemove?: () => void;
   onReplace: (file: File) => void;
 }) {
-  const { isDragging, ref } = useSortable({ id: draft.key, index });
+  const { isDragging, ref } = useSortable({
+    disabled,
+    id: draft.key,
+    index,
+  });
   const src = useObjectUrl(draft.file) ?? draft.url;
 
   return (
     <li
       aria-label={`Image ${index + 1}${index ? "" : ", cover"}`}
       className={cn(
-        "group bg-muted focus-visible:ring-ring/50 relative aspect-square cursor-grab touch-manipulation overflow-hidden rounded-lg border outline-none first:col-span-2 first:row-span-2 focus-visible:ring-3",
+        "group bg-muted focus-visible:ring-ring/50 relative aspect-square touch-manipulation overflow-hidden rounded-lg border outline-none first:col-span-2 first:row-span-2 focus-visible:ring-3",
+        disabled ? "cursor-default" : "cursor-grab",
         isDragging && "cursor-grabbing opacity-60 shadow-lg",
       )}
       ref={ref}

@@ -7,6 +7,7 @@ import {
   requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
@@ -24,6 +25,7 @@ export const ordersRouter = new Elysia({
   tags: ["Orders"],
 })
   .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .use(furinInvalidate())
   .use(mcpPlugin)

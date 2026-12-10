@@ -57,7 +57,7 @@ function LabeledField({
     <Field data-invalid={isInvalid(state)}>
       <div className="flex items-center">
         <FieldLabel htmlFor={htmlFor ?? name}>{label}</FieldLabel>
-        {labelEnd}
+        <span className="text-foreground contents">{labelEnd}</span>
       </div>
       {children}
       {description ? <FieldDescription>{description}</FieldDescription> : null}
@@ -227,17 +227,17 @@ export function focusFirstError({ formApi }: { formApi: AnyFormApi }) {
   );
   if (invalid) {
     const form = document.activeElement?.closest("form") ?? document;
-    form
-      .querySelector<HTMLElement>(
-        `[name="${invalid[0]}"], [id="${invalid[0]}"]`,
-      )
-      ?.focus();
+    const field = form.querySelector<HTMLElement>(
+      `[name="${invalid[0]}"], [id="${invalid[0]}"]`,
+    );
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: "center" });
   }
 }
 
 export const validateOnSubmitThenChange = revalidateLogic();
 
-export const { useAppForm } = createFormHook({
+export const { useAppForm, withFieldGroup } = createFormHook({
   fieldContext,
   formContext,
   fieldComponents: { CheckboxField, SelectField, TextareaField, TextField },

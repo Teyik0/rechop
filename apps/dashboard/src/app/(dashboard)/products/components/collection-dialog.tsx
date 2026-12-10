@@ -228,12 +228,14 @@ export function ProductCollections({
   onChange,
   onCollection,
   onDeleted,
+  pack = false,
   value,
 }: {
   collections: Collection[];
   onChange: (ids: string[]) => void;
   onCollection: (collection: Collection) => void;
   onDeleted: (id: string) => void;
+  pack?: boolean;
   value: string[];
 }) {
   const { inDefault } = useLocales();
@@ -320,7 +322,9 @@ export function ProductCollections({
         </ul>
       ) : (
         <p className="text-muted-foreground text-sm">
-          In no collection: only found through search and its category.
+          {pack
+            ? "In no collection: only found through search."
+            : "In no collection: only found through search and its category."}
         </p>
       )}
     </div>

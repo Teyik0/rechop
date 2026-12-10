@@ -7,18 +7,17 @@ import type {
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import { AddToCart } from "../../../components/add-to-cart";
 import { ProductCard } from "../../../components/product-card";
 import { api } from "../../../lib/api";
-import {
-  formatDate,
-  formatPrice,
-  freeShippingAbove,
-} from "../../../lib/format";
-import { chip, shot } from "../../../lib/styles";
+import { formatDate, formatPrice } from "../../../lib/format";
+import { chip } from "../../../lib/styles";
 import { m } from "../../../paraglide/messages";
+import { Gallery } from "./components/gallery";
+import { PackView } from "./components/pack";
+import { columns, crumb, Reassurance, StockLine } from "./components/shared";
 
 export const route = defineRoute("/products/$slug/")
   .config({
@@ -40,14 +39,15 @@ export const route = defineRoute("/products/$slug/")
     if ("translations" in product) {
       throw new Error("The storefront reads products without a session");
     }
-    if (product.kind === "BUNDLE") {
-      notFound();
-    }
     if (product.slug !== params.slug) {
       throw redirect(
         `/${locale}/products/${encodeURIComponent(product.slug)}/`,
         301,
       );
+    }
+    if (product.kind === "BUNDLE") {
+      const parts = await partsOf(product, locale);
+      return { kind: "BUNDLE" as const, parts, product };
     }
     const [related, comments] = await Promise.all([
       api.products.get({
@@ -69,6 +69,7 @@ export const route = defineRoute("/products/$slug/")
     }
     return {
       comments: comments.data,
+      kind: "SINGLE" as const,
       product,
       related: related.data.filter(({ id }) => id !== product.id).slice(0, 4),
     };
@@ -95,7 +96,10 @@ export const route = defineRoute("/products/$slug/")
             ? product.variants.map((variant) => ({
                 "@type": "Offer",
                 availability: `https://schema.org/${variant.stockState === "out" ? "OutOfStock" : "InStock"}`,
-                price: (variant.price / 100).toFixed(2),
+                price: (
+                  ("fromPrice" in variant ? variant.fromPrice : variant.price) /
+                  100
+                ).toFixed(2),
                 priceCurrency: variant.currency,
                 sku: variant.sku ?? undefined,
               }))
@@ -104,140 +108,78 @@ export const route = defineRoute("/products/$slug/")
       },
     ],
   }))
-  .page(({ comments, locale, product, related }) => (
-    <>
-      <ProductView
-        comments={comments}
-        key={product.id}
-        locale={locale}
-        product={product}
+  .page((data) =>
+    data.kind === "BUNDLE" ? (
+      <PackView
+        key={data.product.id}
+        locale={data.locale}
+        pack={data.product}
+        parts={data.parts}
       />
-      {related.length ? (
-        <section aria-labelledby="related-title" className="px-gutter pt-24">
-          <h2 className="text-title mb-6" id="related-title">
-            {m.catalog_related()}
-          </h2>
-          <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
-            {related.map((item) => (
-              <ProductCard key={item.id} product={item} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </>
-  ));
+    ) : (
+      <>
+        <ProductView
+          comments={data.comments}
+          key={data.product.id}
+          locale={data.locale}
+          product={data.product}
+        />
+        {data.related.length ? (
+          <section aria-labelledby="related-title" className="px-gutter pt-24">
+            <h2 className="text-title mb-6" id="related-title">
+              {m.catalog_related()}
+            </h2>
+            <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
+              {data.related.map((item) => (
+                <ProductCard key={item.id} product={item} />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </>
+    ),
+  );
+
+type Pack = Extract<publicProductResult, { kind: "BUNDLE" }>;
+
+const ALONE_MAX = 24;
+
+async function partsOf(pack: Pack, locale: languageCode) {
+  const ids = [
+    ...new Set(
+      pack.variants.flatMap(({ slots }) =>
+        slots.flatMap(({ options }) =>
+          options.flatMap((option) =>
+            "productId" in option ? [option.productId] : [],
+          ),
+        ),
+      ),
+    ),
+  ].slice(0, ALONE_MAX);
+  if (!ids.length) {
+    return [];
+  }
+  const { data, error } = await api.products.get({
+    query: {
+      locale,
+      ids,
+      kind: "SINGLE",
+      status: "PUBLISHED",
+      take: ids.length,
+    },
+  });
+  if (error) {
+    throw error;
+  }
+  return data;
+}
 
 type Variant = publicSingleResult["variants"][number];
-
-const STOCK = {
-  in: [m.catalog_stock_in, "before:bg-leaf"],
-  low: [m.catalog_stock_low, "before:bg-ochre"],
-  out: [m.catalog_sold_out, "before:bg-ember"],
-} as const;
-
-const REASSURANCE = [
-  [m.catalog_reassurance_shipping, m.catalog_reassurance_shipping_detail],
-  [m.catalog_reassurance_returns, m.catalog_reassurance_returns_detail],
-  [m.catalog_reassurance_packed, m.catalog_reassurance_packed_detail],
-] as const;
-
-const columns =
-  "grid grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:gap-14";
 
 const has =
   (ids: string[]) =>
   ({ attributeValues }: Variant) =>
     ids.every((id) => attributeValues.some((value) => value.id === id));
-
-function Gallery({
-  images,
-  name,
-}: Pick<publicProductResult, "images" | "name">) {
-  const track = useRef<HTMLDivElement>(null);
-  const [current, setCurrent] = useState(0);
-  const many = images.length > 1;
-  return (
-    <div className="grid gap-3">
-      <div className="relative">
-        <div
-          aria-label={m.catalog_gallery()}
-          className="flex snap-x snap-mandatory [scrollbar-width:none] overflow-x-auto scroll-smooth motion-reduce:scroll-auto"
-          onScroll={(event) =>
-            setCurrent(
-              Math.round(
-                event.currentTarget.scrollLeft /
-                  event.currentTarget.clientWidth,
-              ),
-            )
-          }
-          ref={track}
-          role="region"
-          tabIndex={many ? 0 : undefined}
-        >
-          {images.map((image, index) => (
-            <div
-              className={`${shot} aspect-square flex-[0_0_100%] snap-start`}
-              key={image.id}
-            >
-              <img
-                alt={
-                  many
-                    ? m.catalog_photo_alt({
-                        index: index + 1,
-                        name,
-                        total: images.length,
-                      })
-                    : name
-                }
-                className="size-full object-cover mix-blend-multiply"
-                fetchPriority={index ? undefined : "high"}
-                height={1200}
-                loading={index ? "lazy" : undefined}
-                sizes="(max-width: 900px) 100vw, 58vw"
-                src={image.urlLarge}
-                srcSet={`${image.urlMedium} 500w, ${image.urlLarge} 1200w`}
-                width={1200}
-              />
-            </div>
-          ))}
-        </div>
-        {many ? (
-          <span className="bg-soft/92 text-label absolute right-3 bottom-3 px-2 py-[3px] tabular-nums">
-            {current + 1} / {images.length}
-          </span>
-        ) : null}
-      </div>
-      {many ? (
-        <ul className="px-gutter flex gap-2 overflow-x-auto md:gap-2.5 md:px-0">
-          {images.map((image, index) => (
-            <li key={image.id}>
-              <button
-                aria-current={index === current || undefined}
-                aria-label={m.catalog_photo({ index: index + 1 })}
-                className={`${shot} aria-[current]:outline-ink aspect-square w-14 cursor-pointer opacity-60 transition-opacity hover:opacity-100 aria-[current]:opacity-100 aria-[current]:outline aria-[current]:outline-offset-3 md:w-[88px]`}
-                onClick={() =>
-                  track.current?.scrollTo({
-                    left: index * track.current.clientWidth,
-                  })
-                }
-                type="button"
-              >
-                <img
-                  alt=""
-                  className="size-full object-cover mix-blend-multiply"
-                  height={128}
-                  loading="lazy"
-                  src={image.urlThumb}
-                  width={128}
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
 
 function ProductView({
   comments,
@@ -364,32 +306,23 @@ function ProductView({
           )}
           {variant && product.bundles.length ? (
             <p className="text-label text-mute uppercase">
-              {m.catalog_also_in_packs({
-                packs: product.bundles.map((pack) => pack.name).join(", "),
-              })}
+              {m.catalog_also_in_packs()}{" "}
+              {product.bundles.map((pack, index) => (
+                <span key={pack.id}>
+                  {index ? ", " : null}
+                  <Link
+                    className={crumb}
+                    params={{ slug: pack.slug }}
+                    to="/products/:slug"
+                  >
+                    {pack.name}
+                  </Link>
+                </span>
+              ))}
             </p>
           ) : null}
-          {variant ? (
-            <p
-              className={`text-label flex items-center gap-2 uppercase before:size-[7px] before:rounded-full ${STOCK[variant.stockState][1]}`}
-            >
-              {STOCK[variant.stockState][0]()}
-            </p>
-          ) : null}
-          <ul className="text-mute grid gap-1.5 text-[13px]">
-            {REASSURANCE.map(([title, detail]) => {
-              const label = title();
-              return (
-                <li
-                  className="border-line flex justify-between gap-3 border-b pb-1.5"
-                  key={label}
-                >
-                  <span>{label}</span>
-                  <span>{detail({ amount: freeShippingAbove() })}</span>
-                </li>
-              );
-            })}
-          </ul>
+          {variant ? <StockLine state={variant.stockState} /> : null}
+          <Reassurance />
         </div>
       </section>
 
@@ -447,12 +380,9 @@ function ProductView({
   );
 }
 
-const crumb =
-  "underline decoration-line underline-offset-4 hover:decoration-current";
+type Holder = publicSingleResult["bundles"][number];
 
-type Pack = publicSingleResult["bundles"][number];
-
-function PackOnly({ bundles }: { bundles: Pack[] }) {
+function PackOnly({ bundles }: { bundles: Holder[] }) {
   return (
     <div className="border-line grid gap-3 border-y py-[22px]">
       <p className="text-label uppercase">{m.catalog_pack_only()}</p>
@@ -467,7 +397,13 @@ function PackOnly({ bundles }: { bundles: Pack[] }) {
                 className="text-[19px]/[1.2] tracking-[-0.01em] first-letter:uppercase"
                 key={pack.id}
               >
-                {pack.name}
+                <Link
+                  className={crumb}
+                  params={{ slug: pack.slug }}
+                  to="/products/:slug"
+                >
+                  {pack.name}
+                </Link>
               </li>
             ))}
           </ul>

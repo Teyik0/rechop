@@ -1,6 +1,7 @@
 import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
+import { PACK_CONFLICTS } from "../products/constants";
 
 export class CollectionNotFound extends HTTPError.id(
   "COLLECTION_NOT_FOUND",
@@ -44,7 +45,7 @@ export class CollectionFull extends HTTPError.id(
 }
 
 export class CollectionInBundle extends HTTPError.id(
-  "COLLECTION_IN_BUNDLE",
+  PACK_CONFLICTS.collectionInPack,
   "Conflict",
 ) {
   static readonly constraints = ["23001:BundleSlotOption_collectionId_fkey"];

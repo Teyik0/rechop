@@ -39,7 +39,14 @@ import {
   XIcon,
 } from "lucide-react";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { createContext, use, useEffect, useMemo, useState } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { TObject } from "typebox";
 import { Value } from "typebox/value";
 
@@ -50,6 +57,8 @@ const ChatContext = createContext<{
   setOpen: Dispatch<SetStateAction<boolean>>;
   tools: AnyClientTool[];
   setTools: Dispatch<SetStateAction<AnyClientTool[]>>;
+  starters: Starter[];
+  setStarters: Dispatch<SetStateAction<Starter[]>>;
   asked: string | null;
   ask: (prompt: string | null) => void;
 }>({
@@ -57,9 +66,16 @@ const ChatContext = createContext<{
   setOpen: () => undefined,
   tools: [],
   setTools: () => undefined,
+  starters: [],
+  setStarters: () => undefined,
   asked: null,
   ask: () => undefined,
 });
+
+interface Starter {
+  label: string;
+  prompt: string;
+}
 
 export const useAsk = () => use(ChatContext).ask;
 
@@ -88,6 +104,7 @@ export function ChatProvider({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [tools, setTools] = useState<AnyClientTool[]>([]);
+  const [starters, setStarters] = useState<Starter[]>([]);
   const [asked, setAsked] = useState<string | null>(null);
   const chat = useMemo(
     () => ({
@@ -95,6 +112,8 @@ export function ChatProvider({
       setOpen,
       tools,
       setTools,
+      starters,
+      setStarters,
       asked,
       ask: (prompt: string | null) => {
         setAsked(prompt);
@@ -103,7 +122,7 @@ export function ChatProvider({
         }
       },
     }),
-    [open, tools, asked],
+    [open, tools, starters, asked],
   );
 
   useEffect(() => {
@@ -136,6 +155,7 @@ export function useChatForm<Schema extends TObject>(
   {
     name,
     description,
+    starter,
     schema,
     toForm = asIs,
     recap,
@@ -143,6 +163,7 @@ export function useChatForm<Schema extends TObject>(
   }: {
     name: string;
     description: string;
+    starter: Starter;
     schema: Schema;
     toForm?: (
       fields: Partial<UnwrapSchema<Schema>>,
@@ -151,7 +172,7 @@ export function useChatForm<Schema extends TObject>(
     clears?: Record<string, string[]>;
   },
 ) {
-  const { setTools } = use(ChatContext);
+  const { setTools, setStarters } = use(ChatContext);
   const [filled, setFilled] = useState<Record<string, unknown>>({});
   const kept = useSelector(
     form.store,
@@ -195,6 +216,12 @@ export function useChatForm<Schema extends TObject>(
     return () => setTools((tools) => tools.filter((other) => other !== tool));
   }, [form, name, description, schema, toForm, recap, clears, setTools]);
 
+  useEffect(() => {
+    setStarters((starters) => [...starters, starter]);
+    return () =>
+      setStarters((starters) => starters.filter((other) => other !== starter));
+  }, [starter, setStarters]);
+
   return new Set(kept);
 }
 
@@ -231,8 +258,47 @@ export function ChatTrigger() {
   );
 }
 
+function ChatStarters({
+  starters,
+  onStart,
+  onAsk,
+}: {
+  starters: Starter[];
+  onStart: (prompt: string) => void;
+  onAsk: (prompt: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 pt-8">
+      <p className="text-muted-foreground mb-1">
+        Ask about orders, products or stock.
+      </p>
+      {starters.map(({ label, prompt }) => (
+        <Button
+          className="h-auto justify-start py-2 text-left whitespace-normal"
+          key={label}
+          onClick={() => onStart(prompt)}
+          variant="outline"
+        >
+          <SparklesIcon className="text-primary" />
+          {label}
+        </Button>
+      ))}
+      {SUGGESTIONS.map((suggestion) => (
+        <Button
+          className="h-auto justify-start py-2 text-left whitespace-normal"
+          key={suggestion}
+          onClick={() => onAsk(suggestion)}
+          variant="outline"
+        >
+          {suggestion}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 export function ChatPanel({ userId }: { userId: string }) {
-  const { open, setOpen, tools, asked, ask } = use(ChatContext);
+  const { open, setOpen, tools, starters, asked, ask } = use(ChatContext);
   const isMobile = useIsMobile();
   const {
     messages,
@@ -267,6 +333,7 @@ export function ChatPanel({ userId }: { userId: string }) {
     }
   };
   const [draft, setDraft] = useState("");
+  const composer = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (open && asked && !isLoading) {
       ask(null);
@@ -317,21 +384,14 @@ export function ChatPanel({ userId }: { userId: string }) {
       >
         <div className="flex flex-col gap-4 p-4 text-sm">
           {messages.length === 0 && (
-            <div className="flex flex-col gap-2 pt-8">
-              <p className="text-muted-foreground mb-1">
-                Ask about orders, products or stock.
-              </p>
-              {SUGGESTIONS.map((suggestion) => (
-                <Button
-                  className="h-auto justify-start py-2 text-left whitespace-normal"
-                  key={suggestion}
-                  onClick={() => send(suggestion)}
-                  variant="outline"
-                >
-                  {suggestion}
-                </Button>
-              ))}
-            </div>
+            <ChatStarters
+              onAsk={send}
+              onStart={(prompt) => {
+                setDraft(prompt);
+                composer.current?.focus();
+              }}
+              starters={starters}
+            />
           )}
           {messages.map((message) =>
             message.role === "user" ? (
@@ -478,6 +538,7 @@ export function ChatPanel({ userId }: { userId: string }) {
               }
             }}
             placeholder="Ask the assistant…"
+            ref={composer}
             value={draft}
           />
           <InputGroupAddon align="block-end">

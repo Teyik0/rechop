@@ -32,7 +32,9 @@ interface LoadedVariant {
 }
 
 interface LoadedProduct {
-  translations: (Translated & { name: string })[];
+  images: { urlThumb: string }[];
+  status: ProductModel.productStatus;
+  translations: (Translated & { name: string; slug: string })[];
 }
 
 export interface LoadedOption {
@@ -98,6 +100,11 @@ const unitsOf = (drawn: Drawn[]): Units => {
 const stockStateOf = ({ units, low }: Units) =>
   stateOf(Number.isFinite(units) ? units : null, low);
 
+export const availableOf = (drawn: Drawn[]) => {
+  const { units } = unitsOf(drawn);
+  return Number.isFinite(units) ? units : null;
+};
+
 const labelsOf = (
   values: { translations: (Translated & { value: string })[] }[],
 ) => {
@@ -117,6 +124,9 @@ export const pickView = (
   variantId: variant.id,
   productId: variant.productId,
   productName: textByLocale(product?.translations ?? [], "name"),
+  productSlug: textByLocale(product?.translations ?? [], "slug"),
+  productStatus: product?.status ?? "DRAFT",
+  productImage: product?.images[0]?.urlThumb ?? null,
   label: labelsOf(variant.attributeValues),
   sku: variant.sku,
   price: variant.price,
@@ -129,6 +139,17 @@ const eligible = (option: LoadedOption) =>
       ? product.variants.map((variant) => ({ variant, product }))
       : [],
   );
+
+const optionPrice = (option: LoadedOption) => {
+  if (option.variant) {
+    return option.variant.price;
+  }
+  if (option.inventory) {
+    return 0;
+  }
+  const prices = eligible(option).map(({ variant }) => variant.price);
+  return prices.length ? Math.min(...prices) : undefined;
+};
 
 function optionView(option: LoadedOption): BundleOption {
   const { id, priceDelta, variant, inventory, collection } = option;
@@ -150,6 +171,7 @@ function optionView(option: LoadedOption): BundleOption {
     collectionId: picked.id,
     collectionName: textByLocale(picked.translations, "name"),
     priceDelta,
+    cheapestPrice: optionPrice(option) ?? null,
     variants: eligible(option)
       .map(({ variant: one, product }) => pickView(one, product))
       .toSorted(
@@ -159,17 +181,6 @@ function optionView(option: LoadedOption): BundleOption {
       .slice(0, INLINE_PICKS),
   };
 }
-
-const optionPrice = (option: LoadedOption) => {
-  if (option.variant) {
-    return option.variant.price;
-  }
-  if (option.inventory) {
-    return 0;
-  }
-  const prices = eligible(option).map(({ variant }) => variant.price);
-  return prices.length ? Math.min(...prices) : undefined;
-};
 
 const leastDelta = (options: LoadedOption[]) => {
   const open = options.filter(

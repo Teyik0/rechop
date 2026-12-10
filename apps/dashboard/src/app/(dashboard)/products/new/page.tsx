@@ -1,13 +1,20 @@
+import { productKind } from "@spice-world/server/modules/products/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
+import { t } from "elysia";
 
 import { Page } from "../../../../components/page";
 import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { PackEditor } from "../components/pack-editor";
 import { ProductEditor } from "../components/product-editor";
 
 export const route = defineRoute("/(dashboard)/products/new/")
-  .config({ mode: "ssr" })
-  .loader(({ headers: { cookie }, locale: defaultLocale }) => {
+  .config({
+    mode: "ssr",
+    query: t.Object({ kind: t.Optional(productKind) }),
+  })
+  .loader(({ headers: { cookie }, locale: defaultLocale, query }) => {
+    const pack = query.kind === "BUNDLE";
     const options = (async () => {
       const locale = await defaultLocale;
       const [categories, collections] = await Promise.all([
@@ -25,21 +32,27 @@ export const route = defineRoute("/(dashboard)/products/new/")
       }
       return { categories: categories.data, collections: collections.data };
     })();
-    return defer({ options });
+    return defer({ options, pack });
   })
-  .head(() => ({ meta: [{ title: "New Product — Spice World" }] }))
-  .page(({ options }) => (
+  .head(({ pack }) => ({
+    meta: [{ title: `New ${pack ? "Pack" : "Product"} — Spice World` }],
+  }))
+  .page(({ options, pack }) => (
     <Page
       parents={[{ label: "Products", to: "/products" }]}
-      title="New Product"
+      title={pack ? "New Pack" : "New Product"}
     >
-      <Await fallback={<EditorSkeleton />} resolve={options}>
-        {({ categories, collections }) => (
-          <ProductEditor
-            initialCategories={categories}
-            initialCollections={collections}
-          />
-        )}
+      <Await fallback={<EditorSkeleton />} key={String(pack)} resolve={options}>
+        {({ categories, collections }) =>
+          pack ? (
+            <PackEditor initialCollections={collections} />
+          ) : (
+            <ProductEditor
+              initialCategories={categories}
+              initialCollections={collections}
+            />
+          )
+        }
       </Await>
     </Page>
   ));

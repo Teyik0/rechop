@@ -1,6 +1,5 @@
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
-import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 import {
   localeEntries,
@@ -27,7 +26,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@spice-world/ui/components/card";
-import { FieldGroup } from "@spice-world/ui/components/field";
 import {
   SelectField,
   SubmitButton,
@@ -45,7 +43,7 @@ import {
   TooltipTrigger,
 } from "@spice-world/ui/components/tooltip";
 import { standardSchema } from "@spice-world/ui/lib/schema";
-import { useNavigate } from "@teyik0/furin/link";
+import { Link, useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import {
@@ -64,7 +62,12 @@ import { AiFilled, useChatForm } from "../../../../components/chat";
 import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { problemLines, toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
+import {
+  formatAgo,
+  formatList,
+  formatTotalStock,
+  label,
+} from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
 import {
   LanguageSwitch,
@@ -81,14 +84,23 @@ import {
   productFormTool,
 } from "./chat-form";
 import { CollectionDialog, ProductCollections } from "./collection-dialog";
+import { DetailsCard } from "./details-card";
+import type { Linked, PackConflict, PackProblem } from "./pack-conflict";
+import { conflictOf, isPackProblem, PackConflictDialog } from "./pack-conflict";
 import { packOnly, soldInPack, unsoldText } from "./pack-only";
-import { draftsOf, imageOperations, ProductImages } from "./product-images";
+import {
+  coverProblem,
+  draftsOf,
+  imageOperations,
+  ImagesCard,
+} from "./product-images";
 import { variantName } from "./product-quick-edit";
 import {
   layoutText,
   ProductVariants,
   replacedText,
   StockLayoutMenu,
+  variantsProblem,
 } from "./product-variants";
 import type { Product } from "./product-view";
 import { productView } from "./product-view";
@@ -96,12 +108,14 @@ import { STATUSES } from "./products-query";
 import { Price, STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
 import {
+  initialShape,
   linkedStock,
   newRow,
   postBodyOf,
   replacedStocks,
   sentStock,
   settle,
+  STOCK_STATE,
   stockDraft,
   stockDraftOf,
   stockOperations,
@@ -109,19 +123,11 @@ import {
   unsentStocks,
 } from "./stock";
 
-const STATUS_HINTS = {
+export const STATUS_HINTS = {
   DRAFT: "Hidden from the store.",
   PUBLISHED: "Visible in the store.",
   ARCHIVED: "Hidden, kept for past orders.",
 } satisfies Record<Product["status"], string>;
-const AVAILABILITY = {
-  in: ["text-success", "In stock"],
-  low: ["text-warning", "Low stock"],
-  out: ["text-destructive", "Out of stock"],
-} as const satisfies Record<
-  InventoryModel.stockState,
-  readonly [string, string]
->;
 const STOCK_LAYOUT = {
   VARIANT: "stock per variant",
   SHARED: "shared stock",
@@ -129,6 +135,25 @@ const STOCK_LAYOUT = {
   CUSTOM: "custom stock",
 } as const;
 const DESCRIPTION_MIN = 80;
+
+export const textChecks = ({
+  name,
+  description,
+}: ProductModel.productTranslation) => [
+  {
+    label: "Name",
+    ok: name.trim().length > 0,
+    detail: name.trim() || "Required",
+  },
+  {
+    label: "Description",
+    ok: description.length >= DESCRIPTION_MIN,
+    detail:
+      description.length >= DESCRIPTION_MIN
+        ? `${description.length} characters`
+        : `${DESCRIPTION_MIN - description.length} more characters to reach ${DESCRIPTION_MIN}`,
+  },
+];
 const editorBody = t.Object({
   ...t.Omit(ProductModel.patchBody, [
     "categoryId",
@@ -202,7 +227,7 @@ const fieldsOf = (translations: Translations, product?: Product) => ({
   collectionIds: product?.collectionIds ?? [],
 });
 
-const translationEdits = (
+export const translationEdits = (
   before: Translations,
   after: Translations,
 ): ProductModel.productTranslationEdits => ({
@@ -223,7 +248,7 @@ const translationEdits = (
   ),
 });
 
-const collectionChanges = (before: string[], after: string[]) => {
+export const collectionChanges = (before: string[], after: string[]) => {
   const add = after.filter((id) => !before.includes(id));
   const remove = before.filter((id) => !after.includes(id));
   return add.length || remove.length ? { add, remove } : undefined;
@@ -249,9 +274,8 @@ function patchOf(
   );
 }
 
-export const problemMessage = (
-  problem: string | Parameters<typeof problemLines>[0],
-) => (typeof problem === "string" ? problem : problemLines(problem).join("\n"));
+export const problemMessage = (problem: Parameters<typeof problemLines>[0]) =>
+  problemLines(problem).join("\n");
 
 function postOf({
   images,
@@ -325,7 +349,7 @@ function ProductHeader({
 
 function ListingSummary({ product }: { product: Product }) {
   const { layout } = stockDraftOf(product);
-  const [tone, availability] = AVAILABILITY[product.stockState];
+  const [tone, availability] = STOCK_STATE[product.stockState];
   const soldOut = product.variants.filter((v) => v.stockState === "out").length;
   const stats = [
     ["Price Range", <Price key="price" {...product} />],
@@ -376,8 +400,6 @@ function ListingSummary({ product }: { product: Product }) {
   );
 }
 
-const LIST = new Intl.ListFormat("en");
-
 function packChecks(
   product: Product | undefined,
   stock: StockDraft,
@@ -406,7 +428,7 @@ function packChecks(
   if (only && unsold.length === 1) {
     detail = unsoldText(only.name, only.bundles, locale);
   } else if (unsold.length) {
-    detail = `${LIST.format(unsold.map(({ name }) => name))} are pack only but no published pack holds them: nobody can buy them.`;
+    detail = `${formatList(unsold.map(({ name }) => name))} are pack only but no published pack holds them: nobody can buy them.`;
   }
   return [{ label: "Packs", ok: unsold.length === 0, detail }];
 }
@@ -425,19 +447,7 @@ function Readiness({
     description: "",
   };
   const checks = [
-    {
-      label: "Name",
-      ok: name.trim().length > 0,
-      detail: name.trim() || "Required",
-    },
-    {
-      label: "Description",
-      ok: description.length >= DESCRIPTION_MIN,
-      detail:
-        description.length >= DESCRIPTION_MIN
-          ? `${description.length} characters`
-          : `${DESCRIPTION_MIN - description.length} more characters to reach ${DESCRIPTION_MIN}`,
-    },
+    ...textChecks({ name, description }),
     {
       label: "Cover image",
       ok: images.length > 0,
@@ -454,11 +464,21 @@ function Readiness({
       label: "Stock",
       ok: product?.stockState === "in",
       detail: product
-        ? AVAILABILITY[product.stockState][1]
+        ? STOCK_STATE[product.stockState][1]
         : "Checked on first save",
     },
     ...packChecks(product, stock, locale),
   ];
+  return <ReadinessCard checks={checks} />;
+}
+
+export interface ReadinessCheck {
+  detail: string;
+  label: string;
+  ok: boolean;
+}
+
+export function ReadinessCard({ checks }: { checks: ReadinessCheck[] }) {
   const done = checks.filter(({ ok }) => ok).length;
   return (
     <Card>
@@ -505,6 +525,88 @@ function Readiness({
   );
 }
 
+const STATUS_ACTIONS = {
+  ARCHIVED: "archived",
+  DRAFT: "unpublished",
+  PUBLISHED: "saved",
+} satisfies Record<Product["status"], string>;
+
+const packsOf = (product: Product | undefined, locale: languageCode) => {
+  const packs = new Map<string, Linked & { variants: string[] }>();
+  for (const variant of product?.variants ?? []) {
+    for (const pack of variant.bundles) {
+      const text =
+        pack.translations[locale] ?? Object.values(pack.translations)[0];
+      const known = packs.get(pack.id) ?? {
+        id: pack.id,
+        name: text?.name ?? "unnamed pack",
+        slug: text?.slug ?? null,
+        status: pack.status,
+        variants: [],
+      };
+      known.variants.push(variantName(variant));
+      packs.set(pack.id, known);
+    }
+  }
+  return packs;
+};
+
+function InPacksCard({ product }: { product: Product }) {
+  const { locale } = useLocales();
+  const packs = [...packsOf(product, locale).values()];
+  if (!packs.length) {
+    return null;
+  }
+  const every = product.variants.length;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>In Packs</CardTitle>
+        <CardDescription>
+          Selling one of these packs takes from this product’s stock.
+        </CardDescription>
+        <CardAction className="text-muted-foreground text-sm tabular-nums">
+          {packs.length}
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <ul className="grid gap-1 text-sm">
+          {packs.map((pack) => (
+            <li
+              className="odd:bg-muted/60 flex items-center justify-between gap-2 rounded-md px-2 py-1.5"
+              key={pack.id}
+            >
+              <span className="grid min-w-0">
+                {pack.slug ? (
+                  <Link
+                    className="truncate font-medium underline-offset-4 first-letter:uppercase hover:underline"
+                    params={{ slug: pack.slug }}
+                    to="/products/:slug"
+                  >
+                    {pack.name}
+                  </Link>
+                ) : (
+                  <span className="truncate">{pack.name}</span>
+                )}
+                <span className="text-muted-foreground truncate text-xs">
+                  {pack.variants.length === every && every > 1
+                    ? "Every variant"
+                    : formatList(pack.variants)}
+                </span>
+              </span>
+              {pack.status ? (
+                <Badge className={STATUS_BADGE[pack.status]}>
+                  {label(pack.status)}
+                </Badge>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ProductEditor({
   initialCategories,
   initialCollections,
@@ -515,7 +617,7 @@ export function ProductEditor({
   product?: Product;
 }) {
   const navigate = useNavigate();
-  const { draftOf, locale, locales, withText } = useLocales();
+  const { draftOf, locale, withText } = useLocales();
   const { shown, setShown, showFirstError } = useShownLanguage();
   const fields = (current?: Product) =>
     fieldsOf(draftOf({ name: "", description: "" }, textsOf(current)), current);
@@ -523,10 +625,23 @@ export function ProductEditor({
   const [categories, setCategories] = useState(initialCategories);
   const [collections, setCollections] = useState(initialCollections);
   const [confirming, setConfirming] = useState(false);
+  const [conflict, setConflict] = useState<PackConflict | null>(null);
   const [blank] = useState(() => fields());
   const [discards, setDiscards] = useState(0);
   const confirmed = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+
+  const packOf = (id: string) => packsOf(saved, locale).get(id);
+  const refused = (
+    problem: Parameters<typeof problemMessage>[0],
+    status: Product["status"],
+  ) => {
+    if (isPackProblem(problem)) {
+      setConflict(conflictOf(problem, packOf, STATUS_ACTIONS[status]));
+      return;
+    }
+    toast.error(problemMessage(problem));
+  };
 
   const form = useAppForm({
     defaultValues: saved ? fields(saved) : blank,
@@ -550,7 +665,7 @@ export function ProductEditor({
           : await api.products.post(postOf(value));
 
       if (error) {
-        toast.error(problemMessage(error.value));
+        refused(error.value, value.status);
         return;
       }
       if (data.kind === "BUNDLE") {
@@ -704,104 +819,42 @@ export function ProductEditor({
       )}
 
       <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Details</CardTitle>
-            <CardDescription>What customers read in the store.</CardDescription>
-            <CardAction>
-              <form.Subscribe selector={(state) => state.fieldMeta}>
-                {(fieldMeta) => (
-                  <LanguageSwitch
-                    fieldMeta={fieldMeta}
-                    onChange={setShown}
-                    value={shown}
-                  />
-                )}
-              </form.Subscribe>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <FieldGroup>
-              {locales.map((language) => (
-                <fieldset
-                  className="grid gap-4"
-                  hidden={language.code !== shown}
-                  key={language.code}
-                  lang={language.code}
-                >
-                  <form.AppField name={`translations.${language.code}.name`}>
-                    {(field) => (
-                      <field.TextField
-                        autoComplete="off"
-                        description={
-                          language.enabled
-                            ? "Lowercase. The product URL follows the name."
-                            : "Optional until this language goes live."
-                        }
-                        label={
-                          <>
-                            Name
-                            <AiFilled when={aiFilled.has("translations")} />
-                          </>
-                        }
-                        onChange={(e) =>
-                          setText(
-                            language.code,
-                            "name",
-                            e.target.value.toLowerCase(),
-                          )
-                        }
-                        placeholder={defaultText(language.code, "name")}
-                        spellCheck={false}
-                        value={field.state.value ?? ""}
-                      />
-                    )}
-                  </form.AppField>
-                  <form.AppField
-                    name={`translations.${language.code}.description`}
-                  >
-                    {(field) => (
-                      <field.TextareaField
-                        className="min-h-40"
-                        label={
-                          <>
-                            Description
-                            <AiFilled when={aiFilled.has("translations")} />
-                          </>
-                        }
-                        onChange={(e) =>
-                          setText(language.code, "description", e.target.value)
-                        }
-                        placeholder={defaultText(language.code, "description")}
-                        value={field.state.value ?? ""}
-                      />
-                    )}
-                  </form.AppField>
-                </fieldset>
-              ))}
-            </FieldGroup>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Images</CardTitle>
-            <CardDescription>
-              Up to {ProductModel.MAX_IMAGES_PER_PRODUCT}. Drag to reorder: the
-              first is the cover, shown in listings and search.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form.Field name="images">
-              {(field) => (
-                <ProductImages
-                  onChange={field.handleChange}
-                  value={field.state.value}
+        <DetailsCard
+          aiFilled={aiFilled.has("translations")}
+          fields="translations"
+          form={form}
+          languageSwitch={
+            <form.Subscribe selector={(state) => state.fieldMeta}>
+              {(fieldMeta) => (
+                <LanguageSwitch
+                  fieldMeta={fieldMeta}
+                  onChange={setShown}
+                  value={shown}
                 />
               )}
-            </form.Field>
-          </CardContent>
-        </Card>
+            </form.Subscribe>
+          }
+          noun="product"
+          onText={setText}
+          placeholder={defaultText}
+          shown={shown}
+        />
+
+        <form.Field
+          name="images"
+          validators={{
+            onDynamic: ({ value }) => coverProblem(value, !saved),
+          }}
+        >
+          {(field) => (
+            <ImagesCard
+              description="Drag to reorder: the first is the cover, shown in listings and search."
+              error={field.state.meta.errors[0]}
+              onChange={field.handleChange}
+              value={field.state.value}
+            />
+          )}
+        </form.Field>
 
         <form.Subscribe
           selector={(state) =>
@@ -812,25 +865,32 @@ export function ProductEditor({
             ] as const
           }
         >
-          {([categoryId, name, attempts]) => (
-            <form.Field name="stock">
-              {(field) => (
-                <VariantsCard
-                  category={
-                    categories.find(({ id }) => id === categoryId) ??
-                    saved?.category
-                  }
-                  filled={aiFilled.has("stock")}
-                  onChange={field.handleChange}
-                  product={saved}
-                  productName={name}
-                  resetKey={`${saved?.version}:${discards}`}
-                  showErrors={attempts > 0}
-                  value={field.state.value}
-                />
-              )}
-            </form.Field>
-          )}
+          {([categoryId, name, attempts]) => {
+            const category =
+              categories.find(({ id }) => id === categoryId) ?? saved?.category;
+            return (
+              <form.Field
+                name="stock"
+                validators={{
+                  onDynamic: ({ value }) =>
+                    category && variantsProblem(category, value, saved),
+                }}
+              >
+                {(field) => (
+                  <VariantsCard
+                    category={category}
+                    filled={aiFilled.has("stock")}
+                    onChange={field.handleChange}
+                    product={saved}
+                    productName={name}
+                    resetKey={`${saved?.version}:${discards}`}
+                    showErrors={attempts > 0}
+                    value={field.state.value}
+                  />
+                )}
+              </form.Field>
+            );
+          }}
         </form.Subscribe>
       </div>
 
@@ -858,11 +918,18 @@ export function ProductEditor({
                 categories.find(({ id }) => id === categoryId)?.attributes ??
                 [];
               form.setFieldValue("stock", (stock) => {
-                const picked = withPicks(stock, (row) =>
-                  categoryId === saved?.categoryId
-                    ? (savedIds.get(row.id) ?? [])
-                    : [],
+                const same = categoryId === saved?.categoryId;
+                const reset = withPicks(stock, (row) =>
+                  same ? (savedIds.get(row.id) ?? []) : [],
                 );
+                const picked = {
+                  ...reset,
+                  varyBy: initialShape(
+                    attributes,
+                    reset.variants.filter((row) => !row.deleted),
+                    same,
+                  ),
+                };
                 return picked.layout === "ATTRIBUTE" &&
                   !attributes.some(({ id }) => id === picked.attributeId)
                   ? switchLayout(
@@ -923,12 +990,27 @@ export function ProductEditor({
           )}
         </form.Field>
 
+        {saved ? <InPacksCard product={saved} /> : null}
+
         <form.Subscribe selector={(state) => state.values}>
           {(values) => <Readiness product={saved} values={values} />}
         </form.Subscribe>
 
-        {saved ? <DeleteProductCard product={saved} /> : null}
+        {saved ? (
+          <DeleteProductCard
+            onConflict={(problem) =>
+              setConflict(conflictOf(problem, packOf, "deleted"))
+            }
+            product={saved}
+          />
+        ) : null}
       </aside>
+
+      <PackConflictDialog
+        conflict={conflict}
+        onClose={() => setConflict(null)}
+        subject={saved?.name ?? "This product"}
+      />
 
       {saved ? (
         <ReplaceStockDialog
@@ -1064,12 +1146,13 @@ function CategoryCard({
   );
 }
 
-function CollectionsCard({
+export function CollectionsCard({
   collections,
   filled,
   onChange,
   onCollections,
   onDeleted,
+  pack,
   value,
 }: {
   collections: CollectionModel.collectionResult[];
@@ -1077,6 +1160,7 @@ function CollectionsCard({
   onChange: (ids: string[]) => void;
   onCollections: Dispatch<SetStateAction<CollectionModel.collectionResult[]>>;
   onDeleted: (id: string) => void;
+  pack?: boolean;
   value: string[];
 }) {
   return (
@@ -1115,6 +1199,7 @@ function CollectionsCard({
             onCollections((list) => list.filter((c) => c.id !== id));
             onDeleted(id);
           }}
+          pack={pack}
           value={value}
         />
       </CardContent>
@@ -1124,12 +1209,14 @@ function CollectionsCard({
 
 type Status = Product["status"];
 
-function StatusCard({
+export function StatusCard({
   filled,
+  hint,
   onChange,
   value,
 }: {
   filled: boolean;
+  hint?: string;
   onChange: (status: Status) => void;
   value: Status;
 }) {
@@ -1140,6 +1227,7 @@ function StatusCard({
           Status
           <AiFilled when={filled} />
         </CardTitle>
+        {hint ? <CardDescription>{hint}</CardDescription> : null}
       </CardHeader>
       <CardContent>
         <ToggleGroup
@@ -1173,28 +1261,40 @@ function StatusCard({
   );
 }
 
-function DeleteProductCard({ product }: { product: Product }) {
+export function DeleteProductCard({
+  description = "Its variants and images go with it. This cannot be undone.",
+  noun = "Product",
+  onConflict,
+  product,
+}: {
+  description?: string;
+  noun?: string;
+  onConflict?: (problem: PackProblem) => void;
+  product: { id: string; name: string };
+}) {
   const navigate = useNavigate();
   return (
     <Card className="ring-destructive/25">
       <CardHeader>
-        <CardTitle>Delete Product</CardTitle>
-        <CardDescription>
-          Its variants and images go with it. This cannot be undone.
-        </CardDescription>
+        <CardTitle>Delete {noun}</CardTitle>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         <ConfirmDelete
-          description="Its variants and images are deleted with it. This cannot be undone."
-          kind="Product"
+          description={description}
+          kind={noun}
           name={product.name}
           onConfirm={async () => {
             const { error } = await api.products({ id: product.id }).delete();
             if (error) {
+              if (onConflict && isPackProblem(error.value)) {
+                onConflict(error.value);
+                return;
+              }
               toastProblem(error.value);
               return;
             }
-            toast.success("Product deleted.");
+            toast.success(`${noun} deleted.`);
             await navigate({ to: "/products", replace: true });
           }}
           size="sm"

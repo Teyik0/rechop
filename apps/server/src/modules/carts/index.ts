@@ -6,6 +6,7 @@ import {
   requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { Elysia } from "elysia";
 
 import * as LocaleModel from "../locales/model";
@@ -22,6 +23,7 @@ const accountCartRouter = new Elysia({
   tags: ["Cart"],
 })
   .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .use(localePlugin)
   .use(mcpPlugin)
@@ -113,6 +115,7 @@ const quoteRouter = new Elysia({
   tags: ["Cart"],
 })
   .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .use(localePlugin)
   .post(

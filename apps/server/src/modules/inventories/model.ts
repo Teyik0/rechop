@@ -42,10 +42,15 @@ export const stockFields = {
   quantity: stockAmount,
   lowStockAt: t.Optional(stockAmount),
 };
-export const stockAdjust = t.Union([
-  t.Integer({ minimum: -MAX_STOCK, maximum: -1 }),
-  t.Integer({ minimum: 1, maximum: MAX_STOCK }),
-]);
+export const stockAdjust = t.Union(
+  [
+    t.Integer({ minimum: -MAX_STOCK, maximum: -1 }),
+    t.Integer({ minimum: 1, maximum: MAX_STOCK }),
+  ],
+  {
+    error: `Adjust by a whole number from -${MAX_STOCK} to ${MAX_STOCK}, other than 0.`,
+  },
+);
 export const stockEdit = {
   name: t.Optional(stockName),
   adjust: t.Optional(stockAdjust),

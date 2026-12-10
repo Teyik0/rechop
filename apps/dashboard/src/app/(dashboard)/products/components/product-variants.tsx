@@ -40,6 +40,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@spice-world/ui/components/tooltip";
+import { cn } from "@spice-world/ui/lib/utils";
 import {
   ChevronDownIcon,
   CircleAlertIcon,
@@ -58,7 +59,12 @@ import { Value } from "typebox/value";
 
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, formatStock, label } from "../../../../lib/format";
+import {
+  formatCount,
+  formatList,
+  formatStock,
+  label,
+} from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import { soldInPack, unsoldText } from "./pack-only";
 import { variantName } from "./product-quick-edit";
@@ -67,6 +73,9 @@ import type { Layout, Stock, StockDraft } from "./stock";
 import {
   availableOf,
   DIMENSIONS,
+  hasValueOf,
+  initialShape,
+  isUntracked,
   linkedStock,
   newRow,
   newStock,
@@ -77,12 +86,11 @@ import {
   StockInput,
   switchDimension,
   switchLayout,
+  untracked,
 } from "./stock";
 
 type Row = StockDraft["variants"][number];
 type Attribute = Product["category"]["attributes"][number];
-
-const LIST = new Intl.ListFormat("en");
 
 const LAYOUT_TEXT = {
   VARIANT: "Each variant counts its own units, like the sizes of a shirt.",
@@ -94,7 +102,10 @@ const LAYOUT_TEXT = {
     "Each variant draws from the stocks you link: several for a kit, another product’s for a bundle, none to sell without counting.",
 } as const satisfies Record<Layout, string>;
 
-export const layoutText = ({ layout }: StockDraft) => LAYOUT_TEXT[layout];
+export const layoutText = (draft: StockDraft) =>
+  isUntracked(draft)
+    ? "No stock is counted: every variant is always available."
+    : LAYOUT_TEXT[draft.layout];
 
 const perAttribute = (name = "attribute") =>
   `Per ${name.charAt(0).toUpperCase()}${name.slice(1)}`;
@@ -107,8 +118,10 @@ const layoutTitle = ({ attributeId, layout }: StockDraft, shape: Attribute[]) =>
     CUSTOM: "Custom",
   })[layout];
 
+const UNTRACKED = "UNTRACKED";
+
 export const replacedText = (product: Product | undefined, draft: StockDraft) =>
-  LIST.format(
+  formatList(
     replacedStocks(product, draft).map(
       ({ name, quantity, dimension }) =>
         `${name} (${formatStock(quantity, dimension)})`,
@@ -151,7 +164,9 @@ const incomplete = (draft: StockDraft) => {
   );
 };
 
-function PriceInput({
+export function PriceInput({
+  className,
+  onBlur,
   onChange,
   value,
   ...props
@@ -159,17 +174,28 @@ function PriceInput({
   onChange: (cents: number) => void;
   value: number;
 }) {
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <Input
       autoComplete="off"
-      className="text-right tabular-nums"
+      className={cn(
+        "[appearance:textfield] text-right tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+        className,
+      )}
       inputMode="decimal"
       min={0}
-      onChange={(e) => onChange(Math.round(e.target.valueAsNumber * 100))}
+      onBlur={(e) => {
+        setTyped(null);
+        onBlur?.(e);
+      }}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onChange(Math.round(e.target.valueAsNumber * 100));
+      }}
       placeholder="0.00"
       step={0.01}
       type="number"
-      value={Number.isNaN(value) ? "" : value / 100}
+      value={typed ?? (Number.isNaN(value) ? "" : (value / 100).toFixed(2))}
       {...props}
     />
   );
@@ -446,12 +472,12 @@ function LinkCells({
       row.links.map((link, i) => (i === index ? { ...link, ...patch } : link)),
     );
   return (
-    <div className="col-span-2 grid gap-2">
+    <div className="col-span-2 grid grid-cols-subgrid gap-y-2">
       {row.links.map((link, i) => {
         const stock = stocks.find(({ key }) => key === link.stock);
         return (
           <div
-            className="grid grid-cols-[9rem_13rem] items-center gap-x-4"
+            className="col-span-2 grid grid-cols-subgrid items-center"
             key={link.stock}
           >
             <StockInput
@@ -501,7 +527,7 @@ function LinkCells({
         );
       })}
       {custom ? (
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+        <div className="text-muted-foreground col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
           <span>
             {row.links.length
               ? `${countOf(availableOf(row, stocks))} available`
@@ -584,6 +610,7 @@ function VariantRow({
   cols,
   index,
   invalid,
+  last,
   layout,
   onChange,
   onStock,
@@ -600,6 +627,7 @@ function VariantRow({
   cols: string;
   index: number;
   invalid: Invalid;
+  last: boolean;
   layout: Layout;
   onChange: (patch: Partial<Row>) => void;
   onStock: (key: string, patch: Partial<Stock>) => void;
@@ -678,6 +706,7 @@ function VariantRow({
       </span>
       <Button
         aria-label={deleted ? `Keep ${name}` : `Delete ${name}`}
+        disabled={last}
         onClick={onToggle}
         size="icon-sm"
         title={deleted ? "Keep" : "Delete"}
@@ -710,26 +739,17 @@ const attributesInUse = (category: Product["category"], product?: Product) => {
           attributeValues.map(({ attributeId }) => attributeId),
         ),
   );
+  const fresh = product === undefined || changed;
   return {
-    pickable: used.size
-      ? category.attributes.filter(({ id }) => used.has(id))
-      : category.attributes,
-    repick: changed || (!used.size && category.attributes.length > 0),
+    pickable: fresh
+      ? category.attributes
+      : category.attributes.filter(({ id }) => used.has(id)),
+    repick: fresh && category.attributes.length > 0,
   };
 };
 
 const names = (attributes: Attribute[]) =>
-  LIST.format(attributes.map(({ name }) => name));
-
-const hasValueOf = (row: Row) => (attribute: Attribute) =>
-  attribute.values.some(({ id }) => row.attributeValueIds.includes(id));
-
-const initialShape = (attributes: Attribute[], rows: Row[], bare: boolean) => {
-  const picked = attributes.filter((attribute) =>
-    rows.some((row) => hasValueOf(row)(attribute)),
-  );
-  return (picked.length || bare ? picked : attributes).map(({ id }) => id);
-};
+  formatList(attributes.map(({ name }) => name));
 
 function VariantAttributes({
   attributes,
@@ -791,6 +811,60 @@ const fullText = (
   return rows > 1 ? null : "Pick what the variants vary by to add more.";
 };
 
+const shapeOf = (
+  category: Product["category"],
+  value: StockDraft,
+  product?: Product,
+) => {
+  const { attributes } = category;
+  const active = value.variants.filter((row) => !row.deleted);
+  const { pickable, repick } = attributesInUse(category, product);
+  const chosen =
+    value.varyBy ??
+    initialShape(
+      attributes,
+      active,
+      product !== undefined && category.id === product.categoryId,
+    );
+  const shape = attributes.filter(({ id }) => chosen.includes(id));
+  const reshaped =
+    repick ||
+    shape.length !== pickable.length ||
+    shape.some((attribute) => !pickable.includes(attribute)) ||
+    active.some((row) => row.id && !shape.every(hasValueOf(row)));
+  const unpicked = active.filter(
+    (row) => (!row.id || reshaped) && !shape.every(hasValueOf(row)),
+  ).length;
+  const duplicates =
+    active.length -
+    new Set(
+      active.map(({ attributeValueIds }) =>
+        attributeValueIds.toSorted().join(),
+      ),
+    ).size;
+  return {
+    active,
+    duplicates,
+    relabels: product !== undefined && reshaped,
+    repick: reshaped,
+    shape,
+    unpicked,
+  };
+};
+
+export const variantsProblem = (
+  category: Product["category"],
+  value: StockDraft,
+  product?: Product,
+) => {
+  const { active, duplicates, shape, unpicked } = shapeOf(
+    category,
+    value,
+    product,
+  );
+  return missingText(unpicked, duplicates, active.length, shape) ?? undefined;
+};
+
 function useVariantShape(
   category: Product["category"],
   onChange: (value: StockDraft) => void,
@@ -798,23 +872,7 @@ function useVariantShape(
   product?: Product,
 ) {
   const { attributes } = category;
-  const active = value.variants.filter((row) => !row.deleted);
-  const { pickable, repick } = attributesInUse(category, product);
-  const [chosen, setChosen] = useState(() =>
-    initialShape(
-      attributes,
-      active,
-      product !== undefined && category.id === product.categoryId,
-    ),
-  );
-  const shape = attributes.filter(({ id }) => chosen.includes(id));
-  const reshaped =
-    repick ||
-    shape.length !== pickable.length ||
-    shape.some((attribute) => !pickable.includes(attribute)) ||
-    active.some((row) => row.id && !shape.every(hasValueOf(row)));
   const varyBy = (ids: string[]) => {
-    setChosen(ids);
     const saved = new Map(
       product?.variants.map(({ id, attributeValues }) => [
         id,
@@ -823,6 +881,7 @@ function useVariantShape(
     );
     onChange({
       ...value,
+      varyBy: ids,
       variants: value.variants.map((row) =>
         row.deleted
           ? row
@@ -844,24 +903,7 @@ function useVariantShape(
       ),
     });
   };
-  const unpicked = active.filter(
-    (row) => (!row.id || reshaped) && !shape.every(hasValueOf(row)),
-  ).length;
-  const duplicates =
-    active.length -
-    new Set(
-      active.map(({ attributeValueIds }) =>
-        attributeValueIds.toSorted().join(),
-      ),
-    ).size;
-  return {
-    duplicates,
-    relabels: product !== undefined && reshaped,
-    repick: reshaped,
-    shape,
-    unpicked,
-    varyBy,
-  };
+  return { ...shapeOf(category, value, product), varyBy };
 }
 
 const missingText = (
@@ -900,12 +942,23 @@ function MissingValues({
   return (
     <p
       aria-live="polite"
-      className={`text-sm text-pretty empty:hidden ${showErrors ? "text-destructive" : "text-warning"}`}
+      className={`text-sm text-pretty outline-none empty:hidden ${showErrors ? "text-destructive" : "text-warning"}`}
+      id="stock"
+      tabIndex={-1}
     >
       {text || null}
     </p>
   );
 }
+
+const menuValue = (value: StockDraft, none: boolean) => {
+  if (none) {
+    return UNTRACKED;
+  }
+  return value.layout === "ATTRIBUTE"
+    ? `ATTRIBUTE:${value.attributeId}`
+    : value.layout;
+};
 
 export function StockLayoutMenu({
   category,
@@ -929,13 +982,19 @@ export function StockLayoutMenu({
     ["SHARED", "Shared"],
     ...shape.map(({ id, name }) => [`ATTRIBUTE:${id}`, perAttribute(name)]),
     ["CUSTOM", "Custom"],
+    [UNTRACKED, "Not tracked"],
   ] as [string, string][];
+  const none = isUntracked(value);
   return (
     <StockMenu
       aria-label="Stock tracking"
       className="w-auto min-w-36 justify-between font-normal"
       label="Stock Tracking"
       onChange={(next) => {
+        if (next === UNTRACKED) {
+          onChange(untracked(value));
+          return;
+        }
         const [layout, attributeId] = next.split(":");
         if (
           layout === "VARIANT" ||
@@ -957,13 +1016,9 @@ export function StockLayoutMenu({
       }}
       options={options}
       size="sm"
-      value={
-        value.layout === "ATTRIBUTE"
-          ? `ATTRIBUTE:${value.attributeId}`
-          : value.layout
-      }
+      value={menuValue(value, none)}
     >
-      {layoutTitle(value, attributes)}
+      {none ? "Not tracked" : layoutTitle(value, attributes)}
     </StockMenu>
   );
 }
@@ -1705,7 +1760,7 @@ export function ProductVariants({
   const full =
     active.length >= shape.reduce((n, { values }) => n * values.length, 1);
   const cols =
-    "grid grid-cols-[minmax(10rem,1fr)_7rem_9rem_minmax(9rem,13rem)_3rem_2rem] items-start gap-x-4 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
+    "grid grid-cols-[minmax(9rem,1fr)_6rem_7rem_minmax(7rem,13rem)_4.5rem_2rem] items-start gap-x-3 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
   const [third, fourth] = HEADS[value.layout];
 
   return (
@@ -1720,7 +1775,7 @@ export function ProductVariants({
         </p>
       ) : null}
 
-      {value.layout === "VARIANT" ? null : (
+      {value.layout === "VARIANT" || isUntracked(value) ? null : (
         <Stocks
           attributes={attributes}
           invalid={invalid}
@@ -1741,7 +1796,7 @@ export function ProductVariants({
       <div className="-mx-2 overflow-x-auto px-2">
         <div
           aria-label="Variants"
-          className="grid min-w-[45rem] gap-2"
+          className="grid min-w-[39rem] gap-2"
           role="group"
         >
           <div className={`${cols} text-muted-foreground text-xs`}>
@@ -1760,7 +1815,7 @@ export function ProductVariants({
                 <TooltipTrigger
                   render={
                     <button
-                      className="focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm outline-none focus-visible:ring-3"
+                      className="focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm whitespace-nowrap outline-none focus-visible:ring-3"
                       type="button"
                     />
                   }
@@ -1783,6 +1838,7 @@ export function ProductVariants({
               index={i}
               invalid={invalid}
               key={row.id ?? row.key}
+              last={!row.deleted && active.length === 1}
               layout={value.layout}
               onChange={(patch) => setRow(i, patch)}
               onStock={(key, patch) =>

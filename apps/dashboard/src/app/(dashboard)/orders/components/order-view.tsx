@@ -445,6 +445,63 @@ function Progress({ order }: { order: Order }) {
   );
 }
 
+function PackContents({ item }: { item: Order["items"][number] }) {
+  return (
+    <table className="mt-2 ml-15 w-[calc(100%-3.75rem)] text-xs tabular-nums">
+      <caption className="text-muted-foreground mb-1 text-left font-medium">
+        In this pack
+      </caption>
+      <thead className="sr-only">
+        <tr>
+          <th scope="col">Item</th>
+          <th scope="col">Quantity</th>
+          <th scope="col">Unit price</th>
+          <th scope="col">Share of the pack</th>
+        </tr>
+      </thead>
+      <tbody>
+        {item.children.map((child) => (
+          <tr className="text-muted-foreground" key={child.id}>
+            <td className="py-0.5 pr-2">
+              <span aria-hidden="true">└ </span>
+              {child.productSlug ? (
+                <Link
+                  className="text-foreground relative z-10 underline-offset-4 first-letter:uppercase hover:underline"
+                  params={{ slug: child.productSlug }}
+                  to="/products/:slug"
+                >
+                  {child.productName}
+                </Link>
+              ) : (
+                <span className="text-foreground">{child.productName}</span>
+              )}
+              {child.variantName ? ` · ${child.variantName}` : ""}
+              {child.variantSku ? (
+                <span className="font-mono text-[11px]">
+                  {" "}
+                  {child.variantSku}
+                </span>
+              ) : null}
+            </td>
+            <td className="px-2 text-right">× {child.quantity}</td>
+            <td className="px-2 text-right">
+              {child.unitPrice || child.variantId !== null
+                ? formatPrice(child.unitPrice)
+                : "—"}
+            </td>
+            <td
+              className="text-foreground pl-2 text-right"
+              title="Share of the pack line’s total: refunds and VAT per item read it"
+            >
+              {formatPrice(child.allocatedAmount)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 function Items({ order }: { order: Order }) {
   const units = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   const totals = [
@@ -473,72 +530,72 @@ function Items({ order }: { order: Order }) {
       </CardHeader>
       <ul className="divide-y">
         {order.items.map((item) => (
-          <li
-            className="relative flex items-center gap-3 px-4 py-3"
-            key={item.id}
-          >
-            {item.productImage ? (
-              <img
-                alt=""
-                className="size-12 shrink-0 rounded-lg object-cover"
-                height={48}
-                loading="lazy"
-                src={item.productImage}
-                width={48}
-              />
-            ) : (
-              <span className="bg-muted size-12 shrink-0 rounded-lg" />
-            )}
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="flex min-w-0 items-center gap-1.5">
-                {item.productSlug ? (
-                  <Link
-                    className={`truncate font-medium ${ROW_LINK}`}
-                    params={{ slug: item.productSlug }}
-                    to="/products/:slug"
-                  >
-                    {item.productName}
-                  </Link>
-                ) : (
-                  <span className="truncate font-medium">
-                    {item.productName}
-                  </span>
-                )}
-                {item.giftOf ? (
-                  <span className="text-success shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
-                    Gift
+          <li className="relative px-4 py-3" key={item.id}>
+            <div className="flex items-center gap-3">
+              {item.productImage ? (
+                <img
+                  alt=""
+                  className="size-12 shrink-0 rounded-lg object-cover"
+                  height={48}
+                  loading="lazy"
+                  src={item.productImage}
+                  width={48}
+                />
+              ) : (
+                <span className="bg-muted size-12 shrink-0 rounded-lg" />
+              )}
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="flex min-w-0 items-center gap-1.5">
+                  {item.productSlug ? (
+                    <Link
+                      className={`truncate font-medium ${ROW_LINK}`}
+                      params={{ slug: item.productSlug }}
+                      to="/products/:slug"
+                    >
+                      {item.productName}
+                    </Link>
+                  ) : (
+                    <span className="truncate font-medium">
+                      {item.productName}
+                    </span>
+                  )}
+                  {item.giftOf ? (
+                    <span className="text-success shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
+                      Gift
+                    </span>
+                  ) : null}
+                  {item.productId && item.variantId ? null : (
+                    <span className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
+                      {item.productId ? "Variant deleted" : "Product deleted"}
+                    </span>
+                  )}
+                </span>
+                {item.variantName ? (
+                  <span className="text-muted-foreground truncate text-xs">
+                    {item.variantName}
                   </span>
                 ) : null}
-                {item.productId && item.variantId ? null : (
-                  <span className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
-                    {item.productId ? "Variant deleted" : "Product deleted"}
+                {item.variantSku ? (
+                  <span className="text-muted-foreground truncate font-mono text-[11px]">
+                    {item.variantSku}
                   </span>
-                )}
-              </span>
-              {item.variantName ? (
-                <span className="text-muted-foreground truncate text-xs">
-                  {item.variantName}
+                ) : null}
+              </div>
+              <div className="flex shrink-0 flex-col items-end tabular-nums">
+                <span className="font-medium">
+                  {formatPrice(item.totalPrice)}
                 </span>
-              ) : null}
-              {item.variantSku ? (
-                <span className="text-muted-foreground truncate font-mono text-[11px]">
-                  {item.variantSku}
+                <span className="text-muted-foreground text-xs">
+                  {item.quantity} × {formatPrice(item.unitPrice)}
                 </span>
-              ) : null}
+                {item.discountAmount ? (
+                  <span className="text-success text-xs">
+                    −{formatPrice(item.discountAmount)}
+                  </span>
+                ) : null}
+              </div>
             </div>
-            <div className="flex shrink-0 flex-col items-end tabular-nums">
-              <span className="font-medium">
-                {formatPrice(item.totalPrice)}
-              </span>
-              <span className="text-muted-foreground text-xs">
-                {item.quantity} × {formatPrice(item.unitPrice)}
-              </span>
-              {item.discountAmount ? (
-                <span className="text-success text-xs">
-                  −{formatPrice(item.discountAmount)}
-                </span>
-              ) : null}
-            </div>
+            {item.children.length ? <PackContents item={item} /> : null}
           </li>
         ))}
       </ul>

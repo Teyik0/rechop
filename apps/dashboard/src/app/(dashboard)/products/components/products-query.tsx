@@ -1,6 +1,6 @@
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import { uuid } from "@spice-world/server/modules/shared";
-import { useNavigate, useRouter } from "@teyik0/furin/link";
+import { useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import type { ReactNode } from "react";
@@ -21,6 +21,7 @@ export type ProductsQuery = UnwrapSchema<typeof productsQuery>;
 export const listQuery = ({
   bundleOnly,
   categories,
+  kind,
   name,
   sortBy,
   sortDir,
@@ -29,6 +30,7 @@ export const listQuery = ({
 }: ProductsQuery) => ({
   bundleOnly,
   categories,
+  kind,
   name,
   sortBy,
   sortDir,
@@ -71,10 +73,4 @@ export function useProductsQuery() {
     );
   }
   return context;
-}
-
-export function usePrefetchQuery(query: ProductsQuery) {
-  const { prefetch } = useRouter();
-  return (patch: Partial<ProductsQuery>) =>
-    prefetch({ to: "/products", search: { ...query, ...patch } });
 }

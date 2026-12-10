@@ -110,5 +110,16 @@
     }
   ],
   "cart_promotion_missing_amount": "Encore {amount} d’articles éligibles pour profiter de « {promotion} ».",
-  "cart_promotion_unavailable": "Le cadeau de « {promotion} » est indisponible pour le moment."
+  "cart_promotion_unavailable": "Le cadeau de « {promotion} » est indisponible pour le moment.",
+  "cart_line_contents": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Contient {count} pièce",
+        "countPlural=other": "Contient {count} pièces"
+      }
+    }
+  ],
+  "cart_line_chosen": "choisi"
 }

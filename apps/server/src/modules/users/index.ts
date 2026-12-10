@@ -1,5 +1,6 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
@@ -14,6 +15,7 @@ export const userRouter = new Elysia({
   tags: ["Users"],
 })
   .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .use(mcpPlugin)
   .get(
@@ -67,6 +69,7 @@ export const accountRouter = new Elysia({
   tags: ["Account"],
 })
   .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .get(
     "/sessions",

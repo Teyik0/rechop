@@ -19,7 +19,7 @@ export const route = defineRoute("/collection/")
     tags: ["products", "categories"],
     query: t.Object(
       {
-        ...t.Pick(getQuery, ["name", "sortBy", "sortDir"]).properties,
+        ...t.Pick(getQuery, ["name", "kind", "sortBy", "sortDir"]).properties,
         categories: t.Optional(t.Array(t.String({ maxLength: 100 }))),
       },
       { additionalProperties: false },
@@ -86,6 +86,7 @@ export const route = defineRoute("/collection/")
   }))
   .page(({ categories, locale, products, query, since, suggestions }) => {
     const family = query.categories?.[0];
+    const packs = query.kind === "BUNDLE";
     const sort = sortOf(query);
     const sortLabel = sort[0]();
     const families = new Map(
@@ -109,13 +110,22 @@ export const route = defineRoute("/collection/")
             className="-ml-gutter pl-gutter text-label flex gap-1.5 overflow-x-auto uppercase sm:ml-0 sm:flex-wrap sm:pl-0"
           >
             <Link
-              aria-current={family ? undefined : "page"}
+              aria-current={family || packs ? undefined : "page"}
               className={`${chip} shrink-0`}
               resetScroll={false}
-              search={{ ...query, categories: undefined }}
+              search={{ ...query, categories: undefined, kind: undefined }}
               to="/collection"
             >
               {m.catalog_family_all()}
+            </Link>
+            <Link
+              aria-current={packs ? "page" : undefined}
+              className={`${chip} shrink-0`}
+              resetScroll={false}
+              search={{ ...query, categories: undefined, kind: "BUNDLE" }}
+              to="/collection"
+            >
+              {m.catalog_packs()}
             </Link>
             {categories.map((category) => (
               <Link
@@ -123,7 +133,11 @@ export const route = defineRoute("/collection/")
                 className={`${chip} shrink-0`}
                 key={category.id}
                 resetScroll={false}
-                search={{ ...query, categories: [category.name] }}
+                search={{
+                  ...query,
+                  categories: [category.name],
+                  kind: undefined,
+                }}
                 to="/collection"
               >
                 {category.name}
@@ -175,7 +189,8 @@ export const route = defineRoute("/collection/")
           <h2 className="text-label mb-4 uppercase opacity-80">
             {query.name
               ? m.catalog_results_for({ name: query.name })
-              : (family ?? m.catalog_all_spices())}
+              : (family ??
+                (packs ? m.catalog_packs() : m.catalog_all_spices()))}
           </h2>
           {products.length === 0 ? (
             <div className="grid justify-items-center gap-4 pt-[72px] pb-6 text-center">
@@ -228,7 +243,7 @@ const RECENT = 30 * 24 * 3600 * 1000;
 
 type CatalogQuery = Pick<
   getQuery,
-  "name" | "categories" | "sortBy" | "sortDir"
+  "name" | "categories" | "kind" | "sortBy" | "sortDir"
 >;
 
 const SORTS = [
@@ -261,7 +276,7 @@ const listQuery = (
   categories,
   name: query.name,
   status: "PUBLISHED" as const,
-  kind: "SINGLE" as const,
+  kind: query.kind,
   skip: index * PAGE,
   take: PAGE + 1,
 });

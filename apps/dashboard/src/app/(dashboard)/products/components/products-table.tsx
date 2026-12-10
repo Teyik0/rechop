@@ -4,8 +4,11 @@ import { Badge } from "@spice-world/ui/components/badge";
 import { Button } from "@spice-world/ui/components/button";
 import { Checkbox } from "@spice-world/ui/components/checkbox";
 import {
+  DropdownMenuCheckboxItem,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   MENU_ITEM,
 } from "@spice-world/ui/components/dropdown-menu";
 import {
@@ -29,7 +32,7 @@ import {
 } from "@spice-world/ui/components/tooltip";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
-import { CircleAlertIcon, PencilIcon } from "lucide-react";
+import { CircleAlertIcon, PackageIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { SortOption } from "../../../../components/filters";
@@ -52,9 +55,14 @@ import { BulkActions } from "./bulk-actions";
 import { useQuickEditContext } from "./product-quick-edit";
 import type { ProductsQuery } from "./products-query";
 import { listQuery, STATUSES, useProductsQuery } from "./products-query";
-import { CategoryFilter } from "./products-toolbar";
 
 export const PAGE_SIZE = 25;
+const NONE = new Set<string>();
+const STOCK_FILTERS = [
+  "low",
+  "out",
+  "untracked",
+] as const satisfies NonNullable<ProductsQuery["stock"]>[];
 
 export const STATUS_BADGE = {
   PUBLISHED: "bg-success/10 text-success dark:bg-success/20",
@@ -119,45 +127,81 @@ const variantsText = ({
   if (!total) {
     return "No variants";
   }
-  return bundleOnlyCount && variantCount
+  return bundleOnlyCount
     ? `${plural(total, "variant")} · ${bundleOnlyCount} pack only`
     : plural(total, "variant");
 };
 
-export function PackOnlyBadges({
-  variantCount,
-  bundleOnlyCount,
+function NotForSale({
   unsoldCount,
-}: Pick<
-  ProductModel.productListItem,
-  "variantCount" | "bundleOnlyCount" | "unsoldCount"
->) {
+}: Pick<ProductModel.productListItem, "unsoldCount">) {
+  if (!unsoldCount) {
+    return null;
+  }
   return (
-    <>
-      {bundleOnlyCount && !variantCount ? (
-        <Badge variant="outline">Pack only</Badge>
-      ) : null}
-      {unsoldCount ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Badge
-                className="bg-destructive/10 text-destructive dark:bg-destructive/20 relative z-10"
-                render={<button type="button" />}
-              />
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Badge
+            className="bg-destructive/10 text-destructive dark:bg-destructive/20 relative z-10"
+            render={<button type="button" />}
+          />
+        }
+      >
+        <CircleAlertIcon data-icon="inline-start" />
+        Not for sale
+      </TooltipTrigger>
+      <TooltipContent>
+        {unsoldCount === 1
+          ? "1 pack-only variant is in no published pack: nobody can buy it."
+          : `${unsoldCount} pack-only variants are in no published pack: nobody can buy them.`}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+export function CategoryFilter({
+  categories,
+  counts,
+}: {
+  categories: { id: string; name: string }[];
+  counts: ProductModel.facets["category"];
+}) {
+  const [query, update] = useProductsQuery();
+  const picked = new Set(query.categories);
+  return (
+    <FilterGroup>
+      {categories.map(({ id, name }) => (
+        <DropdownMenuCheckboxItem
+          checked={picked.has(id)}
+          className={MENU_ITEM}
+          key={id}
+          onCheckedChange={(checked) => {
+            const next = new Set(picked);
+            if (checked) {
+              next.add(id);
+            } else {
+              next.delete(id);
             }
+            update({ categories: next.size ? [...next] : undefined });
+          }}
+        >
+          {name}
+          <MenuCount value={counts[id] ?? 0} />
+        </DropdownMenuCheckboxItem>
+      ))}
+      {picked.size ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className={MENU_ITEM}
+            onClick={() => update({ categories: undefined })}
           >
-            <CircleAlertIcon data-icon="inline-start" />
-            Not for sale
-          </TooltipTrigger>
-          <TooltipContent>
-            {unsoldCount === 1
-              ? "1 pack-only variant is in no published pack: nobody can buy it."
-              : `${unsoldCount} pack-only variants are in no published pack: nobody can buy them.`}
-          </TooltipContent>
-        </Tooltip>
+            Clear categories
+          </DropdownMenuItem>
+        </>
       ) : null}
-    </>
+    </FilterGroup>
   );
 }
 
@@ -173,6 +217,8 @@ const PRICE_SORTS: ProductSort[] = [
 const UPDATED_SORTS: ProductSort[] = [
   ["updatedAt", "desc", "Newest First"],
   ["updatedAt", "asc", "Oldest First"],
+  ["createdAt", "desc", "Newest Created First"],
+  ["createdAt", "asc", "Oldest Created First"],
 ];
 const STOCK_SORTS: ProductSort[] = [
   ["stock", "asc", "Out First"],
@@ -212,24 +258,17 @@ export function ProductsTable({
     { next: (last) => last.length === PAGE_SIZE },
   );
   const products = infinite.pages.flat().map(adminView);
-  const [selected, setSelected] = useState(new Set<string>());
+  const listed = JSON.stringify(query);
+  const [selection, setSelection] = useState({
+    listed,
+    ids: new Set<string>(),
+  });
+  const selected = selection.listed === listed ? selection.ids : NONE;
+  const setSelected = (ids: Set<string>) => setSelection({ listed, ids });
   const quickEdit = useQuickEditContext();
   const categoryName = new Map(categories.map((c) => [c.id, c.name]));
 
-  if (products.length === 0 && !infinite.error) {
-    return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyTitle>No products found</EmptyTitle>
-          <EmptyDescription>
-            Try another search, or clear the filters.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
-
-  const allSelected = selected.size === products.length;
+  const allSelected = products.length > 0 && selected.size === products.length;
   return (
     <div
       aria-busy={isNavigating || stale}
@@ -249,6 +288,7 @@ export function ProductsTable({
                 <Checkbox
                   aria-label={`Select ${products.length} loaded products`}
                   checked={allSelected}
+                  disabled={products.length === 0}
                   indeterminate={selected.size > 0 && !allSelected}
                   onCheckedChange={(checked) =>
                     setSelected(
@@ -314,10 +354,7 @@ export function ProductsTable({
                     <DropdownMenuRadioGroup
                       onValueChange={(value) =>
                         update({
-                          stock:
-                            value === "low" || value === "out"
-                              ? value
-                              : undefined,
+                          stock: STOCK_FILTERS.find((stock) => stock === value),
                         })
                       }
                       value={current.stock ?? "any"}
@@ -332,6 +369,13 @@ export function ProductsTable({
                       <DropdownMenuRadioItem className={MENU_ITEM} value="out">
                         Out of Stock
                         <MenuCount value={facets.stock.out} />
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem
+                        className={MENU_ITEM}
+                        value="untracked"
+                      >
+                        Not Tracked
+                        <MenuCount value={facets.stock.untracked} />
                       </DropdownMenuRadioItem>
                     </DropdownMenuRadioGroup>
                   </FilterGroup>
@@ -350,6 +394,20 @@ export function ProductsTable({
             </TableRow>
           </TableHeader>
           <TableBody>
+            {products.length === 0 && !infinite.error ? (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={8}>
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>No products found</EmptyTitle>
+                      <EmptyDescription>
+                        Try another search, or clear the filters.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                </TableCell>
+              </TableRow>
+            ) : null}
             {products.map((product) => (
               <TableRow
                 className="group/row data-[state=selected]:bg-primary/10 relative data-peeked:shadow-[inset_2px_0_0_var(--primary)]"
@@ -408,13 +466,20 @@ export function ProductsTable({
                     <Badge className={STATUS_BADGE[product.status]}>
                       {label(product.status)}
                     </Badge>
-                    <PackOnlyBadges {...product} />
+                    <NotForSale {...product} />
                   </div>
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden md:table-cell">
-                  {(product.categoryId &&
-                    categoryName.get(product.categoryId)) ??
-                    "—"}
+                  {product.kind === "BUNDLE" ? (
+                    <Badge variant="outline">
+                      <PackageIcon data-icon="inline-start" />
+                      Pack
+                    </Badge>
+                  ) : (
+                    ((product.categoryId &&
+                      categoryName.get(product.categoryId)) ??
+                    "—")
+                  )}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   <Price {...product} />

@@ -69,7 +69,7 @@
   "catalog_breadcrumb_collection": "Collection",
   "catalog_tax_included": "Incl. VAT",
   "catalog_option_sold_out": "(sold out)",
-  "catalog_also_in_packs": "Also in a gift box: {packs}",
+  "catalog_also_in_packs": "Also in a gift box:",
   "catalog_details": "Details",
   "catalog_family": "Family",
   "catalog_reviews": "Reviews ({total})",
@@ -85,5 +85,38 @@
       }
     }
   ],
-  "catalog_pack_only_none": "Not in any gift box yet."
+  "catalog_pack_only_none": "Not in any gift box yet.",
+  "catalog_packs": "Gift boxes",
+  "catalog_pack_badge": "Gift box",
+  "catalog_bought_apart": "Bought separately: {value} · {#b}you save {saving}{/b}",
+  "catalog_pack_format": "Size",
+  "catalog_pack_contents": "In this box",
+  "catalog_pack_free": "free",
+  "catalog_add_to_cart_price": "Add to cart — {price}",
+  "catalog_also_alone": "Also sold on their own",
+  "catalog_compose": "Build your box",
+  "catalog_compose_cta": "Build my box",
+  "catalog_slot_choice": "Your choice",
+  "catalog_slot_legend": "{position} — {name}",
+  "catalog_slot_chosen": "chosen",
+  "catalog_slot_to_choose": "to choose",
+  "catalog_slot_progress": "{picked} of {quantity}",
+  "catalog_slot_split": "Split {quantity} pieces across your picks.",
+  "catalog_option_included": "included",
+  "catalog_option_extra": "+ {price}",
+  "catalog_always_included": "{position} — Always included",
+  "catalog_your_box": "Your box",
+  "catalog_choose": "Still to choose: {name}",
+  "catalog_more_picks": "Show more choices",
+  "catalog_more_picks_failed": "Couldn’t load more choices, please try again.",
+  "catalog_pack_badge_pieces": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Gift box · {count} piece",
+        "countPlural=other": "Gift box · {count} pieces"
+      }
+    }
+  ]
 }

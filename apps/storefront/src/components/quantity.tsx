@@ -8,11 +8,15 @@ const step =
 export function Quantity({
   disabled,
   label,
+  max = 99,
+  min = 1,
   onChange,
   value,
 }: {
   disabled?: boolean;
   label: string;
+  max?: number;
+  min?: number;
   onChange: (quantity: number) => void;
   value: number;
 }) {
@@ -25,7 +29,7 @@ export function Quantity({
       <button
         aria-label={m.catalog_quantity_decrease()}
         className={step}
-        disabled={disabled || value <= 1}
+        disabled={disabled || value <= min}
         onClick={() => onChange(value - 1)}
         type="button"
       >
@@ -40,7 +44,7 @@ export function Quantity({
       <button
         aria-label={m.catalog_quantity_increase()}
         className={step}
-        disabled={disabled || value >= 99}
+        disabled={disabled || value >= max}
         onClick={() => onChange(value + 1)}
         type="button"
       >

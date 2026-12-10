@@ -164,6 +164,42 @@ describe.concurrent("Packs", () => {
     await expectNoDrift(testDb);
   });
 
+  it("reports the problem of the pack itself, not of a single product", async () => {
+    const item = await component(500, 10);
+    const [badName, badPrice] = await Promise.all([
+      api.products.post({
+        kind: "BUNDLE",
+        translations: translated("pack 42"),
+        status: "DRAFT",
+        images: [{ position: 0, file: file(cumin) }],
+        variants: [duo(item, item)],
+      }),
+      postPack(
+        [
+          ...Array.from({ length: 11 }, (_, index) => ({
+            ...duo(item, item),
+            names: named(`box ${"abcdefghijk"[index]}`),
+          })),
+          { ...duo(item, item), price: -1 },
+        ],
+        "DRAFT",
+      ),
+    ]);
+
+    expect(badName.error?.status).toBe(422);
+    expect(badName.error?.value).toMatchObject({
+      type: "validation",
+      property: "/translations/0/name",
+      detail:
+        "Use 3 to 100 lowercase letters, with single spaces between words. A product cannot be named new.",
+    });
+    expect(badPrice.error?.status).toBe(422);
+    expect(badPrice.error?.value).toMatchObject({
+      type: "validation",
+      property: "/variants/11/price",
+    });
+  });
+
   it("derives its stock from its components, as their links and its quantities change", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);
@@ -337,6 +373,64 @@ describe.concurrent("Packs", () => {
     expectDefined(shop);
     expect(shop.map(({ id }) => id)).not.toContain(pack.id);
     expect(shop.every((product) => product.kind === "SINGLE")).toBe(true);
+  });
+
+  it("counts products and packs in the kind facet, with every filter but kind", async () => {
+    const word = randomLowerString(12);
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const { error } = await api.products.post({
+      kind: "BUNDLE",
+      translations: translated(`pack ${word}`),
+      status: "DRAFT",
+      images: [{ position: 0, file: file(cumin) }],
+      variants: [duo(a, b)],
+    });
+    expect(error).toBeNull();
+
+    const [all, singles, published] = await Promise.all([
+      api.products.facets.get({ query: { locale: LOCALE, name: word } }),
+      api.products.facets.get({
+        query: { locale: LOCALE, name: word, kind: "SINGLE" },
+      }),
+      api.products.facets.get({
+        query: { locale: LOCALE, name: word, status: "PUBLISHED" },
+      }),
+    ]);
+
+    expect(all.data?.kind).toEqual({ ALL: 1, SINGLE: 0, BUNDLE: 1 });
+    expect(singles.data).toMatchObject({
+      kind: { ALL: 1, SINGLE: 0, BUNDLE: 1 },
+      status: { ALL: 0 },
+    });
+    expect(published.data?.kind).toEqual({ ALL: 0, SINGLE: 0, BUNDLE: 0 });
+  });
+
+  it("lists only the asked products, with the pieces of a pack's smallest variant", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([
+      duo(a, b),
+      {
+        price: 300,
+        names: named("solo box"),
+        slots: [{ quantity: 1, options: [{ variantId: a.id }] }],
+      },
+    ]);
+
+    const { data, error } = await api.products.get({
+      query: { locale: LOCALE, ids: [pack.id, a.productId] },
+    });
+
+    expect(error).toBeNull();
+    expect(
+      data
+        ?.map(({ id, pieces }) => ({ id, pieces }))
+        .sort((x, y) => x.id.localeCompare(y.id)),
+    ).toEqual(
+      [
+        { id: pack.id, pieces: 1 },
+        { id: a.productId, pieces: null },
+      ].sort((x, y) => x.id.localeCompare(y.id)),
+    );
   });
 
   it("adds, changes and removes slots and options", async () => {

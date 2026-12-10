@@ -2,12 +2,10 @@ import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   MENU_CONTENT,
   MENU_ITEM,
@@ -17,80 +15,33 @@ import {
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
 import { Link } from "@teyik0/furin/link";
-import { ListFilterIcon, PackageIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, PackageIcon, PlusIcon } from "lucide-react";
 
 import {
   ActiveFilters,
   FilterGroup,
-  MenuCount,
   SearchInput,
   Shortcut,
-  SortMenu,
 } from "../../../../components/filters";
 import { formatCount, label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
-import { STATUSES, usePrefetchQuery, useProductsQuery } from "./products-query";
+import { useProductsQuery } from "./products-query";
 
-const SORTS = {
-  name: "Name",
-  createdAt: "Created",
-  updatedAt: "Updated",
-  priceMin: "Lowest Price",
-  priceMax: "Highest Price",
-  stock: "Stock",
-  level: "Stock Level",
-} satisfies Record<NonNullable<ProductsQuery["sortBy"]>, string>;
+const KINDS = [
+  ["ALL", "All", undefined],
+  ["SINGLE", "Products", "SINGLE"],
+  ["BUNDLE", "Packs", "BUNDLE"],
+] as const;
 
-const STOCK_LABELS = { low: "Low", out: "Out of Stock" } as const;
+const STOCK_LABELS = {
+  low: "Low",
+  out: "Out of Stock",
+  untracked: "Not Tracked",
+} as const satisfies Record<NonNullable<ProductsQuery["stock"]>, string>;
 const PACK_ONLY_LABELS = {
   some: "Has Pack-Only Variants",
   unsold: "Not for Sale",
 } as const satisfies Record<NonNullable<ProductsQuery["bundleOnly"]>, string>;
-
-export function CategoryFilter({
-  categories,
-  counts,
-}: {
-  categories: { id: string; name: string }[];
-  counts: ProductModel.facets["category"];
-}) {
-  const [query, update] = useProductsQuery();
-  const picked = new Set(query.categories);
-  return (
-    <FilterGroup>
-      {categories.map(({ id, name }) => (
-        <DropdownMenuCheckboxItem
-          checked={picked.has(id)}
-          className={MENU_ITEM}
-          key={id}
-          onCheckedChange={(checked) => {
-            const next = new Set(picked);
-            if (checked) {
-              next.add(id);
-            } else {
-              next.delete(id);
-            }
-            update({ categories: next.size ? [...next] : undefined });
-          }}
-        >
-          {name}
-          <MenuCount value={counts[id] ?? 0} />
-        </DropdownMenuCheckboxItem>
-      ))}
-      {picked.size ? (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className={MENU_ITEM}
-            onClick={() => update({ categories: undefined })}
-          >
-            Clear categories
-          </DropdownMenuItem>
-        </>
-      ) : null}
-    </FilterGroup>
-  );
-}
 
 export function ProductsToolbar({
   categories,
@@ -100,9 +51,6 @@ export function ProductsToolbar({
   facets: ProductModel.facets;
 }) {
   const [query, update] = useProductsQuery();
-  const prefetch = usePrefetchQuery(query);
-  const prefetchStatus = (status: string) =>
-    prefetch({ status: STATUSES.find((s) => s === status) });
   const alerts = [
     ["low", `${formatCount(facets.stock.low)} low on stock`, "text-warning"],
     [
@@ -124,44 +72,29 @@ export function ProductsToolbar({
           value={query.name}
         />
         <ToggleGroup
-          aria-label="Status"
+          aria-label="Kind"
           className="bg-muted p-0.5"
           onValueChange={([value]) => {
-            if (!value) {
-              return;
+            if (value) {
+              update({ kind: KINDS.find(([kind]) => kind === value)?.[2] });
             }
-            update({ status: STATUSES.find((s) => s === value) });
           }}
           spacing={0.5}
-          value={[query.status ?? "ALL"]}
+          value={[query.kind ?? "ALL"]}
         >
-          {(["ALL", ...STATUSES] as const).map((status) => (
+          {KINDS.map(([kind, text]) => (
             <ToggleGroupItem
               className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
-              key={status}
-              onFocus={() => prefetchStatus(status)}
-              onPointerEnter={() => prefetchStatus(status)}
-              value={status}
+              key={kind}
+              value={kind}
             >
-              {label(status)}
+              {text}
               <span className="text-muted-foreground text-xs tabular-nums">
-                {formatCount(facets.status[status])}
+                {formatCount(facets.kind[kind])}
               </span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" />}>
-            <ListFilterIcon data-icon="inline-start" />
-            Category
-            {query.categories ? (
-              <span className="tabular-nums">· {query.categories.length}</span>
-            ) : null}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className={MENU_CONTENT}>
-            <CategoryFilter categories={categories} counts={facets.category} />
-          </DropdownMenuContent>
-        </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="outline" />}>
             <PackageIcon data-icon="inline-start" />
@@ -196,20 +129,40 @@ export function ProductsToolbar({
             </FilterGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <SortMenu
-          onChange={update}
-          sortBy={query.sortBy ?? "name"}
-          sortDir={query.sortDir ?? "asc"}
-          sorts={SORTS}
-        />
-        <Button
-          className="ml-auto"
-          nativeButton={false}
-          render={<Link to="/products/new" />}
-        >
-          <PlusIcon data-icon="inline-start" />
-          New Product
-        </Button>
+        <div className="ml-auto flex">
+          <Button
+            className="rounded-r-none"
+            nativeButton={false}
+            render={<Link to="/products/new" />}
+          >
+            <PlusIcon data-icon="inline-start" />
+            New Product
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  aria-label="More ways to create"
+                  className="border-primary-foreground/25 rounded-l-none border-l"
+                  size="icon"
+                />
+              }
+            >
+              <ChevronDownIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem
+                className="grid gap-0.5"
+                render={<Link search={{ kind: "BUNDLE" }} to="/products/new" />}
+              >
+                <span className="font-medium">New Pack</span>
+                <span className="text-muted-foreground text-xs">
+                  Several variants sold together
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       <ActiveFilters
@@ -220,6 +173,15 @@ export function ProductsToolbar({
                   key: "name",
                   text: `Search: “${query.name}”`,
                   onRemove: () => update({ name: undefined }),
+                },
+              ]
+            : []),
+          ...(query.status
+            ? [
+                {
+                  key: "status",
+                  text: `Status: ${label(query.status)}`,
+                  onRemove: () => update({ status: undefined }),
                 },
               ]
             : []),
@@ -253,13 +215,17 @@ export function ProductsToolbar({
         onClear={() =>
           update({
             name: undefined,
+            kind: undefined,
+            status: undefined,
             categories: undefined,
             stock: undefined,
             bundleOnly: undefined,
           })
         }
       >
-        <span className="tabular-nums">{formatCount(facets.status.ALL)}</span>{" "}
+        <span className="tabular-nums">
+          {formatCount(facets.status[query.status ?? "ALL"])}
+        </span>{" "}
         products
         {alerts.map(([stock, text, tone]) =>
           facets.stock[stock] ? (

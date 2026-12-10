@@ -84,7 +84,7 @@ const languageOfField = (name: string, locales: Locale[]) => {
   return locales.find(({ code }) => code === (keyed ?? listed))?.code;
 };
 
-const failingField = (fieldMeta: FieldMetas) =>
+export const failingField = (fieldMeta: FieldMetas) =>
   Object.entries(fieldMeta).find(([, meta]) => meta && !meta.isValid)?.[0];
 
 export function useShownLanguage() {

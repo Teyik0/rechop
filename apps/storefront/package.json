@@ -19,7 +19,7 @@
     "@inlang/paraglide-js-react": "1.0.5",
     "@spice-world/ui": "workspace:*",
     "@tanstack/react-form": "^1.33.6",
-    "@teyik0/furin": "0.9.0-alpha.11",
+    "@teyik0/furin": "catalog:",
     "@vercel/functions": "^3.10.4",
     "better-auth": "catalog:",
     "elysia": "catalog:",

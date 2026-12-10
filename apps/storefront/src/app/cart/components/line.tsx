@@ -65,16 +65,7 @@ export function Line({
           {line.variantName ? `${line.variantName} · ` : null}
           {m.cart_line_unit_price({ price: formatPrice(line.unitPrice) })}
         </p>
-        {line.selections.length ? (
-          <ul className="text-[13px] opacity-80">
-            {line.selections.map((choice) => (
-              <li key={`${choice.optionId}:${choice.variantId ?? ""}`}>
-                {choice.quantity} × {choice.name}
-                {choice.variantName ? ` · ${choice.variantName}` : null}
-              </li>
-            ))}
-          </ul>
-        ) : null}
+        <Contents contents={line.contents} />
         {by ? (
           <p className="text-label border-ink/40 inline-flex items-center gap-1.5 justify-self-start border border-dashed px-2 py-[3px] uppercase">
             <BotIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -266,5 +257,33 @@ function Issue({
         </button>
       </span>
     </p>
+  );
+}
+
+function Contents({
+  contents,
+}: {
+  contents: cart["lines"][number]["contents"];
+}) {
+  if (!contents.length) {
+    return null;
+  }
+  return (
+    <details className="text-mute text-[13px]">
+      <summary className="hover:text-ink cursor-pointer underline-offset-3 hover:underline">
+        {m.cart_line_contents({
+          count: contents.reduce((sum, { quantity }) => sum + quantity, 0),
+        })}
+      </summary>
+      <ul className="mt-2 grid gap-0.5 pl-3.5">
+        {contents.map((item) => (
+          <li key={`${item.optionId}:${item.variantId ?? ""}`}>
+            {item.quantity} × {item.name}
+            {item.variantName ? `, ${item.variantName}` : null}
+            {item.chosen ? ` · ${m.cart_line_chosen()}` : null}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

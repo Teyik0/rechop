@@ -514,8 +514,25 @@ describe.concurrent("Product translations", () => {
     expect(error).toMatchObject({
       status: 422,
       value: {
-        property: "/translations/create/0",
-        detail: "must have required properties description",
+        property: "/translations/create/0/description",
+        detail: "Write a description, up to 5000 characters.",
+      },
+    });
+  });
+
+  it("refuses a description of blank characters", async () => {
+    const { product } = await bilingual();
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        translations: { update: [{ locale: LOCALE, description: " \n\t " }] },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        property: "/translations/update/0/description",
+        detail: "Write a description, up to 5000 characters.",
       },
     });
   });
