@@ -760,14 +760,25 @@ export type picksResult = UnwrapSchema<typeof picksResult>;
 export const publicPicksResult = picksPage(t.String());
 
 export const MAX_COMPONENT_HITS = 10;
-export const componentsQuery = t.ObjectClosed({
-  q: t.String({
-    minLength: 1,
-    maxLength: 100,
-    description:
-      'Part of a stock name or a collection name. Variants match when every word is part of their product\'s name in any language, their SKU or one of their attribute values, such as "cumin 100g".',
+export const componentsQuery = t.Union([
+  t.ObjectClosed({
+    q: t.String({
+      minLength: 1,
+      maxLength: 100,
+      description:
+        'Part of a stock name or a collection name. Variants match when every word is part of their product\'s name in any language, their SKU or one of their attribute values, such as "cumin 100g".',
+    }),
   }),
-});
+  t.ObjectClosed({
+    ids: t.Array(uuid, {
+      minItems: 1,
+      maxItems: MAX_COMPONENT_HITS,
+      uniqueItems: true,
+      description:
+        "Variant, stock or collection ids from an earlier search, to read them again.",
+    }),
+  }),
+]);
 export type componentsQuery = UnwrapSchema<typeof componentsQuery>;
 
 export const componentsResult = t.ObjectClosed({

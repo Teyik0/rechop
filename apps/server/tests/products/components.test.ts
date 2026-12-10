@@ -178,6 +178,49 @@ describe.concurrent("GET /products/components", () => {
     ]);
   });
 
+  it("reads variants, stocks and collections again by their ids", async () => {
+    const tag = randomLowerString(12);
+    const [variant, stock] = await Promise.all([
+      createTestVariant(testDb, { price: 640, stock: 3 }),
+      createTestStock(testDb, { name: `sleeve ${tag}`, onHand: 5 }),
+    ]);
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post({
+        handle: `sleeves-${tag}`,
+        translations: named(`sleeves ${tag}`),
+        productIds: [],
+      });
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+
+    const { data, error } = await api.products.components.get({
+      query: { ids: [variant.id, stock.id, collection.id] },
+    });
+
+    expect(error).toBeNull();
+    expect(data?.variants).toEqual([
+      expect.objectContaining({
+        variantId: variant.id,
+        price: 640,
+        available: 3,
+      }),
+    ]);
+    expect(data?.stocks).toEqual([
+      expect.objectContaining({ inventoryId: stock.id, available: 5 }),
+    ]);
+    expect(data?.collections).toEqual([
+      { collectionId: collection.id, name: { fr: `sleeves ${tag}` } },
+    ]);
+  });
+
+  it("answers 422 to a query with both a search and ids", async () => {
+    const { error } = await api.products.components.get({
+      query: { q: "box", ids: [Bun.randomUUIDv7()] },
+    });
+
+    expect(error?.status).toBe(422);
+  });
+
   it("is for admins only", async () => {
     const { error } = await visitor.products.components.get({
       query: { q: "box" },

@@ -84,7 +84,12 @@ import { CollectionDialog, ProductCollections } from "./collection-dialog";
 import type { Linked, PackConflict, PackProblem } from "./pack-conflict";
 import { conflictOf, isPackProblem, PackConflictDialog } from "./pack-conflict";
 import { packOnly, soldInPack, unsoldText } from "./pack-only";
-import { draftsOf, imageOperations, ImagesCard } from "./product-images";
+import {
+  coverProblem,
+  draftsOf,
+  imageOperations,
+  ImagesCard,
+} from "./product-images";
 import { variantName } from "./product-quick-edit";
 import {
   layoutText,
@@ -891,10 +896,16 @@ export function ProductEditor({
           </CardContent>
         </Card>
 
-        <form.Field name="images">
+        <form.Field
+          name="images"
+          validators={{
+            onDynamic: ({ value }) => coverProblem(value, !saved),
+          }}
+        >
           {(field) => (
             <ImagesCard
               description="Drag to reorder: the first is the cover, shown in listings and search."
+              error={field.state.meta.errors[0]}
               onChange={field.handleChange}
               value={field.state.value}
             />

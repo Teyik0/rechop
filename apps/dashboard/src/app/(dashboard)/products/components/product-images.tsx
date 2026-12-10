@@ -95,6 +95,9 @@ const announcements = Accessibility.configure({
   },
 });
 
+export const coverProblem = (images: ImageDraft[], creating: boolean) =>
+  creating && images.length === 0 ? "Add a cover image." : undefined;
+
 const ACTION =
   "bg-background/85 hover:bg-background size-8 rounded-full backdrop-blur-sm";
 
@@ -120,7 +123,12 @@ export function ImagesCard({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ProductImages disabled={disabled} onChange={onChange} value={value} />
+        <ProductImages
+          disabled={disabled}
+          invalid={Boolean(error)}
+          onChange={onChange}
+          value={value}
+        />
         <FieldError className="mt-3">{error}</FieldError>
       </CardContent>
     </Card>
@@ -129,10 +137,12 @@ export function ImagesCard({
 
 export function ProductImages({
   disabled = false,
+  invalid = false,
   onChange,
   value,
 }: {
   disabled?: boolean;
+  invalid?: boolean;
   onChange: (value: ImageDraft[]) => void;
   value: ImageDraft[];
 }) {
@@ -195,14 +205,16 @@ export function ProductImages({
         ))}
         {value.length < ProductModel.MAX_IMAGES_PER_PRODUCT ? (
           <li className="relative">
-            <label className="border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground has-focus-visible:ring-ring/50 flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
+            <label className="border-input text-muted-foreground hover:bg-accent/50 hover:text-foreground has-focus-visible:ring-ring/50 has-aria-invalid:border-destructive flex aspect-square flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed text-center text-xs transition-colors has-focus-visible:ring-3">
               <ImagePlusIcon className="size-5" />
               Add images
               <input
                 accept="image/*"
+                aria-invalid={invalid}
                 aria-label="Add images"
                 className="absolute inset-0 cursor-pointer opacity-0"
                 multiple
+                name="images"
                 onChange={(e) => {
                   add([...(e.target.files ?? [])]);
                   e.target.value = "";

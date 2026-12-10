@@ -24,10 +24,11 @@ import { standardSchema } from "@spice-world/ui/lib/schema";
 import { useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { PackageIcon } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 
+import { AiFilled, useChatForm } from "../../../../components/chat";
 import { api } from "../../../../lib/api";
 import {
   formatAgo,
@@ -41,6 +42,14 @@ import {
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
+import type { PackForm } from "./pack-chat-form";
+import {
+  filledVariants,
+  foundByTarget,
+  packFormTool,
+  packRecap,
+  targetIds,
+} from "./pack-chat-form";
 import type { Linked, PackConflict } from "./pack-conflict";
 import { conflictOf, isPackProblem, PackConflictDialog } from "./pack-conflict";
 import type {
@@ -70,7 +79,12 @@ import {
   translationEdits,
   UnsavedBar,
 } from "./product-editor";
-import { draftsOf, imageOperations, ImagesCard } from "./product-images";
+import {
+  coverProblem,
+  draftsOf,
+  imageOperations,
+  ImagesCard,
+} from "./product-images";
 import { STATUS_BADGE } from "./products-table";
 
 const DESCRIPTION_MIN = 80;
@@ -282,13 +296,14 @@ const packErrors = (
   value: PackFields,
   live: languageCode[],
   saved: PackDetails | undefined,
-): FieldErrors => ({
-  ...textErrors(value.translations),
-  ...(!saved && value.images.length === 0
-    ? { images: { message: "Add a cover image." } }
-    : {}),
-  ...variantErrors(value.variants, live, saved?.variants),
-});
+): FieldErrors => {
+  const cover = coverProblem(value.images, !saved);
+  return {
+    ...textErrors(value.translations),
+    ...(cover ? { images: { message: cover } } : {}),
+    ...variantErrors(value.variants, live, saved?.variants),
+  };
+};
 
 const messagesOf = (
   fieldMeta: Record<string, { errors: unknown[] } | undefined>,
@@ -388,6 +403,49 @@ export function PackEditor({
     },
   });
 
+  const toForm = useCallback(
+    async ({ translations, variants, ...rest }: Partial<PackForm>) => {
+      const texts = { ...form.getFieldValue("translations") };
+      for (const { locale: code, name, description } of translations ?? []) {
+        texts[code] = { name, description };
+      }
+      const filled = translations ? { ...rest, translations: texts } : rest;
+      if (!variants) {
+        return filled;
+      }
+      const ids = targetIds(variants);
+      const pages = await Promise.all(
+        Array.from(
+          { length: Math.ceil(ids.length / ProductModel.MAX_COMPONENT_HITS) },
+          async (_, page) => {
+            const { data, error } = await api.products.components.get({
+              query: {
+                ids: ids.slice(
+                  page * ProductModel.MAX_COMPONENT_HITS,
+                  (page + 1) * ProductModel.MAX_COMPONENT_HITS,
+                ),
+              },
+            });
+            if (error) {
+              throw new Error(problemMessage(error.value));
+            }
+            return data;
+          },
+        ),
+      );
+      return {
+        ...filled,
+        variants: filledVariants(variants, foundByTarget(pages, locale)),
+      };
+    },
+    [form, locale],
+  );
+  const recap = useCallback(
+    () => packRecap(form.getFieldValue("variants")),
+    [form],
+  );
+  const aiFilled = useChatForm(form, { ...packFormTool, toForm, recap });
+
   const linkOf = (id: string): Linked | undefined => {
     const option = form
       .getFieldValue("variants")
@@ -459,7 +517,14 @@ export function PackEditor({
                                   ? "Lowercase. The pack URL follows the name."
                                   : "Optional until this language goes live."
                               }
-                              label="Name"
+                              label={
+                                <>
+                                  Name
+                                  <AiFilled
+                                    when={aiFilled.has("translations")}
+                                  />
+                                </>
+                              }
                               onChange={(e) =>
                                 form.setFieldValue("translations", (texts) =>
                                   withText(texts, language.code, {
@@ -486,7 +551,14 @@ export function PackEditor({
                           {(field) => (
                             <field.TextareaField
                               className="min-h-32"
-                              label="Description"
+                              label={
+                                <>
+                                  Description
+                                  <AiFilled
+                                    when={aiFilled.has("translations")}
+                                  />
+                                </>
+                              }
                               onChange={(e) =>
                                 form.setFieldValue("translations", (texts) =>
                                   withText(texts, language.code, {
@@ -520,7 +592,10 @@ export function PackEditor({
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Pack Variants</CardTitle>
+                  <CardTitle className="flex items-center">
+                    Pack Variants
+                    <AiFilled when={aiFilled.has("variants")} />
+                  </CardTitle>
                   <CardDescription>
                     Each variant is a set of items, fixed or for the customer to
                     choose. Its stock follows its contents.
@@ -563,7 +638,7 @@ export function PackEditor({
               <form.Field name="status">
                 {(field) => (
                   <StatusCard
-                    filled={false}
+                    filled={aiFilled.has("status")}
                     hint="A pack goes live only once every item in it is published."
                     onChange={field.handleChange}
                     value={field.state.value}
@@ -585,7 +660,7 @@ export function PackEditor({
                 {(field) => (
                   <CollectionsCard
                     collections={collections}
-                    filled={false}
+                    filled={aiFilled.has("collectionIds")}
                     onChange={field.handleChange}
                     onCollections={setCollections}
                     onDeleted={(id) =>
