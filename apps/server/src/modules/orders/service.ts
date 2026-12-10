@@ -259,6 +259,7 @@ export const orderService = {
             cart.lines.some(
               (line, i) =>
                 line.key !== quote.lines[i]?.key ||
+                line.variantId !== quote.lines[i]?.variantId ||
                 line.unitPrice !== quote.lines[i]?.unitPrice ||
                 line.discountAmount !== quote.lines[i]?.discountAmount,
             )

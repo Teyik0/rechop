@@ -327,18 +327,25 @@ function stack(
     .toSorted(
       (a, b) => Number(b.kind === "PERCENT") - Number(a.kind === "PERCENT"),
     );
+  const remaining = () =>
+    priced
+      .filter(({ key }) => !isGift(key))
+      .map((line) => ({
+        ...line,
+        totalPrice: line.totalPrice - line.discountAmount,
+      }));
+  const afterItems = remaining();
   for (const offer of orderOffers) {
+    const reached = standard(offer, afterItems);
+    if (!reached.ok) {
+      dropped.set(offer.discountId, reached);
+      continue;
+    }
     const verdict = standard(
-      offer,
-      priced
-        .filter(({ key }) => !isGift(key))
-        .map((line) => ({
-          ...line,
-          totalPrice: line.totalPrice - line.discountAmount,
-        })),
+      { ...offer, minSubtotal: 0, minQuantity: 1 },
+      remaining(),
     );
     if (!verdict.ok) {
-      dropped.set(offer.discountId, verdict);
       continue;
     }
     priced = priced.map((line) => ({

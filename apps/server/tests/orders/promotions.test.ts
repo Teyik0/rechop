@@ -689,6 +689,41 @@ describe.concurrent("Promotions", () => {
     await expectNoDrift(testDb);
   });
 
+  test("a code that only stacks with another promotion is applied, not refused for taking nothing alone", async () => {
+    const api = await shopper();
+    const [spice] = await variants(5100);
+    expectDefined(spice);
+    await automatic({
+      kind: "AMOUNT",
+      value: 200,
+      appliesTo: "ITEMS",
+      combinable: true,
+      targets: [{ variantId: spice.id }],
+    });
+    const free = await withCode({
+      kind: "FREE_SHIPPING",
+      appliesTo: "ORDER",
+      combinable: true,
+    });
+    const cart = await set(
+      api,
+      [{ variantId: spice.id, quantity: 1 }],
+      free.code,
+    );
+    expect(cart).toMatchObject({
+      blockedBy: null,
+      discount: { code: free.code, problem: null },
+      discountAmount: 200,
+      shippingAmount: 0,
+      totalAmount: 4900,
+    });
+    expect(await checkout(api)).toMatchObject({
+      discountCode: free.code,
+      totalAmount: 4900,
+    });
+    await expectNoDrift(testDb);
+  });
+
   test("an automatic discount takes no codes, a BUY_GET needs a GET target, a used one cannot be deleted", async () => {
     const [spice] = await variants(1000);
     expectDefined(spice);

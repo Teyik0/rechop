@@ -334,6 +334,9 @@ const codeApplied = (cart: Applied, code: Offer) =>
   );
 
 function codeProblem(cart: Applied, code: Offer) {
+  if (codeApplied(cart, code)) {
+    return;
+  }
   const verdict = cart.verdictOf(code);
   if (!verdict.ok) {
     return new DiscountNotApplicable(

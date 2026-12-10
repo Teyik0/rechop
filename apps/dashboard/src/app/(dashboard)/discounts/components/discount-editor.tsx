@@ -198,7 +198,8 @@ const shopTime = t.String({
   description: "Paris time as YYYY-MM-DDTHH:mm, or an empty string for none.",
 });
 const savedFields = t.Object({
-  ...t.Omit(t.Object(DiscountModel.ruleFields), ["targets"]).properties,
+  ...t.Omit(t.Object(DiscountModel.ruleFields), ["targets", "automatic"])
+    .properties,
   targets: t.Array(DiscountModel.discountTarget, {
     description:
       "Copy each target as search_discount_targets returns it, with role BUY (eligible or bought items) or GET (offered items, BUY_GET only).",
@@ -208,6 +209,7 @@ const savedFields = t.Object({
 });
 const newFields = t.Object({
   ...savedFields.properties,
+  automatic: DiscountModel.ruleFields.automatic,
   codes: DiscountModel.codesBody,
 });
 
@@ -291,7 +293,7 @@ function ruleOf(value: Fields, saved?: Discount) {
     kind,
     ...(kind === "FREE_SHIPPING" ? {} : { value: value.value ?? 0 }),
     appliesTo,
-    automatic: value.automatic,
+    automatic: saved ? saved.automatic : value.automatic,
     combinable: value.combinable,
     targets:
       appliesTo === "ITEMS" || buyGet
