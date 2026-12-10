@@ -1,0 +1,19 @@
+apps/server/src/lib/telemetry.ts
+  s_30f5e5447f0b11::t_872253fcb61aac 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0fb8182e9817f2b6754394162ef21be7d4c630c8",
+  "prompts": {},
+  "sessions": {
+    "s_30f5e5447f0b11": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec2ae4ae-f218-4c0c-8f87-d98994a181ef",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
