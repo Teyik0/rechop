@@ -35,6 +35,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@spice-world/ui/components/field";
+import type { AnyFormApi } from "@spice-world/ui/components/form";
 import {
   focusFirstError,
   submitOnce,
@@ -73,6 +74,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -99,13 +101,34 @@ import {
 } from "./discounts-table";
 
 type Discount = DiscountModel.discountResult;
-type Target = DiscountModel.targetResult;
+type Found = DiscountModel.targetResult;
+type Target = Found & { role: DiscountModel.targetRole };
 type Codes = DiscountModel.codesBody;
 
 const KINDS = [
   ["PERCENT", "Percentage", "−x % on eligible items"],
   ["AMOUNT", "Fixed amount", "−x € split across items"],
+  ["FIXED_PRICE", "Fixed price", "n items for x €"],
   ["FREE_SHIPPING", "Free shipping", "shipping set to 0"],
+] as const;
+
+const OFFERS = [
+  ["STANDARD", "Discount", "off eligible items or the order"],
+  ["BUY_GET", "Buy X Get Y", "items offered for items bought"],
+] as const;
+
+const TRIGGERS = [
+  ["code", "With a code", "customers type it at checkout"],
+  ["automatic", "Automatic", "applies by itself in the cart"],
+] as const;
+
+const ROLES = [
+  ["BUY", "Customer Buys", "Empty: any item of the cart counts as bought."],
+  [
+    "GET",
+    "Customer Gets",
+    "A single variant is added to the cart as a gift, once per order. Otherwise the cheapest eligible items of the cart are taken off.",
+  ],
 ] as const;
 
 const TARGET_TYPES = [
@@ -129,6 +152,13 @@ const UNITS = {
     max: MAX_PRICE,
     suffix: "€",
     placeholder: "5.00",
+    error: "At least 0,01 €",
+  },
+  FIXED_PRICE: {
+    scale: 100,
+    max: MAX_PRICE,
+    suffix: "€",
+    placeholder: "20.00",
     error: "At least 0,01 €",
   },
 } as const;
@@ -169,8 +199,9 @@ const shopTime = t.String({
 });
 const savedFields = t.Object({
   ...t.Omit(t.Object(DiscountModel.ruleFields), ["targets"]).properties,
-  targets: t.Array(DiscountModel.targetResult, {
-    description: "Copy each target as search_discount_targets returns it.",
+  targets: t.Array(DiscountModel.discountTarget, {
+    description:
+      "Copy each target as search_discount_targets returns it, with role BUY (eligible or bought items) or GET (offered items, BUY_GET only).",
   }),
   startsAt: shopTime,
   endsAt: shopTime,
@@ -186,11 +217,16 @@ const codeText = (text: string) => text.toUpperCase().replace(/\s/gu, "");
 
 const fieldsOf = (discount?: Discount) => ({
   name: discount?.name ?? "",
+  type: discount?.type ?? ("STANDARD" as DiscountModel.discountType),
   kind: discount?.kind ?? ("PERCENT" as DiscountModel.discountKind),
   value: discount?.value ?? (null as number | null),
   appliesTo: discount?.appliesTo ?? ("ORDER" as DiscountModel.discountScope),
+  automatic: discount?.automatic ?? false,
+  combinable: discount?.combinable ?? false,
   targets: discount?.targets ?? ([] as Target[]),
   minSubtotal: discount?.minSubtotal ?? 0,
+  minQuantity: discount?.minQuantity ?? 1,
+  getQuantity: discount?.getQuantity ?? (null as number | null),
   oncePerCustomer: discount?.oncePerCustomer ?? false,
   active: discount?.active ?? true,
   startsAt: discount ? toShopInput(discount.startsAt) : "",
@@ -199,27 +235,69 @@ const fieldsOf = (discount?: Discount) => ({
 });
 type Fields = ReturnType<typeof fieldsOf>;
 
+const VALUE_LABELS = {
+  PERCENT: "Value",
+  FREE_SHIPPING: "Value",
+  AMOUNT: "Value",
+  FIXED_PRICE: "Price per Group",
+  BUY_GET: "Off the Offered Items",
+} as const;
+
+const QUANTITY_LABELS = {
+  PERCENT: "Minimum Eligible Items",
+  AMOUNT: "Minimum Eligible Items",
+  FREE_SHIPPING: "Minimum Eligible Items",
+  FIXED_PRICE: "Items per Group",
+  BUY_GET: "Items Bought",
+} as const;
+
+const itemsOnly = ({ type, kind }: Pick<Fields, "type" | "kind">) =>
+  type === "BUY_GET" || kind === "FIXED_PRICE";
+
+const scopeOf = (value: Pick<Fields, "type" | "kind" | "appliesTo">) => {
+  if (value.type === "BUY_GET") {
+    return "BUY_GET";
+  }
+  return itemsOnly(value) || value.appliesTo === "ITEMS" ? "ITEMS" : "ORDER";
+};
+
+const quantityError = (value: number | null, least: number) =>
+  value !== null && Number.isInteger(value) && value >= least && value <= 100
+    ? undefined
+    : `From ${least} to 100 items`;
+
 function ruleOf(value: Fields, saved?: Discount) {
   const kept = (field: "startsAt" | "endsAt") =>
     saved?.[field] && value[field] === toShopInput(saved[field])
       ? saved[field]
       : undefined;
+  const buyGet = value.type === "BUY_GET";
+  const kind = buyGet ? "PERCENT" : value.kind;
+  const appliesTo = itemsOnly(value) ? "ITEMS" : value.appliesTo;
   return {
     name: value.name.trim(),
-    kind: value.kind,
-    ...(value.kind === "FREE_SHIPPING" ? {} : { value: value.value ?? 0 }),
-    appliesTo: value.appliesTo,
+    type: value.type,
+    kind,
+    ...(kind === "FREE_SHIPPING" ? {} : { value: value.value ?? 0 }),
+    appliesTo,
+    automatic: value.automatic,
+    combinable: value.combinable,
     targets:
-      value.appliesTo === "ITEMS"
-        ? value.targets.map(
-            ({ type, id }) =>
-              ({
-                [TARGET_TYPES.find(([key]) => key === type)?.[2] ??
-                "productId"]: id,
-              }) as DiscountModel.target,
-          )
+      appliesTo === "ITEMS"
+        ? value.targets
+            .filter(({ role }) => buyGet || role === "BUY")
+            .map(
+              ({ type, id, role }) =>
+                ({
+                  [TARGET_TYPES.find(([key]) => key === type)?.[2] ??
+                  "productId"]: id,
+                  role,
+                }) as DiscountModel.target,
+            )
         : [],
     minSubtotal: value.minSubtotal,
+    minQuantity: value.minQuantity,
+    ...(buyGet ? { getQuantity: value.getQuantity ?? 1 } : {}),
     oncePerCustomer: value.oncePerCustomer,
     active: value.active,
     startsAt:
@@ -242,31 +320,55 @@ const reachText = (saved: Discount, targets: Target[]) => {
 
 const sameTargets = (a: Target[], b: Target[]) =>
   a.length === b.length &&
-  a.every(({ type, id }, i) => b[i]?.type === type && b[i]?.id === id);
+  a.every(
+    ({ type, id, role }, i) =>
+      b[i]?.type === type && b[i]?.id === id && b[i]?.role === role,
+  );
 
-const scopeText = ({ appliesTo, targets }: Fields) => {
-  if (appliesTo === "ORDER") {
-    return "the whole order";
-  }
+const countsText = (targets: Target[]) => {
   const counts = TARGET_TYPES.map(([type]) => ({
     type,
     count: targets.filter((target) => target.type === type).length,
   })).filter(({ count }) => count);
   return counts.length
     ? counts.map(({ type, count }) => targetCount(type, count)).join(", ")
-    : "no item yet";
+    : "";
+};
+
+const scopeText = (value: Fields) => {
+  const of = (role: DiscountModel.targetRole) =>
+    countsText(value.targets.filter((target) => target.role === role));
+  if (value.type === "BUY_GET") {
+    return `buying ${of("BUY") || "any item"}, getting ${of("GET") || "no item yet"}`;
+  }
+  return itemsOnly(value) || value.appliesTo === "ITEMS"
+    ? `on ${of("BUY") || "no item yet"}`
+    : "on the whole order";
 };
 
 function summaryOf(value: Fields) {
   const amount =
-    value.kind === "FREE_SHIPPING" || value.value
-      ? valueText({ kind: value.kind, value: value.value })
+    value.type === "BUY_GET" || value.kind === "FREE_SHIPPING" || value.value
+      ? valueText({
+          type: value.type,
+          kind: value.type === "BUY_GET" ? "PERCENT" : value.kind,
+          value: value.value,
+          minQuantity: value.minQuantity,
+          getQuantity: value.getQuantity,
+        })
       : "A discount";
   return [
-    `${amount} on ${scopeText(value)}`,
+    `${amount} ${scopeText(value)}`,
+    value.automatic ? "automatic" : "with a code",
+    value.type === "STANDARD" &&
+    value.kind !== "FIXED_PRICE" &&
+    value.minQuantity > 1
+      ? `from ${formatCount(value.minQuantity)} eligible items`
+      : undefined,
     value.minSubtotal
       ? `from ${formatPrice(value.minSubtotal)} of eligible items`
       : "no minimum",
+    value.combinable ? "combines with other combinable promotions" : undefined,
     value.oncePerCustomer ? "once per customer" : undefined,
     value.endsAt ? `until ${value.endsAt.replace("T", " ")}` : "no end date",
   ]
@@ -289,7 +391,7 @@ function downloadCodes(name: string, codes: Discount["codes"]) {
   URL.revokeObjectURL(url);
 }
 
-const CHAT_CLEARS = { kind: ["value"] };
+const CHAT_CLEARS = { kind: ["value"], type: ["value"] };
 
 const SEARCH_EMPTY = {
   searching: "Searching…",
@@ -856,17 +958,43 @@ function CodesCard({
   );
 }
 
+function SavedCodes({
+  discount,
+  onSaved,
+}: {
+  discount: Discount;
+  onSaved: (discount: Discount) => void;
+}) {
+  if (!discount.automatic) {
+    return <CodesCard discount={discount} onSaved={onSaved} />;
+  }
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Automatic</CardTitle>
+        <CardDescription>
+          Applies by itself to every cart that meets its rule, without a code.
+          Combinable promotions stack; otherwise the cart keeps the one that
+          takes the most off.
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
+
 function TargetPicker({
+  label,
   onPick,
   picked,
 }: {
-  onPick: (target: Target) => void;
-  picked: Target[];
+  label: string;
+  onPick: (target: Found) => void;
+  picked: Found[];
 }) {
   const [text, setText] = useState("");
   const [found, setFound] = useState<{
     q: string;
-    items: Target[];
+    items: Found[];
     status: keyof typeof SEARCH_EMPTY;
   }>({ q: "", items: [], status: "done" });
   const request = useRef(0);
@@ -903,9 +1031,9 @@ function TargetPicker({
       filter={null}
       inputValue={text}
       items={found.q === text ? items : []}
-      itemToStringLabel={(target: Target) => target.name}
+      itemToStringLabel={(target: Found) => target.name}
       onInputValueChange={search}
-      onValueChange={(target: Target | null) => {
+      onValueChange={(target: Found | null) => {
         if (target) {
           onPick(target);
           setText("");
@@ -915,13 +1043,13 @@ function TargetPicker({
       value={null}
     >
       <ComboboxInput
-        aria-label="Add a target"
+        aria-label={label}
         placeholder="Search products, variants, categories, collections, stocks…"
       />
       <ComboboxContent>
         <ComboboxEmpty>{emptyMessage}</ComboboxEmpty>
         <ComboboxList>
-          {(target: Target) => (
+          {(target: Found) => (
             <ComboboxItem key={`${target.type}:${target.id}`} value={target}>
               <span className="grid min-w-0">
                 <span className="truncate first-letter:uppercase">
@@ -944,8 +1072,8 @@ function TargetChips({
   onChange,
   value,
 }: {
-  onChange: (targets: Target[]) => void;
-  value: Target[];
+  onChange: (targets: Found[]) => void;
+  value: Found[];
 }) {
   return (
     <div className="grid gap-3">
@@ -1081,7 +1209,7 @@ function DeleteCard({ discount }: { discount: Discount }) {
       </CardHeader>
       <CardContent>
         <ConfirmDelete
-          description="Its codes go with it. Refused once an order used one of them. This cannot be undone."
+          description="Its codes go with it. Refused once an order used it. This cannot be undone."
           kind="Discount"
           name={discount.name}
           onConfirm={async () => {
@@ -1100,16 +1228,196 @@ function DeleteCard({ discount }: { discount: Discount }) {
   );
 }
 
+type Label = (text: string, ...fields: (keyof Fields)[]) => ReactNode;
+
+function useDiscountForm(
+  fields: Fields,
+  submit: (value: Fields, formApi: AnyFormApi) => Promise<void>,
+) {
+  return useAppForm({
+    defaultValues: fields,
+    onSubmitInvalid: focusFirstError,
+    onSubmit: ({ value, formApi }) => submit(value, formApi),
+  });
+}
+
+type DiscountForm = ReturnType<typeof useDiscountForm>;
+
+function ValueFields({ form, label }: { form: DiscountForm; label: Label }) {
+  return (
+    <form.Subscribe
+      selector={(state) =>
+        state.values.type === "BUY_GET" ? "BUY_GET" : state.values.kind
+      }
+    >
+      {(shape) => {
+        const kind = shape === "BUY_GET" ? "PERCENT" : shape;
+        return (
+          <div className="grid gap-4 @md/field-group:grid-cols-2">
+            {kind === "FREE_SHIPPING" ? null : (
+              <form.Field
+                name="value"
+                validators={{
+                  onSubmit: ({ value }) =>
+                    value !== null && value >= 1 && value <= UNITS[kind].max
+                      ? undefined
+                      : UNITS[kind].error,
+                }}
+              >
+                {(field) => (
+                  <Field data-invalid={!field.state.meta.isValid}>
+                    <FieldLabel htmlFor="value">
+                      {label(VALUE_LABELS[shape], "value")}
+                    </FieldLabel>
+                    <NumberInput
+                      id="value"
+                      invalid={!field.state.meta.isValid}
+                      max={UNITS[kind].max / UNITS[kind].scale}
+                      min={1 / UNITS[kind].scale}
+                      onChange={(next) =>
+                        field.handleChange(
+                          next === null
+                            ? null
+                            : Math.round(next * UNITS[kind].scale),
+                        )
+                      }
+                      placeholder={UNITS[kind].placeholder}
+                      step={1 / UNITS[kind].scale}
+                      suffix={UNITS[kind].suffix}
+                      value={
+                        field.state.value === null
+                          ? null
+                          : field.state.value / UNITS[kind].scale
+                      }
+                    />
+                    <FieldErrors errors={field.state.meta.errors} />
+                  </Field>
+                )}
+              </form.Field>
+            )}
+            <form.Field
+              name="minQuantity"
+              validators={{
+                onSubmit: ({ value }) =>
+                  quantityError(value, kind === "FIXED_PRICE" ? 2 : 1),
+              }}
+            >
+              {(field) => (
+                <Field data-invalid={!field.state.meta.isValid}>
+                  <FieldLabel htmlFor="minQuantity">
+                    {label(QUANTITY_LABELS[shape], "minQuantity")}
+                  </FieldLabel>
+                  <NumberInput
+                    id="minQuantity"
+                    invalid={!field.state.meta.isValid}
+                    max={100}
+                    min={kind === "FIXED_PRICE" ? 2 : 1}
+                    onChange={(next) => field.handleChange(next ?? 0)}
+                    suffix="items"
+                    value={field.state.value}
+                  />
+                  <FieldErrors errors={field.state.meta.errors} />
+                </Field>
+              )}
+            </form.Field>
+            {shape === "BUY_GET" ? (
+              <form.Field
+                name="getQuantity"
+                validators={{
+                  onSubmit: ({ value }) => quantityError(value, 1),
+                }}
+              >
+                {(field) => (
+                  <Field data-invalid={!field.state.meta.isValid}>
+                    <FieldLabel htmlFor="getQuantity">
+                      {label("Items Offered", "getQuantity")}
+                    </FieldLabel>
+                    <NumberInput
+                      id="getQuantity"
+                      invalid={!field.state.meta.isValid}
+                      max={100}
+                      min={1}
+                      onChange={field.handleChange}
+                      suffix="items"
+                      value={field.state.value}
+                    />
+                    <FieldErrors errors={field.state.meta.errors} />
+                  </Field>
+                )}
+              </form.Field>
+            ) : null}
+            <form.Field
+              name="minSubtotal"
+              validators={{
+                onSubmit: ({ value }) =>
+                  value >= 0 && value <= MAX_PRICE
+                    ? undefined
+                    : `Enter 0 to ${formatPrice(MAX_PRICE)}`,
+              }}
+            >
+              {(field) => (
+                <Field data-invalid={!field.state.meta.isValid}>
+                  <FieldLabel htmlFor="minSubtotal">
+                    {label("Minimum Eligible Subtotal", "minSubtotal")}
+                  </FieldLabel>
+                  <NumberInput
+                    id="minSubtotal"
+                    onChange={(next) =>
+                      field.handleChange(Math.round((next ?? 0) * 100))
+                    }
+                    step={0.01}
+                    suffix="€"
+                    value={field.state.value / 100}
+                  />
+                  <FieldErrors errors={field.state.meta.errors} />
+                </Field>
+              )}
+            </form.Field>
+          </div>
+        );
+      }}
+    </form.Subscribe>
+  );
+}
+
+async function createDiscount(
+  value: Fields,
+  { startsAt, ...rule }: ReturnType<typeof ruleOf>,
+) {
+  const codes = value.automatic ? undefined : value.codes;
+  const { data, error } = await api.discounts.post({
+    ...rule,
+    ...(value.startsAt ? { startsAt } : {}),
+    ...(codes ? { codes } : {}),
+  });
+  if (error) {
+    toast.error(problemMessage(error.value));
+    return;
+  }
+  toast.success("Discount created.");
+  if (codes && "count" in codes) {
+    downloadCodes(data.name, data.codes);
+  }
+  return data;
+}
+
+function FieldErrors({ errors }: { errors: unknown[] }) {
+  return errors.length ? (
+    <FieldDescription className="text-destructive">
+      {errors.join(", ")}
+    </FieldDescription>
+  ) : null;
+}
+
 export function DiscountEditor({ discount }: { discount?: Discount }) {
   const navigate = useNavigate();
   const [saved, setSaved] = useState(discount);
   const [base, setBase] = useState(discount);
   const [blank] = useState(() => fieldsOf());
 
-  const form = useAppForm({
-    defaultValues: saved ? fieldsOf(saved) : blank,
-    onSubmitInvalid: focusFirstError,
-    onSubmit: async ({ value, formApi }) => {
+  const form = useDiscountForm(
+    saved ? fieldsOf(saved) : blank,
+    async (value, formApi) => {
       const rule = ruleOf(value, base);
       if (base) {
         const { data, error } = await api
@@ -1121,7 +1429,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         }
         setSaved(data);
         setBase(data);
-        const current = formApi.state.values;
+        const current = formApi.state.values as Fields;
         formApi.reset(fieldsOf(data));
         for (const field of Object.keys(value) as (keyof Fields)[]) {
           if (current[field] !== value[field]) {
@@ -1131,19 +1439,9 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         toast.success("Discount saved.");
         return;
       }
-      const { startsAt, ...created } = rule;
-      const { data, error } = await api.discounts.post({
-        ...created,
-        ...(value.startsAt ? { startsAt } : {}),
-        codes: value.codes,
-      });
-      if (error) {
-        toast.error(problemMessage(error.value));
+      const data = await createDiscount(value, rule);
+      if (!data) {
         return;
-      }
-      toast.success("Discount created.");
-      if ("count" in value.codes) {
-        downloadCodes(data.name, data.codes);
       }
       await navigate({
         to: "/discounts/:id",
@@ -1151,12 +1449,12 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         replace: true,
       });
     },
-  });
+  );
 
   const aiFilled = useChatForm(form, {
     name: "fill_discount_form",
     description:
-      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. value: PERCENT 1 to 100, AMOUNT in euro cents, null for FREE_SHIPPING. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS. codes exists only on a new discount.",
+      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. automatic: applies without a code (codes is then ignored). type STANDARD: value PERCENT 1 to 100, AMOUNT or FIXED_PRICE (price of each group of minQuantity items, 2 or more) in euro cents, null for FREE_SHIPPING; minQuantity is the number of eligible items needed. type BUY_GET: value is the percent off (100 = free) of getQuantity GET items for every minQuantity BUY items; it needs GET targets, a single GET variant being added as a gift. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS (BUY_GET and FIXED_PRICE always are). codes exists only on a new discount.",
     schema: saved ? savedFields : newFields,
     clears: CHAT_CLEARS,
   });
@@ -1185,7 +1483,8 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
           <CardHeader>
             <CardTitle>Details</CardTitle>
             <CardDescription>
-              The name stays internal: customers only see the code.
+              Customers see the name of an automatic promotion in their cart,
+              and the code of the others.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -1206,106 +1505,93 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                   />
                 )}
               </form.AppField>
-              <form.Field name="kind">
+              {saved ? null : (
+                <form.Field name="automatic">
+                  {(field) => (
+                    <Field>
+                      <FieldLabel>{label("Applies", "automatic")}</FieldLabel>
+                      <ChoiceGroup
+                        label="Applies"
+                        onChange={(trigger) =>
+                          field.handleChange(trigger === "automatic")
+                        }
+                        options={TRIGGERS}
+                        value={field.state.value ? "automatic" : "code"}
+                      />
+                    </Field>
+                  )}
+                </form.Field>
+              )}
+              <form.Field name="type">
                 {(field) => (
                   <Field>
-                    <FieldLabel>{label("Type", "kind")}</FieldLabel>
+                    <FieldLabel>{label("Offer", "type")}</FieldLabel>
                     <ChoiceGroup
-                      label="Type"
-                      onChange={(kind) => {
-                        field.handleChange(kind);
-                        form.setFieldValue("value", null);
+                      label="Offer"
+                      onChange={(type) => {
+                        field.handleChange(type);
+                        form.setFieldValue("kind", "PERCENT");
+                        form.setFieldValue(
+                          "value",
+                          type === "BUY_GET" ? 100 : null,
+                        );
+                        form.setFieldValue(
+                          "getQuantity",
+                          type === "BUY_GET" ? 1 : null,
+                        );
+                        form.setFieldValue("minQuantity", 1);
+                        if (type === "STANDARD") {
+                          form.setFieldValue(
+                            "targets",
+                            form.state.values.targets.filter(
+                              ({ role }) => role === "BUY",
+                            ),
+                          );
+                        }
                       }}
-                      options={KINDS}
+                      options={OFFERS}
                       value={field.state.value}
                     />
                   </Field>
                 )}
               </form.Field>
-              <form.Subscribe selector={(state) => state.values.kind}>
-                {(kind) => (
-                  <div className="grid gap-4 @md/field-group:grid-cols-2">
-                    {kind === "FREE_SHIPPING" ? null : (
-                      <form.Field
-                        name="value"
-                        validators={{
-                          onSubmit: ({ value }) =>
-                            value !== null &&
-                            value >= 1 &&
-                            value <= UNITS[kind].max
-                              ? undefined
-                              : UNITS[kind].error,
-                        }}
-                      >
-                        {(field) => (
-                          <Field data-invalid={!field.state.meta.isValid}>
-                            <FieldLabel htmlFor="value">
-                              {label("Value", "value")}
-                            </FieldLabel>
-                            <NumberInput
-                              id="value"
-                              invalid={!field.state.meta.isValid}
-                              max={UNITS[kind].max / UNITS[kind].scale}
-                              min={1 / UNITS[kind].scale}
-                              onChange={(next) =>
-                                field.handleChange(
-                                  next === null
-                                    ? null
-                                    : Math.round(next * UNITS[kind].scale),
-                                )
-                              }
-                              placeholder={UNITS[kind].placeholder}
-                              step={1 / UNITS[kind].scale}
-                              suffix={UNITS[kind].suffix}
-                              value={
-                                field.state.value === null
-                                  ? null
-                                  : field.state.value / UNITS[kind].scale
-                              }
-                            />
-                            {field.state.meta.isValid ? null : (
-                              <FieldDescription className="text-destructive">
-                                {field.state.meta.errors.join(", ")}
-                              </FieldDescription>
-                            )}
-                          </Field>
-                        )}
-                      </form.Field>
-                    )}
-                    <form.Field
-                      name="minSubtotal"
-                      validators={{
-                        onSubmit: ({ value }) =>
-                          value >= 0 && value <= MAX_PRICE
-                            ? undefined
-                            : `Enter 0 to ${formatPrice(MAX_PRICE)}`,
-                      }}
-                    >
+              <form.Subscribe selector={(state) => state.values.type}>
+                {(type) =>
+                  type === "STANDARD" ? (
+                    <form.Field name="kind">
                       {(field) => (
-                        <Field data-invalid={!field.state.meta.isValid}>
-                          <FieldLabel htmlFor="minSubtotal">
-                            {label("Minimum Eligible Subtotal", "minSubtotal")}
-                          </FieldLabel>
-                          <NumberInput
-                            id="minSubtotal"
-                            onChange={(next) =>
-                              field.handleChange(Math.round((next ?? 0) * 100))
-                            }
-                            step={0.01}
-                            suffix="€"
-                            value={field.state.value / 100}
+                        <Field>
+                          <FieldLabel>{label("Type", "kind")}</FieldLabel>
+                          <ChoiceGroup
+                            label="Type"
+                            onChange={(kind) => {
+                              field.handleChange(kind);
+                              form.setFieldValue("value", null);
+                              form.setFieldValue(
+                                "minQuantity",
+                                kind === "FIXED_PRICE" ? 3 : 1,
+                              );
+                            }}
+                            options={KINDS}
+                            value={field.state.value}
                           />
-                          {field.state.meta.isValid ? null : (
-                            <FieldDescription className="text-destructive">
-                              {field.state.meta.errors.join(", ")}
-                            </FieldDescription>
-                          )}
                         </Field>
                       )}
                     </form.Field>
-                  </div>
-                )}
+                  ) : null
+                }
               </form.Subscribe>
+              <ValueFields form={form} label={label} />
+              <form.AppField name="combinable">
+                {(field) => (
+                  <field.CheckboxField
+                    label={label(
+                      "Combines with other combinable promotions",
+                      "combinable",
+                    )}
+                  />
+                )}
+              </form.AppField>
               <form.AppField name="oncePerCustomer">
                 {(field) => (
                   <field.CheckboxField
@@ -1332,41 +1618,86 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
           </CardHeader>
           <CardContent>
             <FieldGroup>
-              <form.Field name="appliesTo">
-                {(field) => (
-                  <ChoiceGroup
-                    label="Applies to"
-                    onChange={field.handleChange}
-                    options={[
-                      ["ORDER", "Whole order"],
-                      ["ITEMS", "Specific items"],
-                    ]}
-                    value={field.state.value}
-                  />
-                )}
-              </form.Field>
-              <form.Subscribe selector={(state) => state.values.appliesTo}>
-                {(appliesTo) =>
-                  appliesTo === "ITEMS" ? (
+              <form.Subscribe selector={(state) => itemsOnly(state.values)}>
+                {(forced) =>
+                  forced ? null : (
+                    <form.Field name="appliesTo">
+                      {(field) => (
+                        <ChoiceGroup
+                          label="Applies to"
+                          onChange={field.handleChange}
+                          options={[
+                            ["ORDER", "Whole order"],
+                            ["ITEMS", "Specific items"],
+                          ]}
+                          value={field.state.value}
+                        />
+                      )}
+                    </form.Field>
+                  )
+                }
+              </form.Subscribe>
+              <form.Subscribe selector={(state) => scopeOf(state.values)}>
+                {(scope) =>
+                  scope === "ORDER" ? null : (
                     <form.Field
                       name="targets"
                       validators={{
-                        onSubmit: ({ value }) =>
-                          value.length ? undefined : "Add at least one target",
+                        onSubmit: ({ value }) => {
+                          const role = scope === "BUY_GET" ? "GET" : "BUY";
+                          if (value.some((target) => target.role === role)) {
+                            return;
+                          }
+                          return scope === "BUY_GET"
+                            ? "Add at least one offered item"
+                            : "Add at least one target";
+                        },
                       }}
                     >
                       {(field) => (
                         <Field data-invalid={!field.state.meta.isValid}>
-                          <TargetPicker
-                            onPick={(target) =>
-                              field.handleChange([...field.state.value, target])
-                            }
-                            picked={field.state.value}
-                          />
-                          <TargetChips
-                            onChange={field.handleChange}
-                            value={field.state.value}
-                          />
+                          {ROLES.filter(
+                            ([role]) => scope === "BUY_GET" || role === "BUY",
+                          ).map(([role, title, hint]) => {
+                            const own = field.state.value.filter(
+                              (target) => target.role === role,
+                            );
+                            const others = field.state.value.filter(
+                              (target) => target.role !== role,
+                            );
+                            return (
+                              <div className="grid gap-3" key={role}>
+                                {scope === "BUY_GET" ? (
+                                  <FieldLabel>{title}</FieldLabel>
+                                ) : null}
+                                <TargetPicker
+                                  label={`Add a target to ${title.toLowerCase()}`}
+                                  onPick={(target) =>
+                                    field.handleChange([
+                                      ...field.state.value,
+                                      { ...target, role },
+                                    ])
+                                  }
+                                  picked={own}
+                                />
+                                <TargetChips
+                                  onChange={(targets) =>
+                                    field.handleChange([
+                                      ...others,
+                                      ...targets.map((target) => ({
+                                        ...target,
+                                        role,
+                                      })),
+                                    ])
+                                  }
+                                  value={own}
+                                />
+                                {scope === "BUY_GET" ? (
+                                  <FieldDescription>{hint}</FieldDescription>
+                                ) : null}
+                              </div>
+                            );
+                          })}
                           {field.state.meta.isValid ? null : (
                             <FieldDescription className="text-destructive">
                               {field.state.meta.errors.join(", ")}
@@ -1380,7 +1711,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                         </Field>
                       )}
                     </form.Field>
-                  ) : null
+                  )
                 }
               </form.Subscribe>
             </FieldGroup>
@@ -1388,39 +1719,47 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
         </Card>
 
         {saved ? (
-          <CodesCard discount={saved} onSaved={setSaved} />
+          <SavedCodes discount={saved} onSaved={setSaved} />
         ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                {label("Codes", "codes")}
-              </CardTitle>
-              <CardDescription>
-                What customers type at checkout. Add more codes once the
-                discount exists.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <form.Field
-                name="codes"
-                validators={{ onSubmit: ({ value }) => codesError(value) }}
-              >
-                {(field) => (
-                  <Field data-invalid={!field.state.meta.isValid}>
-                    <CodesFields
-                      onChange={field.handleChange}
-                      value={field.state.value}
-                    />
-                    {field.state.meta.isValid ? null : (
-                      <FieldDescription className="text-destructive">
-                        {field.state.meta.errors.join(", ")}
-                      </FieldDescription>
-                    )}
-                  </Field>
-                )}
-              </form.Field>
-            </CardContent>
-          </Card>
+          <form.Subscribe selector={(state) => state.values.automatic}>
+            {(automatic) =>
+              automatic ? null : (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center">
+                      {label("Codes", "codes")}
+                    </CardTitle>
+                    <CardDescription>
+                      What customers type at checkout. Add more codes once the
+                      discount exists.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <form.Field
+                      name="codes"
+                      validators={{
+                        onSubmit: ({ value }) => codesError(value),
+                      }}
+                    >
+                      {(field) => (
+                        <Field data-invalid={!field.state.meta.isValid}>
+                          <CodesFields
+                            onChange={field.handleChange}
+                            value={field.state.value}
+                          />
+                          {field.state.meta.isValid ? null : (
+                            <FieldDescription className="text-destructive">
+                              {field.state.meta.errors.join(", ")}
+                            </FieldDescription>
+                          )}
+                        </Field>
+                      )}
+                    </form.Field>
+                  </CardContent>
+                </Card>
+              )
+            }
+          </form.Subscribe>
         )}
       </div>
 

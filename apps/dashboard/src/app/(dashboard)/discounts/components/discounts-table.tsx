@@ -50,15 +50,35 @@ export const pageQuery = (query: DiscountsQuery, index = 0) => ({
 
 type Discount = Pick<
   DiscountModel.discountRow,
-  "kind" | "value" | "startsAt" | "endsAt" | "state"
+  | "type"
+  | "kind"
+  | "value"
+  | "minQuantity"
+  | "getQuantity"
+  | "startsAt"
+  | "endsAt"
+  | "state"
 >;
 
 export const valueText = ({
+  type,
   kind,
   value,
-}: Pick<Discount, "kind" | "value">) => {
+  minQuantity,
+  getQuantity,
+}: Pick<
+  Discount,
+  "type" | "kind" | "value" | "minQuantity" | "getQuantity"
+>) => {
+  if (type === "BUY_GET") {
+    const off = value === 100 ? "free" : `at −${value} %`;
+    return `${formatCount(minQuantity)} bought, ${formatCount(getQuantity ?? 1)} ${off}`;
+  }
   if (kind === "FREE_SHIPPING") {
     return "Free shipping";
+  }
+  if (kind === "FIXED_PRICE") {
+    return `${formatCount(minQuantity)} for ${formatPrice(value ?? 0)}`;
   }
   return kind === "PERCENT" ? `−${value} %` : `−${formatPrice(value ?? 0)}`;
 };
@@ -143,10 +163,18 @@ const TARGET_NAMES = {
 export const targetCount = (type: DiscountModel.targetType, count: number) =>
   `${formatCount(count)} ${TARGET_NAMES[type][count === 1 ? 0 : 1]}`;
 
+const ROLE_NAMES = { BUY: "Buys", GET: "Gets" } as const;
+
 function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
-  const minimum = discount.minSubtotal ? (
+  const limits = [
+    discount.minSubtotal ? `min ${formatPrice(discount.minSubtotal)}` : "",
+    discount.type === "STANDARD" && discount.minQuantity > 1
+      ? `from ${formatCount(discount.minQuantity)} items`
+      : "",
+  ].filter(Boolean);
+  const minimum = limits.length ? (
     <span className="text-muted-foreground text-xs tabular-nums">
-      min {formatPrice(discount.minSubtotal)}
+      {limits.join(" · ")}
     </span>
   ) : null;
   if (discount.appliesTo === "ORDER") {
@@ -158,12 +186,25 @@ function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
     );
   }
   const [only] = discount.targets;
+  const roles = discount.type === "BUY_GET";
   return (
     <div className="grid min-w-0">
       <span className="truncate">
-        {discount.targets
-          .map(({ type, count }) => targetCount(type, count))
-          .join(" · ")}
+        {(["BUY", "GET"] as const)
+          .map((role) => {
+            const group = discount.targets.filter(
+              (target) => target.role === role,
+            );
+            const counts = group
+              .map(({ type, count }) => targetCount(type, count))
+              .join(" · ");
+            if (!roles) {
+              return counts;
+            }
+            return `${ROLE_NAMES[role]} ${counts || "any item"}`;
+          })
+          .filter(Boolean)
+          .join(roles ? " → " : " · ")}
       </span>
       {discount.targets.length === 1 && only ? (
         <span className="text-muted-foreground truncate text-xs first-letter:uppercase">
@@ -310,14 +351,17 @@ export function Discounts({
                           {discount.name}
                         </Link>
                         <span className="text-muted-foreground truncate text-xs">
-                          {discount.codes.count === 1 &&
+                          {discount.automatic ? "Automatic" : null}
+                          {!discount.automatic &&
+                          discount.codes.count === 1 &&
                           discount.codes.first ? (
                             <code className="bg-muted rounded px-1 font-mono">
                               {discount.codes.first}
                             </code>
-                          ) : (
-                            `${formatCount(discount.codes.count)} codes`
-                          )}
+                          ) : null}
+                          {discount.automatic || discount.codes.count === 1
+                            ? null
+                            : `${formatCount(discount.codes.count)} codes`}
                           {discount.oncePerCustomer
                             ? " · once per customer"
                             : ""}
@@ -331,11 +375,17 @@ export function Discounts({
                       <AppliesTo discount={discount} />
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
-                      <UsageMeter
-                        label={`${discount.name} usage`}
-                        limit={discount.codes.limit}
-                        used={discount.codes.used}
-                      />
+                      {discount.automatic ? (
+                        <span className="text-muted-foreground text-xs">
+                          No code
+                        </span>
+                      ) : (
+                        <UsageMeter
+                          label={`${discount.name} usage`}
+                          limit={discount.codes.limit}
+                          used={discount.codes.used}
+                        />
+                      )}
                     </TableCell>
                     <TableCell className="hidden whitespace-nowrap tabular-nums lg:table-cell">
                       {periodText(discount)}
