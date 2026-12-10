@@ -102,7 +102,7 @@
         "@inlang/paraglide-js-react": "1.0.5",
         "@spice-world/ui": "workspace:*",
         "@tanstack/react-form": "^1.33.6",
-        "@teyik0/furin": "0.9.0-alpha.11",
+        "@teyik0/furin": "0.9.0-alpha.13",
         "@vercel/functions": "^3.10.4",
         "better-auth": "catalog:",
         "elysia": "catalog:",
@@ -1764,7 +1764,7 @@
 
     "semver": ["semver@7.8.5", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA=="],
 
-    "seroval": ["seroval@1.7.5", "", {}, "sha512-UdNgpHdq0gVpme5JdQF+S3jNscnjFr4NTwUWOc1qcOa8OuWZmbV0+YX2hsqxkUZshBpHnpxDZfAKVZG2ugbrJA=="],
+    "seroval": ["seroval@1.8.6", "", {}, "sha512-3Eo3cKHwpFN79pdFGzs3mCTJqfxfFRsqEQfv0iSywXP1++re8LCJqMdlmg5NYLQudyRhQwnPCx8guSRCQUci7g=="],
 
     "set-cookie-parser": ["set-cookie-parser@3.2.1", "", {}, "sha512-Npd1Pt+4zb3BrSZDPd2qFwRpS6b1EUEasRrO8xS0zMJi0fApXXK5YuzP0minyJnxwnFHoVoJwA55q0A0cu63gQ=="],
 
@@ -2194,7 +2194,7 @@
 
     "@shadcn/registry/execa": ["execa@9.6.1", "", { "dependencies": { "@sindresorhus/merge-streams": "^4.0.0", "cross-spawn": "^7.0.6", "figures": "^6.1.0", "get-stream": "^9.0.0", "human-signals": "^8.0.1", "is-plain-obj": "^4.1.0", "is-stream": "^4.0.1", "npm-run-path": "^6.0.0", "pretty-ms": "^9.2.0", "signal-exit": "^4.1.0", "strip-final-newline": "^4.0.0", "yoctocolors": "^2.1.1" } }, "sha512-9Be3ZoN4LmYR90tUoVu2te2BsbzHfhJyfEiAVfz7N5/zv+jduIfLrV2xdQXOHbaD6KgpGdO9PRPM1Y4Q9QkPkA=="],
 
-    "@spice-world/storefront/@teyik0/furin": ["@teyik0/furin@0.9.0-alpha.11", "", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@elysia/static": "^2.0.0-rc.0", "@jridgewell/trace-mapping": "^0.3.31", "cjs-module-lexer": "^2.3.0", "magic-string": "^1.4.5", "react-server-dom-webpack": "~19.3.1", "seroval": "~1.8.6", "yuku-ast": "0.19.0", "yuku-parser": "0.19.0" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0", "@types/bun": ">=1.4.0", "@vercel/functions": "^3.10.1", "drizzle-orm": "^1.0.0-rc.4", "elysia": "~2.0.0-rc.7", "evlog": "^2.33.1", "exact-mirror": ">=1.2.8", "react": "^19.3.1", "react-dom": "^19.3.1", "typebox": "^1.3.35", "typescript": "^7.0.2" }, "optionalPeers": ["@opentelemetry/api", "@vercel/functions", "drizzle-orm", "typescript"], "bin": { "furin": "src/cli/index.ts", "furin-sync-postgres-migrate": "src/server/sync/postgres/migrate.ts" } }, "sha512-z9Ybjl7nHlcBEIz7fLcVDRQ4lUjk9sXB4M0Jgffy5NBSJPc+MMv1VL8onFaiaQdUKef2jY3N41KEl19y35IxTg=="],
+    "@spice-world/storefront/@teyik0/furin": ["@teyik0/furin@0.9.0-alpha.13", "", { "dependencies": { "@elysia/eden": "^2.0.0-rc.2", "@elysia/static": "^2.0.0-rc.0", "@jridgewell/trace-mapping": "^0.3.31", "cjs-module-lexer": "^2.3.0", "magic-string": "^1.4.5", "react-server-dom-webpack": "~19.3.1", "seroval": "~1.8.6", "yuku-ast": "0.19.0", "yuku-parser": "0.19.0" }, "peerDependencies": { "@opentelemetry/api": "^1.9.0", "@types/bun": ">=1.4.0", "@vercel/functions": "^3.10.1", "drizzle-orm": "^1.0.0-rc.4", "elysia": "~2.0.0-rc.7", "evlog": "^2.33.1", "exact-mirror": ">=1.2.8", "react": "^19.3.1", "react-dom": "^19.3.1", "typebox": "^1.3.35", "typescript": "^7.0.2" }, "optionalPeers": ["@opentelemetry/api", "@vercel/functions", "drizzle-orm", "typescript"], "bin": { "furin": "src/cli/index.ts", "furin-sync-postgres-migrate": "src/server/sync/postgres/migrate.ts" } }, "sha512-Ej9C5XIV7TgkB7eGonqBbPBAUAeGi3HXgiTOddHrcWNbrQNgHaVD1W1d1W9FyEFfHRk0agGdOFNTkbw01FYG7Q=="],
 
     "@tanstack/form-core/@tanstack/devtools-event-client": ["@tanstack/devtools-event-client@0.5.1", "", {}, "sha512-MiBx6Ybr65MFatCnk8IJzhGxd4hvsvEap4aT0gXOC274rV4hm0UPNHxznB5KGYtu84aXrIAsJEBElqzdPe+eeg=="],
 
@@ -2379,8 +2379,6 @@
     "@shadcn/registry/@babel/parser/@babel/types": ["@babel/types@7.29.15", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.15", "@babel/helper-validator-identifier": "^7.29.7" } }, "sha512-/XKpKDakL//LZ66bq1XsZOswuqeI5MZqPLDu18o3XdkU1fNJ7bdPtzgnc4ZNS+bBGHV0FJG8jjb8SwcC3nNVQQ=="],
 
     "@spice-world/storefront/@teyik0/furin/@elysia/eden": ["@elysia/eden@2.0.0-rc.2", "", { "peerDependencies": { "elysia": ">= 2.0.0-rc.0" } }, "sha512-IJPW11XPsVBnioG9gBTHGsK8fiyq9e1oe39a97athqW9vOoVIGxlv7iFC0pHDxGxY+0Hq6VeTNHknc7gZAFF3A=="],
-
-    "@spice-world/storefront/@teyik0/furin/seroval": ["seroval@1.8.6", "", {}, "sha512-3Eo3cKHwpFN79pdFGzs3mCTJqfxfFRsqEQfv0iSywXP1++re8LCJqMdlmg5NYLQudyRhQwnPCx8guSRCQUci7g=="],
 
     "@spice-world/storefront/@teyik0/furin/yuku-ast": ["yuku-ast@0.19.0", "", { "dependencies": { "@yuku-toolchain/types": "^0.19.0" } }, "sha512-PyCsiScaelhxBGzL8dyeJkLqvRZycoh78R31Vrt/WqYrm0hMFoKwIw/X7Dx5mBKLWAMlV9I9HEyBOHnj2gZVyw=="],
 

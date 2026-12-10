@@ -47,7 +47,7 @@ export const route = defineRoute("/products/$slug/")
     }
     if (product.kind === "BUNDLE") {
       const parts = await partsOf(product, locale);
-      return { comments: null, parts, product, related: [] };
+      return { kind: "BUNDLE" as const, parts, product };
     }
     const [related, comments] = await Promise.all([
       api.products.get({
@@ -69,7 +69,7 @@ export const route = defineRoute("/products/$slug/")
     }
     return {
       comments: comments.data,
-      parts: [],
+      kind: "SINGLE" as const,
       product,
       related: related.data.filter(({ id }) => id !== product.id).slice(0, 4),
     };
@@ -108,24 +108,29 @@ export const route = defineRoute("/products/$slug/")
       },
     ],
   }))
-  .page(({ comments, locale, parts, product, related }) =>
-    product.kind === "BUNDLE" ? (
-      <PackView key={product.id} locale={locale} pack={product} parts={parts} />
+  .page((data) =>
+    data.kind === "BUNDLE" ? (
+      <PackView
+        key={data.product.id}
+        locale={data.locale}
+        pack={data.product}
+        parts={data.parts}
+      />
     ) : (
       <>
         <ProductView
-          comments={comments}
-          key={product.id}
-          locale={locale}
-          product={product}
+          comments={data.comments}
+          key={data.product.id}
+          locale={data.locale}
+          product={data.product}
         />
-        {related.length ? (
+        {data.related.length ? (
           <section aria-labelledby="related-title" className="px-gutter pt-24">
             <h2 className="text-title mb-6" id="related-title">
               {m.catalog_related()}
             </h2>
             <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
-              {related.map((item) => (
+              {data.related.map((item) => (
                 <ProductCard key={item.id} product={item} />
               ))}
             </ul>
@@ -181,7 +186,7 @@ function ProductView({
   locale,
   product,
 }: {
-  comments: commentsResult | null;
+  comments: commentsResult;
   locale: languageCode;
   product: publicSingleResult;
 }) {
@@ -347,7 +352,7 @@ function ProductView({
             )}
           </dl>
         </div>
-        {comments?.total ? (
+        {comments.total ? (
           <div>
             <h2 className="text-title mb-6">
               {m.catalog_reviews({ total: comments.total })}
