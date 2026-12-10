@@ -240,6 +240,17 @@ function ComponentPicker({
 
 function OptionIcon({ option }: { option: OptionDraft }) {
   const Icon = option.kind === "collection" ? LayersIcon : PackageIcon;
+  if (option.product?.image) {
+    return (
+      <img
+        alt=""
+        className="size-9 shrink-0 rounded-md border object-cover"
+        height={36}
+        src={option.product.image}
+        width={36}
+      />
+    );
+  }
   return option.kind === "variant" ? (
     <span
       aria-hidden="true"

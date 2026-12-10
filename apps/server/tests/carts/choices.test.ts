@@ -398,6 +398,11 @@ describe.concurrent("cart choices", () => {
           unitPrice: 1500 + 300 + 50,
           issue: null,
           productSlug: expect.any(String),
+          contents: [
+            { quantity: 2, chosen: true },
+            { quantity: 1, chosen: true },
+            { name: setup.box.name, quantity: 1, chosen: false },
+          ],
         },
         { id: null, quantity: 1, issue: "CHOICE_INCOMPLETE" },
         { id: null, quantity: 1, issue: "CHOICE_INCOMPLETE" },

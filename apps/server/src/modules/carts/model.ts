@@ -124,6 +124,22 @@ export const cart = t.ObjectClosed({
         }),
       ),
       selections: t.ArrayUnbounded(pickedChoice),
+      contents: t.ArrayUnbounded(
+        t.ObjectClosed({
+          optionId: uuid,
+          variantId: t.Nullable(uuid),
+          name: t.String(),
+          variantName: t.Nullable(t.String()),
+          quantity: t.Integer({ minimum: 1 }),
+          chosen: t.Boolean({
+            description: "Picked by the customer in a choice slot.",
+          }),
+        }),
+        {
+          description:
+            "Everything one pack holds, fixed items and choices, in slot order; empty for a single product.",
+        },
+      ),
       productId: uuid,
       productName: t.String(),
       productSlug: t.Nullable(

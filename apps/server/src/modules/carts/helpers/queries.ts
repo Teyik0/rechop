@@ -191,6 +191,16 @@ const choicesView = (plan: Plan | undefined) =>
     priceDelta: child.priceDelta,
   }));
 
+const contentsView = (plan: Plan | undefined) =>
+  (plan?.children ?? []).map((child) => ({
+    optionId: child.optionId,
+    variantId: child.variantId ?? null,
+    name: child.productName,
+    variantName: child.label,
+    quantity: child.perPack,
+    chosen: plan?.chosen.includes(child) ?? false,
+  }));
+
 export async function readPricedCart(
   tx: Tx | typeof db,
   userId: string,
@@ -284,6 +294,7 @@ export async function priceItems(
       variantId: line.variantId,
       giftOf: giftOf(line.key),
       selections: choicesView(plans.get(line.key)),
+      contents: contentsView(plans.get(line.key)),
       productId: line.productId,
       productName: line.productName,
       productSlug: productOf.get(line.productId)?.slug ?? null,

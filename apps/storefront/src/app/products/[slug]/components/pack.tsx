@@ -1,8 +1,8 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type {
+  publicListItem,
   publicProductResult,
-  publicSingleResult,
 } from "@spice-world/server/modules/products/model";
 import { INLINE_PICKS } from "@spice-world/server/modules/products/model";
 import { Link } from "@teyik0/furin/link";
@@ -25,11 +25,11 @@ type Slot = Variant["slots"][number];
 type Option = Slot["options"][number];
 type Collection = Extract<Option, { collectionId: string }>;
 type Pickable = Collection["variants"][number];
-type Parts = ReadonlyMap<string, publicSingleResult>;
 
 interface Pick {
   box: boolean;
   delta: number;
+  image?: string;
   key: string;
   label: string | null;
   name: string;
@@ -51,6 +51,7 @@ const linkOf = ({ productSlug, productStatus }: Pickable) =>
 const pickOf = (option: Collection, pickable: Pickable): Pick => ({
   box: false,
   delta: option.priceDelta,
+  image: pickable.productImage ?? undefined,
   key: `${option.id}:${pickable.variantId}`,
   label: pickable.label,
   name: pickable.productName,
@@ -76,6 +77,7 @@ const picksOf = (option: Option): Pick[] => {
         {
           ...base,
           box: false,
+          image: option.productImage ?? undefined,
           label: option.label,
           name: option.productName,
           productId: option.productId,
@@ -96,9 +98,6 @@ const legendOf = (slot: Slot, position: number) => {
   });
 };
 
-const imageOf = (parts: Parts, productId?: string) =>
-  productId ? parts.get(productId)?.images[0]?.urlThumb : undefined;
-
 export function PackView({
   locale,
   pack,
@@ -106,14 +105,14 @@ export function PackView({
 }: {
   locale: languageCode;
   pack: Pack;
-  parts: publicSingleResult[];
+  parts: publicListItem[];
 }) {
   const [variant, setVariant] = useState(
     () =>
       pack.variants.find(({ stockState }) => stockState !== "out") ??
       pack.variants[0],
   );
-  const partOf: Parts = new Map(parts.map((part) => [part.id, part]));
+  const partOf = new Map(parts.map((part) => [part.id, part]));
   const alone = [
     ...new Set(
       (variant?.slots ?? []).flatMap(({ options }) =>
@@ -190,7 +189,7 @@ export function PackView({
           ) : null}
           {variant && !variant.choice ? (
             <>
-              <Contents partOf={partOf} slots={variant.slots} />
+              <Contents slots={variant.slots} />
               <AddToCart
                 locale={locale}
                 name={pack.name}
@@ -213,7 +212,6 @@ export function PackView({
           key={variant.id}
           locale={locale}
           pack={pack}
-          partOf={partOf}
           variant={variant}
         />
       ) : null}
@@ -224,14 +222,7 @@ export function PackView({
           </h2>
           <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
             {alone.map((part) => (
-              <ProductCard
-                key={part.id}
-                product={{
-                  ...part,
-                  img: part.images[0]?.urlThumb ?? null,
-                  imgMedium: part.images[0]?.urlMedium ?? null,
-                }}
-              />
+              <ProductCard key={part.id} product={part} />
             ))}
           </ul>
         </section>
@@ -324,7 +315,7 @@ function PickName({ pick }: { pick: Pick }) {
   );
 }
 
-function Contents({ partOf, slots }: { partOf: Parts; slots: Slot[] }) {
+function Contents({ slots }: { slots: Slot[] }) {
   return (
     <div className="border-line grid gap-3 border-y py-[18px]">
       <h2 className="text-label uppercase opacity-80">
@@ -337,7 +328,7 @@ function Contents({ partOf, slots }: { partOf: Parts; slots: Slot[] }) {
               className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3.5"
               key={pick.key}
             >
-              <Thumb box={pick.box} image={imageOf(partOf, pick.productId)} />
+              <Thumb box={pick.box} image={pick.image} />
               <PickName pick={pick} />
               <span className="tabular-nums">× {slot.quantity}</span>
             </li>
@@ -351,12 +342,10 @@ function Contents({ partOf, slots }: { partOf: Parts; slots: Slot[] }) {
 function Composer({
   locale,
   pack,
-  partOf,
   variant,
 }: {
   locale: languageCode;
   pack: Pack;
-  partOf: Parts;
   variant: Variant;
 }) {
   const [chosen, setChosen] = useState<Record<string, Picked[]>>({});
@@ -420,7 +409,6 @@ function Composer({
               locale={locale}
               onPick={(pick, quantity) => set(slot, pick, quantity)}
               packId={pack.id}
-              parts={partOf}
               slot={slot}
             />
           ) : (
@@ -429,7 +417,7 @@ function Composer({
                 className="border-line grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3.5 border-t pt-[18px]"
                 key={pick.key}
               >
-                <Thumb box={pick.box} image={imageOf(partOf, pick.productId)} />
+                <Thumb box={pick.box} image={pick.image} />
                 <span className="grid">
                   <span className="text-label mb-0.5 uppercase">
                     {m.catalog_always_included({ position: position(slot) })}
@@ -527,7 +515,6 @@ function ChoiceSlot({
   locale,
   onPick,
   packId,
-  parts,
   slot,
 }: {
   chosen: Picked[];
@@ -535,7 +522,6 @@ function ChoiceSlot({
   locale: languageCode;
   onPick: (pick: Pick, quantity: number) => void;
   packId: string;
-  parts: Parts;
   slot: Slot;
 }) {
   const [pages, setPages] = useState<
@@ -613,7 +599,7 @@ function ChoiceSlot({
               {picks.map((pick) => (
                 <PickRow
                   free={slot.quantity - count}
-                  image={imageOf(parts, pick.productId)}
+                  image={pick.image}
                   key={pick.key}
                   name={slot.id}
                   onPick={onPick}

@@ -172,6 +172,12 @@ export const getQuery = t.ObjectClosed({
   status: t.Optional(productStatus),
   kind: t.Optional(productKind),
   categories: t.Optional(t.Array(uuid, { maxItems: MAX_FILTER_VALUES })),
+  ids: t.Optional(
+    t.Array(uuid, {
+      maxItems: MAX_FILTER_VALUES,
+      description: "Only these products, like the ones a pack holds.",
+    }),
+  ),
   collection: t.Optional(t.String()),
   untranslated: t.Optional(localeCode),
   stock: t.Optional(t.Union([t.Literal("low"), t.Literal("out")])),
@@ -583,6 +589,12 @@ export const productListItem = t.ObjectClosed({
   ),
   img: t.Nullable(t.String()),
   imgMedium: t.Nullable(t.String()),
+  pieces: t.Nullable(
+    t.Integer({
+      description:
+        "Items in the smallest variant of a pack, all its slots' quantities added up; null for a single product.",
+    }),
+  ),
   bundleOnlyCount: t.Integer({
     description: "Variants sold only inside packs.",
   }),
@@ -670,6 +682,9 @@ const pickable = <T extends Text>(text: T) =>
     productName: text,
     productSlug: text,
     productStatus,
+    productImage: t.Nullable(
+      t.String({ description: "The product's cover thumbnail." }),
+    ),
     label: t.Nullable(text),
     sku: t.Nullable(t.String()),
     price: t.Integer(),

@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { collectionRouter } from "@spice-world/server/modules/collections";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { adminView } from "@spice-world/server/modules/products/model";
 
 import { testDb } from "../setup";
 import {
@@ -11,6 +12,7 @@ import {
   createTestVariant,
   expectDefined,
   file,
+  LOCALE,
   mockUtapi,
   named,
   randomLowerString,
@@ -46,6 +48,32 @@ describe.concurrent("GET /products/components", () => {
         productStatus: "DRAFT",
         available: 7,
         stockState: "in",
+      }),
+    ]);
+  });
+
+  it("shows the cover thumbnail of a variant's product", async () => {
+    const variant = await createTestVariant(testDb);
+    expectDefined(variant.sku);
+    const product = api.products({ id: variant.productId });
+    const { data: read } = await product.get({ query: { locale: LOCALE } });
+    expectDefined(read);
+    const before = adminView(read);
+    const { error: patchError } = await product.patch(
+      { images: { create: [{ position: 0, file: file(cumin) }] } },
+      { headers: { "x-version": before.version } },
+    );
+    expect(patchError).toBeNull();
+
+    const { data, error } = await api.products.components.get({
+      query: { q: variant.sku },
+    });
+
+    expect(error).toBeNull();
+    expect(data?.variants).toEqual([
+      expect.objectContaining({
+        variantId: variant.id,
+        productImage: expect.stringContaining("http"),
       }),
     ]);
   });

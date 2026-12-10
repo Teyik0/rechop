@@ -124,14 +124,15 @@
   ],
   "cart_promotion_missing_amount": "Add {amount} more in eligible items to get “{promotion}”.",
   "cart_promotion_unavailable": "The gift from “{promotion}” is unavailable for now.",
-  "cart_line_choices": [
+  "cart_line_contents": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} chosen piece",
-        "countPlural=other": "{count} chosen pieces"
+        "countPlural=one": "Holds {count} piece",
+        "countPlural=other": "Holds {count} pieces"
       }
     }
-  ]
+  ],
+  "cart_line_chosen": "chosen"
 }

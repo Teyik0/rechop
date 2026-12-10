@@ -36,6 +36,7 @@ export interface OptionDraft {
   priceDelta: number;
   product?: {
     id: string;
+    image: string | null;
     slug: string;
     status: ProductModel.productStatus;
   };
@@ -90,6 +91,7 @@ function optionDraft(option: SavedOption, locale: languageCode): OptionDraft {
       stockState: option.stockState,
       product: {
         id: option.productId,
+        image: option.productImage,
         slug: resolveText(option.productSlug, locale),
         status: option.productStatus,
       },
@@ -170,6 +172,7 @@ export function foundOption(
       stockState: found.stockState,
       product: {
         id: found.productId,
+        image: found.productImage,
         slug: resolveText(found.productSlug, locale),
         status: found.productStatus,
       },

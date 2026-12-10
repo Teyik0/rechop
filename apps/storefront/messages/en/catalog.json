@@ -108,5 +108,15 @@
   "catalog_your_box": "Your box",
   "catalog_choose": "Still to choose: {name}",
   "catalog_more_picks": "Show more choices",
-  "catalog_more_picks_failed": "Couldn’t load more choices, please try again."
+  "catalog_more_picks_failed": "Couldn’t load more choices, please try again.",
+  "catalog_pack_badge_pieces": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Gift box · {count} piece",
+        "countPlural=other": "Gift box · {count} pieces"
+      }
+    }
+  ]
 }

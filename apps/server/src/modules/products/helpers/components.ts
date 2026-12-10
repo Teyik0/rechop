@@ -11,7 +11,7 @@ import { likePattern } from "../../shared";
 import type * as ProductModel from "../model";
 import { MAX_COMPONENT_HITS } from "../model";
 import { availableOf, pickView, stateOf } from "./bundle-view";
-import { componentTexts, pickableVariant } from "./queries";
+import { componentProduct, pickableVariant } from "./queries";
 
 export async function searchComponents({
   q,
@@ -76,10 +76,7 @@ export async function searchComponents({
           where: { id: { in: hits.map(({ id }) => id) } },
           with: {
             ...pickableVariant.with,
-            product: {
-              columns: { id: true, status: true },
-              with: { translations: componentTexts },
-            },
+            product: componentProduct,
           },
         })
       : [];

@@ -25,6 +25,7 @@ import type { SQL } from "drizzle-orm";
 import { status } from "elysia";
 
 import {
+  bundleSlotTable,
   collectionProductTable,
   collectionTable,
   commentTable,
@@ -221,6 +222,14 @@ export const productService = {
         )
         .limit(1)
         .as("cover");
+      const pieces = db
+        .select({
+          total: sql<number>`sum(${bundleSlotTable.quantity})::int`.as("total"),
+        })
+        .from(bundleSlotTable)
+        .where(eq(bundleSlotTable.bundleProductId, productTable.id))
+        .groupBy(bundleSlotTable.bundleVariantId)
+        .as("pieces");
       const {
         productId: _,
         stockRatio: __,
@@ -243,6 +252,9 @@ export const productService = {
             .limit(1)}`,
           img: cover.urlThumb,
           imgMedium: cover.urlMedium,
+          pieces: sql<
+            number | null
+          >`(select min(${pieces.total}) from ${pieces})`,
           ...bundleOnlyCounts(!forSale),
         })
         .from(productTable)

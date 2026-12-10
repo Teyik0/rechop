@@ -32,6 +32,7 @@ interface LoadedVariant {
 }
 
 interface LoadedProduct {
+  images: { urlThumb: string }[];
   status: ProductModel.productStatus;
   translations: (Translated & { name: string; slug: string })[];
 }
@@ -125,6 +126,7 @@ export const pickView = (
   productName: textByLocale(product?.translations ?? [], "name"),
   productSlug: textByLocale(product?.translations ?? [], "slug"),
   productStatus: product?.status ?? "DRAFT",
+  productImage: product?.images[0]?.urlThumb ?? null,
   label: labelsOf(variant.attributeValues),
   sku: variant.sku,
   price: variant.price,

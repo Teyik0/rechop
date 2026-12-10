@@ -369,6 +369,34 @@ describe.concurrent("Packs", () => {
     expect(published.data?.kind).toEqual({ ALL: 0, SINGLE: 0, BUNDLE: 0 });
   });
 
+  it("lists only the asked products, with the pieces of a pack's smallest variant", async () => {
+    const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
+    const pack = await created([
+      duo(a, b),
+      {
+        price: 300,
+        names: named("solo box"),
+        slots: [{ quantity: 1, options: [{ variantId: a.id }] }],
+      },
+    ]);
+
+    const { data, error } = await api.products.get({
+      query: { locale: LOCALE, ids: [pack.id, a.productId] },
+    });
+
+    expect(error).toBeNull();
+    expect(
+      data
+        ?.map(({ id, pieces }) => ({ id, pieces }))
+        .sort((x, y) => x.id.localeCompare(y.id)),
+    ).toEqual(
+      [
+        { id: pack.id, pieces: 1 },
+        { id: a.productId, pieces: null },
+      ].sort((x, y) => x.id.localeCompare(y.id)),
+    );
+  });
+
   it("adds, changes and removes slots and options", async () => {
     const [a, b, c] = await Promise.all([
       component(400, 10),

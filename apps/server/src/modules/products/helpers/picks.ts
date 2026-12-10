@@ -15,7 +15,7 @@ import type * as ProductModel from "../model";
 import { MAX_PICKABLE_VARIANTS } from "../model";
 import { pickView } from "./bundle-view";
 import { available } from "./listing";
-import { componentTexts, pickableVariant } from "./queries";
+import { componentProduct, pickableVariant } from "./queries";
 
 interface Cursor {
   out: boolean;
@@ -128,10 +128,7 @@ export async function pagePicks(
         where: { id: { in: page.map((row) => row.variantId) } },
         with: {
           ...pickableVariant.with,
-          product: {
-            columns: { id: true, status: true },
-            with: { translations: componentTexts },
-          },
+          product: componentProduct,
         },
       })
     : [];

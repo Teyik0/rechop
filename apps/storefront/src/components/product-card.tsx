@@ -18,6 +18,7 @@ export function ProductCard({
     | "imgMedium"
     | "kind"
     | "name"
+    | "pieces"
     | "priceMax"
     | "priceMin"
     | "slug"
@@ -47,7 +48,12 @@ export function ProductCard({
               width={300}
             />
           ) : null}
-          <Badge fresh={fresh} kind={product.kind} out={out} />
+          <Badge
+            fresh={fresh}
+            kind={product.kind}
+            out={out}
+            pieces={product.pieces}
+          />
           <span
             aria-hidden="true"
             className="bg-ink text-label text-soft absolute inset-x-2.5 bottom-2.5 p-2.5 text-center uppercase opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -73,15 +79,21 @@ function Badge({
   fresh,
   kind,
   out,
+  pieces,
 }: {
   fresh: boolean;
   kind: publicListItem["kind"];
   out: boolean;
+  pieces: number | null;
 }) {
   const pack = kind === "BUNDLE" && !out;
+  const packBadge =
+    pieces === null
+      ? m.catalog_pack_badge()
+      : m.catalog_pack_badge_pieces({ count: pieces });
   const badge =
     (out && m.catalog_sold_out()) ||
-    (pack && m.catalog_pack_badge()) ||
+    (pack && packBadge) ||
     (fresh && m.catalog_new());
   if (!badge) {
     return null;

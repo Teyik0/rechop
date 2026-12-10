@@ -108,5 +108,15 @@
   "catalog_your_box": "Votre coffret",
   "catalog_choose": "À choisir : {name}",
   "catalog_more_picks": "Voir plus de choix",
-  "catalog_more_picks_failed": "Impossible de charger plus de choix, réessayez."
+  "catalog_more_picks_failed": "Impossible de charger plus de choix, réessayez.",
+  "catalog_pack_badge_pieces": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Coffret · {count} pièce",
+        "countPlural=other": "Coffret · {count} pièces"
+      }
+    }
+  ]
 }

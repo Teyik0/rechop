@@ -137,35 +137,36 @@ export const route = defineRoute("/products/$slug/")
 
 type Pack = Extract<publicProductResult, { kind: "BUNDLE" }>;
 
+const ALONE_MAX = 24;
+
 async function partsOf(pack: Pack, locale: languageCode) {
-  const ids = new Set(
-    pack.variants.flatMap(({ slots }) =>
-      slots.flatMap(({ options }) =>
-        options.flatMap((option) =>
-          "productId" in option ? [option.productId] : [],
+  const ids = [
+    ...new Set(
+      pack.variants.flatMap(({ slots }) =>
+        slots.flatMap(({ options }) =>
+          options.flatMap((option) =>
+            "productId" in option ? [option.productId] : [],
+          ),
         ),
       ),
     ),
-  );
-  const found = await Promise.all(
-    [...ids].map((id) => api.products({ id }).get({ query: { locale } })),
-  );
-  const parts: publicSingleResult[] = [];
-  for (const { data: part, error } of found) {
-    if (error?.status === 404) {
-      continue;
-    }
-    if (error) {
-      throw error;
-    }
-    if ("translations" in part) {
-      throw new Error("The storefront reads products without a session");
-    }
-    if (part.kind === "SINGLE") {
-      parts.push(part);
-    }
+  ].slice(0, ALONE_MAX);
+  if (!ids.length) {
+    return [];
   }
-  return parts;
+  const { data, error } = await api.products.get({
+    query: {
+      locale,
+      ids,
+      kind: "SINGLE",
+      status: "PUBLISHED",
+      take: ids.length,
+    },
+  });
+  if (error) {
+    throw error;
+  }
+  return data;
 }
 
 type Variant = publicSingleResult["variants"][number];

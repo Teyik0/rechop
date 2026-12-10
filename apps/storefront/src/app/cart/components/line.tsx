@@ -65,7 +65,7 @@ export function Line({
           {line.variantName ? `${line.variantName} · ` : null}
           {m.cart_line_unit_price({ price: formatPrice(line.unitPrice) })}
         </p>
-        <Choices selections={line.selections} />
+        <Contents contents={line.contents} />
         {by ? (
           <p className="text-label border-ink/40 inline-flex items-center gap-1.5 justify-self-start border border-dashed px-2 py-[3px] uppercase">
             <BotIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -260,26 +260,27 @@ function Issue({
   );
 }
 
-function Choices({
-  selections,
+function Contents({
+  contents,
 }: {
-  selections: cart["lines"][number]["selections"];
+  contents: cart["lines"][number]["contents"];
 }) {
-  if (!selections.length) {
+  if (!contents.length) {
     return null;
   }
   return (
     <details className="text-mute text-[13px]">
       <summary className="hover:text-ink cursor-pointer underline-offset-3 hover:underline">
-        {m.cart_line_choices({
-          count: selections.reduce((sum, { quantity }) => sum + quantity, 0),
+        {m.cart_line_contents({
+          count: contents.reduce((sum, { quantity }) => sum + quantity, 0),
         })}
       </summary>
       <ul className="mt-2 grid gap-0.5 pl-3.5">
-        {selections.map((choice) => (
-          <li key={`${choice.optionId}:${choice.variantId ?? ""}`}>
-            {choice.quantity} × {choice.name}
-            {choice.variantName ? `, ${choice.variantName}` : null}
+        {contents.map((item) => (
+          <li key={`${item.optionId}:${item.variantId ?? ""}`}>
+            {item.quantity} × {item.name}
+            {item.variantName ? `, ${item.variantName}` : null}
+            {item.chosen ? ` · ${m.cart_line_chosen()}` : null}
           </li>
         ))}
       </ul>
