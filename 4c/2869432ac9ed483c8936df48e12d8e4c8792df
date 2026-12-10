@@ -1,0 +1,60 @@
+apps/server/drizzle/20261210100019_promotions/snapshot.json
+  s_c769db307ae0b3::t_34bb9a2989121d 1-941
+apps/server/src/modules/orders/service.ts
+  s_c769db307ae0b3::t_8b0e4010516ce8 186-189
+  s_c769db307ae0b3::t_e58591ab5742ac 170,185,190-191,344-345,350,378-394,396-399
+  s_c769db307ae0b3::t_236ab58eae33ee 346-349
+apps/server/tests/orders/cart-wide-promotions.test.ts
+  s_c769db307ae0b3::t_b3639473be19e2 56
+apps/server/src/modules/discounts/model.ts
+  s_c769db307ae0b3::t_aa841e4fd39c52 117,119,124-126,131-157,175
+apps/server/drizzle/schema.ts
+  s_c769db307ae0b3::t_aa841e4fd39c52 1185
+apps/server/src/modules/discounts/helpers/engine.ts
+  s_c769db307ae0b3::t_236ab58eae33ee 307-312,351-354,393,395-397,414-416
+  s_3379a4ecf43110::t_a03c4fe253c4a7 355
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_c769db307ae0b3::t_0d7e64b6fe91e8 126,255,259,264-270,296,352-354,1633-1639,1643-1645,1648-1649,1653,1675-1683,1690,1699,1701,1724
+  s_c769db307ae0b3::t_418a62e29c5545 284-286,298
+  s_c769db307ae0b3::t_7964b1751ba565 1469
+  s_c769db307ae0b3::t_ec2add81a64d6f 1650-1652,1654-1659
+apps/server/src/modules/discounts/helpers/queries.ts
+  s_c769db307ae0b3::t_aa841e4fd39c52 58,66,69-73
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_c769db307ae0b3::t_ef2a469e4740a4 452,455-458
+apps/server/drizzle/20261210100019_promotions/migration.sql
+  s_c769db307ae0b3::t_34bb9a2989121d 1-32
+  s_c769db307ae0b3::t_f6209ceb7c19d1 33-34
+apps/server/src/modules/discounts/helpers/redeem.ts
+  s_c769db307ae0b3::t_aa841e4fd39c52 273,310-314
+  s_c769db307ae0b3::t_191d518e78dedf 35
+apps/server/tests/orders/promotions.test.ts
+  s_3379a4ecf43110::t_a03c4fe253c4a7 8,462-466
+  s_c769db307ae0b3::t_d697fee7b557dd 30-33,446-461,467-531,555-580
+apps/dashboard/src/app/(dashboard)/discounts/components/discounts-table.tsx
+  s_c769db307ae0b3::t_8a4ad841ae75f2 180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4c2869432ac9ed483c8936df48e12d8e4c8792df",
+  "prompts": {},
+  "sessions": {
+    "s_3379a4ecf43110": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da099f524ffeU1GJFVWHWAA3gt",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    },
+    "s_c769db307ae0b3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5708f800-14cd-451a-b95f-be056147c6e5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
