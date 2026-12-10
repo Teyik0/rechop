@@ -1,0 +1,61 @@
+apps/server/src/modules/users/index.ts
+  s_efcd9184f2d5ca::t_47cc4d3dd8bdbc 122
+  s_efcd9184f2d5ca::t_9c45fbaad1a87e 116-121,123
+  s_efcd9184f2d5ca::t_47fd6e63f5cd93 115
+apps/server/src/modules/mcp/instructions.ts
+  s_efcd9184f2d5ca::t_71fc05b0bec347 16
+apps/server/src/modules/users/constants.ts
+  s_efcd9184f2d5ca::t_0ba6c0356618a3 1-4
+apps/dashboard/src/app/(dashboard)/account/components/api-keys-card.tsx
+  s_efcd9184f2d5ca::t_cf3d30837f641c 59-64
+  s_efcd9184f2d5ca::t_d651b1afc16fb2 195,213
+  s_efcd9184f2d5ca::t_c7b793cb0691e8 255,265,271-282
+  s_efcd9184f2d5ca::t_f6b43809cedfd5 202
+  s_efcd9184f2d5ca::t_d8c2f1cf682d57 11,21-24,42,48-58,65,69-72,116,118-119,122,142,145-191,266-270
+apps/server/src/modules/users/errors.ts
+  s_efcd9184f2d5ca::t_9c45fbaad1a87e 24-31
+apps/server/src/modules/users/service.ts
+  s_efcd9184f2d5ca::t_47cc4d3dd8bdbc 214,217-221
+  s_efcd9184f2d5ca::t_7e9111ad081ba8 216
+  s_efcd9184f2d5ca::t_bb356bd920ae12 35
+  s_efcd9184f2d5ca::t_c9a716e9e0886a 237
+  s_efcd9184f2d5ca::t_9c45fbaad1a87e 3-7,39,213,215,222-235
+  s_efcd9184f2d5ca::t_8d8380a2cbf09b 236,238-239
+apps/server/drizzle/20261210104046_api_key_scopes/snapshot.json
+  s_efcd9184f2d5ca::t_7e9111ad081ba8 1-11
+apps/server/drizzle/20261210104046_api_key_scopes/migration.sql
+  s_efcd9184f2d5ca::t_3e828113569eb4 1-2
+apps/server/src/plugins/auth.plugin.tsx
+  s_efcd9184f2d5ca::t_685d21594dc1f6 85
+  s_efcd9184f2d5ca::t_0ba6c0356618a3 54-58
+  s_efcd9184f2d5ca::t_86ebe3df13ca1d 109,425,448,507
+  s_efcd9184f2d5ca::t_1ead1c12a4c9a3 113,117,278-282
+  s_efcd9184f2d5ca::t_e013597fca062e 86,446-447,449-452,506,508-510
+  s_efcd9184f2d5ca::t_9e850d41e59d89 511-513
+apps/server/tests/mcp/api-keys.test.ts
+  s_efcd9184f2d5ca::t_9afe07b071537f 4,24-30,32,34-37,41-53,96-149,151-153,155-160,166,221
+  s_efcd9184f2d5ca::t_3270a67f7ae236 38,150,154,161-165,169
+apps/dashboard/src/app/(dashboard)/account/components/apps-card.tsx
+  s_efcd9184f2d5ca::t_d8c2f1cf682d57 24
+apps/server/src/modules/users/model.ts
+  s_efcd9184f2d5ca::t_9c45fbaad1a87e 89-110,112-113
+  s_efcd9184f2d5ca::t_0ba6c0356618a3 4
+  s_efcd9184f2d5ca::t_c9a716e9e0886a 111
+  s_efcd9184f2d5ca::t_1ad9c809943c25 114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "fd80d5da7a6a6431ef70c592199e088aeb08746b",
+  "prompts": {},
+  "sessions": {
+    "s_efcd9184f2d5ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aede1f97-303e-4b48-b0b3-9dc64b45c1ef",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
