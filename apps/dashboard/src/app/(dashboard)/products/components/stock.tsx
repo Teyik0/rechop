@@ -55,6 +55,7 @@ export const stockDraft = t.Object({
   attributeId: t.Optional(t.String()),
   dimension: InventoryModel.stockDimension,
   stocks: t.Array(stockRow),
+  varyBy: t.Optional(t.Array(t.String())),
   variants: t.Array(
     t.Object({
       id: t.Optional(t.String()),
@@ -154,6 +155,33 @@ export const shaped = (
   };
 };
 
+export const hasValueOf = (row: Row) => (attribute: Attribute) =>
+  attribute.values.some(({ id }) => row.attributeValueIds.includes(id));
+
+export const initialShape = (
+  attributes: Attribute[],
+  rows: Row[],
+  bare: boolean,
+) => {
+  const picked = attributes.filter((attribute) =>
+    rows.some((row) => hasValueOf(row)(attribute)),
+  );
+  return (picked.length || bare ? picked : attributes).map(({ id }) => id);
+};
+
+export const isUntracked = ({ layout, variants }: StockDraft) =>
+  layout === "CUSTOM" &&
+  variants.every((row) => row.deleted || !row.links.length);
+
+export const untracked = (draft: StockDraft): StockDraft => ({
+  ...draft,
+  layout: "CUSTOM",
+  stocks: heldStocks(draft),
+  variants: draft.variants.map((row) =>
+    row.deleted ? row : { ...row, links: [] },
+  ),
+});
+
 export const stockDraftOf = (product?: Product): StockDraft => {
   if (!product) {
     return { layout: "VARIANT", dimension: "COUNT", stocks: [], variants: [] };
@@ -172,6 +200,7 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     }),
   );
   const { attributes } = product.category;
+  const varyBy = initialShape(attributes, variants, true);
   const generated = new Set([
     titled(product.name),
     ...attributes.flatMap(({ values: options }) =>
@@ -179,19 +208,22 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     ),
     ...variants.map((row) => titled(product.name, rowLabel(row, attributes))),
   ]);
-  return shaped(
-    {
-      stocks: product.inventories.map(({ id, productId, ...stock }) => ({
-        ...stock,
-        id,
-        key: id,
-        owned: productId === product.id,
-        named: !(productId === product.id && generated.has(stock.name)),
-      })),
-      variants,
-    },
-    attributes,
-  );
+  return {
+    ...shaped(
+      {
+        stocks: product.inventories.map(({ id, productId, ...stock }) => ({
+          ...stock,
+          id,
+          key: id,
+          owned: productId === product.id,
+          named: !(productId === product.id && generated.has(stock.name)),
+        })),
+        variants,
+      },
+      attributes,
+    ),
+    varyBy,
+  };
 };
 
 export const linkedStock = (picked: InventoryModel.stockResult) =>

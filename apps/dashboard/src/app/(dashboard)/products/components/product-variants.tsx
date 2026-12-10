@@ -68,6 +68,9 @@ import type { Layout, Stock, StockDraft } from "./stock";
 import {
   availableOf,
   DIMENSIONS,
+  hasValueOf,
+  initialShape,
+  isUntracked,
   linkedStock,
   newRow,
   newStock,
@@ -78,6 +81,7 @@ import {
   StockInput,
   switchDimension,
   switchLayout,
+  untracked,
 } from "./stock";
 
 type Row = StockDraft["variants"][number];
@@ -95,7 +99,10 @@ const LAYOUT_TEXT = {
     "Each variant draws from the stocks you link: several for a kit, another product’s for a bundle, none to sell without counting.",
 } as const satisfies Record<Layout, string>;
 
-export const layoutText = ({ layout }: StockDraft) => LAYOUT_TEXT[layout];
+export const layoutText = (draft: StockDraft) =>
+  isUntracked(draft)
+    ? "No stock is counted: every variant is always available."
+    : LAYOUT_TEXT[draft.layout];
 
 const perAttribute = (name = "attribute") =>
   `Per ${name.charAt(0).toUpperCase()}${name.slice(1)}`;
@@ -107,6 +114,8 @@ const layoutTitle = ({ attributeId, layout }: StockDraft, shape: Attribute[]) =>
     ATTRIBUTE: perAttribute(shape.find(({ id }) => id === attributeId)?.name),
     CUSTOM: "Custom",
   })[layout];
+
+const UNTRACKED = "UNTRACKED";
 
 export const replacedText = (product: Product | undefined, draft: StockDraft) =>
   LIST.format(
@@ -727,26 +736,17 @@ const attributesInUse = (category: Product["category"], product?: Product) => {
           attributeValues.map(({ attributeId }) => attributeId),
         ),
   );
+  const fresh = product === undefined || changed;
   return {
-    pickable: used.size
-      ? category.attributes.filter(({ id }) => used.has(id))
-      : category.attributes,
-    repick: changed || (!used.size && category.attributes.length > 0),
+    pickable: fresh
+      ? category.attributes
+      : category.attributes.filter(({ id }) => used.has(id)),
+    repick: fresh && category.attributes.length > 0,
   };
 };
 
 const names = (attributes: Attribute[]) =>
   LIST.format(attributes.map(({ name }) => name));
-
-const hasValueOf = (row: Row) => (attribute: Attribute) =>
-  attribute.values.some(({ id }) => row.attributeValueIds.includes(id));
-
-const initialShape = (attributes: Attribute[], rows: Row[], bare: boolean) => {
-  const picked = attributes.filter((attribute) =>
-    rows.some((row) => hasValueOf(row)(attribute)),
-  );
-  return (picked.length || bare ? picked : attributes).map(({ id }) => id);
-};
 
 function VariantAttributes({
   attributes,
@@ -808,6 +808,60 @@ const fullText = (
   return rows > 1 ? null : "Pick what the variants vary by to add more.";
 };
 
+const shapeOf = (
+  category: Product["category"],
+  value: StockDraft,
+  product?: Product,
+) => {
+  const { attributes } = category;
+  const active = value.variants.filter((row) => !row.deleted);
+  const { pickable, repick } = attributesInUse(category, product);
+  const chosen =
+    value.varyBy ??
+    initialShape(
+      attributes,
+      active,
+      product !== undefined && category.id === product.categoryId,
+    );
+  const shape = attributes.filter(({ id }) => chosen.includes(id));
+  const reshaped =
+    repick ||
+    shape.length !== pickable.length ||
+    shape.some((attribute) => !pickable.includes(attribute)) ||
+    active.some((row) => row.id && !shape.every(hasValueOf(row)));
+  const unpicked = active.filter(
+    (row) => (!row.id || reshaped) && !shape.every(hasValueOf(row)),
+  ).length;
+  const duplicates =
+    active.length -
+    new Set(
+      active.map(({ attributeValueIds }) =>
+        attributeValueIds.toSorted().join(),
+      ),
+    ).size;
+  return {
+    active,
+    duplicates,
+    relabels: product !== undefined && reshaped,
+    repick: reshaped,
+    shape,
+    unpicked,
+  };
+};
+
+export const variantsProblem = (
+  category: Product["category"],
+  value: StockDraft,
+  product?: Product,
+) => {
+  const { active, duplicates, shape, unpicked } = shapeOf(
+    category,
+    value,
+    product,
+  );
+  return missingText(unpicked, duplicates, active.length, shape) ?? undefined;
+};
+
 function useVariantShape(
   category: Product["category"],
   onChange: (value: StockDraft) => void,
@@ -815,23 +869,7 @@ function useVariantShape(
   product?: Product,
 ) {
   const { attributes } = category;
-  const active = value.variants.filter((row) => !row.deleted);
-  const { pickable, repick } = attributesInUse(category, product);
-  const [chosen, setChosen] = useState(() =>
-    initialShape(
-      attributes,
-      active,
-      product !== undefined && category.id === product.categoryId,
-    ),
-  );
-  const shape = attributes.filter(({ id }) => chosen.includes(id));
-  const reshaped =
-    repick ||
-    shape.length !== pickable.length ||
-    shape.some((attribute) => !pickable.includes(attribute)) ||
-    active.some((row) => row.id && !shape.every(hasValueOf(row)));
   const varyBy = (ids: string[]) => {
-    setChosen(ids);
     const saved = new Map(
       product?.variants.map(({ id, attributeValues }) => [
         id,
@@ -840,6 +878,7 @@ function useVariantShape(
     );
     onChange({
       ...value,
+      varyBy: ids,
       variants: value.variants.map((row) =>
         row.deleted
           ? row
@@ -861,24 +900,7 @@ function useVariantShape(
       ),
     });
   };
-  const unpicked = active.filter(
-    (row) => (!row.id || reshaped) && !shape.every(hasValueOf(row)),
-  ).length;
-  const duplicates =
-    active.length -
-    new Set(
-      active.map(({ attributeValueIds }) =>
-        attributeValueIds.toSorted().join(),
-      ),
-    ).size;
-  return {
-    duplicates,
-    relabels: product !== undefined && reshaped,
-    repick: reshaped,
-    shape,
-    unpicked,
-    varyBy,
-  };
+  return { ...shapeOf(category, value, product), varyBy };
 }
 
 const missingText = (
@@ -917,12 +939,23 @@ function MissingValues({
   return (
     <p
       aria-live="polite"
-      className={`text-sm text-pretty empty:hidden ${showErrors ? "text-destructive" : "text-warning"}`}
+      className={`text-sm text-pretty outline-none empty:hidden ${showErrors ? "text-destructive" : "text-warning"}`}
+      id="stock"
+      tabIndex={-1}
     >
       {text || null}
     </p>
   );
 }
+
+const menuValue = (value: StockDraft, none: boolean) => {
+  if (none) {
+    return UNTRACKED;
+  }
+  return value.layout === "ATTRIBUTE"
+    ? `ATTRIBUTE:${value.attributeId}`
+    : value.layout;
+};
 
 export function StockLayoutMenu({
   category,
@@ -946,13 +979,19 @@ export function StockLayoutMenu({
     ["SHARED", "Shared"],
     ...shape.map(({ id, name }) => [`ATTRIBUTE:${id}`, perAttribute(name)]),
     ["CUSTOM", "Custom"],
+    [UNTRACKED, "Not tracked"],
   ] as [string, string][];
+  const none = isUntracked(value);
   return (
     <StockMenu
       aria-label="Stock tracking"
       className="w-auto min-w-36 justify-between font-normal"
       label="Stock Tracking"
       onChange={(next) => {
+        if (next === UNTRACKED) {
+          onChange(untracked(value));
+          return;
+        }
         const [layout, attributeId] = next.split(":");
         if (
           layout === "VARIANT" ||
@@ -974,13 +1013,9 @@ export function StockLayoutMenu({
       }}
       options={options}
       size="sm"
-      value={
-        value.layout === "ATTRIBUTE"
-          ? `ATTRIBUTE:${value.attributeId}`
-          : value.layout
-      }
+      value={menuValue(value, none)}
     >
-      {layoutTitle(value, attributes)}
+      {none ? "Not tracked" : layoutTitle(value, attributes)}
     </StockMenu>
   );
 }
@@ -1737,7 +1772,7 @@ export function ProductVariants({
         </p>
       ) : null}
 
-      {value.layout === "VARIANT" ? null : (
+      {value.layout === "VARIANT" || isUntracked(value) ? null : (
         <Stocks
           attributes={attributes}
           invalid={invalid}

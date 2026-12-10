@@ -91,6 +91,7 @@ import {
   ProductVariants,
   replacedText,
   StockLayoutMenu,
+  variantsProblem,
 } from "./product-variants";
 import type { Product } from "./product-view";
 import { productView } from "./product-view";
@@ -98,6 +99,7 @@ import { STATUSES } from "./products-query";
 import { Price, STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
 import {
+  initialShape,
   linkedStock,
   newRow,
   postBodyOf,
@@ -908,25 +910,32 @@ export function ProductEditor({
             ] as const
           }
         >
-          {([categoryId, name, attempts]) => (
-            <form.Field name="stock">
-              {(field) => (
-                <VariantsCard
-                  category={
-                    categories.find(({ id }) => id === categoryId) ??
-                    saved?.category
-                  }
-                  filled={aiFilled.has("stock")}
-                  onChange={field.handleChange}
-                  product={saved}
-                  productName={name}
-                  resetKey={`${saved?.version}:${discards}`}
-                  showErrors={attempts > 0}
-                  value={field.state.value}
-                />
-              )}
-            </form.Field>
-          )}
+          {([categoryId, name, attempts]) => {
+            const category =
+              categories.find(({ id }) => id === categoryId) ?? saved?.category;
+            return (
+              <form.Field
+                name="stock"
+                validators={{
+                  onDynamic: ({ value }) =>
+                    category && variantsProblem(category, value, saved),
+                }}
+              >
+                {(field) => (
+                  <VariantsCard
+                    category={category}
+                    filled={aiFilled.has("stock")}
+                    onChange={field.handleChange}
+                    product={saved}
+                    productName={name}
+                    resetKey={`${saved?.version}:${discards}`}
+                    showErrors={attempts > 0}
+                    value={field.state.value}
+                  />
+                )}
+              </form.Field>
+            );
+          }}
         </form.Subscribe>
       </div>
 
@@ -954,11 +963,18 @@ export function ProductEditor({
                 categories.find(({ id }) => id === categoryId)?.attributes ??
                 [];
               form.setFieldValue("stock", (stock) => {
-                const picked = withPicks(stock, (row) =>
-                  categoryId === saved?.categoryId
-                    ? (savedIds.get(row.id) ?? [])
-                    : [],
+                const same = categoryId === saved?.categoryId;
+                const reset = withPicks(stock, (row) =>
+                  same ? (savedIds.get(row.id) ?? []) : [],
                 );
+                const picked = {
+                  ...reset,
+                  varyBy: initialShape(
+                    attributes,
+                    reset.variants.filter((row) => !row.deleted),
+                    same,
+                  ),
+                };
                 return picked.layout === "ATTRIBUTE" &&
                   !attributes.some(({ id }) => id === picked.attributeId)
                   ? switchLayout(

@@ -522,14 +522,12 @@ describe.concurrent("Product translations", () => {
 
   it("refuses a description of blank characters", async () => {
     const { product } = await bilingual();
-    const { error } = await api
-      .products({ id: product.id })
-      .patch(
-        {
-          translations: { update: [{ locale: LOCALE, description: " \n\t " }] },
-        },
-        { headers: { "x-version": product.version } },
-      );
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        translations: { update: [{ locale: LOCALE, description: " \n\t " }] },
+      },
+      { headers: { "x-version": product.version } },
+    );
     expect(error).toMatchObject({
       status: 422,
       value: {
