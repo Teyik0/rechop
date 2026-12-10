@@ -102,22 +102,16 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: test_db
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
     steps:
+      # On the host network, not a service container: its mapped port relays every query through
+      # docker-proxy. Test databases are dropped after each file, so commits need not wait for the disk.
+      - name: Start Postgres
+        run: >-
+          docker run --detach --name postgres --network host
+          --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD=postgres --env POSTGRES_DB=test_db
+          postgres:18-alpine
+          -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+
       - uses: actions/checkout@v6
 
       - name: Setup Bun
@@ -140,17 +134,8 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Test databases are dropped after each file: commits need not wait for the disk.
-      - name: Turn off Postgres durability for the test databases
-        env:
-          PGPASSWORD: postgres
-        run: >-
-          psql -h localhost -U postgres -d test_db -v ON_ERROR_STOP=1
-          -c "ALTER SYSTEM SET fsync = off"
-          -c "ALTER SYSTEM SET synchronous_commit = off"
-          -c "ALTER SYSTEM SET full_page_writes = off"
-          -c "SELECT pg_reload_conf()"
-          -c "SHOW fsync"
+      - name: Wait for Postgres
+        run: timeout 60 sh -c 'until docker exec postgres pg_isready -h localhost -U postgres -d test_db; do sleep 1; done'
 
       - name: Run tests
         working-directory: apps/server
