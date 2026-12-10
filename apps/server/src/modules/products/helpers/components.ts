@@ -2,12 +2,15 @@ import { db, SNAPSHOT } from "@spice-world/server/lib/db";
 import { and, asc, eq, exists, ilike, ne, or } from "drizzle-orm";
 
 import {
+  attributeValueToProductVariantTable,
+  attributeValueTranslationTable,
   productTable,
   productTranslationTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
 import { nameTexts, textByLocale } from "../../locales/helpers/translations";
 import { likePattern } from "../../shared";
+import { SEARCH_WORDS } from "../constants";
 import type * as ProductModel from "../model";
 import { MAX_COMPONENT_HITS } from "../model";
 import { availableOf, pickView, stateOf } from "./bundle-view";
@@ -18,15 +21,47 @@ export async function searchComponents({
 }: ProductModel.componentsQuery): Promise<ProductModel.componentsResult> {
   const pattern = likePattern(q);
   return await db.transaction(async (tx) => {
-    const named = tx
-      .select({ id: productTranslationTable.productId })
-      .from(productTranslationTable)
-      .where(
-        and(
-          eq(productTranslationTable.productId, productTable.id),
-          ilike(productTranslationTable.name, pattern),
-        ),
-      );
+    const matches = q
+      .split(SEARCH_WORDS)
+      .filter(Boolean)
+      .map((term) => {
+        const like = likePattern(term);
+        return or(
+          exists(
+            tx
+              .select({ id: productTranslationTable.productId })
+              .from(productTranslationTable)
+              .where(
+                and(
+                  eq(productTranslationTable.productId, productTable.id),
+                  ilike(productTranslationTable.name, like),
+                ),
+              ),
+          ),
+          ilike(productVariantTable.sku, like),
+          exists(
+            tx
+              .select({ id: attributeValueToProductVariantTable.a })
+              .from(attributeValueToProductVariantTable)
+              .innerJoin(
+                attributeValueTranslationTable,
+                eq(
+                  attributeValueTranslationTable.attributeValueId,
+                  attributeValueToProductVariantTable.a,
+                ),
+              )
+              .where(
+                and(
+                  eq(
+                    attributeValueToProductVariantTable.b,
+                    productVariantTable.id,
+                  ),
+                  ilike(attributeValueTranslationTable.value, like),
+                ),
+              ),
+          ),
+        );
+      });
     const [hits, stocks, collections] = await Promise.all([
       tx
         .select({ id: productVariantTable.id })
@@ -39,7 +74,7 @@ export async function searchComponents({
           and(
             eq(productTable.kind, "SINGLE"),
             ne(productTable.status, "ARCHIVED"),
-            or(exists(named), ilike(productVariantTable.sku, pattern)),
+            ...matches,
           ),
         )
         .orderBy(

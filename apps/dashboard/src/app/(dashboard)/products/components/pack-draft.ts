@@ -117,7 +117,7 @@ function optionDraft(option: SavedOption, locale: languageCode): OptionDraft {
     target: { collectionId: option.collectionId },
     name: resolveText(option.collectionName, locale),
     detail: "Any product of this collection",
-    price: cheapest(option.variants.map(({ price }) => price)),
+    price: option.cheapestPrice,
     priceDelta: option.priceDelta,
     stockState: null,
   };
@@ -205,9 +205,10 @@ export function foundOption(
 export function apartValue({ slots }: Pick<VariantDraft, "slots">) {
   let sum = 0;
   for (const { options, quantity } of slots) {
-    const price = cheapest(
-      options.flatMap(({ price: one }) => (one === null ? [] : [one])),
+    const prices = options.flatMap(({ price: one }) =>
+      one === null ? [] : [one],
     );
+    const price = prices.length === options.length ? cheapest(prices) : null;
     if (price === null) {
       return null;
     }
@@ -317,6 +318,7 @@ export const createdVariants = (drafts: VariantDraft[]) =>
 export function variantProblems(
   drafts: VariantDraft[],
   locale: languageCode,
+  saved: SavedVariant[] = [],
 ): string[] {
   if (!drafts.length) {
     return ["Add a variant: a pack sells at least one."];
@@ -340,6 +342,14 @@ export function variantProblems(
     }
     if (draft.sku.trim() && draft.sku.trim().length < 3) {
       problems.push(`The SKU of ${called} needs 3 characters or more.`);
+    }
+    if (
+      !draft.sku.trim() &&
+      saved.some(({ id, sku }) => id === draft.id && sku)
+    ) {
+      problems.push(
+        `A saved SKU can be changed but not cleared: give ${called} one back.`,
+      );
     }
     return problems;
   });

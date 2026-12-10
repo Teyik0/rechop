@@ -14,3 +14,4 @@ export const LISTED = [
   "priceMax",
   "stockRatio",
 ] as const;
+export const SEARCH_WORDS = /\s+/u;

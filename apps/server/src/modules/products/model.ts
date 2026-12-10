@@ -723,6 +723,12 @@ const collectionOption = <T extends Text>(text: T) =>
       collectionId: uuid,
       collectionName: text,
       ...optionPrice,
+      cheapestPrice: t.Nullable(
+        t.Integer({
+          description:
+            "The price of the cheapest variant the customer may pick, over the whole collection; null when none is eligible.",
+        }),
+      ),
       variants: t.Array(pickable(text), {
         maxItems: INLINE_PICKS,
         description: `What the customer may pick: the variants of the published single products of the collection, bundle-only ones included, those in stock first, then in collection order, the first ${INLINE_PICKS} only: page through all of them with GET /products/{id}/picks/{optionId} (list_option_picks).`,
@@ -756,7 +762,7 @@ export const componentsQuery = t.ObjectClosed({
     minLength: 1,
     maxLength: 100,
     description:
-      "Part of a product name in any language, a SKU, a stock name or a collection name.",
+      'Part of a stock name or a collection name. Variants match when every word is part of their product\'s name in any language, their SKU or one of their attribute values, such as "cumin 100g".',
   }),
 });
 export type componentsQuery = UnwrapSchema<typeof componentsQuery>;

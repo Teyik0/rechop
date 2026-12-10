@@ -27,7 +27,9 @@ export interface PackProblem {
   ids?: string[];
 }
 
-export const isPackProblem = (value: object): value is PackProblem =>
+export const isPackProblem = (value: unknown): value is PackProblem =>
+  typeof value === "object" &&
+  value !== null &&
   "code" in value &&
   PACK_CODES.some((code) => code === (value as { code: unknown }).code);
 
@@ -69,7 +71,9 @@ function texts(
     case "PRODUCT_IN_BUNDLE":
       return [
         `${subject} can’t be ${action}`,
-        `It’s in ${plural(count, "pack")}. Remove it from them, or archive or unpublish the packs first, then try again.`,
+        action === "deleted"
+          ? `It’s in ${plural(count, "pack")}, whatever their status. Take it out of their items, then try again.`
+          : `It’s in ${plural(count, "pack")}. Remove it from them, or archive or unpublish the packs first, then try again.`,
       ] as const;
     case "BUNDLE_COMPONENT_UNPUBLISHED":
       return [

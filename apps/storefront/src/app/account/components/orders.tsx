@@ -240,11 +240,12 @@ function OrderDetail({ order }: { order: orderResult }) {
                   <span className="text-mute block text-[13px]">
                     {m.account_order_contents({
                       items: item.children
-                        .map(({ productName, quantity }) => {
+                        .map(({ productName, quantity, variantName }) => {
                           const perPack = quantity / item.quantity;
-                          return perPack > 1
-                            ? `${productName} ×${perPack}`
+                          const name = variantName
+                            ? `${productName} ${variantName}`
                             : productName;
+                          return perPack > 1 ? `${name} ×${perPack}` : name;
                         })
                         .join(", "),
                     })}

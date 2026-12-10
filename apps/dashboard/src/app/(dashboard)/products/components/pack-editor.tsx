@@ -72,19 +72,18 @@ const textsOf = (pack?: Pack): Translations => {
 
 function PackHeader({ pack }: { pack: PackDetails }) {
   const [cover] = pack.images;
-  const assemblable = pack.variants.every(({ choice }) => !choice)
-    ? pack.variants.reduce<number | null>(
-        (sum, { available }) =>
-          available === null || sum === null ? null : sum + available,
-        0,
-      )
-    : null;
+  const counts = pack.variants.map(({ available, choice }) =>
+    choice ? null : available,
+  );
+  const assemblable = counts.includes(null)
+    ? null
+    : Math.max(...(counts as number[]));
   const facts = [
     pack.priceMin === null ? null : `From ${formatPrice(pack.priceMin)}`,
     `${pack.variants.length} variant${pack.variants.length === 1 ? "" : "s"}`,
     assemblable === null
       ? null
-      : `${formatCount(assemblable)} can be assembled now`,
+      : `${pack.variants.length > 1 ? "Up to " : ""}${formatCount(assemblable)} can be assembled now`,
     `Updated ${formatAgo(pack.updatedAt)}`,
   ].filter(Boolean);
   return (
@@ -248,13 +247,13 @@ const save = async (saved: PackDetails | undefined, value: PackFields) =>
 const problemsOf = (
   value: PackFields,
   locale: languageCode,
-  creating: boolean,
+  saved: PackDetails | undefined,
 ) => [
   ...(value.translations[locale]?.name.trim()
     ? []
     : [`Name the pack in ${locale.toUpperCase()}.`]),
-  ...(creating && !value.images.length ? ["Add a cover image."] : []),
-  ...variantProblems(value.variants, locale),
+  ...(!saved && value.images.length === 0 ? ["Add a cover image."] : []),
+  ...variantProblems(value.variants, locale, saved?.variants),
 ];
 
 export function PackEditor({
@@ -291,7 +290,7 @@ export function PackEditor({
   const form = useAppForm({
     defaultValues: saved ? fieldsOf(saved) : blank,
     onSubmit: async ({ value, formApi }) => {
-      const problems = problemsOf(value, locale, !saved);
+      const problems = problemsOf(value, locale, saved);
       if (problems.length) {
         flushSync(() => setShown(locale));
         toast.error(problems.join("\n"));
@@ -353,194 +352,205 @@ export function PackEditor({
         </h1>
       )}
 
-      <div className="grid min-w-0 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Details</CardTitle>
-            <CardDescription>What customers read in the store.</CardDescription>
-            <CardAction>
-              <form.Subscribe selector={(state) => state.fieldMeta}>
-                {(fieldMeta) => (
-                  <LanguageSwitch
-                    fieldMeta={fieldMeta}
-                    onChange={setShown}
-                    value={shown}
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {(busy) => (
+          <fieldset className="contents" disabled={busy}>
+            <div className="grid min-w-0 gap-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Details</CardTitle>
+                  <CardDescription>
+                    What customers read in the store.
+                  </CardDescription>
+                  <CardAction>
+                    <form.Subscribe selector={(state) => state.fieldMeta}>
+                      {(fieldMeta) => (
+                        <LanguageSwitch
+                          fieldMeta={fieldMeta}
+                          onChange={setShown}
+                          value={shown}
+                        />
+                      )}
+                    </form.Subscribe>
+                  </CardAction>
+                </CardHeader>
+                <CardContent>
+                  <FieldGroup>
+                    {locales.map((language) => (
+                      <fieldset
+                        className="grid gap-4"
+                        hidden={language.code !== shown}
+                        key={language.code}
+                        lang={language.code}
+                      >
+                        <form.AppField
+                          name={`translations.${language.code}.name`}
+                        >
+                          {(field) => (
+                            <field.TextField
+                              autoComplete="off"
+                              description={
+                                language.enabled
+                                  ? "Lowercase. The pack URL follows the name."
+                                  : "Optional until this language goes live."
+                              }
+                              label="Name"
+                              onChange={(e) =>
+                                form.setFieldValue("translations", (texts) =>
+                                  withText(texts, language.code, {
+                                    description: "",
+                                    ...texts[language.code],
+                                    name: e.target.value.toLowerCase(),
+                                  }),
+                                )
+                              }
+                              placeholder={
+                                language.code === locale
+                                  ? "e.g. discovery box"
+                                  : form.getFieldValue("translations")[locale]
+                                      ?.name
+                              }
+                              spellCheck={false}
+                              value={field.state.value ?? ""}
+                            />
+                          )}
+                        </form.AppField>
+                        <form.AppField
+                          name={`translations.${language.code}.description`}
+                        >
+                          {(field) => (
+                            <field.TextareaField
+                              className="min-h-32"
+                              label="Description"
+                              onChange={(e) =>
+                                form.setFieldValue("translations", (texts) =>
+                                  withText(texts, language.code, {
+                                    name: "",
+                                    ...texts[language.code],
+                                    description: e.target.value,
+                                  }),
+                                )
+                              }
+                              value={field.state.value ?? ""}
+                            />
+                          )}
+                        </form.AppField>
+                      </fieldset>
+                    ))}
+                  </FieldGroup>
+                </CardContent>
+              </Card>
+
+              <form.Field name="images">
+                {(field) => (
+                  <ImagesCard
+                    description="For the pack itself. Drag to reorder: the first is the cover. Items keep their own photos, shown in “Dans ce coffret”."
+                    onChange={field.handleChange}
+                    value={field.state.value}
                   />
                 )}
-              </form.Subscribe>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <FieldGroup>
-              {locales.map((language) => (
-                <fieldset
-                  className="grid gap-4"
-                  hidden={language.code !== shown}
-                  key={language.code}
-                  lang={language.code}
-                >
-                  <form.AppField name={`translations.${language.code}.name`}>
+              </form.Field>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Pack Variants</CardTitle>
+                  <CardDescription>
+                    Each variant is a set of items, fixed or for the customer to
+                    choose. Its stock follows its contents.
+                  </CardDescription>
+                  <CardAction>
+                    <form.Subscribe selector={(state) => state.fieldMeta}>
+                      {(fieldMeta) => (
+                        <LanguageSwitch
+                          fieldMeta={fieldMeta}
+                          onChange={setShown}
+                          value={shown}
+                        />
+                      )}
+                    </form.Subscribe>
+                  </CardAction>
+                </CardHeader>
+                <CardContent>
+                  <form.Field name="variants">
                     {(field) => (
-                      <field.TextField
-                        autoComplete="off"
-                        description={
-                          language.enabled
-                            ? "Lowercase. The pack URL follows the name."
-                            : "Optional until this language goes live."
-                        }
-                        label="Name"
-                        onChange={(e) =>
-                          form.setFieldValue("translations", (texts) =>
-                            withText(texts, language.code, {
-                              description: "",
-                              ...texts[language.code],
-                              name: e.target.value.toLowerCase(),
-                            }),
-                          )
-                        }
-                        placeholder={
-                          language.code === locale
-                            ? "e.g. discovery box"
-                            : form.getFieldValue("translations")[locale]?.name
-                        }
-                        spellCheck={false}
-                        value={field.state.value ?? ""}
+                      <PackVariants
+                        key={saved?.version ?? "new"}
+                        onChange={field.handleChange}
+                        pack={saved}
+                        shown={shown}
+                        value={field.state.value}
                       />
                     )}
-                  </form.AppField>
-                  <form.AppField
-                    name={`translations.${language.code}.description`}
-                  >
-                    {(field) => (
-                      <field.TextareaField
-                        className="min-h-32"
-                        label="Description"
-                        onChange={(e) =>
-                          form.setFieldValue("translations", (texts) =>
-                            withText(texts, language.code, {
-                              name: "",
-                              ...texts[language.code],
-                              description: e.target.value,
-                            }),
-                          )
-                        }
-                        value={field.state.value ?? ""}
-                      />
-                    )}
-                  </form.AppField>
-                </fieldset>
-              ))}
-            </FieldGroup>
-          </CardContent>
-        </Card>
+                  </form.Field>
+                </CardContent>
+              </Card>
+            </div>
 
-        <form.Field name="images">
-          {(field) => (
-            <ImagesCard
-              description="For the pack itself. Drag to reorder: the first is the cover. Items keep their own photos, shown in “Dans ce coffret”."
-              onChange={field.handleChange}
-              value={field.state.value}
-            />
-          )}
-        </form.Field>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Pack Variants</CardTitle>
-            <CardDescription>
-              Each variant is a set of items, fixed or for the customer to
-              choose. Its stock follows its contents.
-            </CardDescription>
-            <CardAction>
-              <form.Subscribe selector={(state) => state.fieldMeta}>
-                {(fieldMeta) => (
-                  <LanguageSwitch
-                    fieldMeta={fieldMeta}
-                    onChange={setShown}
-                    value={shown}
+            <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
+              <form.Field name="status">
+                {(field) => (
+                  <StatusCard
+                    filled={false}
+                    hint="A pack goes live only once every item in it is published."
+                    onChange={field.handleChange}
+                    value={field.state.value}
                   />
                 )}
-              </form.Subscribe>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <form.Field name="variants">
-              {(field) => (
-                <PackVariants
-                  key={saved?.version ?? "new"}
-                  onChange={field.handleChange}
-                  pack={saved}
-                  shown={shown}
-                  value={field.state.value}
-                />
-              )}
-            </form.Field>
-          </CardContent>
-        </Card>
-      </div>
+              </form.Field>
 
-      <aside className="grid gap-6 @3xl/main:sticky @3xl/main:top-16">
-        <form.Field name="status">
-          {(field) => (
-            <StatusCard
-              filled={false}
-              hint="A pack goes live only once every item in it is published."
-              onChange={field.handleChange}
-              value={field.state.value}
-            />
-          )}
-        </form.Field>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Pack</CardTitle>
+                  <CardDescription>
+                    Packs have no category: shoppers find them through
+                    collections. Each item keeps its own page and stock.
+                  </CardDescription>
+                </CardHeader>
+              </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Pack</CardTitle>
-            <CardDescription>
-              Packs have no category: shoppers find them through collections.
-              Each item keeps its own page and stock.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-
-        <form.Field name="collectionIds">
-          {(field) => (
-            <CollectionsCard
-              collections={collections}
-              filled={false}
-              onChange={field.handleChange}
-              onCollections={setCollections}
-              onDeleted={(id) =>
-                flushSync(() =>
-                  setSaved(
-                    (current) =>
-                      current && {
-                        ...current,
-                        collectionIds: current.collectionIds.filter(
-                          (other) => other !== id,
+              <form.Field name="collectionIds">
+                {(field) => (
+                  <CollectionsCard
+                    collections={collections}
+                    filled={false}
+                    onChange={field.handleChange}
+                    onCollections={setCollections}
+                    onDeleted={(id) =>
+                      flushSync(() =>
+                        setSaved(
+                          (current) =>
+                            current && {
+                              ...current,
+                              collectionIds: current.collectionIds.filter(
+                                (other) => other !== id,
+                              ),
+                            },
                         ),
-                      },
-                  ),
-                )
-              }
-              value={field.state.value}
-            />
-          )}
-        </form.Field>
+                      )
+                    }
+                    value={field.state.value}
+                  />
+                )}
+              </form.Field>
 
-        <form.Subscribe selector={(state) => state.values}>
-          {(values) => <Readiness pack={saved} values={values} />}
-        </form.Subscribe>
+              <form.Subscribe selector={(state) => state.values}>
+                {(values) => <Readiness pack={saved} values={values} />}
+              </form.Subscribe>
 
-        {saved ? (
-          <DeleteProductCard
-            description="Past orders keep their lines. Items and their stock stay untouched."
-            noun="Pack"
-            onConflict={(problem) =>
-              setConflict(conflictOf(problem, linkOf, "deleted"))
-            }
-            product={saved}
-          />
-        ) : null}
-      </aside>
+              {saved ? (
+                <DeleteProductCard
+                  description="Past orders keep their lines. Items and their stock stay untouched."
+                  noun="Pack"
+                  onConflict={(problem) =>
+                    setConflict(conflictOf(problem, linkOf, "deleted"))
+                  }
+                  product={saved}
+                />
+              ) : null}
+            </aside>
+          </fieldset>
+        )}
+      </form.Subscribe>
 
       <PackConflictDialog
         conflict={conflict}

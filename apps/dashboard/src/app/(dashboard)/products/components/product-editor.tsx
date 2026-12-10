@@ -624,7 +624,10 @@ export function ProductEditor({
   const formRef = useRef<HTMLFormElement>(null);
 
   const packOf = (id: string) => packsOf(saved, locale).get(id);
-  const refused = (problem: object, status: Product["status"]) => {
+  const refused = (
+    problem: Parameters<typeof problemMessage>[0],
+    status: Product["status"],
+  ) => {
     if (isPackProblem(problem)) {
       setConflict(conflictOf(problem, packOf, STATUS_ACTIONS[status]));
       return;

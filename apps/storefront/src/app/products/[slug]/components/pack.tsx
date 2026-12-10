@@ -527,7 +527,7 @@ function ChoiceSlot({
   const [pages, setPages] = useState<
     Record<string, { next: string | null; picks: Pickable[] }>
   >({});
-  const [loading, setLoading] = useState<string>();
+  const [loading, setLoading] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState(false);
   const count = chosen.reduce((sum, { quantity }) => sum + quantity, 0);
   const single = slot.quantity === 1;
@@ -535,7 +535,10 @@ function ChoiceSlot({
     chosen.find(({ key }) => key === pick.key)?.quantity ?? 0;
 
   const loadMore = async (option: Collection) => {
-    setLoading(option.id);
+    if (loading.has(option.id)) {
+      return;
+    }
+    setLoading((previous) => new Set(previous).add(option.id));
     try {
       const { data, error } = await api
         .products({ id: packId })
@@ -559,7 +562,11 @@ function ChoiceSlot({
     } catch {
       setFailed(true);
     } finally {
-      setLoading(undefined);
+      setLoading((previous) => {
+        const next = new Set(previous);
+        next.delete(option.id);
+        return next;
+      });
     }
   };
 
@@ -584,12 +591,20 @@ function ChoiceSlot({
       )}
       {slot.options.map((option) => {
         const page = pages[option.id];
-        const picks =
+        const listed =
           "collectionId" in option
             ? (page?.picks ?? option.variants).map((pickable) =>
                 pickOf(option, pickable),
               )
             : picksOf(option);
+        const picks = [
+          ...chosen.filter(
+            ({ key, optionId }) =>
+              optionId === option.id &&
+              !listed.some((pick) => pick.key === key),
+          ),
+          ...listed,
+        ];
         const more =
           "collectionId" in option &&
           (page ? page.next !== null : option.variants.length === INLINE_PICKS);
@@ -612,11 +627,11 @@ function ChoiceSlot({
             {more ? (
               <button
                 className={`${ghost} justify-self-start`}
-                disabled={loading === option.id}
+                disabled={loading.has(option.id)}
                 onClick={() => loadMore(option)}
                 type="button"
               >
-                {loading === option.id
+                {loading.has(option.id)
                   ? m.catalog_loading()
                   : m.catalog_more_picks()}
               </button>

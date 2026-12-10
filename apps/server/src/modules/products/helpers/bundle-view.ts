@@ -140,6 +140,17 @@ const eligible = (option: LoadedOption) =>
       : [],
   );
 
+const optionPrice = (option: LoadedOption) => {
+  if (option.variant) {
+    return option.variant.price;
+  }
+  if (option.inventory) {
+    return 0;
+  }
+  const prices = eligible(option).map(({ variant }) => variant.price);
+  return prices.length ? Math.min(...prices) : undefined;
+};
+
 function optionView(option: LoadedOption): BundleOption {
   const { id, priceDelta, variant, inventory, collection } = option;
   if (variant) {
@@ -160,6 +171,7 @@ function optionView(option: LoadedOption): BundleOption {
     collectionId: picked.id,
     collectionName: textByLocale(picked.translations, "name"),
     priceDelta,
+    cheapestPrice: optionPrice(option) ?? null,
     variants: eligible(option)
       .map(({ variant: one, product }) => pickView(one, product))
       .toSorted(
@@ -169,17 +181,6 @@ function optionView(option: LoadedOption): BundleOption {
       .slice(0, INLINE_PICKS),
   };
 }
-
-const optionPrice = (option: LoadedOption) => {
-  if (option.variant) {
-    return option.variant.price;
-  }
-  if (option.inventory) {
-    return 0;
-  }
-  const prices = eligible(option).map(({ variant }) => variant.price);
-  return prices.length ? Math.min(...prices) : undefined;
-};
 
 const leastDelta = (options: LoadedOption[]) => {
   const open = options.filter(

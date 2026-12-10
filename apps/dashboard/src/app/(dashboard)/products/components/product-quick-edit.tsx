@@ -544,7 +544,7 @@ function PackPeek({
           A pack: change its contents, prices and texts in the pack editor.
         </SheetDescription>
       </SheetHeader>
-      <div className="grid gap-4 px-4">
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-4">
         {view.variants.map((variant) => (
           <section className="grid gap-1.5 text-sm" key={variant.id}>
             <h3 className="flex justify-between font-medium first-letter:uppercase">

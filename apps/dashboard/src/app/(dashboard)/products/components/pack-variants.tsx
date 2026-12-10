@@ -369,16 +369,21 @@ const slotPrice = ({ options, quantity }: SlotDraft) => {
     : null;
 };
 
+const swappable = ({ id, slots }: VariantDraft, above: number) => {
+  const [upper, lower] = [slots[above], slots[above + 1]];
+  return Boolean(upper && lower && (!id || (upper.id && lower.id)));
+};
+
 function SlotRow({
   index,
-  last,
+  moves,
   onChange,
   onMove,
   onRemove,
   slot,
 }: {
   index: number;
-  last: boolean;
+  moves: { down: boolean; up: boolean };
   onChange: (slot: SlotDraft) => void;
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
@@ -453,6 +458,22 @@ function SlotRow({
           <div className="flex items-center gap-2.5">
             <OptionIcon option={first} />
             <OptionName option={first} />
+            <Field className="ml-auto w-24 shrink-0 gap-0">
+              <FieldLabel className="sr-only" htmlFor={first.key}>
+                Extra charge for {first.name}
+              </FieldLabel>
+              <PriceInput
+                className="h-7 text-xs"
+                id={first.key}
+                onChange={(cents) =>
+                  setOption(first.key, {
+                    priceDelta: Number.isNaN(cents) ? 0 : cents,
+                  })
+                }
+                placeholder="+0.00"
+                value={first.priceDelta}
+              />
+            </Field>
           </div>
         ) : null}
         {slot.options.length < ProductModel.MAX_SLOT_OPTIONS &&
@@ -504,7 +525,7 @@ function SlotRow({
         <div className="flex justify-end gap-0.5">
           <Button
             aria-label={`Move ${name} up`}
-            disabled={index === 0}
+            disabled={!moves.up}
             onClick={() => onMove(-1)}
             size="icon-sm"
             type="button"
@@ -514,7 +535,7 @@ function SlotRow({
           </Button>
           <Button
             aria-label={`Move ${name} down`}
-            disabled={last}
+            disabled={!moves.down}
             onClick={() => onMove(1)}
             size="icon-sm"
             type="button"
@@ -749,7 +770,10 @@ export function PackVariants({
                     <SlotRow
                       index={index}
                       key={slot.key}
-                      last={index === selected.slots.length - 1}
+                      moves={{
+                        up: swappable(selected, index - 1),
+                        down: swappable(selected, index),
+                      }}
                       onChange={(next) =>
                         setSlots(
                           selected.slots.map((one) =>

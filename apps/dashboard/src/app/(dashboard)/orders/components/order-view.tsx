@@ -466,7 +466,7 @@ function PackContents({ item }: { item: Order["items"][number] }) {
               <span aria-hidden="true">└ </span>
               {child.productSlug ? (
                 <Link
-                  className="text-foreground underline-offset-4 first-letter:uppercase hover:underline"
+                  className="text-foreground relative z-10 underline-offset-4 first-letter:uppercase hover:underline"
                   params={{ slug: child.productSlug }}
                   to="/products/:slug"
                 >
@@ -485,7 +485,9 @@ function PackContents({ item }: { item: Order["items"][number] }) {
             </td>
             <td className="px-2 text-right">× {child.quantity}</td>
             <td className="px-2 text-right">
-              {child.unitPrice ? formatPrice(child.unitPrice) : "—"}
+              {child.unitPrice || child.variantId !== null
+                ? formatPrice(child.unitPrice)
+                : "—"}
             </td>
             <td
               className="text-foreground pl-2 text-right"

@@ -8,6 +8,7 @@ import { adminView } from "@spice-world/server/modules/products/model";
 import { testDb } from "../setup";
 import {
   createSessionCookie,
+  createTestCategory,
   createTestStock,
   createTestVariant,
   expectDefined,
@@ -49,6 +50,41 @@ describe.concurrent("GET /products/components", () => {
         available: 7,
         stockState: "in",
       }),
+    ]);
+  });
+
+  it("finds one variant by its product's name and its attribute value", async () => {
+    const category = await createTestCategory({
+      testDb,
+      attributeCount: 1,
+      attributeValueCount: 2,
+    });
+    const [small, large] = category.attributes[0]?.values ?? [];
+    expectDefined(small);
+    expectDefined(large);
+    const name = `spice ${randomLowerString(12)}`;
+    const { data: product, error: productError } = await api.products.post({
+      translations: translated(name),
+      status: "PUBLISHED",
+      categoryId: category.id,
+      images: [{ position: 0, file: file(cumin) }],
+      variants: [small, large].map(({ id }) => ({
+        price: 500,
+        sku: id,
+        attributeValueIds: [id],
+        stock: null,
+      })),
+    });
+    expect(productError).toBeNull();
+    expectDefined(product);
+
+    const { data, error } = await api.products.components.get({
+      query: { q: `${name} ${large.value}` },
+    });
+
+    expect(error).toBeNull();
+    expect(data?.variants).toEqual([
+      expect.objectContaining({ productId: product.id, sku: large.id }),
     ]);
   });
 
