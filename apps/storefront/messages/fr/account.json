@@ -91,5 +91,11 @@
   "account_assistant_write": "Autorisé le {date} · Lecture et modifications",
   "account_assistants_empty": "Aucun assistant n’a accès à votre compte.",
   "account_assistant_revoke": "Retirer l’accès",
-  "account_assistant_revoke_confirm": "Confirmer le retrait"
+  "account_assistant_revoke_confirm": "Confirmer le retrait",
+  "account_connect_title": "Connecter un assistant",
+  "account_connect_hint": "Ajoutez cette adresse à un assistant IA compatible avec les connecteurs MCP, puis connectez-vous pour autoriser l’accès.",
+  "account_connect_claude": "Dans Claude : Personnaliser → Connecteurs → Ajouter un connecteur personnalisé.",
+  "account_connect_copy": "Copier",
+  "account_connect_copied": "Copié",
+  "account_connect_copy_failed": "Copie impossible. Sélectionnez l’adresse pour la copier."
 }

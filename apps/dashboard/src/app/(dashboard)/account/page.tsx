@@ -14,6 +14,7 @@ import { api, authClient } from "../../../lib/api";
 import { AccountRail } from "./components/account-rail";
 import { ApiKeysCard } from "./components/api-keys-card";
 import { AppsCard } from "./components/apps-card";
+import { ConnectCard } from "./components/connect-card";
 import { PasskeysCard } from "./components/passkeys-card";
 import { PasswordCard } from "./components/password-card";
 import {
@@ -40,7 +41,7 @@ export const route = defineRoute("/(dashboard)/account/")
       { additionalProperties: false },
     ),
   })
-  .loader(async ({ headers: { cookie } }) => {
+  .loader(async ({ headers: { cookie }, request }) => {
     const fetchOptions = { headers: { cookie: cookie ?? "" } };
     const requests = (async () => {
       try {
@@ -95,11 +96,12 @@ export const route = defineRoute("/(dashboard)/account/")
     return defer({
       currentSession: session.data.session.id,
       lists,
+      mcpUrl: new URL("/mcp", request.url).href,
       me: session.data.user,
     });
   })
   .head(() => ({ meta: [{ title: "Account — Spice World" }] }))
-  .page(({ currentSession, lists, me, query }) => {
+  .page(({ currentSession, lists, mcpUrl, me, query }) => {
     const navigate = useNavigate();
     const [isPending, startTransition] = useTransition();
     const [current, setCurrent] = useOptimistic<Tab>(query.tab ?? "profile");
@@ -226,6 +228,7 @@ export const route = defineRoute("/(dashboard)/account/")
                           current={currentSession}
                           sessions={sessions}
                         />
+                        <ConnectCard mcpUrl={mcpUrl} />
                         <AppsCard apps={apps} />
                         <ApiKeysCard apiKeys={apiKeys} />
                       </>
