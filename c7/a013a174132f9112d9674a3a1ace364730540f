@@ -1,0 +1,19 @@
+apps/dashboard/src/app/(dashboard)/account/components/connect-card.tsx
+  s_e960790a3f85d1::t_e61cb3a955b254 98-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c7a013a174132f9112d9674a3a1ace364730540f",
+  "prompts": {},
+  "sessions": {
+    "s_e960790a3f85d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eddf2f2a-b582-40f3-a2f2-c7899570ae8f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
