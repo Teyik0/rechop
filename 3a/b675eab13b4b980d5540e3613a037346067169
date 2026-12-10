@@ -1,0 +1,25 @@
+apps/dashboard/src/app/(dashboard)/products/components/product-variants.tsx
+  s_f7b6c6397f52e7::t_8dc6cafbf731f8 601,618,697,1803
+apps/server/tests/products/post.test.ts
+  s_f7b6c6397f52e7::t_72107cd101f18e 85
+  s_f7b6c6397f52e7::t_a3f1d9c2c083b0 72-84,86-93
+  s_f7b6c6397f52e7::t_ef1b179bb0ee74 94-96
+apps/server/src/modules/products/model.ts
+  s_f7b6c6397f52e7::t_053f221c234b2a 439,459
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3ab675eab13b4b980d5540e3613a037346067169",
+  "prompts": {},
+  "sessions": {
+    "s_f7b6c6397f52e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67d97d6f-09ca-4c16-8ecb-8deb5fcd730d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
