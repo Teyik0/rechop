@@ -88,6 +88,7 @@ import {
   planCollections,
   setCollections,
 } from "./helpers/collections";
+import { searchComponents } from "./helpers/components";
 import { insertImages, uploadImages, writeImages } from "./helpers/images";
 import {
   available,
@@ -282,6 +283,10 @@ export const productService = {
     return visible ? { comments, total } : new ProductNotFound();
   },
 
+  async components(query: ProductModel.componentsQuery) {
+    return await searchComponents(query);
+  },
+
   async getById(query: uuidGuard & ProductModel.countQuery) {
     return (await find(query)) ?? new ProductNotFound();
   },
@@ -396,40 +401,53 @@ export const productService = {
       byStatus.innerJoin(productListingTable, listedProduct);
       byCategory.innerJoin(productListingTable, listedProduct);
     }
-    const [statuses, [byStock], categories, [stats]] = await Promise.all([
-      byStatus
-        .where(listingFilters({ ...query, status: undefined }))
-        .groupBy(productTable.status),
-      db
-        .select({
-          low: counted(eq(state, "low")),
-          out: counted(eq(state, "out")),
-        })
-        .from(productTable)
-        .innerJoin(productTranslationTable, translated)
-        .innerJoin(productListingTable, listedProduct)
-        .where(listingFilters({ ...query, stock: undefined })),
-      byCategory
-        .where(
-          and(
-            listingFilters({ ...query, categories: undefined }),
-            isNotNull(productTable.categoryId),
-          ),
-        )
-        .groupBy(productTable.categoryId),
-      db
-        .select({
-          all: count(),
-          published: counted(eq(productTable.status, "PUBLISHED")),
-          draft: counted(eq(productTable.status, "DRAFT")),
-          low: counted(eq(state, "low")),
-          out: counted(eq(state, "out")),
-        })
-        .from(productTable)
-        .innerJoin(productTranslationTable, translated)
-        .innerJoin(productListingTable, listedProduct)
-        .where(listingFilters({ locale: query.locale, name: query.name })),
-    ]);
+    const byKind = db
+      .select({
+        single: counted(eq(productTable.kind, "SINGLE")),
+        bundle: counted(eq(productTable.kind, "BUNDLE")),
+      })
+      .from(productTable)
+      .innerJoin(productTranslationTable, translated)
+      .$dynamic();
+    if (query.stock) {
+      byKind.innerJoin(productListingTable, listedProduct);
+    }
+    const [statuses, [byStock], categories, [stats], [kinds]] =
+      await Promise.all([
+        byStatus
+          .where(listingFilters({ ...query, status: undefined }))
+          .groupBy(productTable.status),
+        db
+          .select({
+            low: counted(eq(state, "low")),
+            out: counted(eq(state, "out")),
+          })
+          .from(productTable)
+          .innerJoin(productTranslationTable, translated)
+          .innerJoin(productListingTable, listedProduct)
+          .where(listingFilters({ ...query, stock: undefined })),
+        byCategory
+          .where(
+            and(
+              listingFilters({ ...query, categories: undefined }),
+              isNotNull(productTable.categoryId),
+            ),
+          )
+          .groupBy(productTable.categoryId),
+        db
+          .select({
+            all: count(),
+            published: counted(eq(productTable.status, "PUBLISHED")),
+            draft: counted(eq(productTable.status, "DRAFT")),
+            low: counted(eq(state, "low")),
+            out: counted(eq(state, "out")),
+          })
+          .from(productTable)
+          .innerJoin(productTranslationTable, translated)
+          .innerJoin(productListingTable, listedProduct)
+          .where(listingFilters({ locale: query.locale, name: query.name })),
+        byKind.where(listingFilters({ ...query, kind: undefined })),
+      ]);
     const counts: ProductModel.facets["status"] = {
       ALL: 0,
       PUBLISHED: 0,
@@ -442,6 +460,11 @@ export const productService = {
     }
     return {
       status: counts,
+      kind: {
+        ALL: (kinds?.single ?? 0) + (kinds?.bundle ?? 0),
+        SINGLE: kinds?.single ?? 0,
+        BUNDLE: kinds?.bundle ?? 0,
+      },
       stock: byStock ?? { low: 0, out: 0 },
       category: Object.fromEntries(
         categories.map((c) => [c.categoryId, c.count]),

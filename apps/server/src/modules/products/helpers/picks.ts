@@ -10,13 +10,12 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
-import { nameTexts } from "../../locales/helpers/translations";
 import { PickOptionNotFound, ProductNotFound } from "../errors";
 import type * as ProductModel from "../model";
 import { MAX_PICKABLE_VARIANTS } from "../model";
 import { pickView } from "./bundle-view";
 import { available } from "./listing";
-import { pickableVariant } from "./queries";
+import { componentTexts, pickableVariant } from "./queries";
 
 interface Cursor {
   out: boolean;
@@ -129,7 +128,10 @@ export async function pagePicks(
         where: { id: { in: page.map((row) => row.variantId) } },
         with: {
           ...pickableVariant.with,
-          product: { columns: { id: true }, with: { translations: nameTexts } },
+          product: {
+            columns: { id: true, status: true },
+            with: { translations: componentTexts },
+          },
         },
       })
     : [];

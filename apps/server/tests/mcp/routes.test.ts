@@ -221,6 +221,7 @@ describe.concurrent("MCP", () => {
       "remove_language",
       "revenue",
       "search_discount_targets",
+      "search_pack_components",
       "update_category",
       "update_discount",
       "update_language",

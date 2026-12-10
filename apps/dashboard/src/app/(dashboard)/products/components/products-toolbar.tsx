@@ -17,7 +17,12 @@ import {
   ToggleGroupItem,
 } from "@spice-world/ui/components/toggle-group";
 import { Link } from "@teyik0/furin/link";
-import { ListFilterIcon, PackageIcon, PlusIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ListFilterIcon,
+  PackageIcon,
+  PlusIcon,
+} from "lucide-react";
 
 import {
   ActiveFilters,
@@ -40,6 +45,12 @@ const SORTS = {
   stock: "Stock",
   level: "Stock Level",
 } satisfies Record<NonNullable<ProductsQuery["sortBy"]>, string>;
+
+const KINDS = [
+  ["ALL", "All", undefined],
+  ["SINGLE", "Products", "SINGLE"],
+  ["BUNDLE", "Packs", "BUNDLE"],
+] as const;
 
 const STOCK_LABELS = { low: "Low", out: "Out of Stock" } as const;
 const PACK_ONLY_LABELS = {
@@ -124,6 +135,30 @@ export function ProductsToolbar({
           value={query.name}
         />
         <ToggleGroup
+          aria-label="Kind"
+          className="bg-muted p-0.5"
+          onValueChange={([value]) => {
+            if (value) {
+              update({ kind: KINDS.find(([kind]) => kind === value)?.[2] });
+            }
+          }}
+          spacing={0.5}
+          value={[query.kind ?? "ALL"]}
+        >
+          {KINDS.map(([kind, text]) => (
+            <ToggleGroupItem
+              className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
+              key={kind}
+              value={kind}
+            >
+              {text}
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {formatCount(facets.kind[kind])}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <ToggleGroup
           aria-label="Status"
           className="bg-muted p-0.5"
           onValueChange={([value]) => {
@@ -202,14 +237,40 @@ export function ProductsToolbar({
           sortDir={query.sortDir ?? "asc"}
           sorts={SORTS}
         />
-        <Button
-          className="ml-auto"
-          nativeButton={false}
-          render={<Link to="/products/new" />}
-        >
-          <PlusIcon data-icon="inline-start" />
-          New Product
-        </Button>
+        <div className="ml-auto flex">
+          <Button
+            className="rounded-r-none"
+            nativeButton={false}
+            render={<Link to="/products/new" />}
+          >
+            <PlusIcon data-icon="inline-start" />
+            New Product
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  aria-label="More ways to create"
+                  className="border-primary-foreground/25 rounded-l-none border-l"
+                  size="icon"
+                />
+              }
+            >
+              <ChevronDownIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuItem
+                className="grid gap-0.5"
+                render={<Link search={{ kind: "BUNDLE" }} to="/products/new" />}
+              >
+                <span className="font-medium">New Pack</span>
+                <span className="text-muted-foreground text-xs">
+                  Several variants sold together
+                </span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       <ActiveFilters
@@ -253,6 +314,7 @@ export function ProductsToolbar({
         onClear={() =>
           update({
             name: undefined,
+            kind: undefined,
             categories: undefined,
             stock: undefined,
             bundleOnly: undefined,

@@ -218,7 +218,7 @@ export const countQuery = t.ObjectClosed({
 export type countQuery = UnwrapSchema<typeof countQuery>;
 export const facetsQuery = t.Pick(
   getQuery,
-  ["locale", "name", "categories", "status", "stock", "bundleOnly"],
+  ["locale", "name", "categories", "status", "kind", "stock", "bundleOnly"],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -230,6 +230,10 @@ export const facets = t.ObjectClosed({
     DRAFT: t.Integer(),
     ARCHIVED: t.Integer(),
   }),
+  kind: t.ObjectClosed(
+    { ALL: t.Integer(), SINGLE: t.Integer(), BUNDLE: t.Integer() },
+    { description: "Products and packs matching every other filter." },
+  ),
   stock: t.ObjectClosed({ low: t.Integer(), out: t.Integer() }),
   category: t.Record(t.String(), t.Integer()),
   stats: t.ObjectClosed({
@@ -664,6 +668,8 @@ const pickable = <T extends Text>(text: T) =>
     variantId: uuid,
     productId: uuid,
     productName: text,
+    productSlug: text,
+    productStatus,
     label: t.Nullable(text),
     sku: t.Nullable(t.String()),
     price: t.Integer(),
@@ -728,6 +734,52 @@ const picksPage = <T extends Text>(text: T) =>
 export const picksResult = picksPage(translated);
 export type picksResult = UnwrapSchema<typeof picksResult>;
 export const publicPicksResult = picksPage(t.String());
+
+export const MAX_COMPONENT_HITS = 10;
+export const componentsQuery = t.ObjectClosed({
+  q: t.String({
+    minLength: 1,
+    maxLength: 100,
+    description:
+      "Part of a product name in any language, a SKU, a stock name or a collection name.",
+  }),
+});
+export type componentsQuery = UnwrapSchema<typeof componentsQuery>;
+
+export const componentsResult = t.ObjectClosed({
+  variants: t.Array(
+    t.ObjectClosed({
+      ...pickable(translated).properties,
+      available: t.Nullable(stockAmount, {
+        description:
+          "Units its stock can sell now, or null when no stock limits it.",
+      }),
+    }),
+    {
+      maxItems: MAX_COMPONENT_HITS,
+      description:
+        "Variants of draft or published single products: archived products and packs never go in a pack.",
+    },
+  ),
+  stocks: t.Array(
+    t.ObjectClosed({
+      inventoryId: uuid,
+      name: t.String(),
+      owner: t.Nullable(translated, {
+        description:
+          "The product owning the stock, or null for a shared stock such as packaging.",
+      }),
+      available: stockAmount,
+      stockState,
+    }),
+    { maxItems: MAX_COMPONENT_HITS },
+  ),
+  collections: t.Array(
+    t.ObjectClosed({ collectionId: uuid, name: translated }),
+    { maxItems: MAX_COMPONENT_HITS },
+  ),
+});
+export type componentsResult = UnwrapSchema<typeof componentsResult>;
 
 const bundleSlots = <O extends Parameters<typeof t.ArrayUnbounded>[0]>(
   options: O,

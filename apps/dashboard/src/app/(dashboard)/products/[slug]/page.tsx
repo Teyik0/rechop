@@ -1,3 +1,4 @@
+import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import { adminCategory } from "@spice-world/server/modules/categories/model";
 import { resolveCategory } from "@spice-world/server/modules/locales/resolve";
 import { adminView } from "@spice-world/server/modules/products/model";
@@ -7,6 +8,8 @@ import { t } from "elysia";
 import { Page } from "../../../../components/page";
 import { EditorSkeleton } from "../../../../components/skeletons";
 import { api } from "../../../../lib/api";
+import { packView } from "../components/pack-draft";
+import { PackEditor } from "../components/pack-editor";
 import { ProductEditor } from "../components/product-editor";
 import { productView } from "../components/product-view";
 
@@ -39,7 +42,24 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
     }
     const view = adminView(product.data);
     if (view.kind === "BUNDLE") {
-      notFound();
+      const collections = (async () => {
+        const settled = await lists;
+        if ("error" in settled) {
+          throw settled.error;
+        }
+        const [, list] = settled.results;
+        if (list.error) {
+          throw list.error;
+        }
+        return {
+          categories: [] as CategoryModel.publicCategoryResult[],
+          collections: list.data,
+        };
+      })();
+      return defer({
+        options: collections,
+        product: packView(view, locale),
+      });
     }
     const { categoryId } = view;
     const options = (async () => {
@@ -85,13 +105,20 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       title={product.name}
     >
       <Await fallback={<EditorSkeleton />} key={product.id} resolve={options}>
-        {({ categories, collections }) => (
-          <ProductEditor
-            initialCategories={categories}
-            initialCollections={collections}
-            product={product}
-          />
-        )}
+        {(loaded) =>
+          product.kind === "BUNDLE" ? (
+            <PackEditor
+              initialCollections={loaded.collections}
+              pack={product}
+            />
+          ) : (
+            <ProductEditor
+              initialCategories={loaded.categories}
+              initialCollections={loaded.collections}
+              product={product}
+            />
+          )
+        }
       </Await>
     </Page>
   ));

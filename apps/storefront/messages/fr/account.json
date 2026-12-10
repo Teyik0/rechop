@@ -97,5 +97,6 @@
   "account_connect_claude": "Dans Claude : Personnaliser → Connecteurs → Ajouter un connecteur personnalisé.",
   "account_connect_copy": "Copier",
   "account_connect_copied": "Copié",
-  "account_connect_copy_failed": "Copie impossible. Sélectionnez l’adresse pour la copier."
+  "account_connect_copy_failed": "Copie impossible. Sélectionnez l’adresse pour la copier.",
+  "account_order_contents": "Contient : {items}"
 }

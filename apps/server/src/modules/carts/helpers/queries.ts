@@ -142,9 +142,7 @@ const readProducts = (
   tx
     .select({
       id: productTranslationTable.productId,
-      slug: sql<
-        string | null
-      >`case when ${productTable.kind} = 'SINGLE' then ${productTranslationTable.slug} end`,
+      slug: productTranslationTable.slug,
       image: sql<string | null>`(${tx
         .select({ urlThumb: imageTable.urlThumb })
         .from(imageTable)
@@ -153,10 +151,6 @@ const readProducts = (
         .limit(1)})`,
     })
     .from(productTranslationTable)
-    .innerJoin(
-      productTable,
-      eq(productTable.id, productTranslationTable.productId),
-    )
     .where(
       and(
         inArray(productTranslationTable.productId, productIds),

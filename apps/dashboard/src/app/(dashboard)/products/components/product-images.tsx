@@ -7,6 +7,13 @@ import * as ProductModel from "@spice-world/server/modules/products/model";
 import type { ImageResult } from "@spice-world/server/modules/shared";
 import { Badge } from "@spice-world/ui/components/badge";
 import { Button, buttonVariants } from "@spice-world/ui/components/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@spice-world/ui/components/card";
 import { standardSchema } from "@spice-world/ui/lib/schema";
 import { cn } from "@spice-world/ui/lib/utils";
 import {
@@ -89,6 +96,30 @@ const announcements = Accessibility.configure({
 
 const ACTION =
   "bg-background/85 hover:bg-background size-8 rounded-full backdrop-blur-sm";
+
+export function ImagesCard({
+  description,
+  onChange,
+  value,
+}: {
+  description: string;
+  onChange: (value: ImageDraft[]) => void;
+  value: ImageDraft[];
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Images</CardTitle>
+        <CardDescription>
+          Up to {ProductModel.MAX_IMAGES_PER_PRODUCT}. {description}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ProductImages onChange={onChange} value={value} />
+      </CardContent>
+    </Card>
+  );
+}
 
 export function ProductImages({
   onChange,

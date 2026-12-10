@@ -1,0 +1,124 @@
+import { describe, expect, it } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { collectionRouter } from "@spice-world/server/modules/collections";
+import { productsRouter } from "@spice-world/server/modules/products";
+
+import { testDb } from "../setup";
+import {
+  createSessionCookie,
+  createTestStock,
+  createTestVariant,
+  expectDefined,
+  file,
+  mockUtapi,
+  named,
+  randomLowerString,
+  translated,
+} from "../utils/helper";
+
+await mockUtapi();
+const headers = { cookie: await createSessionCookie(testDb) };
+const api = treaty(productsRouter, { headers });
+const collectionsApi = treaty(collectionRouter, { headers });
+const visitor = treaty(productsRouter);
+const cumin = `${import.meta.dir}/../public/cumin.webp`;
+
+describe.concurrent("GET /products/components", () => {
+  it("finds a single product's variant by SKU, with its price, status and units left", async () => {
+    const variant = await createTestVariant(testDb, {
+      price: 850,
+      stock: 7,
+      status: "DRAFT",
+    });
+    expectDefined(variant.sku);
+
+    const { data, error } = await api.products.components.get({
+      query: { q: variant.sku },
+    });
+
+    expect(error).toBeNull();
+    expect(data?.variants).toEqual([
+      expect.objectContaining({
+        variantId: variant.id,
+        productId: variant.productId,
+        price: 850,
+        productStatus: "DRAFT",
+        available: 7,
+        stockState: "in",
+      }),
+    ]);
+  });
+
+  it("leaves out the variants of archived products and of packs", async () => {
+    const archived = await createTestVariant(testDb, { status: "ARCHIVED" });
+    const component = await createTestVariant(testDb);
+    const sku = `PACK-${randomLowerString(10).toUpperCase()}`;
+    const { error: packError } = await api.products.post({
+      kind: "BUNDLE",
+      translations: translated(`pack ${randomLowerString(8)}`),
+      status: "DRAFT",
+      images: [{ position: 0, file: file(cumin) }],
+      variants: [
+        {
+          price: 900,
+          sku,
+          names: named("solo"),
+          slots: [{ quantity: 1, options: [{ variantId: component.id }] }],
+        },
+      ],
+    });
+    expect(packError).toBeNull();
+    expectDefined(archived.sku);
+
+    const [archivedHits, packHits] = await Promise.all([
+      api.products.components.get({ query: { q: archived.sku } }),
+      api.products.components.get({ query: { q: sku } }),
+    ]);
+
+    expect(archivedHits.data?.variants).toEqual([]);
+    expect(packHits.data?.variants).toEqual([]);
+  });
+
+  it("finds stocks and collections by name", async () => {
+    const tag = randomLowerString(12);
+    const stock = await createTestStock(testDb, {
+      name: `gift box ${tag}`,
+      onHand: 12,
+    });
+    const { data: collection, error: collectionError } =
+      await collectionsApi.collections.post({
+        handle: `boxes-${tag}`,
+        translations: named(`boxes ${tag}`),
+        productIds: [],
+      });
+    expect(collectionError).toBeNull();
+    expectDefined(collection);
+
+    const { data, error } = await api.products.components.get({
+      query: { q: tag },
+    });
+
+    expect(error).toBeNull();
+    expect(data?.stocks).toEqual([
+      {
+        inventoryId: stock.id,
+        name: `gift box ${tag}`,
+        owner: null,
+        available: 12,
+        stockState: "in",
+      },
+    ]);
+    expect(data?.collections).toEqual([
+      { collectionId: collection.id, name: { fr: `boxes ${tag}` } },
+    ]);
+  });
+
+  it("is for admins only", async () => {
+    const { error } = await visitor.products.components.get({
+      query: { q: "box" },
+    });
+
+    expect(error?.status).toBe(401);
+  });
+});

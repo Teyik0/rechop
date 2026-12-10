@@ -129,7 +129,7 @@ export const cart = t.ObjectClosed({
       productSlug: t.Nullable(
         t.String({
           description:
-            "The product page of a single product; null for a pack, which has no page of its own.",
+            "The page of the product or pack, in the requested locale; null when it has no text there.",
         }),
       ),
       productImage: t.Nullable(t.String()),

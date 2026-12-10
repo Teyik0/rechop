@@ -151,7 +151,7 @@ const incomplete = (draft: StockDraft) => {
   );
 };
 
-function PriceInput({
+export function PriceInput({
   onChange,
   value,
   ...props

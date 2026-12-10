@@ -973,6 +973,8 @@ describe.concurrent("Packs with choices", () => {
           variantId: extra.id,
           productId: extra.productId,
           productName: expect.any(Object),
+          productSlug: expect.any(Object),
+          productStatus: "PUBLISHED",
           label: null,
           sku: expect.any(String),
           price: 900,

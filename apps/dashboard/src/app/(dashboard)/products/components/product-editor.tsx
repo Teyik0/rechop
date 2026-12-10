@@ -45,7 +45,7 @@ import {
   TooltipTrigger,
 } from "@spice-world/ui/components/tooltip";
 import { standardSchema } from "@spice-world/ui/lib/schema";
-import { useNavigate } from "@teyik0/furin/link";
+import { Link, useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import {
@@ -81,8 +81,10 @@ import {
   productFormTool,
 } from "./chat-form";
 import { CollectionDialog, ProductCollections } from "./collection-dialog";
+import type { Linked, PackConflict, PackProblem } from "./pack-conflict";
+import { conflictOf, isPackProblem, PackConflictDialog } from "./pack-conflict";
 import { packOnly, soldInPack, unsoldText } from "./pack-only";
-import { draftsOf, imageOperations, ProductImages } from "./product-images";
+import { draftsOf, imageOperations, ImagesCard } from "./product-images";
 import { variantName } from "./product-quick-edit";
 import {
   layoutText,
@@ -109,7 +111,7 @@ import {
   unsentStocks,
 } from "./stock";
 
-const STATUS_HINTS = {
+export const STATUS_HINTS = {
   DRAFT: "Hidden from the store.",
   PUBLISHED: "Visible in the store.",
   ARCHIVED: "Hidden, kept for past orders.",
@@ -202,7 +204,7 @@ const fieldsOf = (translations: Translations, product?: Product) => ({
   collectionIds: product?.collectionIds ?? [],
 });
 
-const translationEdits = (
+export const translationEdits = (
   before: Translations,
   after: Translations,
 ): ProductModel.productTranslationEdits => ({
@@ -223,7 +225,7 @@ const translationEdits = (
   ),
 });
 
-const collectionChanges = (before: string[], after: string[]) => {
+export const collectionChanges = (before: string[], after: string[]) => {
   const add = after.filter((id) => !before.includes(id));
   const remove = before.filter((id) => !after.includes(id));
   return add.length || remove.length ? { add, remove } : undefined;
@@ -459,6 +461,16 @@ function Readiness({
     },
     ...packChecks(product, stock, locale),
   ];
+  return <ReadinessCard checks={checks} />;
+}
+
+export interface ReadinessCheck {
+  detail: string;
+  label: string;
+  ok: boolean;
+}
+
+export function ReadinessCard({ checks }: { checks: ReadinessCheck[] }) {
   const done = checks.filter(({ ok }) => ok).length;
   return (
     <Card>
@@ -505,6 +517,88 @@ function Readiness({
   );
 }
 
+const STATUS_ACTIONS = {
+  ARCHIVED: "archived",
+  DRAFT: "unpublished",
+  PUBLISHED: "saved",
+} satisfies Record<Product["status"], string>;
+
+const packsOf = (product: Product | undefined, locale: languageCode) => {
+  const packs = new Map<string, Linked & { variants: string[] }>();
+  for (const variant of product?.variants ?? []) {
+    for (const pack of variant.bundles) {
+      const text =
+        pack.translations[locale] ?? Object.values(pack.translations)[0];
+      const known = packs.get(pack.id) ?? {
+        id: pack.id,
+        name: text?.name ?? "unnamed pack",
+        slug: text?.slug ?? null,
+        status: pack.status,
+        variants: [],
+      };
+      known.variants.push(variantName(variant));
+      packs.set(pack.id, known);
+    }
+  }
+  return packs;
+};
+
+function InPacksCard({ product }: { product: Product }) {
+  const { locale } = useLocales();
+  const packs = [...packsOf(product, locale).values()];
+  if (!packs.length) {
+    return null;
+  }
+  const every = product.variants.length;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>In Packs</CardTitle>
+        <CardDescription>
+          Selling one of these packs takes from this product’s stock.
+        </CardDescription>
+        <CardAction className="text-muted-foreground text-sm tabular-nums">
+          {packs.length}
+        </CardAction>
+      </CardHeader>
+      <CardContent>
+        <ul className="grid gap-1 text-sm">
+          {packs.map((pack) => (
+            <li
+              className="odd:bg-muted/60 flex items-center justify-between gap-2 rounded-md px-2 py-1.5"
+              key={pack.id}
+            >
+              <span className="grid min-w-0">
+                {pack.slug ? (
+                  <Link
+                    className="truncate font-medium underline-offset-4 first-letter:uppercase hover:underline"
+                    params={{ slug: pack.slug }}
+                    to="/products/:slug"
+                  >
+                    {pack.name}
+                  </Link>
+                ) : (
+                  <span className="truncate">{pack.name}</span>
+                )}
+                <span className="text-muted-foreground truncate text-xs">
+                  {pack.variants.length === every && every > 1
+                    ? "Every variant"
+                    : LIST.format(pack.variants)}
+                </span>
+              </span>
+              {pack.status ? (
+                <Badge className={STATUS_BADGE[pack.status]}>
+                  {label(pack.status)}
+                </Badge>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ProductEditor({
   initialCategories,
   initialCollections,
@@ -523,10 +617,20 @@ export function ProductEditor({
   const [categories, setCategories] = useState(initialCategories);
   const [collections, setCollections] = useState(initialCollections);
   const [confirming, setConfirming] = useState(false);
+  const [conflict, setConflict] = useState<PackConflict | null>(null);
   const [blank] = useState(() => fields());
   const [discards, setDiscards] = useState(0);
   const confirmed = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+
+  const packOf = (id: string) => packsOf(saved, locale).get(id);
+  const refused = (problem: object, status: Product["status"]) => {
+    if (isPackProblem(problem)) {
+      setConflict(conflictOf(problem, packOf, STATUS_ACTIONS[status]));
+      return;
+    }
+    toast.error(problemMessage(problem));
+  };
 
   const form = useAppForm({
     defaultValues: saved ? fields(saved) : blank,
@@ -550,7 +654,7 @@ export function ProductEditor({
           : await api.products.post(postOf(value));
 
       if (error) {
-        toast.error(problemMessage(error.value));
+        refused(error.value, value.status);
         return;
       }
       if (data.kind === "BUNDLE") {
@@ -783,25 +887,15 @@ export function ProductEditor({
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Images</CardTitle>
-            <CardDescription>
-              Up to {ProductModel.MAX_IMAGES_PER_PRODUCT}. Drag to reorder: the
-              first is the cover, shown in listings and search.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form.Field name="images">
-              {(field) => (
-                <ProductImages
-                  onChange={field.handleChange}
-                  value={field.state.value}
-                />
-              )}
-            </form.Field>
-          </CardContent>
-        </Card>
+        <form.Field name="images">
+          {(field) => (
+            <ImagesCard
+              description="Drag to reorder: the first is the cover, shown in listings and search."
+              onChange={field.handleChange}
+              value={field.state.value}
+            />
+          )}
+        </form.Field>
 
         <form.Subscribe
           selector={(state) =>
@@ -923,12 +1017,27 @@ export function ProductEditor({
           )}
         </form.Field>
 
+        {saved ? <InPacksCard product={saved} /> : null}
+
         <form.Subscribe selector={(state) => state.values}>
           {(values) => <Readiness product={saved} values={values} />}
         </form.Subscribe>
 
-        {saved ? <DeleteProductCard product={saved} /> : null}
+        {saved ? (
+          <DeleteProductCard
+            onConflict={(problem) =>
+              setConflict(conflictOf(problem, packOf, "deleted"))
+            }
+            product={saved}
+          />
+        ) : null}
       </aside>
+
+      <PackConflictDialog
+        conflict={conflict}
+        onClose={() => setConflict(null)}
+        subject={saved?.name ?? "This product"}
+      />
 
       {saved ? (
         <ReplaceStockDialog
@@ -1064,7 +1173,7 @@ function CategoryCard({
   );
 }
 
-function CollectionsCard({
+export function CollectionsCard({
   collections,
   filled,
   onChange,
@@ -1124,12 +1233,14 @@ function CollectionsCard({
 
 type Status = Product["status"];
 
-function StatusCard({
+export function StatusCard({
   filled,
+  hint,
   onChange,
   value,
 }: {
   filled: boolean;
+  hint?: string;
   onChange: (status: Status) => void;
   value: Status;
 }) {
@@ -1140,6 +1251,7 @@ function StatusCard({
           Status
           <AiFilled when={filled} />
         </CardTitle>
+        {hint ? <CardDescription>{hint}</CardDescription> : null}
       </CardHeader>
       <CardContent>
         <ToggleGroup
@@ -1173,28 +1285,40 @@ function StatusCard({
   );
 }
 
-function DeleteProductCard({ product }: { product: Product }) {
+export function DeleteProductCard({
+  description = "Its variants and images go with it. This cannot be undone.",
+  noun = "Product",
+  onConflict,
+  product,
+}: {
+  description?: string;
+  noun?: string;
+  onConflict?: (problem: PackProblem) => void;
+  product: { id: string; name: string };
+}) {
   const navigate = useNavigate();
   return (
     <Card className="ring-destructive/25">
       <CardHeader>
-        <CardTitle>Delete Product</CardTitle>
-        <CardDescription>
-          Its variants and images go with it. This cannot be undone.
-        </CardDescription>
+        <CardTitle>Delete {noun}</CardTitle>
+        <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
         <ConfirmDelete
-          description="Its variants and images are deleted with it. This cannot be undone."
-          kind="Product"
+          description={description}
+          kind={noun}
           name={product.name}
           onConfirm={async () => {
             const { error } = await api.products({ id: product.id }).delete();
             if (error) {
+              if (onConflict && isPackProblem(error.value)) {
+                onConflict(error.value);
+                return;
+              }
               toastProblem(error.value);
               return;
             }
-            toast.success("Product deleted.");
+            toast.success(`${noun} deleted.`);
             await navigate({ to: "/products", replace: true });
           }}
           size="sm"

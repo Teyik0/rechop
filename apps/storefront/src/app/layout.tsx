@@ -75,6 +75,13 @@ export const route = defineRootRoute()
               <Link className={navLink} to="/collection">
                 {m.common_nav_catalog()}
               </Link>
+              <Link
+                className={`${navLink} max-sm:hidden`}
+                search={{ kind: "BUNDLE" }}
+                to="/collection"
+              >
+                {m.common_nav_packs()}
+              </Link>
               <Link className={navLink} to="/account">
                 {m.common_nav_account()}
               </Link>

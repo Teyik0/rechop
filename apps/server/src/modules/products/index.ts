@@ -78,6 +78,7 @@ const resolvePickable = <
   T extends {
     label: Parameters<typeof resolveText>[0] | null;
     productName: Parameters<typeof resolveText>[0];
+    productSlug: Parameters<typeof resolveText>[0];
   },
 >(
   pick: T,
@@ -85,6 +86,7 @@ const resolvePickable = <
 ) => ({
   ...pick,
   productName: resolveText(pick.productName, locale),
+  productSlug: resolveText(pick.productSlug, locale),
   label: pick.label && resolveText(pick.label, locale),
 });
 
@@ -204,6 +206,19 @@ export const productsRouter = new Elysia({
         ...query,
         ...(isAdmin(user) ? {} : { status: "PUBLISHED", forSale: true }),
       }),
+  )
+  .get(
+    "/components",
+    {
+      access: "admin",
+      query: ProductModel.componentsQuery,
+      response: { 200: ProductModel.componentsResult },
+      mcp: {
+        name: "search_pack_components",
+        description: `Search what can go in a pack slot, by name or SKU: variants of draft or published single products (variantId, with price and available units), stocks such as gift boxes (inventoryId) and collections (collectionId), ${ProductModel.MAX_COMPONENT_HITS} of each at most. Pass the ids as slot options to update_product.`,
+      },
+    },
+    async ({ query }) => await productService.components(query),
   )
   .get(
     "/facets",

@@ -29,7 +29,7 @@ import {
 } from "@spice-world/ui/components/tooltip";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
-import { CircleAlertIcon, PencilIcon } from "lucide-react";
+import { CircleAlertIcon, PackageIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { SortOption } from "../../../../components/filters";
@@ -408,13 +408,21 @@ export function ProductsTable({
                     <Badge className={STATUS_BADGE[product.status]}>
                       {label(product.status)}
                     </Badge>
+                    {product.kind === "BUNDLE" ? (
+                      <Badge variant="outline">
+                        <PackageIcon data-icon="inline-start" />
+                        Pack
+                      </Badge>
+                    ) : null}
                     <PackOnlyBadges {...product} />
                   </div>
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden md:table-cell">
-                  {(product.categoryId &&
-                    categoryName.get(product.categoryId)) ??
-                    "—"}
+                  {product.kind === "BUNDLE"
+                    ? "Pack"
+                    : ((product.categoryId &&
+                        categoryName.get(product.categoryId)) ??
+                      "—")}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   <Price {...product} />

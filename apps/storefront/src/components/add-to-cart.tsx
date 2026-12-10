@@ -4,36 +4,55 @@ import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
 
 import { api } from "../lib/api";
+import type { CartItems } from "../lib/cart";
 import {
   CART_CHANGE,
   cartError,
   codeOf,
   guestItems,
+  itemKey,
+  itemOf,
   saveGuestItems,
   stockError,
   withGuestCart,
   withQuantity,
 } from "../lib/cart";
+import { formatPrice } from "../lib/format";
 import { solid, textLink } from "../lib/styles";
 import { m } from "../paraglide/messages";
 import { Quantity } from "./quantity";
 
 type Outcome = { added: number } | { error: string } | undefined;
 
+interface Chosen {
+  optionId: string;
+  quantity: number;
+  variantId?: string;
+}
+
 type Held = readonly {
   variantId: string;
   quantity: number;
-  selections?: readonly unknown[];
+  selections?: readonly {
+    optionId: string;
+    quantity: number;
+    variantId?: string | null;
+  }[];
   giftOf?: string | null;
 }[];
 
 type Refusal = { error: string; room?: number } | undefined;
 
-const heldOf = (items: Held, variantId: string) =>
-  items.find(
-    (item) =>
-      item.variantId === variantId && !(item.selections?.length || item.giftOf),
-  )?.quantity ?? 0;
+const ISSUE_CODES = {
+  BUNDLE_ONLY: "VARIANT_BUNDLE_ONLY",
+  CHOICE_INCOMPLETE: "CHOICE_INCOMPLETE",
+  CHOICE_UNAVAILABLE: "CHOICE_UNAVAILABLE",
+  UNAVAILABLE: "VARIANT_NOT_AVAILABLE",
+} as const;
+
+const heldOf = (items: Held, item: CartItems[number]) =>
+  items.find((held) => !held.giftOf && itemKey(held) === itemKey(item))
+    ?.quantity ?? 0;
 
 const tooMany = (available: number, held: number): Refusal => ({
   error: stockError(available, held),
@@ -41,12 +60,11 @@ const tooMany = (available: number, held: number): Refusal => ({
 });
 
 async function addToAccount(
-  variantId: string,
-  quantity: number,
+  item: CartItems[number],
   locale: languageCode,
 ): Promise<Refusal> {
   const { error } = await api.account.cart.patch(
-    { items: { add: [{ variantId, quantity }] } },
+    { items: { add: [item] } },
     { query: { locale } },
   );
   if (!error) {
@@ -56,25 +74,21 @@ async function addToAccount(
   const body: unknown = error.value;
   if (typeof body === "object" && body !== null && "available" in body) {
     const { data: cart } = await api.account.cart.get({ query: { locale } });
-    return tooMany(
-      Number(body.available),
-      heldOf(cart?.lines ?? [], variantId),
-    );
+    return tooMany(Number(body.available), heldOf(cart?.lines ?? [], item));
   }
   return { error: cartError(codeOf(body)) };
 }
 
 async function addAsGuest(
-  variantId: string,
-  quantity: number,
+  item: CartItems[number],
   locale: languageCode,
 ): Promise<Refusal> {
   const guest = await guestItems();
   if (!guest) {
     return { error: cartError() };
   }
-  const held = heldOf(guest, variantId);
-  const items = withQuantity(guest, { variantId, quantity }, held + quantity);
+  const held = heldOf(guest, item);
+  const items = withQuantity(guest, item, held + item.quantity);
   const { data, error } = await api.cart.quote.post(
     { items },
     { query: { locale } },
@@ -83,20 +97,13 @@ async function addAsGuest(
     return { error: cartError() };
   }
   const line = data.lines.find(
-    (item) =>
-      item.variantId === variantId && !(item.selections.length || item.giftOf),
+    (quoted) => !quoted.giftOf && itemKey(quoted) === itemKey(item),
   );
   if (line?.issue === "INSUFFICIENT_STOCK") {
     return tooMany(line.available ?? 0, held);
   }
-  if (line?.issue === "BUNDLE_ONLY") {
-    return { error: cartError("VARIANT_BUNDLE_ONLY") };
-  }
-  if (line?.issue === "CHOICE_INCOMPLETE") {
-    return { error: cartError("CHOICE_INCOMPLETE") };
-  }
   if (!line || line.issue) {
-    return { error: cartError("VARIANT_NOT_AVAILABLE") };
+    return { error: cartError(ISSUE_CODES[line?.issue ?? "UNAVAILABLE"]) };
   }
   if (!saveGuestItems(items)) {
     return { error: cartError() };
@@ -105,15 +112,22 @@ async function addAsGuest(
 
 export function AddToCart({
   locale,
+  missing,
   name,
+  price,
+  selections = [],
   variant,
 }: {
   locale: languageCode;
+  missing?: string;
   name: string;
+  price?: number;
+  selections?: readonly Chosen[];
   variant?: publicProductResult["variants"][number];
 }) {
   const [quantity, setQuantity] = useState(1);
   const out = variant?.stockState === "out";
+  const blocked = !variant || out || Boolean(missing);
 
   const [outcome, add, pending] = useActionState<Outcome>(async () => {
     if (!variant) {
@@ -125,9 +139,10 @@ export function AddToCart({
     if (error && error.status !== 401) {
       return { error: cartError() };
     }
+    const item = itemOf({ quantity, selections, variantId: variant.id });
     const refusal = cart
-      ? await addToAccount(variant.id, quantity, locale)
-      : await withGuestCart(() => addAsGuest(variant.id, quantity, locale));
+      ? await addToAccount(item, locale)
+      : await withGuestCart(() => addAsGuest(item, locale));
     if (refusal?.room) {
       setQuantity(refusal.room);
     }
@@ -138,18 +153,24 @@ export function AddToCart({
     <form action={add} className="grid gap-3">
       <div className="flex gap-3">
         <Quantity
-          disabled={!variant || out || pending}
+          disabled={blocked || pending}
           label={name}
           onChange={setQuantity}
           value={quantity}
         />
         <button
           className={`${solid} flex-1 disabled:cursor-not-allowed`}
-          disabled={!variant || out || pending}
+          disabled={blocked || pending}
           type="submit"
         >
           {(pending && m.catalog_adding()) ||
-            (out ? m.catalog_sold_out() : m.catalog_add_to_cart())}
+            (out && m.catalog_sold_out()) ||
+            missing ||
+            (price === undefined
+              ? m.catalog_add_to_cart()
+              : m.catalog_add_to_cart_price({
+                  price: formatPrice(price * quantity),
+                }))}
         </button>
       </div>
       <p aria-live="polite" className="text-[13px] empty:hidden">

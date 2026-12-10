@@ -21,6 +21,7 @@ export type ProductsQuery = UnwrapSchema<typeof productsQuery>;
 export const listQuery = ({
   bundleOnly,
   categories,
+  kind,
   name,
   sortBy,
   sortDir,
@@ -29,6 +30,7 @@ export const listQuery = ({
 }: ProductsQuery) => ({
   bundleOnly,
   categories,
+  kind,
   name,
   sortBy,
   sortDir,

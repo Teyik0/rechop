@@ -397,7 +397,7 @@ describe.concurrent("cart choices", () => {
           quantity: 2,
           unitPrice: 1500 + 300 + 50,
           issue: null,
-          productSlug: null,
+          productSlug: expect.any(String),
         },
         { id: null, quantity: 1, issue: "CHOICE_INCOMPLETE" },
         { id: null, quantity: 1, issue: "CHOICE_INCOMPLETE" },

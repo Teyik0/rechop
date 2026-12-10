@@ -49,6 +49,11 @@ const countedStock = {
   lowStockAt: true,
 } as const;
 
+export const componentTexts = {
+  columns: { locale: true, name: true, slug: true },
+  orderBy: { locale: "asc" },
+} as const;
+
 export const pickableVariant = {
   columns: { id: true, sku: true, price: true, productId: true },
   orderBy: { id: "asc" },
@@ -323,8 +328,8 @@ export async function find(
                     with: {
                       ...pickableVariant.with,
                       product: {
-                        columns: { id: true },
-                        with: { translations: nameTexts },
+                        columns: { id: true, status: true },
+                        with: { translations: componentTexts },
                       },
                     },
                   },
@@ -340,7 +345,7 @@ export async function find(
                           product: {
                             columns: { id: true, status: true, kind: true },
                             with: {
-                              translations: nameTexts,
+                              translations: componentTexts,
                               variants: pickableVariant,
                             },
                           },

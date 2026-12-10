@@ -1,3 +1,4 @@
+import { resolveText } from "@spice-world/server/modules/locales/resolve";
 import * as ProductModel from "@spice-world/server/modules/products/model";
 import {
   AlertDialog,
@@ -50,8 +51,9 @@ import { toast } from "sonner";
 
 import { problemLines } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, label } from "../../../../lib/format";
+import { formatCount, formatPrice, label } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
+import { packView } from "./pack-draft";
 import type { Product } from "./product-view";
 import { productView } from "./product-view";
 import type { ProductsQuery } from "./products-query";
@@ -215,12 +217,7 @@ function Loaded({
     );
   }
   if (product?.kind === "BUNDLE") {
-    return (
-      <SheetHeader>
-        <SheetTitle>{product.translations[locale]?.name ?? "Pack"}</SheetTitle>
-        <SheetDescription>Packs can’t be edited here yet.</SheetDescription>
-      </SheetHeader>
-    );
+    return <PackPeek locale={locale} pack={product} />;
   }
   if (!held) {
     return (
@@ -528,5 +525,64 @@ function QuickEditForm({
         <SubmitButton>Save Changes</SubmitButton>
       </SheetFooter>
     </form>
+  );
+}
+
+function PackPeek({
+  locale,
+  pack,
+}: {
+  locale: Parameters<typeof packView>[1];
+  pack: ProductModel.bundleResult;
+}) {
+  const view = packView(pack, locale);
+  return (
+    <>
+      <SheetHeader>
+        <SheetTitle className="first-letter:uppercase">{view.name}</SheetTitle>
+        <SheetDescription>
+          A pack: change its contents, prices and texts in the pack editor.
+        </SheetDescription>
+      </SheetHeader>
+      <div className="grid gap-4 px-4">
+        {view.variants.map((variant) => (
+          <section className="grid gap-1.5 text-sm" key={variant.id}>
+            <h3 className="flex justify-between font-medium first-letter:uppercase">
+              <span>{resolveText(variant.names, locale) || "variant"}</span>
+              <span className="tabular-nums">{formatPrice(variant.price)}</span>
+            </h3>
+            <ul className="text-muted-foreground grid gap-0.5">
+              {variant.slots.map((slot) => (
+                <li key={slot.id}>
+                  {slot.quantity} ×{" "}
+                  {slot.options
+                    .map((option) => {
+                      if ("variantId" in option) {
+                        return resolveText(option.productName, locale);
+                      }
+                      return "inventoryId" in option
+                        ? option.inventoryName
+                        : resolveText(option.collectionName, locale);
+                    })
+                    .join(" or ")}
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs">
+              {variant.choice || variant.available === null
+                ? label(variant.stockState)
+                : `${formatCount(variant.available)} can be assembled`}
+            </p>
+          </section>
+        ))}
+        <Button
+          nativeButton={false}
+          render={<Link params={{ slug: view.slug }} to="/products/:slug" />}
+        >
+          Open the Pack Editor
+          <ArrowUpRightIcon data-icon="inline-end" />
+        </Button>
+      </div>
+    </>
   );
 }

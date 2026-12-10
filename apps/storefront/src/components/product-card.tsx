@@ -12,10 +12,19 @@ export function ProductCard({
 }: {
   family?: string;
   fresh?: boolean;
-  product: publicListItem;
+  product: Pick<
+    publicListItem,
+    | "img"
+    | "imgMedium"
+    | "kind"
+    | "name"
+    | "priceMax"
+    | "priceMin"
+    | "slug"
+    | "stockState"
+  >;
 }) {
   const out = product.stockState === "out";
-  const badge = (out && m.catalog_sold_out()) || (fresh && m.catalog_new());
   return (
     <li>
       <Link
@@ -38,11 +47,7 @@ export function ProductCard({
               width={300}
             />
           ) : null}
-          {badge ? (
-            <span className="bg-soft/92 text-label absolute top-2.5 left-2.5 px-2 py-[3px] uppercase">
-              {badge}
-            </span>
-          ) : null}
+          <Badge fresh={fresh} kind={product.kind} out={out} />
           <span
             aria-hidden="true"
             className="bg-ink text-label text-soft absolute inset-x-2.5 bottom-2.5 p-2.5 text-center uppercase opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
@@ -54,20 +59,51 @@ export function ProductCard({
           <h3 className="min-w-0 text-[17px]/[1.2] tracking-[-0.01em]">
             {product.name}
           </h3>
-          {product.priceMin === null ? null : (
-            <span className="text-label whitespace-nowrap uppercase">
-              {product.priceMin === product.priceMax
-                ? formatPrice(product.priceMin)
-                : m.catalog_price_from({
-                    price: formatPrice(product.priceMin),
-                  })}
-            </span>
-          )}
+          <Price max={product.priceMax} min={product.priceMin} />
         </div>
         {family ? (
           <p className="text-label mt-1 uppercase opacity-80">{family}</p>
         ) : null}
       </Link>
     </li>
+  );
+}
+
+function Badge({
+  fresh,
+  kind,
+  out,
+}: {
+  fresh: boolean;
+  kind: publicListItem["kind"];
+  out: boolean;
+}) {
+  const pack = kind === "BUNDLE" && !out;
+  const badge =
+    (out && m.catalog_sold_out()) ||
+    (pack && m.catalog_pack_badge()) ||
+    (fresh && m.catalog_new());
+  if (!badge) {
+    return null;
+  }
+  return (
+    <span
+      className={`text-label absolute top-2.5 left-2.5 px-2 py-[3px] uppercase ${pack ? "bg-ink text-soft" : "bg-soft/92"}`}
+    >
+      {badge}
+    </span>
+  );
+}
+
+function Price({ max, min }: { max: number | null; min: number | null }) {
+  if (min === null) {
+    return null;
+  }
+  return (
+    <span className="text-label whitespace-nowrap uppercase">
+      {min === max
+        ? formatPrice(min)
+        : m.catalog_price_from({ price: formatPrice(min) })}
+    </span>
   );
 }

@@ -32,7 +32,8 @@ interface LoadedVariant {
 }
 
 interface LoadedProduct {
-  translations: (Translated & { name: string })[];
+  status: ProductModel.productStatus;
+  translations: (Translated & { name: string; slug: string })[];
 }
 
 export interface LoadedOption {
@@ -98,6 +99,11 @@ const unitsOf = (drawn: Drawn[]): Units => {
 const stockStateOf = ({ units, low }: Units) =>
   stateOf(Number.isFinite(units) ? units : null, low);
 
+export const availableOf = (drawn: Drawn[]) => {
+  const { units } = unitsOf(drawn);
+  return Number.isFinite(units) ? units : null;
+};
+
 const labelsOf = (
   values: { translations: (Translated & { value: string })[] }[],
 ) => {
@@ -117,6 +123,8 @@ export const pickView = (
   variantId: variant.id,
   productId: variant.productId,
   productName: textByLocale(product?.translations ?? [], "name"),
+  productSlug: textByLocale(product?.translations ?? [], "slug"),
+  productStatus: product?.status ?? "DRAFT",
   label: labelsOf(variant.attributeValues),
   sku: variant.sku,
   price: variant.price,
