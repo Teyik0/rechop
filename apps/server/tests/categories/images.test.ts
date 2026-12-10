@@ -179,6 +179,21 @@ describe.concurrent("category images", () => {
   );
 
   test.each(["post", "patch"] as const)(
+    "should answer 422 to a file sent as text on %s",
+    async (operation) => {
+      const error = await run(
+        operation,
+        `text file ${operation}`,
+        "not an image" as never,
+      );
+      expect(error).toMatchObject({
+        status: 422,
+        value: { type: "validation" },
+      });
+    },
+  );
+
+  test.each(["post", "patch"] as const)(
     "should reject a corrupted image on %s",
     async (operation) => {
       const bytes = (await file(filePath1).bytes()).slice(0, 500);

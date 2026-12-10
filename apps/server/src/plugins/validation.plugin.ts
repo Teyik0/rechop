@@ -8,18 +8,33 @@ export const validationErrorPlugin = new Elysia({
   if (!(error instanceof ValidationError) || error.type === "response") {
     return;
   }
+  const details = detailsOf(error);
+  if (details) {
+    return problem(422, details);
+  }
+});
+
+const detailsOf = (error: ValidationError) => {
+  try {
+    return diagnose(error);
+  } catch {
+    return null;
+  }
+};
+
+const diagnose = (error: ValidationError) => {
   const { status: _, ...payload } = error.payload;
   const found =
     error.type === "body"
       ? firstProblem(error.schema as Node, error.value)
       : undefined;
   if (found) {
-    return problem(422, { ...payload, ...found });
+    return { ...payload, ...found };
   }
   if (typeof error.customError === "string") {
-    return problem(422, { ...payload, detail: error.customError });
+    return { ...payload, detail: error.customError };
   }
-});
+};
 
 const pointerAt = (root: unknown, pointer: string) =>
   pointer

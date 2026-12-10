@@ -460,12 +460,12 @@ function LinkCells({
       row.links.map((link, i) => (i === index ? { ...link, ...patch } : link)),
     );
   return (
-    <div className="col-span-2 grid gap-2">
+    <div className="col-span-2 grid grid-cols-subgrid gap-y-2">
       {row.links.map((link, i) => {
         const stock = stocks.find(({ key }) => key === link.stock);
         return (
           <div
-            className="grid grid-cols-[9rem_13rem] items-center gap-x-4"
+            className="col-span-2 grid grid-cols-subgrid items-center"
             key={link.stock}
           >
             <StockInput
@@ -515,7 +515,7 @@ function LinkCells({
         );
       })}
       {custom ? (
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
+        <div className="text-muted-foreground col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums">
           <span>
             {row.links.length
               ? `${countOf(availableOf(row, stocks))} available`

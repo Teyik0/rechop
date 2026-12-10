@@ -520,6 +520,25 @@ describe.concurrent("Product translations", () => {
     });
   });
 
+  it("refuses a description of blank characters", async () => {
+    const { product } = await bilingual();
+    const { error } = await api
+      .products({ id: product.id })
+      .patch(
+        {
+          translations: { update: [{ locale: LOCALE, description: " \n\t " }] },
+        },
+        { headers: { "x-version": product.version } },
+      );
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        property: "/translations/update/0/description",
+        detail: "Write a description, up to 5000 characters.",
+      },
+    });
+  });
+
   it("redirects an old slug to the renamed product, per language", async () => {
     const { product, names } = await bilingual();
     const renamed = `renomme ${randomLowerString(8)}`;
