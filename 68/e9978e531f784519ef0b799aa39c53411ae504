@@ -1,0 +1,26 @@
+apps/dashboard/src/app/(dashboard)/products/components/pack-chat-form.ts
+  s_f7b6c6397f52e7::t_904f6733f24742 23-26
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_f7b6c6397f52e7::t_904f6733f24742 421-425,1503
+apps/dashboard/src/app/(dashboard)/products/components/chat-form.ts
+  s_f7b6c6397f52e7::t_904f6733f24742 53-56
+apps/dashboard/src/components/chat.tsx
+  s_f7b6c6397f52e7::t_2bcc7ff05c95f8 75-78,297,358,523
+  s_f7b6c6397f52e7::t_904f6733f24742 42-49,60-61,69-70,79,107,115-116,125,158,166,175,219-224,262,352-357,359-365
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "68e9978e531f784519ef0b799aa39c53411ae504",
+  "prompts": {},
+  "sessions": {
+    "s_f7b6c6397f52e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67d97d6f-09ca-4c16-8ecb-8deb5fcd730d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
