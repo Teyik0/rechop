@@ -4,14 +4,18 @@ import {
   BatchSpanProcessor,
   NodeTracerProvider,
 } from "@opentelemetry/sdk-trace-node";
-import { deployed, env } from "@spice-world/server/lib/env";
+import {
+  deployed,
+  deploymentEnvironment,
+  env,
+} from "@spice-world/server/lib/env";
 
 export const SERVICE_NAME = "spice-world-server";
 
 const provider = new NodeTracerProvider({
   resource: resourceFromAttributes({
     "service.name": SERVICE_NAME,
-    "deployment.environment.name": env.NODE_ENV,
+    "deployment.environment.name": deploymentEnvironment,
   }),
   spanProcessors:
     deployed && env.AXIOM_TOKEN

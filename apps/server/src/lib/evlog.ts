@@ -1,4 +1,8 @@
-import { deployed, env } from "@spice-world/server/lib/env";
+import {
+  deployed,
+  deploymentEnvironment,
+  env,
+} from "@spice-world/server/lib/env";
 import { SERVICE_NAME } from "@spice-world/server/lib/telemetry";
 import type { DrainContext } from "evlog";
 import { initLogger } from "evlog";
@@ -7,7 +11,7 @@ import { createDrainPipeline } from "evlog/pipeline";
 
 initLogger({
   enabled: env.NODE_ENV !== "test",
-  env: { service: SERVICE_NAME, environment: env.NODE_ENV },
+  env: { service: SERVICE_NAME, environment: deploymentEnvironment },
   pretty: !deployed,
   redact: { paths: ["body.shippingAddress"] }, // built-in masking stays on
   drain:

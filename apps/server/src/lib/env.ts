@@ -116,6 +116,8 @@ export const env = validateEnv();
 
 export const deployed = isDeployed(env.NODE_ENV);
 
+export const deploymentEnvironment = env.VERCEL_ENV ?? env.NODE_ENV;
+
 export const shopOrigins = env.SHOP_ORIGINS.split(",");
 
 export const origins = [
