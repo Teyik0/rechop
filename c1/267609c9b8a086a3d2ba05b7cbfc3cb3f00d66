@@ -1,0 +1,31 @@
+apps/dashboard/package.json
+  s_f7b6c6397f52e7::t_b72b29e89d06a6 24
+package.json
+  s_f7b6c6397f52e7::t_0e76e3b3d0fc00 28
+  s_f7b6c6397f52e7::t_2a5eb8a9df5dfb 53
+  s_f7b6c6397f52e7::t_b72b29e89d06a6 29
+apps/server/package.json
+  s_f7b6c6397f52e7::t_b72b29e89d06a6 35
+apps/storefront/package.json
+  s_f7b6c6397f52e7::t_b72b29e89d06a6 22
+patches/@elysia%2Feden@2.0.0-rc.2.patch
+  s_f7b6c6397f52e7::t_2a5eb8a9df5dfb 1-160
+bun.lock
+  s_f7b6c6397f52e7::t_bba3938267c2d5 36,77,105,169,180-181,438,978,1950
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c1267609c9b8a086a3d2ba05b7cbfc3cb3f00d66",
+  "prompts": {},
+  "sessions": {
+    "s_f7b6c6397f52e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "67d97d6f-09ca-4c16-8ecb-8deb5fcd730d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
