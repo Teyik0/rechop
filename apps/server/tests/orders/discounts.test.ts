@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
+import { discountRouter } from "@spice-world/server/modules/discounts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
-import { discountService } from "@spice-world/server/modules/discounts/service";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { MAX_PRICE } from "@spice-world/server/modules/products/model";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -21,6 +22,7 @@ import { testDb } from "../setup";
 import type { Shopper } from "../utils/helper";
 import {
   createLinkedVariant,
+  createSessionCookie,
   createShopper,
   createTestStock,
   createTestVariant,
@@ -33,6 +35,10 @@ import {
   runBlocked,
   shippingAddress,
 } from "../utils/helper";
+
+const { discounts } = treaty(discountRouter, {
+  headers: { cookie: await createSessionCookie(testDb) },
+});
 
 describe.concurrent("Checkout with a discount code", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -51,17 +57,15 @@ describe.concurrent("Checkout with a discount code", () => {
     rule: Omit<DiscountModel.postBody, "translations" | "codes"> &
       Partial<Pick<DiscountModel.postBody, "codes">>,
   ) => {
-    const created = await discountService.post({
+    const { data: created } = await discounts.post({
       translations: named("test discount"),
       codes: { code: code() },
       ...rule,
     });
-    if (created instanceof Error) {
-      throw created;
-    }
-    const [first] = created.response.codes;
+    expectDefined(created);
+    const [first] = created.codes;
     expectDefined(first);
-    return { ...created.response, code: first.code };
+    return { ...created, code: first.code };
   };
 
   const checkout = (
@@ -502,11 +506,8 @@ describe.concurrent("Checkout with a discount code", () => {
     const [codeRow] = discount.codes;
     expectDefined(codeRow);
     expect(await usedOf(codeRow.id)).toBe(1);
-    expect(
-      (await discountService.getById({ id: discount.id })) as {
-        state: string;
-      },
-    ).toMatchObject({ state: "used_up" });
+    const { data: usedUp } = await discounts({ id: discount.id }).get();
+    expect(usedUp).toMatchObject({ state: "used_up" });
     await expectNoDrift(testDb);
   });
 
@@ -560,15 +561,12 @@ describe.concurrent("Checkout with a discount code", () => {
       appliesTo: "ORDER",
       oncePerCustomer: true,
     });
-    const added = await discountService.addCodes({
-      id: discount.id,
+    const { data: added } = await discounts({ id: discount.id }).codes.post({
       count: 3,
       prefix: "ONCE-",
       length: 8,
     });
-    if (added instanceof Error) {
-      throw added;
-    }
+    expectDefined(added);
     expect(added.codes).toHaveLength(4);
     const outcomes = await Promise.all(
       added.codes.map(({ code: discountCode }, i) =>
@@ -649,14 +647,11 @@ describe.concurrent("Checkout with a discount code", () => {
         oncePerCustomer,
         codes: { code: code(), usageLimit: 1 },
       });
-      const added = await discountService.addCodes({
-        id: discount.id,
+      const { data: added } = await discounts({ id: discount.id }).codes.post({
         code: code(),
         usageLimit: 1,
       });
-      if (added instanceof Error) {
-        throw added;
-      }
+      expectDefined(added);
       const other = added.codes.find(({ code: one }) => one !== discount.code);
       expectDefined(other);
       const held = await placed(shopper, discount.code, item);

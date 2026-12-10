@@ -4,6 +4,7 @@ import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
 import { catchConstraints, db, rowColumn } from "@spice-world/server/lib/db";
 import { shopOrigins } from "@spice-world/server/lib/env";
+import type { Mutation } from "@spice-world/server/lib/sync";
 import type { SQL } from "drizzle-orm";
 import {
   and,
@@ -92,6 +93,7 @@ import {
   zone,
 } from "./helpers/queries";
 import { lockOrderStock, moveStock, refundStockChange } from "./helpers/stock";
+import { journalOrderChange } from "./helpers/sync";
 import { transitionError } from "./helpers/transitions";
 import * as OrderModel from "./model";
 import {
@@ -107,21 +109,24 @@ import {
 export const orderService = {
   findOptions,
 
-  async createCheckout({
-    userId,
-    ip,
-    locale,
-    items,
-    shippingAddress,
-    addressConfirmed,
-    discountCode,
-    origin,
-    expectedTotal,
-  }: OrderModel.checkoutBody & {
-    userId: string;
-    ip?: string | null;
-    origin: string;
-  }) {
+  async createCheckout(
+    mutation: Mutation,
+    {
+      userId,
+      ip,
+      locale,
+      items,
+      shippingAddress,
+      addressConfirmed,
+      discountCode,
+      origin,
+      expectedTotal,
+    }: OrderModel.checkoutBody & {
+      userId: string;
+      ip?: string | null;
+      origin: string;
+    },
+  ) {
     if (!shopOrigins.includes(origin)) {
       return new ShopOriginRequired();
     }
@@ -231,7 +236,7 @@ export const orderService = {
     try {
       const result = await catchConstraints(
         [DiscountExhausted, DiscountHeld],
-        db.transaction(async (tx) => {
+        mutation(async (tx) => {
           const seen = await readLines(tx, quoteItems, locale);
           const locked = await lockStock(tx, lineInventories(seen));
           await tx
@@ -521,6 +526,9 @@ export const orderService = {
       }
       return order;
     });
+    if (paid) {
+      await journalOrderChange({ id, userId: paid.userId, stockMoved: false });
+    }
     if (paid?.couponId) {
       await deleteStripeCoupon(paid.couponId);
     }
@@ -542,7 +550,7 @@ export const orderService = {
   },
 
   async cancelPending(stripeSessionId: string, id: string) {
-    const { restocked, couponId } = await db.transaction(async (tx) => {
+    const { restocked, couponId, userId } = await db.transaction(async (tx) => {
       const [cancelled] = await tx
         .update(orderTable)
         .set({ status: "CANCELLED", closedAt: now })
@@ -553,16 +561,22 @@ export const orderService = {
             eq(orderTable.status, "PENDING"),
           ),
         )
-        .returning({ couponId: orderTable.stripeCouponId });
+        .returning({
+          couponId: orderTable.stripeCouponId,
+          userId: orderTable.userId,
+        });
       if (!cancelled) {
-        return { restocked: {}, couponId: null };
+        return { restocked: {}, couponId: null, userId: null };
       }
       await lockOrderStock(tx, id);
       const released = await moveStock(tx, id, "release");
       await moveUses(tx, id, -1);
-      return { restocked: released, couponId: cancelled.couponId };
+      return { restocked: released, ...cancelled };
     });
     await purge(restocked);
+    if (userId) {
+      await journalOrderChange({ id, userId, stockMoved: true });
+    }
     if (couponId) {
       await deleteStripeCoupon(couponId);
     }
@@ -738,7 +752,7 @@ export const orderService = {
   },
 
   async handleOrderRefunded(stripePaymentIntentId: string) {
-    const restocked = await db.transaction(async (tx) => {
+    const refund = await db.transaction(async (tx) => {
       const [refunded] = await tx
         .update(orderTable)
         .set({ status: "REFUNDED", closedAt: now })
@@ -750,18 +764,28 @@ export const orderService = {
         )
         .returning({
           id: orderTable.id,
+          userId: orderTable.userId,
           shippingStatus: orderTable.shippingStatus,
           from: rowColumn("old", orderTable.status),
         });
-      const change =
-        refunded && refundStockChange(refunded.from, refunded.shippingStatus);
-      if (!(refunded && change)) {
+      if (!refunded) {
         return {};
       }
+      const change = refundStockChange(refunded.from, refunded.shippingStatus);
+      if (!change) {
+        return { refunded };
+      }
       await lockOrderStock(tx, refunded.id);
-      return await moveStock(tx, refunded.id, change);
+      return { refunded, moved: await moveStock(tx, refunded.id, change) };
     });
-    await purge(restocked);
+    await purge(refund.moved ?? {});
+    if (refund.refunded) {
+      await journalOrderChange({
+        id: refund.refunded.id,
+        userId: refund.refunded.userId,
+        stockMoved: Boolean(refund.moved),
+      });
+    }
     return (
       (await db.query.order.findFirst({
         where: { stripePaymentIntentId },
@@ -770,34 +794,40 @@ export const orderService = {
     );
   },
 
-  async updateShipping({
-    id,
-    ...shipping
-  }: OrderModel.updateShippingBody & uuidGuard) {
+  async updateShipping(
+    mutation: Mutation,
+    { id, ...shipping }: OrderModel.updateShippingBody & uuidGuard,
+  ) {
     const shipped = shipping.shippingStatus === "SHIPPED";
     const from = shipped ? "PENDING" : "SHIPPED";
-    const [updated] = await db
-      .update(orderTable)
-      .set({
-        ...shipping,
-        ...(shipped ? { shippedAt: now } : { deliveredAt: now }),
-      })
-      .where(
-        and(
-          eq(orderTable.id, id),
-          eq(orderTable.status, "FULFILLED"),
-          eq(orderTable.shippingStatus, from),
-        ),
-      )
-      .returning({ id: orderTable.id });
-    const order = await find({ id });
-    if (!order) {
-      return new OrderNotFound();
-    }
-    if (!updated) {
-      return new InvalidShippingTransition(
-        `Only a FULFILLED order with ${from} shipping can become ${shipping.shippingStatus}`,
-      );
+    const order = await mutation(async (tx) => {
+      const [updated] = await tx
+        .update(orderTable)
+        .set({
+          ...shipping,
+          ...(shipped ? { shippedAt: now } : { deliveredAt: now }),
+        })
+        .where(
+          and(
+            eq(orderTable.id, id),
+            eq(orderTable.status, "FULFILLED"),
+            eq(orderTable.shippingStatus, from),
+          ),
+        )
+        .returning({ id: orderTable.id });
+      const current = await find({ id }, tx);
+      if (!current) {
+        return new OrderNotFound();
+      }
+      if (!updated) {
+        return new InvalidShippingTransition(
+          `Only a FULFILLED order with ${from} shipping can become ${shipping.shippingStatus}`,
+        );
+      }
+      return current;
+    });
+    if (order instanceof Error) {
+      return order;
     }
     if (shipped && resend) {
       await resend.emails.send({

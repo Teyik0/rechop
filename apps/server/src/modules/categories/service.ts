@@ -11,6 +11,7 @@ import {
   uploadColumns,
   uploadFiles,
 } from "@spice-world/server/lib/images";
+import type { Mutation } from "@spice-world/server/lib/sync";
 import { and, asc, eq, ilike, sql } from "drizzle-orm";
 import { status } from "elysia";
 
@@ -296,10 +297,10 @@ export const categoryService = {
     });
   },
 
-  async delete({ id }: uuidGuard) {
+  async delete(mutation: Mutation, { id }: uuidGuard) {
     const deleted = await catchConstraints(
       [CategoryInUse],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const [deletedCategory] = await tx
           .delete(categoryTable)
           .where(eq(categoryTable.id, id))
@@ -324,7 +325,7 @@ export const categoryService = {
           MAX_CDN_AGE_MINUTES,
         );
 
-        return { deletedCategory };
+        return status("OK");
       }),
     );
     return purgeOnSuccess(deleted, {

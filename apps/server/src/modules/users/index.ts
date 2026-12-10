@@ -1,5 +1,7 @@
+import { sync } from "@spice-world/server/lib/sync";
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { furinSync } from "@teyik0/furin/sync";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
@@ -15,6 +17,7 @@ export const userRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
+  .use(furinSync(sync))
   .use(mcpPlugin)
   .get(
     "/",
@@ -68,6 +71,7 @@ export const accountRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
+  .use(furinSync(sync))
   .get(
     "/sessions",
     {
@@ -86,9 +90,10 @@ export const accountRouter = new Elysia({
       params: t.Object({ id: t.String({ minLength: 1 }) }),
       response: { 200: t.Object({ id: t.String() }) },
     },
-    async ({ params, set, user }) => {
+    async ({ params, set, user, invalidate, mutation }) => {
       set.headers["cache-control"] = "private, no-store";
-      return await userService.revokeSession(user.id, params.id);
+      invalidate("/account/sessions");
+      return await userService.revokeSession(mutation, user.id, params.id);
     },
   )
   .get(
@@ -109,13 +114,16 @@ export const accountRouter = new Elysia({
       params: t.Object({ clientId: t.String({ minLength: 1 }) }),
       response: { 200: t.Object({ clientId: t.String() }) },
     },
-    async ({ params, user }) =>
-      await userService.revokeApp(user.id, params.clientId),
+    async ({ params, user, invalidate, mutation }) => {
+      invalidate("/account/apps");
+      return await userService.revokeApp(mutation, user.id, params.clientId);
+    },
   )
   .post(
     "/api-keys",
     {
       access: "login",
+      idempotent: false,
       body: UserModel.apiKeyCreate,
       response: { 200: UserModel.createdApiKey },
     },
@@ -125,6 +133,7 @@ export const accountRouter = new Elysia({
     "/api-keys/:id/roll",
     {
       access: "login",
+      idempotent: false,
       params: t.Object({ id: t.String({ minLength: 1 }) }),
       response: { 200: t.Object({ id: t.String(), key: t.String() }) },
     },

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { MAX_STOCK } from "@spice-world/server/modules/inventories/model";
+import { ordersRouter } from "@spice-world/server/modules/orders";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 import {
@@ -45,9 +46,9 @@ import {
 } from "../utils/helper";
 
 await mockUtapi();
-const api = treaty(productsRouter, {
-  headers: { cookie: await createSessionCookie(testDb) },
-});
+const headers = { cookie: await createSessionCookie(testDb) };
+const api = treaty(productsRouter, { headers });
+const ordersApi = treaty(ordersRouter, { headers });
 
 const g = 1000;
 const image = `${import.meta.dir}/../public/cumin.webp`;
@@ -1223,8 +1224,7 @@ describe.concurrent("Product stock", () => {
       const unshipped = await patch(product, replaced(product));
       expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
-      await orderService.updateShipping({
-        id: orderId,
+      await ordersApi.orders({ id: orderId }).shipping.patch({
         shippingStatus: "SHIPPED",
         trackingNumber: "6A123",
       });

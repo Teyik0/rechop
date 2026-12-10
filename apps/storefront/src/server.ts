@@ -19,6 +19,7 @@ const app = new Elysia()
   .use(
     await furin({
       style: "nextjs",
+      sync: { remote: "/api/_furin/sync" },
       i18n: {
         locales: LANGUAGE_CODES,
         resolve: async () => {

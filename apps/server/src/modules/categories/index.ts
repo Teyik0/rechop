@@ -1,10 +1,12 @@
+import { sync } from "@spice-world/server/lib/sync";
 import {
   betterAuthPlugin,
   isAdmin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { Elysia, status } from "elysia";
+import { furinSync } from "@teyik0/furin/sync";
+import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
 import { localeQuery } from "../locales/model";
@@ -26,6 +28,7 @@ export const categoryRouter = new Elysia({
   .use(betterAuthPlugin)
   .use(cdnPlugin)
   .use(localePlugin)
+  .use(furinSync(sync))
   .use(mcpPlugin)
   .get(
     "/",
@@ -51,13 +54,17 @@ export const categoryRouter = new Elysia({
     "/",
     {
       access: "admin",
+      idempotent: false,
       body: CategoryModel.postBody,
       response: {
         201: CategoryModel.categoryResult,
       },
       imageCleanup: true,
     },
-    async ({ body }) => await categoryService.post(body),
+    async ({ body, invalidate }) => {
+      invalidate("/categories/count");
+      return await categoryService.post(body);
+    },
   )
   .get(
     "/count",
@@ -105,15 +112,17 @@ export const categoryRouter = new Elysia({
         description: "Delete a category by id. Irreversible.",
       },
     },
-    async ({ params }) => {
-      const result = await categoryService.delete(params);
-      return result instanceof Error ? result : status(200);
+    async ({ params, invalidate, mutation }) => {
+      invalidate("/categories");
+      invalidate("/categories/count");
+      return await categoryService.delete(mutation, params);
     },
   )
   .patch(
     "/:id",
     {
       access: "admin",
+      idempotent: false,
       body: CategoryModel.patchBody,
       headers: versionHeaders,
       response: {
@@ -126,10 +135,13 @@ export const categoryRouter = new Elysia({
           'Rename a category and create, rename or delete its attributes and their values, in one atomic call: this is the only way to edit attributes and values. Pass x-version from get_category or list_categories; a stale version is rejected. Every operation list is optional and an empty one changes nothing. attributes: { create: [{ translations, values: [{ translations }] }] with its first values, update: [{ id, translations }], delete: [id] }. values, for attributes that already exist: { create: [{ attributeId, translations }], update: [{ id, translations }], delete: [id] }. A new name takes translations: [{ locale, name }]; a name edit takes translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. e.g. { x_version: 3, values: { create: [{ attributeId, translations: [{ locale: "fr", name: "fumé" }] }], update: [{ id, translations: { update: [{ locale: "en", name: "smoked" }] } }] } }. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.',
       },
     },
-    async ({ body, headers, params }) =>
-      await categoryService.patch({
+    async ({ body, headers, params, invalidate }) => {
+      invalidate("/categories");
+      invalidate("/products");
+      return await categoryService.patch({
         ...params,
         ...body,
         expectedVersion: headers["x-version"],
-      }),
+      });
+    },
   );

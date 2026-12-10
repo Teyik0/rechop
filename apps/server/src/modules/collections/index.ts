@@ -1,5 +1,7 @@
+import { sync } from "@spice-world/server/lib/sync";
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { furinSync } from "@teyik0/furin/sync";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
@@ -15,6 +17,7 @@ export const collectionRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
+  .use(furinSync(sync))
   .use(mcpPlugin)
   .get(
     "/",
@@ -40,7 +43,10 @@ export const collectionRouter = new Elysia({
           'Create a collection. The order of productIds is the display order. e.g. { handle: "summer", translations: [{ locale: "fr", name: "été" }], productIds: [] }.',
       },
     },
-    async ({ body }) => await collectionService.post(body),
+    async ({ body, invalidate, mutation }) => {
+      invalidate("/products");
+      return await collectionService.post(mutation, body);
+    },
   )
   .guard({ schema: "merge", params: uuidGuard })
   .get(
@@ -62,6 +68,7 @@ export const collectionRouter = new Elysia({
     "/:id",
     {
       access: "admin",
+      idempotent: false,
       body: CollectionModel.patchBody,
       headers: versionHeaders,
       response: {
@@ -73,12 +80,15 @@ export const collectionRouter = new Elysia({
           "Change a collection's handle, name or products. A name edit is translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. products: { add: [id], remove: [id] } adds products at the end and removes others, keeping the order; productIds instead sets the whole ordered list, to reorder. Send one or the other. Pass x-version from get_collection; a stale version is rejected with the current one. If products or languages do not resolve nothing is saved and details.problems lists every one to fix.",
       },
     },
-    async ({ body, headers, params }) =>
-      await collectionService.patch({
+    async ({ body, headers, params, invalidate }) => {
+      invalidate("/collections");
+      invalidate("/products");
+      return await collectionService.patch({
         ...params,
         ...body,
         expectedVersion: headers["x-version"],
-      }),
+      });
+    },
   )
   .delete(
     "/:id",
@@ -90,5 +100,9 @@ export const collectionRouter = new Elysia({
           "Delete a collection by id. Its products are kept. Irreversible.",
       },
     },
-    async ({ params }) => await collectionService.delete(params),
+    async ({ params, invalidate, mutation }) => {
+      invalidate("/collections");
+      invalidate("/products");
+      return await collectionService.delete(mutation, params);
+    },
   );

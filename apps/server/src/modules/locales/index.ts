@@ -1,9 +1,11 @@
+import { sync } from "@spice-world/server/lib/sync";
 import {
   betterAuthPlugin,
   isAdmin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { furinSync } from "@teyik0/furin/sync";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
@@ -20,6 +22,7 @@ export const localeRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)
+  .use(furinSync(sync))
   .use(mcpPlugin)
   .get(
     "/",
@@ -52,7 +55,7 @@ export const localeRouter = new Elysia({
           'Add a catalog language. It starts offline: fill its translations, then put it live with update_language. Example: { code: "en" }.',
       },
     },
-    async ({ body }) => await localeService.post(body),
+    async ({ body, mutation }) => await localeService.post(mutation, body),
   )
   .patch(
     "/:code",
@@ -67,8 +70,11 @@ export const localeRouter = new Elysia({
           "Put a language live with enabled: true, refused with the counts of what is missing until the whole catalog is translated in it. Take it offline with enabled: false, except the default language. Make a live language the default with isDefault: true; the store shows the default language.",
       },
     },
-    async ({ params, body }) =>
-      await localeService.patch({ ...params, ...body }),
+    async ({ params, body, invalidate, mutation }) => {
+      invalidate("/locales");
+      invalidate("/products");
+      return await localeService.patch(mutation, { ...params, ...body });
+    },
   )
   .delete(
     "/:code",
@@ -81,5 +87,8 @@ export const localeRouter = new Elysia({
           "Remove a language that is not live, with every translation written in it. Irreversible. Refused for a live language (take it offline first) and for a language orders were placed in.",
       },
     },
-    async ({ params }) => await localeService.delete(params),
+    async ({ params, invalidate, mutation }) => {
+      invalidate("/locales");
+      return await localeService.delete(mutation, params);
+    },
   );

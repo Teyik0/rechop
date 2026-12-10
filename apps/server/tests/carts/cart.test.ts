@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { cartRouter } from "@spice-world/server/modules/carts";
+import { discountRouter } from "@spice-world/server/modules/discounts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
-import { discountService } from "@spice-world/server/modules/discounts/service";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productService } from "@spice-world/server/modules/products/service";
 import { eq, sql } from "drizzle-orm";
@@ -27,6 +27,10 @@ import {
   shopOrigin,
 } from "../utils/helper";
 
+const { discounts } = treaty(discountRouter, {
+  headers: { cookie: await createSessionCookie(testDb) },
+});
+
 const shopper = async () =>
   treaty(cartRouter, {
     headers: {
@@ -47,15 +51,13 @@ const versionOf = async (productId: string) => {
 const createDiscount = async (
   rule: Omit<DiscountModel.postBody, "translations" | "codes">,
 ) => {
-  const created = await discountService.post({
+  const { data: created } = await discounts.post({
     translations: named("cart discount"),
     codes: { code: `C${randomLowerString(12).toUpperCase()}` },
     ...rule,
   });
-  if (created instanceof Error) {
-    throw created;
-  }
-  const [first] = created.response.codes;
+  expectDefined(created);
+  const [first] = created.codes;
   expectDefined(first);
   return first.code;
 };

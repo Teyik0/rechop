@@ -1,5 +1,6 @@
 import { env } from "@spice-world/server/lib/env";
 import { shopperIp } from "@spice-world/server/lib/shopper-ip";
+import { sync } from "@spice-world/server/lib/sync";
 import type { User } from "@spice-world/server/plugins/auth.plugin";
 import {
   betterAuthPlugin,
@@ -7,11 +8,12 @@ import {
   requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { furinInvalidate } from "@teyik0/furin";
+import { furinSync } from "@teyik0/furin/sync";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
+import { ORDER_READS, STOCK_READS } from "./constants";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
 
@@ -25,7 +27,7 @@ export const ordersRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
-  .use(furinInvalidate())
+  .use(furinSync(sync))
   .use(mcpPlugin)
   .post(
     "/checkout",
@@ -36,8 +38,11 @@ export const ordersRouter = new Elysia({
         201: OrderModel.checkoutResult,
       },
     },
-    async ({ body, user, request, server }) =>
-      await orderService.createCheckout({
+    async ({ body, user, request, server, invalidate, mutation }) => {
+      for (const read of [...ORDER_READS, ...STOCK_READS]) {
+        invalidate(read);
+      }
+      return await orderService.createCheckout(mutation, {
         ...body,
         userId: user.id,
         ip: shopperIp(
@@ -47,7 +52,8 @@ export const ordersRouter = new Elysia({
           env.BEHIND_EDGE === "1",
         ),
         origin: requestOrigin(request),
-      }),
+      });
+    },
   )
   .get(
     "/",
@@ -110,6 +116,7 @@ export const ordersRouter = new Elysia({
     "/:id/status",
     {
       access: "admin",
+      idempotent: false,
       body: OrderModel.updateStatusBody,
       response: {
         200: OrderModel.orderResult,
@@ -146,9 +153,12 @@ export const ordersRouter = new Elysia({
           "Mark a fulfilled order SHIPPED with its trackingNumber, then DELIVERED.",
       },
     },
-    async ({ params, body, invalidate }) => {
+    async ({ params, body, invalidate, mutation }) => {
       invalidate("/orders");
       invalidate("/orders/facets");
-      return await orderService.updateShipping({ ...params, ...body });
+      return await orderService.updateShipping(mutation, {
+        ...params,
+        ...body,
+      });
     },
   );

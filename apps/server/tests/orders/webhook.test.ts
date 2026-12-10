@@ -3,9 +3,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { stripeClient } from "@spice-world/server/lib/stripe";
 import type { OrderStatus } from "@spice-world/server/modules/orders/model";
 import * as authPlugin from "@spice-world/server/plugins/auth.plugin";
+import { syncStream } from "@spice-world/server/plugins/sync.plugin";
 
 import { testDb } from "../setup";
 import {
+  createSession,
   createTestOrder,
   createTestUser,
   expectDefined,
@@ -91,6 +93,24 @@ describe.concurrent("Stripe webhook", () => {
     await expectOrder(order.id, paid);
     expect(await send("checkout.session.completed", session)).toBe(200);
     await expectOrder(order.id, paid);
+  });
+
+  test("a paid order reaches the shopper's open tabs", async () => {
+    const shopper = await createSession(testDb, "user");
+    const order = await createTestOrder(testDb, shopper.userId);
+    const changes = async (after = "0") => {
+      const response = await syncStream.handle(
+        new Request(`http://localhost/_furin/sync/changes?after=${after}`, {
+          headers: { cookie: shopper.cookie },
+        }),
+      );
+      return (await response.json()) as { cursor: string; changes: unknown[] };
+    };
+    const { cursor } = await changes();
+    expect(await send("checkout.session.completed", sessionOf(order))).toBe(
+      200,
+    );
+    expect(JSON.stringify((await changes(cursor)).changes)).toContain(order.id);
   });
 
   test("completed but unpaid keeps the order PENDING", async () => {

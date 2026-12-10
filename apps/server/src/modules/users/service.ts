@@ -1,5 +1,6 @@
 import { defaultKeyHasher } from "@better-auth/api-key";
 import { db } from "@spice-world/server/lib/db";
+import type { Mutation } from "@spice-world/server/lib/sync";
 import {
   API_KEY_PREFIX,
   auth,
@@ -152,12 +153,14 @@ export const userService = {
       .orderBy(desc(sessionTable.updatedAt));
   },
 
-  async revokeSession(userId: string, id: string) {
-    const [session] = await db
-      .delete(sessionTable)
-      .where(and(eq(sessionTable.id, id), eq(sessionTable.userId, userId)))
-      .returning({ id: sessionTable.id });
-    return session ?? new SessionNotFound();
+  async revokeSession(mutation: Mutation, userId: string, id: string) {
+    return await mutation(async (tx) => {
+      const [session] = await tx
+        .delete(sessionTable)
+        .where(and(eq(sessionTable.id, id), eq(sessionTable.userId, userId)))
+        .returning({ id: sessionTable.id });
+      return session ?? new SessionNotFound();
+    });
   },
 
   async apps(userId: string) {
@@ -177,8 +180,8 @@ export const userService = {
       .orderBy(desc(oauthConsentTable.createdAt));
   },
 
-  async revokeApp(userId: string, clientId: string) {
-    return await db.transaction(async (tx) => {
+  async revokeApp(mutation: Mutation, userId: string, clientId: string) {
+    return await mutation(async (tx) => {
       const [app] = await tx
         .delete(oauthConsentTable)
         .where(

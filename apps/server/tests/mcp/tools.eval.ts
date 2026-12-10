@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
+import { sync } from "@spice-world/server/lib/sync";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type { ModelMessage } from "@tanstack/ai";
+import { furinSync } from "@teyik0/furin/sync";
 import { Elysia } from "elysia";
 
 import { localeTable } from "../../drizzle/schema";
@@ -23,7 +25,8 @@ import {
 const api = new Elysia()
   .use(localeRouter)
   .use(productsRouter)
-  .use(ordersRouter);
+  .use(ordersRouter)
+  .use(furinSync(sync));
 const tools = new Map(
   routeTools(api, "admin").map((tool) => [tool.name, tool]),
 );

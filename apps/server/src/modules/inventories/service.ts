@@ -1,6 +1,7 @@
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
+import type { Mutation } from "@spice-world/server/lib/sync";
 import {
   and,
   asc,
@@ -179,29 +180,36 @@ export const inventoryService = {
       : new InventoryNotFound();
   },
 
-  async post({ quantity, ...stock }: InventoryModel.postBody) {
+  async post(
+    mutation: Mutation,
+    { quantity, ...stock }: InventoryModel.postBody,
+  ) {
     const id = Bun.randomUUIDv7();
-    const created = await catchConstraints(
+    return await catchConstraints(
       [StockNameTaken],
-      db.insert(inventoryTable).values({ ...stock, onHand: quantity, id }),
-    );
-    if (created instanceof Error) {
-      return created;
-    }
-    return status(
-      "Created",
-      (await find(id)) as InventoryModel.inventoryResult,
+      mutation(async (tx) => {
+        await tx
+          .insert(inventoryTable)
+          .values({ ...stock, onHand: quantity, id });
+        return status(
+          "Created",
+          (await find(id, tx)) as InventoryModel.inventoryResult,
+        );
+      }),
     );
   },
 
-  async patch({ id, ...body }: InventoryModel.patchBody & uuidGuard) {
+  async patch(
+    mutation: Mutation,
+    { id, ...body }: InventoryModel.patchBody & uuidGuard,
+  ) {
     if (!Object.keys(body).length) {
       return (await find(id)) ?? new InventoryNotFound();
     }
     let moved: Purge = {};
     const outcome = await catchConstraints(
       [StockNameTaken, InsufficientStock, StockLimitExceeded],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const locked = await lockInventory(tx, id);
         if (locked instanceof Error) {
           return locked;
@@ -224,10 +232,10 @@ export const inventoryService = {
     );
     return purgeOnSuccess(outcome, moved);
   },
-  async delete({ id }: uuidGuard) {
+  async delete(mutation: Mutation, { id }: uuidGuard) {
     return await catchConstraints(
       [StockInBundle, StockInUse],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const locked = await lockInventory(tx, id);
         if (locked instanceof Error) {
           return locked;

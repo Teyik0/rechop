@@ -79,8 +79,7 @@ describe.concurrent("order refunds", () => {
   test("keeps the stock of a shipped order out of sale", async () => {
     const { order, variant } = await paidOrder();
     await orderService.updateStatus({ id: order.id, status: "FULFILLED" });
-    await orderService.updateShipping({
-      id: order.id,
+    await admin.orders({ id: order.id }).shipping.patch({
       shippingStatus: "SHIPPED",
       trackingNumber: "6A123",
     });
