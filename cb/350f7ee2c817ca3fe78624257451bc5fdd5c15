@@ -2,6 +2,8 @@ bun.lock
   s_f9950e67d1551d::t_62e37dc904544a 1744
 apps/storefront/src/app/collection/page.tsx
   s_f9950e67d1551d::t_d65445fcfd23c4 5,8,38,296-302,307,314,321,340-341,344,347-348,351
+apps/server/src/client.ts
+  s_f9950e67d1551d::t_3727292d59a4ec 2,7
 ---
 {
   "schema_version": "authorship/3.0.0",
