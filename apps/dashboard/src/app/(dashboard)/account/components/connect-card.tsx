@@ -95,6 +95,11 @@ export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
           </li>
         ))}
       </ul>
+      <p aria-live="polite" className="sr-only">
+        {copied
+          ? `Copied for ${clients.find(([, , text]) => text === copied)?.[0]}.`
+          : null}
+      </p>
     </SettingsCard>
   );
 }
