@@ -436,6 +436,7 @@ export const singlePostBody = t.Refine(
       variants: t.Array(variantCreate, {
         minItems: 1,
         maxItems: MAX_OPERATIONS,
+        error: `Add 1 to ${MAX_OPERATIONS} variants.`,
       }),
     },
     {
@@ -455,6 +456,7 @@ export const bundlePostBody = t.ObjectClosed(
     variants: t.Array(bundleVariantCreate, {
       minItems: 1,
       maxItems: MAX_OPERATIONS,
+      error: `Add 1 to ${MAX_OPERATIONS} variants.`,
     }),
   },
   {

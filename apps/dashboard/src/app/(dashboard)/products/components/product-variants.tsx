@@ -598,6 +598,7 @@ function VariantRow({
   cols,
   index,
   invalid,
+  last,
   layout,
   onChange,
   onStock,
@@ -614,6 +615,7 @@ function VariantRow({
   cols: string;
   index: number;
   invalid: Invalid;
+  last: boolean;
   layout: Layout;
   onChange: (patch: Partial<Row>) => void;
   onStock: (key: string, patch: Partial<Stock>) => void;
@@ -692,6 +694,7 @@ function VariantRow({
       </span>
       <Button
         aria-label={deleted ? `Keep ${name}` : `Delete ${name}`}
+        disabled={last}
         onClick={onToggle}
         size="icon-sm"
         title={deleted ? "Keep" : "Delete"}
@@ -1797,6 +1800,7 @@ export function ProductVariants({
               index={i}
               invalid={invalid}
               key={row.id ?? row.key}
+              last={!row.deleted && active.length === 1}
               layout={value.layout}
               onChange={(patch) => setRow(i, patch)}
               onStock={(key, patch) =>
