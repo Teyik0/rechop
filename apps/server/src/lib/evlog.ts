@@ -1,22 +1,26 @@
-import { env } from "@spice-world/server/lib/env";
+import {
+  deployed,
+  deploymentEnvironment,
+  env,
+} from "@spice-world/server/lib/env";
+import { SERVICE_NAME } from "@spice-world/server/lib/telemetry";
 import type { DrainContext } from "evlog";
 import { initLogger } from "evlog";
 import { createAxiomDrain } from "evlog/axiom";
 import { createDrainPipeline } from "evlog/pipeline";
 
-const deployed = env.NODE_ENV === "production" || env.NODE_ENV === "preview";
-
 initLogger({
   enabled: env.NODE_ENV !== "test",
-  env: { service: "spice-world-server", environment: env.NODE_ENV },
+  env: { service: SERVICE_NAME, environment: deploymentEnvironment },
   pretty: !deployed,
   redact: { paths: ["body.shippingAddress"] }, // built-in masking stays on
-  drain: deployed
-    ? createDrainPipeline<DrainContext>()(
-        createAxiomDrain({
-          apiKey: env.AXIOM_TOKEN,
-          dataset: "spice-world-logs",
-        }),
-      )
-    : undefined,
+  drain:
+    deployed && env.AXIOM_TOKEN
+      ? createDrainPipeline<DrainContext>()(
+          createAxiomDrain({
+            apiKey: env.AXIOM_TOKEN,
+            dataset: "spice-world-logs",
+          }),
+        )
+      : undefined,
 });

@@ -162,9 +162,8 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          # Dummies: tests/setup.ts overrides the Stripe secret keys, Axiom is disabled in test.
+          # Dummy: tests/setup.ts overrides the Stripe secret keys.
           STRIPE_PUBLISHABLE_KEY: pk_test_dummy
-          AXIOM_TOKEN: dummy
         # Two workers per 4-vCPU runner leave Postgres two cores; three shards keep the wall time.
         # A file's concurrent tests share one JS thread, about ten times slower here than locally:
         # 60 s still catches a hung test, and Postgres reports a deadlock within a second.

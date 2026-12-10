@@ -1,12 +1,12 @@
 import { apiProxy } from "@spice-world/server/client";
 import { LANGUAGE_CODES } from "@spice-world/server/modules/locales/model";
-import { defaultLocaleOf } from "@spice-world/server/modules/locales/resolve";
 import { oauthPages } from "@spice-world/server/oauth-pages";
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { api } from "./lib/api";
 import { env } from "./lib/env";
+import { shopLocales } from "./lib/locales";
 
 const proxy = apiProxy(env.API_URL, env.PROXY_SECRET, env.BEHIND_EDGE === "1");
 
@@ -26,10 +26,7 @@ const app = new Elysia()
           if (error) {
             throw error;
           }
-          return {
-            defaultLocale: defaultLocaleOf(data),
-            locales: data.map(({ code }) => code),
-          };
+          return shopLocales(data);
         },
         tags: ["locales"],
       },

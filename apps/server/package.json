@@ -27,6 +27,7 @@
     "@elysia/opentelemetry": "rc",
     "@modelcontextprotocol/server": "^2.4.0",
     "@opentelemetry/exporter-trace-otlp-proto": "^0.221.0",
+    "@opentelemetry/resources": "^2.12.1",
     "@opentelemetry/sdk-trace-node": "^2.12.1",
     "@spice-world/emails": "workspace:*",
     "@tanstack/ai": "^1.11.0",

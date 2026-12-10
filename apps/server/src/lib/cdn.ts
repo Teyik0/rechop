@@ -1,4 +1,4 @@
-import { env } from "@spice-world/server/lib/env";
+import { deployed, env } from "@spice-world/server/lib/env";
 import { log } from "evlog";
 
 /**
@@ -38,10 +38,7 @@ const TIMEOUT_MS = 5000; // the write already committed: a stalled API must not 
 const { VERCEL_PURGE_TOKEN, VERCEL_PROJECT_IDS, VERCEL_TEAM_ID } = env;
 const projects = VERCEL_PROJECT_IDS?.split(",") ?? [];
 const configured = VERCEL_PURGE_TOKEN && projects.length && VERCEL_TEAM_ID;
-if (
-  !configured &&
-  (env.NODE_ENV === "production" || env.NODE_ENV === "preview")
-) {
+if (!configured && deployed) {
   // Without them every write would leave the CDN serving old data, silently.
   throw new Error(
     "VERCEL_PURGE_TOKEN, VERCEL_PROJECT_IDS and VERCEL_TEAM_ID are required to purge the CDN",
