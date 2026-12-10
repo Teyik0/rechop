@@ -1,0 +1,21 @@
+bun.lock
+  s_f9950e67d1551d::t_62e37dc904544a 1744
+apps/storefront/src/app/collection/page.tsx
+  s_f9950e67d1551d::t_d65445fcfd23c4 5,8,38,296-302,307,314,321,340-341,344,347-348,351
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cb350f7ee2c817ca3fe78624257451bc5fdd5c15",
+  "prompts": {},
+  "sessions": {
+    "s_f9950e67d1551d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f819b73-1082-458e-a4c8-efe09c829414",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
