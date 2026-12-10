@@ -12,7 +12,7 @@ import {
 } from "../../../../drizzle/schema";
 import { DiscountNotApplicable } from "../../discounts/errors";
 import type { Applied, Offer } from "../../discounts/helpers/engine";
-import { applyOffers, isGift } from "../../discounts/helpers/engine";
+import { applyOffers, giftItems, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
 import { InsufficientStock } from "../../products/errors";
@@ -301,6 +301,22 @@ export function checkLines(
 
 export type Gifts = Map<string, CartLine | Error>;
 
+export function checkGifted(
+  items: CartItem[],
+  read: ReadLines,
+  offers: Offer[],
+  lockedIds?: Set<string>,
+) {
+  const first = checkLines(items, read, lockedIds);
+  const gifts = giftItems(
+    offers,
+    first.lines.filter(({ key }) => !first.issues.has(key)),
+  );
+  return gifts.length
+    ? checkLines([...items, ...gifts], read, lockedIds)
+    : first;
+}
+
 export function splitGifts(lines: CartLine[], issues: Map<string, Error>) {
   const paid = lines.filter(({ key }) => !isGift(key));
   const gifts: Gifts = new Map(
@@ -323,15 +339,6 @@ function codeProblem(cart: Applied, code: Offer) {
     return new DiscountNotApplicable(
       verdict.reason,
       verdict.missingAmount ?? undefined,
-    );
-  }
-  if (
-    codeApplied(cart, code) &&
-    cart.totalAmount > 0 &&
-    cart.totalAmount < CARD_MINIMUM
-  ) {
-    return new DiscountNotApplicable(
-      "This code brings the total under the 0.50 card payment minimum",
     );
   }
 }
@@ -374,7 +381,12 @@ export function priceCart(
   lockedIds?: Set<string>,
   offers?: Offers,
 ) {
-  const { lines, issues } = checkLines(items, read, lockedIds);
+  const { lines, issues } = checkGifted(
+    items,
+    read,
+    offers?.list ?? [],
+    lockedIds,
+  );
   const [issue] = [...issues].flatMap(([key, problem]) =>
     isGift(key) ? [] : [problem],
   );

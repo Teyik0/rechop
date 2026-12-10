@@ -58,6 +58,7 @@ describe.concurrent("Cart-wide promotions", () => {
         combinable: true,
         minSubtotal: 5000,
         getQuantity: 1,
+        gift: true,
         targets: [{ variantId: grinder.id, role: "GET" }],
       }),
     ]);

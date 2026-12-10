@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "e8ce368c-22df-4873-bc54-6dd189605f48",
+  "id": "64c9ff00-430a-4377-b598-c750f5c55b6e",
   "prevIds": [
     "c4118a02-370a-48ec-95ef-42452862bd6a"
   ],
@@ -170,6 +170,24 @@
       "statementTarget": [
         "column",
         "public",
+        "Discount",
+        "gift"
+      ],
+      "writes": [
+        "s|col|public.Discount.gift",
+        "n|col|public.Discount.gift",
+        "e|col|public.Discount.gift"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
         "DiscountTarget",
         "role"
       ],
@@ -260,38 +278,19 @@
         "index",
         "public",
         "OrderDiscount",
-        "OrderDiscount_discountId_idx"
+        "OrderDiscount_discountId_orderId_idx"
       ],
       "writes": [
-        "s|idx|public.OrderDiscount_discountId_idx",
-        "n|idx|public.OrderDiscount_discountId_idx",
-        "e|idx|public.OrderDiscount_discountId_idx",
-        "n|rel|public.OrderDiscount_discountId_idx"
+        "s|idx|public.OrderDiscount_discountId_orderId_idx",
+        "n|idx|public.OrderDiscount_discountId_orderId_idx",
+        "e|idx|public.OrderDiscount_discountId_orderId_idx",
+        "n|rel|public.OrderDiscount_discountId_orderId_idx"
       ],
       "reads": [
         "n|tbl|public.OrderDiscount",
         "n|sch|public",
-        "n|col|public.OrderDiscount.discountId"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "OrderItem",
-        "OrderItem_giftOf_idx"
-      ],
-      "writes": [
-        "s|idx|public.OrderItem_giftOf_idx",
-        "n|idx|public.OrderItem_giftOf_idx",
-        "e|idx|public.OrderItem_giftOf_idx",
-        "n|rel|public.OrderItem_giftOf_idx"
-      ],
-      "reads": [
-        "n|tbl|public.OrderItem",
-        "n|sch|public",
-        "n|col|public.OrderItem.giftOf"
+        "n|col|public.OrderDiscount.discountId",
+        "n|col|public.OrderDiscount.orderId"
       ]
     },
     {
@@ -356,11 +355,13 @@
       "reads": [
         "n|tbl|public.OrderItem",
         "n|sch|public",
-        "n|tbl|public.Discount",
+        "n|tbl|public.OrderDiscount",
         "n|sch|public",
+        "n|col|public.OrderItem.orderId",
         "n|col|public.OrderItem.giftOf",
-        "n|col|public.Discount.id",
-        "e|uniqueness|public.Discount.id"
+        "n|col|public.OrderDiscount.orderId",
+        "n|col|public.OrderDiscount.discountId",
+        "e|uniqueness|public.OrderDiscount.discountId.orderId"
       ]
     },
     {
@@ -382,6 +383,27 @@
         "n|col|public.Discount.type",
         "n|col|public.Discount.kind",
         "n|col|public.Discount.getQuantity"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|ck|public.Discount.Discount_gift_check",
+        "n|ck|public.Discount.Discount_gift_check",
+        "e|ck|public.Discount.Discount_gift_check",
+        "n|con|public.Discount.Discount_gift_check"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.gift",
+        "n|col|public.Discount.type",
+        "n|col|public.Discount.value"
       ]
     },
     {
@@ -608,6 +630,22 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "Discount",
+        "name": "gift",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "DiscountTarget",
         "name": "role",
         "type": "DiscountTargetRole",
@@ -688,6 +726,22 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "OrderDiscount",
+        "name": "shippingAmount",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "OrderItem",
         "name": "giftOf",
         "type": "uuid",
@@ -729,7 +783,7 @@
       "row": {
         "schema": "public",
         "table": "OrderDiscount",
-        "name": "OrderDiscount_discountId_idx",
+        "name": "OrderDiscount_discountId_orderId_idx",
         "nameExplicit": true,
         "columns": [
           {
@@ -738,26 +792,9 @@
             "asc": true,
             "nullsFirst": false,
             "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "OrderItem",
-        "name": "OrderItem_giftOf_idx",
-        "nameExplicit": true,
-        "columns": [
+          },
           {
-            "value": "giftOf",
+            "value": "orderId",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,
@@ -765,7 +802,7 @@
           }
         ],
         "isUnique": false,
-        "where": "\"giftOf\" is not null",
+        "where": null,
         "with": "",
         "method": "btree",
         "concurrently": false,
@@ -820,15 +857,17 @@
         "name": "OrderItem_giftOf_fkey",
         "nameExplicit": true,
         "columns": [
+          "orderId",
           "giftOf"
         ],
         "schemaTo": "public",
-        "tableTo": "Discount",
+        "tableTo": "OrderDiscount",
         "columnsTo": [
-          "id"
+          "orderId",
+          "discountId"
         ],
         "onUpdate": "CASCADE",
-        "onDelete": "RESTRICT",
+        "onDelete": "NO ACTION",
         "entityType": "fks"
       }
     },
@@ -861,6 +900,16 @@
       "row": {
         "schema": "public",
         "table": "Discount",
+        "name": "Discount_gift_check",
+        "value": "not \"gift\" or (\"type\" = 'BUY_GET' and \"value\" = 100)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Discount",
         "name": "Discount_fixedPrice_check",
         "value": "\"kind\"::text <> 'FIXED_PRICE' or (\"appliesTo\" = 'ITEMS' and \"minQuantity\" >= 2)",
         "entityType": "checks"
@@ -882,7 +931,7 @@
         "schema": "public",
         "table": "OrderDiscount",
         "name": "OrderDiscount_amount_check",
-        "value": "\"amount\" >= 0",
+        "value": "\"amount\" >= 0 and \"shippingAmount\" >= 0",
         "entityType": "checks"
       }
     },

@@ -127,7 +127,7 @@ const ROLES = [
   [
     "GET",
     "Customer Gets",
-    "A single variant is added to the cart as a gift, once per order. Otherwise the cheapest eligible items of the cart are taken off.",
+    "As a gift, its single variant is added to the cart once per order. Otherwise the cheapest eligible items of the cart are taken off.",
   ],
 ] as const;
 
@@ -227,6 +227,7 @@ const fieldsOf = (discount?: Discount) => ({
   minSubtotal: discount?.minSubtotal ?? 0,
   minQuantity: discount?.minQuantity ?? 1,
   getQuantity: discount?.getQuantity ?? (null as number | null),
+  gift: discount?.gift ?? false,
   oncePerCustomer: discount?.oncePerCustomer ?? false,
   active: discount?.active ?? true,
   startsAt: discount ? toShopInput(discount.startsAt) : "",
@@ -307,7 +308,9 @@ function ruleOf(value: Fields, saved?: Discount) {
         : [],
     minSubtotal: value.minSubtotal,
     minQuantity: value.minQuantity,
-    ...(buyGet ? { getQuantity: value.getQuantity ?? 1 } : {}),
+    ...(buyGet
+      ? { getQuantity: value.getQuantity ?? 1, gift: value.gift }
+      : {}),
     oncePerCustomer: value.oncePerCustomer,
     active: value.active,
     startsAt:
@@ -381,6 +384,7 @@ function summaryOf(value: Fields) {
       ? `from ${formatPrice(value.minSubtotal)} of eligible items`
       : "no minimum",
     value.combinable ? "combines with other combinable promotions" : undefined,
+    value.type === "BUY_GET" && value.gift ? "added as a gift" : undefined,
     value.oncePerCustomer ? "once per customer" : undefined,
     value.endsAt ? `until ${value.endsAt.replace("T", " ")}` : "no end date",
   ]
@@ -1466,7 +1470,7 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
   const aiFilled = useChatForm(form, {
     name: "fill_discount_form",
     description:
-      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. automatic: applies without a code (codes is then ignored). type STANDARD: value PERCENT 1 to 100, AMOUNT or FIXED_PRICE (price of each group of minQuantity items, 2 or more) in euro cents, null for FREE_SHIPPING; minQuantity is the number of eligible items needed. type BUY_GET: value is the percent off (100 = free) of getQuantity GET items for every minQuantity items bought: its BUY targets with appliesTo ITEMS, any item with appliesTo ORDER; it needs GET targets, a single GET variant being a gift with value 100. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS, except the GET targets of a BUY_GET; FIXED_PRICE is always ITEMS. codes exists only on a new discount.",
+      "Fill the discount form open in the dashboard. It does not save: the user reviews and saves it. automatic: applies without a code (codes is then ignored). type STANDARD: value PERCENT 1 to 100, AMOUNT or FIXED_PRICE (price of each group of minQuantity items, 2 or more) in euro cents, null for FREE_SHIPPING; minQuantity is the number of eligible items needed. type BUY_GET: value is the percent off (100 = free) of getQuantity GET items for every minQuantity items bought: its BUY targets with appliesTo ITEMS, any item with appliesTo ORDER; it needs GET targets; gift: true adds its single GET variant to the cart, with value 100. minSubtotal: euro cents of eligible items, not the whole cart. targets only with appliesTo ITEMS, except the GET targets of a BUY_GET; FIXED_PRICE is always ITEMS. codes exists only on a new discount.",
     schema: saved ? savedFields : newFields,
     clears: CHAT_CLEARS,
   });
@@ -1594,6 +1598,31 @@ export function DiscountEditor({ discount }: { discount?: Discount }) {
                 }
               </form.Subscribe>
               <ValueFields form={form} label={label} />
+              <form.Subscribe selector={(state) => state.values.type}>
+                {(type) =>
+                  type === "BUY_GET" ? (
+                    <form.AppField
+                      listeners={{
+                        onChange: ({ value }) => {
+                          if (value) {
+                            form.setFieldValue("value", 100);
+                          }
+                        },
+                      }}
+                      name="gift"
+                    >
+                      {(field) => (
+                        <field.CheckboxField
+                          label={label(
+                            "Add the offered variant to the cart as a gift (a single variant, 100 % off)",
+                            "gift",
+                          )}
+                        />
+                      )}
+                    </form.AppField>
+                  ) : null
+                }
+              </form.Subscribe>
               <form.AppField name="combinable">
                 {(field) => (
                   <field.CheckboxField

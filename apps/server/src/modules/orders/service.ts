@@ -32,7 +32,7 @@ import {
 import { removeOrdered } from "../carts/helpers/ordered";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
-import { giftItems } from "../discounts/helpers/engine";
+import { giftItems, isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
 import { InsufficientStock } from "../products/errors";
@@ -144,6 +144,7 @@ export const orderService = {
           code: discountCode,
           userId,
           variantIds: items.map(({ variantId }) => variantId),
+          releasable: !lock,
         },
         lock,
       );
@@ -153,13 +154,21 @@ export const orderService = {
       if (offers instanceof Error) {
         return offers;
       }
-      quoteItems = [...lineItems, ...giftItems(offers.list)];
-      return priceCart(
-        quoteItems,
-        await readLines(db, quoteItems, locale),
+      const quoted = priceCart(
+        lineItems,
+        await readLines(db, [...lineItems, ...giftItems(offers.list)], locale),
         undefined,
         offers,
       );
+      if (!(quoted instanceof Error)) {
+        quoteItems = [
+          ...lineItems,
+          ...quoted.lines.flatMap(({ key, variantId, quantity }) =>
+            isGift(key) ? [{ key, variantId, quantity }] : [],
+          ),
+        ];
+      }
+      return quoted;
     };
     if (discountCode) {
       const limited = await limitAttempts(userId, ip);
@@ -239,7 +248,7 @@ export const orderService = {
             return offers;
           }
           const read = await readLines(tx, quoteItems, locale);
-          const cart = priceCart(quoteItems, read, locked, offers);
+          const cart = priceCart(lineItems, read, locked, offers);
           if (cart instanceof Error) {
             return cart;
           }
@@ -276,22 +285,23 @@ export const orderService = {
             id: Bun.randomUUIDv7(),
             orderId,
           }));
-          await tx
-            .insert(orderItemTable)
-            .values(lines.map(({ stock, currency, key, ...line }) => line));
           const given = cart.promotions.filter(
             (promotion) => promotion.status === "applied",
           );
           if (given.length) {
             await tx.insert(orderDiscountTable).values(
-              given.map(({ discountId, name, amount }) => ({
+              given.map(({ discountId, name, amount, shippingAmount }) => ({
                 orderId,
                 discountId,
                 name,
                 amount,
+                shippingAmount,
               })),
             );
           }
+          await tx
+            .insert(orderItemTable)
+            .values(lines.map(({ stock, currency, key, ...line }) => line));
           const children = lines.flatMap((parent) => {
             const plan = read.plans.get(parent.key);
             return plan

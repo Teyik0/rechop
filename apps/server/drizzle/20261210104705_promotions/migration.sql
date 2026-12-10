@@ -6,8 +6,9 @@ CREATE TABLE "OrderDiscount" (
 	"discountId" uuid,
 	"name" text NOT NULL,
 	"amount" integer NOT NULL,
+	"shippingAmount" integer DEFAULT 0 NOT NULL,
 	CONSTRAINT "OrderDiscount_pkey" PRIMARY KEY("orderId","discountId"),
-	CONSTRAINT "OrderDiscount_amount_check" CHECK ("amount" >= 0)
+	CONSTRAINT "OrderDiscount_amount_check" CHECK ("amount" >= 0 and "shippingAmount" >= 0)
 );
 --> statement-breakpoint
 ALTER TABLE "Discount" ADD COLUMN "type" "DiscountType" DEFAULT 'STANDARD'::"DiscountType" NOT NULL;--> statement-breakpoint
@@ -15,17 +16,18 @@ ALTER TABLE "Discount" ADD COLUMN "automatic" boolean DEFAULT false NOT NULL;-->
 ALTER TABLE "Discount" ADD COLUMN "combinable" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "Discount" ADD COLUMN "minQuantity" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "Discount" ADD COLUMN "getQuantity" integer;--> statement-breakpoint
+ALTER TABLE "Discount" ADD COLUMN "gift" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "DiscountTarget" ADD COLUMN "role" "DiscountTargetRole" DEFAULT 'BUY'::"DiscountTargetRole" NOT NULL;--> statement-breakpoint
 ALTER TABLE "OrderItem" ADD COLUMN "giftOf" uuid;--> statement-breakpoint
 ALTER TABLE "DiscountTarget" DROP CONSTRAINT "DiscountTarget_key";--> statement-breakpoint
 ALTER TABLE "DiscountTarget" ADD CONSTRAINT "DiscountTarget_key" UNIQUE NULLS NOT DISTINCT("discountId","role","productId","variantId","categoryId","collectionId","inventoryId");--> statement-breakpoint
 CREATE INDEX "Discount_automatic_idx" ON "Discount" ("id") WHERE "automatic" and "active";--> statement-breakpoint
-CREATE INDEX "OrderDiscount_discountId_idx" ON "OrderDiscount" ("discountId");--> statement-breakpoint
-CREATE INDEX "OrderItem_giftOf_idx" ON "OrderItem" ("giftOf") WHERE "giftOf" is not null;--> statement-breakpoint
+CREATE INDEX "OrderDiscount_discountId_orderId_idx" ON "OrderDiscount" ("discountId","orderId");--> statement-breakpoint
 ALTER TABLE "OrderDiscount" ADD CONSTRAINT "OrderDiscount_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE CASCADE ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "OrderDiscount" ADD CONSTRAINT "OrderDiscount_discountId_fkey" FOREIGN KEY ("discountId") REFERENCES "Discount"("id") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
-ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_giftOf_fkey" FOREIGN KEY ("giftOf") REFERENCES "Discount"("id") ON DELETE RESTRICT ON UPDATE CASCADE;--> statement-breakpoint
+ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_giftOf_fkey" FOREIGN KEY ("orderId","giftOf") REFERENCES "OrderDiscount"("orderId","discountId") ON UPDATE CASCADE;--> statement-breakpoint
 ALTER TABLE "Discount" ADD CONSTRAINT "Discount_type_check" CHECK (case "type" when 'BUY_GET' then "kind" = 'PERCENT' and coalesce("getQuantity" between 1 and 100, false) else "getQuantity" is null end);--> statement-breakpoint
+ALTER TABLE "Discount" ADD CONSTRAINT "Discount_gift_check" CHECK (not "gift" or ("type" = 'BUY_GET' and "value" = 100));--> statement-breakpoint
 ALTER TABLE "Discount" ADD CONSTRAINT "Discount_fixedPrice_check" CHECK ("kind"::text <> 'FIXED_PRICE' or ("appliesTo" = 'ITEMS' and "minQuantity" >= 2));--> statement-breakpoint
 ALTER TABLE "Discount" ADD CONSTRAINT "Discount_minQuantity_check" CHECK ("minQuantity" between 1 and 100);--> statement-breakpoint
 ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_gift_check" CHECK ("giftOf" is null or ("parentId" is null and "discountAmount" > 0));--> statement-breakpoint

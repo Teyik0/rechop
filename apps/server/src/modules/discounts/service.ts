@@ -243,6 +243,7 @@ export const discountService = {
             combinable: false,
             minQuantity: 1,
             getQuantity: null,
+            gift: false,
             ...discount,
             value: value ?? null,
             version: sql`${discountTable.version} + 1`,

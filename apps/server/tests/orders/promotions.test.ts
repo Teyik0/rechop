@@ -5,10 +5,11 @@ import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { discountRouter } from "@spice-world/server/modules/discounts";
 import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
+import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
-import { discountCodeTable } from "../../drizzle/schema";
+import { discountCodeTable, orderTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createSessionCookie,
@@ -227,6 +228,7 @@ describe.concurrent("Promotions", () => {
       appliesTo: "ITEMS",
       minSubtotal: 3000,
       getQuantity: 1,
+      gift: true,
       targets: [
         { variantId: spice.id, role: "BUY" },
         { variantId: gift.id, role: "GET" },
@@ -283,6 +285,7 @@ describe.concurrent("Promotions", () => {
       value: 100,
       appliesTo: "ITEMS",
       getQuantity: 1,
+      gift: true,
       targets: [
         { variantId: spice.id, role: "BUY" },
         { variantId: gift.id, role: "GET" },
@@ -436,7 +439,12 @@ describe.concurrent("Promotions", () => {
     await set(api, [{ variantId: spice.id, quantity: 1 }]);
     const first = await checkout(api);
     expect(first.discounts).toEqual([
-      { discountId: promo.id, name: promo.name, amount: 300 },
+      {
+        discountId: promo.id,
+        name: promo.name,
+        amount: 300,
+        shippingAmount: 0,
+      },
     ]);
     const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart).toMatchObject({ discountAmount: 0, promotions: [] });
@@ -454,6 +462,7 @@ describe.concurrent("Promotions", () => {
       value: 100,
       appliesTo: "ITEMS",
       getQuantity: 1,
+      gift: true,
       targets: [
         { variantId: spice.id, role: "BUY" },
         { variantId: gift.id, role: "GET" },
@@ -513,6 +522,7 @@ describe.concurrent("Promotions", () => {
       value: 100,
       appliesTo: "ITEMS",
       getQuantity: 1,
+      gift: true,
       targets: [
         { productId: bought.productId, role: "BUY" },
         { variantId: gift.id, role: "GET" },
@@ -526,6 +536,156 @@ describe.concurrent("Promotions", () => {
     const { data, error } = await admin.discounts({ id: promo.id }).get();
     expect(error).toBeNull();
     expect(data).toMatchObject({ state: "ended" });
+    await expectNoDrift(testDb);
+  });
+
+  test("a customer back from Stripe keeps a once-per-customer automatic promotion, and the abandoned order is cancelled", async () => {
+    const api = await shopper();
+    const [spice] = await variants(1000);
+    expectDefined(spice);
+    const promo = await automatic({
+      kind: "AMOUNT",
+      value: 300,
+      appliesTo: "ITEMS",
+      oncePerCustomer: true,
+      targets: [{ variantId: spice.id }],
+    });
+    await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    const left = await checkout(api);
+    await testDb.db
+      .update(orderTable)
+      .set({ createdAt: sql`now() - interval '1 minute'` })
+      .where(eq(orderTable.id, left.id));
+    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    expect(cart).toMatchObject({ discountAmount: 300 });
+    const back = await checkout(api);
+    expect(back).toMatchObject({
+      discountAmount: 300,
+      discounts: [{ discountId: promo.id, amount: 300 }],
+    });
+    const [abandoned] = await testDb.db
+      .select({ status: orderTable.status })
+      .from(orderTable)
+      .where(eq(orderTable.id, left.id));
+    expect(abandoned?.status).toBe("CANCELLED");
+    await expectNoDrift(testDb);
+  });
+
+  test("an automatic promotion that would leave less than the card minimum is left out", async () => {
+    const api = await shopper();
+    const [cheap] = await variants(40);
+    expectDefined(cheap);
+    const promo = await automatic({
+      kind: "FREE_SHIPPING",
+      appliesTo: "ITEMS",
+      combinable: true,
+      targets: [{ variantId: cheap.id }],
+    });
+    const cart = await set(api, [{ variantId: cheap.id, quantity: 1 }]);
+    expect(cart).toMatchObject({
+      blockedBy: null,
+      shippingAmount: 500,
+      totalAmount: 540,
+      promotions: [{ discountId: promo.id, status: "outranked" }],
+    });
+    expect(await checkout(api)).toMatchObject({ totalAmount: 540 });
+    await expectNoDrift(testDb);
+  });
+
+  test("a fixed price only takes the groups it makes cheaper", async () => {
+    const api = await shopper();
+    const [dear, cheap] = await variants(1000, 300);
+    expectDefined(dear);
+    expectDefined(cheap);
+    await automatic({
+      kind: "FIXED_PRICE",
+      value: 1500,
+      appliesTo: "ITEMS",
+      minQuantity: 2,
+      targets: [{ variantId: dear.id }, { variantId: cheap.id }],
+    });
+    const cart = await set(api, [
+      { variantId: dear.id, quantity: 2 },
+      { variantId: cheap.id, quantity: 2 },
+    ]);
+    expect(cart).toMatchObject({ subtotalAmount: 2600, discountAmount: 500 });
+  });
+
+  test("a gift goes to the promotion the cart reaches, never to one it misses", async () => {
+    const api = await shopper();
+    const [spice] = await variants(1000);
+    const gift = await createTestVariant(testDb, { price: 500, stock: 1 });
+    expectDefined(spice);
+    const rule = {
+      type: "BUY_GET" as const,
+      kind: "PERCENT" as const,
+      value: 100,
+      appliesTo: "ITEMS" as const,
+      getQuantity: 1,
+      gift: true,
+      targets: [
+        { variantId: spice.id, role: "BUY" as const },
+        { variantId: gift.id, role: "GET" as const },
+      ],
+    };
+    const missed = await automatic({ ...rule, minSubtotal: 100_000 });
+    const reached = await automatic(rule);
+    const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
+    expect(cart.promotions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ discountId: missed.id, status: "almost" }),
+        expect.objectContaining({ discountId: reached.id, status: "applied" }),
+      ]),
+    );
+    expect(cart.lines).toMatchObject([
+      { variantId: spice.id },
+      { variantId: gift.id, giftOf: reached.id },
+    ]);
+  });
+
+  test("a promotion counts only its own share of a paid order where promotions stack", async () => {
+    const api = await shopper();
+    const [one, two] = await variants(1000, 2000);
+    expectDefined(one);
+    expectDefined(two);
+    const [small, big] = await Promise.all([
+      automatic({
+        kind: "AMOUNT",
+        value: 100,
+        appliesTo: "ITEMS",
+        combinable: true,
+        targets: [{ variantId: one.id }],
+      }),
+      automatic({
+        kind: "AMOUNT",
+        value: 500,
+        appliesTo: "ITEMS",
+        combinable: true,
+        targets: [{ variantId: two.id }],
+      }),
+    ]);
+    await set(api, [
+      { variantId: one.id, quantity: 1 },
+      { variantId: two.id, quantity: 1 },
+    ]);
+    const order = await checkout(api);
+    expect(order).toMatchObject({ discountAmount: 600 });
+    expect(
+      await orderService.handleOrderPaid(
+        order.stripeSessionId,
+        order.id,
+        `pi_${crypto.randomUUID()}`,
+        order.totalAmount,
+      ),
+    ).toMatchObject({ status: "PAID" });
+    const stats = await Promise.all(
+      [small, big].map(async ({ id }) => {
+        const { data, error } = await admin.discounts({ id }).get();
+        expect(error).toBeNull();
+        return data?.stats.discountGiven;
+      }),
+    );
+    expect(stats).toEqual([100, 500]);
     await expectNoDrift(testDb);
   });
 
@@ -561,6 +721,7 @@ describe.concurrent("Promotions", () => {
       appliesTo: "ITEMS",
       getQuantity: 1,
       automatic: true,
+      gift: true,
       targets: [
         { variantId: spice.id, role: "BUY" },
         { variantId: gift.id, role: "GET" },

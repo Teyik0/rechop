@@ -57,9 +57,12 @@ const ruleColumns = {
   minSubtotal: discountTable.minSubtotal,
   minQuantity: discountTable.minQuantity,
   getQuantity: discountTable.getQuantity,
+  addsGift: discountTable.gift,
 };
 
-type Rule = Omit<Offer, "buys" | "gets" | "gift" | "code" | "codeId">;
+type Rule = Omit<Offer, "buys" | "gets" | "gift" | "code" | "codeId"> & {
+  addsGift: boolean;
+};
 
 const replaceable = (userId: string) =>
   and(
@@ -267,7 +270,7 @@ async function toOffers(
         ({ variantId }) => variantId,
       ),
     );
-  return rules.map(({ codeId, code, ...rule }): Offer => {
+  return rules.map(({ codeId, code, addsGift, ...rule }): Offer => {
     const own = targetsOf.get(rule.discountId) ?? [];
     const gets = own.filter(({ role }) => role === "GET");
     const everyLine = rule.appliesTo === "ORDER";
@@ -277,10 +280,7 @@ async function toOffers(
       codeId: codeId ?? null,
       buys: everyLine ? null : variantsOf(rule.discountId, "BUY"),
       gets: variantsOf(rule.discountId, "GET"),
-      gift:
-        rule.type === "BUY_GET" && gets.length === 1
-          ? (gets[0]?.variantId ?? null)
-          : null,
+      gift: addsGift ? (gets[0]?.variantId ?? null) : null,
     };
   });
 }
@@ -311,6 +311,7 @@ export async function readOffers(
         eq(discountTable.automatic, true),
         liveAt(sql`clock_timestamp()`),
         not(untargeted),
+        locked ? inArray(discountTable.id, locked) : undefined,
       ),
     )
     .orderBy(asc(discountTable.createdAt), asc(discountTable.id));

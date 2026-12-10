@@ -1,3 +1,4 @@
+import { CARD_MINIMUM } from "../../orders/constants";
 import type { CartItem, CartLine } from "../../orders/helpers/cart";
 import { sumLines } from "../../orders/helpers/totals";
 import type * as DiscountModel from "../model";
@@ -39,6 +40,7 @@ export interface Promotion {
   missingAmount: number | null;
   missingQuantity: number | null;
   name: string;
+  shippingAmount: number;
   status: DiscountModel.promotionStatus;
 }
 
@@ -53,14 +55,15 @@ export const giftOf = (key: string) =>
 
 export const giftItems = (
   offers: Offer[],
+  paid?: CartLine[],
 ): Pick<CartItem, "key" | "variantId" | "quantity">[] =>
-  offers.flatMap(({ discountId, gift, getQuantity }) =>
-    gift
+  offers.flatMap((offer) =>
+    offer.gift && (!paid || earnsGift(offer, paid))
       ? [
           {
-            key: giftKey(discountId),
-            variantId: gift,
-            quantity: getQuantity ?? 1,
+            key: giftKey(offer.discountId),
+            variantId: offer.gift,
+            quantity: offer.getQuantity ?? 1,
           },
         ]
       : [],
@@ -136,16 +139,26 @@ function threshold(offer: Offer, units: number, base: number) {
 }
 
 function fixedPrice(offer: Offer, targeted: CartLine[]) {
-  const groups = Math.floor(unitsOf(targeted) / offer.minQuantity);
-  let left = groups * offer.minQuantity;
-  const taken = targeted
+  const price = offer.value ?? 0;
+  const units = targeted
     .toSorted((a, b) => b.unitPrice - a.unitPrice)
-    .flatMap(({ key, unitPrice, quantity }) => {
-      const units = Math.min(quantity, left);
-      left -= units;
-      return units ? [{ key, totalPrice: units * unitPrice }] : [];
-    });
-  const off = baseOf(taken) - groups * (offer.value ?? 0);
+    .flatMap(({ key, unitPrice, quantity }) =>
+      Array.from({ length: quantity }, () => ({ key, totalPrice: unitPrice })),
+    );
+  const taken: { key: string; totalPrice: number }[] = [];
+  let off = 0;
+  for (
+    let start = 0;
+    start + offer.minQuantity <= units.length;
+    start += offer.minQuantity
+  ) {
+    const group = units.slice(start, start + offer.minQuantity);
+    if (baseOf(group) <= price) {
+      break;
+    }
+    off += baseOf(group) - price;
+    taken.push(...group);
+  }
   return off > 0
     ? granted(spread(off, taken))
     : refused("none", `This ${noun(offer)} takes nothing off these items`);
@@ -259,6 +272,11 @@ function buyGet(offer: Offer, lines: CartLine[], gift?: CartLine | Error) {
     : refused("none", `This ${noun(offer)} takes nothing off its gift`);
 }
 
+function earnsGift(offer: Offer, paid: CartLine[]) {
+  const verdict = buyGet(offer, paid);
+  return verdict.ok || verdict.status === "unavailable";
+}
+
 const evaluate = (offer: Offer, lines: CartLine[], gift?: CartLine | Error) =>
   offer.type === "BUY_GET"
     ? buyGet(offer, lines, gift)
@@ -333,14 +351,40 @@ function stack(
       [...verdict.amounts.values()].reduce((sum, amount) => sum + amount, 0),
     );
   }
+  const left = priced
+    .filter(({ key }) => !isGift(key))
+    .map((line) => ({
+      ...line,
+      totalPrice: line.totalPrice - line.discountAmount,
+    }));
   const shipper = chosen.find(
-    (offer) => classOf(offer) === "shipping" && grantedTo(offer),
+    (offer) =>
+      classOf(offer) === "shipping" &&
+      grantedTo(offer) &&
+      standard(offer, left).ok,
   );
   const totals = sumLines(priced, Boolean(shipper));
-  if (shipper) {
-    applied.set(shipper.discountId, sumLines(priced).shippingAmount);
+  const shipped = new Map(
+    shipper ? [[shipper.discountId, sumLines(priced).shippingAmount]] : [],
+  );
+  return { totals, applied, shipped, dropped };
+}
+
+const EXHAUSTIVE_UP_TO = 6;
+
+function subsets(offers: Offer[]) {
+  if (offers.length > EXHAUSTIVE_UP_TO) {
+    return [
+      offers,
+      ...offers.map((left) => offers.filter((offer) => offer !== left)),
+    ];
   }
-  return { totals, applied, dropped };
+  const full = 2 ** offers.length - 1;
+  return Array.from({ length: full }, (_, index) =>
+    offers.filter(
+      (_offer, bit) => Math.floor((full - index) / 2 ** bit) % 2 === 1,
+    ),
+  ).toSorted((a, b) => b.length - a.length);
 }
 
 function candidates(offers: Offer[]) {
@@ -348,15 +392,14 @@ function candidates(offers: Offer[]) {
   const alone = offers
     .filter(({ combinable }) => !combinable)
     .map((offer) => [offer]);
-  const withoutOne =
-    together.length > 1
-      ? together.map((left) => together.filter((offer) => offer !== left))
-      : [];
-  return [...(together.length ? [together] : []), ...withoutOne, ...alone, []];
+  return [...subsets(together), ...alone, []];
 }
 
-function statusOf(verdict: Verdict, amount: number) {
-  if (amount) {
+const payable = ({ totals }: ReturnType<typeof stack>) =>
+  !(totals.totalAmount > 0 && totals.totalAmount < CARD_MINIMUM);
+
+function statusOf(verdict: Verdict, saved: number) {
+  if (saved) {
     return "applied";
   }
   return verdict.ok || verdict.status === "none" ? "outranked" : verdict.status;
@@ -365,13 +408,14 @@ function statusOf(verdict: Verdict, amount: number) {
 const promotionOf = (
   offer: Offer,
   verdict: Verdict,
-  amount: number,
+  { amount, shippingAmount }: { amount: number; shippingAmount: number },
 ): Promotion => ({
   discountId: offer.discountId,
   name: offer.name,
   code: offer.code,
   amount,
-  status: statusOf(verdict, amount),
+  shippingAmount,
+  status: statusOf(verdict, amount + shippingAmount),
   missingQuantity: verdict.ok ? null : verdict.missingQuantity,
   missingAmount: verdict.ok ? null : verdict.missingAmount,
 });
@@ -390,11 +434,10 @@ export function applyOffers(
   const qualified = offers.filter(
     ({ discountId }) => verdicts.get(discountId)?.ok,
   );
-  const [result] = candidates(qualified)
+  const [result = stack([], verdicts, lines)] = candidates(qualified)
     .map((group) => stack(group, verdicts, lines))
-    .toSorted((a, b) => a.totals.totalAmount - b.totals.totalAmount) as [
-    ReturnType<typeof stack>,
-  ];
+    .filter(payable)
+    .toSorted((a, b) => a.totals.totalAmount - b.totals.totalAmount);
   const promotions = offers.flatMap((offer) => {
     const verdict =
       result.dropped.get(offer.discountId) ??
@@ -403,7 +446,10 @@ export function applyOffers(
       return [];
     }
     return [
-      promotionOf(offer, verdict, result.applied.get(offer.discountId) ?? 0),
+      promotionOf(offer, verdict, {
+        amount: result.applied.get(offer.discountId) ?? 0,
+        shippingAmount: result.shipped.get(offer.discountId) ?? 0,
+      }),
     ];
   });
   const alone = (offer: Offer) => {
@@ -411,11 +457,22 @@ export function applyOffers(
     if (!verdict.ok) {
       return verdict;
     }
-    const { totals, applied } = stack([offer], verdicts, lines);
-    return applied.get(offer.discountId) &&
-      totals.totalAmount <= sumLines(lines).totalAmount
+    const single = stack([offer], verdicts, lines);
+    if (
+      !(
+        single.applied.get(offer.discountId) ||
+        single.shipped.get(offer.discountId)
+      ) ||
+      single.totals.totalAmount > sumLines(lines).totalAmount
+    ) {
+      return refused("none", "This code takes nothing off this cart");
+    }
+    return payable(single)
       ? verdict
-      : refused("none", "This code takes nothing off this cart");
+      : refused(
+          "none",
+          "This code brings the total under the 0.50 card payment minimum",
+        );
   };
   return {
     ...result.totals,

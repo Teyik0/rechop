@@ -21,6 +21,7 @@ import {
   collectionProductTable,
   discountCodeTable,
   inventoryTable,
+  orderDiscountTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
@@ -320,6 +321,35 @@ export const discountUsedDrift = async ({ db }: Reader) => {
     .from(discountCodeTable)
     .leftJoin(redeemed, eq(redeemed.codeId, discountCodeTable.id))
     .where(ne(discountCodeTable.used, sql`coalesce(${redeemed.total}, 0)`));
+  return rows.map(({ id }) => id);
+};
+
+export const orderDiscountDrift = async ({ db }: Reader) => {
+  const given = db
+    .select({
+      orderId: orderDiscountTable.orderId,
+      total: sql<number>`sum(${orderDiscountTable.amount})`.as("total"),
+    })
+    .from(orderDiscountTable)
+    .groupBy(orderDiscountTable.orderId)
+    .as("given");
+  const rows = await db
+    .select({ id: orderTable.id })
+    .from(orderTable)
+    .leftJoin(given, eq(given.orderId, orderTable.id))
+    .leftJoin(
+      discountCodeTable,
+      eq(discountCodeTable.id, orderTable.discountCodeId),
+    )
+    .where(
+      or(
+        ne(orderTable.discountAmount, sql`coalesce(${given.total}, 0)`),
+        and(
+          isNotNull(discountCodeTable.id),
+          sql`not exists (select 1 from ${orderDiscountTable} where ${orderDiscountTable.orderId} = ${orderTable.id} and ${orderDiscountTable.discountId} = ${discountCodeTable.discountId})`,
+        ),
+      ),
+    );
   return rows.map(({ id }) => id);
 };
 

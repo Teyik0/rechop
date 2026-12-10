@@ -91,6 +91,7 @@ export const discountColumns = {
   minSubtotal: discountTable.minSubtotal,
   minQuantity: discountTable.minQuantity,
   getQuantity: discountTable.getQuantity,
+  gift: discountTable.gift,
   oncePerCustomer: discountTable.oncePerCustomer,
   active: discountTable.active,
   startsAt: discountTable.startsAt,
@@ -186,7 +187,7 @@ export async function find(id: string, tx: Tx | typeof db = db) {
         orders: sql<number>`(count(*) filter (where ${ne(orderTable.status, "CANCELLED")}))::int`,
         pending: sql<number>`(count(*) filter (where ${eq(orderTable.status, "PENDING")}))::int`,
         discountGiven:
-          sql<number>`coalesce(sum(${orderTable.discountAmount}) filter (where ${paid}), 0)`.mapWith(
+          sql<number>`coalesce(sum(${orderDiscountTable.amount} + ${orderDiscountTable.shippingAmount}) filter (where ${paid}), 0)`.mapWith(
             Number,
           ),
         revenue:
@@ -194,8 +195,9 @@ export async function find(id: string, tx: Tx | typeof db = db) {
             Number,
           ),
       })
-      .from(orderTable)
-      .where(usedBy(sql`${id}::uuid`)),
+      .from(orderDiscountTable)
+      .innerJoin(orderTable, eq(orderTable.id, orderDiscountTable.orderId))
+      .where(eq(orderDiscountTable.discountId, id)),
   ]);
   return {
     ...discount,

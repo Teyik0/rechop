@@ -73,7 +73,6 @@ export class DiscountInUse extends HTTPError.id("DISCOUNT_IN_USE", "Conflict") {
   static readonly constraints = [
     "23001:Order_discountCodeId_fkey",
     "23001:OrderDiscount_discountId_fkey",
-    "23001:OrderItem_giftOf_fkey",
   ];
   override readonly detail =
     "Orders used this discount: deactivate it instead of deleting it";

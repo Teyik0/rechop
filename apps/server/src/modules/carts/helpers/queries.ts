@@ -24,6 +24,7 @@ import {
 import type { Plan } from "../../orders/helpers/bundles";
 import type { CartItem } from "../../orders/helpers/cart";
 import {
+  checkGifted,
   checkLines,
   priceLines,
   readLines,
@@ -237,11 +238,13 @@ export async function priceItems(
 ): Promise<CartModel.cart> {
   const items = keyed(held);
   const { offers, codeError } = await readCartOffers(tx, items, applied);
-  const { lines, issues, plans } = await checkItems(
+  const read = await readLines(
     tx,
     [...items, ...giftItems(offers.list)],
     locale,
   );
+  const { plans } = read;
+  const { lines, issues } = checkGifted(items, read, offers.list);
   const sellable = lines.filter(({ key }) => !(issues.has(key) || isGift(key)));
   const { gifts } = splitGifts(lines, issues);
   const { cart: totals, code } = priceLines(sellable, gifts, offers);

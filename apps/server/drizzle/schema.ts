@@ -463,15 +463,15 @@ export const orderItemTable = pgTable(
       .on(table.parentId)
       .where(sql`${table.parentId} is not null`),
     foreignKey({
-      columns: [table.giftOf],
-      foreignColumns: [discountTable.id],
+      columns: [table.orderId, table.giftOf],
+      foreignColumns: [
+        orderDiscountTable.orderId,
+        orderDiscountTable.discountId,
+      ],
       name: "OrderItem_giftOf_fkey",
     })
       .onUpdate("cascade")
-      .onDelete("restrict"),
-    index("OrderItem_giftOf_idx")
-      .on(table.giftOf)
-      .where(sql`${table.giftOf} is not null`),
+      .onDelete("no action"),
     check(
       "OrderItem_gift_check",
       sql`${table.giftOf} is null or (${table.parentId} is null and ${table.discountAmount} > 0)`,
@@ -1165,6 +1165,7 @@ export const discountTable = pgTable(
     minSubtotal: integer().default(0).notNull(),
     minQuantity: integer().default(1).notNull(),
     getQuantity: integer(),
+    gift: boolean().default(false).notNull(),
     oncePerCustomer: boolean().default(false).notNull(),
     active: boolean().default(true).notNull(),
     startsAt: timestamp({ precision: 3, withTimezone: true })
@@ -1183,6 +1184,10 @@ export const discountTable = pgTable(
     check(
       "Discount_type_check",
       sql`case ${table.type} when 'BUY_GET' then ${table.kind} = 'PERCENT' and coalesce(${table.getQuantity} between 1 and 100, false) else ${table.getQuantity} is null end`,
+    ),
+    check(
+      "Discount_gift_check",
+      sql`not ${table.gift} or (${table.type} = 'BUY_GET' and ${table.value} = 100)`,
     ),
     check(
       "Discount_fixedPrice_check",
@@ -1745,6 +1750,7 @@ export const orderDiscountTable = pgTable(
     discountId: uuid().notNull(),
     name: text().notNull(),
     amount: integer().notNull(),
+    shippingAmount: integer().default(0).notNull(),
   },
   (table) => [
     primaryKey({
@@ -1765,8 +1771,14 @@ export const orderDiscountTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
-    index("OrderDiscount_discountId_idx").on(table.discountId),
-    check("OrderDiscount_amount_check", sql`${table.amount} >= 0`),
+    index("OrderDiscount_discountId_orderId_idx").on(
+      table.discountId,
+      table.orderId,
+    ),
+    check(
+      "OrderDiscount_amount_check",
+      sql`${table.amount} >= 0 and ${table.shippingAmount} >= 0`,
+    ),
   ],
 );
 

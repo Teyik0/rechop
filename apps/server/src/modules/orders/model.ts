@@ -271,10 +271,15 @@ export const orderResult = t.ObjectClosed({
   discountAmount: t.Integer(),
   discounts: t.ArrayUnbounded(
     t.ObjectClosed(
-      { discountId: uuid, name: t.String(), amount: t.Integer() },
+      {
+        discountId: uuid,
+        name: t.String(),
+        amount: t.Integer(),
+        shippingAmount: t.Integer(),
+      },
       {
         description:
-          "Every promotion the order was given, code or automatic, with the cents it took off (shipping included).",
+          "Every promotion the order was given, code or automatic: amount is the cents it took off the items and the order (they add up to discountAmount), shippingAmount the shipping it saved.",
       },
     ),
   ),

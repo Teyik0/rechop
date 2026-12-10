@@ -97,7 +97,10 @@ export const promotion = t.ObjectClosed(
     status: promotionStatus,
     amount: t.Integer({
       description:
-        "Cents this promotion takes off the cart, shipping included; 0 unless applied.",
+        "Cents this promotion takes off the items and the order; the applied ones add up to discountAmount.",
+    }),
+    shippingAmount: t.Integer({
+      description: "Cents of shipping this promotion saves.",
     }),
     missingQuantity: t.Nullable(t.Integer({ minimum: 0 })),
     missingAmount: t.Nullable(t.Integer({ minimum: 0 })),
