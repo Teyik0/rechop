@@ -47,6 +47,7 @@ apps/server/src/modules/discounts/service.ts
   s_cc9e05fd4d78c3::t_9c9388b2ad8eaf 205,236-238,240-243,290,305-306,326-327
   s_cc9e05fd4d78c3::t_0252450ee837df 208,225-228
   s_cc9e05fd4d78c3::t_f52ebae0d65d17 2,202-203,210,233-235,246,293,303-304,309,324-325,330
+  s_cc9e05fd4d78c3::t_3f76ff6b04a7da 204,239
 apps/server/src/plugins/sync.plugin.ts
   s_cc9e05fd4d78c3::t_2eb15e36d3ca5d 1-11
 apps/server/src/modules/inventories/index.ts
@@ -54,6 +55,7 @@ apps/server/src/modules/inventories/index.ts
 apps/server/src/modules/carts/service.ts
   s_cc9e05fd4d78c3::t_9c9388b2ad8eaf 58-70,133-137,191-196,198-203
   s_cc9e05fd4d78c3::t_35cb7281a8b5a3 2,55-57,79,130-132,140,188-190,214
+  s_cc9e05fd4d78c3::t_3f76ff6b04a7da 197
 apps/server/tests/orders/checkout.test.ts
   s_cc9e05fd4d78c3::t_958637307f153f 3-4,48-51,426
   s_cc9e05fd4d78c3::t_09b407666d610f 29
@@ -63,6 +65,7 @@ apps/server/src/modules/users/service.ts
 apps/server/src/modules/users/index.ts
   s_cc9e05fd4d78c3::t_ef1e082b94e32f 1,4,74,93,95-96,117-120,136
   s_cc9e05fd4d78c3::t_964f611b175fb1 20
+  s_cc9e05fd4d78c3::t_260ebfe9387088 126
 apps/server/tests/products/stock.test.ts
   s_cc9e05fd4d78c3::t_958637307f153f 5,49-51
   s_cc9e05fd4d78c3::t_87420618f5bb19 1227
@@ -111,8 +114,15 @@ apps/server/src/modules/orders/service.ts
   s_cc9e05fd4d78c3::t_b723493e911020 7,96,112-114,129,239,529-531,553,564-567,569,574,577-579,767,771,774-777,779,783,787-788,797-800,803-830
   s_cc9e05fd4d78c3::t_4c862f314c76a2 755,781-782,784-786
   s_cc9e05fd4d78c3::t_9c9388b2ad8eaf 115-122,124-128
+  s_cc9e05fd4d78c3::t_3f76ff6b04a7da 123
 bun.lock
   s_cc9e05fd4d78c3::t_bc315ec68887e1 169,180,437,1743,1949
+apps/dashboard/package.json
+  s_cc9e05fd4d78c3::t_21f3e8ee53da53 24
+apps/storefront/package.json
+  s_cc9e05fd4d78c3::t_21f3e8ee53da53 22
+apps/server/package.json
+  s_cc9e05fd4d78c3::t_21f3e8ee53da53 35
 ---
 {
   "schema_version": "authorship/3.0.0",
