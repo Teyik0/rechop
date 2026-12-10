@@ -96,8 +96,12 @@ jobs:
         run: bun check
 
   test:
-    name: Run Tests
+    name: Run Tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     services:
       postgres:
         image: postgres:18-alpine
@@ -161,7 +165,8 @@ jobs:
           # Dummies: tests/setup.ts overrides the Stripe secret keys, Axiom is disabled in test.
           STRIPE_PUBLISHABLE_KEY: pk_test_dummy
           AXIOM_TOKEN: dummy
-        run: bun run test
+        # Two workers per 4-vCPU runner leave Postgres two cores; three shards keep the wall time.
+        run: bun run test --shard=${{ matrix.shard }}/3 --parallel=2
 
   build:
     name: Build (${{ matrix.app }})
