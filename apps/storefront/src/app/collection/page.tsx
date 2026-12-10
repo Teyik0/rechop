@@ -299,6 +299,7 @@ function Results({
   const [pages, setPages] = useState([first]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const sentinel = useRef<HTMLDivElement>(null);
   const products = pages.flatMap((page) => page.slice(0, PAGE));
   const hasNext = (pages.at(-1)?.length ?? 0) > PAGE;
   const loadMore = async () => {
@@ -317,6 +318,25 @@ function Results({
       setLoading(false);
     }
   };
+  const autoLoad = hasNext && !(loading || failed);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: observe again after each page, so a sentinel still in view loads the next one
+  useEffect(() => {
+    const target = sentinel.current;
+    if (!(autoLoad && target)) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          observer.disconnect();
+          loadMore();
+        }
+      },
+      { rootMargin: "800px 0px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [autoLoad, pages.length]);
   return (
     <>
       <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 md:grid-cols-4">
@@ -331,9 +351,15 @@ function Results({
           />
         ))}
       </ul>
-      <div className="text-label grid justify-items-center gap-3 pt-10 uppercase">
+      <div
+        className="text-label grid justify-items-center gap-3 pt-10 uppercase"
+        ref={sentinel}
+      >
         {failed ? <p role="alert">{m.catalog_load_more_failed()}</p> : null}
-        {hasNext ? (
+        {loading && !failed ? (
+          <p aria-live="polite">{m.catalog_loading()}</p>
+        ) : null}
+        {hasNext && failed ? (
           <button
             className={ghost}
             disabled={loading}
