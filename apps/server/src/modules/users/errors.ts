@@ -21,3 +21,11 @@ export class ApiKeyNotFound extends HTTPError.id(
 ) {
   override readonly detail = "API key not found";
 }
+
+export class McpAdminRequired extends HTTPError.id(
+  "MCP_ADMIN_REQUIRED",
+  "Forbidden",
+) {
+  override readonly detail =
+    "Agent access requires an admin account with two-factor authentication.";
+}

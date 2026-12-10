@@ -1,6 +1,10 @@
 import { defaultKeyHasher } from "@better-auth/api-key";
 import { db } from "@spice-world/server/lib/db";
-import { API_KEY_PREFIX } from "@spice-world/server/plugins/auth.plugin";
+import {
+  API_KEY_PREFIX,
+  auth,
+  isMcpAdmin,
+} from "@spice-world/server/plugins/auth.plugin";
 import { generateRandomString } from "better-auth/crypto";
 import {
   and,
@@ -28,9 +32,11 @@ import {
   sessionTable,
   userTable,
 } from "../../../drizzle/schema";
+import { DAY } from "./constants";
 import {
   ApiKeyNotFound,
   AppNotFound,
+  McpAdminRequired,
   SessionNotFound,
   UserNotFound,
 } from "./errors";
@@ -202,6 +208,33 @@ export const userService = {
       );
       return app;
     });
+  },
+
+  async createApiKey(
+    userId: string,
+    { name, scopes, expiresInDays }: UserModel.apiKeyCreate,
+  ) {
+    const [user] = await db
+      .select()
+      .from(userTable)
+      .where(eq(userTable.id, userId));
+    if (!(user && isMcpAdmin(user))) {
+      return new McpAdminRequired();
+    }
+    const granted: UserModel.apiKeyScope[] = scopes.includes("mcp:write")
+      ? ["mcp:read", "mcp:write"]
+      : ["mcp:read"];
+    const { id, key, expiresAt } = await auth.api.createApiKey({
+      body: {
+        name,
+        userId: user.id,
+        expiresIn: expiresInDays * DAY,
+        permissions: {
+          mcp: granted.map((scope) => scope.replace("mcp:", "")),
+        },
+      },
+    });
+    return { id, key, scopes: granted, expiresAt };
   },
 
   async rollApiKey(userId: string, id: string) {

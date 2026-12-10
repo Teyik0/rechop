@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { skip, t, take } from "../shared";
+import { API_KEY_MAX_DAYS } from "./constants";
 
 export const role = t.Union([t.Literal("user"), t.Literal("admin")]);
 export type role = UnwrapSchema<typeof role>;
@@ -84,6 +85,32 @@ export const appItem = t.ObjectClosed({
   createdAt: t.Date(),
 });
 export type appItem = UnwrapSchema<typeof appItem>;
+
+export const apiKeyScope = t.Union([
+  t.Literal("mcp:read"),
+  t.Literal("mcp:write"),
+]);
+export type apiKeyScope = UnwrapSchema<typeof apiKeyScope>;
+
+export const apiKeyCreate = t.ObjectClosed({
+  name: t.String({ minLength: 1, maxLength: 32 }),
+  scopes: t.Array(apiKeyScope, {
+    description: "mcp:write also grants mcp:read.",
+    minItems: 1,
+    maxItems: 2,
+    uniqueItems: true,
+  }),
+  expiresInDays: t.Integer({ minimum: 1, maximum: API_KEY_MAX_DAYS }),
+});
+export type apiKeyCreate = UnwrapSchema<typeof apiKeyCreate>;
+
+export const createdApiKey = t.ObjectClosed({
+  id: t.String(),
+  key: t.String(),
+  scopes: t.ArrayUnbounded(apiKeyScope),
+  expiresAt: t.Nullable(t.Date()),
+});
+export type createdApiKey = UnwrapSchema<typeof createdApiKey>;
 
 export const userResult = t.ObjectClosed({
   ...userListItem.properties,
