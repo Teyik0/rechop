@@ -1,5 +1,5 @@
 import { db, SNAPSHOT } from "@spice-world/server/lib/db";
-import { and, asc, eq, exists, ilike, ne, or } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, ne } from "drizzle-orm";
 
 import {
   attributeValueToProductVariantTable,
@@ -26,40 +26,39 @@ export async function searchComponents({
       .filter(Boolean)
       .map((term) => {
         const like = likePattern(term);
-        return or(
-          exists(
-            tx
-              .select({ id: productTranslationTable.productId })
-              .from(productTranslationTable)
-              .where(
-                and(
-                  eq(productTranslationTable.productId, productTable.id),
-                  ilike(productTranslationTable.name, like),
-                ),
+        return inArray(
+          productVariantTable.id,
+          tx
+            .select({ id: productVariantTable.id })
+            .from(productVariantTable)
+            .where(
+              inArray(
+                productVariantTable.productId,
+                tx
+                  .select({ id: productTranslationTable.productId })
+                  .from(productTranslationTable)
+                  .where(ilike(productTranslationTable.name, like)),
               ),
-          ),
-          ilike(productVariantTable.sku, like),
-          exists(
-            tx
-              .select({ id: attributeValueToProductVariantTable.a })
-              .from(attributeValueToProductVariantTable)
-              .innerJoin(
-                attributeValueTranslationTable,
-                eq(
-                  attributeValueTranslationTable.attributeValueId,
-                  attributeValueToProductVariantTable.a,
-                ),
-              )
-              .where(
-                and(
+            )
+            .union(
+              tx
+                .select({ id: productVariantTable.id })
+                .from(productVariantTable)
+                .where(ilike(productVariantTable.sku, like)),
+            )
+            .union(
+              tx
+                .select({ id: attributeValueToProductVariantTable.b })
+                .from(attributeValueToProductVariantTable)
+                .innerJoin(
+                  attributeValueTranslationTable,
                   eq(
-                    attributeValueToProductVariantTable.b,
-                    productVariantTable.id,
+                    attributeValueTranslationTable.attributeValueId,
+                    attributeValueToProductVariantTable.a,
                   ),
-                  ilike(attributeValueTranslationTable.value, like),
-                ),
-              ),
-          ),
+                )
+                .where(ilike(attributeValueTranslationTable.value, like)),
+            ),
         );
       });
     const [hits, stocks, collections] = await Promise.all([
