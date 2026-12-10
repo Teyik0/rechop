@@ -87,49 +87,31 @@ export const isChoice = ({ options }: Pick<SlotDraft, "options">) =>
   options.length > 1 || options.some(({ kind }) => kind === "collection");
 
 function optionDraft(option: SavedOption, locale: languageCode): OptionDraft {
-  if ("variantId" in option) {
-    const label = option.label && resolveText(option.label, locale);
-    return {
-      id: option.id,
-      key: option.id,
-      kind: "variant",
-      target: { variantId: option.variantId },
-      name: resolveText(option.productName, locale),
-      detail: label || option.sku,
-      price: option.price,
-      priceDelta: option.priceDelta,
-      stockState: option.stockState,
-      product: {
-        id: option.productId,
-        image: option.productImage,
-        slug: resolveText(option.productSlug, locale),
-        status: option.productStatus,
-      },
-    };
-  }
-  if ("inventoryId" in option) {
-    return {
-      id: option.id,
-      key: option.id,
-      kind: "stock",
-      target: { inventoryId: option.inventoryId },
-      name: option.inventoryName,
-      detail: "Stock, not sold apart",
-      price: 0,
-      priceDelta: option.priceDelta,
-      stockState: option.stockState,
-    };
-  }
-  return {
+  const saved = {
     id: option.id,
     key: option.id,
-    kind: "collection",
-    target: { collectionId: option.collectionId },
-    name: resolveText(option.collectionName, locale),
-    detail: "Any product of this collection",
-    price: option.cheapestPrice,
     priceDelta: option.priceDelta,
-    stockState: null,
+  };
+  if ("variantId" in option) {
+    return { ...foundOption({ kind: "variant", ...option }, locale), ...saved };
+  }
+  if ("inventoryId" in option) {
+    const found = {
+      kind: "stock" as const,
+      ...option,
+      name: option.inventoryName,
+    };
+    return { ...foundOption(found, locale), ...saved };
+  }
+  const found = {
+    kind: "collection" as const,
+    ...option,
+    name: option.collectionName,
+  };
+  return {
+    ...foundOption(found, locale),
+    ...saved,
+    price: option.cheapestPrice,
   };
 }
 
@@ -164,7 +146,18 @@ export type Found =
   | ({ kind: "stock" } & FoundComponents["stocks"][number])
   | ({ kind: "collection" } & FoundComponents["collections"][number]);
 
-export function foundOption(found: Found, locale: languageCode): OptionDraft {
+type Shown =
+  | ({ kind: "variant" } & Omit<
+      FoundComponents["variants"][number],
+      "available"
+    >)
+  | ({ kind: "stock" } & Pick<
+      FoundComponents["stocks"][number],
+      "inventoryId" | "name" | "stockState"
+    >)
+  | ({ kind: "collection" } & FoundComponents["collections"][number]);
+
+export function foundOption(found: Shown, locale: languageCode): OptionDraft {
   const key = crypto.randomUUID();
   if (found.kind === "variant") {
     const label = found.label && resolveText(found.label, locale);

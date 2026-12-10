@@ -237,7 +237,7 @@ export function focusFirstError({ formApi }: { formApi: AnyFormApi }) {
 
 export const validateOnSubmitThenChange = revalidateLogic();
 
-export const { useAppForm } = createFormHook({
+export const { useAppForm, withFieldGroup } = createFormHook({
   fieldContext,
   formContext,
   fieldComponents: { CheckboxField, SelectField, TextareaField, TextField },

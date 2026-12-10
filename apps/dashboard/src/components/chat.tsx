@@ -258,6 +258,45 @@ export function ChatTrigger() {
   );
 }
 
+function ChatStarters({
+  starters,
+  onStart,
+  onAsk,
+}: {
+  starters: Starter[];
+  onStart: (prompt: string) => void;
+  onAsk: (prompt: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 pt-8">
+      <p className="text-muted-foreground mb-1">
+        Ask about orders, products or stock.
+      </p>
+      {starters.map(({ label, prompt }) => (
+        <Button
+          className="h-auto justify-start py-2 text-left whitespace-normal"
+          key={label}
+          onClick={() => onStart(prompt)}
+          variant="outline"
+        >
+          <SparklesIcon className="text-primary" />
+          {label}
+        </Button>
+      ))}
+      {SUGGESTIONS.map((suggestion) => (
+        <Button
+          className="h-auto justify-start py-2 text-left whitespace-normal"
+          key={suggestion}
+          onClick={() => onAsk(suggestion)}
+          variant="outline"
+        >
+          {suggestion}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 export function ChatPanel({ userId }: { userId: string }) {
   const { open, setOpen, tools, starters, asked, ask } = use(ChatContext);
   const isMobile = useIsMobile();
@@ -345,35 +384,14 @@ export function ChatPanel({ userId }: { userId: string }) {
       >
         <div className="flex flex-col gap-4 p-4 text-sm">
           {messages.length === 0 && (
-            <div className="flex flex-col gap-2 pt-8">
-              <p className="text-muted-foreground mb-1">
-                Ask about orders, products or stock.
-              </p>
-              {starters.map(({ label, prompt }) => (
-                <Button
-                  className="h-auto justify-start py-2 text-left whitespace-normal"
-                  key={label}
-                  onClick={() => {
-                    setDraft(prompt);
-                    composer.current?.focus();
-                  }}
-                  variant="outline"
-                >
-                  <SparklesIcon className="text-primary" />
-                  {label}
-                </Button>
-              ))}
-              {SUGGESTIONS.map((suggestion) => (
-                <Button
-                  className="h-auto justify-start py-2 text-left whitespace-normal"
-                  key={suggestion}
-                  onClick={() => send(suggestion)}
-                  variant="outline"
-                >
-                  {suggestion}
-                </Button>
-              ))}
-            </div>
+            <ChatStarters
+              onAsk={send}
+              onStart={(prompt) => {
+                setDraft(prompt);
+                composer.current?.focus();
+              }}
+              starters={starters}
+            />
           )}
           {messages.map((message) =>
             message.role === "user" ? (

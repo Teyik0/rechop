@@ -14,7 +14,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@spice-world/ui/components/card";
-import { FieldGroup } from "@spice-world/ui/components/field";
 import {
   submitOnce,
   useAppForm,
@@ -44,6 +43,7 @@ import {
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
+import { DetailsCard } from "./details-card";
 import type { PackForm } from "./pack-chat-form";
 import { filledFrom, packFormTool, packRecap } from "./pack-chat-form";
 import type { Linked, PackConflict } from "./pack-conflict";
@@ -72,6 +72,7 @@ import {
   problemMessage,
   ReadinessCard,
   StatusCard,
+  textChecks,
   translationEdits,
   UnsavedBar,
 } from "./product-editor";
@@ -83,7 +84,6 @@ import {
 } from "./product-images";
 import { STATUS_BADGE } from "./products-table";
 
-const DESCRIPTION_MIN = 80;
 const VARIANT_FIELD = /^variants\[(?<index>\d+)\]\./u;
 const textsSchema = standardSchema(
   t.Object({ translations: localized(ProductModel.productTranslation) }),
@@ -187,19 +187,7 @@ function Readiness({
     locales.filter(({ enabled }) => enabled).map(({ code }) => code),
   );
   const checks = [
-    {
-      label: "Name",
-      ok: Boolean(name.trim()),
-      detail: name.trim() || "Required",
-    },
-    {
-      label: "Description",
-      ok: description.length >= DESCRIPTION_MIN,
-      detail:
-        description.length >= DESCRIPTION_MIN
-          ? `${description.length} characters`
-          : `${DESCRIPTION_MIN - description.length} more characters to reach ${DESCRIPTION_MIN}`,
-    },
+    ...textChecks({ name, description }),
     {
       label: "Cover image",
       ok: values.images.length > 0,
@@ -474,94 +462,30 @@ export function PackEditor({
         {(busy) => (
           <fieldset className="contents" disabled={busy}>
             <div className="grid min-w-0 gap-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Details</CardTitle>
-                  <CardDescription>
-                    What customers read in the store.
-                  </CardDescription>
-                  <CardAction>{languageSwitch}</CardAction>
-                </CardHeader>
-                <CardContent>
-                  <FieldGroup>
-                    {locales.map((language) => (
-                      <fieldset
-                        className="grid gap-4"
-                        hidden={language.code !== shown}
-                        key={language.code}
-                        lang={language.code}
-                      >
-                        <form.AppField
-                          name={`translations.${language.code}.name`}
-                        >
-                          {(field) => (
-                            <field.TextField
-                              autoComplete="off"
-                              description={
-                                language.enabled
-                                  ? "Lowercase. The pack URL follows the name."
-                                  : "Optional until this language goes live."
-                              }
-                              label={
-                                <>
-                                  Name
-                                  <AiFilled
-                                    when={aiFilled.has("translations")}
-                                  />
-                                </>
-                              }
-                              onChange={(e) =>
-                                form.setFieldValue("translations", (texts) =>
-                                  withText(texts, language.code, {
-                                    description: "",
-                                    ...texts[language.code],
-                                    name: e.target.value.toLowerCase(),
-                                  }),
-                                )
-                              }
-                              placeholder={
-                                language.code === locale
-                                  ? "e.g. discovery box"
-                                  : form.getFieldValue("translations")[locale]
-                                      ?.name
-                              }
-                              spellCheck={false}
-                              value={field.state.value ?? ""}
-                            />
-                          )}
-                        </form.AppField>
-                        <form.AppField
-                          name={`translations.${language.code}.description`}
-                        >
-                          {(field) => (
-                            <field.TextareaField
-                              className="min-h-32"
-                              label={
-                                <>
-                                  Description
-                                  <AiFilled
-                                    when={aiFilled.has("translations")}
-                                  />
-                                </>
-                              }
-                              onChange={(e) =>
-                                form.setFieldValue("translations", (texts) =>
-                                  withText(texts, language.code, {
-                                    name: "",
-                                    ...texts[language.code],
-                                    description: e.target.value,
-                                  }),
-                                )
-                              }
-                              value={field.state.value ?? ""}
-                            />
-                          )}
-                        </form.AppField>
-                      </fieldset>
-                    ))}
-                  </FieldGroup>
-                </CardContent>
-              </Card>
+              <DetailsCard
+                aiFilled={aiFilled.has("translations")}
+                fields="translations"
+                form={form}
+                languageSwitch={languageSwitch}
+                noun="pack"
+                onText={(code, key, text) =>
+                  form.setFieldValue("translations", (texts) =>
+                    withText(texts, code, {
+                      name: "",
+                      description: "",
+                      ...texts[code],
+                      [key]: text,
+                    }),
+                  )
+                }
+                placeholder={(code, key) => {
+                  if (code !== locale) {
+                    return form.getFieldValue("translations")[locale]?.[key];
+                  }
+                  return key === "name" ? "e.g. discovery box" : undefined;
+                }}
+                shown={shown}
+              />
 
               <form.Field
                 name="images"

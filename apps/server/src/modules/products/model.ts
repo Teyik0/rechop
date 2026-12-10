@@ -424,6 +424,7 @@ const productCreate = {
       minItems: 1,
       maxItems: MAX_IMAGES_PER_PRODUCT,
       description: "Positions are 0 to n-1, each used once.",
+      error: `Add 1 to ${MAX_IMAGES_PER_PRODUCT} images: the first is the cover.`,
     }),
     (images) =>
       images

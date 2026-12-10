@@ -25,7 +25,7 @@ import {
 } from "../../../../components/filters";
 import { formatCount, label } from "../../../../lib/format";
 import type { ProductsQuery } from "./products-query";
-import { STATUSES, usePrefetchQuery, useProductsQuery } from "./products-query";
+import { useProductsQuery } from "./products-query";
 
 const KINDS = [
   ["ALL", "All", undefined],
@@ -51,9 +51,6 @@ export function ProductsToolbar({
   facets: ProductModel.facets;
 }) {
   const [query, update] = useProductsQuery();
-  const prefetch = usePrefetchQuery(query);
-  const prefetchStatus = (status: string) =>
-    prefetch({ status: STATUSES.find((s) => s === status) });
   const alerts = [
     ["low", `${formatCount(facets.stock.low)} low on stock`, "text-warning"],
     [
@@ -94,33 +91,6 @@ export function ProductsToolbar({
               {text}
               <span className="text-muted-foreground text-xs tabular-nums">
                 {formatCount(facets.kind[kind])}
-              </span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <ToggleGroup
-          aria-label="Status"
-          className="bg-muted p-0.5"
-          onValueChange={([value]) => {
-            if (!value) {
-              return;
-            }
-            update({ status: STATUSES.find((s) => s === value) });
-          }}
-          spacing={0.5}
-          value={[query.status ?? "ALL"]}
-        >
-          {(["ALL", ...STATUSES] as const).map((status) => (
-            <ToggleGroupItem
-              className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-7 aria-pressed:shadow-xs"
-              key={status}
-              onFocus={() => prefetchStatus(status)}
-              onPointerEnter={() => prefetchStatus(status)}
-              value={status}
-            >
-              {label(status)}
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatCount(facets.status[status])}
               </span>
             </ToggleGroupItem>
           ))}
@@ -206,6 +176,15 @@ export function ProductsToolbar({
                 },
               ]
             : []),
+          ...(query.status
+            ? [
+                {
+                  key: "status",
+                  text: `Status: ${label(query.status)}`,
+                  onRemove: () => update({ status: undefined }),
+                },
+              ]
+            : []),
           ...(query.categories ?? []).map((category) => ({
             key: category,
             text: `Category: ${categories.find(({ id }) => id === category)?.name ?? category}`,
@@ -237,13 +216,16 @@ export function ProductsToolbar({
           update({
             name: undefined,
             kind: undefined,
+            status: undefined,
             categories: undefined,
             stock: undefined,
             bundleOnly: undefined,
           })
         }
       >
-        <span className="tabular-nums">{formatCount(facets.status.ALL)}</span>{" "}
+        <span className="tabular-nums">
+          {formatCount(facets.status[query.status ?? "ALL"])}
+        </span>{" "}
         products
         {alerts.map(([stock, text, tone]) =>
           facets.stock[stock] ? (

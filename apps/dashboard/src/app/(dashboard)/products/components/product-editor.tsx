@@ -27,7 +27,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@spice-world/ui/components/card";
-import { FieldGroup } from "@spice-world/ui/components/field";
 import {
   SelectField,
   SubmitButton,
@@ -86,6 +85,7 @@ import {
   productFormTool,
 } from "./chat-form";
 import { CollectionDialog, ProductCollections } from "./collection-dialog";
+import { DetailsCard } from "./details-card";
 import type { Linked, PackConflict, PackProblem } from "./pack-conflict";
 import { conflictOf, isPackProblem, PackConflictDialog } from "./pack-conflict";
 import { packOnly, soldInPack, unsoldText } from "./pack-only";
@@ -143,6 +143,25 @@ const STOCK_LAYOUT = {
   CUSTOM: "custom stock",
 } as const;
 const DESCRIPTION_MIN = 80;
+
+export const textChecks = ({
+  name,
+  description,
+}: ProductModel.productTranslation) => [
+  {
+    label: "Name",
+    ok: name.trim().length > 0,
+    detail: name.trim() || "Required",
+  },
+  {
+    label: "Description",
+    ok: description.length >= DESCRIPTION_MIN,
+    detail:
+      description.length >= DESCRIPTION_MIN
+        ? `${description.length} characters`
+        : `${DESCRIPTION_MIN - description.length} more characters to reach ${DESCRIPTION_MIN}`,
+  },
+];
 const editorBody = t.Object({
   ...t.Omit(ProductModel.patchBody, [
     "categoryId",
@@ -436,19 +455,7 @@ function Readiness({
     description: "",
   };
   const checks = [
-    {
-      label: "Name",
-      ok: name.trim().length > 0,
-      detail: name.trim() || "Required",
-    },
-    {
-      label: "Description",
-      ok: description.length >= DESCRIPTION_MIN,
-      detail:
-        description.length >= DESCRIPTION_MIN
-          ? `${description.length} characters`
-          : `${DESCRIPTION_MIN - description.length} more characters to reach ${DESCRIPTION_MIN}`,
-    },
+    ...textChecks({ name, description }),
     {
       label: "Cover image",
       ok: images.length > 0,
@@ -618,7 +625,7 @@ export function ProductEditor({
   product?: Product;
 }) {
   const navigate = useNavigate();
-  const { draftOf, locale, locales, withText } = useLocales();
+  const { draftOf, locale, withText } = useLocales();
   const { shown, setShown, showFirstError } = useShownLanguage();
   const fields = (current?: Product) =>
     fieldsOf(draftOf({ name: "", description: "" }, textsOf(current)), current);
@@ -820,84 +827,26 @@ export function ProductEditor({
       )}
 
       <div className="grid gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Details</CardTitle>
-            <CardDescription>What customers read in the store.</CardDescription>
-            <CardAction>
-              <form.Subscribe selector={(state) => state.fieldMeta}>
-                {(fieldMeta) => (
-                  <LanguageSwitch
-                    fieldMeta={fieldMeta}
-                    onChange={setShown}
-                    value={shown}
-                  />
-                )}
-              </form.Subscribe>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <FieldGroup>
-              {locales.map((language) => (
-                <fieldset
-                  className="grid gap-4"
-                  hidden={language.code !== shown}
-                  key={language.code}
-                  lang={language.code}
-                >
-                  <form.AppField name={`translations.${language.code}.name`}>
-                    {(field) => (
-                      <field.TextField
-                        autoComplete="off"
-                        description={
-                          language.enabled
-                            ? "Lowercase. The product URL follows the name."
-                            : "Optional until this language goes live."
-                        }
-                        label={
-                          <>
-                            Name
-                            <AiFilled when={aiFilled.has("translations")} />
-                          </>
-                        }
-                        onChange={(e) =>
-                          setText(
-                            language.code,
-                            "name",
-                            e.target.value.toLowerCase(),
-                          )
-                        }
-                        placeholder={defaultText(language.code, "name")}
-                        spellCheck={false}
-                        value={field.state.value ?? ""}
-                      />
-                    )}
-                  </form.AppField>
-                  <form.AppField
-                    name={`translations.${language.code}.description`}
-                  >
-                    {(field) => (
-                      <field.TextareaField
-                        className="min-h-40"
-                        label={
-                          <>
-                            Description
-                            <AiFilled when={aiFilled.has("translations")} />
-                          </>
-                        }
-                        onChange={(e) =>
-                          setText(language.code, "description", e.target.value)
-                        }
-                        placeholder={defaultText(language.code, "description")}
-                        value={field.state.value ?? ""}
-                      />
-                    )}
-                  </form.AppField>
-                </fieldset>
-              ))}
-            </FieldGroup>
-          </CardContent>
-        </Card>
+        <DetailsCard
+          aiFilled={aiFilled.has("translations")}
+          fields="translations"
+          form={form}
+          languageSwitch={
+            <form.Subscribe selector={(state) => state.fieldMeta}>
+              {(fieldMeta) => (
+                <LanguageSwitch
+                  fieldMeta={fieldMeta}
+                  onChange={setShown}
+                  value={shown}
+                />
+              )}
+            </form.Subscribe>
+          }
+          noun="product"
+          onText={setText}
+          placeholder={defaultText}
+          shown={shown}
+        />
 
         <form.Field
           name="images"

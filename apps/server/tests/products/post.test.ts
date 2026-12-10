@@ -94,6 +94,27 @@ describe.concurrent("POST /products - Integration Tests", () => {
       },
     );
 
+    it("asks for 1 to 10 images, the first being the cover", async () => {
+      const category = await createTestCategory({ testDb });
+      const { error } = await api.products.post({
+        translations: translated(
+          `no image ${randomLowerString(8)}`,
+          "A product sent without images.",
+        ),
+        status: "DRAFT",
+        categoryId: category.id,
+        images: [],
+        variants: [{ price: 500, attributeValueIds: [], stock: null }],
+      });
+      expect(error).toMatchObject({
+        status: 422,
+        value: {
+          property: "/images",
+          detail: "Add 1 to 10 images: the first is the cover.",
+        },
+      });
+    });
+
     it("should create product with accented lowercase name", async () => {
       const category = await createTestCategory({ testDb, attributeCount: 1 });
       expectDefined(category.attributes[0]);

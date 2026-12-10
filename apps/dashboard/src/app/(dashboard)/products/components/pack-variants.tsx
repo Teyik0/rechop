@@ -25,6 +25,12 @@ import {
   TableHeader,
   TableRow,
 } from "@spice-world/ui/components/table";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@spice-world/ui/components/tabs";
 import { cn } from "@spice-world/ui/lib/utils";
 import { Link } from "@teyik0/furin/link";
 import {
@@ -766,39 +772,39 @@ export function PackVariants({
     onSelect(created.key);
   };
   return (
-    <div className="grid gap-4">
+    <Tabs
+      className="gap-4"
+      onValueChange={(key: string) => onSelect(key)}
+      value={selected?.key ?? null}
+    >
       <div className="flex flex-wrap items-end justify-between gap-2 border-b">
-        <div
+        <TabsList
           aria-label="Pack variants"
-          className="flex flex-wrap"
-          role="tablist"
+          className="h-auto flex-wrap justify-start p-0"
+          variant="line"
         >
-          {value.map((variant, index) => {
-            const active = variant.key === selected?.key;
-            return (
-              <button
-                aria-selected={active}
-                className={`-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap first-letter:uppercase ${active ? "border-foreground font-medium" : "text-muted-foreground hover:text-foreground border-transparent"}`}
-                key={variant.key}
-                onClick={() => onSelect(variant.key)}
-                role="tab"
-                type="button"
-              >
+          {value.map((variant, index) => (
+            <TabsTrigger
+              className="flex-none px-3 py-2 after:bottom-[-1px]"
+              key={variant.key}
+              value={variant.key}
+            >
+              <span className="inline-block first-letter:uppercase">
                 {nameOf(variant, index)}
+              </span>
+              {Number.isInteger(variant.price) ? (
                 <span className="text-muted-foreground font-normal">
-                  {Number.isInteger(variant.price)
-                    ? ` · ${formatPrice(variant.price)}`
-                    : ""}
+                  · {formatPrice(variant.price)}
                 </span>
-                {failed(index) ? (
-                  <span className="bg-destructive ml-1.5 inline-block size-1.5 rounded-full align-middle">
-                    <span className="sr-only">, needs fixing</span>
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+              ) : null}
+              {failed(index) ? (
+                <span className="bg-destructive inline-block size-1.5 rounded-full">
+                  <span className="sr-only">, needs fixing</span>
+                </span>
+              ) : null}
+            </TabsTrigger>
+          ))}
+        </TabsList>
         <Button
           className="mb-1.5"
           onClick={add}
@@ -812,7 +818,7 @@ export function PackVariants({
       </div>
 
       {selected ? (
-        <div className="grid gap-4" role="tabpanel">
+        <TabsContent className="grid gap-4" value={selected.key}>
           <VariantFields
             errorOf={errorOf}
             fieldOf={fieldOf}
@@ -930,12 +936,12 @@ export function PackVariants({
               </Button>
             </div>
           ) : null}
-        </div>
+        </TabsContent>
       ) : (
         <p className="text-muted-foreground text-sm">
           Add a variant to choose what the pack holds.
         </p>
       )}
-    </div>
+    </Tabs>
   );
 }
