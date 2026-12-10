@@ -79,6 +79,7 @@ export const route = defineRoute("/cart/")
 const EMPTY: Cart = {
   lines: [],
   discount: null,
+  promotions: [],
   subtotalAmount: 0,
   discountAmount: 0,
   shippingAmount: 0,
@@ -138,7 +139,12 @@ function Basket({
           }
           setError(undefined);
           setCart(data);
-          if (!keepQuoted(items, data.lines)) {
+          if (
+            !keepQuoted(
+              items,
+              data.lines.filter(({ giftOf }) => !giftOf),
+            )
+          ) {
             setError(cartError());
           }
         }),
@@ -231,7 +237,14 @@ function Basket({
                   )?.name ??
                     m.cart_assistant_fallback())
                 }
-                key={line.id ?? itemKey(line)}
+                gift={
+                  line.giftOf &&
+                  (cart.promotions.find(
+                    ({ discountId }) => discountId === line.giftOf,
+                  )?.name ??
+                    "")
+                }
+                key={line.giftOf ?? line.id ?? itemKey(line)}
                 line={line}
                 onQuantity={(quantity) => update(line, quantity)}
                 pending={pending}

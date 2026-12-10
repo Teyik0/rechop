@@ -23,6 +23,7 @@ import { log } from "evlog";
 import {
   discountCodeTable,
   discountTable,
+  orderDiscountTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
@@ -31,7 +32,8 @@ import {
 import { removeOrdered } from "../carts/helpers/ordered";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
-import { readDiscount } from "../discounts/helpers/redeem";
+import { isGift } from "../discounts/helpers/engine";
+import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
 import { InsufficientStock } from "../products/errors";
 import { lockStock } from "../products/helpers/stock";
@@ -65,13 +67,16 @@ import {
   pickedProducts,
   planVariants,
 } from "./helpers/bundles";
+import type { CartItem } from "./helpers/cart";
 import {
   lineInventories,
   priceCart,
   readCovers,
   readLines,
+  readOffered,
+  unseenTotal,
 } from "./helpers/cart";
-import { moveUses } from "./helpers/discounts";
+import { couponName, moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
 import {
   find,
@@ -111,6 +116,7 @@ export const orderService = {
     addressConfirmed,
     discountCode,
     origin,
+    expectedTotal,
   }: OrderModel.checkoutBody & {
     userId: string;
     ip?: string | null;
@@ -130,38 +136,50 @@ export const orderService = {
     if (verdict === "CONFIRM" && !addressConfirmed) {
       return new AddressUnconfirmed();
     }
-    const variantIds = items.map(({ variantId }) => variantId);
     const lineItems = items.map((item, index) => ({
       ...item,
       key: String(index),
     }));
-    const readCode = async (tx: Tx | typeof db, lock = false) =>
-      discountCode
-        ? await readDiscount(
-            tx,
-            { code: discountCode, userId, variantIds },
-            lock,
-          )
-        : undefined;
-    const quoteCart = async () => {
-      const discount = await readCode(db);
-      if (discount instanceof Error) {
-        return discount;
-      }
-      return priceCart(
-        lineItems,
-        await readLines(db, lineItems, locale),
-        undefined,
-        discount,
+    const readCode = (tx: Tx | typeof db, lock = false) =>
+      readOffers(
+        tx,
+        {
+          code: discountCode,
+          locale,
+          userId,
+          variantIds: items.map(({ variantId }) => variantId),
+          releasable: !lock,
+        },
+        lock,
       );
+    let quoteItems: CartItem[] = lineItems;
+    const quoteCart = async () => {
+      const offers = await readCode(db);
+      if (offers instanceof Error) {
+        return offers;
+      }
+      const quoted = priceCart(
+        lineItems,
+        await readOffered(db, lineItems, offers, locale),
+        offers,
+      );
+      if (!(quoted instanceof Error)) {
+        quoteItems = [
+          ...lineItems,
+          ...quoted.lines.flatMap(({ key, variantId, quantity }) =>
+            isGift(key) ? [{ key, variantId, quantity }] : [],
+          ),
+        ];
+      }
+      return quoted;
     };
     if (discountCode) {
       const limited = await limitAttempts(userId, ip);
       if (limited) {
         return limited;
       }
-      await this.releaseHolds(userId, discountCode);
     }
+    await this.releaseHolds(userId, { discountCode });
     let quote = await quoteCart();
     if (
       quote instanceof InsufficientStock ||
@@ -176,6 +194,17 @@ export const orderService = {
     if (quote instanceof Error) {
       return quote;
     }
+    const unseen = unseenTotal(quote, expectedTotal);
+    if (unseen) {
+      return unseen;
+    }
+    await this.releaseHolds(userId, {
+      automaticIds: quote.promotions.flatMap((promotion) =>
+        promotion.code === null && promotion.status === "applied"
+          ? [promotion.discountId]
+          : [],
+      ),
+    });
     const orderId = Bun.randomUUIDv7();
     const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
     const checkout = await createStripeCheckout({
@@ -189,10 +218,9 @@ export const orderService = {
       expiresAt,
       origin,
       locale,
-      discount:
-        discountCode && quote.discountAmount
-          ? { code: discountCode, amount: quote.discountAmount }
-          : undefined,
+      discount: quote.discountAmount
+        ? { name: couponName(quote.promotions), amount: quote.discountAmount }
+        : undefined,
     });
     if (!checkout) {
       return new StripeUnavailable();
@@ -204,14 +232,17 @@ export const orderService = {
       const result = await catchConstraints(
         [DiscountExhausted, DiscountHeld],
         db.transaction(async (tx) => {
-          const seen = await readLines(tx, lineItems, locale);
+          const seen = await readLines(tx, quoteItems, locale);
           const locked = await lockStock(tx, lineInventories(seen));
           await tx
             .select({ id: productVariantTable.id })
             .from(productVariantTable)
             .where(
               inArray(productVariantTable.id, [
-                ...new Set([...variantIds, ...planVariants(seen.plans)]),
+                ...new Set([
+                  ...quoteItems.map(({ variantId }) => variantId),
+                  ...planVariants(seen.plans),
+                ]),
               ]),
             )
             .orderBy(asc(productVariantTable.id))
@@ -219,20 +250,23 @@ export const orderService = {
           await lockPicked(tx, pickedProducts(seen.plans), {
             memberships: false,
           });
-          const discount = await readCode(tx, true);
-          if (discount instanceof Error) {
-            return discount;
+          const offers = await readCode(tx, true);
+          if (offers instanceof Error) {
+            return offers;
           }
-          const read = await readLines(tx, lineItems, locale);
-          const cart = priceCart(lineItems, read, locked, discount);
+          const read = await readLines(tx, quoteItems, locale);
+          const cart = priceCart(lineItems, read, offers, locked);
           if (cart instanceof Error) {
             return cart;
           }
           if (
             cart.totalAmount !== quote.totalAmount ||
             cart.discountAmount !== quote.discountAmount ||
+            cart.lines.length !== quote.lines.length ||
             cart.lines.some(
               (line, i) =>
+                line.key !== quote.lines[i]?.key ||
+                line.variantId !== quote.lines[i]?.variantId ||
                 line.unitPrice !== quote.lines[i]?.unitPrice ||
                 line.discountAmount !== quote.lines[i]?.discountAmount,
             )
@@ -248,8 +282,8 @@ export const orderService = {
             subtotalAmount: cart.subtotalAmount,
             shippingAmount: cart.shippingAmount,
             discountAmount: cart.discountAmount,
-            discountCodeId: discount?.codeId,
-            discountCode: discount?.code,
+            discountCodeId: cart.code?.codeId,
+            discountCode: cart.code?.code,
             stripeCouponId: checkout.couponId,
             totalAmount: cart.totalAmount,
             shippingAddress,
@@ -259,6 +293,20 @@ export const orderService = {
             id: Bun.randomUUIDv7(),
             orderId,
           }));
+          const given = cart.promotions.filter(
+            (promotion) => promotion.status === "applied",
+          );
+          if (given.length) {
+            await tx.insert(orderDiscountTable).values(
+              given.map(({ discountId, name, amount, shippingAmount }) => ({
+                orderId,
+                discountId,
+                name,
+                amount,
+                shippingAmount,
+              })),
+            );
+          }
           await tx
             .insert(orderItemTable)
             .values(lines.map(({ stock, currency, key, ...line }) => line));
@@ -311,7 +359,62 @@ export const orderService = {
     }
   },
 
-  async releaseHolds(userId: string, discountCode: string) {
+  async releaseHolds(
+    userId: string,
+    {
+      discountCode,
+      automaticIds = [],
+    }: { discountCode?: string; automaticIds?: string[] },
+  ) {
+    const ofCode = discountCode
+      ? inArray(
+          orderTable.discountCodeId,
+          db
+            .select({ id: discountCodeTable.id })
+            .from(discountCodeTable)
+            .innerJoin(
+              discountTable,
+              eq(discountTable.id, discountCodeTable.discountId),
+            )
+            .where(
+              or(
+                eq(discountCodeTable.code, discountCode),
+                and(
+                  eq(discountTable.oncePerCustomer, true),
+                  inArray(
+                    discountCodeTable.discountId,
+                    db
+                      .select({ id: discountCodeTable.discountId })
+                      .from(discountCodeTable)
+                      .where(eq(discountCodeTable.code, discountCode)),
+                  ),
+                ),
+              ),
+            ),
+        )
+      : undefined;
+    const ofAutomatic = automaticIds.length
+      ? inArray(
+          orderTable.id,
+          db
+            .select({ id: orderDiscountTable.orderId })
+            .from(orderDiscountTable)
+            .innerJoin(
+              discountTable,
+              eq(discountTable.id, orderDiscountTable.discountId),
+            )
+            .where(
+              and(
+                inArray(discountTable.id, automaticIds),
+                eq(discountTable.automatic, true),
+                eq(discountTable.oncePerCustomer, true),
+              ),
+            ),
+        )
+      : undefined;
+    if (!(ofCode || ofAutomatic)) {
+      return;
+    }
     const held = await db
       .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
       .from(orderTable)
@@ -323,31 +426,7 @@ export const orderService = {
             orderTable.createdAt,
             sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`,
           ),
-          inArray(
-            orderTable.discountCodeId,
-            db
-              .select({ id: discountCodeTable.id })
-              .from(discountCodeTable)
-              .innerJoin(
-                discountTable,
-                eq(discountTable.id, discountCodeTable.discountId),
-              )
-              .where(
-                or(
-                  eq(discountCodeTable.code, discountCode),
-                  and(
-                    eq(discountTable.oncePerCustomer, true),
-                    inArray(
-                      discountCodeTable.discountId,
-                      db
-                        .select({ id: discountCodeTable.discountId })
-                        .from(discountCodeTable)
-                        .where(eq(discountCodeTable.code, discountCode)),
-                    ),
-                  ),
-                ),
-              ),
-          ),
+          or(ofCode, ofAutomatic),
         ),
       );
     await Promise.all(

@@ -42,6 +42,7 @@ import {
   cartKeyDrift,
   discountUsedDrift,
   listingDrift,
+  orderDiscountDrift,
   reservedDrift,
   usageDrift,
 } from "./drift";
@@ -837,6 +838,7 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await bundleStockDrift(testDb)).toEqual([]);
   expect(await allocationDrift(testDb)).toEqual([]);
   expect(await cartKeyDrift(testDb)).toEqual([]);
+  expect(await orderDiscountDrift(testDb)).toEqual([]);
 };
 
 /** The quantity left in the inventory a variant draws from. */

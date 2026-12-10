@@ -2,6 +2,7 @@ import type { UnwrapSchema } from "elysia";
 
 import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
+import { MAX_PRICE } from "../products/model";
 import { skip, t, take, TAKE_MAX, uuid } from "../shared";
 import { MAX_CHOICE_QUANTITY, MAX_CHOICES, MAX_QUANTITY } from "./constants";
 
@@ -102,6 +103,14 @@ export const checkoutBody = t.ObjectClosed({
   addressConfirmed: t.Optional(t.Boolean()),
   discountCode: t.Optional(discountCode),
   locale: localeCode,
+  expectedTotal: t.Optional(
+    t.Integer({
+      minimum: 0,
+      maximum: MAX_PRICE,
+      description:
+        "The total in euro cents the customer saw. A different total returns PRICE_CHANGED.",
+    }),
+  ),
 });
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 
@@ -230,6 +239,13 @@ export const orderResult = t.ObjectClosed({
   items: t.ArrayUnbounded(
     t.ObjectClosed({
       ...orderLine,
+      giftOf: t.Nullable(
+        t.String({
+          format: "uuid",
+          description:
+            "The promotion that added this line as a gift; null for a line the customer bought.",
+        }),
+      ),
       children: t.ArrayUnbounded(
         t.ObjectClosed({
           ...orderLine,
@@ -262,6 +278,20 @@ export const orderResult = t.ObjectClosed({
   discountCodeId: t.Nullable(uuid),
   discountCode: t.Nullable(t.String()),
   discountAmount: t.Integer(),
+  discounts: t.ArrayUnbounded(
+    t.ObjectClosed(
+      {
+        discountId: uuid,
+        name: t.String(),
+        amount: t.Integer(),
+        shippingAmount: t.Integer(),
+      },
+      {
+        description:
+          "Every promotion the order was given, code or automatic: amount is the cents it took off the items and the order (they add up to discountAmount), shippingAmount the shipping it saved.",
+      },
+    ),
+  ),
   trackingNumber: t.Nullable(t.String()),
   expiresAt: t.Date(),
   createdAt: t.Date(),

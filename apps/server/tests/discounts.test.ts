@@ -10,6 +10,8 @@ import {
   collectionTranslationTable,
   discountCodeTable,
   discountTable,
+  discountTranslationTable,
+  localeTable,
   productTranslationTable,
 } from "../drizzle/schema";
 import { testDb } from "./setup";
@@ -22,6 +24,7 @@ import {
   expectNoDrift,
   LOCALE,
   mockStripe,
+  named,
   randomLowerString,
   runBlocked,
   shippingAddress,
@@ -37,8 +40,8 @@ const api = treaty(discountRouter, { headers });
 describe.concurrent("Discount routes", () => {
   const missingId = "00000000-0000-4000-8000-000000000000";
   const code = () => `R${randomLowerString(12).toUpperCase()}`;
+  const NAME = "route discount";
   const base = {
-    name: "route discount",
     kind: "PERCENT",
     value: 10,
     appliesTo: "ORDER",
@@ -46,6 +49,7 @@ describe.concurrent("Discount routes", () => {
 
   const create = async (body: Partial<DiscountModel.postBody> = {}) => {
     const { data, error } = await api.discounts.post({
+      translations: named(NAME),
       ...base,
       codes: { code: code() },
       ...body,
@@ -56,7 +60,6 @@ describe.concurrent("Discount routes", () => {
   };
 
   const ruleOf = (discount: DiscountModel.discountResult) => ({
-    name: discount.name,
     kind: discount.kind,
     value: discount.value,
     appliesTo: discount.appliesTo,
@@ -72,6 +75,7 @@ describe.concurrent("Discount routes", () => {
     const created = await create({ minSubtotal: 2000 });
     expect(created).toMatchObject({
       ...base,
+      name: { [LOCALE]: NAME },
       minSubtotal: 2000,
       state: "live",
       version: 1,
@@ -109,10 +113,11 @@ describe.concurrent("Discount routes", () => {
     ],
     [{ startsAt: new Date("2030-01-02"), endsAt: new Date("2030-01-01") }],
     [{ codes: { code: "lower" } }],
-    [{ name: "   " }],
+    [{ translations: named("   ") }],
     [{ codes: { count: 5, prefix: "x", length: 6 } }],
   ])("rejects a malformed rule: %j", async (body) => {
     const { error } = await api.discounts.post({
+      translations: named(NAME),
       ...base,
       codes: { code: code() },
       ...body,
@@ -126,7 +131,7 @@ describe.concurrent("Discount routes", () => {
     const fresh = [code(), code()];
     const duplicate = await api.discounts.post({
       ...base,
-      name,
+      translations: named(name),
       codes: { code: taken },
     });
     expect(duplicate.error?.value).toMatchObject({
@@ -135,7 +140,7 @@ describe.concurrent("Discount routes", () => {
     const missing = await api.discounts.post({
       ...base,
       appliesTo: "ITEMS",
-      name,
+      translations: named(name),
       targets: [{ variantId: missingId }],
       codes: { code: fresh[0] as string },
     });
@@ -144,7 +149,7 @@ describe.concurrent("Discount routes", () => {
     });
     const past = await api.discounts.post({
       ...base,
-      name,
+      translations: named(name),
       endsAt: new Date(Date.now() - 60_000),
       codes: { code: fresh[1] as string },
     });
@@ -152,7 +157,10 @@ describe.concurrent("Discount routes", () => {
       code: "DISCOUNT_PERIOD_INVALID",
     });
     expect(
-      await testDb.db.$count(discountTable, eq(discountTable.name, name)),
+      await testDb.db.$count(
+        discountTranslationTable,
+        eq(discountTranslationTable.name, name),
+      ),
     ).toBe(0);
     expect(
       await testDb.db.$count(
@@ -190,12 +198,14 @@ describe.concurrent("Discount routes", () => {
         expect.objectContaining({ type: "variant", id: variant.id }),
         {
           type: "product",
+          role: "BUY",
           id: other.productId,
           name: product?.name,
           detail: null,
         },
         {
           type: "inventory",
+          role: "BUY",
           id: stock.id,
           name: stock.name,
           detail: "Shared",
@@ -276,7 +286,6 @@ describe.concurrent("Discount routes", () => {
           (async () =>
             await testDb.db.insert(discountTable).values({
               id: Bun.randomUUIDv7(),
-              name: "no value",
               kind,
               appliesTo: "ORDER",
             }))(),
@@ -417,10 +426,16 @@ describe.concurrent("Discount routes", () => {
   test("filters the list by state and counts the states in the facets", async () => {
     const tag = `facet ${randomLowerString()}`;
     await Promise.all([
-      create({ name: tag }),
-      create({ name: tag, active: false }),
-      create({ name: tag, startsAt: new Date(Date.now() + 86_400_000) }),
-      create({ name: tag, codes: { code: code(), usageLimit: 1 } }),
+      create({ translations: named(tag) }),
+      create({ translations: named(tag), active: false }),
+      create({
+        translations: named(tag),
+        startsAt: new Date(Date.now() + 86_400_000),
+      }),
+      create({
+        translations: named(tag),
+        codes: { code: code(), usageLimit: 1 },
+      }),
     ]);
     const { data: facets } = await api.discounts.facets.get({
       query: { q: tag },
@@ -445,5 +460,53 @@ describe.concurrent("Discount routes", () => {
     });
     const { error } = await userApi.discounts.get();
     expect(error?.status).toBe(403);
+  });
+
+  test("names a discount in each language, edits one and keeps every enabled one", async () => {
+    const other = "hy";
+    await testDb.db
+      .insert(localeTable)
+      .values({ code: other, searchConfig: "simple" })
+      .onConflictDoNothing();
+    const created = await create({
+      translations: [
+        { locale: LOCALE, name: "Été" },
+        { locale: other, name: "Sumar" },
+      ],
+    });
+    expect(created.name).toEqual({ [LOCALE]: "Été", [other]: "Sumar" });
+    const renamed = await api.discounts({ id: created.id }).patch(
+      {
+        ...(ruleOf(created) as DiscountModel.patchBody),
+        translations: {
+          update: [{ locale: LOCALE, name: "Summer" }],
+          delete: [other],
+        },
+      },
+      { headers: { "x-version": 1 } },
+    );
+    expect(renamed.data?.name).toEqual({ [LOCALE]: "Summer" });
+    const required = await api.discounts({ id: created.id }).patch(
+      {
+        ...(ruleOf(created) as DiscountModel.patchBody),
+        translations: { delete: [LOCALE] },
+      },
+      { headers: { "x-version": 2 } },
+    );
+    expect(required.error?.value).toMatchObject({
+      code: "TRANSLATION_REQUIRED",
+    });
+    const missing = await api.discounts.post({
+      ...base,
+      translations: [{ locale: other, name: "Only" }],
+      codes: { code: code() },
+    });
+    expect(missing.error?.value).toMatchObject({
+      code: "TRANSLATION_MISSING",
+    });
+    const { data: listed } = await api.discounts.get({
+      query: { q: "Summer" },
+    });
+    expect(listed?.map(({ id }) => id)).toContain(created.id);
   });
 });

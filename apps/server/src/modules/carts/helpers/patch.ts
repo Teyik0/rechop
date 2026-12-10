@@ -4,7 +4,8 @@ import { patchProblem } from "../../errors";
 import type { languageCode } from "../../locales/model";
 import { MAX_QUANTITY } from "../../orders/constants";
 import { configKey } from "../../orders/helpers/bundles";
-import { refusal, sumLines } from "../../orders/helpers/cart";
+import { refusal } from "../../orders/helpers/cart";
+import { sumLines } from "../../orders/helpers/totals";
 import {
   CartLineNotFound,
   CartVariantNotFound,

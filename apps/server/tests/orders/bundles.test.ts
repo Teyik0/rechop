@@ -339,7 +339,7 @@ describe.concurrent("Checkout of a pack", () => {
   test("spreads the discount of a pack line over its contents like its price", async () => {
     const { pack, variant } = await setup(1001);
     const { data: discount, error } = await discountsApi.discounts.post({
-      name: "pack discount",
+      translations: named("pack discount"),
       codes: { code: `T${randomLowerString(12).toUpperCase()}` },
       kind: "PERCENT",
       value: 10,
@@ -374,7 +374,7 @@ describe.concurrent("Checkout of a pack", () => {
   test("never discounts a pack line by a stock it draws from", async () => {
     const { a, variant } = await setup();
     const { data: discount, error } = await discountsApi.discounts.post({
-      name: "stock discount",
+      translations: named("stock discount"),
       codes: { code: `T${randomLowerString(12).toUpperCase()}` },
       kind: "PERCENT",
       value: 10,

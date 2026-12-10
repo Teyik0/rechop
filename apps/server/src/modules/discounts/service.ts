@@ -5,9 +5,9 @@ import {
   count,
   desc,
   eq,
+  exists,
   gt,
   inArray,
-  isNotNull,
   sql,
   sum,
 } from "drizzle-orm";
@@ -16,13 +16,21 @@ import { status } from "elysia";
 import {
   discountCodeTable,
   discountTable,
+  orderDiscountTable,
   orderTable,
 } from "../../../drizzle/schema";
 import { VersionConflict } from "../errors";
+import { lockLocales } from "../locales/helpers/queries";
+import {
+  createdTexts,
+  editedTexts,
+  translationProblems,
+} from "../locales/helpers/translations";
 import { PAID_STATUSES } from "../orders/constants";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { writeFailures } from "./constants";
 import {
+  DiscountAutomatic,
   DiscountCodeNotFound,
   DiscountCodeTaken,
   DiscountInUse,
@@ -37,11 +45,13 @@ import {
   state,
 } from "./helpers/queries";
 import {
+  giftProblem,
   labeledTargets,
   lockTargets,
   searchTargets,
   setTargets,
 } from "./helpers/targets";
+import { reviewNames, writeDiscountName } from "./helpers/translations";
 import type * as DiscountModel from "./model";
 
 export const discountService = {
@@ -88,9 +98,13 @@ export const discountService = {
     return rows.map((row) => ({
       ...row,
       targets: [
-        ...Map.groupBy(targets.get(row.id) ?? [], ({ type }) => type),
-      ].map(([type, group]) => ({
-        type,
+        ...Map.groupBy(
+          targets.get(row.id) ?? [],
+          ({ type, role }) => `${role}:${type}`,
+        ).values(),
+      ].map((group) => ({
+        type: group[0]?.type ?? "product",
+        role: group[0]?.role ?? "BUY",
         count: group.length,
         name: group[0]?.name ?? "",
       })),
@@ -125,7 +139,14 @@ export const discountService = {
         .where(searched(q)),
       db
         .select({
-          redemptions: tally(isNotNull(orderTable.discountCodeId)),
+          redemptions: tally(
+            exists(
+              db
+                .select({ id: orderDiscountTable.orderId })
+                .from(orderDiscountTable)
+                .where(eq(orderDiscountTable.orderId, orderTable.id)),
+            ),
+          ),
           discountGiven:
             sql<number>`coalesce(${sum(orderTable.discountAmount)}, 0)`.mapWith(
               Number,
@@ -177,14 +198,31 @@ export const discountService = {
     return discount ? codes : new DiscountNotFound();
   },
 
-  async post({ codes, targets = [], ...discount }: DiscountModel.postBody) {
+  async post({
+    codes,
+    targets = [],
+    translations,
+    ...discount
+  }: DiscountModel.postBody) {
     const id = Bun.randomUUIDv7();
+    const name = createdTexts(translations);
     const created = await catchConstraints(
       writeFailures,
       db.transaction(async (tx) => {
+        const [invalid] = translationProblems(await lockLocales(tx), {
+          created: [{ field: "translations", texts: name }],
+        });
+        const gift =
+          invalid ?? (await giftProblem(tx, { ...discount, targets }));
+        if (gift) {
+          return gift;
+        }
         await tx.insert(discountTable).values({ ...discount, id });
+        await writeDiscountName(tx, id, name);
         await setTargets(tx, id, targets);
-        await addCodes(tx, id, codes);
+        if (codes) {
+          await addCodes(tx, id, codes);
+        }
         return (await find(id, tx)) as DiscountModel.discountResult;
       }),
     );
@@ -198,16 +236,30 @@ export const discountService = {
     id,
     expectedVersion,
     targets = [],
+    translations,
     value,
     ...discount
   }: DiscountModel.patchBody & uuidGuard & ExpectedVersion) {
     return await catchConstraints(
       writeFailures,
       db.transaction(async (tx) => {
+        const invalid = await reviewNames(tx, id, translations);
+        if (invalid) {
+          return invalid;
+        }
         await lockTargets(tx, targets);
+        const gift = await giftProblem(tx, { ...discount, targets });
+        if (gift) {
+          return gift;
+        }
         const [updated] = await tx
           .update(discountTable)
           .set({
+            type: "STANDARD",
+            combinable: false,
+            minQuantity: 1,
+            getQuantity: null,
+            gift: false,
             ...discount,
             value: value ?? null,
             version: sql`${discountTable.version} + 1`,
@@ -226,6 +278,9 @@ export const discountService = {
             : new DiscountNotFound();
         }
         await setTargets(tx, id, targets);
+        if (translations) {
+          await writeDiscountName(tx, id, editedTexts(translations));
+        }
         return (await find(id, tx)) as DiscountModel.discountResult;
       }),
     );
@@ -246,13 +301,13 @@ export const discountService = {
 
   async addCodes({ id, ...codes }: DiscountModel.codesBody & uuidGuard) {
     return await catchConstraints(
-      [DiscountCodeTaken],
+      [DiscountCodeTaken, DiscountAutomatic],
       db.transaction(async (tx) => {
         const [discount] = await tx
           .select({ id: discountTable.id })
           .from(discountTable)
           .where(eq(discountTable.id, id))
-          .for("update");
+          .for("key share");
         if (!discount) {
           return new DiscountNotFound();
         }

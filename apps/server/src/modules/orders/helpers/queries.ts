@@ -3,8 +3,8 @@ import { db } from "@spice-world/server/lib/db";
 import { and, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
 
 import {
-  discountCodeTable,
   imageTable,
+  orderDiscountTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
@@ -54,6 +54,10 @@ const lineExtras = {
 export const findOptions = {
   columns: { stripeCouponId: false as const },
   with: {
+    discounts: {
+      columns: { orderId: false as const },
+      orderBy: { name: "asc" as const },
+    },
     user: {
       columns: {
         id: true as const,
@@ -76,6 +80,7 @@ export const findOptions = {
             parentId: false as const,
             allocatedAmount: false as const,
             configKey: false as const,
+            giftOf: false as const,
           },
           extras: {
             ...lineExtras,
@@ -129,11 +134,11 @@ export const listConditions = (
     : undefined,
   discountId: discountId
     ? inArray(
-        order.discountCodeId,
+        order.id,
         db
-          .select({ id: discountCodeTable.id })
-          .from(discountCodeTable)
-          .where(eq(discountCodeTable.discountId, discountId)),
+          .select({ id: orderDiscountTable.orderId })
+          .from(orderDiscountTable)
+          .where(eq(orderDiscountTable.discountId, discountId)),
       )
     : undefined,
   userId: userId ? eq(order.userId, userId) : undefined,

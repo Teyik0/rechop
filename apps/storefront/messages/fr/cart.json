@@ -91,5 +91,24 @@
   "cart_stock_all_held": "Votre panier contient déjà tout le stock disponible.",
   "cart_stock_none_left": "Le stock restant ne permet pas d’en ajouter.",
   "cart_stock_left_held": "Il n’en reste que {available}, dont {held} déjà dans votre panier.",
-  "cart_stock_left": "Il n’en reste que {available}."
+  "cart_stock_left": "Il n’en reste que {available}.",
+  "cart_line_gift": "Offert",
+  "cart_line_gift_note": "Offert par « {promotion} »",
+  "cart_discount_outranked": "Une meilleure promotion s’applique à la place de ce code.",
+  "cart_promotion_missing_quantity": [
+    {
+      "declarations": [
+        "input count",
+        "input promotion",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Encore {count} article éligible pour profiter de « {promotion} ».",
+        "countPlural=other": "Encore {count} articles éligibles pour profiter de « {promotion} »."
+      }
+    }
+  ],
+  "cart_promotion_missing_amount": "Encore {amount} d’articles éligibles pour profiter de « {promotion} ».",
+  "cart_promotion_unavailable": "Le cadeau de « {promotion} » est indisponible pour le moment."
 }

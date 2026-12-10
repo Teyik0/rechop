@@ -24,13 +24,16 @@ type Held = readonly {
   variantId: string;
   quantity: number;
   selections?: readonly unknown[];
+  giftOf?: string | null;
 }[];
 
 type Refusal = { error: string; room?: number } | undefined;
 
 const heldOf = (items: Held, variantId: string) =>
-  items.find((item) => item.variantId === variantId && !item.selections?.length)
-    ?.quantity ?? 0;
+  items.find(
+    (item) =>
+      item.variantId === variantId && !(item.selections?.length || item.giftOf),
+  )?.quantity ?? 0;
 
 const tooMany = (available: number, held: number): Refusal => ({
   error: stockError(available, held),
@@ -80,7 +83,8 @@ async function addAsGuest(
     return { error: cartError() };
   }
   const line = data.lines.find(
-    (item) => item.variantId === variantId && !item.selections.length,
+    (item) =>
+      item.variantId === variantId && !(item.selections.length || item.giftOf),
   );
   if (line?.issue === "INSUFFICIENT_STOCK") {
     return tooMany(line.available ?? 0, held);

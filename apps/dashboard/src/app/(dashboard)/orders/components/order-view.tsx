@@ -449,11 +449,13 @@ function Items({ order }: { order: Order }) {
   const units = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   const totals = [
     ["Subtotal", formatPrice(order.subtotalAmount)],
-    ...(order.discountCode
+    ...(order.discountAmount || order.discounts.length
       ? [
           [
-            `Discount · ${order.discountCode}`,
-            `−${formatPrice(order.discountAmount)}`,
+            `Discount · ${[...order.discounts.map(({ name }) => name), order.discountCode].filter(Boolean).join(" · ")}`,
+            order.discountAmount
+              ? `−${formatPrice(order.discountAmount)}`
+              : "Free shipping",
           ] as const,
         ]
       : []),
@@ -502,6 +504,11 @@ function Items({ order }: { order: Order }) {
                     {item.productName}
                   </span>
                 )}
+                {item.giftOf ? (
+                  <span className="text-success shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
+                    Gift
+                  </span>
+                ) : null}
                 {item.productId && item.variantId ? null : (
                   <span className="text-muted-foreground shrink-0 rounded bg-current/12 px-1.5 text-[11px] leading-5 font-medium">
                     {item.productId ? "Variant deleted" : "Product deleted"}

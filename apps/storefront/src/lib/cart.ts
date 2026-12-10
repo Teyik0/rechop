@@ -134,8 +134,13 @@ export const withQuantity = (
     : [...items, { ...item, quantity }];
 };
 
-export const countOf = (items: readonly { quantity: number }[]) =>
-  items.reduce((sum, { quantity }) => sum + quantity, 0);
+export const countOf = (
+  items: readonly { giftOf?: string | null; quantity: number }[],
+) =>
+  items.reduce(
+    (sum, { giftOf, quantity }) => (giftOf ? sum : sum + quantity),
+    0,
+  );
 
 const ERRORS: Record<string, () => string> = {
   ADDRESS_NOT_FOUND: m.cart_error_address_not_found,

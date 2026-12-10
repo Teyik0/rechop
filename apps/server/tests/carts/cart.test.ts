@@ -21,6 +21,7 @@ import {
   insertVariant,
   LOCALE,
   mockStripe,
+  named,
   randomLowerString,
   shippingAddress,
   shopOrigin,
@@ -44,10 +45,10 @@ const versionOf = async (productId: string) => {
 };
 
 const createDiscount = async (
-  rule: Omit<DiscountModel.postBody, "name" | "codes">,
+  rule: Omit<DiscountModel.postBody, "translations" | "codes">,
 ) => {
   const created = await discountService.post({
-    name: "cart discount",
+    translations: named("cart discount"),
     codes: { code: `C${randomLowerString(12).toUpperCase()}` },
     ...rule,
   });

@@ -28,6 +28,7 @@ import {
   expectNoDrift,
   LOCALE,
   mockStripe,
+  named,
   randomLowerString,
   runBlocked,
   shippingAddress,
@@ -47,11 +48,11 @@ describe.concurrent("Checkout with a discount code", () => {
   const code = () => `T${randomLowerString(12).toUpperCase()}`;
 
   const createDiscount = async (
-    rule: Omit<DiscountModel.postBody, "name" | "codes"> &
+    rule: Omit<DiscountModel.postBody, "translations" | "codes"> &
       Partial<Pick<DiscountModel.postBody, "codes">>,
   ) => {
     const created = await discountService.post({
-      name: "test discount",
+      translations: named("test discount"),
       codes: { code: code() },
       ...rule,
     });

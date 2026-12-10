@@ -24,8 +24,11 @@ import {
   discountCodeTable,
   discountTable,
   discountTargetTable,
+  discountTranslationTable,
+  orderDiscountTable,
   orderTable,
 } from "../../../../drizzle/schema";
+import type { Texts } from "../../locales/helpers/translations";
 import { PAID_STATUSES } from "../../orders/constants";
 import type { uuidGuard } from "../../shared";
 import { likePattern } from "../../shared";
@@ -54,30 +57,50 @@ const redeemable = exists(
       ),
     ),
 );
-const untargeted = and(
-  eq(discountTable.appliesTo, "ITEMS"),
+const lacks = (role: "BUY" | "GET") =>
   notExists(
     db
       .select({ id: discountTargetTable.id })
       .from(discountTargetTable)
-      .where(eq(discountTargetTable.discountId, discountTable.id)),
-  ),
-);
+      .where(
+        and(
+          eq(discountTargetTable.discountId, discountTable.id),
+          eq(discountTargetTable.role, role),
+        ),
+      ),
+  );
+export const untargeted = or(
+  and(eq(discountTable.appliesTo, "ITEMS"), lacks("BUY")),
+  and(eq(discountTable.type, "BUY_GET"), lacks("GET")),
+) as SQL;
 export const state = sql<DiscountModel.discountState>`case
   when not ${discountTable.active} then 'disabled'
   when ${untargeted} then 'ended'
   when ${discountTable.startsAt} > ${clock} then 'scheduled'
   when ${discountTable.endsAt} <= ${clock} then 'ended'
-  when not ${redeemable} then 'used_up'
+  when not (${discountTable.automatic} or ${redeemable}) then 'used_up'
   else 'live' end`;
+
+const names = sql<Texts>`(${db
+  .select({
+    names: sql`jsonb_object_agg(${discountTranslationTable.locale}, ${discountTranslationTable.name})`,
+  })
+  .from(discountTranslationTable)
+  .where(eq(discountTranslationTable.discountId, discountTable.id))})`;
 
 export const discountColumns = {
   id: discountTable.id,
-  name: discountTable.name,
+  name: names,
+  type: discountTable.type,
   kind: discountTable.kind,
   value: discountTable.value,
   appliesTo: discountTable.appliesTo,
+  automatic: discountTable.automatic,
+  combinable: discountTable.combinable,
   minSubtotal: discountTable.minSubtotal,
+  minQuantity: discountTable.minQuantity,
+  getQuantity: discountTable.getQuantity,
+  gift: discountTable.gift,
   oncePerCustomer: discountTable.oncePerCustomer,
   active: discountTable.active,
   startsAt: discountTable.startsAt,
@@ -88,7 +111,17 @@ export const discountColumns = {
 export const searched = (q?: string) =>
   q
     ? or(
-        ilike(discountTable.name, likePattern(q)),
+        exists(
+          db
+            .select({ id: discountTranslationTable.discountId })
+            .from(discountTranslationTable)
+            .where(
+              and(
+                eq(discountTranslationTable.discountId, discountTable.id),
+                ilike(discountTranslationTable.name, likePattern(q)),
+              ),
+            ),
+        ),
         exists(
           db
             .select({ id: discountCodeTable.id })
@@ -105,11 +138,11 @@ export const searched = (q?: string) =>
 
 export const usedBy = (discountId: SQL | AnyColumn) =>
   inArray(
-    orderTable.discountCodeId,
+    orderTable.id,
     db
-      .select({ id: discountCodeTable.id })
-      .from(discountCodeTable)
-      .where(eq(discountCodeTable.discountId, discountId)),
+      .select({ id: orderDiscountTable.orderId })
+      .from(orderDiscountTable)
+      .where(eq(orderDiscountTable.discountId, discountId)),
   );
 
 const codeColumns = {
@@ -173,7 +206,7 @@ export async function find(id: string, tx: Tx | typeof db = db) {
         orders: sql<number>`(count(*) filter (where ${ne(orderTable.status, "CANCELLED")}))::int`,
         pending: sql<number>`(count(*) filter (where ${eq(orderTable.status, "PENDING")}))::int`,
         discountGiven:
-          sql<number>`coalesce(sum(${orderTable.discountAmount}) filter (where ${paid}), 0)`.mapWith(
+          sql<number>`coalesce(sum(${orderDiscountTable.amount} + ${orderDiscountTable.shippingAmount}) filter (where ${paid}), 0)`.mapWith(
             Number,
           ),
         revenue:
@@ -181,8 +214,9 @@ export async function find(id: string, tx: Tx | typeof db = db) {
             Number,
           ),
       })
-      .from(orderTable)
-      .where(usedBy(sql`${id}::uuid`)),
+      .from(orderDiscountTable)
+      .innerJoin(orderTable, eq(orderTable.id, orderDiscountTable.orderId))
+      .where(eq(orderDiscountTable.discountId, id)),
   ]);
   return {
     ...discount,

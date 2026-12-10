@@ -18,6 +18,7 @@ const tables = {
   inventory: schema.inventoryTable,
   variantInventory: schema.variantInventoryTable,
   orderItemInventory: schema.orderItemInventoryTable,
+  orderDiscount: schema.orderDiscountTable,
   apikey: schema.apikeyTable,
   passkey: schema.passkeyTable,
   session: schema.sessionTable,
@@ -237,6 +238,10 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.productVariant.id.through(r.orderItem.variantId),
     }),
     items: r.many.orderItem(),
+    discounts: r.many.orderDiscount({
+      from: r.order.id,
+      to: r.orderDiscount.orderId,
+    }),
   },
   orderItem: {
     order: r.one.order({

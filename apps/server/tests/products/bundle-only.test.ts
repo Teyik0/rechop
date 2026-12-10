@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { cartRouter } from "@spice-world/server/modules/carts";
+import { discountRouter } from "@spice-world/server/modules/discounts";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
@@ -28,6 +29,7 @@ import {
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(productsRouter, { headers });
+const discounts = treaty(discountRouter, { headers });
 const visitor = treaty(productsRouter);
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
@@ -396,5 +398,36 @@ describe.concurrent("Variants sold only inside packs", () => {
       status: 403,
       value: { code: "BUNDLE_ONLY_FILTER_FORBIDDEN" },
     });
+  });
+
+  it("refuses a pack-only variant as the gift of a promotion", async () => {
+    const { product } = await spice([
+      { price: 300, bundleOnly: true },
+      { price: 900 },
+    ]);
+    const [packOnly, sold] = variantsOf(product);
+    expectDefined(packOnly);
+    expectDefined(sold);
+    const gift = (variantId: string) =>
+      discounts.discounts.post({
+        translations: named(`gift ${randomLowerString(6)}`),
+        type: "BUY_GET",
+        kind: "PERCENT",
+        value: 100,
+        appliesTo: "ORDER",
+        getQuantity: 1,
+        automatic: true,
+        active: false,
+        gift: true,
+        targets: [{ variantId, role: "GET" }],
+      });
+    const refused = await gift(packOnly.id);
+    expect(refused.status).toBe(422);
+    expect(refused.error?.value).toMatchObject({
+      code: "DISCOUNT_GIFT_INVALID",
+    });
+    const kept = await gift(sold.id);
+    expect(kept.error).toBeNull();
+    await discounts.discounts({ id: kept.data?.id ?? "" }).delete();
   });
 });

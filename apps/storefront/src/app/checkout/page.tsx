@@ -66,7 +66,12 @@ export const route = defineRoute("/checkout/")
             {m.checkout_title()}
           </h1>
         </header>
-        <AddressForm mapsKey={mapsKey} name={name} saved={saved} />
+        <AddressForm
+          mapsKey={mapsKey}
+          name={name}
+          saved={saved}
+          total={cart.totalAmount}
+        />
       </div>
       <aside
         aria-labelledby="recap"
@@ -79,7 +84,7 @@ export const route = defineRoute("/checkout/")
           {cart.lines.map((line) => (
             <li
               className="grid grid-cols-[minmax(0,1fr)_auto] gap-4"
-              key={line.id ?? line.variantId}
+              key={line.giftOf ?? line.id ?? line.variantId}
             >
               <span>
                 {line.productName}
@@ -89,7 +94,9 @@ export const route = defineRoute("/checkout/")
                 </span>
               </span>
               <span className="tabular-nums">
-                {formatPrice(line.totalPrice)}
+                {line.giftOf
+                  ? m.cart_line_gift()
+                  : formatPrice(line.totalPrice)}
               </span>
             </li>
           ))}

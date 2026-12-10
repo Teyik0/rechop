@@ -124,8 +124,11 @@ export const discountKind = pgEnum("DiscountKind", [
   "PERCENT",
   "AMOUNT",
   "FREE_SHIPPING",
+  "FIXED_PRICE",
 ]);
 export const discountScope = pgEnum("DiscountScope", ["ORDER", "ITEMS"]);
+export const discountType = pgEnum("DiscountType", ["STANDARD", "BUY_GET"]);
+export const discountTargetRole = pgEnum("DiscountTargetRole", ["BUY", "GET"]);
 
 export const attributeValueToProductVariantTable = pgTable(
   "_AttributeValueToProductVariant",
@@ -390,7 +393,7 @@ export const orderTable = pgTable(
       .where(sql`${table.status} = 'PENDING'`),
     check(
       "Order_discount_check",
-      sql`${table.discountAmount} between 0 and ${table.subtotalAmount} and (${table.discountCodeId} is null) = (${table.discountCode} is null) and (${table.discountCodeId} is not null or ${table.discountAmount} = 0)`,
+      sql`${table.discountAmount} between 0 and ${table.subtotalAmount} and (${table.discountCodeId} is null) = (${table.discountCode} is null)`,
     ),
     localeReference(table, "Order"),
     index("Order_locale_idx").on(table.locale),
@@ -435,6 +438,7 @@ export const orderItemTable = pgTable(
     parentId: uuid(),
     configKey: text().notNull().default(""),
     allocatedAmount: integer(),
+    giftOf: uuid(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -458,6 +462,20 @@ export const orderItemTable = pgTable(
     index("OrderItem_parentId_idx")
       .on(table.parentId)
       .where(sql`${table.parentId} is not null`),
+    foreignKey({
+      columns: [table.orderId, table.giftOf],
+      foreignColumns: [
+        orderDiscountTable.orderId,
+        orderDiscountTable.discountId,
+      ],
+      name: "OrderItem_giftOf_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("no action"),
+    check(
+      "OrderItem_gift_check",
+      sql`${table.giftOf} is null or (${table.parentId} is null and ${table.discountAmount} > 0)`,
+    ),
     foreignKey({
       columns: [table.orderId],
       foreignColumns: [orderTable.id],
@@ -1137,11 +1155,16 @@ export const discountTable = pgTable(
   "Discount",
   {
     id: uuid().primaryKey(),
-    name: text().notNull(),
+    type: discountType().default("STANDARD").notNull(),
     kind: discountKind().notNull(),
     value: integer(),
     appliesTo: discountScope().notNull(),
+    automatic: boolean().default(false).notNull(),
+    combinable: boolean().default(false).notNull(),
     minSubtotal: integer().default(0).notNull(),
+    minQuantity: integer().default(1).notNull(),
+    getQuantity: integer(),
+    gift: boolean().default(false).notNull(),
     oncePerCustomer: boolean().default(false).notNull(),
     active: boolean().default(true).notNull(),
     startsAt: timestamp({ precision: 3, withTimezone: true })
@@ -1155,12 +1178,31 @@ export const discountTable = pgTable(
   (table) => [
     check(
       "Discount_value_check",
-      sql`case ${table.kind} when 'PERCENT' then coalesce(${table.value} between 1 and 100, false) when 'AMOUNT' then coalesce(${table.value} > 0, false) else ${table.value} is null end`,
+      sql`case ${table.kind} when 'PERCENT' then coalesce(${table.value} between 1 and 100, false) when 'FREE_SHIPPING' then ${table.value} is null else coalesce(${table.value} > 0, false) end`,
     ),
+    check(
+      "Discount_type_check",
+      sql`case ${table.type} when 'BUY_GET' then ${table.kind} = 'PERCENT' and coalesce(${table.getQuantity} between 1 and 100, false) else ${table.getQuantity} is null end`,
+    ),
+    check(
+      "Discount_gift_check",
+      sql`not ${table.gift} or (${table.type} = 'BUY_GET' and ${table.value} = 100)`,
+    ),
+    check(
+      "Discount_fixedPrice_check",
+      sql`${table.kind}::text <> 'FIXED_PRICE' or (${table.appliesTo} = 'ITEMS' and ${table.minQuantity} >= 2)`,
+    ),
+    check(
+      "Discount_minQuantity_check",
+      sql`${table.minQuantity} between 1 and 100`,
+    ),
+    unique("Discount_id_automatic_key").on(table.id, table.automatic),
+    index("Discount_automatic_idx")
+      .on(table.id)
+      .where(sql`${table.automatic} and ${table.active}`),
     check("Discount_minSubtotal_check", sql`${table.minSubtotal} >= 0`),
     check("Discount_period_check", sql`${table.endsAt} > ${table.startsAt}`),
     index("Discount_createdAt_id_idx").on(table.createdAt, table.id),
-    index("Discount_name_trgm_idx").using("gin", table.name.op("gin_trgm_ops")),
   ],
 );
 
@@ -1171,6 +1213,7 @@ export const discountTargetTable = pgTable(
     discountId: uuid()
       .notNull()
       .references(() => discountTable.id, { onDelete: "cascade" }),
+    role: discountTargetRole().default("BUY").notNull(),
     productId: uuid().references(() => productTable.id, {
       onDelete: "cascade",
     }),
@@ -1195,6 +1238,7 @@ export const discountTargetTable = pgTable(
     unique("DiscountTarget_key")
       .on(
         table.discountId,
+        table.role,
         table.productId,
         table.variantId,
         table.categoryId,
@@ -1223,14 +1267,24 @@ export const discountCodeTable = pgTable(
   {
     id: uuid().primaryKey(),
     code: text().notNull(),
-    discountId: uuid()
-      .notNull()
-      .references(() => discountTable.id, { onDelete: "cascade" }),
+    discountId: uuid().notNull(),
+    discountAutomatic: boolean().default(false).notNull(),
     usageLimit: integer(),
     used: integer().default(0).notNull(),
     createdAt: createdAt(),
   },
   (table) => [
+    foreignKey({
+      columns: [table.discountId, table.discountAutomatic],
+      foreignColumns: [discountTable.id, discountTable.automatic],
+      name: "DiscountCode_discountId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    check(
+      "DiscountCode_discountAutomatic_check",
+      sql`not ${table.discountAutomatic}`,
+    ),
     uniqueIndex("DiscountCode_code_key").on(table.code),
     index("DiscountCode_discountId_idx").on(table.discountId, table.code),
     index("DiscountCode_discountId_id_idx").on(table.discountId, table.id),
@@ -1698,6 +1752,45 @@ export const attributeValueTranslationTable = pgTable(
   ],
 );
 
+export const orderDiscountTable = pgTable(
+  "OrderDiscount",
+  {
+    orderId: uuid().notNull(),
+    discountId: uuid().notNull(),
+    name: text().notNull(),
+    amount: integer().notNull(),
+    shippingAmount: integer().default(0).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.orderId, table.discountId],
+      name: "OrderDiscount_pkey",
+    }),
+    foreignKey({
+      columns: [table.orderId],
+      foreignColumns: [orderTable.id],
+      name: "OrderDiscount_orderId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.discountId],
+      foreignColumns: [discountTable.id],
+      name: "OrderDiscount_discountId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    index("OrderDiscount_discountId_orderId_idx").on(
+      table.discountId,
+      table.orderId,
+    ),
+    check(
+      "OrderDiscount_amount_check",
+      sql`${table.amount} >= 0 and ${table.shippingAmount} >= 0`,
+    ),
+  ],
+);
+
 export const collectionTranslationTable = pgTable(
   "CollectionTranslation",
   {
@@ -1718,6 +1811,33 @@ export const collectionTranslationTable = pgTable(
       .onUpdate("cascade")
       .onDelete("cascade"),
     localeReference(table, "CollectionTranslation"),
+  ],
+);
+
+export const discountTranslationTable = pgTable(
+  "DiscountTranslation",
+  {
+    discountId: uuid().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    name: text().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.discountId, table.locale],
+      name: "DiscountTranslation_pkey",
+    }),
+    foreignKey({
+      columns: [table.discountId],
+      foreignColumns: [discountTable.id],
+      name: "DiscountTranslation_discountId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    localeReference(table, "DiscountTranslation"),
+    index("DiscountTranslation_name_trgm_idx").using(
+      "gin",
+      table.name.op("gin_trgm_ops"),
+    ),
   ],
 );
 

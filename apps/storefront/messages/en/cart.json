@@ -104,5 +104,24 @@
       }
     }
   ],
-  "cart_stock_left": "Only {available} left."
+  "cart_stock_left": "Only {available} left.",
+  "cart_line_gift": "Free",
+  "cart_line_gift_note": "Gift from “{promotion}”",
+  "cart_discount_outranked": "A better promotion applies instead of this code.",
+  "cart_promotion_missing_quantity": [
+    {
+      "declarations": [
+        "input count",
+        "input promotion",
+        "local countPlural = count: plural"
+      ],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Add {count} more eligible item to get “{promotion}”.",
+        "countPlural=other": "Add {count} more eligible items to get “{promotion}”."
+      }
+    }
+  ],
+  "cart_promotion_missing_amount": "Add {amount} more in eligible items to get “{promotion}”.",
+  "cart_promotion_unavailable": "The gift from “{promotion}” is unavailable for now."
 }

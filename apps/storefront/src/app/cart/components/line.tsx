@@ -1,7 +1,7 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { cart } from "@spice-world/server/modules/carts/model";
 import { Link } from "@teyik0/furin/link";
-import { BotIcon } from "lucide-react";
+import { BotIcon, GiftIcon } from "lucide-react";
 
 import { Quantity } from "../../../components/quantity";
 import { formatPrice } from "../../../lib/format";
@@ -21,17 +21,18 @@ const dot =
 
 export function Line({
   by,
+  gift,
   line,
   onQuantity,
   pending,
 }: {
   by: string | null;
+  gift: string | null;
   line: cart["lines"][number];
   onQuantity: (quantity: number) => void;
   pending: boolean;
 }) {
   const gone = Boolean(line.issue && line.issue !== "INSUFFICIENT_STOCK");
-  const total = `text-[19px]/[1.2] tracking-[-0.01em] tabular-nums ${gone ? "text-mute line-through" : ""}`;
   return (
     <li className="border-line grid grid-cols-[72px_minmax(0,1fr)] gap-x-4 gap-y-3 border-b py-6 sm:grid-cols-[104px_minmax(0,1fr)_auto] sm:gap-x-6">
       <div className={`${shot} aspect-square sm:row-span-2`}>
@@ -80,41 +81,86 @@ export function Line({
             {m.cart_line_added_by({ name: by })}
           </p>
         ) : null}
+        {gift === null ? null : (
+          <p className="text-label border-ink/40 inline-flex items-center gap-1.5 justify-self-start border px-2 py-[3px] uppercase">
+            <GiftIcon aria-hidden="true" className="size-3.5 shrink-0" />
+            {m.cart_line_gift_note({ promotion: gift })}
+          </p>
+        )}
         <Issue line={line} onQuantity={onQuantity} pending={pending} />
       </div>
-      <p className={`${total} max-sm:hidden sm:text-right`}>
-        {formatPrice(line.totalPrice)}
-      </p>
-      <div className="col-span-2 flex items-center justify-between gap-4 sm:col-start-2">
-        {gone ? (
-          <span className="text-label text-mute uppercase">
-            {(GONE[line.issue ?? "UNAVAILABLE"] ?? m.cart_line_sold_out)()}
-          </span>
-        ) : (
-          <Quantity
+      <Price className="max-sm:hidden sm:text-right" gift={gift} line={line} />
+      {gift === null ? (
+        <div className="col-span-2 flex items-center justify-between gap-4 sm:col-start-2">
+          {gone ? (
+            <span className="text-label text-mute uppercase">
+              {(GONE[line.issue ?? "UNAVAILABLE"] ?? m.cart_line_sold_out)()}
+            </span>
+          ) : (
+            <Quantity
+              disabled={pending}
+              label={line.productName}
+              onChange={onQuantity}
+              value={line.quantity}
+            />
+          )}
+          <button
+            className={`${gone ? ghost : textLink} max-sm:mr-auto`}
             disabled={pending}
-            label={line.productName}
-            onChange={onQuantity}
-            value={line.quantity}
-          />
-        )}
-        <button
-          className={`${gone ? ghost : textLink} max-sm:mr-auto`}
-          disabled={pending}
-          onClick={() => onQuantity(0)}
-          type="button"
-        >
-          <ParaglideMessage
-            inputs={{ product: line.productName }}
-            markup={{
-              sr: ({ children }) => <span className="sr-only">{children}</span>,
-            }}
-            message={m.cart_line_remove}
-          />
-        </button>
-        <p className={`${total} sm:hidden`}>{formatPrice(line.totalPrice)}</p>
-      </div>
+            onClick={() => onQuantity(0)}
+            type="button"
+          >
+            <ParaglideMessage
+              inputs={{ product: line.productName }}
+              markup={{
+                sr: ({ children }) => (
+                  <span className="sr-only">{children}</span>
+                ),
+              }}
+              message={m.cart_line_remove}
+            />
+          </button>
+          <Price className="sm:hidden" gift={gift} line={line} />
+        </div>
+      ) : (
+        <div className="col-span-2 flex items-center justify-between gap-4 sm:col-start-2">
+          <span className="text-label uppercase opacity-80">
+            × {line.quantity}
+          </span>
+          <Price className="sm:hidden" gift={gift} line={line} />
+        </div>
+      )}
     </li>
+  );
+}
+
+function Price({
+  className,
+  gift,
+  line,
+}: {
+  className: string;
+  gift: string | null;
+  line: cart["lines"][number];
+}) {
+  const gone = Boolean(line.issue && line.issue !== "INSUFFICIENT_STOCK");
+  const total = "text-[19px]/[1.2] tracking-[-0.01em] tabular-nums";
+  if (gift !== null) {
+    return (
+      <p className={`${total} ${className}`}>
+        <s className="text-mute mr-2 text-[15px]">
+          {formatPrice(line.totalPrice)}
+        </s>
+        {m.cart_line_gift()}
+      </p>
+    );
+  }
+  return (
+    <p
+      className={`${total} ${gone ? "text-mute line-through" : ""} ${className}`}
+    >
+      {formatPrice(line.totalPrice)}
+    </p>
   );
 }
 
