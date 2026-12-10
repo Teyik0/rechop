@@ -21,6 +21,7 @@ import {
 } from "../locales/model";
 import {
   imageResult,
+  kindUnion,
   MAX_ATTRIBUTES,
   MAX_FILTER_VALUES,
   nameLowerPatternWithNumber,
@@ -463,7 +464,10 @@ export const bundlePostBody = t.ObjectClosed(
 );
 export type bundlePostBody = UnwrapSchema<typeof bundlePostBody>;
 
-export const postBody = t.Union([singlePostBody, bundlePostBody]);
+export const postBody = kindUnion(
+  [singlePostBody, bundlePostBody],
+  ["SINGLE", "BUNDLE"],
+);
 export type postBody = UnwrapSchema<typeof postBody>;
 const patchRefsProblem = ({
   inventories,

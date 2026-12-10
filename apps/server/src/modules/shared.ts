@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 import { t as base } from "elysia";
 import type { TObjectOptions, TProperties, TSchema } from "typebox";
+import { Errors } from "typebox/value";
 
 import type { UploadError } from "../lib/images";
 import "../lib/validation";
@@ -224,3 +225,66 @@ export const imageResult = ObjectClosed({
   updatedAt: base.Date(),
 });
 export type ImageResult = UnwrapSchema<typeof imageResult>;
+
+const schemaAt = (root: unknown, pointer: string) =>
+  pointer
+    .split("/")
+    .slice(1)
+    .reduce<unknown>(
+      (node, key) =>
+        node && typeof node === "object"
+          ? (node as Record<string, unknown>)[
+              key.replaceAll("~1", "/").replaceAll("~0", "~")
+            ]
+          : undefined,
+      root,
+    );
+
+const kindOf = (value: unknown) =>
+  value && typeof value === "object" && "kind" in value
+    ? value.kind
+    : undefined;
+
+const propertyOf = (instancePath: string) =>
+  instancePath
+    .split("/")
+    .slice(1)
+    .reduce((property, key) => {
+      if (key !== "" && Number.isInteger(Number(key))) {
+        return `${property}[${key}]`;
+      }
+      return property ? `${property}.${key}` : key;
+    }, "") || "root";
+
+export const kindUnion = <const T extends TSchema[]>(
+  branches: [...T],
+  kinds: { [K in keyof T]: string },
+) =>
+  base.Union(branches, {
+    error: ({ on, value, errors = [] }) => {
+      const branch =
+        branches[Math.max(kinds.indexOf(kindOf(value) as string), 0)];
+      const scoped = branch ? Errors(branch, value) : [];
+      const [issue] = scoped.length ? scoped : errors;
+      if (!issue) {
+        return;
+      }
+      const node = scoped.length
+        ? schemaAt(branch, issue.schemaPath)
+        : undefined;
+      const custom =
+        node && typeof node === "object" && "error" in node
+          ? node.error
+          : undefined;
+      return {
+        type: "validation",
+        code: "validation",
+        title: "Validation Error",
+        status: 422,
+        detail: typeof custom === "string" ? custom : issue.message,
+        on,
+        property: propertyOf(issue.instancePath),
+        errors: scoped.length ? scoped : errors,
+      };
+    },
+  });

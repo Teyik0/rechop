@@ -244,16 +244,36 @@ const save = async (saved: PackDetails | undefined, value: PackFields) =>
         variants: createdVariants(value.variants),
       });
 
+const untranslated = (value: PackFields, live: languageCode[]) =>
+  live.filter(
+    (code) =>
+      !(
+        value.translations[code]?.name.trim() &&
+        value.translations[code]?.description.trim()
+      ) || namesMissing(value.variants, [code]).length,
+  );
+
 const problemsOf = (
   value: PackFields,
   locale: languageCode,
   saved: PackDetails | undefined,
+  live: languageCode[],
 ) => [
-  ...(value.translations[locale]?.name.trim()
-    ? []
-    : [`Name the pack in ${locale.toUpperCase()}.`]),
+  ...live.flatMap((code) => {
+    const { name = "", description = "" } = value.translations[code] ?? {};
+    return [
+      ...(name.trim() ? [] : [`Name the pack in ${code.toUpperCase()}.`]),
+      ...(description.trim()
+        ? []
+        : [`Describe the pack in ${code.toUpperCase()}.`]),
+    ];
+  }),
   ...(!saved && value.images.length === 0 ? ["Add a cover image."] : []),
   ...variantProblems(value.variants, locale, saved?.variants),
+  ...namesMissing(
+    value.variants,
+    live.filter((code) => code !== locale),
+  ).map((code) => `Name every variant in ${code.toUpperCase()}.`),
 ];
 
 export function PackEditor({
@@ -290,9 +310,15 @@ export function PackEditor({
   const form = useAppForm({
     defaultValues: saved ? fieldsOf(saved) : blank,
     onSubmit: async ({ value, formApi }) => {
-      const problems = problemsOf(value, locale, saved);
+      const live = [
+        ...new Set([
+          locale,
+          ...locales.filter(({ enabled }) => enabled).map(({ code }) => code),
+        ]),
+      ];
+      const problems = problemsOf(value, locale, saved, live);
       if (problems.length) {
-        flushSync(() => setShown(locale));
+        flushSync(() => setShown(untranslated(value, live)[0] ?? locale));
         toast.error(problems.join("\n"));
         return;
       }

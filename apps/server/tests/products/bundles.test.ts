@@ -164,6 +164,42 @@ describe.concurrent("Packs", () => {
     await expectNoDrift(testDb);
   });
 
+  it("reports the problem of the pack itself, not of a single product", async () => {
+    const item = await component(500, 10);
+    const [badName, badPrice] = await Promise.all([
+      api.products.post({
+        kind: "BUNDLE",
+        translations: translated("pack 42"),
+        status: "DRAFT",
+        images: [{ position: 0, file: file(cumin) }],
+        variants: [duo(item, item)],
+      }),
+      postPack(
+        [
+          ...Array.from({ length: 11 }, (_, index) => ({
+            ...duo(item, item),
+            names: named(`box ${"abcdefghijk"[index]}`),
+          })),
+          { ...duo(item, item), price: -1 },
+        ],
+        "DRAFT",
+      ),
+    ]);
+
+    expect(badName.error?.status).toBe(422);
+    expect(badName.error?.value).toMatchObject({
+      type: "validation",
+      property: "translations[0].name",
+      detail:
+        "Use 3 to 100 lowercase letters, with single spaces between words. A product cannot be named new.",
+    });
+    expect(badPrice.error?.status).toBe(422);
+    expect(badPrice.error?.value).toMatchObject({
+      type: "validation",
+      property: "variants[11].price",
+    });
+  });
+
   it("derives its stock from its components, as their links and its quantities change", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);
