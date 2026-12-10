@@ -251,9 +251,8 @@ function patchOf(
   );
 }
 
-export const problemMessage = (
-  problem: string | Parameters<typeof problemLines>[0],
-) => (typeof problem === "string" ? problem : problemLines(problem).join("\n"));
+export const problemMessage = (problem: Parameters<typeof problemLines>[0]) =>
+  problemLines(problem).join("\n");
 
 function postOf({
   images,

@@ -1,5 +1,6 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
@@ -15,6 +16,7 @@ export const inventoryRouter = new Elysia({
   tags: ["Inventories"],
 })
   .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .use(furinInvalidate())
   .use(mcpPlugin)

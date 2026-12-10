@@ -4,6 +4,7 @@ import {
 } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
@@ -18,6 +19,7 @@ export const localeRouter = new Elysia({
   tags: ["Locales"],
 })
   .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)
   .use(mcpPlugin)

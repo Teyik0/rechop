@@ -189,14 +189,14 @@ describe.concurrent("Packs", () => {
     expect(badName.error?.status).toBe(422);
     expect(badName.error?.value).toMatchObject({
       type: "validation",
-      property: "translations[0].name",
+      property: "/translations/0/name",
       detail:
         "Use 3 to 100 lowercase letters, with single spaces between words. A product cannot be named new.",
     });
     expect(badPrice.error?.status).toBe(422);
     expect(badPrice.error?.value).toMatchObject({
       type: "validation",
-      property: "variants[11].price",
+      property: "/variants/11/price",
     });
   });
 

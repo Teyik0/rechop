@@ -11,7 +11,11 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@spice-world/ui/components/combobox";
-import { Field, FieldLabel } from "@spice-world/ui/components/field";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+} from "@spice-world/ui/components/field";
 import { Input } from "@spice-world/ui/components/input";
 import {
   Table,
@@ -631,21 +635,105 @@ function AssembleNote({
   );
 }
 
-export function PackVariants({
+function VariantFields({
+  errorOf,
+  fieldOf,
   onChange,
+  shown,
+  variant,
+}: {
+  errorOf: (field: string) => string | undefined;
+  fieldOf: (field: string) => string;
+  onChange: (patch: Partial<VariantDraft>) => void;
+  shown: languageCode;
+  variant: VariantDraft;
+}) {
+  const { locale } = useLocales();
+  const nameError = errorOf(`name.${shown}`);
+  return (
+    <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <Field data-invalid={Boolean(nameError)}>
+        <FieldLabel htmlFor={`${variant.key}-name`}>
+          Variant name ({shown.toUpperCase()})
+        </FieldLabel>
+        <Input
+          aria-invalid={Boolean(nameError)}
+          autoComplete="off"
+          id={`${variant.key}-name`}
+          lang={shown}
+          name={fieldOf(`name.${shown}`)}
+          onChange={(e) =>
+            onChange({
+              names: {
+                ...variant.names,
+                [shown]: e.target.value.toLowerCase(),
+              },
+            })
+          }
+          placeholder={
+            shown === locale ? "e.g. small box" : variant.names[locale]
+          }
+          spellCheck={false}
+          value={variant.names[shown] ?? ""}
+        />
+        <FieldError>{nameError}</FieldError>
+      </Field>
+      <Field data-invalid={Boolean(errorOf("price"))}>
+        <FieldLabel htmlFor={`${variant.key}-price`}>Pack price (€)</FieldLabel>
+        <PriceInput
+          aria-invalid={Boolean(errorOf("price"))}
+          id={`${variant.key}-price`}
+          name={fieldOf("price")}
+          onChange={(price) => onChange({ price })}
+          value={variant.price}
+        />
+        <FieldError>{errorOf("price")}</FieldError>
+      </Field>
+      <Field data-invalid={Boolean(errorOf("sku"))}>
+        <FieldLabel htmlFor={`${variant.key}-sku`}>SKU</FieldLabel>
+        <Input
+          aria-invalid={Boolean(errorOf("sku"))}
+          autoComplete="off"
+          id={`${variant.key}-sku`}
+          name={fieldOf("sku")}
+          onChange={(e) => onChange({ sku: e.target.value })}
+          placeholder="Optional"
+          spellCheck={false}
+          value={variant.sku}
+        />
+        <FieldError>{errorOf("sku")}</FieldError>
+      </Field>
+    </div>
+  );
+}
+
+export function PackVariants({
+  errors,
+  onChange,
+  onSelect,
   pack,
+  selectedKey,
   shown,
   value,
 }: {
+  errors: Partial<Record<string, string>>;
   onChange: (variants: VariantDraft[]) => void;
+  onSelect: (key: string | undefined) => void;
   pack?: Pack;
+  selectedKey: string | undefined;
   shown: languageCode;
   value: VariantDraft[];
 }) {
   const { locale } = useLocales();
-  const [selectedKey, setSelectedKey] = useState(value[0]?.key);
   const selected =
     value.find(({ key }) => key === selectedKey) ?? value[0] ?? undefined;
+  const fieldOf = (field: string) =>
+    selected ? `variants[${value.indexOf(selected)}].${field}` : field;
+  const errorOf = (field: string) => errors[fieldOf(field)];
+  const failed = (index: number) =>
+    Object.keys(errors).some((field) =>
+      field.startsWith(`variants[${index}].`),
+    );
   const update = (patch: Partial<VariantDraft>) =>
     selected &&
     onChange(
@@ -659,7 +747,7 @@ export function PackVariants({
   const add = () => {
     const created = newVariant();
     onChange([...value, created]);
-    setSelectedKey(created.key);
+    onSelect(created.key);
   };
   return (
     <div className="grid gap-4">
@@ -676,7 +764,7 @@ export function PackVariants({
                 aria-selected={active}
                 className={`-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap first-letter:uppercase ${active ? "border-foreground font-medium" : "text-muted-foreground hover:text-foreground border-transparent"}`}
                 key={variant.key}
-                onClick={() => setSelectedKey(variant.key)}
+                onClick={() => onSelect(variant.key)}
                 role="tab"
                 type="button"
               >
@@ -686,6 +774,11 @@ export function PackVariants({
                     ? ` · ${formatPrice(variant.price)}`
                     : ""}
                 </span>
+                {failed(index) ? (
+                  <span className="bg-destructive ml-1.5 inline-block size-1.5 rounded-full align-middle">
+                    <span className="sr-only">, needs fixing</span>
+                  </span>
+                ) : null}
               </button>
             );
           })}
@@ -704,52 +797,13 @@ export function PackVariants({
 
       {selected ? (
         <div className="grid gap-4" role="tabpanel">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-            <Field>
-              <FieldLabel htmlFor={`${selected.key}-name`}>
-                Variant name ({shown.toUpperCase()})
-              </FieldLabel>
-              <Input
-                autoComplete="off"
-                id={`${selected.key}-name`}
-                lang={shown}
-                onChange={(e) =>
-                  update({
-                    names: {
-                      ...selected.names,
-                      [shown]: e.target.value.toLowerCase(),
-                    },
-                  })
-                }
-                placeholder={
-                  shown === locale ? "e.g. small box" : selected.names[locale]
-                }
-                spellCheck={false}
-                value={selected.names[shown] ?? ""}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${selected.key}-price`}>
-                Pack price (€)
-              </FieldLabel>
-              <PriceInput
-                id={`${selected.key}-price`}
-                onChange={(price) => update({ price })}
-                value={selected.price}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor={`${selected.key}-sku`}>SKU</FieldLabel>
-              <Input
-                autoComplete="off"
-                id={`${selected.key}-sku`}
-                onChange={(e) => update({ sku: e.target.value })}
-                placeholder="Optional"
-                spellCheck={false}
-                value={selected.sku}
-              />
-            </Field>
-          </div>
+          <VariantFields
+            errorOf={errorOf}
+            fieldOf={fieldOf}
+            onChange={update}
+            shown={shown}
+            variant={selected}
+          />
 
           {selected.slots.length ? (
             <div className="overflow-hidden rounded-lg border">
@@ -801,9 +855,11 @@ export function PackVariants({
               </Table>
             </div>
           ) : (
-            <p className="text-muted-foreground rounded-lg border border-dashed px-4 py-6 text-center text-sm">
-              No items yet. Search the variants, stocks or collections this pack
-              holds.
+            <p
+              className={`rounded-lg border border-dashed px-4 py-6 text-center text-sm ${errorOf("slots") ? "border-destructive text-destructive" : "text-muted-foreground"}`}
+            >
+              {errorOf("slots") ??
+                "No items yet. Search the variants, stocks or collections this pack holds."}
             </p>
           )}
 
@@ -845,7 +901,7 @@ export function PackVariants({
               <Button
                 onClick={() => {
                   onChange(value.filter(({ key }) => key !== selected.key));
-                  setSelectedKey(undefined);
+                  onSelect(undefined);
                 }}
                 size="sm"
                 type="button"
@@ -858,8 +914,10 @@ export function PackVariants({
           ) : null}
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">
-          Add a variant to choose what the pack holds.
+        <p
+          className={`text-sm ${errors.variants ? "text-destructive" : "text-muted-foreground"}`}
+        >
+          {errors.variants ?? "Add a variant to choose what the pack holds."}
         </p>
       )}
     </div>

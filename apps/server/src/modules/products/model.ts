@@ -21,7 +21,6 @@ import {
 } from "../locales/model";
 import {
   imageResult,
-  kindUnion,
   MAX_ATTRIBUTES,
   MAX_FILTER_VALUES,
   nameLowerPatternWithNumber,
@@ -59,6 +58,7 @@ const productName = t.String({
 const productDescription = t.String({
   minLength: 1,
   maxLength: MAX_DESCRIPTION,
+  error: `Write a description of up to ${MAX_DESCRIPTION} characters.`,
 });
 
 export const productTranslation = t.ObjectClosed({
@@ -464,10 +464,7 @@ export const bundlePostBody = t.ObjectClosed(
 );
 export type bundlePostBody = UnwrapSchema<typeof bundlePostBody>;
 
-export const postBody = kindUnion(
-  [singlePostBody, bundlePostBody],
-  ["SINGLE", "BUNDLE"],
-);
+export const postBody = t.Union([singlePostBody, bundlePostBody]);
 export type postBody = UnwrapSchema<typeof postBody>;
 const patchRefsProblem = ({
   inventories,

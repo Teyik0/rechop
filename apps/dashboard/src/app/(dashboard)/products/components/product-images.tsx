@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@spice-world/ui/components/card";
+import { FieldError } from "@spice-world/ui/components/field";
 import { standardSchema } from "@spice-world/ui/lib/schema";
 import { cn } from "@spice-world/ui/lib/utils";
 import {
@@ -100,11 +101,13 @@ const ACTION =
 export function ImagesCard({
   description,
   disabled = false,
+  error,
   onChange,
   value,
 }: {
   description: string;
   disabled?: boolean;
+  error?: string;
   onChange: (value: ImageDraft[]) => void;
   value: ImageDraft[];
 }) {
@@ -118,6 +121,7 @@ export function ImagesCard({
       </CardHeader>
       <CardContent>
         <ProductImages disabled={disabled} onChange={onChange} value={value} />
+        <FieldError className="mt-3">{error}</FieldError>
       </CardContent>
     </Card>
   );

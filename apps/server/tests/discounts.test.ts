@@ -294,6 +294,16 @@ describe.concurrent("Discount routes", () => {
     );
   });
 
+  test("names the field at fault in a generated batch of codes", async () => {
+    const { error } = await api
+      .discounts({ id: Bun.randomUUIDv7() })
+      .codes.post({ count: 0, length: 8, prefix: "GEN-" });
+    expect(error).toMatchObject({
+      status: 422,
+      value: { detail: "must be >= 1", property: "/count" },
+    });
+  });
+
   test("generates unique codes and deletes only the unused ones", async () => {
     const created = await create();
     const { data: generated } = await api

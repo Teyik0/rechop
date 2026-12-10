@@ -169,7 +169,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
 
       expect(status).toBe(422);
       expect(error).toMatchObject({
-        value: expect.stringContaining("cannot be named new"),
+        value: { detail: expect.stringContaining("cannot be named new") },
       });
     });
 

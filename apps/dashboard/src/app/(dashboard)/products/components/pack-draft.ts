@@ -2,6 +2,8 @@ import type * as InventoryModel from "@spice-world/server/modules/inventories/mo
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 import { resolveText } from "@spice-world/server/modules/locales/resolve";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { nameLowerPatternWithNumber } from "@spice-world/server/modules/shared";
+import { standardSchema } from "@spice-world/ui/lib/schema";
 
 import type { Texts } from "../../../../lib/locales";
 import { hasEdits, nameEdits, translationsOf } from "../../../../lib/locales";
@@ -315,44 +317,71 @@ export function variantOperations(
 export const createdVariants = (drafts: VariantDraft[]) =>
   variantOperations([], drafts)?.create ?? [];
 
-export function variantProblems(
-  drafts: VariantDraft[],
-  locale: languageCode,
-  saved: SavedVariant[] = [],
-): string[] {
-  if (!drafts.length) {
-    return ["Add a variant: a pack sells at least one."];
-  }
-  const names = new Set<string>();
-  return drafts.flatMap((draft, index) => {
-    const name = draft.names[locale]?.trim() ?? "";
-    const called = name || `variant ${index + 1}`;
-    const problems: string[] = [];
+export type FieldErrors = Record<string, { message: string }>;
+
+const variantName = standardSchema(nameLowerPatternWithNumber)["~standard"];
+
+const nameProblem = (name: string) => {
+  const result = variantName.validate(name);
+  return result instanceof Promise ? undefined : result.issues?.[0]?.message;
+};
+
+function variantFieldErrors(
+  draft: VariantDraft,
+  live: languageCode[],
+  taken: Set<string>,
+  saved: SavedVariant[],
+) {
+  const names = live.map((code) => {
+    const name = draft.names[code]?.trim() ?? "";
+    const seen = taken.has(`${code}:${name}`);
+    taken.add(`${code}:${name}`);
     if (!name) {
-      problems.push(`Name variant ${index + 1} in ${locale.toUpperCase()}.`);
-    } else if (names.has(name)) {
-      problems.push(`Two variants are called “${name}”: rename one.`);
+      return [`name.${code}`, `Name this variant in ${code.toUpperCase()}.`];
     }
-    names.add(name);
-    if (!Number.isInteger(draft.price) || draft.price < 0) {
-      problems.push(`Give ${called} a price.`);
-    }
-    if (!draft.slots.length) {
-      problems.push(`Add an item to ${called}.`);
-    }
-    if (draft.sku.trim() && draft.sku.trim().length < 3) {
-      problems.push(`The SKU of ${called} needs 3 characters or more.`);
-    }
-    if (
-      !draft.sku.trim() &&
-      saved.some(({ id, sku }) => id === draft.id && sku)
-    ) {
-      problems.push(
-        `A saved SKU can be changed but not cleared: give ${called} one back.`,
-      );
-    }
-    return problems;
+    return [
+      `name.${code}`,
+      nameProblem(name) ?? (seen ? "Another variant has this name." : ""),
+    ];
   });
+  const sku = draft.sku.trim();
+  return [
+    ...names,
+    [
+      "price",
+      Number.isInteger(draft.price) && draft.price >= 0 ? "" : "Set a price.",
+    ],
+    ["slots", draft.slots.length ? "" : "Add an item to this variant."],
+    [
+      "sku",
+      (sku && sku.length < 3 && "Use 3 characters or more.") ||
+        (!sku &&
+          saved.some(({ id, sku: kept }) => id === draft.id && kept) &&
+          "A saved SKU can be changed but not cleared.") ||
+        "",
+    ],
+  ];
+}
+
+export function variantErrors(
+  drafts: VariantDraft[],
+  live: languageCode[],
+  saved: SavedVariant[] = [],
+): FieldErrors {
+  if (!drafts.length) {
+    return {
+      variants: { message: "Add a variant: a pack sells at least one." },
+    };
+  }
+  const taken = new Set<string>();
+  return Object.fromEntries(
+    drafts.flatMap((draft, index) =>
+      variantFieldErrors(draft, live, taken, saved).flatMap(
+        ([field, message]) =>
+          message ? [[`variants[${index}].${field}`, { message }]] : [],
+      ),
+    ),
+  );
 }
 
 export const namesMissing = (drafts: VariantDraft[], codes: languageCode[]) =>

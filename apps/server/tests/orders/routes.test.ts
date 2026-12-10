@@ -246,6 +246,19 @@ describe.concurrent("orders routes", () => {
     );
   });
 
+  test("asks for the tracking number of a shipped order", async () => {
+    const { error } = await admin
+      .orders({ id: Bun.randomUUIDv7() })
+      .shipping.patch({ shippingStatus: "SHIPPED" } as never);
+    expect(error).toMatchObject({
+      status: 422,
+      value: {
+        detail: "must have required properties trackingNumber",
+        property: "/trackingNumber",
+      },
+    });
+  });
+
   test("returns ORDER_NOT_FOUND for a missing order", async () => {
     const missing = admin.orders({ id: Bun.randomUUIDv7() });
     const results = await Promise.all([

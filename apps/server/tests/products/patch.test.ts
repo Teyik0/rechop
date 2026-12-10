@@ -154,6 +154,36 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
           "/name",
           "There is no field name in the body: send only the fields this route documents.",
         ],
+        [
+          {
+            variants: {
+              create: [
+                {
+                  names: [{ locale: "en", name: "box" }],
+                  price: 100,
+                  slots: [{ options: [{ inventoryId: "nope" }], quantity: 1 }],
+                },
+              ],
+            },
+          } as never,
+          "/variants/create/0/slots/0/options/0/inventoryId",
+          'must match format "uuid"',
+        ],
+        [
+          {
+            variants: {
+              create: [
+                {
+                  attributeValueIds: [],
+                  price: 100,
+                  stock: [{ quantityPerUnit: 1, ref: "" }],
+                },
+              ],
+            },
+          } as never,
+          "/variants/create/0/stock/0/ref",
+          "must not have fewer than 1 characters",
+        ],
       ];
       for (const [body, property, detail] of cases) {
         // biome-ignore lint/performance/noAwaitInLoops: each case is one request
@@ -423,7 +453,10 @@ describe.concurrent("PATCH /products/:id - Integration Tests", () => {
 
       expect(status).toBe(422);
       expect(error).toMatchObject({
-        value: expect.stringContaining("cannot be named new"),
+        value: {
+          detail: expect.stringContaining("cannot be named new"),
+          property: "/translations/update/0/name",
+        },
       });
     });
 

@@ -5,6 +5,7 @@ import {
 } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
@@ -145,6 +146,7 @@ export const productsRouter = new Elysia({
   tags: ["Products"],
 })
   .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
   .use(cdnPlugin)

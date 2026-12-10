@@ -514,8 +514,8 @@ describe.concurrent("Product translations", () => {
     expect(error).toMatchObject({
       status: 422,
       value: {
-        property: "/translations/create/0",
-        detail: "must have required properties description",
+        property: "/translations/create/0/description",
+        detail: "Write a description of up to 5000 characters.",
       },
     });
   });

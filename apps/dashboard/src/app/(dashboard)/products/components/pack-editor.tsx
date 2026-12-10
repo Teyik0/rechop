@@ -1,7 +1,10 @@
 import type * as CollectionModel from "@spice-world/server/modules/collections/model";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { localeEntries } from "@spice-world/server/modules/locales/model";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
+import {
+  localeEntries,
+  localized,
+} from "@spice-world/server/modules/locales/model";
+import * as ProductModel from "@spice-world/server/modules/products/model";
 import { Badge } from "@spice-world/ui/components/badge";
 import {
   Card,
@@ -12,8 +15,14 @@ import {
   CardTitle,
 } from "@spice-world/ui/components/card";
 import { FieldGroup } from "@spice-world/ui/components/field";
-import { submitOnce, useAppForm } from "@spice-world/ui/components/form";
+import {
+  submitOnce,
+  useAppForm,
+  validateOnSubmitThenChange,
+} from "@spice-world/ui/components/form";
+import { standardSchema } from "@spice-world/ui/lib/schema";
 import { useNavigate } from "@teyik0/furin/link";
+import { t } from "elysia";
 import { PackageIcon } from "lucide-react";
 import { useState } from "react";
 import { flushSync } from "react-dom";
@@ -27,10 +36,19 @@ import {
   label,
 } from "../../../../lib/format";
 import type { Texts } from "../../../../lib/locales";
-import { LanguageSwitch, useLocales } from "../../../../lib/locales";
+import {
+  LanguageSwitch,
+  useLocales,
+  useShownLanguage,
+} from "../../../../lib/locales";
 import type { Linked, PackConflict } from "./pack-conflict";
 import { conflictOf, isPackProblem, PackConflictDialog } from "./pack-conflict";
-import type { Pack, PackDetails, VariantDraft } from "./pack-draft";
+import type {
+  FieldErrors,
+  Pack,
+  PackDetails,
+  VariantDraft,
+} from "./pack-draft";
 import {
   apartValue,
   createdVariants,
@@ -38,8 +56,8 @@ import {
   newVariant,
   packView,
   variantDraftsOf,
+  variantErrors,
   variantOperations,
-  variantProblems,
 } from "./pack-draft";
 import { PackVariants } from "./pack-variants";
 import {
@@ -57,6 +75,10 @@ import { STATUS_BADGE } from "./products-table";
 
 const DESCRIPTION_MIN = 80;
 const LIST = new Intl.ListFormat("en");
+const VARIANT_FIELD = /^variants\[(?<index>\d+)\]\./u;
+const textsSchema = standardSchema(
+  t.Object({ translations: localized(ProductModel.productTranslation) }),
+)["~standard"];
 
 type Translations = Texts<ProductModel.productTranslation>;
 
@@ -244,37 +266,41 @@ const save = async (saved: PackDetails | undefined, value: PackFields) =>
         variants: createdVariants(value.variants),
       });
 
-const untranslated = (value: PackFields, live: languageCode[]) =>
-  live.filter(
-    (code) =>
-      !(
-        value.translations[code]?.name.trim() &&
-        value.translations[code]?.description.trim()
-      ) || namesMissing(value.variants, [code]).length,
+const textErrors = (translations: Translations): FieldErrors => {
+  const result = textsSchema.validate({ translations });
+  if (result instanceof Promise || !result.issues) {
+    return {};
+  }
+  return Object.fromEntries(
+    result.issues
+      .toReversed()
+      .map(({ message, path = [] }) => [path.join("."), { message }]),
   );
+};
 
-const problemsOf = (
+const packErrors = (
   value: PackFields,
-  locale: languageCode,
-  saved: PackDetails | undefined,
   live: languageCode[],
-) => [
-  ...live.flatMap((code) => {
-    const { name = "", description = "" } = value.translations[code] ?? {};
-    return [
-      ...(name.trim() ? [] : [`Name the pack in ${code.toUpperCase()}.`]),
-      ...(description.trim()
-        ? []
-        : [`Describe the pack in ${code.toUpperCase()}.`]),
-    ];
-  }),
-  ...(!saved && value.images.length === 0 ? ["Add a cover image."] : []),
-  ...variantProblems(value.variants, locale, saved?.variants),
-  ...namesMissing(
-    value.variants,
-    live.filter((code) => code !== locale),
-  ).map((code) => `Name every variant in ${code.toUpperCase()}.`),
-];
+  saved: PackDetails | undefined,
+): FieldErrors => ({
+  ...textErrors(value.translations),
+  ...(!saved && value.images.length === 0
+    ? { images: { message: "Add a cover image." } }
+    : {}),
+  ...variantErrors(value.variants, live, saved?.variants),
+});
+
+const messagesOf = (
+  fieldMeta: Record<string, { errors: unknown[] } | undefined>,
+) =>
+  Object.fromEntries(
+    Object.entries(fieldMeta).flatMap(([name, meta]) => {
+      const [first] = meta?.errors ?? [];
+      return first && typeof first === "object" && "message" in first
+        ? [[name, String(first.message)]]
+        : [];
+    }),
+  );
 
 export function PackEditor({
   initialCollections,
@@ -285,11 +311,18 @@ export function PackEditor({
 }) {
   const navigate = useNavigate();
   const { draftOf, locale, locales, withText } = useLocales();
-  const [shown, setShown] = useState(locale);
+  const { shown, setShown, showFirstError } = useShownLanguage();
+  const live = [
+    ...new Set([
+      locale,
+      ...locales.filter(({ enabled }) => enabled).map(({ code }) => code),
+    ]),
+  ];
   const [saved, setSaved] = useState(pack);
   const [collections, setCollections] = useState(initialCollections);
   const [conflict, setConflict] = useState<PackConflict | null>(null);
   const [blank] = useState(() => fieldsOf());
+  const [selectedKey, setSelectedKey] = useState(blank.variants[0]?.key);
 
   function fieldsOf(current?: PackDetails): PackFields {
     const fields = {
@@ -309,19 +342,25 @@ export function PackEditor({
 
   const form = useAppForm({
     defaultValues: saved ? fieldsOf(saved) : blank,
-    onSubmit: async ({ value, formApi }) => {
-      const live = [
-        ...new Set([
-          locale,
-          ...locales.filter(({ enabled }) => enabled).map(({ code }) => code),
-        ]),
-      ];
-      const problems = problemsOf(value, locale, saved, live);
-      if (problems.length) {
-        flushSync(() => setShown(untranslated(value, live)[0] ?? locale));
-        toast.error(problems.join("\n"));
-        return;
+    validationLogic: validateOnSubmitThenChange,
+    validators: {
+      onDynamic: ({ value }) => {
+        const fields = packErrors(value, live, saved);
+        return Object.keys(fields).length ? { fields } : undefined;
+      },
+    },
+    onSubmitInvalid: (submit) => {
+      const failing = Object.entries(submit.formApi.state.fieldMeta).find(
+        ([, meta]) => meta && !meta.isValid,
+      )?.[0];
+      const index = VARIANT_FIELD.exec(failing ?? "")?.groups?.index;
+      const variant = submit.value.variants[Number(index)];
+      if (variant) {
+        flushSync(() => setSelectedKey(variant.key));
       }
+      showFirstError(submit);
+    },
+    onSubmit: async ({ value, formApi }) => {
       const { data, error } = await save(saved, value);
       if (error) {
         if (isPackProblem(error.value)) {
@@ -472,6 +511,7 @@ export function PackEditor({
                   <ImagesCard
                     description="For the pack itself. Drag to reorder: the first is the cover. Items keep their own photos, shown in “Dans ce coffret”."
                     disabled={busy}
+                    error={messagesOf({ images: field.state.meta }).images}
                     onChange={field.handleChange}
                     value={field.state.value}
                   />
@@ -500,13 +540,19 @@ export function PackEditor({
                 <CardContent>
                   <form.Field name="variants">
                     {(field) => (
-                      <PackVariants
-                        key={saved?.version ?? "new"}
-                        onChange={field.handleChange}
-                        pack={saved}
-                        shown={shown}
-                        value={field.state.value}
-                      />
+                      <form.Subscribe selector={(state) => state.fieldMeta}>
+                        {(fieldMeta) => (
+                          <PackVariants
+                            errors={messagesOf(fieldMeta)}
+                            onChange={field.handleChange}
+                            onSelect={setSelectedKey}
+                            pack={saved}
+                            selectedKey={selectedKey}
+                            shown={shown}
+                            value={field.state.value}
+                          />
+                        )}
+                      </form.Subscribe>
                     )}
                   </form.Field>
                 </CardContent>
