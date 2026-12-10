@@ -50,6 +50,10 @@ export type ProductForm = UnwrapSchema<typeof productForm>;
 
 export const productFormTool = {
   name: "fill_product_form",
+  starter: {
+    label: "Fill this product form",
+    prompt: "Fill the product form: ",
+  },
   description:
     "Fill the product form open in the dashboard. It does not save: the user reviews and saves it, and the product, its variants and their stocks are created together. Take categoryId, collectionIds and attributeValueIds from list_categories and list_collections, and the inventoryId of an existing stock from list_inventories. stock replaces every variant of the form. The result shows what the form now holds: check each variant's values, price and stock against the request, and call again only if one differs.",
   schema: productForm,
