@@ -601,6 +601,7 @@ export function PackEditor({
                         ),
                       )
                     }
+                    pack
                     value={field.state.value}
                   />
                 )}

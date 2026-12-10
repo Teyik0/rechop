@@ -1181,6 +1181,7 @@ export function CollectionsCard({
   onChange,
   onCollections,
   onDeleted,
+  pack,
   value,
 }: {
   collections: CollectionModel.collectionResult[];
@@ -1188,6 +1189,7 @@ export function CollectionsCard({
   onChange: (ids: string[]) => void;
   onCollections: Dispatch<SetStateAction<CollectionModel.collectionResult[]>>;
   onDeleted: (id: string) => void;
+  pack?: boolean;
   value: string[];
 }) {
   return (
@@ -1226,6 +1228,7 @@ export function CollectionsCard({
             onCollections((list) => list.filter((c) => c.id !== id));
             onDeleted(id);
           }}
+          pack={pack}
           value={value}
         />
       </CardContent>

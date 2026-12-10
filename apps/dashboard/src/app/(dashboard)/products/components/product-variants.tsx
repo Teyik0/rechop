@@ -40,6 +40,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@spice-world/ui/components/tooltip";
+import { cn } from "@spice-world/ui/lib/utils";
 import {
   ChevronDownIcon,
   CircleAlertIcon,
@@ -152,6 +153,8 @@ const incomplete = (draft: StockDraft) => {
 };
 
 export function PriceInput({
+  className,
+  onBlur,
   onChange,
   value,
   ...props
@@ -159,17 +162,28 @@ export function PriceInput({
   onChange: (cents: number) => void;
   value: number;
 }) {
+  const [typed, setTyped] = useState<string | null>(null);
   return (
     <Input
       autoComplete="off"
-      className="text-right tabular-nums"
+      className={cn(
+        "[appearance:textfield] text-right tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+        className,
+      )}
       inputMode="decimal"
       min={0}
-      onChange={(e) => onChange(Math.round(e.target.valueAsNumber * 100))}
+      onBlur={(e) => {
+        setTyped(null);
+        onBlur?.(e);
+      }}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onChange(Math.round(e.target.valueAsNumber * 100));
+      }}
       placeholder="0.00"
       step={0.01}
       type="number"
-      value={Number.isNaN(value) ? "" : value / 100}
+      value={typed ?? (Number.isNaN(value) ? "" : (value / 100).toFixed(2))}
       {...props}
     />
   );
@@ -1705,7 +1719,7 @@ export function ProductVariants({
   const full =
     active.length >= shape.reduce((n, { values }) => n * values.length, 1);
   const cols =
-    "grid grid-cols-[minmax(10rem,1fr)_7rem_9rem_minmax(9rem,13rem)_3rem_2rem] items-start gap-x-4 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
+    "grid grid-cols-[minmax(9rem,1fr)_6rem_7rem_minmax(7rem,13rem)_4.5rem_2rem] items-start gap-x-3 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
   const [third, fourth] = HEADS[value.layout];
 
   return (
@@ -1741,7 +1755,7 @@ export function ProductVariants({
       <div className="-mx-2 overflow-x-auto px-2">
         <div
           aria-label="Variants"
-          className="grid min-w-[45rem] gap-2"
+          className="grid min-w-[39rem] gap-2"
           role="group"
         >
           <div className={`${cols} text-muted-foreground text-xs`}>
@@ -1760,7 +1774,7 @@ export function ProductVariants({
                 <TooltipTrigger
                   render={
                     <button
-                      className="focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm outline-none focus-visible:ring-3"
+                      className="focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm whitespace-nowrap outline-none focus-visible:ring-3"
                       type="button"
                     />
                   }

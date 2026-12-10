@@ -25,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@spice-world/ui/components/table";
+import { cn } from "@spice-world/ui/lib/utils";
 import { Link } from "@teyik0/furin/link";
 import {
   ArrowDownIcon,
@@ -40,7 +41,12 @@ import { useRef, useState } from "react";
 
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, formatPrice, label } from "../../../../lib/format";
+import {
+  formatCount,
+  formatPercent,
+  formatPrice,
+  label,
+} from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import type {
   FoundComponents,
@@ -128,10 +134,12 @@ function ComponentPicker({
   collections = true,
   label: text,
   onPick,
+  placeholder,
   taken,
 }: {
   collections?: boolean;
   label: string;
+  placeholder?: string;
   onPick: (option: OptionDraft) => void;
   taken: Set<string>;
 }) {
@@ -202,9 +210,10 @@ function ComponentPicker({
       <ComboboxInput
         aria-label={text}
         placeholder={
-          collections
+          placeholder ??
+          (collections
             ? "Search variants, SKUs, stocks, collections…"
-            : "Search variants, SKUs, stocks…"
+            : "Search variants, SKUs, stocks…")
         }
       />
       <ComboboxContent>
@@ -275,7 +284,7 @@ function OptionIcon({ option }: { option: OptionDraft }) {
 function OptionName({ option }: { option: OptionDraft }) {
   return (
     <span className="grid min-w-0">
-      <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <span className="flex min-w-0 items-center gap-1.5">
         {option.product ? (
           <Link
             className="truncate font-medium underline-offset-4 first-letter:uppercase hover:underline"
@@ -313,7 +322,9 @@ function OptionName({ option }: { option: OptionDraft }) {
 function StockCell({ options }: { options: OptionDraft[] }) {
   const states = options.map(({ stockState }) => stockState);
   if (states.includes(null)) {
-    return <span className="text-muted-foreground">Depends on the pick</span>;
+    return (
+      <span className="text-muted-foreground text-xs">Depends on the pick</span>
+    );
   }
   let state = states[0] ?? "in";
   if (states.length > 1) {
@@ -323,7 +334,7 @@ function StockCell({ options }: { options: OptionDraft[] }) {
     }
   }
   const [tone, text] = STOCK_TONE[state];
-  return <span className={tone}>{text}</span>;
+  return <span className={`text-xs ${tone}`}>{text}</span>;
 }
 
 function Stepper({
@@ -398,6 +409,7 @@ function SlotRow({
   const [first] = slot.options;
   const name = choice ? `slot ${index + 1}` : (first?.name ?? "item");
   const apart = slotPrice(slot);
+  const line = cn("flex h-9 items-center", choice && "mt-6");
   const setOption = (key: string, patch: Partial<OptionDraft>) =>
     onChange({
       ...slot,
@@ -406,80 +418,41 @@ function SlotRow({
       ),
     });
   return (
-    <TableRow className="align-top">
-      <TableCell className="min-w-72 py-3 whitespace-normal">
+    <TableRow>
+      <TableCell className="min-w-48 py-3 align-top whitespace-normal">
         {choice ? (
-          <div className="grid gap-2">
-            <span className="text-muted-foreground text-xs font-medium">
-              Customer picks {slot.quantity === 1 ? "one" : slot.quantity} of
-            </span>
-            <ul className="grid gap-2">
-              {slot.options.map((option) => (
-                <li className="flex items-center gap-2.5" key={option.key}>
-                  <OptionIcon option={option} />
-                  <OptionName option={option} />
-                  <div className="ml-auto flex shrink-0 items-center gap-1">
-                    <Field className="w-24 gap-0">
-                      <FieldLabel className="sr-only" htmlFor={option.key}>
-                        Extra charge for {option.name}
-                      </FieldLabel>
-                      <PriceInput
-                        className="h-7 text-xs"
-                        id={option.key}
-                        onChange={(cents) =>
-                          setOption(option.key, {
-                            priceDelta: Number.isNaN(cents) ? 0 : cents,
-                          })
-                        }
-                        placeholder="+0.00"
-                        value={option.priceDelta}
-                      />
-                    </Field>
-                    <Button
-                      aria-label={`Remove ${option.name} from ${name}`}
-                      disabled={slot.options.length === 1}
-                      onClick={() =>
-                        onChange({
-                          ...slot,
-                          options: slot.options.filter(
-                            ({ key }) => key !== option.key,
-                          ),
-                        })
-                      }
-                      size="icon-xs"
-                      type="button"
-                      variant="ghost"
-                    >
-                      <XIcon />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <span className="text-muted-foreground mb-2 block h-4 text-xs font-medium">
+            Customer picks {slot.quantity === 1 ? "one" : slot.quantity} of
+          </span>
         ) : null}
-        {!choice && first ? (
-          <div className="flex items-center gap-2.5">
-            <OptionIcon option={first} />
-            <OptionName option={first} />
-            <Field className="ml-auto w-24 shrink-0 gap-0">
-              <FieldLabel className="sr-only" htmlFor={first.key}>
-                Extra charge for {first.name}
-              </FieldLabel>
-              <PriceInput
-                className="h-7 text-xs"
-                id={first.key}
-                onChange={(cents) =>
-                  setOption(first.key, {
-                    priceDelta: Number.isNaN(cents) ? 0 : cents,
-                  })
-                }
-                placeholder="+0.00"
-                value={first.priceDelta}
-              />
-            </Field>
-          </div>
-        ) : null}
+        <ul className="grid gap-2">
+          {slot.options.map((option) => (
+            <li className="flex h-9 items-center gap-2.5" key={option.key}>
+              <OptionIcon option={option} />
+              <OptionName option={option} />
+              {choice ? (
+                <Button
+                  aria-label={`Remove ${option.name} from ${name}`}
+                  className="ml-auto shrink-0"
+                  disabled={slot.options.length === 1}
+                  onClick={() =>
+                    onChange({
+                      ...slot,
+                      options: slot.options.filter(
+                        ({ key }) => key !== option.key,
+                      ),
+                    })
+                  }
+                  size="icon-xs"
+                  type="button"
+                  variant="ghost"
+                >
+                  <XIcon />
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
         {slot.options.length < ProductModel.MAX_SLOT_OPTIONS &&
         (choice || adding) ? (
           <div className="mt-2 max-w-80">
@@ -489,6 +462,7 @@ function SlotRow({
                 setAdding(false);
                 onChange({ ...slot, options: [...slot.options, option] });
               }}
+              placeholder="Add a choice…"
               taken={
                 new Set(slot.options.map(({ target }) => targetKey(target)))
               }
@@ -508,25 +482,53 @@ function SlotRow({
           </Button>
         )}
       </TableCell>
-      <TableCell className="py-3">
-        <Stepper
-          label={`${name} per pack`}
-          onChange={(quantity) => onChange({ ...slot, quantity })}
-          value={slot.quantity}
-        />
+      <TableCell className="py-3 align-top">
+        <ul className={cn("grid gap-2", choice && "mt-6")}>
+          {slot.options.map((option) => (
+            <li className="flex h-9 items-center" key={option.key}>
+              <Field className="w-24 gap-0">
+                <FieldLabel className="sr-only" htmlFor={option.key}>
+                  Extra charge for {option.name}
+                </FieldLabel>
+                <PriceInput
+                  className="h-8"
+                  id={option.key}
+                  onChange={(cents) =>
+                    setOption(option.key, {
+                      priceDelta: Number.isNaN(cents) ? 0 : cents,
+                    })
+                  }
+                  placeholder="+0.00"
+                  value={option.priceDelta || Number.NaN}
+                />
+              </Field>
+            </li>
+          ))}
+        </ul>
       </TableCell>
-      <TableCell className="py-4 text-right tabular-nums">
-        {apart === null ? (
-          <span className="text-muted-foreground">—</span>
-        ) : (
-          formatPrice(apart)
-        )}
+      <TableCell className="py-3 align-top">
+        <div className={line}>
+          <Stepper
+            label={`${name} per pack`}
+            onChange={(quantity) => onChange({ ...slot, quantity })}
+            value={slot.quantity}
+          />
+        </div>
       </TableCell>
-      <TableCell className="py-4 text-right text-sm">
-        <StockCell options={slot.options} />
+      <TableCell className="py-3 align-top">
+        <div className={cn(line, "flex-col items-end justify-center")}>
+          <span className="tabular-nums">
+            {apart === null ? (
+              <span className="text-muted-foreground">—</span>
+            ) : (
+              formatPrice(apart)
+            )}
+          </span>
+          <StockCell options={slot.options} />
+        </div>
       </TableCell>
-      <TableCell className="py-2.5 pr-3">
-        <div className="flex justify-end gap-0.5">
+      <TableCell className="py-3 pr-3 align-top">
+        <div className={cn(line, "justify-end gap-0.5")}>
           <Button
             aria-label={`Move ${name} up`}
             disabled={!moves.up}
@@ -579,7 +581,7 @@ function Summary({ variant }: { variant: VariantDraft }) {
       "Customer saves",
       saving === null
         ? "—"
-        : `${formatPrice(saving)}${value ? ` · ${Math.round((saving / value) * 1000) / 10} %` : ""}`,
+        : `${formatPrice(saving)}${value ? ` · ${formatPercent(saving / value)}` : ""}`,
       saving !== null && saving > 0 ? "text-success" : "text-warning",
     ],
   ] as const;
@@ -811,9 +813,9 @@ export function PackVariants({
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead>Item</TableHead>
+                    <TableHead>Extra (€)</TableHead>
                     <TableHead>Qty per pack</TableHead>
                     <TableHead className="text-right">Bought apart</TableHead>
-                    <TableHead className="text-right">Stock</TableHead>
                     <TableHead className="w-28 pr-3">
                       <span className="sr-only">Actions</span>
                     </TableHead>

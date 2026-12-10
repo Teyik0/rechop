@@ -515,7 +515,7 @@ describe.concurrent("Product translations", () => {
       status: 422,
       value: {
         property: "/translations/create/0/description",
-        detail: "Write a description of up to 5000 characters.",
+        detail: "Write a description, up to 5000 characters.",
       },
     });
   });

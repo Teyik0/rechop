@@ -58,7 +58,7 @@ const productName = t.String({
 const productDescription = t.String({
   minLength: 1,
   maxLength: MAX_DESCRIPTION,
-  error: `Write a description of up to ${MAX_DESCRIPTION} characters.`,
+  error: `Write a description, up to ${MAX_DESCRIPTION} characters.`,
 });
 
 export const productTranslation = t.ObjectClosed({
