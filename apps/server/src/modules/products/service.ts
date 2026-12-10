@@ -3,7 +3,8 @@ import {
   purgeOnSuccess,
   tag,
 } from "@spice-world/server/lib/cdn";
-import { catchConstraints, db } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
+import { catchConstraints, db, SNAPSHOT } from "@spice-world/server/lib/db";
 import {
   claimUploads,
   enqueueImageCheck,
@@ -37,6 +38,7 @@ import {
   productTranslationTable,
   productVariantTable,
 } from "../../../drizzle/schema";
+import { writeCartSelections } from "../carts/helpers/selections";
 import { categoryService } from "../categories/service";
 import { CollectionFull } from "../collections/errors";
 import { patchProblem, VersionConflict } from "../errors";
@@ -80,7 +82,12 @@ import {
   lockSinglePatch,
   packsHoldingStock,
 } from "./helpers/bundles";
-import { setCollections } from "./helpers/collections";
+import { collectionPacks, offeredBy, offersMoved } from "./helpers/choice";
+import {
+  applyCollections,
+  planCollections,
+  setCollections,
+} from "./helpers/collections";
 import { insertImages, uploadImages, writeImages } from "./helpers/images";
 import {
   available,
@@ -88,6 +95,7 @@ import {
   refreshPerUnit,
   stockRatio,
 } from "./helpers/listing";
+import { pagePicks, pickOption } from "./helpers/picks";
 import { productPurge, renamed } from "./helpers/purge";
 import {
   bundleOnlyCounts,
@@ -106,7 +114,9 @@ import {
   linkedBy,
   linkedIds,
   lockBulk,
+  lockProducts,
   lockProductStock,
+  picksMoved,
   relinkedStock,
   settle,
   stockConflict,
@@ -133,118 +143,115 @@ export const productService = {
   async get(query: ProductModel.getQuery & { forSale?: boolean }) {
     const { locale, skip, take, collection, sortBy, sortDir, stock, forSale } =
       query;
-    return await db.transaction(
-      async (tx) => {
-        const page = tx
-          .select({ id: productTable.id })
-          .from(productTable)
-          .innerJoin(productTranslationTable, translatedIn(locale))
-          .where(listingFilters(query))
-          .$dynamic();
-        if (
-          stock ||
-          forSale ||
-          sortBy === "priceMin" ||
-          sortBy === "priceMax" ||
-          sortBy === "stock" ||
-          sortBy === "level"
-        ) {
-          page.innerJoin(productListingTable, listedProduct);
-        }
-        if (collection) {
-          page
-            .innerJoin(
-              collectionProductTable,
-              eq(collectionProductTable.productId, productTable.id),
-            )
-            .innerJoin(
-              collectionTable,
-              and(
-                eq(collectionTable.id, collectionProductTable.collectionId),
-                eq(collectionTable.handle, collection),
-              ),
-            );
-        }
-        const {
-          stockState,
-          stockDimension,
-          totalStock,
-          priceMin,
-          priceMax,
-          stockRatio: ratio,
-        } = productListingTable;
-        const sortKeys = {
-          name: [productTranslationTable.name, productTable.id],
-          createdAt: [productTable.createdAt, productTable.id],
-          updatedAt: [productTable.updatedAt, productTable.id],
-          priceMin: [priceMin, productTable.id],
-          priceMax: [priceMax, productTable.id],
-          stock: [stockState, stockDimension, totalStock, productTable.id],
-          level: [ratio, productTable.id],
-          position: [collectionProductTable.position],
-        };
-        const sort = sortBy ?? (collection ? "position" : "name");
-        const direction = sortDir === "desc" ? desc : asc;
-        const order = sortKeys[sort].map((key, index) =>
-          sort === "level" && index === 0
-            ? sql`${direction(key)} nulls last`
-            : direction(key),
-        );
-        const ids = (
-          await page
-            .orderBy(...order)
-            .limit(take ?? 25)
-            .offset(skip ?? 0)
-        ).map(({ id }) => id);
-
-        const cover = db
-          .select({
-            urlThumb: imageTable.urlThumb,
-            urlMedium: imageTable.urlMedium,
-          })
-          .from(imageTable)
-          .where(
-            and(
-              eq(imageTable.productId, productTable.id),
-              eq(imageTable.position, 0),
-            ),
+    return await db.transaction(async (tx) => {
+      const page = tx
+        .select({ id: productTable.id })
+        .from(productTable)
+        .innerJoin(productTranslationTable, translatedIn(locale))
+        .where(listingFilters(query))
+        .$dynamic();
+      if (
+        stock ||
+        forSale ||
+        sortBy === "priceMin" ||
+        sortBy === "priceMax" ||
+        sortBy === "stock" ||
+        sortBy === "level"
+      ) {
+        page.innerJoin(productListingTable, listedProduct);
+      }
+      if (collection) {
+        page
+          .innerJoin(
+            collectionProductTable,
+            eq(collectionProductTable.productId, productTable.id),
           )
-          .limit(1)
-          .as("cover");
-        const {
-          productId: _,
-          stockRatio: __,
-          ...listed
-        } = getColumns(productListingTable);
-        const rows = await tx
-          .select({
-            ...getColumns(productTable),
-            name: productTranslationTable.name,
-            slug: productTranslationTable.slug,
-            description: productTranslationTable.description,
-            ...listed,
-            lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${db
-              .select({
-                value: sql`json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})`,
-              })
-              .from(inventoryTable)
-              .where(eq(inventoryTable.productId, productTable.id))
-              .orderBy(stockRatio, inventoryTable.id)
-              .limit(1)}`,
-            img: cover.urlThumb,
-            imgMedium: cover.urlMedium,
-            ...bundleOnlyCounts(!forSale),
-          })
-          .from(productTable)
-          .innerJoin(productTranslationTable, translatedIn(locale))
-          .innerJoin(productListingTable, listedProduct)
-          .leftJoinLateral(cover, sql`true`)
-          .where(inArray(productTable.id, ids));
-        const byId = new Map(rows.map((row) => [row.id, row]));
-        return ids.flatMap((id) => byId.get(id) ?? []);
-      },
-      { isolationLevel: "repeatable read", accessMode: "read only" },
-    );
+          .innerJoin(
+            collectionTable,
+            and(
+              eq(collectionTable.id, collectionProductTable.collectionId),
+              eq(collectionTable.handle, collection),
+            ),
+          );
+      }
+      const {
+        stockState,
+        stockDimension,
+        totalStock,
+        priceMin,
+        priceMax,
+        stockRatio: ratio,
+      } = productListingTable;
+      const sortKeys = {
+        name: [productTranslationTable.name, productTable.id],
+        createdAt: [productTable.createdAt, productTable.id],
+        updatedAt: [productTable.updatedAt, productTable.id],
+        priceMin: [priceMin, productTable.id],
+        priceMax: [priceMax, productTable.id],
+        stock: [stockState, stockDimension, totalStock, productTable.id],
+        level: [ratio, productTable.id],
+        position: [collectionProductTable.position],
+      };
+      const sort = sortBy ?? (collection ? "position" : "name");
+      const direction = sortDir === "desc" ? desc : asc;
+      const order = sortKeys[sort].map((key, index) =>
+        sort === "level" && index === 0
+          ? sql`${direction(key)} nulls last`
+          : direction(key),
+      );
+      const ids = (
+        await page
+          .orderBy(...order)
+          .limit(take ?? 25)
+          .offset(skip ?? 0)
+      ).map(({ id }) => id);
+
+      const cover = db
+        .select({
+          urlThumb: imageTable.urlThumb,
+          urlMedium: imageTable.urlMedium,
+        })
+        .from(imageTable)
+        .where(
+          and(
+            eq(imageTable.productId, productTable.id),
+            eq(imageTable.position, 0),
+          ),
+        )
+        .limit(1)
+        .as("cover");
+      const {
+        productId: _,
+        stockRatio: __,
+        ...listed
+      } = getColumns(productListingTable);
+      const rows = await tx
+        .select({
+          ...getColumns(productTable),
+          name: productTranslationTable.name,
+          slug: productTranslationTable.slug,
+          description: productTranslationTable.description,
+          ...listed,
+          lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${db
+            .select({
+              value: sql`json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})`,
+            })
+            .from(inventoryTable)
+            .where(eq(inventoryTable.productId, productTable.id))
+            .orderBy(stockRatio, inventoryTable.id)
+            .limit(1)}`,
+          img: cover.urlThumb,
+          imgMedium: cover.urlMedium,
+          ...bundleOnlyCounts(!forSale),
+        })
+        .from(productTable)
+        .innerJoin(productTranslationTable, translatedIn(locale))
+        .innerJoin(productListingTable, listedProduct)
+        .leftJoinLateral(cover, sql`true`)
+        .where(inArray(productTable.id, ids));
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      return ids.flatMap((id) => byId.get(id) ?? []);
+    }, SNAPSHOT);
   },
 
   /** Newest first; only the author's display name leaves the server. */
@@ -277,6 +284,28 @@ export const productService = {
 
   async getById(query: uuidGuard & ProductModel.countQuery) {
     return (await find(query)) ?? new ProductNotFound();
+  },
+
+  async picks({
+    id,
+    optionId,
+    status: productStatus,
+    ...page
+  }: uuidGuard & { optionId: string } & Omit<
+      ProductModel.picksQuery,
+      "locale"
+    > &
+    ProductModel.countQuery) {
+    return await db.transaction(async (tx) => {
+      const collectionId = await pickOption(tx, {
+        id,
+        optionId,
+        status: productStatus,
+      });
+      return collectionId instanceof Error
+        ? collectionId
+        : await pagePicks(tx, collectionId, page);
+    }, SNAPSHOT);
   },
 
   async getBySlug({
@@ -473,58 +502,75 @@ export const productService = {
 
     const id = Bun.randomUUIDv7();
     let freed: string[] = [];
-    const product = await catchConstraints(
-      [
-        ProductNameTaken,
-        VariantSkuTaken,
-        ProductCategoryNotFound,
-        ProductCollectionNotFound,
-        CollectionFull,
-        VariantAttributeValueNotFound,
-        StockNameTaken,
-      ],
-      db.transaction(async (tx) => {
-        const locales = await lockLocales(tx);
-        const [untranslated] = translationProblems(locales, {
-          created: [{ field: "translations", texts }],
-        });
-        if (untranslated) {
-          return untranslated;
-        }
-        const conflict = await stockConflict(tx, {
-          linked: linkedIds(variants),
-        });
-        if (conflict) {
-          return conflict;
-        }
-        await claimUploads(tx, uploads);
-        await tx.insert(productTable).values({
-          id,
-          categoryId,
-          status: requestedStatus,
-        });
-        freed = await writeProductTranslations(
-          tx,
-          [{ productId: id, texts }],
-          locales,
-        );
-        const refs = await insertInventories(tx, id, inventories);
-        await insertImages(tx, id, images, uploads);
-        await insertVariants(tx, id, variants, refs);
-        await refreshPerUnit(tx, [...refs.values(), ...linkedIds(variants)]);
-        await refreshListing(tx, [id]);
-        if (collectionIds) {
-          await setCollections(tx, [{ productId: id, add: collectionIds }]);
-        }
-        return await find({ id }, tx);
-      }),
-    );
+    let choicePacks: string[] = [];
+    const offered = collectionIds ?? [];
+    const attempt = () =>
+      catchConstraints(
+        [
+          ProductNameTaken,
+          VariantSkuTaken,
+          ProductCategoryNotFound,
+          ProductCollectionNotFound,
+          CollectionFull,
+          VariantAttributeValueNotFound,
+          StockNameTaken,
+        ],
+        db.transaction(async (tx) => {
+          const locales = await lockLocales(tx);
+          const [untranslated] = translationProblems(locales, {
+            created: [{ field: "translations", texts }],
+          });
+          if (untranslated) {
+            return untranslated;
+          }
+          const conflict = await stockConflict(tx, {
+            linked: linkedIds(variants),
+          });
+          if (conflict) {
+            return conflict;
+          }
+          choicePacks = await collectionPacks(tx, { collectionIds: offered });
+          await lockProducts(tx, choicePacks);
+          if (await offersMoved(tx, { collectionIds: offered }, choicePacks)) {
+            return RELINKED;
+          }
+          await claimUploads(tx, uploads);
+          await tx.insert(productTable).values({
+            id,
+            categoryId,
+            status: requestedStatus,
+          });
+          freed = await writeProductTranslations(
+            tx,
+            [{ productId: id, texts }],
+            locales,
+          );
+          const refs = await insertInventories(tx, id, inventories);
+          await insertImages(tx, id, images, uploads);
+          await insertVariants(tx, id, variants, refs);
+          await refreshPerUnit(tx, [...refs.values(), ...linkedIds(variants)]);
+          await refreshListing(tx, [id]);
+          if (collectionIds) {
+            await setCollections(tx, [{ productId: id, add: collectionIds }]);
+          }
+          await refreshListing(tx, choicePacks);
+          return await find({ id }, tx);
+        }),
+      );
+    const product = await settle(attempt);
     if (product instanceof Error) {
       return product;
     }
     return purgeOnSuccess(
       status("Created", product as ProductModel.productResult),
-      { stale: [tag.products], gone: freed.map(tag.product) },
+      {
+        stale: [
+          tag.products,
+          ...choicePacks.map(tag.product),
+          ...offered.map(tag.collection),
+        ],
+        gone: freed.map(tag.product),
+      },
     );
   },
 
@@ -645,6 +691,25 @@ export const productService = {
     let consumers: string[] = [];
     let packaged: string[] = [];
     let freed: string[] = [];
+    let choicePacks: string[] = [];
+    const offered = referenced(collections);
+    const offering = picksMoved(current, {
+      requestedStatus,
+      vOps,
+      stockOps,
+      collections,
+      shown: categoryChanged || renamed(translations, current.translations),
+    });
+    const offeringPacks = async (tx: Tx) =>
+      offering
+        ? await collectionPacks(tx, {
+            productIds: [id],
+            collectionIds: offered,
+          })
+        : [];
+    const linkedStock = current.variants.flatMap(({ stock }) =>
+      (stock ?? []).map((link) => link.inventoryId),
+    );
 
     const attempt = () =>
       catchConstraints(
@@ -668,6 +733,7 @@ export const productService = {
           if (locales instanceof Error) {
             return locales;
           }
+          choicePacks = await offeringPacks(tx);
           const bundleVariants = await lockSinglePatch(tx, {
             productId: id,
             variantIds: current.variants.map((variant) => variant.id),
@@ -675,7 +741,12 @@ export const productService = {
             blocking,
             to: requestedStatus,
             stockUpdates: stockOps?.update ?? [],
-            held,
+            held: [
+              ...held,
+              ...(offered.length && choicePacks.length ? linkedStock : []),
+            ],
+            packs: offering && choicePacks,
+            collectionIds: offered,
             linked,
             deletedVariants: vOps?.delete,
             relabeled: unlinked.map((variant) => variant.id),
@@ -711,6 +782,16 @@ export const productService = {
           );
           await writeImages(tx, id, current.images, iOps, uploaded);
 
+          const memberships = await planCollections(
+            tx,
+            collections ? [{ productId: id, ...collections }] : [],
+          );
+          await writeCartSelections(tx, {
+            drop: {
+              variantIds: vOps?.delete,
+              memberships: memberships.removed,
+            },
+          });
           consumers = await writeStock(tx, id, {
             vOps,
             stockOps,
@@ -725,9 +806,8 @@ export const productService = {
               stock.name === undefined ? [] : [stock.id],
             ),
           );
-          if (collections) {
-            await setCollections(tx, [{ productId: id, ...collections }]);
-          }
+          await applyCollections(tx, memberships);
+          await refreshListing(tx, choicePacks);
 
           return (await find({ id }, tx)) as ProductModel.productResult;
         }),
@@ -744,10 +824,16 @@ export const productService = {
       stale: [
         ...purged.stale,
         ...new Set(
-          [...consumers, ...packaged, ...packs.map((pack) => pack.productId)]
+          [
+            ...consumers,
+            ...packaged,
+            ...packs.map((pack) => pack.productId),
+            ...choicePacks,
+          ]
             .filter((consumer) => consumer !== id)
             .map(tag.product),
         ),
+        ...offered.map(tag.collection),
       ],
     });
   },
@@ -759,7 +845,14 @@ export const productService = {
     );
     let freed: string[] = [];
     let neighbours: string[] = [];
+    let choicePacks: string[] = [];
+    let renamedOffers: string[] = [];
     let pagesMayMove = false;
+    const offered = [
+      ...new Set(
+        products.flatMap((product) => referenced(product.collections)),
+      ),
+    ];
     const attempt = () =>
       catchConstraints(
         [
@@ -771,12 +864,22 @@ export const productService = {
         db.transaction(async (tx) => {
           const locales = translating ? await lockLocales(tx) : [];
           const related = linkedProducts(await bundleLinks(tx, ids));
-          const locked = await lockBulk(tx, ids, related);
+          choicePacks = await collectionPacks(tx, {
+            productIds: ids,
+            collectionIds: offered,
+          });
+          const locked = await lockBulk(tx, ids, [...related, ...choicePacks]);
           if (locked === RELINKED) {
             return RELINKED;
           }
+          const moved = await offersMoved(
+            tx,
+            { productIds: ids, collectionIds: offered },
+            choicePacks,
+          );
           const links = await bundleLinks(tx, ids);
           if (
+            moved ||
             linkedProducts(links).some((linked) => !related.includes(linked))
           ) {
             return RELINKED;
@@ -792,6 +895,10 @@ export const productService = {
             }
             return changed.has(bundleId) ? [productId] : [];
           });
+          renamedOffers = await offeredBy(
+            tx,
+            ids.filter((id) => changed.has(id)),
+          );
           const reviewed = await reviewBulk(
             tx,
             products,
@@ -821,6 +928,7 @@ export const productService = {
           );
           await renameBundleVariants(tx, reviewed.renames);
           await setCollections(tx, reviewed.memberships);
+          await refreshListing(tx, choicePacks);
           await refreshPerUnit(
             tx,
             locked.stocks.map((stock) => stock.id),
@@ -839,12 +947,18 @@ export const productService = {
     const purged = productPurge(ids, pagesMayMove, freed);
     return purgeOnSuccess(outcome, {
       ...purged,
-      stale: [...purged.stale, ...new Set(neighbours.map(tag.product))],
+      stale: [
+        ...purged.stale,
+        ...new Set([...neighbours, ...choicePacks].map(tag.product)),
+        ...new Set([...offered, ...renamedOffers].map(tag.collection)),
+      ],
     });
   },
 
   async delete({ id }: uuidGuard) {
     let held: string[] = [];
+    let offered: string[] = [];
+    let choicePacks: string[] = [];
     const attempt = () =>
       catchConstraints(
         [
@@ -856,30 +970,34 @@ export const productService = {
         db.transaction(async (tx) => {
           const stocks = await lockProductStock(tx, [id]);
           await lockVariants(tx, eq(productVariantTable.productId, id));
+          choicePacks = await collectionPacks(tx, { productIds: [id] });
           // Locked first: no image can be added before the cascade removes them.
-          const [locked] = await tx
+          const locked = await tx
             .select({ id: productTable.id })
             .from(productTable)
-            .where(eq(productTable.id, id))
+            .where(inArray(productTable.id, [id, ...choicePacks]))
+            .orderBy(productTable.id)
             .for("update");
-          if (!locked) {
+          if (!locked.some((row) => row.id === id)) {
             return new ProductNotFound();
           }
-          if (await relinkedStock(tx, [id], stocks)) {
+          if (
+            (await relinkedStock(tx, [id], stocks)) ||
+            (await offersMoved(tx, { productIds: [id] }, choicePacks))
+          ) {
             return RELINKED;
           }
           held = (await bundleLinks(tx, [id])).flatMap(
             ({ bundleId, productId }) => (bundleId === id ? [productId] : []),
           );
-          const packs = await bundlesOf(
-            tx,
-            (
-              await tx
-                .select({ id: productVariantTable.id })
-                .from(productVariantTable)
-                .where(eq(productVariantTable.productId, id))
-            ).map((variant) => variant.id),
-          );
+          offered = await offeredBy(tx, [id]);
+          const variantIds = (
+            await tx
+              .select({ id: productVariantTable.id })
+              .from(productVariantTable)
+              .where(eq(productVariantTable.productId, id))
+          ).map((variant) => variant.id);
+          const packs = await bundlesOf(tx, variantIds);
           const holders = [...new Set(packs.map((pack) => pack.productId))];
           if (holders.length) {
             return new ProductInBundle(
@@ -910,6 +1028,9 @@ export const productService = {
           if (stockPending) {
             return stockPending;
           }
+          await writeCartSelections(tx, {
+            drop: { variantIds, bundleVariantIds: variantIds },
+          });
           const images = await tx
             .delete(imageTable)
             .where(eq(imageTable.productId, id))
@@ -920,6 +1041,10 @@ export const productService = {
             stocks.flatMap((stock) =>
               stock.productId === id ? [] : [stock.id],
             ),
+          );
+          await refreshListing(
+            tx,
+            choicePacks.filter((pack) => pack !== id),
           );
           await enqueueImageCheck(
             tx,
@@ -935,7 +1060,11 @@ export const productService = {
       );
     const outcome = await settle(attempt);
     return purgeOnSuccess(outcome, {
-      stale: [tag.products, ...new Set(held.map(tag.product))],
+      stale: [
+        tag.products,
+        ...new Set([...held, ...choicePacks].map(tag.product)),
+        ...offered.map(tag.collection),
+      ],
       gone: [tag.product(id)],
     });
   },

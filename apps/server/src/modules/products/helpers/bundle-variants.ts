@@ -19,22 +19,18 @@ type BundleVariant = ProductModel.bundleResult["variants"][number];
 
 const optionRow = (
   slotId: string,
-  option: ProductModel.slotOption,
+  { priceDelta = 0, ...option }: ProductModel.slotOption,
   productOf: ProductOf,
 ) => ({
   id: Bun.randomUUIDv7(),
   slotId,
-  ...("variantId" in option
-    ? {
-        componentVariantId: option.variantId,
-        componentProductId: productOf.get(option.variantId) as string,
-        inventoryId: null,
-      }
-    : {
-        componentVariantId: null,
-        componentProductId: null,
-        inventoryId: option.inventoryId,
-      }),
+  priceDelta,
+  componentVariantId: "variantId" in option ? option.variantId : null,
+  componentProductId:
+    "variantId" in option ? (productOf.get(option.variantId) as string) : null,
+  inventoryId: "inventoryId" in option ? option.inventoryId : null,
+  collectionId: "collectionId" in option ? option.collectionId : null,
+  picks: "collectionId" in option,
 });
 
 async function insertSlots(
@@ -176,16 +172,11 @@ async function writeOptions(
       .delete(bundleSlotOptionTable)
       .where(inArray(bundleSlotOptionTable.id, deleted));
   }
-  for (const { id, ...option } of update) {
-    const { componentVariantId, componentProductId, inventoryId } = optionRow(
-      slotId,
-      option,
-      productOf,
-    );
+  for (const { id, priceDelta } of update) {
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await tx
       .update(bundleSlotOptionTable)
-      .set({ componentVariantId, componentProductId, inventoryId })
+      .set({ priceDelta })
       .where(eq(bundleSlotOptionTable.id, id));
   }
   if (create.length) {

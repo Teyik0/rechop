@@ -1,5 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db } from "@spice-world/server/lib/db";
+import { db, SNAPSHOT } from "@spice-world/server/lib/db";
 import {
   and,
   EmptyFilter,
@@ -7,6 +7,7 @@ import {
   exists,
   gt,
   inArray,
+  ne,
   notExists,
   or,
   sql,
@@ -17,13 +18,13 @@ import { alias } from "drizzle-orm/pg-core";
 import {
   bundleSlotOptionTable,
   bundleSlotTable,
+  collectionProductTable,
   productListingTable,
   productTable,
   productTranslationTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
-import type * as InventoryModel from "../../inventories/model";
 import { inDefaultLocale } from "../../locales/helpers/queries";
 import {
   nameTexts,
@@ -34,8 +35,35 @@ import type { languageCode } from "../../locales/model";
 import { LANGUAGES } from "../../locales/model";
 import { ProductNotFound } from "../errors";
 import type * as ProductModel from "../model";
+import { bundleVariantView, stateOf } from "./bundle-view";
+import { choiceDraws, collectionPacks } from "./choice";
+import { fillChoices } from "./fill";
 
 type ProductKey = { id: string } | { slug: string; locale: languageCode };
+
+const countedStock = {
+  id: true,
+  name: true,
+  onHand: true,
+  reserved: true,
+  lowStockAt: true,
+} as const;
+
+export const pickableVariant = {
+  columns: { id: true, sku: true, price: true, productId: true },
+  orderBy: { id: "asc" },
+  with: {
+    attributeValues: {
+      columns: { id: true },
+      orderBy: { id: "asc" },
+      with: { translations: valueTexts },
+    },
+    stock: {
+      columns: { quantityPerUnit: true },
+      with: { inventory: { columns: countedStock } },
+    },
+  },
+} as const;
 
 export async function staleProduct(tx: Tx, id: string, sent: number) {
   const [changed] = await tx
@@ -72,7 +100,7 @@ const bundleOnlyVariants = (where?: SQL, counted = false) =>
 
 const pack = alias(productTable, "pack");
 
-const unsold = notExists(
+const publishedOffers = (where: SQL) =>
   db
     .select({ id: bundleSlotOptionTable.id })
     .from(bundleSlotOptionTable)
@@ -81,13 +109,26 @@ const unsold = notExists(
       eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
     )
     .innerJoin(pack, eq(pack.id, bundleSlotTable.bundleProductId))
-    .where(
-      and(
-        eq(bundleSlotOptionTable.componentVariantId, productVariantTable.id),
-        eq(pack.status, "PUBLISHED"),
+    .where(and(where, eq(pack.status, "PUBLISHED")));
+
+const unsold = and(
+  notExists(
+    publishedOffers(
+      eq(bundleSlotOptionTable.componentVariantId, productVariantTable.id),
+    ),
+  ),
+  or(
+    ne(productTable.status, "PUBLISHED"),
+    notExists(
+      publishedOffers(
+        sql`${bundleSlotOptionTable.collectionId} = any(array(${db
+          .select({ id: collectionProductTable.collectionId })
+          .from(collectionProductTable)
+          .where(eq(collectionProductTable.productId, productTable.id))}))`,
       ),
     ),
-);
+  ),
+) as SQL;
 
 export const forSaleFilter = or(
   gt(productListingTable.variantCount, 0),
@@ -161,8 +202,14 @@ export async function find(
     status: productStatus,
     ...key
   }: ProductKey & { status?: ProductModel.productStatus },
-  tx: Tx | typeof db = db,
+  tx?: Tx,
 ): Promise<ProductModel.productResult | undefined> {
+  if (!tx) {
+    return await db.transaction(
+      (snapshot) => find({ status: productStatus, ...key }, snapshot),
+      SNAPSHOT,
+    );
+  }
   const product = await tx.query.product.findFirst({
     where: {
       ...("id" in key
@@ -268,29 +315,39 @@ export async function find(
             orderBy: { position: "asc" },
             with: {
               options: {
-                columns: { id: true },
+                columns: { id: true, priceDelta: true, collectionId: true },
                 orderBy: { id: "asc" },
                 with: {
                   variant: {
-                    columns: {
-                      id: true,
-                      sku: true,
-                      price: true,
-                      productId: true,
-                    },
+                    ...pickableVariant,
                     with: {
+                      ...pickableVariant.with,
                       product: {
                         columns: { id: true },
                         with: { translations: nameTexts },
                       },
-                      attributeValues: {
-                        columns: { id: true },
-                        orderBy: { id: "asc" },
-                        with: { translations: valueTexts },
+                    },
+                  },
+                  inventory: { columns: countedStock },
+                  collection: {
+                    columns: { id: true },
+                    with: {
+                      translations: nameTexts,
+                      items: {
+                        columns: {},
+                        orderBy: { position: "asc" },
+                        with: {
+                          product: {
+                            columns: { id: true, status: true, kind: true },
+                            with: {
+                              translations: nameTexts,
+                              variants: pickableVariant,
+                            },
+                          },
+                        },
                       },
                     },
                   },
-                  inventory: { columns: { id: true, name: true } },
                 },
               },
             },
@@ -317,6 +374,7 @@ export async function find(
     ),
     collectionIds: collections.map((c) => c.collectionId),
   };
+  const offering = await offeringPacks(tx, product);
   const stocked = variants.map(({ stock, holders, ...variant }) => {
     const drawn = stock.map(({ quantityPerUnit, inventory }) => ({
       quantityPerUnit,
@@ -333,10 +391,10 @@ export async function find(
       : null;
     return {
       ...variant,
-      bundles: packsOf(holders),
+      bundles: packsOf([...holders, ...offering]),
       stock,
       available: units,
-      stockState: variantState(
+      stockState: stateOf(
         units,
         drawn.some(
           ({ productId, quantity, lowStockAt }) =>
@@ -347,6 +405,9 @@ export async function find(
     };
   });
   if (shared.kind === "BUNDLE" || !category) {
+    const fills = fillChoices(
+      await choiceDraws(tx, (column) => eq(column, product.id)),
+    );
     return {
       ...shared,
       kind: "BUNDLE",
@@ -361,28 +422,14 @@ export async function find(
           bundleOnly: ___,
           bundles: ____,
           ...variant
-        }) => {
-          const resolved = slots.map(({ options, ...slot }) => ({
-            ...slot,
-            options: options.map(bundleOption),
-          }));
-          return {
+        }) => ({
+          ...variant,
+          ...bundleVariantView(slots, {
             ...variant,
-            value: resolved.reduce(
-              (sum, slot) =>
-                sum +
-                slot.quantity *
-                  slot.options.reduce(
-                    (price, option) =>
-                      "variantId" in option ? price + option.price : price,
-                    0,
-                  ),
-              0,
-            ),
-            names: textByLocale(names, "name"),
-            slots: resolved,
-          };
-        },
+            fill: fills.get(variant.id),
+          }),
+          names: textByLocale(names, "name"),
+        }),
       ),
     } satisfies ProductModel.bundleResult;
   }
@@ -447,6 +494,29 @@ interface Translated {
 
 type Holder = ProductModel.singleResult["variants"][number]["bundles"][number];
 
+async function offeringPacks(
+  tx: Tx | typeof db,
+  product: { id: string; kind: ProductModel.productKind; status: string },
+) {
+  if (product.kind !== "SINGLE" || product.status !== "PUBLISHED") {
+    return [];
+  }
+  const ids = await collectionPacks(tx, { productIds: [product.id] });
+  const packs = ids.length
+    ? await tx.query.product.findMany({
+        where: { id: { in: ids } },
+        columns: { id: true, status: true },
+        with: {
+          translations: {
+            columns: { locale: true, name: true, slug: true },
+            orderBy: { locale: "asc" },
+          },
+        },
+      })
+    : [];
+  return packs.map((bundle) => ({ slot: { bundle } }));
+}
+
 const packsOf = (
   holders: {
     slot: {
@@ -468,59 +538,3 @@ const packsOf = (
         translations.map(({ locale, ...text }) => [locale, text]),
       ),
     }));
-
-type BundleOption =
-  ProductModel.bundleResult["variants"][number]["slots"][number]["options"][number];
-
-const labelsOf = (
-  values: { translations: (Translated & { value: string })[] }[],
-) => {
-  const labels: { [code in languageCode]?: string } = {};
-  for (const [code, value] of values.flatMap(({ translations }) =>
-    translations.map(({ locale, value: text }) => [locale, text] as const),
-  )) {
-    labels[code] = labels[code] ? `${labels[code]} · ${value}` : value;
-  }
-  return Object.keys(labels).length ? labels : null;
-};
-
-function bundleOption({
-  id,
-  variant,
-  inventory,
-}: {
-  id: string;
-  variant: {
-    id: string;
-    sku: string | null;
-    price: number;
-    productId: string;
-    product: { translations: (Translated & { name: string })[] } | null;
-    attributeValues: { translations: (Translated & { value: string })[] }[];
-  } | null;
-  inventory: { id: string; name: string } | null;
-}): BundleOption {
-  if (variant) {
-    return {
-      id,
-      variantId: variant.id,
-      productId: variant.productId,
-      productName: textByLocale(variant.product?.translations ?? [], "name"),
-      label: labelsOf(variant.attributeValues),
-      sku: variant.sku,
-      price: variant.price,
-    };
-  }
-  const stock = inventory as { id: string; name: string };
-  return { id, inventoryId: stock.id, inventoryName: stock.name };
-}
-
-const variantState = (
-  units: number | null,
-  low: boolean,
-): InventoryModel.stockState => {
-  if (units === 0) {
-    return "out";
-  }
-  return low ? "low" : "in";
-};

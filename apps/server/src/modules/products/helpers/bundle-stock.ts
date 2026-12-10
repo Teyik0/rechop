@@ -1,5 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
 
 import {
   bundleSlotOptionTable,
@@ -7,6 +7,7 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
+import { choiceVariants } from "./choice";
 import { refreshListing, refreshPerUnit } from "./listing";
 
 export async function refreshBundleStock(
@@ -20,6 +21,7 @@ export async function refreshBundleStock(
     .delete(variantInventoryTable)
     .where(inArray(variantInventoryTable.variantId, bundleVariantIds))
     .returning({ inventoryId: variantInventoryTable.inventoryId });
+  const choices = await choiceVariants(tx, bundleVariantIds);
   const drawn = tx
     .select({
       variantId: sql<string>`${bundleSlotTable.bundleVariantId}`.as(
@@ -49,7 +51,14 @@ export async function refreshBundleStock(
         bundleSlotOptionTable.componentVariantId,
       ),
     )
-    .where(inArray(bundleSlotTable.bundleVariantId, bundleVariantIds))
+    .where(
+      and(
+        inArray(bundleSlotTable.bundleVariantId, bundleVariantIds),
+        choices.length
+          ? notInArray(bundleSlotTable.bundleVariantId, choices)
+          : undefined,
+      ),
+    )
     .as("drawn");
   const added = await tx
     .insert(variantInventoryTable)

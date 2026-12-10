@@ -283,13 +283,37 @@ describe.concurrent("shop MCP", () => {
     const { clientId, cookie, token } = await connectCustomer();
     const list = await rpc(shopMcpResourceUrl, token, "tools/list");
     const { result } = (await list.json()) as {
-      result: { tools: { name: string }[] };
+      result: { tools: { name: string; inputSchema: unknown }[] };
     };
+    expect(
+      result.tools.find(({ name }) => name === "update_cart")?.inputSchema,
+    ).toMatchObject({
+      properties: {
+        items: {
+          properties: {
+            add: {
+              items: {
+                properties: {
+                  selections: {
+                    items: {
+                      properties: { optionId: {}, variantId: {}, quantity: {} },
+                    },
+                  },
+                },
+              },
+            },
+            set: { items: { properties: { id: {}, quantity: {} } } },
+            remove: { items: { format: "uuid" } },
+          },
+        },
+      },
+    });
     expect(result.tools.map(({ name }) => name).sort()).toEqual([
       "get_cart",
       "get_product",
       "get_product_by_slug",
       "list_languages",
+      "list_option_picks",
       "list_product_comments",
       "list_products",
       "update_cart",
@@ -300,7 +324,7 @@ describe.concurrent("shop MCP", () => {
       name: "update_cart",
       arguments: {
         locale: LOCALE,
-        items: { set: [{ variantId: variant.id, quantity: 2 }] },
+        items: { add: [{ variantId: variant.id, quantity: 2 }] },
       },
     });
     const called = (await call.json()) as {
@@ -442,7 +466,7 @@ describe.concurrent("shop MCP", () => {
       name: "update_cart",
       arguments: {
         locale: LOCALE,
-        items: { set: [{ variantId: variant.id, quantity: 1 }] },
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
     });
     expect(call.status).toBe(403);

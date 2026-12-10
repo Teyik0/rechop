@@ -23,12 +23,10 @@ import { log } from "evlog";
 import {
   discountCodeTable,
   discountTable,
-  inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
   productVariantTable,
-  variantInventoryTable,
 } from "../../../drizzle/schema";
 import { removeOrdered } from "../carts/helpers/ordered";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
@@ -36,6 +34,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { readDiscount } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
 import { InsufficientStock } from "../products/errors";
+import { lockStock } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
 import {
   CHECKOUT_HOLD_MS,
@@ -46,6 +45,7 @@ import {
 import {
   AddressNotFound,
   AddressUnconfirmed,
+  ChoiceOutOfStock,
   InvalidShippingTransition,
   NoPaymentToRefund,
   OrderAlreadyPaid,
@@ -59,8 +59,18 @@ import {
   ShopOriginRequired,
   StripeUnavailable,
 } from "./errors";
-import { bundleContents } from "./helpers/bundles";
-import { priceCart, readCart, readCovers, readStock } from "./helpers/cart";
+import {
+  bundleChildren,
+  lockPicked,
+  pickedProducts,
+  planVariants,
+} from "./helpers/bundles";
+import {
+  lineInventories,
+  priceCart,
+  readCovers,
+  readLines,
+} from "./helpers/cart";
 import { moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
 import {
@@ -121,6 +131,10 @@ export const orderService = {
       return new AddressUnconfirmed();
     }
     const variantIds = items.map(({ variantId }) => variantId);
+    const lineItems = items.map((item, index) => ({
+      ...item,
+      key: String(index),
+    }));
     const readCode = async (tx: Tx | typeof db, lock = false) =>
       discountCode
         ? await readDiscount(
@@ -135,9 +149,8 @@ export const orderService = {
         return discount;
       }
       return priceCart(
-        items,
-        await readCart(db, variantIds, locale),
-        await readStock(db, variantIds),
+        lineItems,
+        await readLines(db, lineItems, locale),
         undefined,
         discount,
       );
@@ -152,6 +165,7 @@ export const orderService = {
     let quote = await quoteCart();
     if (
       quote instanceof InsufficientStock ||
+      quote instanceof ChoiceOutOfStock ||
       quote instanceof DiscountExhausted
     ) {
       await this.reconcileExpired(
@@ -190,37 +204,27 @@ export const orderService = {
       const result = await catchConstraints(
         [DiscountExhausted, DiscountHeld],
         db.transaction(async (tx) => {
-          const locked = await tx
-            .select({ id: inventoryTable.id })
-            .from(inventoryTable)
-            .where(
-              inArray(
-                inventoryTable.id,
-                tx
-                  .select({ id: variantInventoryTable.inventoryId })
-                  .from(variantInventoryTable)
-                  .where(inArray(variantInventoryTable.variantId, variantIds)),
-              ),
-            )
-            .orderBy(asc(inventoryTable.id))
-            .for("update");
+          const seen = await readLines(tx, lineItems, locale);
+          const locked = await lockStock(tx, lineInventories(seen));
           await tx
             .select({ id: productVariantTable.id })
             .from(productVariantTable)
-            .where(inArray(productVariantTable.id, variantIds))
+            .where(
+              inArray(productVariantTable.id, [
+                ...new Set([...variantIds, ...planVariants(seen.plans)]),
+              ]),
+            )
             .orderBy(asc(productVariantTable.id))
             .for("share");
+          await lockPicked(tx, pickedProducts(seen.plans), {
+            memberships: false,
+          });
           const discount = await readCode(tx, true);
           if (discount instanceof Error) {
             return discount;
           }
-          const cart = priceCart(
-            items,
-            await readCart(tx, variantIds, locale),
-            await readStock(tx, variantIds),
-            new Set(locked.map(({ id }) => id)),
-            discount,
-          );
+          const read = await readLines(tx, lineItems, locale);
+          const cart = priceCart(lineItems, read, locked, discount);
           if (cart instanceof Error) {
             return cart;
           }
@@ -250,7 +254,6 @@ export const orderService = {
             totalAmount: cart.totalAmount,
             shippingAddress,
           });
-          const contents = await bundleContents(tx, cart.lines, locale);
           const lines = cart.lines.map((line) => ({
             ...line,
             id: Bun.randomUUIDv7(),
@@ -258,22 +261,25 @@ export const orderService = {
           }));
           await tx
             .insert(orderItemTable)
-            .values(lines.map(({ stock, currency, ...line }) => line));
-          const children = lines.flatMap((parent) =>
-            (contents.get(parent.variantId) ?? []).map((child) => ({
-              ...child,
-              id: Bun.randomUUIDv7(),
-              orderId,
-              parentId: parent.id,
-            })),
-          );
+            .values(lines.map(({ stock, currency, key, ...line }) => line));
+          const children = lines.flatMap((parent) => {
+            const plan = read.plans.get(parent.key);
+            return plan
+              ? bundleChildren(parent, plan, read.linksOf).map((child) => ({
+                  ...child,
+                  id: Bun.randomUUIDv7(),
+                  orderId,
+                  parentId: parent.id,
+                }))
+              : [];
+          });
           if (children.length) {
             await tx
               .insert(orderItemTable)
               .values(children.map(({ stock, ...child }) => child));
           }
           const reserved = [
-            ...lines.filter((line) => !contents.has(line.variantId)),
+            ...lines.filter((line) => !read.plans.has(line.key)),
             ...children,
           ].flatMap(({ id, stock }) =>
             stock.map((link) => ({

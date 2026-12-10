@@ -79,7 +79,7 @@ export const route = defineRoute("/checkout/")
           {cart.lines.map((line) => (
             <li
               className="grid grid-cols-[minmax(0,1fr)_auto] gap-4"
-              key={line.variantId}
+              key={line.id ?? line.variantId}
             >
               <span>
                 {line.productName}

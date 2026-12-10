@@ -2,6 +2,7 @@ import type { db, Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import {
+  cartItemSelectionTable,
   cartItemTable,
   cartTable,
   discountCodeTable,
@@ -13,16 +14,21 @@ import {
 import { DiscountNotApplicable } from "../../discounts/errors";
 import { readDiscount } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
-import { VariantBundleOnly } from "../../orders/errors";
-import type { CartLine } from "../../orders/helpers/cart";
+import {
+  ChoiceIncomplete,
+  ChoiceUnavailable,
+  VariantBundleOnly,
+} from "../../orders/errors";
+import type { Plan } from "../../orders/helpers/bundles";
+import type { CartItem, CartLine } from "../../orders/helpers/cart";
 import {
   checkLines,
   priceLines,
-  readCart,
-  readStock,
+  readLines,
   refusal,
   sumLines,
 } from "../../orders/helpers/cart";
+import type * as OrderModel from "../../orders/model";
 import { InsufficientStock } from "../../products/errors";
 import type * as CartModel from "../model";
 
@@ -39,16 +45,62 @@ export const liveVariants = (tx: Tx | typeof db, variantIds: string[]) =>
     )
     .orderBy(asc(productVariantTable.id));
 
-export const readItems = (tx: Tx | typeof db, userId: string) =>
-  tx
+export async function readItems(tx: Tx | typeof db, userId: string) {
+  const lines = await tx
     .select({
+      id: cartItemTable.id,
       variantId: cartItemTable.variantId,
+      configKey: cartItemTable.configKey,
       quantity: cartItemTable.quantity,
       addedBy: cartItemTable.addedBy,
     })
     .from(cartItemTable)
     .where(eq(cartItemTable.userId, userId))
-    .orderBy(asc(cartItemTable.createdAt), asc(cartItemTable.variantId));
+    .orderBy(asc(cartItemTable.createdAt), asc(cartItemTable.id));
+  const chosen = lines.some(({ configKey }) => configKey)
+    ? await tx
+        .select({
+          cartItemId: cartItemSelectionTable.cartItemId,
+          optionId: cartItemSelectionTable.optionId,
+          variantId: cartItemSelectionTable.variantId,
+          quantity: cartItemSelectionTable.quantity,
+        })
+        .from(cartItemSelectionTable)
+        .where(
+          inArray(
+            cartItemSelectionTable.cartItemId,
+            lines.map(({ id }) => id),
+          ),
+        )
+        .orderBy(
+          asc(cartItemSelectionTable.cartItemId),
+          asc(cartItemSelectionTable.optionId),
+          asc(cartItemSelectionTable.variantId),
+        )
+    : [];
+  const byLine = Map.groupBy(chosen, ({ cartItemId }) => cartItemId);
+  return lines.map((line) => ({
+    ...line,
+    selections: (byLine.get(line.id) ?? []).map(
+      ({ optionId, variantId, quantity }) => ({
+        optionId,
+        quantity,
+        ...(variantId && { variantId }),
+      }),
+    ),
+  }));
+}
+
+export interface PricedItem {
+  addedBy: string | null;
+  id: string | null;
+  quantity: number;
+  selections?: OrderModel.choice[];
+  variantId: string;
+}
+
+export const keyed = (items: PricedItem[]) =>
+  items.map((item, index) => ({ ...item, key: item.id ?? String(index) }));
 
 export async function lockCart(tx: Tx, userId: string) {
   await tx.insert(cartTable).values({ userId }).onConflictDoNothing();
@@ -73,18 +125,11 @@ export const readCode = async (tx: Tx | typeof db, userId: string) => {
 
 export async function checkItems(
   tx: Tx | typeof db,
-  items: { variantId: string; quantity: number }[],
+  items: (CartItem & { selections?: OrderModel.choice[] })[],
   locale: languageCode,
 ) {
-  const variantIds = items.map(({ variantId }) => variantId);
-  if (!variantIds.length) {
-    return checkLines([], [], []);
-  }
-  return checkLines(
-    items,
-    await readCart(tx, variantIds, locale),
-    await readStock(tx, variantIds),
-  );
+  const read = await readLines(tx, items, locale);
+  return { ...checkLines(items, read), plans: read.plans };
 }
 
 const readProducts = (
@@ -95,7 +140,9 @@ const readProducts = (
   tx
     .select({
       id: productTranslationTable.productId,
-      slug: productTranslationTable.slug,
+      slug: sql<
+        string | null
+      >`case when ${productTable.kind} = 'SINGLE' then ${productTranslationTable.slug} end`,
       image: sql<string | null>`(${tx
         .select({ urlThumb: imageTable.urlThumb })
         .from(imageTable)
@@ -104,6 +151,10 @@ const readProducts = (
         .limit(1)})`,
     })
     .from(productTranslationTable)
+    .innerJoin(
+      productTable,
+      eq(productTable.id, productTranslationTable.productId),
+    )
     .where(
       and(
         inArray(productTranslationTable.productId, productIds),
@@ -124,8 +175,25 @@ const issueOf = (issue: Error | undefined): CartModel.LineIssue | null => {
   if (issue instanceof InsufficientStock) {
     return "INSUFFICIENT_STOCK";
   }
+  if (issue instanceof ChoiceIncomplete) {
+    return "CHOICE_INCOMPLETE";
+  }
+  if (issue instanceof ChoiceUnavailable) {
+    return "CHOICE_UNAVAILABLE";
+  }
   return issue instanceof VariantBundleOnly ? "BUNDLE_ONLY" : "UNAVAILABLE";
 };
+
+const choicesView = (plan: Plan | undefined) =>
+  (plan?.chosen ?? []).map((child) => ({
+    slotId: child.slotId,
+    optionId: child.optionId,
+    variantId: child.collectionId ? child.variantId : null,
+    quantity: child.perPack,
+    name: child.productName,
+    variantName: child.label,
+    priceDelta: child.priceDelta,
+  }));
 
 async function quoteCode(
   tx: Tx | typeof db,
@@ -166,21 +234,19 @@ export async function readPricedCart(
 
 export async function priceItems(
   tx: Tx | typeof db,
-  items: { variantId: string; quantity: number; addedBy: string | null }[],
+  held: PricedItem[],
   locale: languageCode,
   applied?: { code: string; userId: string },
 ): Promise<CartModel.cart> {
-  const { lines, issues } = await checkItems(tx, items, locale);
-  const sellable = lines.filter(({ variantId }) => !issues.has(variantId));
+  const items = keyed(held);
+  const { lines, issues, plans } = await checkItems(tx, items, locale);
+  const sellable = lines.filter(({ key }) => !issues.has(key));
   const quoted =
     applied && (await quoteCode(tx, applied.userId, applied.code, sellable));
   const totals =
     quoted && !(quoted instanceof Error) ? quoted : sumLines(sellable);
   const discountOf = new Map(
-    totals.lines.map(({ variantId, discountAmount }) => [
-      variantId,
-      discountAmount ?? 0,
-    ]),
+    totals.lines.map(({ key, discountAmount }) => [key, discountAmount ?? 0]),
   );
   const products = lines.length
     ? await readProducts(
@@ -190,35 +256,35 @@ export async function priceItems(
       )
     : [];
   const productOf = new Map(products.map((product) => [product.id, product]));
-  const addedByOf = new Map(
-    items.map(({ variantId, addedBy }) => [variantId, addedBy]),
-  );
+  const itemOf = new Map(items.map((item) => [item.key, item]));
   const problem = quoted instanceof Error ? reason(quoted) : null;
   const missing =
     quoted instanceof DiscountNotApplicable ? (quoted.missing ?? null) : null;
   const [issue] = issues.values();
-  const availableOf = (variantId: string) => {
-    const lineIssue = issues.get(variantId);
+  const availableOf = (key: string) => {
+    const lineIssue = issues.get(key);
     return lineIssue instanceof InsufficientStock
       ? (lineIssue.available ?? null)
       : null;
   };
   return {
     lines: lines.map((line) => ({
+      id: itemOf.get(line.key)?.id ?? null,
       variantId: line.variantId,
+      selections: choicesView(plans.get(line.key)),
       productId: line.productId,
       productName: line.productName,
-      productSlug: productOf.get(line.productId)?.slug ?? "",
+      productSlug: productOf.get(line.productId)?.slug ?? null,
       productImage: productOf.get(line.productId)?.image ?? null,
       variantName: line.variantName ?? null,
       variantSku: line.variantSku ?? null,
       unitPrice: line.unitPrice,
       quantity: line.quantity,
       totalPrice: line.totalPrice,
-      discountAmount: discountOf.get(line.variantId) ?? 0,
-      issue: issueOf(issues.get(line.variantId)),
-      available: availableOf(line.variantId),
-      addedBy: addedByOf.get(line.variantId) ?? null,
+      discountAmount: discountOf.get(line.key) ?? 0,
+      issue: issueOf(issues.get(line.key)),
+      available: availableOf(line.key),
+      addedBy: itemOf.get(line.key)?.addedBy ?? null,
     })),
     discount: applied ? { code: applied.code, problem, missing } : null,
     subtotalAmount: totals.subtotalAmount,

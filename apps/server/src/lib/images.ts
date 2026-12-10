@@ -1,10 +1,12 @@
 import { env } from "@spice-world/server/lib/env";
-import { and, DrizzleQueryError, gt, inArray, sql } from "drizzle-orm";
+import { and, DrizzleQueryError, gt, inArray, isNull, sql } from "drizzle-orm";
 import { UTApi, UTFile } from "uploadthing/server";
 import type { UploadedFileData } from "uploadthing/types";
 
 import { imageDeletionTable } from "../../drizzle/schema";
 import { db, rowColumn } from "./db";
+
+export const CLEANUP_LEASE_MINUTES = 5;
 
 /** Queue keys to be checked after the delay: deleted from UploadThing unless still referenced by "Image". */
 export const enqueueImageCheck = (
@@ -45,6 +47,7 @@ export async function claimUploads(
       and(
         inArray(imageDeletionTable.fileKey, keys),
         gt(imageDeletionTable.notBefore, sql`statement_timestamp()`),
+        isNull(imageDeletionTable.leasedUntil),
       ),
     )
     .returning({ fileKey: imageDeletionTable.fileKey });

@@ -8,9 +8,19 @@ type Tags = (
   value: Record<string, unknown>,
 ) => string[] | undefined;
 
-type Slots = { options: { productId?: unknown }[] }[];
+type Slots = { options: { productId?: unknown; collectionId?: unknown }[] }[];
 
 const MAX_TAGS = 128;
+
+const optionTag = ({
+  productId,
+  collectionId,
+}: Slots[number]["options"][number]) => {
+  if (typeof productId === "string") {
+    return [tag.product(productId)];
+  }
+  return typeof collectionId === "string" ? [tag.collection(collectionId)] : [];
+};
 
 const packTags = (id: string, variants: { slots?: Slots }[]) => {
   const tags = [
@@ -18,11 +28,7 @@ const packTags = (id: string, variants: { slots?: Slots }[]) => {
     tag.categories,
     ...new Set(
       variants.flatMap(({ slots = [] }) =>
-        slots.flatMap(({ options }) =>
-          options.flatMap(({ productId }) =>
-            typeof productId === "string" ? [tag.product(productId)] : [],
-          ),
-        ),
+        slots.flatMap(({ options }) => options.flatMap(optionTag)),
       ),
     ),
   ];
@@ -42,7 +48,16 @@ const kinds = {
       return;
     }
     if (typeof product.categoryId === "string") {
-      return [tag.product(product.id), tag.category(product.categoryId)];
+      const collections = Array.isArray(product.collectionIds)
+        ? product.collectionIds.flatMap((id) =>
+            typeof id === "string" ? [tag.collection(id)] : [],
+          )
+        : [];
+      return [
+        tag.product(product.id),
+        tag.category(product.categoryId),
+        ...collections,
+      ];
     }
     return product.kind === "BUNDLE" && Array.isArray(product.variants)
       ? packTags(product.id, product.variants)

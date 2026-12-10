@@ -1,27 +1,40 @@
-import type { Tx } from "@spice-world/server/lib/db";
+import type { db, Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import {
   bundleSlotOptionTable,
   bundleSlotTable,
+  collectionProductTable,
   inventoryTable,
+  productTable,
   productTranslationTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
+import { isChoiceSlot } from "../../products/helpers/slots";
 import { variantLabel } from "../../products/helpers/variants";
 import type { CartLine } from "./cart";
-import { readStock } from "./cart";
 
-export const readBundles = (
-  tx: Tx,
-  variantIds: string[],
+const componentTranslation = alias(
+  productTranslationTable,
+  "componentTranslation",
+);
+
+const readSlots = (
+  tx: Tx | typeof db,
+  bundleVariantIds: string[],
   locale: languageCode,
 ) =>
   tx
     .select({
       bundleVariantId: bundleSlotTable.bundleVariantId,
-      quantity: bundleSlotTable.quantity,
+      slotId: bundleSlotTable.id,
+      slotQuantity: bundleSlotTable.quantity,
+      optionId: bundleSlotOptionTable.id,
+      picks: bundleSlotOptionTable.picks,
+      collectionId: bundleSlotOptionTable.collectionId,
+      priceDelta: bundleSlotOptionTable.priceDelta,
       variantId: bundleSlotOptionTable.componentVariantId,
       productId: bundleSlotOptionTable.componentProductId,
       inventoryId: bundleSlotOptionTable.inventoryId,
@@ -29,7 +42,7 @@ export const readBundles = (
       price: productVariantTable.price,
       sku: productVariantTable.sku,
       label: variantLabel(locale),
-      productName: productTranslationTable.name,
+      productName: componentTranslation.name,
     })
     .from(bundleSlotTable)
     .innerJoin(
@@ -41,26 +54,310 @@ export const readBundles = (
       eq(productVariantTable.id, bundleSlotOptionTable.componentVariantId),
     )
     .leftJoin(
-      productTranslationTable,
+      componentTranslation,
       and(
         eq(
-          productTranslationTable.productId,
+          componentTranslation.productId,
           bundleSlotOptionTable.componentProductId,
         ),
-        eq(productTranslationTable.locale, locale),
+        eq(componentTranslation.locale, locale),
       ),
     )
     .leftJoin(
       inventoryTable,
       eq(inventoryTable.id, bundleSlotOptionTable.inventoryId),
     )
-    .where(inArray(bundleSlotTable.bundleVariantId, variantIds))
+    .where(inArray(bundleSlotTable.bundleVariantId, bundleVariantIds))
     .orderBy(
       asc(bundleSlotTable.bundleVariantId),
       asc(bundleSlotTable.position),
+      asc(bundleSlotOptionTable.id),
     );
 
-type Content = Awaited<ReturnType<typeof readBundles>>[number];
+const readPicks = (
+  tx: Tx | typeof db,
+  variantIds: string[],
+  locale: languageCode,
+) =>
+  tx
+    .select({
+      variantId: productVariantTable.id,
+      productId: productVariantTable.productId,
+      kind: productTable.kind,
+      status: productTable.status,
+      price: productVariantTable.price,
+      sku: productVariantTable.sku,
+      label: variantLabel(locale),
+      productName: productTranslationTable.name,
+    })
+    .from(productVariantTable)
+    .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
+    .leftJoin(
+      productTranslationTable,
+      and(
+        eq(productTranslationTable.productId, productTable.id),
+        eq(productTranslationTable.locale, locale),
+      ),
+    )
+    .where(inArray(productVariantTable.id, variantIds));
+
+const readMemberships = (tx: Tx | typeof db, productIds: string[]) =>
+  tx
+    .select({
+      collectionId: collectionProductTable.collectionId,
+      productId: collectionProductTable.productId,
+    })
+    .from(collectionProductTable)
+    .where(inArray(collectionProductTable.productId, productIds));
+
+type SlotRow = Awaited<ReturnType<typeof readSlots>>[number];
+type PickRow = Awaited<ReturnType<typeof readPicks>>[number] & {
+  collections: Set<string>;
+};
+
+export interface Child {
+  collectionId: string | null;
+  inventoryId: string | null;
+  label: string | null;
+  optionId: string;
+  perPack: number;
+  price: number;
+  priceDelta: number;
+  productId: string | null;
+  productName: string;
+  sku: string | null;
+  slotId: string;
+  variantId: string | null;
+}
+
+export interface ChoiceProblems {
+  ineligible: string[];
+  mismatched: string[];
+  missing: string[];
+  unfilled: string[];
+  unknown: string[];
+  unpublished: string[];
+}
+
+export interface Plan {
+  children: Child[];
+  choice: boolean;
+  chosen: Child[];
+  problem: "incomplete" | "unavailable" | null;
+  problems: ChoiceProblems;
+  surcharge: number;
+}
+
+export interface Chosen {
+  optionId: string;
+  quantity: number;
+  variantId?: string | null;
+}
+
+const childOf = (option: SlotRow, perPack: number, pick?: PickRow): Child => ({
+  slotId: option.slotId,
+  optionId: option.optionId,
+  collectionId: option.collectionId,
+  variantId: pick?.variantId ?? option.variantId,
+  productId: pick?.productId ?? option.productId,
+  inventoryId: option.inventoryId,
+  productName:
+    pick?.productName ?? option.productName ?? option.inventoryName ?? "",
+  label: pick ? pick.label : option.label,
+  sku: pick ? pick.sku : option.sku,
+  price: pick?.price ?? option.price ?? 0,
+  priceDelta: option.priceDelta,
+  perPack,
+});
+
+const problemOf = ({ unpublished, ...broken }: ChoiceProblems) => {
+  if (Object.values(broken).some((ids) => ids.length)) {
+    return "incomplete";
+  }
+  return unpublished.length ? "unavailable" : null;
+};
+
+function planOf(
+  options: SlotRow[],
+  selections: Chosen[],
+  picks: Map<string, PickRow>,
+  held: boolean,
+): Plan {
+  const slots = [...Map.groupBy(options, (option) => option.slotId).values()];
+  const choosable = new Map(
+    slots
+      .filter((slot) => held || isChoiceSlot(slot))
+      .flat()
+      .map((option) => [option.optionId, option]),
+  );
+  const problems: ChoiceProblems = {
+    ineligible: [],
+    mismatched: [],
+    missing: [],
+    unfilled: [],
+    unknown: [],
+    unpublished: [],
+  };
+  const chosen = selections.flatMap(({ optionId, variantId, quantity }) => {
+    const option = choosable.get(optionId);
+    if (!option) {
+      problems.unknown.push(optionId);
+      return [];
+    }
+    if (!option.picks) {
+      if (variantId) {
+        problems.ineligible.push(variantId);
+        return [];
+      }
+      return [childOf(option, quantity)];
+    }
+    if (!variantId) {
+      problems.missing.push(optionId);
+      return [];
+    }
+    const pick = picks.get(variantId);
+    if (!(
+      pick?.kind === "SINGLE" &&
+      pick.collections.has(option.collectionId as string)
+    )) {
+      problems.ineligible.push(variantId);
+      return [];
+    }
+    if (pick.status !== "PUBLISHED") {
+      problems.unpublished.push(variantId);
+    }
+    return [childOf(option, quantity, pick)];
+  });
+  const children = slots.flatMap((slot) => {
+    const [first] = slot as [SlotRow, ...SlotRow[]];
+    const sent = selections.filter(
+      ({ optionId }) => choosable.get(optionId)?.slotId === first.slotId,
+    );
+    if (!(sent.length || isChoiceSlot(slot))) {
+      return [childOf(first, first.slotQuantity)];
+    }
+    if (!sent.length) {
+      problems.unfilled.push(first.slotId);
+    } else if (
+      sent.reduce((sum, { quantity }) => sum + quantity, 0) !==
+      first.slotQuantity
+    ) {
+      problems.mismatched.push(first.slotId);
+    }
+    return chosen.filter((child) => child.slotId === first.slotId);
+  });
+  return {
+    children,
+    chosen,
+    choice: slots.some(isChoiceSlot),
+    problems,
+    problem: problemOf(problems),
+    surcharge: children.reduce(
+      (sum, child) => sum + child.priceDelta * child.perPack,
+      0,
+    ),
+  };
+}
+
+export const pickedVariants = (items: { selections?: Chosen[] }[]) => [
+  ...new Set(
+    items.flatMap(({ selections = [] }) =>
+      selections.flatMap(({ variantId }) => variantId ?? []),
+    ),
+  ),
+];
+
+export async function readPlans(
+  tx: Tx | typeof db,
+  items: { key: string; selections?: Chosen[]; variantId: string }[],
+  locale: languageCode,
+  { held = true }: { held?: boolean } = {},
+) {
+  const slots = items.length
+    ? await readSlots(
+        tx,
+        [...new Set(items.map(({ variantId }) => variantId))],
+        locale,
+      )
+    : [];
+  const packs = Map.groupBy(slots, (row) => row.bundleVariantId);
+  const pickedIds = pickedVariants(items);
+  const picked = pickedIds.length ? await readPicks(tx, pickedIds, locale) : [];
+  const memberships = picked.length
+    ? await readMemberships(
+        tx,
+        picked.map(({ productId }) => productId),
+      )
+    : [];
+  const picks = new Map(
+    picked.map((pick) => [
+      pick.variantId,
+      {
+        ...pick,
+        collections: new Set(
+          memberships.flatMap(({ collectionId, productId }) =>
+            productId === pick.productId ? [collectionId] : [],
+          ),
+        ),
+      },
+    ]),
+  );
+  return new Map(
+    items.flatMap(({ key, variantId, selections = [] }) => {
+      const options = packs.get(variantId) ?? [];
+      return options.length || selections.length
+        ? [[key, planOf(options, selections, picks, held)] as const]
+        : [];
+    }),
+  );
+}
+
+export type Plans = Awaited<ReturnType<typeof readPlans>>;
+
+export const planVariants = (plans: Plans) => [
+  ...new Set(
+    [...plans.values()].flatMap(({ children }) =>
+      children.flatMap(({ variantId }) => variantId ?? []),
+    ),
+  ),
+];
+
+export async function lockPicked(
+  tx: Tx,
+  productIds: string[],
+  { memberships }: { memberships: boolean },
+) {
+  if (!productIds.length) {
+    return;
+  }
+  await tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(inArray(productTable.id, productIds))
+    .orderBy(asc(productTable.id))
+    .for("key share");
+  if (memberships) {
+    await tx
+      .select({ productId: collectionProductTable.productId })
+      .from(collectionProductTable)
+      .where(inArray(collectionProductTable.productId, productIds))
+      .orderBy(
+        asc(collectionProductTable.collectionId),
+        asc(collectionProductTable.productId),
+      )
+      .for("key share");
+  }
+}
+
+export const pickedProducts = (plans: Plans) => [
+  ...new Set(
+    [...plans.values()].flatMap(({ chosen }) =>
+      chosen.flatMap(({ collectionId, productId }) =>
+        collectionId && productId ? [productId] : [],
+      ),
+    ),
+  ),
+];
 
 export function allocate(total: number, weights: number[]) {
   const counted = weights.some((weight) => weight > 0)
@@ -88,7 +385,12 @@ export function allocate(total: number, weights: number[]) {
 
 export type ChildLine = Omit<
   CartLine,
-  "currency" | "discountAmount" | "productId" | "variantId"
+  | "configKey"
+  | "currency"
+  | "discountAmount"
+  | "key"
+  | "productId"
+  | "variantId"
 > & {
   allocatedAmount: number;
   discountAmount: number;
@@ -96,81 +398,99 @@ export type ChildLine = Omit<
   variantId: string | null;
 };
 
-const childOf = (
-  parent: CartLine,
-  content: Content,
-  links: Awaited<ReturnType<typeof readStock>>,
-): Omit<ChildLine, "allocatedAmount" | "discountAmount"> => {
-  const quantity = parent.quantity * content.quantity;
-  if (content.variantId) {
-    const unitPrice = content.price ?? 0;
-    return {
-      productId: content.productId,
-      productName: content.productName ?? "",
-      variantId: content.variantId,
-      variantName: content.label,
-      variantSku: content.sku,
-      unitPrice,
-      quantity,
-      totalPrice: unitPrice * quantity,
-      stock: links.flatMap(({ variantId, inventoryId, quantityPerUnit }) =>
-        variantId === content.variantId
-          ? [{ inventoryId, quantityPerUnit }]
-          : [],
-      ),
-    };
-  }
-  return {
-    productId: null,
-    productName: content.inventoryName ?? "",
-    variantId: null,
-    variantName: null,
-    variantSku: null,
-    unitPrice: 0,
-    quantity,
-    totalPrice: 0,
-    stock: content.inventoryId
-      ? [{ inventoryId: content.inventoryId, quantityPerUnit: 1 }]
-      : [],
-  };
-};
+export type StockLinks = Map<
+  string,
+  { inventoryId: string; quantityPerUnit: number }[]
+>;
 
-export async function bundleContents(
-  tx: Tx,
-  lines: CartLine[],
-  locale: languageCode,
-) {
-  const contents = await readBundles(
-    tx,
-    lines.map((line) => line.variantId),
-    locale,
+const stockOf = (child: Child, links: StockLinks) =>
+  child.variantId
+    ? (links.get(child.variantId) ?? [])
+    : [{ inventoryId: child.inventoryId as string, quantityPerUnit: 1 }];
+
+export const chosenStock = (plan: Plan | undefined, links: StockLinks) =>
+  new Set(
+    (plan?.chosen ?? []).flatMap((child) =>
+      stockOf(child, links).map(({ inventoryId }) => inventoryId),
+    ),
   );
-  const links = await readStock(tx, [
-    ...new Set(contents.flatMap(({ variantId }) => variantId ?? [])),
-  ]);
-  const byBundle = Map.groupBy(contents, (content) => content.bundleVariantId);
-  return new Map(
-    lines.flatMap((line) => {
-      const held = byBundle.get(line.variantId);
-      if (!held) {
-        return [];
-      }
-      const children = held.map((content) => childOf(line, content, links));
-      const shares = allocate(
-        line.totalPrice,
-        children.map(({ totalPrice }) => totalPrice),
+
+export function packStock(plan: Plan, links: StockLinks) {
+  const perPack = new Map<string, number>();
+  for (const child of plan.children) {
+    for (const { inventoryId, quantityPerUnit } of stockOf(child, links)) {
+      perPack.set(
+        inventoryId,
+        (perPack.get(inventoryId) ?? 0) + quantityPerUnit * child.perPack,
       );
-      const discounts = allocate(line.discountAmount ?? 0, shares);
-      return [
-        [
-          line.variantId,
-          children.map((child, index): ChildLine => ({
-            ...child,
-            allocatedAmount: shares[index] ?? 0,
-            discountAmount: discounts[index] ?? 0,
-          })),
-        ] as const,
-      ];
-    }),
-  );
+    }
+  }
+  return [...perPack].map(([inventoryId, quantityPerUnit]) => ({
+    inventoryId,
+    quantityPerUnit,
+  }));
 }
+
+export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
+  const children = plan.children.map((child) => {
+    const quantity = line.quantity * child.perPack;
+    return {
+      productId: child.productId,
+      productName: child.productName,
+      variantId: child.variantId,
+      variantName: child.label,
+      variantSku: child.sku,
+      unitPrice: child.price,
+      quantity,
+      totalPrice: child.price * quantity,
+      stock: stockOf(child, links),
+    };
+  });
+  const surcharges = plan.children.map(
+    (child) => child.priceDelta * line.quantity * child.perPack,
+  );
+  const base = allocate(
+    line.totalPrice - surcharges.reduce((sum, part) => sum + part, 0),
+    children.map(({ totalPrice }) => totalPrice),
+  );
+  const shares = base.map((share, index) => share + (surcharges[index] ?? 0));
+  const discounts = allocate(line.discountAmount ?? 0, shares);
+  return children.map((child, index): ChildLine => ({
+    ...child,
+    allocatedAmount: shares[index] ?? 0,
+    discountAmount: discounts[index] ?? 0,
+  }));
+}
+
+export const configKey = (
+  choices: {
+    optionId: string;
+    quantity: number;
+    slotId: string;
+    variantId: string | null;
+  }[],
+) =>
+  choices.length
+    ? new Bun.CryptoHasher("sha256")
+        .update(
+          choices
+            .map(
+              ({ slotId, optionId, variantId, quantity }) =>
+                `${slotId}:${optionId}:${variantId ?? "-"}:${quantity}`,
+            )
+            .toSorted()
+            .join(","),
+        )
+        .digest("hex")
+    : "";
+
+export const chosenKey = (plan: Plan | undefined) =>
+  plan
+    ? configKey(
+        plan.chosen.map((child) => ({
+          ...child,
+          variantId: child.collectionId ? child.variantId : null,
+          quantity: child.perPack,
+        })),
+      )
+    : "";

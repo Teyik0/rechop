@@ -1,15 +1,17 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { db } from "@spice-world/server/lib/db";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import {
   collectionProductTable,
   productTable,
 } from "../../../../drizzle/schema";
+import { writeCartSelections } from "../../carts/helpers/selections";
 import { VersionConflict } from "../../errors";
 import { nameTexts, textByLocale } from "../../locales/helpers/translations";
 import type { languageCode, textEdits } from "../../locales/model";
 import { editedLocales } from "../../locales/model";
+import { lockMemberships } from "../../products/helpers/collections";
 import type { References } from "../../shared";
 import { CollectionNotFound, CollectionProductNotFound } from "../errors";
 
@@ -78,17 +80,74 @@ export async function setProducts(
   collectionId: string,
   productIds: string[],
 ) {
-  await tx
-    .delete(collectionProductTable)
-    .where(eq(collectionProductTable.collectionId, collectionId));
-  if (productIds.length) {
-    await tx.insert(collectionProductTable).values(
-      productIds.map((productId, position) => ({
-        collectionId,
-        productId,
-        position,
-      })),
+  const { position, productId } = collectionProductTable;
+  const inCollection = eq(collectionProductTable.collectionId, collectionId);
+  const current = await tx
+    .select({ productId, position })
+    .from(collectionProductTable)
+    .where(inCollection);
+  const removed = current.filter((row) => !productIds.includes(row.productId));
+  const kept = productIds.flatMap((id, index) =>
+    current.some((row) => row.productId === id) ? [{ id, index }] : [],
+  );
+  const moved = kept.filter(
+    ({ id, index }) =>
+      current.find((row) => row.productId === id)?.position !== index,
+  );
+  const membership = (id: string) => ({ collectionId, productId: id });
+  await lockMemberships(tx, [
+    ...removed.map((row) => membership(row.productId)),
+    ...moved.map(({ id }) => membership(id)),
+  ]);
+  if (removed.length) {
+    const memberships = removed.map((row) => membership(row.productId));
+    await writeCartSelections(tx, { drop: { memberships } });
+    await tx.delete(collectionProductTable).where(
+      and(
+        inCollection,
+        inArray(
+          productId,
+          removed.map((row) => row.productId),
+        ),
+      ),
     );
+  }
+  if (moved.length) {
+    const keptOf = and(
+      inCollection,
+      inArray(
+        productId,
+        moved.map(({ id }) => id),
+      ),
+    );
+    const above = Math.max(
+      productIds.length,
+      ...current.map((row) => row.position + 1),
+    );
+    await tx
+      .update(collectionProductTable)
+      .set({ position: sql`${position} + ${above}::int` })
+      .where(keptOf);
+    await tx
+      .update(collectionProductTable)
+      .set({
+        position: sql`case ${sql.join(
+          moved.map(
+            ({ id, index }) =>
+              sql`when ${productId} = ${id} then ${index}::int`,
+          ),
+          sql` `,
+        )} end`,
+      })
+      .where(keptOf);
+  }
+  const added = productIds.flatMap((id, index) =>
+    current.some((row) => row.productId === id)
+      ? []
+      : [{ collectionId, productId: id, position: index }],
+  );
+  if (added.length) {
+    await tx.insert(collectionProductTable).values(added);
   }
 }
 
@@ -99,6 +158,19 @@ export const membersAfter = (
   ...current.filter((id) => !remove.includes(id)),
   ...add.filter((id) => !current.includes(id)),
 ];
+
+export const moved = (
+  current: string[],
+  { products, ordered }: { products?: References; ordered?: string[] },
+) => {
+  const after = products ? membersAfter(current, products) : ordered;
+  return after
+    ? [
+        ...current.filter((id) => !after.includes(id)),
+        ...after.filter((id) => !current.includes(id)),
+      ]
+    : [];
+};
 
 export const unchanged = (
   current: { handle: string; productIds: string[] },

@@ -65,6 +65,32 @@ export class VariantBundleOnly extends HTTPError.id(
   }
 }
 
+const choiceProblem = <const Code extends string>(code: Code, hint: string) =>
+  class extends HTTPError.id(code, "Conflict") {
+    readonly variantId: string;
+
+    constructor(variantId: string) {
+      super(`The choices of pack variant ${variantId} ${hint}`);
+      this.variantId = variantId;
+    }
+
+    override extension() {
+      return { ids: [this.variantId] };
+    }
+  };
+
+export class ChoiceIncomplete extends choiceProblem(
+  "CHOICE_INCOMPLETE",
+  "no longer fill its slots, since the pack changed: remove the line and choose again",
+) {}
+
+export class ChoiceUnavailable extends choiceProblem(
+  "CHOICE_UNAVAILABLE",
+  "include an item no longer for sale or out of stock: remove the line and choose another",
+) {}
+
+export class ChoiceOutOfStock extends ChoiceUnavailable {}
+
 export class OrderAlreadyPaid extends HTTPError.id(
   "ORDER_ALREADY_PAID",
   "Conflict",

@@ -9,9 +9,9 @@ import { orderService } from "@spice-world/server/modules/orders/service";
 import { productService } from "@spice-world/server/modules/products/service";
 import { eq, sql } from "drizzle-orm";
 
-import { orderTable, productTable } from "../drizzle/schema";
-import { testDb } from "./setup";
-import { DOUBTFUL_STREET } from "./utils/address-validation";
+import { orderTable, productTable } from "../../drizzle/schema";
+import { testDb } from "../setup";
+import { DOUBTFUL_STREET } from "../utils/address-validation";
 import {
   createSessionCookie,
   createSharedVariants,
@@ -24,7 +24,7 @@ import {
   randomLowerString,
   shippingAddress,
   shopOrigin,
-} from "./utils/helper";
+} from "../utils/helper";
 
 const shopper = async () =>
   treaty(cartRouter, {
@@ -73,23 +73,29 @@ describe.concurrent("cart", () => {
   test("sets a line idempotently and prices it", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb, { price: 1200 });
-    await api.account.cart.patch(
+    const { data: added } = await api.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 2 }] },
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
+    const id = added?.lines[0]?.id;
+    expectDefined(id);
+    await api.account.cart.patch(
+      { items: { set: [{ id, quantity: 2 }] } },
+      { query: { locale: LOCALE } },
+    );
     const { data, error } = await api.account.cart.patch(
-      {
-        items: { set: [{ variantId: variant.id, quantity: 2 }] },
-      },
+      { items: { set: [{ id, quantity: 2 }] } },
       { query: { locale: LOCALE } },
     );
     expect(error).toBeNull();
     expect(data).toMatchObject({
       lines: [
         {
+          id,
           variantId: variant.id,
+          selections: [],
           quantity: 2,
           unitPrice: 1200,
           totalPrice: 2400,
@@ -112,10 +118,10 @@ describe.concurrent("cart", () => {
       createTestVariant(testDb, { price: 500 }),
       createTestVariant(testDb, { stock: 1 }),
     ]);
-    await api.account.cart.patch(
+    const { data: held } = await api.account.cart.patch(
       {
         items: {
-          set: [
+          add: [
             { variantId: cumin.id, quantity: 1 },
             { variantId: paprika.id, quantity: 2 },
           ],
@@ -123,14 +129,15 @@ describe.concurrent("cart", () => {
       },
       { query: { locale: LOCALE } },
     );
+    const [cuminLine, paprikaLine] = held?.lines ?? [];
+    expectDefined(cuminLine?.id);
+    expectDefined(paprikaLine?.id);
     const refused = await api.account.cart.patch(
       {
         items: {
-          set: [
-            { variantId: cumin.id, quantity: 4 },
-            { variantId: scarce.id, quantity: 2 },
-          ],
-          remove: [paprika.id],
+          add: [{ variantId: scarce.id, quantity: 2 }],
+          set: [{ id: cuminLine.id, quantity: 4 }],
+          remove: [paprikaLine.id],
         },
       },
       { query: { locale: LOCALE } },
@@ -149,40 +156,81 @@ describe.concurrent("cart", () => {
         variantId,
         quantity,
       })),
-    ).toEqual(
-      expect.arrayContaining([
-        { variantId: cumin.id, quantity: 1 },
-        { variantId: paprika.id, quantity: 2 },
-      ]),
-    );
-    expect(unchanged.data?.lines).toHaveLength(2);
+    ).toEqual([
+      { variantId: cumin.id, quantity: 1 },
+      { variantId: paprika.id, quantity: 2 },
+    ]);
     const { data } = await api.account.cart.patch(
       {
         items: {
-          set: [{ variantId: cumin.id, quantity: 4 }],
-          remove: [paprika.id],
+          set: [{ id: cuminLine.id, quantity: 4 }],
+          remove: [paprikaLine.id],
         },
       },
       { query: { locale: LOCALE } },
     );
     expect(
-      data?.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
-    ).toEqual([{ variantId: cumin.id, quantity: 4 }]);
+      data?.lines.map(({ id, variantId, quantity }) => ({
+        id,
+        variantId,
+        quantity,
+      })),
+    ).toEqual([{ id: cuminLine.id, variantId: cumin.id, quantity: 4 }]);
   });
 
-  test("refuses a variant named twice in one patch", async () => {
+  test("changes nothing for an empty patch or empty operations", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb);
-    const { error } = await api.account.cart.patch(
-      {
-        items: {
-          set: [{ variantId: variant.id, quantity: 1 }],
-          remove: [variant.id],
-        },
-      },
+    const { data: filled, error: fillError } = await api.account.cart.patch(
+      { items: { add: [{ variantId: variant.id, quantity: 2 }] } },
       { query: { locale: LOCALE } },
     );
-    expect(error).toMatchObject({ status: 422 });
+    expect(fillError).toBeNull();
+    expectDefined(filled);
+    for (const body of [
+      {},
+      { items: {} },
+      { items: { add: [], set: [], remove: [] } },
+    ]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each patch reads the cart the previous one left
+      const { data, error } = await api.account.cart.patch(body, {
+        query: { locale: LOCALE },
+      });
+      expect(error).toBeNull();
+      expect(data?.lines).toEqual(filled.lines);
+    }
+  });
+
+  test("refuses a line named twice and unknown lines in one patch", async () => {
+    const api = await shopper();
+    const variant = await createTestVariant(testDb);
+    const { data } = await api.account.cart.patch(
+      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+      { query: { locale: LOCALE } },
+    );
+    const id = data?.lines[0]?.id;
+    expectDefined(id);
+    const twice = await api.account.cart.patch(
+      { items: { set: [{ id, quantity: 2 }], remove: [id] } },
+      { query: { locale: LOCALE } },
+    );
+    expect(twice.error).toMatchObject({ status: 422 });
+    const unknown = Bun.randomUUIDv7();
+    const missing = await api.account.cart.patch(
+      { items: { set: [{ id: unknown, quantity: 2 }], remove: [id] } },
+      { query: { locale: LOCALE } },
+    );
+    expect(missing.error).toMatchObject({
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            { code: "CART_LINE_NOT_FOUND", field: "items", ids: [unknown] },
+          ],
+        },
+      },
+    });
   });
 
   test("reports an empty cart as blocked", async () => {
@@ -203,7 +251,7 @@ describe.concurrent("cart", () => {
     ]);
     const unpublished = await api.account.cart.patch(
       {
-        items: { set: [{ variantId: draft.id, quantity: 1 }] },
+        items: { add: [{ variantId: draft.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -211,18 +259,31 @@ describe.concurrent("cart", () => {
       status: 409,
       value: { code: "VARIANT_NOT_AVAILABLE" },
     });
+    const [ghost, noLine] = [Bun.randomUUIDv7(), Bun.randomUUIDv7()];
     const missing = await api.account.cart.patch(
       {
-        items: { set: [{ variantId: Bun.randomUUIDv7(), quantity: 1 }] },
+        items: {
+          add: [{ variantId: ghost, quantity: 1 }],
+          remove: [noLine],
+        },
       },
       { query: { locale: LOCALE } },
     );
     expect(missing.error).toMatchObject({
-      value: { code: "VARIANT_NOT_AVAILABLE" },
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            { code: "CART_LINE_NOT_FOUND", ids: [noLine] },
+            { code: "VARIANT_NOT_FOUND", field: "items.add", ids: [ghost] },
+          ],
+        },
+      },
     });
     const short = await api.account.cart.patch(
       {
-        items: { set: [{ variantId: scarce.id, quantity: 4 }] },
+        items: { add: [{ variantId: scarce.id, quantity: 4 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -238,7 +299,7 @@ describe.concurrent("cart", () => {
     const variant = await createTestVariant(testDb, { price: 1000 });
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 1 }] },
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -284,14 +345,14 @@ describe.concurrent("cart", () => {
     const variant = await createTestVariant(testDb, { stock: 5 });
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 5 }] },
+        items: { add: [{ variantId: variant.id, quantity: 5 }] },
       },
       { query: { locale: LOCALE } },
     );
     const other = await shopper();
     await other.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 2 }] },
+        items: { add: [{ variantId: variant.id, quantity: 2 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -321,7 +382,7 @@ describe.concurrent("cart", () => {
     });
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: other.id, quantity: 1 }] },
+        items: { add: [{ variantId: other.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -350,7 +411,7 @@ describe.concurrent("cart", () => {
     });
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 1 }] },
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -377,7 +438,7 @@ describe.concurrent("cart", () => {
     });
     const { data } = await api.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 3 }] },
+        items: { add: [{ variantId: variant.id, quantity: 2 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -405,7 +466,7 @@ describe.concurrent("cart", () => {
     ]);
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: cumin.id, quantity: 2 }] },
+        items: { add: [{ variantId: cumin.id, quantity: 2 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -446,7 +507,7 @@ describe.concurrent("cart", () => {
     ];
     const { data: account } = await api.account.cart.patch(
       {
-        items: { set: items },
+        items: { add: items },
       },
       { query: { locale: LOCALE } },
     );
@@ -456,7 +517,11 @@ describe.concurrent("cart", () => {
       { query: { locale: LOCALE } },
     );
     expect(error).toBeNull();
-    expect(quoted).toEqual(account);
+    expectDefined(account);
+    expect(quoted).toEqual({
+      ...account,
+      lines: account.lines.map((line) => ({ ...line, id: null })),
+    });
     const { data: blocked } = await guest.cart.quote.post(
       {
         items: [
@@ -569,7 +634,7 @@ describe.concurrent("cart", () => {
     expect(merged.data?.cart.lines).toHaveLength(100);
     const { error } = await api.account.cart.patch(
       {
-        items: { set: [{ variantId: last.id, quantity: 1 }] },
+        items: { add: [{ variantId: last.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -581,7 +646,7 @@ describe.concurrent("cart", () => {
     const variant = await createTestVariant(testDb);
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 1 }] },
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -598,16 +663,18 @@ describe.concurrent("cart", () => {
     expect(adds.map(({ error }) => error)).toEqual([null, null]);
     const { data } = await api.account.cart.get({ query: { locale: LOCALE } });
     expect(data?.lines).toMatchObject([{ variantId: variant.id, quantity: 3 }]);
+    const id = data?.lines[0]?.id;
+    expectDefined(id);
     const both = await api.account.cart.patch(
       {
         items: {
           add: [{ variantId: variant.id, quantity: 1 }],
-          set: [{ variantId: variant.id, quantity: 1 }],
+          set: [{ id, quantity: 1 }],
         },
       },
       { query: { locale: LOCALE } },
     );
-    expect(both.error).toMatchObject({ status: 422 });
+    expect(both.data?.lines).toMatchObject([{ id, quantity: 2 }]);
     const over = await api.account.cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 10_000 }] },
@@ -623,15 +690,15 @@ describe.concurrent("cart", () => {
   test("serializes concurrent patches of one cart", async () => {
     const api = await shopper();
     const [cumin, paprika] = await Promise.all([
-      createTestVariant(testDb),
-      createTestVariant(testDb),
+      createTestVariant(testDb, { stock: 100 }),
+      createTestVariant(testDb, { stock: 100 }),
     ]);
     const patches = await Promise.all(
       Array.from({ length: 6 }, (_, index) =>
         api.account.cart.patch(
           {
             items: {
-              set: (index % 2 ? [cumin, paprika] : [paprika, cumin]).map(
+              add: (index % 2 ? [cumin, paprika] : [paprika, cumin]).map(
                 ({ id }) => ({ variantId: id, quantity: index + 1 }),
               ),
             },
@@ -656,7 +723,7 @@ describe.concurrent("cart", () => {
     });
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 1 }] },
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
         discountCode: code,
       },
       { query: { locale: LOCALE } },
@@ -704,7 +771,7 @@ describe.concurrent("cart", () => {
     const variant = await createTestVariant(testDb);
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 1 }] },
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -740,7 +807,7 @@ describe.concurrent("cart", () => {
     const variant = await createTestVariant(testDb);
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 1 }] },
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -760,7 +827,7 @@ describe.concurrent("cart", () => {
     });
     await direct.account.cart.patch(
       {
-        items: { set: [{ variantId: variant.id, quantity: 1 }] },
+        items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -795,13 +862,13 @@ describe.concurrent("cart", () => {
     });
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: kept.id, quantity: 3 }] },
+        items: { add: [{ variantId: kept.id, quantity: 3 }] },
       },
       { query: { locale: LOCALE } },
     );
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: bought.id, quantity: 1 }] },
+        items: { add: [{ variantId: bought.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
@@ -826,7 +893,7 @@ describe.concurrent("cart", () => {
 
     await api.account.cart.patch(
       {
-        items: { set: [{ variantId: kept.id, quantity: 5 }] },
+        items: { add: [{ variantId: kept.id, quantity: 2 }] },
       },
       { query: { locale: LOCALE } },
     );

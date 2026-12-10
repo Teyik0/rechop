@@ -7,12 +7,16 @@ import {
   exists,
   gt,
   inArray,
+  isNotNull,
   notInArray,
   or,
   sql,
 } from "drizzle-orm";
+import { union } from "drizzle-orm/pg-core";
 
 import {
+  bundleSlotOptionTable,
+  bundleSlotTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -21,7 +25,8 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
-import { RELINKED } from "../constants";
+import { CatalogBusy } from "../../errors";
+import { MAX_RELINKS, RELINKED } from "../constants";
 import { StockNotFound, StockReserved } from "../errors";
 import type * as ProductModel from "../model";
 import { refreshBundleStock } from "./bundle-stock";
@@ -46,13 +51,15 @@ import {
 
 export async function settle<T>(
   attempt: () => Promise<T | typeof RELINKED>,
-): Promise<T> {
-  let outcome = await attempt();
-  while (outcome === RELINKED) {
+): Promise<T | CatalogBusy> {
+  for (let tries = 0; tries < MAX_RELINKS; tries += 1) {
     // biome-ignore lint/performance/noAwaitInLoops: an attempt starts once the previous one rolled back
-    outcome = await attempt();
+    const outcome = await attempt();
+    if (outcome !== RELINKED) {
+      return outcome as T;
+    }
   }
-  return outcome as T;
+  return new CatalogBusy();
 }
 
 export async function updateStock(
@@ -226,6 +233,34 @@ export const heldStock = (
   ];
 };
 
+export const picksMoved = (
+  current: ProductModel.singleResult,
+  {
+    requestedStatus,
+    vOps = {},
+    stockOps = {},
+    collections,
+    shown,
+  }: {
+    collections?: unknown;
+    requestedStatus?: ProductModel.productStatus;
+    shown: boolean;
+    stockOps?: ProductModel.inventoryOperations;
+    vOps?: ProductModel.singleVariantOperations;
+  },
+) =>
+  shown ||
+  (requestedStatus !== undefined && requestedStatus !== current.status) ||
+  collections !== undefined ||
+  Boolean(vOps.create?.length || vOps.delete?.length || vOps.update?.length) ||
+  Boolean(
+    stockOps.delete?.length ||
+    stockOps.release?.length ||
+    (stockOps.update ?? []).some(
+      ({ adjust, lowStockAt }) => adjust || lowStockAt !== undefined,
+    ),
+  );
+
 export async function lockStock(tx: Tx, inventoryIds: string[]) {
   const locked = inventoryIds.length
     ? await tx
@@ -238,6 +273,29 @@ export async function lockStock(tx: Tx, inventoryIds: string[]) {
   return new Set(locked.map(({ id }) => id));
 }
 
+const usedStock = (tx: Pick<Tx, "select">, productIds: string[]) =>
+  union(
+    tx
+      .select({ id: variantInventoryTable.inventoryId })
+      .from(variantInventoryTable)
+      .where(inArray(variantInventoryTable.productId, productIds)),
+    tx
+      .select({
+        id: sql<string>`${bundleSlotOptionTable.inventoryId}`.as("id"),
+      })
+      .from(bundleSlotOptionTable)
+      .innerJoin(
+        bundleSlotTable,
+        eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+      )
+      .where(
+        and(
+          inArray(bundleSlotTable.bundleProductId, productIds),
+          isNotNull(bundleSlotOptionTable.inventoryId),
+        ),
+      ),
+  );
+
 export async function lockProductStock(tx: Tx, productIds: string[]) {
   return await tx
     .select({ id: inventoryTable.id, productId: inventoryTable.productId })
@@ -245,10 +303,7 @@ export async function lockProductStock(tx: Tx, productIds: string[]) {
     .where(
       or(
         inArray(inventoryTable.productId, productIds),
-        sql`${inventoryTable.id} = any(array(${tx
-          .select({ id: variantInventoryTable.inventoryId })
-          .from(variantInventoryTable)
-          .where(inArray(variantInventoryTable.productId, productIds))}))`,
+        sql`${inventoryTable.id} = any(array(${usedStock(tx, productIds)}))`,
       ),
     )
     .orderBy(asc(inventoryTable.id))
@@ -260,16 +315,14 @@ export async function relinkedStock(
   productIds: string[],
   locked: { id: string }[],
 ) {
+  const used = usedStock(tx, productIds).as("used");
   const [relinked] = await tx
-    .select({ id: variantInventoryTable.inventoryId })
-    .from(variantInventoryTable)
+    .select({ id: used.id })
+    .from(used)
     .where(
-      and(
-        inArray(variantInventoryTable.productId, productIds),
-        notInArray(
-          variantInventoryTable.inventoryId,
-          locked.map((stock) => stock.id),
-        ),
+      notInArray(
+        used.id,
+        locked.map((stock) => stock.id),
       ),
     )
     .limit(1);
@@ -283,7 +336,7 @@ export async function lockBulk(tx: Tx, ids: string[], related: string[]) {
     .from(productTable)
     .where(inArray(productTable.id, [...new Set([...ids, ...related])]))
     .orderBy(productTable.id)
-    .for("update");
+    .for("no key update");
   return (await relinkedStock(tx, ids, stocks))
     ? RELINKED
     : {
@@ -325,7 +378,7 @@ export async function adjustedConsumers(
         .from(inventoryTable)
         .where(inArray(inventoryTable.id, [...adjustments.keys()]))
     : [];
-  return await crossedConsumers(
+  const { refresh } = await crossedConsumers(
     tx,
     current.map(({ id, before, lowStockBefore }) => {
       const { adjust = 0, lowStockAt = lowStockBefore } =
@@ -339,6 +392,7 @@ export async function adjustedConsumers(
       };
     }),
   );
+  return refresh;
 }
 
 export async function stockConflict(
@@ -422,6 +476,8 @@ export async function writeStock(
   const shown = await refreshBundleStock(tx, bundleVariants);
   await refreshPerUnit(tx, [...touched, ...refs.values()]);
   const crossed = await crossedConsumers(tx, moves);
-  await refreshListing(tx, [...new Set([productId, ...crossed])]);
-  return [...crossed, ...shown];
+  const listed = await refreshListing(tx, [
+    ...new Set([productId, ...crossed.refresh]),
+  ]);
+  return [...crossed.purge, ...listed, ...shown];
 }

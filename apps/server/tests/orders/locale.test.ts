@@ -245,7 +245,7 @@ describe.concurrent("checkout locale", () => {
   test("reads the cart in the requested language and checks it out in it", async () => {
     const { variant, fr, en, label } = await translatedVariant();
     const { error } = await shopper.account.cart.patch(
-      { items: { set: [{ variantId: variant.id, quantity: 1 }] } },
+      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
       { query: { locale: ENABLED } },
     );
     expect(error).toBeNull();

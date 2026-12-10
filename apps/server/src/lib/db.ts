@@ -1,5 +1,5 @@
 import { SQL } from "bun";
-import type { AnyColumn } from "drizzle-orm";
+import type { AnyColumn, SQLWrapper } from "drizzle-orm";
 import { DrizzleQueryError, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import type { HTTPError } from "elysia";
@@ -24,6 +24,20 @@ export const rowColumn = <TColumn extends AnyColumn>(
   sql<
     TColumn["_"]["data"]
   >`${sql.raw(row)}.${sql.identifier(column.name)}`.mapWith(column);
+
+export const SNAPSHOT = {
+  isolationLevel: "repeatable read",
+  accessMode: "read only",
+} as const;
+
+export const pgArray = (values: readonly (string | number)[]) =>
+  `{${values.map((value) => JSON.stringify(String(value))).join(",")}}`;
+
+export const anyOf = (
+  column: SQLWrapper,
+  values: readonly string[],
+  type: "uuid" | "text" = "uuid",
+) => sql`${column} = any(${pgArray(values)}::${sql.raw(type)}[])`;
 
 type ConstraintFailure = (new () => HTTPError) & {
   constraints: readonly string[];

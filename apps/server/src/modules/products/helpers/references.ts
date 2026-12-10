@@ -10,6 +10,7 @@ import { localeColumns } from "../../locales/helpers/queries";
 import { translationProblems } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import {
+  BundleCollectionNotFound,
   ProductCategoryNotFound,
   ProductCollectionNotFound,
   StockNotFound,
@@ -36,6 +37,7 @@ export async function missingReferences({
   collectionIds = [],
   collectionsField,
   inventoryIds = [],
+  offeredCollectionIds = [],
   texts,
 }: {
   category?: unknown;
@@ -43,12 +45,14 @@ export async function missingReferences({
   collectionIds?: string[];
   collectionsField?: string;
   inventoryIds?: string[];
+  offeredCollectionIds?: string[];
   texts?: { [code in languageCode]?: unknown };
 }) {
-  const [locales, collections, inventories] = await Promise.all([
+  const [locales, collections, inventories, offered] = await Promise.all([
     texts ? db.select(localeColumns).from(localeTable) : [],
     missingFrom(collectionTable, collectionIds),
     missingFrom(inventoryTable, inventoryIds),
+    missingFrom(collectionTable, offeredCollectionIds),
   ]);
   return [
     ...(texts
@@ -63,5 +67,6 @@ export async function missingReferences({
       ? [new ProductCollectionNotFound(collections, collectionsField)]
       : []),
     ...(inventories.length ? [new StockNotFound(inventories)] : []),
+    ...(offered.length ? [new BundleCollectionNotFound(offered)] : []),
   ];
 }

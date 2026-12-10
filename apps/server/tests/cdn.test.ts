@@ -11,6 +11,7 @@ import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
+import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { eq, inArray } from "drizzle-orm";
@@ -61,7 +62,7 @@ const tagOf = ({ response }: { response: Response }) =>
   response.headers.get("vercel-cache-tag");
 
 const postPack = async (
-  slots: ({ variantId: string } | { inventoryId: string })[],
+  slots: ProductModel.slotOption[],
   status: "DRAFT" | "PUBLISHED" = "DRAFT",
 ) => {
   const { data, error } = await products.post({
@@ -565,6 +566,78 @@ describe.concurrent("CDN cache", () => {
       expect(deleted.gone).toEqual([`product:${packId}`]);
     });
 
+    test("a pack offering a collection is tagged with it, and refreshed as the collection and its products change", async () => {
+      const [member, other] = await Promise.all([
+        createTestVariant(testDb, { stock: 1 }),
+        createTestVariant(testDb),
+      ]);
+      const { data: collection } = await collections.post({
+        handle: `picks-${randomLowerString(8)}`,
+        translations: named("picks"),
+        productIds: [member.productId],
+      });
+      expectDefined(collection);
+      const pack = await postPack(
+        [{ collectionId: collection.id }],
+        "PUBLISHED",
+      );
+      const page = `product:${pack.id}`;
+      const offered = `collection:${collection.id}`;
+      const read = await products
+        .slug({ slug: pack.translations[LOCALE]?.slug ?? "" })
+        .get({ query: { locale: LOCALE }, ...visitor });
+      expect(read.status).toBe(200);
+      expect(tagOf(read)?.split(",").sort()).toEqual(
+        [page, "categories", offered, `locale:${LOCALE}`].sort(),
+      );
+
+      const joined = await recordPurges(() =>
+        collections({ id: collection.id }).patch(
+          { products: { add: [other.productId] } },
+          at(collection.version),
+        ),
+      );
+      expect(joined.result.status).toBe(200);
+      expect(joined.stale).toEqual(expect.arrayContaining([offered, page]));
+
+      const owner = await products({ id: member.productId }).get({
+        query: { locale: LOCALE },
+      });
+      expectDefined(owner.data);
+      const repriced = await recordPurges(() =>
+        products({ id: member.productId }).patch(
+          { variants: { update: [{ id: member.id, price: 999 }] } },
+          at(adminView(owner.data).version),
+        ),
+      );
+      expect(repriced.result.status).toBe(200);
+      expect(repriced.stale).toContain(page);
+
+      const sold = await recordPurges(() =>
+        inventories({ id: member.inventoryId }).patch({ count: 0 }),
+      );
+      expect(sold.result.status).toBe(200);
+      expect(sold.stale).toContain(page);
+
+      const held = await products
+        .slug({
+          slug: adminView(owner.data).translations[LOCALE]?.slug ?? "",
+        })
+        .get({ query: { locale: LOCALE }, ...visitor });
+      expect(held.data).toMatchObject({ bundles: [{ id: pack.id }] });
+      expect(tagOf(held)?.split(",")).toContain(offered);
+      const drafted = await recordPurges(() =>
+        products({ id: pack.id }).patch({ status: "DRAFT" }, at(pack.version)),
+      );
+      expect(drafted.result.status).toBe(200);
+      expect(drafted.stale).toContain(offered);
+      const dropped = await recordPurges(() =>
+        products({ id: pack.id }).delete(),
+      );
+      expect(dropped.result.status).toBe(200);
+      expect(dropped.stale).toContain(offered);
+    });
+
     test("a renamed stock refreshes the packs it packs", async () => {
       const component = await createTestVariant(testDb);
       const box = await createTestStock(testDb, { onHand: 5 });
@@ -762,7 +835,7 @@ describe.concurrent("CDN cache", () => {
     });
   });
 
-  test("every collection write refreshes the product listings", async () => {
+  test("every collection write refreshes the product listings, and an edit the packs offering it", async () => {
     const handle = `collection-${randomLowerString(8)}`;
     const created = await recordPurges(() =>
       collections.post({ handle, translations: named("collection") }),
@@ -776,8 +849,14 @@ describe.concurrent("CDN cache", () => {
       ),
     );
     const deleted = await recordPurges(() => collections({ id }).delete());
-    for (const { stale, gone } of [created, patched, deleted]) {
-      expect(stale).toEqual(["products"]);
+    expect(created.stale).toEqual(["products"]);
+    for (const { stale } of [patched, deleted]) {
+      expect(stale).toEqual(
+        expect.arrayContaining([`collection:${id}`, "products"]),
+      );
+      expect(stale).toHaveLength(2);
+    }
+    for (const { gone } of [created, patched, deleted]) {
       expect(gone).toEqual([]);
     }
   });

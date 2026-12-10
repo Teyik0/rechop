@@ -26,6 +26,11 @@ export class VersionConflict extends HTTPError.id(
   }
 }
 
+export class CatalogBusy extends HTTPError.id("CATALOG_BUSY", "Conflict") {
+  override readonly detail =
+    "The catalog kept changing while this write was saved. Send it again.";
+}
+
 export const unresolved = <const Code extends string>(code: Code) =>
   class extends HTTPError.id(code, "Unprocessable Content") {
     readonly field: string;

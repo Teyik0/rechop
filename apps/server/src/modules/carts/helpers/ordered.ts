@@ -18,6 +18,7 @@ export async function removeOrdered(
   const ordered = tx
     .select({
       variantId: orderItemTable.variantId,
+      configKey: orderItemTable.configKey,
       quantity: orderItemTable.quantity,
     })
     .from(orderItemTable)
@@ -42,6 +43,7 @@ export async function removeOrdered(
               eq(orderItemTable.orderId, orderId),
               isNull(orderItemTable.parentId),
               eq(orderItemTable.variantId, cartItemTable.variantId),
+              eq(orderItemTable.configKey, cartItemTable.configKey),
               gte(orderItemTable.quantity, cartItemTable.quantity),
             ),
           ),
@@ -56,6 +58,7 @@ export async function removeOrdered(
       and(
         eq(cartItemTable.userId, userId),
         eq(cartItemTable.variantId, ordered.variantId),
+        eq(cartItemTable.configKey, ordered.configKey),
         gt(cartItemTable.quantity, ordered.quantity),
       ),
     );

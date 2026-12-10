@@ -3,47 +3,60 @@ import type { UnwrapSchema } from "elysia";
 import { discountCode } from "../discounts/model";
 import { MAX_QUANTITY } from "../orders/constants";
 import {
+  cartItem,
   checkoutBody as orderCheckoutBody,
   checkoutItems,
+  distinctChoices,
 } from "../orders/model";
 import { t, uuid } from "../shared";
 
-const line = t.ObjectClosed({
-  variantId: uuid,
-  quantity: t.Integer({ minimum: 1, maximum: MAX_QUANTITY }),
-});
+const quantity = t.Integer({ minimum: 1, maximum: MAX_QUANTITY });
 
 export const patchBody = t.Refine(
   t.ObjectClosed(
     {
       items: t.Optional(
-        t.ObjectClosed(
-          {
-            add: t.Optional(t.Array(line, { minItems: 1, maxItems: 100 })),
-            set: t.Optional(t.Array(line, { minItems: 1, maxItems: 100 })),
-            remove: t.Optional(
-              t.Array(uuid, { minItems: 1, maxItems: 100, uniqueItems: true }),
-            ),
-          },
-          { minProperties: 1 },
-        ),
+        t.ObjectClosed({
+          add: t.Optional(
+            t.Array(cartItem, {
+              maxItems: 100,
+              description:
+                "Units to add: an item with the same variant and the same choices as a line raises its quantity, any other item becomes a new line.",
+            }),
+          ),
+          set: t.Optional(
+            t.Array(t.ObjectClosed({ id: uuid, quantity }), {
+              maxItems: 100,
+              description: "The total quantity wanted for each line, by id.",
+            }),
+          ),
+          remove: t.Optional(
+            t.Array(uuid, {
+              maxItems: 100,
+              uniqueItems: true,
+              description: "Ids of the lines to remove.",
+            }),
+          ),
+        }),
       ),
       discountCode: t.Optional(t.Nullable(discountCode)),
     },
     {
-      minProperties: 1,
-      description: "Each variant at most once across add, set and remove.",
+      description:
+        "Each line id at most once across set and remove, and each choice once per item. An empty body or list changes nothing.",
     },
   ),
   ({ items }) => {
     const ids = [
-      ...(items?.add ?? []).map(({ variantId }) => variantId),
-      ...(items?.set ?? []).map(({ variantId }) => variantId),
+      ...(items?.set ?? []).map(({ id }) => id),
       ...(items?.remove ?? []),
     ];
-    return new Set(ids).size === ids.length;
+    return (
+      new Set(ids).size === ids.length &&
+      (items?.add ?? []).every(distinctChoices)
+    );
   },
-  () => "A variant can only appear once per patch",
+  () => "A line can only appear once per patch, and a choice once per item",
 );
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
@@ -61,16 +74,35 @@ export const LineIssue = t.Union([
   t.Literal("UNAVAILABLE"),
   t.Literal("INSUFFICIENT_STOCK"),
   t.Literal("BUNDLE_ONLY"),
+  t.Literal("CHOICE_INCOMPLETE"),
+  t.Literal("CHOICE_UNAVAILABLE"),
 ]);
+
+export const pickedChoice = t.ObjectClosed({
+  slotId: uuid,
+  optionId: uuid,
+  variantId: t.Nullable(uuid),
+  quantity: t.Integer(),
+  name: t.String(),
+  variantName: t.Nullable(t.String()),
+  priceDelta: t.Integer(),
+});
 export type LineIssue = UnwrapSchema<typeof LineIssue>;
 
 export const cart = t.ObjectClosed({
   lines: t.ArrayUnbounded(
     t.ObjectClosed({
+      id: t.Nullable(uuid),
       variantId: uuid,
+      selections: t.ArrayUnbounded(pickedChoice),
       productId: uuid,
       productName: t.String(),
-      productSlug: t.String(),
+      productSlug: t.Nullable(
+        t.String({
+          description:
+            "The product page of a single product; null for a pack, which has no page of its own.",
+        }),
+      ),
       productImage: t.Nullable(t.String()),
       variantName: t.Nullable(t.String()),
       variantSku: t.Nullable(t.String()),

@@ -3,7 +3,7 @@ import type { UnwrapSchema } from "elysia";
 import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { skip, t, take, TAKE_MAX, uuid } from "../shared";
-import { MAX_QUANTITY } from "./constants";
+import { MAX_CHOICE_QUANTITY, MAX_CHOICES, MAX_QUANTITY } from "./constants";
 
 export const OrderStatus = t.Union(
   [
@@ -51,17 +51,49 @@ export const shippingAddress = t.ObjectClosed({
   country: t.Literal("FR"),
 });
 
+export const choice = t.ObjectClosed({
+  optionId: uuid,
+  variantId: t.Optional(uuid),
+  quantity: t.Integer({ minimum: 1, maximum: MAX_CHOICE_QUANTITY }),
+});
+export type choice = UnwrapSchema<typeof choice>;
+
+export const choices = t.Array(choice, {
+  minItems: 1,
+  maxItems: MAX_CHOICES,
+  description:
+    "Only for a pack with choices: for each slot with several options or a collection, the options picked and how many of each, summing to the slot quantity. variantId is the picked variant, sent for a collection option and only for it. Each option and variant at most once.",
+});
+
+export const cartItem = t.ObjectClosed({
+  variantId: uuid,
+  quantity: t.Integer({ minimum: 1, maximum: MAX_QUANTITY }),
+  selections: t.Optional(choices),
+});
+export type cartItem = UnwrapSchema<typeof cartItem>;
+
+const picked = ({ optionId, variantId }: choice) =>
+  `${optionId}:${variantId ?? "-"}`;
+
+export const itemKey = ({ variantId, selections = [] }: cartItem) =>
+  [
+    variantId,
+    ...selections.map((one) => `${picked(one)}:${one.quantity}`).toSorted(),
+  ].join(",");
+
+export const distinctChoices = ({ selections = [] }: cartItem) =>
+  new Set(selections.map(picked)).size === selections.length;
+
 export const checkoutItems = t.Refine(
-  t.Array(
-    t.ObjectClosed({
-      variantId: uuid,
-      quantity: t.Integer({ minimum: 1, maximum: MAX_QUANTITY }),
-    }),
-    { minItems: 1, maxItems: 100, description: "Each variant at most once." },
-  ),
+  t.Array(cartItem, {
+    minItems: 1,
+    maxItems: 100,
+    description: "Each variant and choice set at most once.",
+  }),
   (items) =>
-    new Set(items.map(({ variantId }) => variantId)).size === items.length,
-  () => "A variant can only appear once per checkout",
+    items.every(distinctChoices) &&
+    new Set(items.map(itemKey)).size === items.length,
+  () => "An item can only appear once per checkout, and a choice once per item",
 );
 
 export const checkoutBody = t.ObjectClosed({

@@ -13,6 +13,8 @@ import {
   codeOf,
   countOf,
   guestItems,
+  itemKey,
+  itemOf,
   keepQuoted,
   saveGuestItems,
   withGuestCart,
@@ -147,14 +149,14 @@ function Basket({
     return () => window.removeEventListener(CART_CHANGE, sync);
   }, [locale, signedIn]);
 
-  const update = (variantId: string, quantity: number) =>
+  const update = (line: Cart["lines"][number], quantity: number) =>
     start(async () => {
-      if (!signedIn) {
+      if (!(signedIn && line.id)) {
         const saved = await withGuestCart(async () => {
           const items = await guestItems();
           return (
             items !== undefined &&
-            saveGuestItems(withQuantity(items, variantId, quantity))
+            saveGuestItems(withQuantity(items, itemOf(line), quantity))
           );
         });
         if (!saved) {
@@ -165,8 +167,8 @@ function Basket({
       const { error: refused } = await api.account.cart.patch(
         {
           items: quantity
-            ? { set: [{ variantId, quantity }] }
-            : { remove: [variantId] },
+            ? { set: [{ id: line.id, quantity }] }
+            : { remove: [line.id] },
         },
         { query: { locale } },
       );
@@ -229,9 +231,9 @@ function Basket({
                   )?.name ??
                     m.cart_assistant_fallback())
                 }
-                key={line.variantId}
+                key={line.id ?? itemKey(line)}
                 line={line}
-                onQuantity={(quantity) => update(line.variantId, quantity)}
+                onQuantity={(quantity) => update(line, quantity)}
                 pending={pending}
               />
             ))}

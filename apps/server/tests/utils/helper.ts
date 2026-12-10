@@ -39,6 +39,7 @@ import type { createTestDatabase, TestDatabase } from "./db-manager";
 import {
   allocationDrift,
   bundleStockDrift,
+  cartKeyDrift,
   discountUsedDrift,
   listingDrift,
   reservedDrift,
@@ -835,6 +836,7 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await discountUsedDrift(testDb)).toEqual([]);
   expect(await bundleStockDrift(testDb)).toEqual([]);
   expect(await allocationDrift(testDb)).toEqual([]);
+  expect(await cartKeyDrift(testDb)).toEqual([]);
 };
 
 /** The quantity left in the inventory a variant draws from. */

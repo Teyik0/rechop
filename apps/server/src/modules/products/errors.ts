@@ -10,6 +10,14 @@ export class ProductNotFound extends HTTPError.id(
   override readonly detail = "Product not found";
 }
 
+export class PickOptionNotFound extends HTTPError.id(
+  "OPTION_NOT_FOUND",
+  "Not Found",
+) {
+  override readonly detail =
+    "This pack has no collection option with this id. Use an option id from get_product.";
+}
+
 export class ProductNameTaken extends HTTPError.id(
   "PRODUCT_NAME_ALREADY_EXISTS",
   "Conflict",
@@ -376,6 +384,36 @@ export class BundleOptionNotFound extends unresolved(
     super(
       "variants",
       `This slot has no option ${ids.join(", ")} to update or delete. Use option ids from get_product.`,
+      { ids },
+    );
+  }
+}
+
+export class BundleOptionTwice extends unresolved("BUNDLE_OPTION_DUPLICATE") {
+  static readonly constraints = ["23505:BundleSlotOption_key"];
+
+  constructor(ids?: string[]) {
+    super(
+      "variants",
+      ids
+        ? `A slot would offer ${ids.join(", ")} twice: a slot offers each variant, stock or collection once.`
+        : "A slot would offer the same variant, stock or collection twice: a slot offers each once.",
+      { ids },
+    );
+  }
+}
+
+export class BundleCollectionNotFound extends unresolved(
+  "BUNDLE_COLLECTION_NOT_FOUND",
+) {
+  static readonly constraints = ["23503:BundleSlotOption_collectionId_fkey"];
+
+  constructor(ids?: string[]) {
+    super(
+      "variants",
+      ids
+        ? `There is no collection ${ids.join(", ")} to offer in a pack slot. Use collection ids from list_collections.`
+        : "A collection offered in a pack slot does not exist. Use collection ids from list_collections.",
       { ids },
     );
   }
