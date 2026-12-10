@@ -1,0 +1,30 @@
+apps/storefront/package.json
+  s_f9950e67d1551d::t_e885d822d9a31a 16
+  s_f9950e67d1551d::t_da707a26e28d27 23
+bun.lock
+  s_f9950e67d1551d::t_62e37dc904544a 77,101,106,1768
+  s_f9950e67d1551d::t_647d0635ac05a9 2198-2202,2386,2388
+apps/storefront/src/lib/api.ts
+  s_f9950e67d1551d::t_e885d822d9a31a 1-2,9-10
+  s_f9950e67d1551d::t_d65445fcfd23c4 4
+apps/server/package.json
+  s_f9950e67d1551d::t_da707a26e28d27 35
+apps/storefront/src/app/collection/page.tsx
+  s_f9950e67d1551d::t_d65445fcfd23c4 5,8,38,281-287,292,299,306,325-326,329,332-333,336
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "30008077a19ff9119b4857cc98344d3470fc5955",
+  "prompts": {},
+  "sessions": {
+    "s_f9950e67d1551d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9f819b73-1082-458e-a4c8-efe09c829414",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
