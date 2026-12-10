@@ -17,11 +17,17 @@ const light = `${btn} bg-soft text-ink not-disabled:hover:bg-bone disabled:curso
 const alert =
   "flex gap-2 text-[13px] before:mt-[7px] before:size-[7px] before:shrink-0 before:rounded-full before:bg-flare";
 
+const codeOutranked = (cart: Cart) =>
+  cart.promotions.some(
+    ({ code, status }) =>
+      code === cart.discount?.code && status === "outranked",
+  );
+
 const blocker = (cart: Cart) => {
   if (cart.lines.some(({ issue }) => issue)) {
     return m.cart_blocked_issues();
   }
-  if (cart.discount?.problem) {
+  if (cart.discount?.problem && !codeOutranked(cart)) {
     return cart.discount.missing === null
       ? m.cart_blocked_discount_remove()
       : m.cart_blocked_discount_complete();
@@ -85,11 +91,13 @@ export function Summary({
         {m.cart_summary_title()}
       </h2>
       <Shipping cart={cart} />
+      <Promotions promotions={cart.promotions} />
       {signedIn ? (
         <Discount
           discount={cart.discount}
           key={cart.discount?.code}
           locale={locale}
+          outranked={codeOutranked(cart)}
         />
       ) : (
         <p className="text-pebble text-[13px]">
@@ -137,8 +145,11 @@ export function Totals({ cart }: { cart: Cart }) {
         <>
           <dt>
             {m.cart_discount()}{" "}
-            <span className="text-pebble" translate="no">
-              {cart.discount?.code}
+            <span className="text-pebble">
+              {cart.promotions
+                .filter(({ status }) => status === "applied")
+                .map(({ code, name }) => code ?? name)
+                .join(" + ")}
             </span>
           </dt>
           <dd className="text-right">−{formatPrice(cart.discountAmount)}</dd>
@@ -199,12 +210,61 @@ function Shipping({ cart }: { cart: Cart }) {
   );
 }
 
+function Promotions({ promotions }: { promotions: Cart["promotions"] }) {
+  const hints = promotions.flatMap((promotion) => {
+    const hint = hintOf(promotion);
+    return promotion.code === null && hint
+      ? [{ id: promotion.discountId, hint }]
+      : [];
+  });
+  if (!hints.length) {
+    return null;
+  }
+  return (
+    <ul className="grid gap-1.5">
+      {hints.map(({ id, hint }) => (
+        <li className={`${alert} before:bg-ochre`} key={id}>
+          {hint}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function hintOf({
+  missingAmount,
+  missingQuantity,
+  name,
+  status,
+}: Cart["promotions"][number]) {
+  if (status === "unavailable") {
+    return m.cart_promotion_unavailable({ promotion: name });
+  }
+  if (status !== "almost") {
+    return null;
+  }
+  if (missingQuantity) {
+    return m.cart_promotion_missing_quantity({
+      count: missingQuantity,
+      promotion: name,
+    });
+  }
+  return missingAmount
+    ? m.cart_promotion_missing_amount({
+        amount: formatPrice(missingAmount),
+        promotion: name,
+      })
+    : null;
+}
+
 function Discount({
   discount,
   locale,
+  outranked,
 }: {
   discount: Cart["discount"];
   locale: languageCode;
+  outranked: boolean;
 }) {
   const [state, submit, pending] = useActionState<
     { draft?: string; error?: string },
@@ -253,11 +313,7 @@ function Discount({
             />
           </button>
         </div>
-        {discount.problem ? (
-          <p className={alert}>
-            {m.cart_discount_kept()} <Unlock missing={discount.missing} />
-          </p>
-        ) : null}
+        <CodeProblem discount={discount} outranked={outranked} />
         {failure}
       </form>
     );
@@ -293,6 +349,29 @@ function Discount({
       </div>
       {failure}
     </form>
+  );
+}
+
+function CodeProblem({
+  discount,
+  outranked,
+}: {
+  discount: NonNullable<Cart["discount"]>;
+  outranked: boolean;
+}) {
+  if (!discount.problem) {
+    return null;
+  }
+  return (
+    <p className={alert}>
+      {outranked ? (
+        m.cart_discount_outranked()
+      ) : (
+        <>
+          {m.cart_discount_kept()} <Unlock missing={discount.missing} />
+        </>
+      )}
+    </p>
   );
 }
 
