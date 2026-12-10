@@ -1,4 +1,5 @@
 import { catchConstraints, db, SNAPSHOT } from "@spice-world/server/lib/db";
+import type { Mutation } from "@spice-world/server/lib/sync";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { cartItemTable, cartTable } from "../../../drizzle/schema";
@@ -51,19 +52,22 @@ export const cartService = {
     }, SNAPSHOT);
   },
 
-  async patch({
-    userId,
-    ip,
-    addedBy,
-    items,
-    discountCode,
-    locale,
-  }: CartModel.patchBody &
-    LocaleModel.localeQuery & {
-      userId: string;
-      ip?: string | null;
-      addedBy: string | null;
-    }) {
+  async patch(
+    mutation: Mutation,
+    {
+      userId,
+      ip,
+      addedBy,
+      items,
+      discountCode,
+      locale,
+    }: CartModel.patchBody &
+      LocaleModel.localeQuery & {
+        userId: string;
+        ip?: string | null;
+        addedBy: string | null;
+      },
+  ) {
     if (discountCode) {
       const limited = await limitAttempts(userId, ip);
       if (limited) {
@@ -72,7 +76,7 @@ export const cartService = {
     }
     return await catchConstraints(
       [CartFull],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const patched = await patchedItems(tx, userId, items, locale);
         if (patched instanceof Error) {
           return patched;
@@ -123,14 +127,17 @@ export const cartService = {
     );
   },
 
-  async merge({
-    userId,
-    items,
-    locale,
-  }: CartModel.itemsBody & LocaleModel.localeQuery & { userId: string }) {
+  async merge(
+    mutation: Mutation,
+    {
+      userId,
+      items,
+      locale,
+    }: CartModel.itemsBody & LocaleModel.localeQuery & { userId: string },
+  ) {
     return await catchConstraints(
       [CartFull],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const locked = await lockChoices(tx, items);
         const live = new Set(
           (
@@ -178,19 +185,22 @@ export const cartService = {
     );
   },
 
-  async checkout({
-    userId,
-    ip,
-    shippingAddress,
-    addressConfirmed,
-    origin,
-    locale,
-    expectedTotal,
-  }: CartModel.checkoutBody & {
-    userId: string;
-    ip?: string | null;
-    origin: string;
-  }) {
+  async checkout(
+    mutation: Mutation,
+    {
+      userId,
+      ip,
+      shippingAddress,
+      addressConfirmed,
+      origin,
+      locale,
+      expectedTotal,
+    }: CartModel.checkoutBody & {
+      userId: string;
+      ip?: string | null;
+      origin: string;
+    },
+  ) {
     const { items, discountCode } = await db.transaction(
       async (tx) => ({
         items: await readItems(tx, userId),
@@ -201,7 +211,7 @@ export const cartService = {
     if (!items.length) {
       return new CartEmpty();
     }
-    return await orderService.createCheckout({
+    return await orderService.createCheckout(mutation, {
       userId,
       ip,
       shippingAddress,

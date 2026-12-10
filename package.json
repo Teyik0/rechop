@@ -25,7 +25,7 @@
     "typebox": "^1.4.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@elysia/eden": "2.0.0-rc.1",
+    "@elysia/eden": "2.0.0-rc.2",
     "@better-auth/api-key": "1.7.29",
     "@better-auth/cimd": "1.7.29",
     "@better-auth/drizzle-adapter": "1.7.29",
@@ -48,10 +48,10 @@
     "ultracite": "8.3.2",
     "yuku-parser": "0.19.0"
   },
-  "patchedDependencies": {
-    "@elysia/eden@2.0.0-rc.1": "patches/@elysia%2Feden@2.0.0-rc.1.patch"
-  },
   "dependencies": {
     "sst": "^4.17.2"
+  },
+  "patchedDependencies": {
+    "@elysia/eden@2.0.0-rc.2": "patches/@elysia%2Feden@2.0.0-rc.2.patch"
   }
 }

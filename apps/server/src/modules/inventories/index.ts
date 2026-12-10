@@ -1,6 +1,7 @@
+import { sync } from "@spice-world/server/lib/sync";
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { furinInvalidate } from "@teyik0/furin";
+import { furinSync } from "@teyik0/furin/sync";
 import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
@@ -16,7 +17,7 @@ export const inventoryRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
-  .use(furinInvalidate())
+  .use(furinSync(sync))
   .use(mcpPlugin)
   .get(
     "/",
@@ -60,13 +61,9 @@ export const inventoryRouter = new Elysia({
           "Create a shared stock. quantity and lowStockAt are in the stock's base unit: piece, mg, ml, mm or mm².",
       },
     },
-    async ({ body, invalidate }) => {
-      const outcome = await inventoryService.post(body);
-      if (!(outcome instanceof Error)) {
-        invalidate("/inventories");
-        invalidate("/inventories/facets");
-      }
-      return outcome;
+    async ({ body, invalidate, mutation }) => {
+      invalidate("/inventories/facets");
+      return await inventoryService.post(mutation, body);
     },
   )
   .guard({ schema: "merge", params: uuidGuard })
@@ -110,16 +107,12 @@ export const inventoryRouter = new Elysia({
           "Either rename, adjust by a signed delta or change lowStockAt; or set the absolute count after a stock take. Not both.",
       },
     },
-    async ({ params, body, invalidate }) => {
-      const outcome = await inventoryService.patch({ ...params, ...body });
-      if (!(outcome instanceof Error)) {
-        invalidate("/products");
-        invalidate("/products/facets");
-        invalidate("/inventories");
-        invalidate("/inventories/facets");
-        invalidate("/inventories/:id");
-      }
-      return outcome;
+    async ({ params, body, invalidate, mutation }) => {
+      invalidate("/products");
+      invalidate("/products/facets");
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
+      return await inventoryService.patch(mutation, { ...params, ...body });
     },
   )
   .delete(
@@ -131,12 +124,9 @@ export const inventoryRouter = new Elysia({
         description: "Delete an inventory by id. Irreversible.",
       },
     },
-    async ({ params, invalidate }) => {
-      const outcome = await inventoryService.delete(params);
-      if (!(outcome instanceof Error)) {
-        invalidate("/inventories");
-        invalidate("/inventories/facets");
-      }
-      return outcome;
+    async ({ params, invalidate, mutation }) => {
+      invalidate("/inventories");
+      invalidate("/inventories/facets");
+      return await inventoryService.delete(mutation, params);
     },
   );

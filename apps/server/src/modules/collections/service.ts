@@ -1,5 +1,6 @@
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
+import type { Mutation } from "@spice-world/server/lib/sync";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { status } from "elysia";
 
@@ -63,16 +64,15 @@ export const collectionService = {
     return (await find(id)) ?? new CollectionNotFound();
   },
 
-  async post({
-    handle,
-    translations,
-    productIds = [],
-  }: CollectionModel.postBody) {
+  async post(
+    mutation: Mutation,
+    { handle, translations, productIds = [] }: CollectionModel.postBody,
+  ) {
     const id = Bun.randomUUIDv7();
     const name = createdTexts(translations);
     const collection = await catchConstraints(
       [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const [invalid] = [
           ...translationProblems(await lockLocales(tx), {
             created: [{ field: "translations", texts: name }],
@@ -85,14 +85,14 @@ export const collectionService = {
         await tx.insert(collectionTable).values({ id, handle });
         await writeCollectionName(tx, id, name);
         await setProducts(tx, id, productIds);
-        return (await find(id, tx)) as CollectionModel.collectionResult;
+        return status(
+          "Created",
+          (await find(id, tx)) as CollectionModel.collectionResult,
+        );
       }),
     );
-    if (collection instanceof Error) {
-      return collection;
-    }
     // product listings filter by collection; collections themselves are never cached
-    return purgeOnSuccess(status("Created", collection), {
+    return purgeOnSuccess(collection, {
       stale: [tag.products],
     });
   },
@@ -157,21 +157,18 @@ export const collectionService = {
     });
   },
 
-  async delete({ id }: uuidGuard) {
+  async delete(mutation: Mutation, { id }: uuidGuard) {
     const deleted = await catchConstraints(
       [CollectionInBundle],
-      db
-        .delete(collectionTable)
-        .where(eq(collectionTable.id, id))
-        .returning({ id: collectionTable.id }),
+      mutation(async (tx) => {
+        const [row] = await tx
+          .delete(collectionTable)
+          .where(eq(collectionTable.id, id))
+          .returning({ id: collectionTable.id });
+        return row ? status("OK") : new CollectionNotFound();
+      }),
     );
-    if (deleted instanceof Error) {
-      return deleted;
-    }
-    if (!deleted.length) {
-      return new CollectionNotFound();
-    }
-    return purgeOnSuccess(status("OK"), {
+    return purgeOnSuccess(deleted, {
       stale: [tag.products, tag.collection(id)],
     });
   },

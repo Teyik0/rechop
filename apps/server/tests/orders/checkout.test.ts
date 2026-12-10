@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
+import { ordersRouter } from "@spice-world/server/modules/orders";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import {
   refreshListing,
@@ -24,6 +26,7 @@ import { testDb } from "../setup";
 import { listingDrift, reservedDrift } from "../utils/drift";
 import {
   createLinkedVariant,
+  createSessionCookie,
   createSharedVariants,
   createShopper,
   createTestCategory,
@@ -41,6 +44,10 @@ import {
   stockOf as helperStockOf,
 } from "../utils/helper";
 import { recordPurges } from "../utils/vercel";
+
+const admin = treaty(ordersRouter, {
+  headers: { cookie: await createSessionCookie(testDb) },
+});
 
 const SHORT_OR_REPRICED = /^(?:INSUFFICIENT_STOCK|PRICE_CHANGED)$/u;
 
@@ -416,8 +423,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     expect(await shelfOf()).toEqual({ onHand: 7, reserved: 2 });
     expect(await stockOf(variant.id)).toBe(5);
 
-    await orderService.updateShipping({
-      id: shipped.id,
+    await admin.orders({ id: shipped.id }).shipping.patch({
       shippingStatus: "SHIPPED",
       trackingNumber: "6A123",
     });

@@ -3,6 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
+import { ordersRouter } from "@spice-world/server/modules/orders";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { refreshListing } from "@spice-world/server/modules/products/helpers/listing";
@@ -44,6 +45,7 @@ await mockStripe();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(inventoryRouter, { headers });
 const productsApi = treaty(productsRouter, { headers });
+const ordersApi = treaty(ordersRouter, { headers });
 const image = `${import.meta.dir}/public/cumin.webp`;
 
 describe.concurrent("Inventory routes", () => {
@@ -814,8 +816,7 @@ describe.concurrent("Inventory routes", () => {
     expect(unshipped.status).toBe(409);
     expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
-    await orderService.updateShipping({
-      id: order.id,
+    await ordersApi.orders({ id: order.id }).shipping.patch({
       shippingStatus: "SHIPPED",
       trackingNumber: "6A123",
     });

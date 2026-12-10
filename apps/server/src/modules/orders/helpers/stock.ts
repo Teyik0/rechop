@@ -13,13 +13,14 @@ import type * as OrderModel from "../model";
 export const refundStockChange = (
   from: OrderModel.OrderStatus,
   shipping: OrderModel.ShippingStatus,
-) => {
+): "release" | "return" | undefined => {
   if (from === "PAID") {
     return "release";
   }
   if (shipping === "PENDING") {
     return "return";
   }
+  return undefined;
 };
 
 export async function lockOrderStock(tx: Tx, orderId: string) {

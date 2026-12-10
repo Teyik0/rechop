@@ -1,5 +1,6 @@
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
+import type { Mutation } from "@spice-world/server/lib/sync";
 import { and, asc, eq } from "drizzle-orm";
 import { status } from "elysia";
 
@@ -30,30 +31,30 @@ export const localeService = {
       .orderBy(asc(localeTable.code));
   },
 
-  async post({ code }: LocaleModel.postBody) {
+  async post(mutation: Mutation, { code }: LocaleModel.postBody) {
     const created = await catchConstraints(
       [LocaleCodeTaken],
-      db
-        .insert(localeTable)
-        .values({ code, searchConfig: LocaleModel.LANGUAGES[code] })
-        .returning(listedColumns),
+      mutation(async (tx) => {
+        const [row] = await tx
+          .insert(localeTable)
+          .values({ code, searchConfig: LocaleModel.LANGUAGES[code] })
+          .returning(listedColumns);
+        return status("Created", row as LocaleModel.localeResult);
+      }),
     );
-    if (created instanceof Error) {
-      return created;
-    }
-    return purgeOnSuccess(
-      status("Created", created[0] as LocaleModel.localeResult),
-      { stale: [tag.locales] },
-    );
+    return purgeOnSuccess(created, { stale: [tag.locales] });
   },
 
-  async patch({
-    code,
-    enabled,
-    isDefault,
-  }: LocaleModel.localeParams & LocaleModel.patchBody) {
+  async patch(
+    mutation: Mutation,
+    {
+      code,
+      enabled,
+      isDefault,
+    }: LocaleModel.localeParams & LocaleModel.patchBody,
+  ) {
     const unchanged = enabled === undefined && isDefault === undefined;
-    const outcome = await db.transaction(async (tx) => {
+    const outcome = await mutation(async (tx) => {
       const locked = await lockLocalesForChange(tx);
       const current = locked.find((locale) => locale.code === code);
       if (!current) {
@@ -102,10 +103,10 @@ export const localeService = {
     );
   },
 
-  async delete({ code }: LocaleModel.localeParams) {
+  async delete(mutation: Mutation, { code }: LocaleModel.localeParams) {
     const outcome = await catchConstraints(
       [LocaleInUse],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const locked = await lockLocalesForChange(tx);
         const current = locked.find((locale) => locale.code === code);
         if (!current) {

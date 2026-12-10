@@ -1,4 +1,5 @@
 import { catchConstraints, db } from "@spice-world/server/lib/db";
+import type { Mutation } from "@spice-world/server/lib/sync";
 import type { SQL } from "drizzle-orm";
 import {
   and,
@@ -198,17 +199,15 @@ export const discountService = {
     return discount ? codes : new DiscountNotFound();
   },
 
-  async post({
-    codes,
-    targets = [],
-    translations,
-    ...discount
-  }: DiscountModel.postBody) {
+  async post(
+    mutation: Mutation,
+    { codes, targets = [], translations, ...discount }: DiscountModel.postBody,
+  ) {
     const id = Bun.randomUUIDv7();
     const name = createdTexts(translations);
-    const created = await catchConstraints(
+    return await catchConstraints(
       writeFailures,
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const [invalid] = translationProblems(await lockLocales(tx), {
           created: [{ field: "translations", texts: name }],
         });
@@ -223,26 +222,28 @@ export const discountService = {
         if (codes) {
           await addCodes(tx, id, codes);
         }
-        return (await find(id, tx)) as DiscountModel.discountResult;
+        return status(
+          "Created",
+          (await find(id, tx)) as DiscountModel.discountResult,
+        );
       }),
     );
-    if (created instanceof Error) {
-      return created;
-    }
-    return status("Created", created);
   },
 
-  async patch({
-    id,
-    expectedVersion,
-    targets = [],
-    translations,
-    value,
-    ...discount
-  }: DiscountModel.patchBody & uuidGuard & ExpectedVersion) {
+  async patch(
+    mutation: Mutation,
+    {
+      id,
+      expectedVersion,
+      targets = [],
+      translations,
+      value,
+      ...discount
+    }: DiscountModel.patchBody & uuidGuard & ExpectedVersion,
+  ) {
     return await catchConstraints(
       writeFailures,
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const invalid = await reviewNames(tx, id, translations);
         if (invalid) {
           return invalid;
@@ -286,10 +287,10 @@ export const discountService = {
     );
   },
 
-  async delete({ id }: uuidGuard) {
+  async delete(mutation: Mutation, { id }: uuidGuard) {
     return await catchConstraints(
       [DiscountInUse],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const [deleted] = await tx
           .delete(discountTable)
           .where(eq(discountTable.id, id))
@@ -299,10 +300,13 @@ export const discountService = {
     );
   },
 
-  async addCodes({ id, ...codes }: DiscountModel.codesBody & uuidGuard) {
+  async addCodes(
+    mutation: Mutation,
+    { id, ...codes }: DiscountModel.codesBody & uuidGuard,
+  ) {
     return await catchConstraints(
       [DiscountCodeTaken, DiscountAutomatic],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const [discount] = await tx
           .select({ id: discountTable.id })
           .from(discountTable)
@@ -317,10 +321,13 @@ export const discountService = {
     );
   },
 
-  async deleteCode({ id, codeId }: DiscountModel.codeParams) {
+  async deleteCode(
+    mutation: Mutation,
+    { id, codeId }: DiscountModel.codeParams,
+  ) {
     return await catchConstraints(
       [DiscountInUse],
-      db.transaction(async (tx) => {
+      mutation(async (tx) => {
         const [deleted] = await tx
           .delete(discountCodeTable)
           .where(

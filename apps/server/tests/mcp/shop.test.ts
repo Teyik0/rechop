@@ -7,12 +7,14 @@ import {
   mcpResourceUrl,
   shopMcpResourceUrls,
 } from "@spice-world/server/lib/env";
+import { sync } from "@spice-world/server/lib/sync";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { auth } from "@spice-world/server/plugins/auth.plugin";
+import { furinSync } from "@teyik0/furin/sync";
 import { inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 
@@ -34,7 +36,8 @@ const app = aiRouter(
     .use(localeRouter)
     .use(productsRouter)
     .use(ordersRouter)
-    .use(cartRouter),
+    .use(cartRouter)
+    .use(furinSync(sync)),
 );
 
 await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });

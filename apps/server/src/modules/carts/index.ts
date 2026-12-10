@@ -1,16 +1,19 @@
 import { env } from "@spice-world/server/lib/env";
 import { shopperIp } from "@spice-world/server/lib/shopper-ip";
+import { sync } from "@spice-world/server/lib/sync";
 import {
   betterAuthPlugin,
   delegatedUsers,
   requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { furinSync } from "@teyik0/furin/sync";
 import { Elysia } from "elysia";
 
 import * as LocaleModel from "../locales/model";
 import { localePlugin } from "../locales/plugin";
 import { mcpPlugin } from "../mcp/tools";
+import { ORDER_READS, STOCK_READS } from "../orders/constants";
 import * as OrderModel from "../orders/model";
 import * as CartModel from "./model";
 import { cartService } from "./service";
@@ -24,6 +27,7 @@ const accountCartRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(betterAuthPlugin)
   .use(localePlugin)
+  .use(furinSync(sync))
   .use(mcpPlugin)
   .get(
     "/",
@@ -59,8 +63,8 @@ const accountCartRouter = new Elysia({
           "Change the user's cart in one call. items.add adds units: an item with the same variant and the same choices as a line raises its quantity, any other becomes a new line. For a pack with choices (get_product shows choice: true), send selections: for every slot with several options or a collection, the optionIds picked with their quantities summing to the slot quantity, and for a collection option the picked variantId. items.set gives the total quantity wanted for a line, by its id from get_cart (not an increment); items.remove drops lines by id; discountCode applies a code the user gave you, null removes it. All or nothing: a variant not for sale or short of stock refuses the whole call, and every wrong line id or choice is listed in details.problems. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
       },
     },
-    async ({ body, query, user, request, server }) =>
-      await cartService.patch({
+    async ({ body, query, user, request, server, mutation }) =>
+      await cartService.patch(mutation, {
         ...body,
         ...query,
         userId: user.id,
@@ -82,8 +86,14 @@ const accountCartRouter = new Elysia({
       query: LocaleModel.localeQuery,
       response: { 200: CartModel.mergeResult },
     },
-    async ({ body, query, user }) =>
-      await cartService.merge({ ...body, ...query, userId: user.id }),
+    async ({ body, query, user, invalidate, mutation }) => {
+      invalidate("/account/cart");
+      return await cartService.merge(mutation, {
+        ...body,
+        ...query,
+        userId: user.id,
+      });
+    },
   )
   .post(
     "/checkout",
@@ -92,8 +102,11 @@ const accountCartRouter = new Elysia({
       body: CartModel.checkoutBody,
       response: { 201: OrderModel.checkoutResult },
     },
-    async ({ body, user, request, server }) =>
-      await cartService.checkout({
+    async ({ body, user, request, server, invalidate, mutation }) => {
+      for (const read of [...ORDER_READS, ...STOCK_READS]) {
+        invalidate(read);
+      }
+      return await cartService.checkout(mutation, {
         ...body,
         userId: user.id,
         ip: shopperIp(
@@ -103,7 +116,8 @@ const accountCartRouter = new Elysia({
           env.BEHIND_EDGE === "1",
         ),
         origin: requestOrigin(request),
-      }),
+      });
+    },
   );
 
 const quoteRouter = new Elysia({
@@ -129,4 +143,5 @@ const quoteRouter = new Elysia({
 
 export const cartRouter = new Elysia({ normalize: false, name: "cart" })
   .use(accountCartRouter)
-  .use(quoteRouter);
+  .use(quoteRouter)
+  .use(furinSync(sync));

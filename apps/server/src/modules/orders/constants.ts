@@ -12,6 +12,13 @@ export const MAX_QUANTITY = 10_000;
 export const MAX_CHOICES = 20;
 export const MAX_CHOICE_QUANTITY = 100;
 export const PAID_STATUSES = ["PAID", "FULFILLED"] as const;
+export const ORDER_READS = ["/orders", "/orders/facets", "/orders/revenue"];
+export const STOCK_READS = [
+  "/products",
+  "/products/facets",
+  "/inventories",
+  "/inventories/facets",
+];
 
 export const PERIODS = {
   "1d": "1 day",

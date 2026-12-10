@@ -1,3 +1,4 @@
+import { sync } from "@spice-world/server/lib/sync";
 import type { User } from "@spice-world/server/plugins/auth.plugin";
 import {
   betterAuthPlugin,
@@ -5,7 +6,7 @@ import {
 } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { furinInvalidate } from "@teyik0/furin";
+import { furinSync } from "@teyik0/furin/sync";
 import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
@@ -147,7 +148,7 @@ export const productsRouter = new Elysia({
   .use(betterAuthPlugin)
   .use(cdnPlugin)
   .use(localePlugin)
-  .use(furinInvalidate())
+  .use(furinSync(sync))
   .use(mcpPlugin)
   .get(
     "/",
@@ -224,6 +225,7 @@ export const productsRouter = new Elysia({
     "/",
     {
       access: "admin",
+      idempotent: false,
       body: ProductModel.postBody,
       response: {
         201: ProductModel.productResult,
@@ -243,6 +245,7 @@ export const productsRouter = new Elysia({
     "/bulk",
     {
       access: "admin",
+      idempotent: false,
       body: ProductModel.bulkPatchBody,
       response: {
         200: ProductModel.bulkPatchResult,
@@ -383,6 +386,7 @@ export const productsRouter = new Elysia({
     "/:id",
     {
       access: "admin",
+      idempotent: false,
       body: ProductModel.patchBody,
       headers: versionHeaders,
       response: {
@@ -413,6 +417,7 @@ export const productsRouter = new Elysia({
     "/:id",
     {
       access: "admin",
+      idempotent: false,
       imageCleanup: true,
       mcp: {
         name: "delete_product",
