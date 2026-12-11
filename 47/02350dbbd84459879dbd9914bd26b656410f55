@@ -1,0 +1,33 @@
+.github/workflows/migrate.yaml
+  s_023ba00f436e7c::t_1d880fe7f4201b 47
+apps/server/tests/utils/db-manager.ts
+  s_023ba00f436e7c::t_1d880fe7f4201b 27
+.github/workflows/preview.yaml
+  s_023ba00f436e7c::t_1d880fe7f4201b 79
+apps/server/load/app-role.ts
+  s_023ba00f436e7c::t_1d880fe7f4201b 3
+apps/server/drizzle/20261211153819_catalog_isolation/migration.sql
+  s_023ba00f436e7c::t_1d880fe7f4201b 234,237-243,249
+apps/server/load/README.md
+  s_023ba00f436e7c::t_1d880fe7f4201b 61
+apps/server/tests/locale-enable.test.ts
+  s_023ba00f436e7c::t_57ae1aab724be5 6,50-55
+sst.config.ts
+  s_023ba00f436e7c::t_1d880fe7f4201b 118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4702350dbbd84459879dbd9914bd26b656410f55",
+  "prompts": {},
+  "sessions": {
+    "s_023ba00f436e7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7efc2f4-1252-4523-8bce-76b0edc58b1b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
