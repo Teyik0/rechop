@@ -1,4 +1,5 @@
 import { deployed, env } from "@spice-world/server/lib/env";
+import { meter } from "@spice-world/server/lib/telemetry";
 import { log } from "evlog";
 
 /**
@@ -24,6 +25,11 @@ const TAGS_PER_CALL = 16; // the documented cap of the REST API
 const ATTEMPTS = 3; // a rejected purge (429) leaves the cache unchanged: retry it
 const REPURGE_MS = 5000; // longer than a read that started before the commit
 const TIMEOUT_MS = 5000; // the write already committed: a stalled API must not hold its response
+
+const purgeFailures = meter.createCounter("cdn.purge.failures", {
+  description:
+    "Purges still rejected after every retry: the CDN serves stale data",
+});
 
 const { VERCEL_PURGE_TOKEN, VERCEL_PROJECT_IDS, VERCEL_TEAM_ID } = env;
 const projects = VERCEL_PROJECT_IDS?.split(",") ?? [];
@@ -74,6 +80,7 @@ async function send(
     await Bun.sleep(1000 * attempt);
     return send(action, project, tags, attempt + 1);
   }
+  purgeFailures.add(1, { "cdn.purge.action": action });
   log.error({
     action: "cdn_purge",
     purge: action,

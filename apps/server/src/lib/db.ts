@@ -6,14 +6,17 @@ import type { HTTPError } from "elysia";
 
 import { relations } from "../../drizzle/relations";
 import type { languageCode } from "../modules/locales/model";
+import { instrument } from "./db-instrumentation";
 import { env } from "./env";
 import { setTenant } from "./tenant";
 
 export const db = drizzle({
-  client: new SQL({
-    url: env.DATABASE_URL,
-    connection: { statement_timeout: "8s" },
-  }),
+  client: instrument(
+    new SQL({
+      url: env.DATABASE_URL,
+      connection: { statement_timeout: "8s" },
+    }),
+  ),
   relations,
 });
 

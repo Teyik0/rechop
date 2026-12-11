@@ -1,7 +1,5 @@
 import "@spice-world/server/lib/env";
-import "@spice-world/server/lib/telemetry";
-import { opentelemetry } from "@elysia/opentelemetry";
-import { SERVICE_NAME } from "@spice-world/server/lib/telemetry";
+import { instrumentation } from "@spice-world/server/lib/telemetry";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { collectionRouter } from "@spice-world/server/modules/collections";
@@ -39,7 +37,7 @@ const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(cartRouter);
 
 const app = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
-  .use(opentelemetry({ serviceName: SERVICE_NAME }))
+  .use(instrumentation)
   .use(loggerPlugin)
   .use(corsPlugin)
   .mount(authHandler)
