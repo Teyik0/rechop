@@ -1,0 +1,27 @@
+apps/server/src/lib/telemetry.ts
+  s_e4daeff39bbdcb::t_178e6019af2dc5 1-2,5-8,21-28,31-68
+Dockerfile.vercel
+  s_e4daeff39bbdcb::t_cd2b6c28a5c64c 32
+apps/server/package.json
+  s_e4daeff39bbdcb::t_c4d0a84c3d5296 29-30,33
+apps/server/src/plugins/logger.plugin.ts
+  s_e4daeff39bbdcb::t_56cd043a5ba98b 5,34-39,45,80-90,92-112
+bun.lock
+  s_e4daeff39bbdcb::t_dc90f1a8df7ce2 70-71,74,694,696,724,2066-2067,2074,2076,2078,2080,2086-2087,2140,2142,2144,2150-2151,2328-2329,2334-2335,2338-2339,2342,2344,2348-2349,2352-2359
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8e5a215c3efa001309ec70cef8e7adaac0d94f4e",
+  "prompts": {},
+  "sessions": {
+    "s_e4daeff39bbdcb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aa311201-9066-420b-82fc-a7c974b8c474",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
