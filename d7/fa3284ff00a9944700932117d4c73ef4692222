@@ -1,0 +1,19 @@
+apps/server/tests/isolation.test.ts
+  s_023ba00f436e7c::t_cabb5d8f3297b9 43-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d7fa3284ff00a9944700932117d4c73ef4692222",
+  "prompts": {},
+  "sessions": {
+    "s_023ba00f436e7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7efc2f4-1252-4523-8bce-76b0edc58b1b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
