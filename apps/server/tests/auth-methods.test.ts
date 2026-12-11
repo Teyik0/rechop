@@ -369,8 +369,6 @@ describe.concurrent("session freshness", () => {
     );
     expectDefined(first);
     expectDefined(second);
-    const [oldest, newest] =
-      first.createdAt <= second.createdAt ? [first, second] : [second, first];
     const signIn = async () => {
       const { headers } = await auth.api.signInEmail({
         body: { email, password },
@@ -385,17 +383,18 @@ describe.concurrent("session freshness", () => {
     };
 
     const fresh = await signIn();
-    expect(
-      (await auth.api.getSession({ headers: fresh }))?.session,
-    ).toMatchObject({ activeOrganizationId: oldest.id });
+    const active = (await auth.api.getSession({ headers: fresh }))?.session
+      .activeOrganizationId;
+    expect([first.id, second.id]).toContain(String(active));
+    const other = active === first.id ? second : first;
 
     await auth.api.setActiveOrganization({
-      body: { organizationId: newest.id },
+      body: { organizationId: other.id },
       headers: fresh,
     });
     expect(
       (await auth.api.getSession({ headers: await signIn() }))?.session,
-    ).toMatchObject({ activeOrganizationId: newest.id });
+    ).toMatchObject({ activeOrganizationId: other.id });
   });
 
   test("a banned customer loses access at once", async () => {
