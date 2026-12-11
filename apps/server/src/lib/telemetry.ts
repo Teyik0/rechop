@@ -51,6 +51,7 @@ export const instrumentation = opentelemetry({
 
 export const meter = api.getMeter(SERVICE_NAME);
 
-process.once("SIGTERM", () =>
-  Promise.all([spanProcessor?.shutdown(), metricReader?.shutdown()]),
-);
+process.once("SIGTERM", async () => {
+  await Promise.all([spanProcessor?.shutdown(), metricReader?.shutdown()]);
+  process.exit(0);
+});
