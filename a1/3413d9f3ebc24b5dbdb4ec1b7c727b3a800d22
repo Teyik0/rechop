@@ -1,0 +1,37 @@
+apps/server/src/modules/stores/service.ts
+  s_5ff09fa6e6c382::t_499c3019a053ca 9,86
+apps/server/src/modules/stores/errors.ts
+  s_5ff09fa6e6c382::t_499c3019a053ca 41-49
+apps/server/src/plugins/cdn.plugin.ts
+  s_5ff09fa6e6c382::t_3aab6c0b2c91c3 35,107-108
+  s_5ff09fa6e6c382::t_ea4d17e5b27bd2 109
+apps/server/src/modules/stores/model.ts
+  s_5ff09fa6e6c382::t_3aab6c0b2c91c3 3,6,21-27,65,80,92
+apps/server/drizzle/20261211094219_stores/migration.sql
+  s_5ff09fa6e6c382::t_499c3019a053ca 49-66
+apps/storefront/src/lib/locales.ts
+  s_5ff09fa6e6c382::t_f940b06bfcc543 2,12
+apps/server/tests/stores.test.ts
+  s_5ff09fa6e6c382::t_242391ddc66b21 248-293
+apps/server/src/lib/hosts.ts
+  s_5ff09fa6e6c382::t_6d529a69b40bbc 27-35,38-40,46-48
+  s_5ff09fa6e6c382::t_87d3ae566e3671 49-50,53,56,79,82
+apps/server/src/plugins/cors.plugin.ts
+  s_5ff09fa6e6c382::t_3aab6c0b2c91c3 2,5-6,10,14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a13413d9f3ebc24b5dbdb4ec1b7c727b3a800d22",
+  "prompts": {},
+  "sessions": {
+    "s_5ff09fa6e6c382": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da985d36-ba08-4a64-a716-c110ce911fe8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
