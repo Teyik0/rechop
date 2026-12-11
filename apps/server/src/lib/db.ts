@@ -5,7 +5,9 @@ import { drizzle } from "drizzle-orm/bun-sql";
 import type { HTTPError } from "elysia";
 
 import { relations } from "../../drizzle/relations";
+import type { languageCode } from "../modules/locales/model";
 import { env } from "./env";
+import { setTenant } from "./tenant";
 
 export const db = drizzle({
   client: new SQL({
@@ -22,16 +24,16 @@ export const withTenant = <T>(
   run: (tx: Tx) => Promise<T>,
 ) =>
   db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select set_config('app.organization_id', ${organizationId}, true)`,
-    );
+    await setTenant(tx, organizationId);
     return await run(tx);
   });
 
-export async function storeTenant(storeId: string) {
-  const [store] = await db.execute<{ organizationId: string }>(
-    sql`select * from store_tenant(${storeId})`,
-  );
+export async function storeShop(storeId: string) {
+  const [store] = await db.execute<{
+    organizationId: string;
+    name: string;
+    locales: { code: languageCode; isDefault: boolean }[];
+  }>(sql`select * from store_shop(${storeId})`);
   return store;
 }
 

@@ -47,11 +47,14 @@ Reproducible: random choices use a fixed seed and ids are deterministic (sequent
 
 ### `serve-domain.ts`
 
-Makes a store serve more domains, as `PATCH /stores/:storeId` does (`addDomains`): the storefront answers on them, the API trusts their origin and their shop MCP resource. No origin lives in an environment variable: production gets its domain from the migration that creates the stores, a PR preview from this script (`.github/workflows/preview.yaml`), a local database from the seed, or from this script to keep its data.
+Makes a store serve more domains, or fewer with `--remove` (`addDomains`, `removeDomains`, the only writers of `StoreDomain` and of its shop MCP resource): the storefront answers on them, Better Auth trusts their origin and the shop MCP accepts tokens for them. Only the platform writes domains: no route takes one, until a store can prove it owns its domain (DNS verification, multi-store PR 16). No origin lives in an environment variable: production gets its domain from the migration that creates the stores, a PR preview from this script (`.github/workflows/preview.yaml`), a local database from the seed, or from this script to keep its data.
 
 ```bash
 DATABASE_URL=<url> bun load/serve-domain.ts spice-world localhost:4172
+DATABASE_URL=<url> bun load/serve-domain.ts --remove spice-world localhost:4172
 ```
+
+A server keeps a domain for 30 seconds (`lib/hosts.ts`): every instance stops serving and trusting a removed domain within that time. Detach the domain from the Vercel project too, so the CDN stops answering on it.
 
 ### `load.test.ts`
 

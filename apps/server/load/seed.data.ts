@@ -60,6 +60,7 @@ import {
   verificationTokenTable,
 } from "../drizzle/schema";
 import { env } from "../src/lib/env";
+import { setTenant } from "../src/lib/tenant";
 import type { Selection } from "../src/modules/carts/helpers/choices";
 import type { CartLineWrite } from "../src/modules/carts/helpers/selections";
 import { writeCartSelections } from "../src/modules/carts/helpers/selections";
@@ -609,9 +610,7 @@ function seedProducts(
 }
 
 async function seedStore(tx: Tx, organizationId: string) {
-  await tx.execute(
-    sql`select set_config('app.organization_id', ${organizationId}, true)`,
-  );
+  await setTenant(tx, organizationId);
   const id = nextId();
   await tx
     .insert(storeTable)

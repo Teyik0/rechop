@@ -1,4 +1,5 @@
 import { apiProxy } from "@spice-world/server/client";
+import { tag } from "@spice-world/server/lib/cdn-tags";
 import { originOf } from "@spice-world/server/lib/origins";
 import { LANGUAGE_CODES } from "@spice-world/server/modules/locales/model";
 import { oauthPages } from "@spice-world/server/oauth-pages";
@@ -34,7 +35,7 @@ const app = new Elysia()
           return shopLocales(data.locales);
         },
         origin: ({ site }) => originOf(site),
-        tags: ({ site }) => [`host:${site}`],
+        tags: ({ site }) => [tag.host(site)],
       },
     }),
   );

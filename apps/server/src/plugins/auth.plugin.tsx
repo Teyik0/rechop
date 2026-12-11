@@ -18,8 +18,8 @@ import { env, mcpResourceUrl } from "@spice-world/server/lib/env";
 import {
   allowedHosts,
   isTrustedOrigin,
-  platformOrigins,
   storeOfShopMcp,
+  sweepHosts,
 } from "@spice-world/server/lib/hosts";
 import {
   IDENTITY_SCOPES,
@@ -153,13 +153,6 @@ export const auth = betterAuth({
     "/api-key/list",
     "/api-key/delete",
   ],
-  trustedOrigins: async (request) => {
-    const origin = request?.headers.get("origin");
-    return [
-      ...platformOrigins,
-      ...(origin && (await isTrustedOrigin(origin)) ? [origin] : []),
-    ];
-  },
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.request && ctx.path.startsWith("/organization/")) {
@@ -497,6 +490,7 @@ export const requestOrigin = async (request: Request) =>
   (await publicOrigin(request)) ?? new URL(request.url).origin;
 
 export const authHandler = async (request: Request) => {
+  sweepHosts();
   const origin = await publicOrigin(request);
   if (!origin) {
     return auth.handler(request);

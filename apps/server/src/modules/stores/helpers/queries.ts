@@ -1,6 +1,6 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { storeTenant, withTenant } from "@spice-world/server/lib/db";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { storeShop } from "@spice-world/server/lib/db";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import {
   storeDomainTable,
@@ -25,16 +25,7 @@ export const servedLocales = async (tx: Tx, storeId: string) =>
     })
     .from(storeLocaleTable)
     .where(eq(storeLocaleTable.storeId, storeId))
-    .orderBy(asc(storeLocaleTable.locale));
-
-export const storeHosts = async (tx: Tx, storeId: string) =>
-  (
-    await tx
-      .select({ host: storeDomainTable.host })
-      .from(storeDomainTable)
-      .where(eq(storeDomainTable.storeId, storeId))
-      .orderBy(asc(storeDomainTable.host))
-  ).map(({ host }) => host);
+    .orderBy(desc(storeLocaleTable.isDefault), asc(storeLocaleTable.locale));
 
 export async function readStores(
   tx: Tx,
@@ -64,7 +55,7 @@ export async function readStores(
       })
       .from(storeLocaleTable)
       .where(inArray(storeLocaleTable.storeId, ids))
-      .orderBy(asc(storeLocaleTable.locale)),
+      .orderBy(desc(storeLocaleTable.isDefault), asc(storeLocaleTable.locale)),
     tx
       .select({
         storeId: storeDomainTable.storeId,
@@ -86,15 +77,8 @@ export async function readStores(
 }
 
 export async function liveShop(storeId: string) {
-  const tenant = await storeTenant(storeId);
-  if (!tenant) {
-    return;
-  }
-  const { organizationId } = tenant;
-  const locales = await withTenant(organizationId, (tx) =>
-    servedLocales(tx, storeId),
-  );
-  return { id: storeId, organizationId, locales };
+  const store = await storeShop(storeId);
+  return store && { id: storeId, ...store };
 }
 
 export type Shop = NonNullable<Awaited<ReturnType<typeof liveShop>>>;

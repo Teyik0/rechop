@@ -26,8 +26,10 @@ import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
 import type { orderResult } from "../src/modules/orders/model";
 import {
-  LOOPBACK_HOST,
   LOOPBACK_IP,
+  LOOPBACK_NAME,
+  MAX_HOST_LENGTH,
+  MAX_STORE_NAME,
   NUMERIC_HOST,
   RESERVED_HANDLES,
   STORE_HANDLE,
@@ -1144,7 +1146,6 @@ export const storeTable = pgTable(
     organizationId: tenant(),
     handle: text().notNull(),
     name: text().notNull(),
-    archivedAt: timestamp({ precision: 3, withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1165,6 +1166,10 @@ export const storeTable = pgTable(
       sql`${table.handle} ~ ${sql.raw(`'${STORE_HANDLE.source}'`)} and ${table.handle} not in (${sql.raw(
         RESERVED_HANDLES.map((handle) => `'${handle}'`).join(", "),
       )})`,
+    ),
+    check(
+      "Store_name_check",
+      sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_STORE_NAME))}`,
     ),
   ],
 );
@@ -1214,15 +1219,15 @@ export const storeDomainTable = pgTable(
       columns: [table.storeId, table.organizationId],
       foreignColumns: [storeTable.id, storeTable.organizationId],
       name: "StoreDomain_storeId_fkey",
-    }).onDelete("cascade"),
+    }).onDelete("restrict"),
     index("StoreDomain_storeId_idx").on(table.storeId),
     check(
       "StoreDomain_host_check",
-      sql`${table.host} ~ ${sql.raw(`'${STORE_HOST.source}'`)}`,
+      sql`${table.host} ~ ${sql.raw(`'${STORE_HOST.source}'`)} and char_length(${table.host}) <= ${sql.raw(String(MAX_HOST_LENGTH))}`,
     ),
     check(
       "StoreDomain_host_canonical",
-      sql`${table.host} !~ ${sql.raw(`'${LOOPBACK_HOST}:80$'`)} and (${table.host} !~ ':443$' or ${table.host} ~ ${sql.raw(`'${LOOPBACK_HOST}:'`)}) and (${table.host} !~ ${sql.raw(`'${NUMERIC_HOST}'`)} or ${table.host} ~ ${sql.raw(`'${LOOPBACK_IP}'`)})`,
+      sql`${table.host} !~ ${sql.raw(`'^${LOOPBACK_NAME}:80$'`)} and (${table.host} !~ ':443$' or ${table.host} ~ ${sql.raw(`'^${LOOPBACK_NAME}:'`)}) and (${table.host} !~ ${sql.raw(`'${NUMERIC_HOST}'`)} or ${table.host} ~ ${sql.raw(`'${LOOPBACK_IP}'`)})`,
     ),
   ],
 );

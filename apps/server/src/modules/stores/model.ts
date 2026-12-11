@@ -1,12 +1,10 @@
 import type { UnwrapSchema } from "elysia";
 
-import { originOf } from "../../lib/origins";
 import { localeCode, MAX_LOCALES } from "../locales/model";
 import { t, uuid } from "../shared";
 import {
-  LOOPBACK_IP,
-  MAX_STORE_DOMAINS,
-  NUMERIC_HOST,
+  MAX_HOST_LENGTH,
+  MAX_STORE_NAME,
   STORE_HANDLE,
   STORE_HOST,
 } from "./constants";
@@ -19,22 +17,12 @@ export const handle = t.String({
 
 export const host = t.String({
   pattern: STORE_HOST.source,
-  maxLength: 253,
+  maxLength: MAX_HOST_LENGTH,
   description:
     "A domain as browsers send it in Host: lowercase, with its port if any.",
 });
 
-const domain = t.Refine(
-  host,
-  (value: string) =>
-    URL.parse(originOf(value))?.host === value &&
-    (new RegExp(LOOPBACK_IP, "u").test(value) ||
-      !new RegExp(NUMERIC_HOST, "u").test(value)),
-  () =>
-    "A domain name as browsers send it: no IP address, no default port (443, or 80 on localhost), and a port up to 65535.",
-);
-
-export const storeName = t.String({ minLength: 1, maxLength: 100 });
+export const storeName = t.String({ minLength: 1, maxLength: MAX_STORE_NAME });
 
 export const storeParams = t.Object({ storeId: uuid });
 export type storeParams = UnwrapSchema<typeof storeParams>;
@@ -65,7 +53,7 @@ export const storeResult = t.ObjectClosed({
   handle,
   name: storeName,
   locales,
-  domains: t.Array(host, { maxItems: MAX_STORE_DOMAINS }),
+  domains: t.ArrayUnbounded(host),
   createdAt: t.Date(),
   updatedAt: t.Date(),
 });
@@ -85,9 +73,6 @@ export const postBody = t.Refine(
     handle,
     locales: servedLocales,
     defaultLocale: localeCode,
-    domains: t.Optional(
-      t.Array(domain, { maxItems: MAX_STORE_DOMAINS, uniqueItems: true }),
-    ),
   }),
   ({ locales: served, defaultLocale }) => served.includes(defaultLocale),
   () => "defaultLocale must be one of locales.",
@@ -98,6 +83,5 @@ export const patchBody = t.ObjectClosed({
   name: t.Optional(storeName),
   defaultLocale: t.Optional(localeCode),
   locales: t.Optional(t.References("Language", MAX_LOCALES, localeCode)),
-  domains: t.Optional(t.References("Domain", MAX_STORE_DOMAINS, domain)),
 });
 export type patchBody = UnwrapSchema<typeof patchBody>;

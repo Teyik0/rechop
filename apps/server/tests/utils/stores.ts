@@ -1,6 +1,10 @@
+import { setTenant } from "@spice-world/server/lib/tenant";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { addDomains } from "@spice-world/server/modules/stores/helpers/writes";
-import { eq, sql } from "drizzle-orm";
+import {
+  addDomains,
+  removeDomains,
+} from "@spice-world/server/modules/stores/helpers/writes";
+import { eq } from "drizzle-orm";
 
 import { storeLocaleTable, storeTable } from "../../drizzle/schema";
 import type { TestDatabase } from "./db-manager";
@@ -18,20 +22,37 @@ const tenantOf = async ({ db }: TestDatabase, storeId: string) => {
   return store.organizationId;
 };
 
+const writeDomains = async (
+  testDb: TestDatabase,
+  storeId: string,
+  { add = [], remove = [] }: { add?: string[]; remove?: string[] },
+) => {
+  const organizationId = await tenantOf(testDb, storeId);
+  return await testDb.db.transaction(async (tx) => {
+    await setTenant(tx, organizationId);
+    return [
+      ...(await removeDomains(tx, storeId, remove)),
+      ...(await addDomains(tx, storeId, add)),
+    ];
+  });
+};
+
+export const serveDomains: typeof writeDomains = async (...args) => {
+  const written = await writeDomains(...args);
+  const { forgetHosts } = await import("@spice-world/server/lib/hosts");
+  forgetHosts(written);
+  return written;
+};
+
 export const serveShopHosts = async (testDb: TestDatabase) => {
   const [store] = await testDb.db
-    .select({ id: storeTable.id, organizationId: storeTable.organizationId })
+    .select({ id: storeTable.id })
     .from(storeTable)
     .where(eq(storeTable.handle, "spice-world"));
   if (!store) {
     throw new Error("The migrations create the Spice World store");
   }
-  await testDb.db.transaction(async (tx) => {
-    await tx.execute(
-      sql`select set_config('app.organization_id', ${store.organizationId}, true)`,
-    );
-    await addDomains(tx, store.id, SHOP_HOSTS);
-  });
+  await writeDomains(testDb, store.id, { add: [...SHOP_HOSTS] });
   return store.id;
 };
 

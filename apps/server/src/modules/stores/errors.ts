@@ -30,21 +30,19 @@ export class StoreHandleReserved extends HTTPError.id(
     "This handle names a host of the platform: choose another one";
 }
 
-export class StoreDomainTaken extends HTTPError.id(
-  "STORE_DOMAIN_TAKEN",
-  "Conflict",
+export class StoreLocaleNotServed extends HTTPError.id(
+  "STORE_LOCALE_NOT_SERVED",
+  "Not Found",
 ) {
-  static readonly constraints = ["23505:StoreDomain_pkey"];
-  override readonly detail = "Another store already serves this domain";
+  override readonly detail = "This store does not serve this language";
 }
 
-export class StoreDomainsFull extends HTTPError.id(
-  "STORE_DOMAINS_FULL",
-  "Conflict",
+export class ShopOriginRequired extends HTTPError.id(
+  "SHOP_ORIGIN_REQUIRED",
+  "Forbidden",
 ) {
-  static readonly constraints = ["23514:StoreDomain_limit_check"];
   override readonly detail =
-    "A store serves at most 10 domains: remove one, in the same call or before.";
+    "This request must come from the domain of a store";
 }
 
 export class StoreLocaleIsDefault extends HTTPError.id(

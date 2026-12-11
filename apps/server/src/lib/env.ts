@@ -57,8 +57,10 @@ const envSchema = t.Refine(
       ]),
     ),
   }),
-  ({ AXIOM_TOKEN, NODE_ENV }) => !isDeployed(NODE_ENV) || Boolean(AXIOM_TOKEN),
-  () => "AXIOM_TOKEN is required in production and preview",
+  ({ AXIOM_TOKEN, NODE_ENV, PROXY_SECRET }) =>
+    !isDeployed(NODE_ENV) || Boolean(AXIOM_TOKEN && PROXY_SECRET),
+  () =>
+    "AXIOM_TOKEN and PROXY_SECRET are required in production and preview: without the secret, any request could name the public origin it comes from",
 );
 export type EnvSchema = UnwrapSchema<typeof envSchema>;
 

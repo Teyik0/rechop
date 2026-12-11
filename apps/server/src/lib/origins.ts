@@ -1,5 +1,6 @@
-const LOOPBACK =
-  /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$|\.localhost(?::\d+)?$/u;
+import { LOOPBACK_NAME } from "../modules/stores/constants";
+
+const LOOPBACK = new RegExp(`^${LOOPBACK_NAME}(?::[0-9]+)?$`, "u");
 
 export const originOf = (host: string) =>
   `${LOOPBACK.test(host) ? "http" : "https"}://${host}`;

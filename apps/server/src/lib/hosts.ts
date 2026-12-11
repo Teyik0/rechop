@@ -8,7 +8,8 @@ export interface HostStore {
 }
 
 const TTL_MS = 30_000;
-const MAX_HOSTS = 10_000;
+const MAX_SERVED = 10_000;
+const MAX_UNSERVED = 1000;
 
 export const platformOrigins = [
   ...new Set(
@@ -17,44 +18,84 @@ export const platformOrigins = [
 ];
 const platformHosts = platformOrigins.map((origin) => new URL(origin).host);
 
-const hosts = new Map<
-  string,
-  { expires: number; store: HostStore | undefined }
->();
+const served = new Map<string, { expires: number; store: HostStore }>();
+const unserved = new Map<string, number>();
 
 export const allowedHosts = [...platformHosts];
 
+const syncAllowed = () => {
+  allowedHosts.splice(
+    platformHosts.length,
+    allowedHosts.length,
+    ...served.keys(),
+  );
+};
+
 let generation = 0;
 
-const allow = (host: string, served: boolean) => {
-  const at = allowedHosts.indexOf(host);
-  if (served && at === -1) {
-    allowedHosts.push(host);
-  } else if (!served && at !== -1 && !platformHosts.includes(host)) {
-    allowedHosts.splice(at, 1);
+const evictOldest = (map: Map<string, unknown>, max: number) => {
+  const [oldest] = map.keys();
+  if (map.size >= max && oldest !== undefined) {
+    map.delete(oldest);
   }
 };
+
+function remember(host: string, store: HostStore | undefined) {
+  const wasServed = served.delete(host);
+  unserved.delete(host);
+  const expires = Date.now() + TTL_MS;
+  if (store) {
+    evictOldest(served, MAX_SERVED);
+    served.set(host, { expires, store });
+  } else {
+    evictOldest(unserved, MAX_UNSERVED);
+    unserved.set(host, expires);
+  }
+  if (store || wasServed) {
+    syncAllowed();
+  }
+}
 
 export async function storeOfHost(
   host: string,
 ): Promise<HostStore | undefined> {
   const key = host.toLowerCase();
-  const hit = hosts.get(key);
-  if (hit && hit.expires > Date.now()) {
+  const now = Date.now();
+  const hit = served.get(key);
+  if (hit && hit.expires > now) {
     return hit.store;
+  }
+  if ((unserved.get(key) ?? 0) > now) {
+    return undefined;
   }
   const read = generation;
   const store = await hostStore(key);
   if (read !== generation) {
     return await storeOfHost(key);
   }
-  if (hosts.size >= MAX_HOSTS) {
-    hosts.clear();
-    allowedHosts.splice(0, allowedHosts.length, ...platformHosts);
-  }
-  hosts.set(key, { expires: Date.now() + TTL_MS, store });
-  allow(key, Boolean(store));
+  remember(key, store);
   return store;
+}
+
+export function sweepHosts() {
+  const now = Date.now();
+  let changed = false;
+  for (const [host, { expires }] of served) {
+    if (expires > now) {
+      break;
+    }
+    served.delete(host);
+    changed = true;
+  }
+  for (const [host, expires] of unserved) {
+    if (expires > now) {
+      break;
+    }
+    unserved.delete(host);
+  }
+  if (changed) {
+    syncAllowed();
+  }
 }
 
 const parse = (origin: string | null | undefined) => {
@@ -78,9 +119,10 @@ export const isTrustedOrigin = async (origin: string | null | undefined) =>
 export const forgetHosts = (written: readonly string[]) => {
   generation += 1;
   for (const host of written) {
-    hosts.delete(host);
-    allow(host, false);
+    served.delete(host);
+    unserved.delete(host);
   }
+  syncAllowed();
 };
 
 export async function storeOfShopMcp(resource: string) {

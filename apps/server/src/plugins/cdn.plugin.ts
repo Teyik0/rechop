@@ -65,7 +65,10 @@ const kinds = {
   categories: () => [tag.categories],
   category: (category) =>
     typeof category.id === "string" ? [tag.category(category.id)] : undefined,
-  storeLocales: () => [],
+  storeLocales: (_, params) =>
+    typeof params.storeId === "string"
+      ? [tag.store(params.storeId)]
+      : undefined,
   host: (store, params) =>
     typeof store.id === "string" && typeof params.host === "string"
       ? [tag.store(store.id), tag.host(params.host)]
@@ -98,11 +101,8 @@ export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
       if (locale) {
         tags.push(tag.locale(locale));
       }
-      if (typeof storeId === "string") {
-        tags.push(
-          tag.store(storeId),
-          ...(locale ? [tag.storeLocale(storeId, locale)] : []),
-        );
+      if (typeof storeId === "string" && locale) {
+        tags.push(tag.storeLocale(storeId, locale));
       }
       if (tags.length > MAX_TAGS) {
         return;

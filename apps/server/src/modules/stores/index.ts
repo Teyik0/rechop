@@ -42,7 +42,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "list_stores",
         description:
-          "List the organization's stores with the languages each one serves (its default first among them) and its domains.",
+          "List the organization's stores with the languages each one serves (its default first) and the domains the platform serves it on.",
       },
     },
     async ({ organizationId }) => await storeService.list({ organizationId }),
@@ -77,7 +77,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "update_store",
         description:
-          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }), its default language (defaultLocale, one it serves) and its domains ({ add: [host], remove: [host] }). The default language cannot be removed: make another one the default in the same call. Example: { locales: { add: ["en"] }, defaultLocale: "en" }.',
+          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves). The default language cannot be removed: make another one the default in the same call. Example: { locales: { add: ["en"] }, defaultLocale: "en" }.',
       },
     },
     async ({ params, body, organizationId }) =>

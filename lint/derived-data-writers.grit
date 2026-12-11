@@ -78,5 +78,14 @@ or {
     columns = `used`,
     writer = `moveUses`,
     message = "DiscountCode.used is derived: only moveUses writes it"
-  )
+  ),
+  `$db.$write($table)` as $call where {
+    $table <: or { `storeDomainTable`, `oauthResourceTable` },
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `addDomains`),
+      JsFunctionDeclaration(id = `removeDomains`)
+    },
+    register_diagnostic(span=$call, message="A store domain and its shop MCP resource (oauth_resource) are written together: only addDomains and removeDomains write them")
+  }
 }

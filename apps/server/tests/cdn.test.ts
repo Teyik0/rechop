@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { MAX_CDN_AGE_MINUTES } from "@spice-world/server/lib/cdn";
 import { db } from "@spice-world/server/lib/db";
+import { env } from "@spice-world/server/lib/env";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import { collectionRouter } from "@spice-world/server/modules/collections";
@@ -46,7 +47,7 @@ const stripe = await mockStripe();
 const admin = { headers: { cookie: await createSessionCookie(testDb) } };
 const storefront = treaty(storeRouter);
 const shop = storefront.stores({ storeId: spiceWorldStoreId });
-const served = `store:${spiceWorldStoreId},store:${spiceWorldStoreId}:locale:${LOCALE}`;
+const served = `store:${spiceWorldStoreId}:locale:${LOCALE}`;
 const { products } = treaty(productsRouter, admin);
 const { categories } = treaty(categoryRouter, admin);
 const { collections } = treaty(collectionRouter, admin);
@@ -117,7 +118,7 @@ describe.concurrent("CDN cache", () => {
       ]);
       expect(results.map(tagOf)).toEqual([
         `products,locale:${LOCALE},${served}`,
-        `products,store:${spiceWorldStoreId}`,
+        "products",
         null,
         null,
       ]);
@@ -174,7 +175,6 @@ describe.concurrent("CDN cache", () => {
           `product:${a.productId}`,
           `product:${b.productId}`,
           `locale:${LOCALE}`,
-          `store:${spiceWorldStoreId}`,
           `store:${spiceWorldStoreId}:locale:${LOCALE}`,
         ].sort(),
       );
@@ -192,7 +192,7 @@ describe.concurrent("CDN cache", () => {
       ]);
       expect(results.map(tagOf)).toEqual([
         `categories,locale:${LOCALE},${served}`,
-        `categories,store:${spiceWorldStoreId}`,
+        "categories",
         `category:${category.id},locale:${LOCALE},${served}`,
         null,
         null,
@@ -242,7 +242,7 @@ describe.concurrent("CDN cache", () => {
     });
 
     test("with the CORS vary kept and no request header copied", async () => {
-      const origin = `http://${SHOP_HOSTS[0]}`;
+      const { origin } = new URL(env.DASHBOARD_URL);
       const app = new Elysia().use(corsPlugin).use(storeRouter);
       const response = await app.handle(
         new Request(
@@ -590,7 +590,6 @@ describe.concurrent("CDN cache", () => {
           "categories",
           offered,
           `locale:${LOCALE}`,
-          `store:${spiceWorldStoreId}`,
           `store:${spiceWorldStoreId}:locale:${LOCALE}`,
         ].sort(),
       );

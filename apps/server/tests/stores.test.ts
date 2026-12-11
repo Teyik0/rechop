@@ -1,14 +1,17 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { authIssuer, env } from "@spice-world/server/lib/env";
+import { originOf } from "@spice-world/server/lib/origins";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { storeRouter } from "@spice-world/server/modules/stores";
+import { auth } from "@spice-world/server/plugins/auth.plugin";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { SQL } from "bun";
 import { DrizzleQueryError, eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 
-import { localeTable, storeDomainTable, storeTable } from "../drizzle/schema";
+import { localeTable, storeLocaleTable, storeTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   createSessionCookie,
@@ -17,6 +20,7 @@ import {
   LOCALE,
   randomLowerString,
 } from "./utils/helper";
+import { serveDomains } from "./utils/stores";
 import { recordPurges } from "./utils/vercel";
 
 const ENGLISH = "en" as const;
@@ -50,27 +54,37 @@ const createStore = async ({
     handle,
     locales: served,
     defaultLocale,
-    domains,
   });
   expect(error).toBeNull();
   expectDefined(data);
-  return data;
+  await serveDomains(testDb, data.id, { add: domains });
+  return { ...data, domains: domains.toSorted() };
 };
 
-const allowedOrigin = async (host: string) => {
-  const response = await cors.handle(
-    new Request(`http://localhost/stores/host/${host}`, {
-      headers: { origin: `https://${host}` },
-    }),
+const issuerOn = async (host: string) => {
+  const response = await auth.handler(
+    new Request(`${originOf(host)}/api/auth/.well-known/openid-configuration`),
   );
-  return response.headers.get("access-control-allow-origin");
+  return ((await response.json()) as { issuer: string }).issuer;
+};
+
+const violation = async (write: () => Promise<unknown>) => {
+  try {
+    await write();
+  } catch (error) {
+    return error instanceof DrizzleQueryError &&
+      error.cause instanceof SQL.PostgresError
+      ? error.cause.constraint
+      : error;
+  }
+  return "written";
 };
 
 describe.concurrent("Stores", () => {
   test("serves each domain the languages of its own store", async () => {
     const [french, bilingual] = await Promise.all([
       createStore(),
-      createStore({ served: [LOCALE, ENGLISH], defaultLocale: ENGLISH }),
+      createStore({ served: [ENGLISH, LOCALE], defaultLocale: LOCALE }),
     ]);
     const [frenchHost] = french.domains;
     const [bilingualHost] = bilingual.domains;
@@ -90,8 +104,8 @@ describe.concurrent("Stores", () => {
       id: bilingual.id,
       name: bilingual.name,
       locales: [
-        { code: ENGLISH, isDefault: true },
-        { code: LOCALE, isDefault: false },
+        { code: LOCALE, isDefault: true },
+        { code: ENGLISH, isDefault: false },
       ],
     });
 
@@ -195,7 +209,6 @@ describe.concurrent("Stores", () => {
     const { result, stale, gone } = await recordPurges(() =>
       stores({ storeId: store.id }).patch({
         locales: { add: [LOCALE], remove: [] },
-        domains: {},
       }),
     );
     expect(result.data).toEqual(store);
@@ -214,85 +227,70 @@ describe.concurrent("Stores", () => {
     expect(gone).toEqual([`store:${store.id}:locale:${ENGLISH}`]);
   });
 
-  test("trusts the origin of a domain while a store serves it", async () => {
+  test("takes no domain from a merchant: only the platform writes them", async () => {
     const store = await createStore({ domains: [] });
     const host = domain();
-    expect(await allowedOrigin(host)).toBeNull();
-
-    const added = await stores({ storeId: store.id }).patch({
-      domains: { add: [host] },
-    });
-    expect(added.data?.domains).toEqual([host]);
-    expect(await allowedOrigin(host)).toBe(`https://${host}`);
-
-    const { result, gone } = await recordPurges(() =>
-      stores({ storeId: store.id }).patch({ domains: { remove: [host] } }),
-    );
-    expect(result.data?.domains).toEqual([]);
-    expect(gone).toEqual([`host:${host}`]);
-    expect(await allowedOrigin(host)).toBeNull();
+    const [created, patched] = await Promise.all([
+      stores.post({
+        name: "Squatter",
+        handle: `shop-${randomLowerString(10)}`,
+        locales: [LOCALE],
+        defaultLocale: LOCALE,
+        domains: [host],
+      } as never),
+      stores({ storeId: store.id }).patch({
+        domains: { add: [host] },
+      } as never),
+    ]);
+    expect(created.error).toMatchObject({ status: 422 });
+    expect(patched.error).toMatchObject({ status: 422 });
+    const { error } = await anyone.stores.host({ host }).get();
+    expect(error).toMatchObject({ status: 404 });
   });
 
-  test("gives a domain to one store only", async () => {
-    const first = await createStore();
-    const [host] = first.domains;
+  test("lets Better Auth trust a domain only while a store serves it", async () => {
+    const store = await createStore({ domains: [] });
+    const host = domain();
+    const platform = authIssuer(env.BETTER_AUTH_URL);
+    expect(await anyone.stores.host({ host }).get()).toMatchObject({
+      status: 404,
+    });
+    expect(await issuerOn(host)).toBe(platform);
+
+    await serveDomains(testDb, store.id, { add: [host] });
+    expect(await anyone.stores.host({ host }).get()).toMatchObject({
+      status: 200,
+    });
+    expect(await issuerOn(host)).toBe(authIssuer(originOf(host)));
+
+    await serveDomains(testDb, store.id, { remove: [host] });
+    expect(await issuerOn(host)).toBe(platform);
+  });
+
+  test("answers CORS for the platform only: a storefront calls the API on its own domain", async () => {
+    const { domains } = await createStore();
+    const [host] = domains;
     expectDefined(host);
-    const second = await createStore({ domains: [] });
-    const { error } = await stores({ storeId: second.id }).patch({
-      domains: { add: [host] },
-    });
-    expect(error).toMatchObject({
-      status: 409,
-      value: { code: "STORE_DOMAIN_TAKEN" },
-    });
-  });
-
-  test("refuses a domain written another way than browsers send it", async () => {
-    const store = await createStore({ domains: [] });
-    const host = domain();
-    const [defaultPort, outOfRange, loopbackPort, address] = await Promise.all(
-      [`${host}:443`, `${host}:65536`, "localhost:80", "1.2.3.4"].map((alias) =>
-        stores({ storeId: store.id }).patch({ domains: { add: [alias] } }),
+    const [platform, storefront] = await Promise.all(
+      [new URL(env.DASHBOARD_URL).origin, originOf(host)].map((origin) =>
+        cors.handle(
+          new Request(`http://localhost/stores/host/${host}`, {
+            headers: { origin },
+          }),
+        ),
       ),
     );
-    expect(defaultPort?.error).toMatchObject({ status: 422 });
-    expect(outOfRange?.error).toMatchObject({ status: 422 });
-    expect(loopbackPort?.error).toMatchObject({ status: 422 });
-    expect(address?.error).toMatchObject({ status: 422 });
-    const created = await stores.post({
-      name: "Aliased",
-      handle: `shop-${randomLowerString(10)}`,
-      locales: [LOCALE],
-      defaultLocale: LOCALE,
-      domains: [`${host}:443`],
-    });
-    expect(created.error).toMatchObject({ status: 422 });
-    const { data } = await stores({ storeId: store.id }).get();
-    expect(data?.domains).toEqual([]);
+    expect(platform?.headers.get("access-control-allow-origin")).toBe(
+      new URL(env.DASHBOARD_URL).origin,
+    );
+    expect(storefront?.headers.get("access-control-allow-origin")).toBeNull();
   });
 
-  test("keeps a domain canonical in the database too, for writes outside the API", async () => {
+  test("keeps a domain canonical in the database, for every writer", async () => {
     const store = await createStore({ domains: [] });
-    const [row] = await testDb.db
-      .select({ organizationId: storeTable.organizationId })
-      .from(storeTable)
-      .where(eq(storeTable.id, store.id));
-    expectDefined(row);
-    const { organizationId } = row;
     const host = domain();
-    const violation = async (alias: string) => {
-      try {
-        await testDb.db
-          .insert(storeDomainTable)
-          .values({ host: alias, storeId: store.id, organizationId });
-      } catch (error) {
-        return error instanceof DrizzleQueryError &&
-          error.cause instanceof SQL.PostgresError
-          ? error.cause.constraint
-          : error;
-      }
-      return "inserted";
-    };
+    const labels = `${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(63)}`;
+    const longest = `${labels}.${"d".repeat(59)}`;
     expect(
       await Promise.all(
         [
@@ -302,7 +300,10 @@ describe.concurrent("Stores", () => {
           "0x7f000001",
           `${host}:0443`,
           `${host}:65536`,
-        ].map(violation),
+          `${longest}d`,
+        ].map((alias) =>
+          violation(() => serveDomains(testDb, store.id, { add: [alias] })),
+        ),
       ),
     ).toEqual([
       "StoreDomain_host_canonical",
@@ -311,40 +312,46 @@ describe.concurrent("Stores", () => {
       "StoreDomain_host_canonical",
       "StoreDomain_host_check",
       "StoreDomain_host_check",
+      "StoreDomain_host_check",
     ]);
-    const kept = [`${host}:8443`, "localhost:443", "127.0.0.1:4174"];
-    await testDb.db.insert(storeDomainTable).values(
-      kept.map((canonical) => ({
-        host: canonical,
-        storeId: store.id,
-        organizationId,
-      })),
-    );
+    const kept = [`${host}:8443`, "localhost:443", "127.0.0.1:4174", longest];
+    await serveDomains(testDb, store.id, { add: kept });
     const { data } = await stores({ storeId: store.id }).get();
-    expect(data?.domains.toSorted()).toEqual(kept.toSorted());
+    expect(data?.domains).toEqual(kept.toSorted());
   });
 
-  test("serves at most ten domains a store, and swaps one in the same call", async () => {
-    const hosts = Array.from({ length: 10 }, domain);
-    const store = await createStore({ domains: hosts });
-    const extra = domain();
-    const full = await stores({ storeId: store.id }).patch({
-      domains: { add: [extra] },
-    });
-    expect(full.error).toMatchObject({
-      status: 409,
-      value: { code: "STORE_DOMAINS_FULL" },
-    });
-    expect(await allowedOrigin(extra)).toBeNull();
-    const [first] = hosts;
-    expectDefined(first);
-    const { data, error } = await stores({ storeId: store.id }).patch({
-      domains: { add: [extra], remove: [first] },
-    });
-    expect(error).toBeNull();
-    expect(data?.domains).toHaveLength(10);
-    expect(data?.domains).toContain(extra);
-    expect(data?.domains).not.toContain(first);
+  test("keeps one default language and a short name in the database, for every writer", async () => {
+    const store = await createStore({ served: [LOCALE, ENGLISH] });
+    expect(
+      await Promise.all([
+        violation(() =>
+          testDb.db
+            .update(storeLocaleTable)
+            .set({ isDefault: false })
+            .where(eq(storeLocaleTable.storeId, store.id)),
+        ),
+        violation(() =>
+          testDb.db
+            .delete(storeLocaleTable)
+            .where(eq(storeLocaleTable.storeId, store.id)),
+        ),
+        violation(() =>
+          testDb.db
+            .update(storeTable)
+            .set({ name: "" })
+            .where(eq(storeTable.id, store.id)),
+        ),
+      ]),
+    ).toEqual([
+      "StoreLocale_default_check",
+      "StoreLocale_default_check",
+      "Store_name_check",
+    ]);
+    const { data } = await stores({ storeId: store.id }).get();
+    expect(data?.locales).toEqual([
+      { code: LOCALE, isDefault: true },
+      { code: ENGLISH, isDefault: false },
+    ]);
   });
 
   test("refuses a handle another store uses or that names a platform host", async () => {

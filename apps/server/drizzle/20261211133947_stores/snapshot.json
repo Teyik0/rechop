@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "dc51dd49-cb2a-45c2-908d-3cae3ff2bdf6",
+  "id": "5972508a-8029-4221-be4c-aef8c9a4e594",
   "prevIds": [
     "3891e114-d100-4b37-bdc2-aa2121ef422a",
     "382e9c85-ee45-4f8e-9e13-8ba0e9a09ca3"
@@ -530,22 +530,6 @@
       "row": {
         "schema": "public",
         "table": "Store",
-        "name": "archivedAt",
-        "type": "timestamp(3) with time zone",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "Store",
         "name": "createdAt",
         "type": "timestamp(3) with time zone",
         "typeSchema": null,
@@ -749,7 +733,7 @@
           "organizationId"
         ],
         "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
+        "onDelete": "RESTRICT",
         "entityType": "fks"
       }
     },
@@ -863,7 +847,17 @@
         "schema": "public",
         "table": "StoreDomain",
         "name": "StoreDomain_host_check",
-        "value": "\"host\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[0-9]{1,5})?$'",
+        "value": "\"host\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$' and char_length(\"host\") <= 251",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "StoreDomain_host_canonical",
+        "value": "\"host\" !~ '^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost):80$' and (\"host\" !~ ':443$' or \"host\" ~ '^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost):') and (\"host\" !~ '(?:^|\\.)(?:[0-9]+|0x[0-9a-f]*)(?::[0-9]+)?$' or \"host\" ~ '^127\\.0\\.0\\.1(?::|$)')",
         "entityType": "checks"
       }
     },
@@ -874,6 +868,16 @@
         "table": "Store",
         "name": "Store_handle_check",
         "value": "\"handle\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$' and \"handle\" not in ('api', 'app', 'www')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_name_check",
+        "value": "char_length(\"name\") between 1 and 100",
         "entityType": "checks"
       }
     }
