@@ -1,5 +1,5 @@
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
-import { catchConstraints, db } from "@spice-world/server/lib/db";
+import { catchConstraints, withTenant } from "@spice-world/server/lib/db";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { status } from "elysia";
 
@@ -25,6 +25,7 @@ import {
   CollectionProductNotFound,
 } from "./errors";
 import {
+  collectionColumns,
   find,
   missingProducts,
   setProducts,
@@ -38,41 +39,51 @@ import { writeCollectionName } from "./helpers/translations";
 import type * as CollectionModel from "./model";
 
 export const collectionService = {
-  async get() {
-    const rows = await db.query.collection.findMany({
-      orderBy: (collection) => [
-        asc(
-          sql`${db
-            .select({ name: collectionTranslationTable.name })
-            .from(collectionTranslationTable)
-            .where(
-              and(
-                eq(collectionTranslationTable.collectionId, collection.id),
-                eq(collectionTranslationTable.locale, sql`${defaultLocale}`),
-              ),
-            )}`,
-        ),
-        asc(collection.id),
-      ],
-      with: withItems,
-    });
+  async get({ organizationId }: { organizationId: string }) {
+    const rows = await withTenant(organizationId, (tx) =>
+      tx.query.collection.findMany({
+        columns: collectionColumns,
+        orderBy: (collection) => [
+          asc(
+            sql`${tx
+              .select({ name: collectionTranslationTable.name })
+              .from(collectionTranslationTable)
+              .where(
+                and(
+                  eq(collectionTranslationTable.collectionId, collection.id),
+                  eq(collectionTranslationTable.locale, sql`${defaultLocale}`),
+                ),
+              )}`,
+          ),
+          asc(collection.id),
+        ],
+        with: withItems,
+      }),
+    );
     return rows.map(shape);
   },
 
-  async getById({ id }: uuidGuard) {
-    return (await find(id)) ?? new CollectionNotFound();
+  async getById({
+    id,
+    organizationId,
+  }: uuidGuard & { organizationId: string }) {
+    return (
+      (await withTenant(organizationId, (tx) => find(id, tx))) ??
+      new CollectionNotFound()
+    );
   },
 
   async post({
+    organizationId,
     handle,
     translations,
     productIds = [],
-  }: CollectionModel.postBody) {
+  }: CollectionModel.postBody & { organizationId: string }) {
     const id = Bun.randomUUIDv7();
     const name = createdTexts(translations);
     const collection = await catchConstraints(
       [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const [invalid] = [
           ...translationProblems(await lockLocales(tx), {
             created: [{ field: "translations", texts: name }],
@@ -93,23 +104,26 @@ export const collectionService = {
     }
     // product listings filter by collection; collections themselves are never cached
     return purgeOnSuccess(status("Created", collection), {
-      stale: [tag.products],
+      stale: [tag.products(organizationId)],
     });
   },
 
   async patch({
+    organizationId,
     id,
     handle,
     translations,
     products,
     productIds: ordered,
     expectedVersion,
-  }: uuidGuard & CollectionModel.patchBody & ExpectedVersion) {
+  }: uuidGuard &
+    CollectionModel.patchBody &
+    ExpectedVersion & { organizationId: string }) {
     let choicePacks: string[] = [];
     const attempt = () =>
       catchConstraints(
         [CollectionHandleTaken, CollectionProductNotFound, CollectionFull],
-        db.transaction(async (tx) => {
+        withTenant(organizationId, async (tx) => {
           const reviewed = await reviewPatch(tx, id, {
             translations,
             products,
@@ -150,20 +164,22 @@ export const collectionService = {
     const result = await settle(attempt);
     return purgeOnSuccess(result, {
       stale: [
-        tag.products,
+        tag.products(organizationId),
         tag.collection(id),
         ...choicePacks.map(tag.product),
       ],
     });
   },
 
-  async delete({ id }: uuidGuard) {
+  async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {
     const deleted = await catchConstraints(
       [CollectionInBundle],
-      db
-        .delete(collectionTable)
-        .where(eq(collectionTable.id, id))
-        .returning({ id: collectionTable.id }),
+      withTenant(organizationId, (tx) =>
+        tx
+          .delete(collectionTable)
+          .where(eq(collectionTable.id, id))
+          .returning({ id: collectionTable.id }),
+      ),
     );
     if (deleted instanceof Error) {
       return deleted;
@@ -172,7 +188,7 @@ export const collectionService = {
       return new CollectionNotFound();
     }
     return purgeOnSuccess(status("OK"), {
-      stale: [tag.products, tag.collection(id)],
+      stale: [tag.products(organizationId), tag.collection(id)],
     });
   },
 };

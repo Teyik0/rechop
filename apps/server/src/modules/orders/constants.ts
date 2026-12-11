@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 
 import type * as OrderModel from "./model";
 
+export const NO_TENANT = "";
 export const CHECKOUT_HOLD_MS = 35 * 60 * 1000;
 export const HOLD_REPLACEABLE_AFTER = "30 seconds";
 export const STALE_BATCH = 20;

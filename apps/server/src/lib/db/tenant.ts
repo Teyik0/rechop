@@ -9,3 +9,5 @@ export const setTenant = async (
     sql`select set_config('app.organization_id', ${organizationId}, true)`,
   );
 };
+
+export const currentTenant = sql<string>`current_setting('app.organization_id', true)`;

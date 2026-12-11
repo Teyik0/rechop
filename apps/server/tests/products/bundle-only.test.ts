@@ -276,10 +276,12 @@ describe.concurrent("Variants sold only inside packs", () => {
     expect(await shopList(category.id)).toEqual([]);
 
     const buyerCart = await shopper();
-    const { data: cart, error } = await buyerCart.account.cart.patch(
-      { items: { add: [{ variantId: published.variant.id, quantity: 1 }] } },
-      { query: { locale: LOCALE } },
-    );
+    const { data: cart, error } = await buyerCart
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: published.variant.id, quantity: 1 }] } },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toBeNull();
     expect(cart?.lines).toMatchObject([
       { variantId: published.variant.id, issue: null },
@@ -298,10 +300,12 @@ describe.concurrent("Variants sold only inside packs", () => {
     const { product } = await spice([{ price: 300 }, { price: 900 }]);
     const [small, large] = variantsOf(product);
     const cart = await shopper();
-    const { error: kept } = await cart.account.cart.patch(
-      { items: { add: [{ variantId: small.id, quantity: 2 }] } },
-      { query: { locale: LOCALE } },
-    );
+    const { error: kept } = await cart
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: small.id, quantity: 2 }] } },
+        { query: { locale: LOCALE } },
+      );
     expect(kept).toBeNull();
 
     await editVariants(product, [
@@ -309,18 +313,22 @@ describe.concurrent("Variants sold only inside packs", () => {
       { id: large.id, bundleOnly: true },
     ]);
 
-    const { error: added } = await cart.account.cart.patch(
-      { items: { add: [{ variantId: large.id, quantity: 1 }] } },
-      { query: { locale: LOCALE } },
-    );
+    const { error: added } = await cart
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: large.id, quantity: 1 }] } },
+        { query: { locale: LOCALE } },
+      );
     expect(added).toMatchObject({
       status: 409,
       value: { code: "VARIANT_BUNDLE_ONLY", ids: [large.id] },
     });
 
-    const { data: lines } = await cart.account.cart.get({
-      query: { locale: LOCALE },
-    });
+    const { data: lines } = await cart
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     expect(lines?.lines).toMatchObject([
       { variantId: small.id, issue: "BUNDLE_ONLY", available: null },
     ]);

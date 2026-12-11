@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { db } from "@spice-world/server/lib/db";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { eq, notExists } from "drizzle-orm";
 
@@ -22,6 +21,8 @@ import {
   randomLowerString,
 } from "../utils/helper";
 import { api, filePath1, queuedImages, uploads } from "./setup";
+
+const { db } = testDb;
 
 const fr = (text: string) => ({ [LOCALE]: text });
 const attribute = (name: string, values: string[]) => ({

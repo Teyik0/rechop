@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { db } from "@spice-world/server/lib/db";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { MAX_BULK_PRODUCTS } from "@spice-world/server/modules/products/model";
@@ -86,7 +85,10 @@ const imageKeys = (image: {
 }) => [image.keyThumb, image.keyMedium, image.keyLarge];
 
 const queued = (keys: string[]) =>
-  db.$count(imageDeletionTable, inArray(imageDeletionTable.fileKey, keys));
+  testDb.db.$count(
+    imageDeletionTable,
+    inArray(imageDeletionTable.fileKey, keys),
+  );
 
 describe.concurrent("products", () => {
   it("returns the same object from post, patch, getById and getBySlug", async () => {
@@ -281,10 +283,10 @@ describe.concurrent("products", () => {
   it("refuses to delete a product with comments and keeps its images", async () => {
     const { product } = await setup();
     const userId = randomLowerString(16);
-    await db
+    await testDb.db
       .insert(userTable)
       .values({ id: userId, name: userId, email: `${userId}@test.dev` });
-    await db.insert(commentTable).values({
+    await testDb.db.insert(commentTable).values({
       id: Bun.randomUUIDv7(),
       text: "avis",
       productId: product.id,
@@ -573,7 +575,9 @@ describe.concurrent("products", () => {
       ).data,
     ).toEqual(product);
     expect(
-      await db.query.product.findFirst({ where: { translations: { name } } }),
+      await testDb.db.query.product.findFirst({
+        where: { translations: { name } },
+      }),
     ).toBeUndefined();
   });
 

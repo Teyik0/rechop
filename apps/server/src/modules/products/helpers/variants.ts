@@ -1,7 +1,7 @@
-import { db } from "@spice-world/server/lib/db";
 import type { Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   attributeValueToProductVariantTable,
@@ -19,7 +19,7 @@ import type * as ProductModel from "../model";
 export type StockRefs = Map<string, string>;
 
 export const variantLabel = (locale: languageCode | SQL) =>
-  sql<string | null>`coalesce(${db
+  sql<string | null>`coalesce(${new QueryBuilder()
     .select({
       label: sql`string_agg(${attributeValueTranslationTable.value}, ' · ' order by ${attributeValueTranslationTable.attributeValueId})`,
     })
@@ -36,7 +36,7 @@ export const variantLabel = (locale: languageCode | SQL) =>
     )
     .where(
       eq(attributeValueToProductVariantTable.b, productVariantTable.id),
-    )}, ${db
+    )}, ${new QueryBuilder()
     .select({ name: bundleVariantTranslationTable.name })
     .from(bundleVariantTranslationTable)
     .where(

@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { db } from "@spice-world/server/lib/db";
 import { productsRouter } from "@spice-world/server/modules/products";
 
 import { commentTable, userTable } from "../../drizzle/schema";
@@ -46,7 +45,7 @@ describe.concurrent("GET /products/:id/comments", () => {
       ],
     });
     const now = new Date();
-    const [user] = await db
+    const [user] = await testDb.db
       .insert(userTable)
       .values({
         id: randomLowerString(16),
@@ -57,7 +56,7 @@ describe.concurrent("GET /products/:id/comments", () => {
       .returning();
     expectDefined(user);
     if (count) {
-      await db.insert(commentTable).values(
+      await testDb.db.insert(commentTable).values(
         Array.from({ length: count }, (_, i) => ({
           id: crypto.randomUUID(),
           text: `avis ${i}`,

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import { db } from "@spice-world/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 
 import {
@@ -29,6 +28,8 @@ import {
   queuedImages,
   uploads,
 } from "./setup";
+
+const { db } = testDb;
 
 const fr = (text: string) => ({ [LOCALE]: text });
 const at = (version: number) => ({ headers: { "x-version": version } });
@@ -1150,6 +1151,7 @@ describe.concurrent("category PATCH", () => {
         retained,
         {
           id: expect.any(String),
+          organizationId: category.organizationId,
           attributeId: attribute.id,
           value: "added",
           createdAt: expect.any(Date),

@@ -1,4 +1,3 @@
-import { db } from "@spice-world/server/lib/db";
 import type { Tx } from "@spice-world/server/lib/db";
 import type { AnyColumn, SQL } from "drizzle-orm";
 import {
@@ -19,6 +18,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   discountCodeTable,
@@ -44,7 +44,7 @@ export const liveAt = (at: SQL) =>
     or(isNull(discountTable.endsAt), gt(discountTable.endsAt, at)),
   );
 const redeemable = exists(
-  db
+  new QueryBuilder()
     .select({ id: discountCodeTable.id })
     .from(discountCodeTable)
     .where(
@@ -59,7 +59,7 @@ const redeemable = exists(
 );
 const lacks = (role: "BUY" | "GET") =>
   notExists(
-    db
+    new QueryBuilder()
       .select({ id: discountTargetTable.id })
       .from(discountTargetTable)
       .where(
@@ -81,7 +81,7 @@ export const state = sql<DiscountModel.discountState>`case
   when not (${discountTable.automatic} or ${redeemable}) then 'used_up'
   else 'live' end`;
 
-const names = sql<Texts>`(${db
+const names = sql<Texts>`(${new QueryBuilder()
   .select({
     names: sql`jsonb_object_agg(${discountTranslationTable.locale}, ${discountTranslationTable.name})`,
   })
@@ -112,7 +112,7 @@ export const searched = (q?: string) =>
   q
     ? or(
         exists(
-          db
+          new QueryBuilder()
             .select({ id: discountTranslationTable.discountId })
             .from(discountTranslationTable)
             .where(
@@ -123,7 +123,7 @@ export const searched = (q?: string) =>
             ),
         ),
         exists(
-          db
+          new QueryBuilder()
             .select({ id: discountCodeTable.id })
             .from(discountCodeTable)
             .where(
@@ -139,7 +139,7 @@ export const searched = (q?: string) =>
 export const usedBy = (discountId: SQL | AnyColumn) =>
   inArray(
     orderTable.id,
-    db
+    new QueryBuilder()
       .select({ id: orderDiscountTable.orderId })
       .from(orderDiscountTable)
       .where(eq(orderDiscountTable.discountId, discountId)),
@@ -153,7 +153,7 @@ const codeColumns = {
 };
 
 export const codesOf = (
-  tx: Tx | typeof db,
+  tx: Tx,
   { id, after, take }: DiscountModel.codesQuery & uuidGuard,
 ) =>
   tx
@@ -168,7 +168,7 @@ export const codesOf = (
     .orderBy(desc(discountCodeTable.id))
     .limit(take ?? CODES_SHOWN);
 
-export async function find(id: string, tx: Tx | typeof db = db) {
+export async function find(id: string, tx: Tx) {
   const [discount] = await tx
     .select({
       ...discountColumns,

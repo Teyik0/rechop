@@ -1,23 +1,30 @@
-import { db } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
 
 import {
   nameTexts,
   textByLocale,
   valueTexts,
 } from "../../locales/helpers/translations";
+import { CategoryNotFound } from "../errors";
+import type * as CategoryModel from "../model";
 
 export const findOptions = {
-  columns: { imageId: false as const },
+  columns: { imageId: false as const, organizationId: false as const },
   with: {
     translations: nameTexts,
-    image: { columns: { productId: false as const } },
+    image: {
+      columns: { productId: false as const, organizationId: false as const },
+    },
     attributes: {
-      columns: { categoryId: false as const },
+      columns: { categoryId: false as const, organizationId: false as const },
       orderBy: { id: "asc" as const },
       with: {
         translations: nameTexts,
         values: {
-          columns: { attributeId: false as const },
+          columns: {
+            attributeId: false as const,
+            organizationId: false as const,
+          },
           orderBy: { id: "asc" as const },
           with: { translations: valueTexts },
         },
@@ -26,10 +33,8 @@ export const findOptions = {
   },
 };
 
-export const findCategories = (
-  ids: string[],
-  tx: Pick<typeof db, "query"> = db,
-) => tx.query.category.findMany({ where: { id: { in: ids } }, ...findOptions });
+export const findCategories = (ids: string[], tx: Pick<Tx, "query">) =>
+  tx.query.category.findMany({ where: { id: { in: ids } }, ...findOptions });
 
 export const localize = ({
   translations,
@@ -53,3 +58,10 @@ export const localize = ({
     }),
   ),
 });
+
+export async function readCategory(tx: Pick<Tx, "query">, id: string) {
+  const [category] = await findCategories([id], tx);
+  return category
+    ? (localize(category) as CategoryModel.categoryResult)
+    : new CategoryNotFound();
+}

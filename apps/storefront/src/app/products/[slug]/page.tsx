@@ -84,6 +84,7 @@ export const route = defineRoute("/products/$slug/")
       kind: "SINGLE" as const,
       product,
       related: related.data.filter(({ id }) => id !== product.id).slice(0, 4),
+      storeId: store.id,
       storeName: store.name,
     };
   })
@@ -137,6 +138,7 @@ export const route = defineRoute("/products/$slug/")
           key={data.product.id}
           locale={data.locale}
           product={data.product}
+          storeId={data.storeId}
         />
         {data.related.length ? (
           <section aria-labelledby="related-title" className="px-gutter pt-24">
@@ -198,10 +200,12 @@ function ProductView({
   comments,
   locale,
   product,
+  storeId,
 }: {
   comments: commentsResult;
   locale: languageCode;
   product: publicSingleResult;
+  storeId: string;
 }) {
   const [variant, setVariant] = useState(
     () =>
@@ -313,7 +317,12 @@ function ProductView({
             </div>
           ) : null}
           {variant ? (
-            <AddToCart locale={locale} name={product.name} variant={variant} />
+            <AddToCart
+              locale={locale}
+              name={product.name}
+              storeId={storeId}
+              variant={variant}
+            />
           ) : (
             <PackOnly bundles={product.bundles} />
           )}

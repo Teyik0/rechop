@@ -1,6 +1,6 @@
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
-import { catchConstraints, db } from "@spice-world/server/lib/db";
+import { catchConstraints, withTenant } from "@spice-world/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { status } from "elysia";
 
@@ -225,13 +225,16 @@ async function componentsReady(
     : undefined;
 }
 
-export async function postBundle({
-  translations,
-  status: requestedStatus,
-  variants,
-  images,
-  collectionIds,
-}: ProductModel.bundlePostBody) {
+export async function postBundle(
+  organizationId: string,
+  {
+    translations,
+    status: requestedStatus,
+    variants,
+    images,
+    collectionIds,
+  }: ProductModel.bundlePostBody,
+) {
   const vOps = { create: variants };
   const {
     variantIds,
@@ -239,15 +242,19 @@ export async function postBundle({
     collectionIds: offered,
   } = sentComponents(vOps);
   const resulting = resultingVariants([], vOps);
-  const [components, missing] = await Promise.all([
-    readComponents(db, variantIds),
-    missingReferences({
-      collectionIds,
-      collectionsField: "collectionIds",
-      inventoryIds,
-      offeredCollectionIds: offered,
-    }),
-  ]);
+  const texts = createdTranslations(translations);
+  const [components, missing, taken] = await withTenant(organizationId, (tx) =>
+    Promise.all([
+      readComponents(tx, variantIds),
+      missingReferences(tx, {
+        collectionIds,
+        collectionsField: "collectionIds",
+        inventoryIds,
+        offeredCollectionIds: offered,
+      }),
+      nameTaken(tx, texts),
+    ]),
+  );
   const [problem] = [
     ...componentProblems(variantIds, components),
     ...optionTwiceProblems(resulting),
@@ -264,8 +271,7 @@ export async function postBundle({
   if (unpriced) {
     return unpriced;
   }
-  const texts = createdTranslations(translations);
-  if (await nameTaken(texts)) {
+  if (taken) {
     return new ProductNameTaken();
   }
   const uploaded = await uploadImages(firstName(texts), {
@@ -279,7 +285,7 @@ export async function postBundle({
   const product = await settle(() =>
     catchConstraints(
       BUNDLE_FAILURES,
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const locales = await lockLocales(tx);
         const [untranslated] = [
           ...translationProblems(locales, {
@@ -349,18 +355,23 @@ export async function postBundle({
     ? [...new Set(components.map(({ productId }) => tag.product(productId)))]
     : [];
   return purgeOnSuccess(status("Created", product), {
-    stale: [tag.products, ...held, ...offered.map(tag.collection)],
+    stale: [
+      tag.products(organizationId),
+      ...held,
+      ...offered.map(tag.collection),
+    ],
     gone: freed.map(tag.product),
   });
 }
 
-async function readLocales(read: boolean) {
-  return read ? await db.select(localeColumns).from(localeTable) : [];
+async function readLocales(tx: Pick<Tx, "select">, read: boolean) {
+  return read ? await tx.select(localeColumns).from(localeTable) : [];
 }
 
 type BundlePatch = ProductModel.patchBody & ExpectedVersion;
 
 async function reviewBundlePatch(
+  organizationId: string,
   current: ProductModel.bundleResult,
   {
     translations,
@@ -397,16 +408,20 @@ async function reviewBundlePatch(
   const resulting = resultingVariants(current.variants, vOps);
   const texts = editedTranslations(current.translations, translations);
   const edited = translations && texts;
-  const [components, missing, locales] = await Promise.all([
-    readComponents(db, variantIds),
-    missingReferences({
-      collectionIds: referenced(collections),
-      inventoryIds,
-      offeredCollectionIds: offered,
-      texts: edited,
-    }),
-    readLocales(namesEdited(vOps)),
-  ]);
+  const [components, missing, locales] = await withTenant(
+    organizationId,
+    (tx) =>
+      Promise.all([
+        readComponents(tx, variantIds),
+        missingReferences(tx, {
+          collectionIds: referenced(collections),
+          inventoryIds,
+          offeredCollectionIds: offered,
+          texts: edited,
+        }),
+        readLocales(tx, namesEdited(vOps)),
+      ]),
+  );
   const rejected = patchProblem([
     ...referenceProblems(
       { ...current, inventories: [] },
@@ -554,13 +569,14 @@ async function lockBundlePatch(
 }
 
 export async function patchBundle(
+  organizationId: string,
   current: ProductModel.bundleResult,
   body: BundlePatch,
 ) {
   const { id } = current;
   const { translations, status: requestedStatus, images: iOps } = body;
   const { collections, expectedVersion } = body;
-  const reviewed = await reviewBundlePatch(current, body);
+  const reviewed = await reviewBundlePatch(organizationId, current, body);
   if (reviewed instanceof Error || reviewed === current) {
     return reviewed;
   }
@@ -578,7 +594,7 @@ export async function patchBundle(
   const outcome = await settle(() =>
     catchConstraints(
       BUNDLE_FAILURES,
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const ready = await lockBundlePatch(
           tx,
           current,
@@ -640,6 +656,7 @@ export async function patchBundle(
     ),
   );
   const purged = productPurge(
+    organizationId,
     [id],
     renamed(translations, current.translations) ||
       requestedStatus !== undefined ||

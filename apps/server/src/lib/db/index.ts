@@ -25,11 +25,12 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const withTenant = <T>(
   organizationId: string,
   run: (tx: Tx) => Promise<T>,
+  config?: Parameters<typeof db.transaction>[1],
 ) =>
   db.transaction(async (tx) => {
     await setTenant(tx, organizationId);
     return await run(tx);
-  });
+  }, config);
 
 export async function storeShop(storeId: string) {
   const [store] = await db.execute<{
@@ -38,6 +39,13 @@ export async function storeShop(storeId: string) {
     locales: { code: languageCode; isDefault: boolean }[];
   }>(sql`select * from store_shop(${storeId})`);
   return store;
+}
+
+export async function referencedImageKeys(keys: string[]) {
+  const rows = await db.execute<{ key: string }>(
+    sql`select referenced_image_keys as key from referenced_image_keys(${pgArray(keys)}::text[])`,
+  );
+  return new Set(rows.map(({ key }) => key));
 }
 
 export async function hostStore(host: string) {

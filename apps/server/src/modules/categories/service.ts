@@ -3,7 +3,7 @@ import {
   purgeOnSuccess,
   tag,
 } from "@spice-world/server/lib/cdn";
-import { catchConstraints, db } from "@spice-world/server/lib/db";
+import { catchConstraints, withTenant } from "@spice-world/server/lib/db";
 import type { MultiSizeUploadData } from "@spice-world/server/lib/images";
 import {
   claimUploads,
@@ -21,7 +21,7 @@ import {
   imageTable,
 } from "../../../drizzle/schema";
 import { patchProblem, VersionConflict } from "../errors";
-import { lockLocales } from "../locales/helpers/queries";
+import { availableLocale, lockLocales } from "../locales/helpers/queries";
 import {
   createdTexts,
   editedTexts,
@@ -47,29 +47,44 @@ import {
   writeAttributeEdits,
 } from "./helpers/attributes";
 import { categoryProblems, emptiedAttribute, isEmpty } from "./helpers/edits";
-import { findCategories, localize } from "./helpers/queries";
+import { findCategories, localize, readCategory } from "./helpers/queries";
 import { writeCategoryName } from "./helpers/translations";
 import type * as CategoryModel from "./model";
 
 export const categoryService = {
-  async get({ locale, skip, take, name }: CategoryModel.getQuery) {
+  async get({
+    organizationId,
+    locale,
+    skip,
+    take,
+    name,
+  }: CategoryModel.getQuery & { organizationId: string }) {
     const translation = categoryTranslationTable;
-    const page = await db
-      .select({ id: translation.categoryId })
-      .from(translation)
-      .where(
-        and(
-          eq(translation.locale, locale),
-          name ? ilike(translation.name, likePattern(name)) : undefined,
-        ),
-      )
-      .orderBy(asc(translation.name))
-      .limit(take ?? 25)
-      .offset(skip ?? 0);
-    const ids = page.map(({ id }) => id);
-    const rows = new Map(
-      (await findCategories(ids)).map((row) => [row.id, row]),
-    );
+    const found = await withTenant(organizationId, async (tx) => {
+      const unavailable = await availableLocale(tx, locale);
+      if (unavailable) {
+        return unavailable;
+      }
+      const page = await tx
+        .select({ id: translation.categoryId })
+        .from(translation)
+        .where(
+          and(
+            eq(translation.locale, locale),
+            name ? ilike(translation.name, likePattern(name)) : undefined,
+          ),
+        )
+        .orderBy(asc(translation.name))
+        .limit(take ?? 25)
+        .offset(skip ?? 0);
+      const ids = page.map(({ id }) => id);
+      return { ids, categories: await findCategories(ids, tx) };
+    });
+    if (found instanceof Error) {
+      return found;
+    }
+    const { ids, categories } = found;
+    const rows = new Map(categories.map((row) => [row.id, row]));
     return ids.flatMap((id) => {
       const row = rows.get(id);
       return row
@@ -83,21 +98,29 @@ export const categoryService = {
     });
   },
 
-  async getById({ id }: uuidGuard, tx: Pick<typeof db, "query"> = db) {
-    const [category] = await findCategories([id], tx);
-    return category
-      ? (localize(category) as CategoryModel.categoryResult)
-      : new CategoryNotFound();
+  async getById({
+    id,
+    organizationId,
+  }: uuidGuard & { organizationId: string }) {
+    return await withTenant(organizationId, (tx) => readCategory(tx, id));
   },
 
-  async post({ translations, file, attributes = [] }: CategoryModel.postBody) {
+  async post({
+    organizationId,
+    translations,
+    file,
+    attributes = [],
+  }: CategoryModel.postBody & { organizationId: string }) {
     const name = createdTexts(translations);
     const created = createdAttributes(attributes);
     if (
-      await textTaken(
-        categoryTranslationTable,
-        categoryTranslationTable.name,
-        localeEntries(name),
+      await withTenant(organizationId, (tx) =>
+        textTaken(
+          tx,
+          categoryTranslationTable,
+          categoryTranslationTable.name,
+          localeEntries(name),
+        ),
       )
     ) {
       return new CategoryNameTaken();
@@ -115,7 +138,7 @@ export const categoryService = {
     const imageId = Bun.randomUUIDv7();
     const category = await catchConstraints(
       [CategoryNameTaken, AttributeNameTaken, AttributeValueTaken],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const locales = await lockLocales(tx);
         const [untranslated] = translationProblems(locales, {
           created: [
@@ -144,7 +167,7 @@ export const categoryService = {
         await tx.insert(categoryTable).values({ id, imageId });
         await writeCategoryName(tx, id, name);
         await insertAttributes(tx, id, created);
-        return await this.getById({ id }, tx);
+        return await readCategory(tx, id);
       }),
     );
     if (category instanceof Error) {
@@ -152,28 +175,35 @@ export const categoryService = {
     }
     return purgeOnSuccess(
       status("Created", category as CategoryModel.categoryResult),
-      { stale: [tag.categories, tag.attributes] },
+      {
+        stale: [tag.categories(organizationId), tag.attributes(organizationId)],
+      },
     );
   },
 
   async patch({
+    organizationId,
     id,
     translations,
     file,
     attributes,
     values,
     expectedVersion,
-  }: CategoryModel.patchBody & uuidGuard & ExpectedVersion) {
+  }: CategoryModel.patchBody &
+    uuidGuard &
+    ExpectedVersion & { organizationId: string }) {
     const name = translations && editedTexts(translations);
     const edits = { translations, attributes, values };
     let newFile: MultiSizeUploadData | null = null;
 
     if (file) {
-      const existing = await db.query.category.findFirst({
-        where: { id },
-        columns: { id: true, version: true },
-        with: { translations: nameTexts },
-      });
+      const existing = await withTenant(organizationId, (tx) =>
+        tx.query.category.findFirst({
+          where: { id },
+          columns: { id: true, version: true },
+          with: { translations: nameTexts },
+        }),
+      );
       if (!existing) {
         return new CategoryNotFound();
       }
@@ -212,7 +242,8 @@ export const categoryService = {
         AttributeValueTaken,
         AttributeValueInUse,
       ],
-      db.transaction(
+      withTenant(
+        organizationId,
         async (tx) => {
           const locales = translates ? await lockLocales(tx) : [];
           const [locked] = await tx
@@ -237,7 +268,7 @@ export const categoryService = {
             .orderBy(attributeTable.id)
             .for("update");
 
-          const current = await this.getById({ id }, tx);
+          const current = await readCategory(tx, id);
           if (current instanceof Error) {
             return current;
           }
@@ -280,30 +311,30 @@ export const categoryService = {
           }
           await writeAttributeEdits(tx, current, edits);
 
-          return await this.getById({ id }, tx);
+          return await readCategory(tx, id);
         },
         { isolationLevel: "read committed" },
       ),
     );
     return purgeOnSuccess(outcome, {
       stale: [
-        tag.categories,
-        tag.attributes,
+        tag.categories(organizationId),
+        tag.attributes(organizationId),
         tag.category(id),
-        ...(name === undefined ? [] : [tag.products]),
+        ...(name === undefined ? [] : [tag.products(organizationId)]),
       ],
       gone: (attributes?.delete ?? []).map(tag.attribute),
     });
   },
 
-  async delete({ id }: uuidGuard) {
+  async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {
     const deleted = await catchConstraints(
       [CategoryInUse],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const [deletedCategory] = await tx
           .delete(categoryTable)
           .where(eq(categoryTable.id, id))
-          .returning();
+          .returning({ imageId: categoryTable.imageId });
 
         if (!deletedCategory) {
           return new CategoryNotFound();
@@ -328,12 +359,12 @@ export const categoryService = {
       }),
     );
     return purgeOnSuccess(deleted, {
-      stale: [tag.categories, tag.attributes],
+      stale: [tag.categories(organizationId), tag.attributes(organizationId)],
       gone: [tag.category(id)],
     });
   },
 
-  async count() {
-    return await db.$count(categoryTable);
+  async count({ organizationId }: { organizationId: string }) {
+    return await withTenant(organizationId, (tx) => tx.$count(categoryTable));
   },
 };

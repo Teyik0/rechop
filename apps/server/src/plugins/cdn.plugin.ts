@@ -6,6 +6,7 @@ import { LOCALE_CODE } from "../modules/locales/model";
 type Tags = (
   value: Record<string, unknown>,
   params: Record<string, unknown>,
+  organizationId: string | undefined,
 ) => string[] | undefined;
 
 type Slots = { options: { productId?: unknown; collectionId?: unknown }[] }[];
@@ -22,10 +23,14 @@ const optionTag = ({
   return typeof collectionId === "string" ? [tag.collection(collectionId)] : [];
 };
 
-const packTags = (id: string, variants: { slots?: Slots }[]) => {
+const packTags = (
+  id: string,
+  variants: { slots?: Slots }[],
+  organizationId: string,
+) => {
   const tags = [
     tag.product(id),
-    tag.categories,
+    tag.categories(organizationId),
     ...new Set(
       variants.flatMap(({ slots = [] }) =>
         slots.flatMap(({ options }) => options.flatMap(optionTag)),
@@ -41,9 +46,14 @@ const packTags = (id: string, variants: { slots?: Slots }[]) => {
  * restricted to published products, since admins also see the others.
  */
 const kinds = {
-  products: () => [tag.products],
-  product: (product) => {
-    if (product.status !== "PUBLISHED" || typeof product.id !== "string") {
+  products: (_, __, organizationId) =>
+    organizationId ? [tag.products(organizationId)] : undefined,
+  product: (product, _, organizationId) => {
+    if (
+      product.status !== "PUBLISHED" ||
+      typeof product.id !== "string" ||
+      !organizationId
+    ) {
       return;
     }
     if (typeof product.categoryId === "string") {
@@ -59,10 +69,11 @@ const kinds = {
       ];
     }
     return product.kind === "BUNDLE" && Array.isArray(product.variants)
-      ? packTags(product.id, product.variants)
+      ? packTags(product.id, product.variants, organizationId)
       : undefined;
   },
-  categories: () => [tag.categories],
+  categories: (_, __, organizationId) =>
+    organizationId ? [tag.categories(organizationId)] : undefined,
   category: (category) =>
     typeof category.id === "string" ? [tag.category(category.id)] : undefined,
   storeLocales: (_, params) =>
@@ -75,10 +86,20 @@ const kinds = {
       : undefined,
 } satisfies Record<string, Tags>;
 
+const shopOrganization = (context: object) =>
+  "shop" in context &&
+  context.shop instanceof Object &&
+  "organizationId" in context.shop &&
+  typeof context.shop.organizationId === "string"
+    ? context.shop.organizationId
+    : undefined;
+
 /** `cdn` lets the shared CDN keep a successful response, tagged for `purgeOnSuccess`. */
 export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
   cdn: (kind: keyof typeof kinds) => ({
-    afterHandle({ params, query, request, responseValue, set }) {
+    afterHandle(context) {
+      const { params, query, request, responseValue, set } = context;
+      const organizationId = shopOrganization(context);
       if (
         responseValue instanceof ElysiaStatus ||
         request.headers.has(BYPASS_HEADER) ||
@@ -89,6 +110,7 @@ export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
       const tags = kinds[kind](
         responseValue instanceof Object ? { ...responseValue } : {},
         params,
+        organizationId,
       );
       if (!tags) {
         return;
@@ -98,8 +120,8 @@ export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
         typeof query.locale === "string" && LOCALE_CODE.test(query.locale)
           ? query.locale
           : undefined;
-      if (locale) {
-        tags.push(tag.locale(locale));
+      if (organizationId && locale) {
+        tags.push(tag.locale(organizationId, locale));
       }
       if (typeof storeId === "string" && locale) {
         tags.push(tag.storeLocale(storeId, locale));

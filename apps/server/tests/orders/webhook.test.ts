@@ -122,7 +122,10 @@ describe.concurrent("Stripe webhook", () => {
       send("checkout.session.expired", sessionOf(order)),
     );
     expect(result).toBe(200);
-    expect(stale).toEqual([expect.stringContaining("product:"), "products"]);
+    expect(stale).toEqual([
+      `org:${testDb.shopOrganizationId}:products`,
+      expect.stringContaining("product:"),
+    ]);
   });
 
   test("a duplicate completed event does not revert a refund", async () => {

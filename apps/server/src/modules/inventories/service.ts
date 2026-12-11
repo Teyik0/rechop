@@ -1,6 +1,6 @@
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
-import { catchConstraints, db } from "@spice-world/server/lib/db";
+import { catchConstraints, withTenant } from "@spice-world/server/lib/db";
 import {
   and,
   asc,
@@ -16,6 +16,7 @@ import {
   not,
   sql,
 } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import { status } from "elysia";
 
 import {
@@ -72,14 +73,22 @@ export const inventoryService = {
     state: wanted,
     owner,
     sale,
-  }: InventoryModel.getQuery) {
-    return (await stocks()
-      .where(
-        and(named(name), wanted && inState(wanted), owned(owner), onSale(sale)),
-      )
-      .orderBy(urgency, asc(inventoryTable.name), asc(inventoryTable.id))
-      .limit(take ?? 25)
-      .offset(skip ?? 0)) as InventoryModel.inventoryResult[];
+    organizationId,
+  }: InventoryModel.getQuery & { organizationId: string }) {
+    return (await withTenant(organizationId, (tx) =>
+      stocks(tx)
+        .where(
+          and(
+            named(name),
+            wanted && inState(wanted),
+            owned(owner),
+            onSale(sale),
+          ),
+        )
+        .orderBy(urgency, asc(inventoryTable.name), asc(inventoryTable.id))
+        .limit(take ?? 25)
+        .offset(skip ?? 0),
+    )) as InventoryModel.inventoryResult[];
   },
 
   async facets({
@@ -87,7 +96,8 @@ export const inventoryService = {
     state: wanted,
     owner,
     sale,
-  }: InventoryModel.facetsQuery) {
+    organizationId,
+  }: InventoryModel.facetsQuery & { organizationId: string }) {
     const byOwner = owned(owner);
     const byState = wanted && inState(wanted);
     const bySale = onSale(sale);
@@ -98,7 +108,7 @@ export const inventoryService = {
       not(isReadyStock(inventoryTable.id)),
     );
     const drawsListed = exists(
-      db
+      new QueryBuilder()
         .select({ id: orderItemTable.id })
         .from(orderItemTable)
         .innerJoin(
@@ -113,30 +123,32 @@ export const inventoryService = {
           and(eq(orderItemTable.orderId, orderTable.id), named(name), listed),
         ),
     );
-    const [[facets], openOrders] = await Promise.all([
-      db
-        .select({
-          all: tally(listed),
-          out: tally(and(listed, inState("out"))),
-          low: tally(and(listed, inState("low"))),
-          shared: tally(and(byState, bySale, isNull(productId))),
-          product: tally(and(byState, bySale, isNotNull(productId))),
-          selling: tally(and(byState, byOwner, onSale("selling"))),
-          idle: tally(and(byState, byOwner, onSale("idle"))),
-          restockOut: tally(and(toRestock, inState("out"))),
-          restockLow: tally(and(toRestock, inState("low"))),
-          reserved: tally(and(listed, gt(inventoryTable.reserved, 0))),
-          unused: tally(
-            and(listed, isNull(productId), isNull(inventoryTable.minPerUnit)),
-          ),
-        })
-        .from(inventoryTable)
-        .where(named(name)),
-      db.$count(
-        orderTable,
-        and(inArray(orderTable.status, ["PENDING", "PAID"]), drawsListed),
-      ),
-    ]);
+    const [[facets], openOrders] = await withTenant(organizationId, (tx) =>
+      Promise.all([
+        tx
+          .select({
+            all: tally(listed),
+            out: tally(and(listed, inState("out"))),
+            low: tally(and(listed, inState("low"))),
+            shared: tally(and(byState, bySale, isNull(productId))),
+            product: tally(and(byState, bySale, isNotNull(productId))),
+            selling: tally(and(byState, byOwner, onSale("selling"))),
+            idle: tally(and(byState, byOwner, onSale("idle"))),
+            restockOut: tally(and(toRestock, inState("out"))),
+            restockLow: tally(and(toRestock, inState("low"))),
+            reserved: tally(and(listed, gt(inventoryTable.reserved, 0))),
+            unused: tally(
+              and(listed, isNull(productId), isNull(inventoryTable.minPerUnit)),
+            ),
+          })
+          .from(inventoryTable)
+          .where(named(name)),
+        tx.$count(
+          orderTable,
+          and(inArray(orderTable.status, ["PENDING", "PAID"]), drawsListed),
+        ),
+      ]),
+    );
     return {
       state: {
         all: facets?.all ?? 0,
@@ -152,13 +164,24 @@ export const inventoryService = {
     };
   },
 
-  async getById({ id }: uuidGuard) {
-    return (await find(id)) ?? new InventoryNotFound();
+  async getById({
+    id,
+    organizationId,
+  }: uuidGuard & { organizationId: string }) {
+    return (
+      (await withTenant(organizationId, (tx) => find(id, tx))) ??
+      new InventoryNotFound()
+    );
   },
 
-  async products({ id, skip, take }: InventoryModel.productsQuery & uuidGuard) {
+  async products({
+    id,
+    skip,
+    take,
+    organizationId,
+  }: InventoryModel.productsQuery & uuidGuard & { organizationId: string }) {
     const drawing = consumersOf(sql`${id}::uuid`);
-    const consumers = db
+    const consumers = new QueryBuilder()
       .select({
         productId: drawing.productId,
         variants: count().as("variants"),
@@ -169,53 +192,71 @@ export const inventoryService = {
       .groupBy(drawing.productId)
       .as("byProduct");
     const cover = coverOf(consumers.productId);
-    const [found, products] = await Promise.all([
-      db.$count(inventoryTable, eq(inventoryTable.id, id)),
-      db
-        .select({
-          productId: consumers.productId,
-          productName: productTranslationTable.name,
-          productSlug: productTranslationTable.slug,
-          productImg: cover.urlThumb,
-          variants: consumers.variants,
-          minPerUnit: consumers.minPerUnit,
-          maxPerUnit: consumers.maxPerUnit,
-        })
-        .from(consumers)
-        .innerJoin(productTranslationTable, translationOf(consumers.productId))
-        .leftJoinLateral(cover, sql`true`)
-        .orderBy(asc(productTranslationTable.name), asc(consumers.productId))
-        .limit(take ?? 50)
-        .offset(skip ?? 0),
-    ]);
+    const [found, products] = await withTenant(organizationId, (tx) =>
+      Promise.all([
+        tx.$count(inventoryTable, eq(inventoryTable.id, id)),
+        tx
+          .select({
+            productId: consumers.productId,
+            productName: productTranslationTable.name,
+            productSlug: productTranslationTable.slug,
+            productImg: cover.urlThumb,
+            variants: consumers.variants,
+            minPerUnit: consumers.minPerUnit,
+            maxPerUnit: consumers.maxPerUnit,
+          })
+          .from(consumers)
+          .innerJoin(
+            productTranslationTable,
+            translationOf(consumers.productId),
+          )
+          .leftJoinLateral(cover, sql`true`)
+          .orderBy(asc(productTranslationTable.name), asc(consumers.productId))
+          .limit(take ?? 50)
+          .offset(skip ?? 0),
+      ]),
+    );
     return found
       ? (products as InventoryModel.stockProduct[])
       : new InventoryNotFound();
   },
 
-  async post({ quantity, ...stock }: InventoryModel.postBody) {
+  async post({
+    quantity,
+    organizationId,
+    ...stock
+  }: InventoryModel.postBody & { organizationId: string }) {
     const id = Bun.randomUUIDv7();
     const created = await catchConstraints(
       [StockNameTaken],
-      db.insert(inventoryTable).values({ ...stock, onHand: quantity, id }),
+      withTenant(organizationId, async (tx) => {
+        await tx
+          .insert(inventoryTable)
+          .values({ ...stock, onHand: quantity, id });
+        return (await find(id, tx)) as InventoryModel.inventoryResult;
+      }),
     );
     if (created instanceof Error) {
       return created;
     }
-    return status(
-      "Created",
-      (await find(id)) as InventoryModel.inventoryResult,
-    );
+    return status("Created", created);
   },
 
-  async patch({ id, ...body }: InventoryModel.patchBody & uuidGuard) {
+  async patch({
+    id,
+    organizationId,
+    ...body
+  }: InventoryModel.patchBody & uuidGuard & { organizationId: string }) {
     if (!Object.keys(body).length) {
-      return (await find(id)) ?? new InventoryNotFound();
+      return (
+        (await withTenant(organizationId, (tx) => find(id, tx))) ??
+        new InventoryNotFound()
+      );
     }
     let moved: Purge = {};
     const outcome = await catchConstraints(
       [StockNameTaken, InsufficientStock, StockLimitExceeded],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const locked = await lockInventory(tx, id);
         if (locked instanceof Error) {
           return locked;
@@ -239,19 +280,24 @@ export const inventoryService = {
     return purgeOnSuccess(outcome, moved);
   },
 
-  async recipe({ variantId }: InventoryModel.assemblyParams) {
-    return await readRecipe(db, variantId);
+  async recipe({
+    variantId,
+    organizationId,
+  }: InventoryModel.assemblyParams & { organizationId: string }) {
+    return await withTenant(organizationId, (tx) => readRecipe(tx, variantId));
   },
 
   async assemble({
     variantId,
     quantity,
-  }: InventoryModel.assemblyParams & InventoryModel.assembleBody) {
+    organizationId,
+  }: InventoryModel.assemblyParams &
+    InventoryModel.assembleBody & { organizationId: string }) {
     let moved: Purge = {};
     const outcome = await settle(() =>
       catchConstraints(
         [StockLimitExceeded, StockNameTaken],
-        db.transaction(async (tx) => {
+        withTenant(organizationId, async (tx) => {
           const recipe = await lockRecipe(tx, variantId);
           if (recipe === RELINKED || recipe instanceof Error) {
             return recipe;
@@ -282,12 +328,14 @@ export const inventoryService = {
   async disassemble({
     variantId,
     quantity,
-  }: InventoryModel.assemblyParams & InventoryModel.assembleBody) {
+    organizationId,
+  }: InventoryModel.assemblyParams &
+    InventoryModel.assembleBody & { organizationId: string }) {
     let moved: Purge = {};
     const outcome = await settle(() =>
       catchConstraints(
         [StockLimitExceeded],
-        db.transaction(async (tx) => {
+        withTenant(organizationId, async (tx) => {
           const recipe = await lockRecipe(tx, variantId);
           if (recipe === RELINKED || recipe instanceof Error) {
             return recipe;
@@ -317,10 +365,10 @@ export const inventoryService = {
     return purgeOnSuccess(outcome, moved);
   },
 
-  async delete({ id }: uuidGuard) {
+  async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {
     return await catchConstraints(
       [StockInBundle, StockInUse],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const locked = await lockInventory(tx, id);
         if (locked instanceof Error) {
           return locked;

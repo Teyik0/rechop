@@ -43,3 +43,10 @@ jobs:
       - name: Migrate production database
         working-directory: apps/server
         run: bun run db:migrate
+
+      # The production server connects as spice_world_app with this password (SST secret APP_DATABASE_PASSWORD).
+      - name: Log in the app role
+        working-directory: apps/server
+        env:
+          APP_DATABASE_PASSWORD: ${{ secrets.APP_DATABASE_PASSWORD }}
+        run: bun load/app-role.ts > /dev/null

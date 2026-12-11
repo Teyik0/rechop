@@ -24,8 +24,8 @@ export class ProductNameTaken extends HTTPError.id(
   "Conflict",
 ) {
   static readonly constraints = [
-    "23505:ProductTranslation_locale_name_key",
-    "23505:ProductTranslation_locale_slug_key",
+    "23505:ProductTranslation_organizationId_locale_name_key",
+    "23505:ProductTranslation_organizationId_locale_slug_key",
   ];
   override readonly detail = "A product with this name already exists";
 }
@@ -34,7 +34,7 @@ export class VariantSkuTaken extends HTTPError.id(
   "VARIANT_SKU_ALREADY_EXISTS",
   "Conflict",
 ) {
-  static readonly constraints = ["23505:ProductVariant_sku_key"];
+  static readonly constraints = ["23505:ProductVariant_organizationId_sku_key"];
   override readonly detail = "A variant with this SKU already exists";
 }
 
@@ -215,7 +215,9 @@ export class StockNameTaken extends HTTPError.id(
   "STOCK_NAME_ALREADY_EXISTS",
   "Conflict",
 ) {
-  static readonly constraints = ["23505:Inventory_productId_name_key"];
+  static readonly constraints = [
+    "23505:Inventory_organizationId_productId_name_key",
+  ];
   override readonly detail = "A stock with this name already exists";
 }
 

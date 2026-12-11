@@ -1,4 +1,4 @@
-import type { db, Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
@@ -23,11 +23,7 @@ const componentTranslation = alias(
   "componentTranslation",
 );
 
-const readSlots = (
-  tx: Tx | typeof db,
-  bundleVariantIds: string[],
-  locale: languageCode,
-) =>
+const readSlots = (tx: Tx, bundleVariantIds: string[], locale: languageCode) =>
   tx
     .select({
       bundleVariantId: bundleSlotTable.bundleVariantId,
@@ -76,11 +72,7 @@ const readSlots = (
       asc(bundleSlotOptionTable.id),
     );
 
-const readPicks = (
-  tx: Tx | typeof db,
-  variantIds: string[],
-  locale: languageCode,
-) =>
+const readPicks = (tx: Tx, variantIds: string[], locale: languageCode) =>
   tx
     .select({
       variantId: productVariantTable.id,
@@ -103,7 +95,7 @@ const readPicks = (
     )
     .where(inArray(productVariantTable.id, variantIds));
 
-const readMemberships = (tx: Tx | typeof db, productIds: string[]) =>
+const readMemberships = (tx: Tx, productIds: string[]) =>
   tx
     .select({
       collectionId: collectionProductTable.collectionId,
@@ -270,7 +262,7 @@ export const pickedVariants = (items: { selections?: Chosen[] }[]) => [
 ];
 
 export async function readPlans(
-  tx: Tx | typeof db,
+  tx: Tx,
   items: { key: string; selections?: Chosen[]; variantId: string }[],
   locale: languageCode,
   { held = true }: { held?: boolean } = {},

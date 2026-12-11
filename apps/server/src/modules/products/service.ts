@@ -4,7 +4,11 @@ import {
   tag,
 } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
-import { catchConstraints, db, SNAPSHOT } from "@spice-world/server/lib/db";
+import {
+  catchConstraints,
+  SNAPSHOT,
+  withTenant,
+} from "@spice-world/server/lib/db";
 import {
   claimUploads,
   enqueueImageCheck,
@@ -34,16 +38,15 @@ import {
   orderItemTable,
   orderTable,
   productListingTable,
-  productSlugRedirectTable,
   productTable,
   productTranslationTable,
   productVariantTable,
 } from "../../../drizzle/schema";
 import { writeCartSelections } from "../carts/helpers/selections";
-import { categoryService } from "../categories/service";
+import { readCategory } from "../categories/helpers/queries";
 import { CollectionFull } from "../collections/errors";
 import { patchProblem, VersionConflict } from "../errors";
-import { lockLocales } from "../locales/helpers/queries";
+import { availableLocale, lockLocales } from "../locales/helpers/queries";
 import {
   lockEdited,
   translationProblems,
@@ -101,6 +104,7 @@ import { pagePicks, pickOption } from "./helpers/picks";
 import { productPurge, renamed } from "./helpers/purge";
 import {
   bundleOnlyCounts,
+  bySlug,
   find,
   forSaleFilter,
   listedProduct,
@@ -143,168 +147,225 @@ import { referenceProblems } from "./validators/patch";
 import { validateStock } from "./validators/stock";
 
 export const productService = {
-  async get(query: ProductModel.getQuery & { forSale?: boolean }) {
-    const { locale, skip, take, collection, sortBy, sortDir, stock, forSale } =
-      query;
-    return await db.transaction(async (tx) => {
-      const page = tx
-        .select({ id: productTable.id })
-        .from(productTable)
-        .innerJoin(productTranslationTable, translatedIn(locale))
-        .where(listingFilters(query))
-        .$dynamic();
-      if (
-        stock ||
-        forSale ||
-        sortBy === "priceMin" ||
-        sortBy === "priceMax" ||
-        sortBy === "stock" ||
-        sortBy === "level"
-      ) {
-        page.innerJoin(productListingTable, listedProduct);
-      }
-      if (collection) {
-        page
-          .innerJoin(
-            collectionProductTable,
-            eq(collectionProductTable.productId, productTable.id),
-          )
-          .innerJoin(
-            collectionTable,
-            and(
-              eq(collectionTable.id, collectionProductTable.collectionId),
-              eq(collectionTable.handle, collection),
-            ),
-          );
-      }
-      const {
-        stockState,
-        stockDimension,
-        totalStock,
-        priceMin,
-        priceMax,
-        stockRatio: ratio,
-      } = productListingTable;
-      const sortKeys = {
-        name: [productTranslationTable.name, productTable.id],
-        createdAt: [productTable.createdAt, productTable.id],
-        updatedAt: [productTable.updatedAt, productTable.id],
-        priceMin: [priceMin, productTable.id],
-        priceMax: [priceMax, productTable.id],
-        stock: [stockState, stockDimension, totalStock, productTable.id],
-        level: [ratio, productTable.id],
-        position: [collectionProductTable.position],
-      };
-      const sort = sortBy ?? (collection ? "position" : "name");
-      const direction = sortDir === "desc" ? desc : asc;
-      const order = sortKeys[sort].map((key, index) =>
-        sort === "level" && index === 0
-          ? sql`${direction(key)} nulls last`
-          : direction(key),
-      );
-      const ids = (
-        await page
-          .orderBy(...order)
-          .limit(take ?? 25)
-          .offset(skip ?? 0)
-      ).map(({ id }) => id);
+  async get(
+    query: ProductModel.getQuery & {
+      forSale?: boolean;
+      organizationId: string;
+    },
+  ) {
+    const {
+      organizationId,
+      locale,
+      skip,
+      take,
+      collection,
+      sortBy,
+      sortDir,
+      stock,
+      forSale,
+    } = query;
+    return await withTenant(
+      organizationId,
+      async (tx) => {
+        const unavailable = await availableLocale(tx, locale);
+        if (unavailable) {
+          return unavailable;
+        }
+        const page = tx
+          .select({ id: productTable.id })
+          .from(productTable)
+          .innerJoin(productTranslationTable, translatedIn(locale))
+          .where(listingFilters(query))
+          .$dynamic();
+        if (
+          stock ||
+          forSale ||
+          sortBy === "priceMin" ||
+          sortBy === "priceMax" ||
+          sortBy === "stock" ||
+          sortBy === "level"
+        ) {
+          page.innerJoin(productListingTable, listedProduct);
+        }
+        if (collection) {
+          page
+            .innerJoin(
+              collectionProductTable,
+              eq(collectionProductTable.productId, productTable.id),
+            )
+            .innerJoin(
+              collectionTable,
+              and(
+                eq(collectionTable.id, collectionProductTable.collectionId),
+                eq(collectionTable.handle, collection),
+              ),
+            );
+        }
+        const {
+          stockState,
+          stockDimension,
+          totalStock,
+          priceMin,
+          priceMax,
+          stockRatio: ratio,
+        } = productListingTable;
+        const sortKeys = {
+          name: [productTranslationTable.name, productTable.id],
+          createdAt: [productTable.createdAt, productTable.id],
+          updatedAt: [productTable.updatedAt, productTable.id],
+          priceMin: [priceMin, productTable.id],
+          priceMax: [priceMax, productTable.id],
+          stock: [stockState, stockDimension, totalStock, productTable.id],
+          level: [ratio, productTable.id],
+          position: [collectionProductTable.position],
+        };
+        const sort = sortBy ?? (collection ? "position" : "name");
+        const direction = sortDir === "desc" ? desc : asc;
+        const order = sortKeys[sort].map((key, index) =>
+          sort === "level" && index === 0
+            ? sql`${direction(key)} nulls last`
+            : direction(key),
+        );
+        const ids = (
+          await page
+            .orderBy(...order)
+            .limit(take ?? 25)
+            .offset(skip ?? 0)
+        ).map(({ id }) => id);
 
-      const cover = db
-        .select({
-          urlThumb: imageTable.urlThumb,
-          urlMedium: imageTable.urlMedium,
-        })
-        .from(imageTable)
-        .where(
-          and(
-            eq(imageTable.productId, productTable.id),
-            eq(imageTable.position, 0),
-          ),
-        )
-        .limit(1)
-        .as("cover");
-      const pieces = db
-        .select({
-          total: sql<number>`sum(${bundleSlotTable.quantity})::int`.as("total"),
-        })
-        .from(bundleSlotTable)
-        .where(eq(bundleSlotTable.bundleProductId, productTable.id))
-        .groupBy(bundleSlotTable.bundleVariantId)
-        .as("pieces");
-      const {
-        productId: _,
-        stockRatio: __,
-        ...listed
-      } = getColumns(productListingTable);
-      const rows = await tx
-        .select({
-          ...getColumns(productTable),
-          name: productTranslationTable.name,
-          slug: productTranslationTable.slug,
-          description: productTranslationTable.description,
-          ...listed,
-          lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${db
-            .select({
-              value: sql`json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})`,
-            })
-            .from(inventoryTable)
-            .where(eq(inventoryTable.productId, productTable.id))
-            .orderBy(stockRatio, inventoryTable.id)
-            .limit(1)}`,
-          img: cover.urlThumb,
-          imgMedium: cover.urlMedium,
-          pieces: sql<
-            number | null
-          >`(select min(${pieces.total}) from ${pieces})`,
-          ...bundleOnlyCounts(!forSale),
-        })
-        .from(productTable)
-        .innerJoin(productTranslationTable, translatedIn(locale))
-        .innerJoin(productListingTable, listedProduct)
-        .leftJoinLateral(cover, sql`true`)
-        .where(inArray(productTable.id, ids));
-      const byId = new Map(rows.map((row) => [row.id, row]));
-      return ids.flatMap((id) => byId.get(id) ?? []);
-    }, SNAPSHOT);
+        const cover = tx
+          .select({
+            urlThumb: imageTable.urlThumb,
+            urlMedium: imageTable.urlMedium,
+          })
+          .from(imageTable)
+          .where(
+            and(
+              eq(imageTable.productId, productTable.id),
+              eq(imageTable.position, 0),
+            ),
+          )
+          .limit(1)
+          .as("cover");
+        const pieces = tx
+          .select({
+            total: sql<number>`sum(${bundleSlotTable.quantity})::int`.as(
+              "total",
+            ),
+          })
+          .from(bundleSlotTable)
+          .where(eq(bundleSlotTable.bundleProductId, productTable.id))
+          .groupBy(bundleSlotTable.bundleVariantId)
+          .as("pieces");
+        const {
+          productId: _,
+          stockRatio: __,
+          organizationId: ___,
+          ...listed
+        } = getColumns(productListingTable);
+        const { organizationId: ____, ...columns } = getColumns(productTable);
+        const rows = await tx
+          .select({
+            ...columns,
+            name: productTranslationTable.name,
+            slug: productTranslationTable.slug,
+            description: productTranslationTable.description,
+            ...listed,
+            lowestStock: sql<ProductModel.productListItem["lowestStock"]>`${tx
+              .select({
+                value: sql`json_build_object('available', ${available}, 'lowStockAt', ${inventoryTable.lowStockAt}, 'dimension', ${inventoryTable.dimension})`,
+              })
+              .from(inventoryTable)
+              .where(eq(inventoryTable.productId, productTable.id))
+              .orderBy(stockRatio, inventoryTable.id)
+              .limit(1)}`,
+            img: cover.urlThumb,
+            imgMedium: cover.urlMedium,
+            pieces: sql<
+              number | null
+            >`(select min(${pieces.total}) from ${pieces})`,
+            ...bundleOnlyCounts(!forSale),
+          })
+          .from(productTable)
+          .innerJoin(productTranslationTable, translatedIn(locale))
+          .innerJoin(productListingTable, listedProduct)
+          .leftJoinLateral(cover, sql`true`)
+          .where(inArray(productTable.id, ids));
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        return ids.flatMap((id) => byId.get(id) ?? []);
+      },
+      SNAPSHOT,
+    );
   },
 
   /** Newest first; only the author's display name leaves the server. */
   async getComments({
+    organizationId,
     id,
     skip,
     take,
     status: productStatus,
-  }: uuidGuard & ProductModel.commentsQuery & ProductModel.countQuery) {
-    const [comments, total, visible] = await Promise.all([
-      db.query.comment.findMany({
-        where: { productId: id },
-        orderBy: { createdAt: "desc", id: "desc" },
-        offset: skip,
-        limit: take,
-        columns: { id: true, text: true, createdAt: true },
-        with: { user: { columns: { name: true } } },
-      }),
-      db.$count(commentTable, eq(commentTable.productId, id)),
-      db.$count(
-        productTable,
-        and(
-          eq(productTable.id, id),
-          productStatus && eq(productTable.status, productStatus),
-        ),
-      ),
-    ]);
+  }: uuidGuard &
+    ProductModel.commentsQuery &
+    ProductModel.countQuery & { organizationId: string }) {
+    const [comments, total, visible] = await withTenant(
+      organizationId,
+      (tx) =>
+        Promise.all([
+          tx.query.comment.findMany({
+            where: { productId: id },
+            orderBy: { createdAt: "desc", id: "desc" },
+            offset: skip,
+            limit: take,
+            columns: { id: true, text: true, createdAt: true },
+            with: { user: { columns: { name: true } } },
+          }),
+          tx.$count(commentTable, eq(commentTable.productId, id)),
+          tx.$count(
+            productTable,
+            and(
+              eq(productTable.id, id),
+              productStatus && eq(productTable.status, productStatus),
+            ),
+          ),
+        ]),
+      SNAPSHOT,
+    );
     return visible ? { comments, total } : new ProductNotFound();
   },
 
-  async components(query: ProductModel.componentsQuery) {
-    return await searchComponents(query);
+  async components({
+    organizationId,
+    ...query
+  }: ProductModel.componentsQuery & { organizationId: string }) {
+    return await withTenant(
+      organizationId,
+      (tx) => searchComponents(tx, query),
+      SNAPSHOT,
+    );
   },
 
-  async getById(query: uuidGuard & ProductModel.countQuery) {
-    return (await find(query)) ?? new ProductNotFound();
+  async getById({
+    organizationId,
+    locale,
+    ...key
+  }: uuidGuard &
+    ProductModel.countQuery & {
+      organizationId: string;
+      locale?: LocaleModel.languageCode;
+    }) {
+    return await withTenant(
+      organizationId,
+      async (tx) =>
+        (locale && (await availableLocale(tx, locale))) ||
+        ((await find(key, tx)) ?? new ProductNotFound()),
+      SNAPSHOT,
+    );
   },
 
   async picks({
+    organizationId,
+    locale,
     id,
     optionId,
     status: productStatus,
@@ -313,183 +374,181 @@ export const productService = {
       ProductModel.picksQuery,
       "locale"
     > &
-    ProductModel.countQuery) {
-    return await db.transaction(async (tx) => {
-      const collectionId = await pickOption(tx, {
-        id,
-        optionId,
-        status: productStatus,
-      });
-      return collectionId instanceof Error
-        ? collectionId
-        : await pagePicks(tx, collectionId, page);
-    }, SNAPSHOT);
+    ProductModel.countQuery & {
+      organizationId: string;
+      locale?: LocaleModel.languageCode;
+    }) {
+    return await withTenant(
+      organizationId,
+      async (tx) => {
+        const unavailable = locale && (await availableLocale(tx, locale));
+        if (unavailable) {
+          return unavailable;
+        }
+        const collectionId = await pickOption(tx, {
+          id,
+          optionId,
+          status: productStatus,
+        });
+        return collectionId instanceof Error
+          ? collectionId
+          : await pagePicks(tx, collectionId, page);
+      },
+      SNAPSHOT,
+    );
   },
 
   async getBySlug({
-    slug,
-    locale,
-    status: productStatus,
-  }: { slug: string } & LocaleModel.localeQuery & ProductModel.countQuery) {
-    const product = await find({ slug, locale, status: productStatus });
-    if (product) {
-      return product;
-    }
-    const [moved] = await db
-      .select({ id: productSlugRedirectTable.productId })
-      .from(productSlugRedirectTable)
-      .where(
-        and(
-          eq(productSlugRedirectTable.locale, locale),
-          eq(productSlugRedirectTable.slug, slug),
-        ),
-      );
-    if (moved) {
-      return (
-        (await find({ id: moved.id, status: productStatus })) ??
-        new ProductNotFound()
-      );
-    }
-    const [translated] = await db
-      .select({ id: productTranslationTable.productId })
-      .from(productTranslationTable)
-      .innerJoin(
-        productTable,
-        eq(productTable.id, productTranslationTable.productId),
-      )
-      .where(
-        and(
-          eq(productTranslationTable.slug, slug),
-          productStatus && eq(productTable.status, productStatus),
-        ),
-      )
-      .orderBy(productTranslationTable.locale)
-      .limit(1);
-    return (
-      (translated &&
-        (await find({ id: translated.id, status: productStatus }))) ??
-      new ProductNotFound()
+    organizationId,
+    ...query
+  }: { slug: string } & LocaleModel.localeQuery &
+    ProductModel.countQuery & { organizationId: string }) {
+    return await withTenant(
+      organizationId,
+      (tx) => bySlug(tx, query),
+      SNAPSHOT,
     );
   },
 
   async count({
+    organizationId,
     status: productStatus,
     forSale,
-  }: ProductModel.countQuery & { forSale?: boolean }) {
-    const [counted] = await db
-      .select({ count: count() })
-      .from(productTable)
-      .innerJoin(productListingTable, listedProduct)
-      .where(
-        and(
-          productStatus && eq(productTable.status, productStatus),
-          forSale ? forSaleFilter : undefined,
+  }: ProductModel.countQuery & { forSale?: boolean; organizationId: string }) {
+    const [counted] = await withTenant(organizationId, (tx) =>
+      tx
+        .select({ count: count() })
+        .from(productTable)
+        .innerJoin(productListingTable, listedProduct)
+        .where(
+          and(
+            productStatus && eq(productTable.status, productStatus),
+            forSale ? forSaleFilter : undefined,
+          ),
         ),
-      );
+    );
     return counted?.count ?? 0;
   },
 
-  async facets(query: ProductModel.facetsQuery) {
-    const translated = translatedIn(query.locale);
-    const state = productListingTable.stockState;
-    const counted = (where: SQL) =>
-      sql<number>`(count(*) filter (where ${where}))::int`;
-    const byStatus = db
-      .select({
-        status: productTable.status,
-        count: count(),
-      })
-      .from(productTable)
-      .innerJoin(productTranslationTable, translated)
-      .$dynamic();
-    const byCategory = db
-      .select({
-        categoryId: sql<string>`${productTable.categoryId}`,
-        count: count(),
-      })
-      .from(productTable)
-      .innerJoin(productTranslationTable, translated)
-      .$dynamic();
-    if (query.stock) {
-      byStatus.innerJoin(productListingTable, listedProduct);
-      byCategory.innerJoin(productListingTable, listedProduct);
-    }
-    const byKind = db
-      .select({
-        single: counted(eq(productTable.kind, "SINGLE")),
-        bundle: counted(eq(productTable.kind, "BUNDLE")),
-      })
-      .from(productTable)
-      .innerJoin(productTranslationTable, translated)
-      .$dynamic();
-    if (query.stock) {
-      byKind.innerJoin(productListingTable, listedProduct);
-    }
-    const [statuses, [byStock], categories, [stats], [kinds]] =
-      await Promise.all([
-        byStatus
-          .where(listingFilters({ ...query, status: undefined }))
-          .groupBy(productTable.status),
-        db
+  async facets({
+    organizationId,
+    ...query
+  }: ProductModel.facetsQuery & { organizationId: string }) {
+    return await withTenant(
+      organizationId,
+      async (tx) => {
+        const unavailable = await availableLocale(tx, query.locale);
+        if (unavailable) {
+          return unavailable;
+        }
+        const translated = translatedIn(query.locale);
+        const state = productListingTable.stockState;
+        const counted = (where: SQL) =>
+          sql<number>`(count(*) filter (where ${where}))::int`;
+        const byStatus = tx
           .select({
-            low: counted(eq(state, "low")),
-            out: counted(eq(state, "out")),
-            untracked: counted(eq(productListingTable.stockCount, 0)),
+            status: productTable.status,
+            count: count(),
           })
           .from(productTable)
           .innerJoin(productTranslationTable, translated)
-          .innerJoin(productListingTable, listedProduct)
-          .where(listingFilters({ ...query, stock: undefined })),
-        byCategory
-          .where(
-            and(
-              listingFilters({ ...query, categories: undefined }),
-              isNotNull(productTable.categoryId),
-            ),
-          )
-          .groupBy(productTable.categoryId),
-        db
+          .$dynamic();
+        const byCategory = tx
           .select({
-            all: count(),
-            published: counted(eq(productTable.status, "PUBLISHED")),
-            draft: counted(eq(productTable.status, "DRAFT")),
-            low: counted(eq(state, "low")),
-            out: counted(eq(state, "out")),
+            categoryId: sql<string>`${productTable.categoryId}`,
+            count: count(),
           })
           .from(productTable)
           .innerJoin(productTranslationTable, translated)
-          .innerJoin(productListingTable, listedProduct)
-          .where(listingFilters({ locale: query.locale, name: query.name })),
-        byKind.where(listingFilters({ ...query, kind: undefined })),
-      ]);
-    const counts: ProductModel.facets["status"] = {
-      ALL: 0,
-      PUBLISHED: 0,
-      DRAFT: 0,
-      ARCHIVED: 0,
-    };
-    for (const row of statuses) {
-      counts[row.status] = row.count;
-      counts.ALL += row.count;
-    }
-    return {
-      status: counts,
-      kind: {
-        ALL: (kinds?.single ?? 0) + (kinds?.bundle ?? 0),
-        SINGLE: kinds?.single ?? 0,
-        BUNDLE: kinds?.bundle ?? 0,
+          .$dynamic();
+        if (query.stock) {
+          byStatus.innerJoin(productListingTable, listedProduct);
+          byCategory.innerJoin(productListingTable, listedProduct);
+        }
+        const byKind = tx
+          .select({
+            single: counted(eq(productTable.kind, "SINGLE")),
+            bundle: counted(eq(productTable.kind, "BUNDLE")),
+          })
+          .from(productTable)
+          .innerJoin(productTranslationTable, translated)
+          .$dynamic();
+        if (query.stock) {
+          byKind.innerJoin(productListingTable, listedProduct);
+        }
+        const [statuses, [byStock], categories, [stats], [kinds]] =
+          await Promise.all([
+            byStatus
+              .where(listingFilters({ ...query, status: undefined }))
+              .groupBy(productTable.status),
+            tx
+              .select({
+                low: counted(eq(state, "low")),
+                out: counted(eq(state, "out")),
+                untracked: counted(eq(productListingTable.stockCount, 0)),
+              })
+              .from(productTable)
+              .innerJoin(productTranslationTable, translated)
+              .innerJoin(productListingTable, listedProduct)
+              .where(listingFilters({ ...query, stock: undefined })),
+            byCategory
+              .where(
+                and(
+                  listingFilters({ ...query, categories: undefined }),
+                  isNotNull(productTable.categoryId),
+                ),
+              )
+              .groupBy(productTable.categoryId),
+            tx
+              .select({
+                all: count(),
+                published: counted(eq(productTable.status, "PUBLISHED")),
+                draft: counted(eq(productTable.status, "DRAFT")),
+                low: counted(eq(state, "low")),
+                out: counted(eq(state, "out")),
+              })
+              .from(productTable)
+              .innerJoin(productTranslationTable, translated)
+              .innerJoin(productListingTable, listedProduct)
+              .where(
+                listingFilters({ locale: query.locale, name: query.name }),
+              ),
+            byKind.where(listingFilters({ ...query, kind: undefined })),
+          ]);
+        const counts: ProductModel.facets["status"] = {
+          ALL: 0,
+          PUBLISHED: 0,
+          DRAFT: 0,
+          ARCHIVED: 0,
+        };
+        for (const row of statuses) {
+          counts[row.status] = row.count;
+          counts.ALL += row.count;
+        }
+        return {
+          status: counts,
+          kind: {
+            ALL: (kinds?.single ?? 0) + (kinds?.bundle ?? 0),
+            SINGLE: kinds?.single ?? 0,
+            BUNDLE: kinds?.bundle ?? 0,
+          },
+          stock: byStock ?? { low: 0, out: 0, untracked: 0 },
+          category: Object.fromEntries(
+            categories.map((c) => [c.categoryId, c.count]),
+          ),
+          stats: stats as NonNullable<typeof stats>,
+        };
       },
-      stock: byStock ?? { low: 0, out: 0, untracked: 0 },
-      category: Object.fromEntries(
-        categories.map((c) => [c.categoryId, c.count]),
-      ),
-      stats: stats as NonNullable<typeof stats>,
-    };
+      SNAPSHOT,
+    );
   },
 
-  async post(body: ProductModel.postBody) {
+  async post({
+    organizationId,
+    ...body
+  }: ProductModel.postBody & { organizationId: string }) {
     if (body.kind === "BUNDLE") {
-      return await postBundle(body);
+      return await postBundle(organizationId, body);
     }
     const {
       translations,
@@ -500,33 +559,33 @@ export const productService = {
       collectionIds,
       inventories = [],
     } = body;
-    const category = await categoryService.getById({ id: categoryId });
-    if (category instanceof Error) {
-      return new ProductCategoryNotFound([categoryId]);
-    }
-    const [missing] = await missingReferences({
-      collectionIds,
-      collectionsField: "collectionIds",
-      inventoryIds: linkedIds(variants),
-    });
-    if (missing) {
-      return missing;
-    }
-
-    const invalid = validateChange({
-      product: { status: requestedStatus, variants: [] },
-      category,
-      categoryChanged: true,
-      requestedStatus,
-      vOps: { create: variants },
-    });
-    if (invalid instanceof Error) {
-      return invalid;
-    }
-
     const texts = createdTranslations(translations);
-    if (await nameTaken(texts)) {
-      return new ProductNameTaken();
+    const rejected = await withTenant(organizationId, async (tx) => {
+      const category = await readCategory(tx, categoryId);
+      if (category instanceof Error) {
+        return new ProductCategoryNotFound([categoryId]);
+      }
+      const [missing] = await missingReferences(tx, {
+        collectionIds,
+        collectionsField: "collectionIds",
+        inventoryIds: linkedIds(variants),
+      });
+      const invalid =
+        missing ??
+        validateChange({
+          product: { status: requestedStatus, variants: [] },
+          category,
+          categoryChanged: true,
+          requestedStatus,
+          vOps: { create: variants },
+        });
+      if (invalid) {
+        return invalid;
+      }
+      return (await nameTaken(tx, texts)) ? new ProductNameTaken() : undefined;
+    });
+    if (rejected) {
+      return rejected;
     }
 
     const { data: uploads, error } = await uploadFiles(
@@ -552,7 +611,7 @@ export const productService = {
           VariantAttributeValueNotFound,
           StockNameTaken,
         ],
-        db.transaction(async (tx) => {
+        withTenant(organizationId, async (tx) => {
           const locales = await lockLocales(tx);
           const [untranslated] = translationProblems(locales, {
             created: [{ field: "translations", texts }],
@@ -602,7 +661,7 @@ export const productService = {
       status("Created", product as ProductModel.productResult),
       {
         stale: [
-          tag.products,
+          tag.products(organizationId),
           ...choicePacks.map(tag.product),
           ...offered.map(tag.collection),
         ],
@@ -612,6 +671,7 @@ export const productService = {
   },
 
   async patch({
+    organizationId,
     id,
     translations,
     status: requestedStatus,
@@ -621,8 +681,14 @@ export const productService = {
     variants,
     collections,
     expectedVersion,
-  }: ProductModel.patchBody & uuidGuard & ExpectedVersion) {
-    const current = await find({ id });
+  }: ProductModel.patchBody &
+    uuidGuard &
+    ExpectedVersion & { organizationId: string }) {
+    const current = await withTenant(
+      organizationId,
+      (tx) => find({ id }, tx),
+      SNAPSHOT,
+    );
     if (!current) {
       return new ProductNotFound();
     }
@@ -630,7 +696,7 @@ export const productService = {
       return new VersionConflict("product", expectedVersion, current.version);
     }
     if (current.kind === "BUNDLE") {
-      return await patchBundle(current, {
+      return await patchBundle(organizationId, current, {
         translations,
         status: requestedStatus,
         categoryId,
@@ -648,21 +714,34 @@ export const productService = {
     const vOps = split.single;
     const categoryChanged =
       categoryId !== undefined && categoryId !== current.categoryId;
-    const category = categoryChanged
-      ? await categoryService.getById({ id: categoryId })
-      : current.category;
     const linked = linkedBy(vOps);
     const texts = editedTranslations(current.translations, translations);
     const edited = translations && texts;
+    const { category, missing, packs } = await withTenant(
+      organizationId,
+      async (tx) => {
+        const read = categoryChanged
+          ? await readCategory(tx, categoryId)
+          : current.category;
+        return {
+          category: read,
+          missing: await missingReferences(tx, {
+            category: read,
+            categoryId,
+            collectionIds: referenced(collections),
+            inventoryIds: linked,
+            texts: edited,
+          }),
+          packs: await bundlesOf(
+            tx,
+            current.variants.map((variant) => variant.id),
+          ),
+        };
+      },
+    );
     const rejected = patchProblem([
       ...referenceProblems(current, { iOps, stockOps, translations, vOps }),
-      ...(await missingReferences({
-        category,
-        categoryId,
-        collectionIds: referenced(collections),
-        inventoryIds: linked,
-        texts: edited,
-      })),
+      ...missing,
     ]);
     if (rejected) {
       return rejected;
@@ -721,10 +800,6 @@ export const productService = {
     const blocking = blockingPacks(current.status, requestedStatus);
 
     const held = heldStock(current, vOps, stockOps, requestedStatus);
-    const packs = await bundlesOf(
-      db,
-      current.variants.map((variant) => variant.id),
-    );
     let consumers: string[] = [];
     let packaged: string[] = [];
     let freed: string[] = [];
@@ -765,7 +840,7 @@ export const productService = {
           StockInBundle,
           BundleStockTooLarge,
         ],
-        db.transaction(async (tx) => {
+        withTenant(organizationId, async (tx) => {
           const locales = await lockEdited(tx, edited);
           if (locales instanceof Error) {
             return locales;
@@ -851,6 +926,7 @@ export const productService = {
       );
     const outcome = await settle(attempt);
     const purged = productPurge(
+      organizationId,
       [id],
       renamed(translations, current.translations) ||
         requestedStatus !== undefined,
@@ -875,7 +951,10 @@ export const productService = {
     });
   },
 
-  async bulkPatch({ products }: ProductModel.bulkPatchBody) {
+  async bulkPatch({
+    organizationId,
+    products,
+  }: ProductModel.bulkPatchBody & { organizationId: string }) {
     const ids = products.map((product) => product.id);
     const translating = products.some(
       (product) => product.translations || product.variants,
@@ -898,7 +977,7 @@ export const productService = {
           ProductCollectionNotFound,
           CollectionFull,
         ],
-        db.transaction(async (tx) => {
+        withTenant(organizationId, async (tx) => {
           const locales = translating ? await lockLocales(tx) : [];
           const related = linkedProducts(await bundleLinks(tx, ids));
           choicePacks = await collectionPacks(tx, {
@@ -981,7 +1060,7 @@ export const productService = {
         }),
       );
     const outcome = await settle(attempt);
-    const purged = productPurge(ids, pagesMayMove, freed);
+    const purged = productPurge(organizationId, ids, pagesMayMove, freed);
     return purgeOnSuccess(outcome, {
       ...purged,
       stale: [
@@ -992,7 +1071,7 @@ export const productService = {
     });
   },
 
-  async delete({ id }: uuidGuard) {
+  async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {
     let held: string[] = [];
     let offered: string[] = [];
     let choicePacks: string[] = [];
@@ -1004,7 +1083,7 @@ export const productService = {
           StockInBundle,
           VariantInBundle,
         ],
-        db.transaction(async (tx) => {
+        withTenant(organizationId, async (tx) => {
           const stocks = await lockProductStock(tx, [id]);
           await lockVariants(tx, eq(productVariantTable.productId, id));
           choicePacks = await collectionPacks(tx, { productIds: [id] });
@@ -1102,7 +1181,7 @@ export const productService = {
     const outcome = await settle(attempt);
     return purgeOnSuccess(outcome, {
       stale: [
-        tag.products,
+        tag.products(organizationId),
         ...new Set([...held, ...choicePacks].map(tag.product)),
         ...offered.map(tag.collection),
       ],

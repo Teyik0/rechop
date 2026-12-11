@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import { db } from "@spice-world/server/lib/db";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import {
@@ -26,6 +25,8 @@ import {
   queuedImages,
   uploads,
 } from "./setup";
+
+const { db } = testDb;
 
 describe.concurrent("category images", () => {
   test("should refuse to claim uploads the cleanup may already have deleted", async () => {

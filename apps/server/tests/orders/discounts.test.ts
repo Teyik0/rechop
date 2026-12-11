@@ -52,6 +52,7 @@ describe.concurrent("Checkout with a discount code", () => {
       Partial<Pick<DiscountModel.postBody, "codes">>,
   ) => {
     const created = await discountService.post({
+      organizationId: testDb.shopOrganizationId,
       translations: named("test discount"),
       codes: { code: code() },
       ...rule,
@@ -503,7 +504,10 @@ describe.concurrent("Checkout with a discount code", () => {
     expectDefined(codeRow);
     expect(await usedOf(codeRow.id)).toBe(1);
     expect(
-      (await discountService.getById({ id: discount.id })) as {
+      (await discountService.getById({
+        organizationId: testDb.shopOrganizationId,
+        id: discount.id,
+      })) as {
         state: string;
       },
     ).toMatchObject({ state: "used_up" });
@@ -561,6 +565,7 @@ describe.concurrent("Checkout with a discount code", () => {
       oncePerCustomer: true,
     });
     const added = await discountService.addCodes({
+      organizationId: testDb.shopOrganizationId,
       id: discount.id,
       count: 3,
       prefix: "ONCE-",
@@ -650,6 +655,7 @@ describe.concurrent("Checkout with a discount code", () => {
         codes: { code: code(), usageLimit: 1 },
       });
       const added = await discountService.addCodes({
+        organizationId: testDb.shopOrganizationId,
         id: discount.id,
         code: code(),
         usageLimit: 1,

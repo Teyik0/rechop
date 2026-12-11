@@ -1,5 +1,5 @@
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
-import { catchConstraints, db } from "@spice-world/server/lib/db";
+import { catchConstraints, withTenant } from "@spice-world/server/lib/db";
 import { and, asc, eq } from "drizzle-orm";
 import { status } from "elysia";
 
@@ -23,20 +23,24 @@ import {
 import * as LocaleModel from "./model";
 
 export const localeService = {
-  async get() {
-    return await db
-      .select(listedColumns)
-      .from(localeTable)
-      .orderBy(asc(localeTable.code));
+  async get({ organizationId }: { organizationId: string }) {
+    return await withTenant(organizationId, (tx) =>
+      tx.select(listedColumns).from(localeTable).orderBy(asc(localeTable.code)),
+    );
   },
 
-  async post({ code }: LocaleModel.postBody) {
+  async post({
+    organizationId,
+    code,
+  }: LocaleModel.postBody & { organizationId: string }) {
     const created = await catchConstraints(
       [LocaleCodeTaken],
-      db
-        .insert(localeTable)
-        .values({ code, searchConfig: LocaleModel.LANGUAGES[code] })
-        .returning(listedColumns),
+      withTenant(organizationId, (tx) =>
+        tx
+          .insert(localeTable)
+          .values({ code, searchConfig: LocaleModel.LANGUAGES[code] })
+          .returning(listedColumns),
+      ),
     );
     if (created instanceof Error) {
       return created;
@@ -45,14 +49,16 @@ export const localeService = {
   },
 
   async patch({
+    organizationId,
     code,
     enabled,
     isDefault,
-  }: LocaleModel.localeParams & LocaleModel.patchBody) {
+  }: LocaleModel.localeParams &
+    LocaleModel.patchBody & { organizationId: string }) {
     const unchanged = enabled === undefined && isDefault === undefined;
     const outcome = await catchConstraints(
       [LocaleServed],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const locked = await lockLocalesForChange(tx);
         const current = locked.find((locale) => locale.code === code);
         if (!current) {
@@ -97,15 +103,26 @@ export const localeService = {
     return purgeOnSuccess(
       outcome,
       enabled === false
-        ? { stale: CATALOG, gone: [tag.locale(code)] }
-        : { stale: [...CATALOG, tag.locale(code)] },
+        ? {
+            stale: CATALOG(organizationId),
+            gone: [tag.locale(organizationId, code)],
+          }
+        : {
+            stale: [
+              ...CATALOG(organizationId),
+              tag.locale(organizationId, code),
+            ],
+          },
     );
   },
 
-  async delete({ code }: LocaleModel.localeParams) {
+  async delete({
+    organizationId,
+    code,
+  }: LocaleModel.localeParams & { organizationId: string }) {
     const outcome = await catchConstraints(
       [LocaleInUse],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const locked = await lockLocalesForChange(tx);
         const current = locked.find((locale) => locale.code === code);
         if (!current) {
@@ -116,7 +133,14 @@ export const localeService = {
         }
         for (const table of LOCALIZED) {
           // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
-          await tx.delete(table).where(eq(table.locale, code));
+          await tx
+            .delete(table)
+            .where(
+              and(
+                eq(table.locale, code),
+                eq(table.organizationId, organizationId),
+              ),
+            );
         }
         await tx
           .delete(localeTable)
@@ -126,6 +150,8 @@ export const localeService = {
         return status(200);
       }),
     );
-    return purgeOnSuccess(outcome, { gone: [tag.locale(code)] });
+    return purgeOnSuccess(outcome, {
+      gone: [tag.locale(organizationId, code)],
+    });
   },
 };

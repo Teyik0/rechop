@@ -52,9 +52,11 @@ export function editedTranslations(
 }
 
 export const nameTaken = (
+  tx: Pick<Tx, "$count">,
   translations: Texts<ProductModel.productTranslation>,
 ) =>
   textTaken(
+    tx,
     productTranslationTable,
     productTranslationTable.name,
     localeEntries(translations).map(
@@ -142,6 +144,7 @@ export async function writeProductTranslations(
       .values(moved)
       .onConflictDoUpdate({
         target: [
+          productSlugRedirectTable.organizationId,
           productSlugRedirectTable.locale,
           productSlugRedirectTable.slug,
         ],

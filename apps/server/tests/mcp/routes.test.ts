@@ -78,8 +78,10 @@ const connect = async ({
   scope = "mcp:read",
   issuer = authIssuer(mcpResourceUrl),
   claimedOrganizationId,
+  organization,
 }: {
   kind?: "customer" | "member";
+  organization?: "shop" | "own";
   twoFactorEnabled?: boolean;
   scope?: string;
   issuer?: string;
@@ -87,6 +89,7 @@ const connect = async ({
 } = {}) => {
   const { cookie, organizationId, userId } = await createSession(testDb, kind, {
     twoFactor: twoFactorEnabled,
+    organization,
   });
   const clientId = crypto.randomUUID();
   await testDb.db.insert(oauthClientTable).values({
@@ -483,6 +486,39 @@ describe.concurrent("MCP", () => {
     expect(tooMany).toMatchObject({ isError: true, body: { status: 422 } });
   });
 
+  test("keeps each tool inside the merchant of its token", async () => {
+    const [{ token }, variant, category] = await Promise.all([
+      connect({ organization: "own", scope: "mcp:write" }),
+      createTestVariant(testDb),
+      createTestCategory({ testDb }),
+    ]);
+
+    const [product, renamed, deleted, listed, recategorized] =
+      await Promise.all([
+        callTool(token, "get_product", {
+          id: variant.productId,
+          locale: LOCALE,
+        }),
+        callTool(token, "update_product", {
+          id: variant.productId,
+          x_version: 1,
+          translations: { update: [{ locale: LOCALE, name: "taken over" }] },
+        }),
+        callTool(token, "delete_product", { id: variant.productId }),
+        callTool(token, "list_products", { locale: LOCALE }),
+        callTool(token, "update_category", {
+          id: category.id,
+          x_version: category.version,
+          translations: { update: [{ locale: LOCALE, name: "taken over" }] },
+        }),
+      ]);
+
+    for (const refused of [product, renamed, deleted, recategorized]) {
+      expect(refused).toMatchObject({ isError: true, body: { status: 404 } });
+    }
+    expect(listed).toEqual({ isError: false, body: [] });
+  });
+
   test("lets an admin whose ban expired in, but not a banned one", async () => {
     const [expired, banned] = await Promise.all([connect(), connect()]);
     await Promise.all([
@@ -521,7 +557,7 @@ describe.concurrent("MCP", () => {
   });
 
   test("forbids a token without an organization, or for one its user did not consent to", async () => {
-    const other = await connect();
+    const other = await connect({ organization: "own" });
     const [missing, foreign] = await Promise.all([
       connect({ claimedOrganizationId: null }),
       connect({ claimedOrganizationId: other.organizationId }),

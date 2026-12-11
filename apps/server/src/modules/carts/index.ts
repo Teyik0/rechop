@@ -8,32 +8,28 @@ import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { Elysia } from "elysia";
 
-import * as LocaleModel from "../locales/model";
-import { localePlugin } from "../locales/plugin";
 import { mcpPlugin } from "../mcp/tools";
 import * as OrderModel from "../orders/model";
 import { storePlugin } from "../stores/plugin";
 import * as CartModel from "./model";
 import { cartService } from "./service";
 
-const accountCartRouter = new Elysia({
+const storeCartRouter = new Elysia({
   normalize: false,
-  name: "account-cart",
-  prefix: "/account/cart",
+  name: "store-cart",
+  prefix: "/stores/:storeId/cart",
   tags: ["Cart"],
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
-  .use(localePlugin)
   .use(storePlugin)
   .use(mcpPlugin)
   .get(
     "/",
     {
       access: "login",
-      liveLocale: true,
-      query: LocaleModel.localeQuery,
+      storeLocale: true,
       response: { 200: CartModel.cart },
       mcp: {
         name: "get_cart",
@@ -42,9 +38,13 @@ const accountCartRouter = new Elysia({
           "Return the user's cart priced now: lines with their id, the choices of a pack with choices (selections, each priceDelta included in unitPrice) and their issue (UNAVAILABLE, INSUFFICIENT_STOCK, BUNDLE_ONLY, CHOICE_INCOMPLETE when the pack changed and the line must be chosen again, CHOICE_UNAVAILABLE when a chosen item is no longer for sale or out of stock) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the euro cents of eligible items still missing (0: add any eligible item), totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
       },
     },
-    async ({ query, set, user }) => {
+    async ({ query, set, shop, user }) => {
       set.headers["cache-control"] = "private, no-store";
-      return await cartService.get({ ...query, userId: user.id });
+      return await cartService.get({
+        ...query,
+        organizationId: shop.organizationId,
+        userId: user.id,
+      });
     },
   )
   .patch(
@@ -52,8 +52,7 @@ const accountCartRouter = new Elysia({
     {
       access: "login",
       body: CartModel.patchBody,
-      liveLocale: true,
-      query: LocaleModel.localeQuery,
+      storeLocale: true,
       response: { 200: CartModel.cart },
       mcp: {
         name: "update_cart",
@@ -62,10 +61,11 @@ const accountCartRouter = new Elysia({
           "Change the user's cart in one call. items.add adds units: an item with the same variant and the same choices as a line raises its quantity, any other becomes a new line. For a pack with choices (get_product shows choice: true), send selections: for every slot with several options or a collection, the optionIds picked with their quantities summing to the slot quantity, and for a collection option the picked variantId. items.set gives the total quantity wanted for a line, by its id from get_cart (not an increment); items.remove drops lines by id; discountCode applies a code the user gave you, null removes it. All or nothing: a variant not for sale or short of stock refuses the whole call, and every wrong line id or choice is listed in details.problems. Unknown, used up or already used codes are refused; a code that does not fit the lines yet is kept with its problem. Code attempts are rate limited: never guess codes.",
       },
     },
-    async ({ body, query, user, request, server }) =>
+    async ({ body, query, shop, user, request, server }) =>
       await cartService.patch({
         ...body,
         ...query,
+        organizationId: shop.organizationId,
         userId: user.id,
         addedBy: delegatedUsers.get(request)?.agent.id ?? null,
         ip: shopperIp(
@@ -81,13 +81,43 @@ const accountCartRouter = new Elysia({
     {
       access: "login",
       body: CartModel.itemsBody,
-      liveLocale: true,
-      query: LocaleModel.localeQuery,
+      storeLocale: true,
       response: { 200: CartModel.mergeResult },
     },
-    async ({ body, query, user }) =>
-      await cartService.merge({ ...body, ...query, userId: user.id }),
+    async ({ body, query, shop, user }) =>
+      await cartService.merge({
+        ...body,
+        ...query,
+        organizationId: shop.organizationId,
+        userId: user.id,
+      }),
   )
+  .post(
+    "/quote",
+    {
+      access: "optional",
+      body: CartModel.itemsBody,
+      storeLocale: true,
+      response: { 200: CartModel.cart },
+    },
+    async ({ body, query, shop }) =>
+      await cartService.quote({
+        ...body,
+        ...query,
+        organizationId: shop.organizationId,
+      }),
+  );
+
+const accountCartRouter = new Elysia({
+  normalize: false,
+  name: "account-cart",
+  prefix: "/account/cart",
+  tags: ["Cart"],
+})
+  .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
+  .use(betterAuthPlugin)
+  .use(storePlugin)
   .post(
     "/checkout",
     {
@@ -99,6 +129,7 @@ const accountCartRouter = new Elysia({
     async ({ body, user, request, server, shop }) =>
       await cartService.checkout({
         ...body,
+        organizationId: shop.organizationId,
         userId: user.id,
         ip: shopperIp(
           request,
@@ -110,28 +141,6 @@ const accountCartRouter = new Elysia({
       }),
   );
 
-const quoteRouter = new Elysia({
-  normalize: false,
-  name: "cart-quote",
-  prefix: "/cart",
-  tags: ["Cart"],
-})
-  .use(drizzleErrorPlugin)
-  .use(validationErrorPlugin)
-  .use(betterAuthPlugin)
-  .use(localePlugin)
-  .post(
-    "/quote",
-    {
-      access: "optional",
-      body: CartModel.itemsBody,
-      liveLocale: true,
-      query: LocaleModel.localeQuery,
-      response: { 200: CartModel.cart },
-    },
-    async ({ body, query }) => await cartService.quote({ ...body, ...query }),
-  );
-
 export const cartRouter = new Elysia({ normalize: false, name: "cart" })
-  .use(accountCartRouter)
-  .use(quoteRouter);
+  .use(storeCartRouter)
+  .use(accountCartRouter);

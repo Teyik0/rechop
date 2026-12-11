@@ -298,7 +298,7 @@ describe.concurrent("session freshness", () => {
 
   test("a member removed from the organization loses access at once", async () => {
     const [owner, colleague] = await Promise.all([
-      createSession(testDb),
+      createSession(testDb, "member", { organization: "own" }),
       signedInUser(),
     ]);
     const organizationId = String(owner.organizationId);
@@ -331,7 +331,7 @@ describe.concurrent("session freshness", () => {
 
   test("a member added after sign-in picks the organization before the dashboard", async () => {
     const [owner, colleague] = await Promise.all([
-      createSession(testDb),
+      createSession(testDb, "member", { organization: "own" }),
       signedInUser(),
     ]);
     const organizationId = String(owner.organizationId);
@@ -399,7 +399,7 @@ describe.concurrent("session freshness", () => {
 
   test("a banned owner can no longer change the organization", async () => {
     const [owner, colleague, staff] = await Promise.all([
-      createSession(testDb),
+      createSession(testDb, "member", { organization: "own" }),
       signedInUser(),
       createSession(testDb, "customer", { role: "admin" }),
     ]);

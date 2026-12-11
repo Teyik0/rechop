@@ -45,6 +45,7 @@ export const ordersRouter = new Elysia({
     async ({ body, user, request, server, shop }) =>
       await orderService.createCheckout({
         ...body,
+        organizationId: shop.organizationId,
         userId: user.id,
         ip: shopperIp(
           request,
@@ -85,7 +86,8 @@ export const ordersRouter = new Elysia({
           "Count orders by status and shipping over an optional period (toShipInPeriod too). toFulfil, toShip, inTransit and oldestToFulfil are the current backlog and ignore the period. Use for aggregates, not a single order. Revenue is in euro cents.",
       },
     },
-    async ({ query }) => await orderService.facets(query),
+    async ({ query, organizationId }) =>
+      await orderService.facets({ ...query, organizationId }),
   )
   .get(
     "/revenue",
@@ -99,7 +101,8 @@ export const ordersRouter = new Elysia({
           "Revenue for a period, in euro cents: one entry per day (revenue and paid orders) plus the previous period's total. Use for money totals and daily trends; to compare two periods day by day, take one period covering both (90 days at most) and split its days, since the previous period comes as a total only. Use order_facets for counts and delays.",
       },
     },
-    async ({ query }) => await orderService.revenue(query),
+    async ({ query, organizationId }) =>
+      await orderService.revenue({ ...query, organizationId }),
   )
   .guard({ schema: "merge", params: uuidGuard })
   .get(

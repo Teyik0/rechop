@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 
-import { db } from "@spice-world/server/lib/db";
 import { refreshListing } from "@spice-world/server/modules/products/helpers/listing";
 
 import { testDb } from "../setup";
@@ -14,6 +13,8 @@ import {
   named,
 } from "../utils/helper";
 import { api, expectDeleted, expectPreserved, filePath1 } from "./setup";
+
+const { db } = testDb;
 
 describe.concurrent("category DELETE", () => {
   test("should return 404 for a missing category", async () => {

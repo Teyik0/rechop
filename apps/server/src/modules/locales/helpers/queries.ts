@@ -1,8 +1,8 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db } from "@spice-world/server/lib/db";
 import type { SQL } from "drizzle-orm";
 import { and, asc, eq, notExists, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import type { categoryTranslationTable } from "../../../../drizzle/schema";
 import { localeTable } from "../../../../drizzle/schema";
@@ -39,15 +39,18 @@ export const lockLocales = async (tx: Pick<Tx, "select">) =>
 
 export type LockedLocales = Awaited<ReturnType<typeof lockLocales>>;
 
-export async function availableLocale(code: languageCode) {
-  const [locale] = await db
+export async function availableLocale(
+  tx: Pick<Tx, "select">,
+  code: languageCode,
+) {
+  const [locale] = await tx
     .select({ code: localeTable.code })
     .from(localeTable)
     .where(and(eq(localeTable.code, code), eq(localeTable.enabled, true)));
   return locale ? undefined : new LocaleNotAvailable();
 }
 
-export const defaultLocale = db
+export const defaultLocale = new QueryBuilder()
   .select({ code: localeTable.code })
   .from(localeTable)
   .where(eq(localeTable.isDefault, true));

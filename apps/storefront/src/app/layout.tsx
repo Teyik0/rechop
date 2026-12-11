@@ -22,10 +22,11 @@ export const route = defineRootRoute()
     }
     return {
       languages: shopLocales(store.locales).locales.map(languageOf),
+      storeId: store.id,
       storeName: store.name,
     };
   })
-  .layout(({ children, languages, locale, storeName }) => (
+  .layout(({ children, languages, locale, storeId, storeName }) => (
     <html
       className="scroll-smooth scheme-light motion-reduce:scroll-auto"
       lang={locale}
@@ -91,7 +92,7 @@ export const route = defineRootRoute()
               <Link className={navLink} to="/account">
                 {m.common_nav_account()}
               </Link>
-              <CartLink className={navLink} />
+              <CartLink className={navLink} storeId={storeId} />
               <Languages languages={languages} />
             </span>
           </nav>

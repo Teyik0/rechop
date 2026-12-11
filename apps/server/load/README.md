@@ -56,6 +56,19 @@ DATABASE_URL=<url> bun load/serve-domain.ts --remove spice-world localhost:4172
 
 A server keeps a domain for 30 seconds (`lib/hosts`): every instance stops serving and trusting a removed domain within that time. `--remove` then needs the server's environment (`lib/env.ts`), with `VERCEL_PURGE_TOKEN`, `VERCEL_PROJECT_IDS` and `VERCEL_TEAM_ID` to purge the CDN: it drops every response tagged `host:<domain>` (the store lookup on the API, the storefront pages), waits those 30 seconds and drops them again, since an instance can still answer from its memory until then. It fails when the CDN still rejects a purge after its retries: run the same command again, which purges the domains even when they are already removed. Wait for it to finish before giving the domain to another store, and detach the domain from the Vercel project too, so the CDN stops answering on it.
 
+### `app-role.ts`
+
+Gives `spice_world_app` a password and checks it is bound by row security. A migration creates that role without a password: not superuser, no `bypassrls`, owner of nothing, so every merchant table shows it only the rows of the organization in `app.organization_id` (`withTenant`). The server connects with it; migrations, the seed and these scripts keep the owner's URL. The script connects as the owner, sets the password, then connects as the role and fails unless it is neither superuser nor `bypassrls`, reads no product outside a merchant transaction and reads every product inside them. It prints the role's URL.
+
+- PR preview: a new random password per run (`.github/workflows/preview.yaml`), the URL goes to the PR server deployment.
+- Production: the GitHub secret `APP_DATABASE_PASSWORD`, after each migration (`.github/workflows/migrate.yaml`); the SST secret of the same name builds the production server's URL (`sst.config.ts`).
+- Tests: `tests/utils/db-manager.ts` gives the role a fixed password on the test server and connects each test file with it.
+- Local: run it once on your database, and start the server with the printed URL to see what a merchant sees. With the owner's URL, the server still works but reads every merchant.
+
+```bash
+DATABASE_URL=<owner url> APP_DATABASE_PASSWORD=$(openssl rand -hex 24) bun load/app-role.ts
+```
+
 ### `load.test.ts`
 
 Load testing suite using Bombardier for API performance benchmarking.

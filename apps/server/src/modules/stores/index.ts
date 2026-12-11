@@ -135,11 +135,12 @@ const storefrontRouter = new Elysia({
           'List the products this shop sells. Use for product search and ranking; use get_product only with an id from it. Prices are in euro cents. Example: { locale: "fr", take: 5 }.',
       },
     },
-    async ({ query }) => {
+    async ({ query, shop }) => {
       const products = await productService.get({
         ...query,
         ...PUBLISHED,
         forSale: true,
+        organizationId: shop.organizationId,
       });
       return products instanceof Error ? products : products.map(publicItem);
     },
@@ -147,7 +148,12 @@ const storefrontRouter = new Elysia({
   .get(
     "/:storeId/products/count",
     { liveStore: true, cdn: "products" },
-    async () => await productService.count({ ...PUBLISHED, forSale: true }),
+    async ({ shop }) =>
+      await productService.count({
+        ...PUBLISHED,
+        forSale: true,
+        organizationId: shop.organizationId,
+      }),
   )
   .get(
     "/:storeId/products/slug/:slug",
@@ -163,11 +169,12 @@ const storefrontRouter = new Elysia({
           "Return one product by its URL slug. A slug of another language finds the same product, served in the requested locale.",
       },
     },
-    async ({ params: { slug }, query: { locale } }) => {
+    async ({ params: { slug }, query: { locale }, shop }) => {
       const product = await productService.getBySlug({
         slug,
         locale,
         ...PUBLISHED,
+        organizationId: shop.organizationId,
       });
       return product instanceof Error
         ? product
@@ -186,8 +193,12 @@ const storefrontRouter = new Elysia({
         description: "Return one product by id. Use after list_products.",
       },
     },
-    async ({ params: { id }, query: { locale } }) => {
-      const product = await productService.getById({ id, ...PUBLISHED });
+    async ({ params: { id }, query: { locale }, shop }) => {
+      const product = await productService.getById({
+        id,
+        ...PUBLISHED,
+        organizationId: shop.organizationId,
+      });
       return product instanceof Error
         ? product
         : publicProduct(product, locale);
@@ -206,12 +217,13 @@ const storefrontRouter = new Elysia({
         description: `Page through every variant a customer may pick in a collection option of a pack, ${ProductModel.MAX_PICKABLE_VARIANTS} at most per page, in the order get_product lists them inline. Pass next back as cursor until it is null.`,
       },
     },
-    async ({ params: { id, optionId }, query: { locale, ...page } }) => {
+    async ({ params: { id, optionId }, query: { locale, ...page }, shop }) => {
       const picks = await productService.picks({
         id,
         optionId,
         ...page,
         ...PUBLISHED,
+        organizationId: shop.organizationId,
       });
       return picks instanceof Error
         ? picks
@@ -235,8 +247,13 @@ const storefrontRouter = new Elysia({
           "List customer comments on a product. Use an id from list_products.",
       },
     },
-    async ({ params: { id }, query }) =>
-      await productService.getComments({ id, ...query, ...PUBLISHED }),
+    async ({ params: { id }, query, shop }) =>
+      await productService.getComments({
+        id,
+        ...query,
+        ...PUBLISHED,
+        organizationId: shop.organizationId,
+      }),
   )
   .get(
     "/:storeId/categories",
@@ -250,12 +267,17 @@ const storefrontRouter = new Elysia({
         }),
       },
     },
-    async ({ query }) => await categoryService.get(query),
+    async ({ query, shop }) =>
+      await categoryService.get({
+        ...query,
+        organizationId: shop.organizationId,
+      }),
   )
   .get(
     "/:storeId/categories/count",
     { liveStore: true, cdn: "categories" },
-    async () => await categoryService.count(),
+    async ({ shop }) =>
+      await categoryService.count({ organizationId: shop.organizationId }),
   )
   .get(
     "/:storeId/categories/:id",
@@ -265,8 +287,11 @@ const storefrontRouter = new Elysia({
       cdn: "category",
       response: { 200: CategoryModel.publicCategoryResult },
     },
-    async ({ params: { id }, query: { locale } }) => {
-      const category = await categoryService.getById({ id });
+    async ({ params: { id }, query: { locale }, shop }) => {
+      const category = await categoryService.getById({
+        id,
+        organizationId: shop.organizationId,
+      });
       return category instanceof Error
         ? category
         : resolveCategory(category, locale);

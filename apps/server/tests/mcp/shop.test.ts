@@ -22,7 +22,7 @@ import {
   oauthConsentTable,
   oauthResourceTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSession,
   createSessionCookie,
@@ -366,9 +366,11 @@ describe.concurrent("shop MCP", () => {
     });
 
     const shopper = treaty(cartRouter, { headers: { cookie } });
-    const { data } = await shopper.account.cart.get({
-      query: { locale: LOCALE },
-    });
+    const { data } = await shopper
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     expect(data).toMatchObject({ lines: [{ addedBy: clientId }] });
   });
 
@@ -570,7 +572,7 @@ describe.concurrent("shop MCP", () => {
 
   test("sends a member without an active organization to pick one before consent", async () => {
     const [owner, colleague] = await Promise.all([
-      createSession(testDb),
+      createSession(testDb, "member", { organization: "own" }),
       createSession(testDb, "customer", { twoFactor: true }),
     ]);
     const organizationId = String(owner.organizationId);

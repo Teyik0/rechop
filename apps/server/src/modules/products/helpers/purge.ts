@@ -3,6 +3,7 @@ import { tag } from "@spice-world/server/lib/cdn";
 import type * as ProductModel from "../model";
 
 export const productPurge = (
+  organizationId: string,
   ids: string[],
   pagesMayMove: boolean,
   freed: string[] = [],
@@ -10,8 +11,8 @@ export const productPurge = (
   const pages = ids.map(tag.product);
   const moved = freed.map(tag.product);
   return pagesMayMove
-    ? { stale: [tag.products], gone: [...pages, ...moved] }
-    : { stale: [tag.products, ...pages], gone: moved };
+    ? { stale: [tag.products(organizationId)], gone: [...pages, ...moved] }
+    : { stale: [tag.products(organizationId), ...pages], gone: moved };
 };
 
 export const renamed = (

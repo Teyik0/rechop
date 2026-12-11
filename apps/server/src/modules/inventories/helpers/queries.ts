@@ -1,5 +1,4 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db } from "@spice-world/server/lib/db";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import {
   and,
@@ -13,7 +12,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { unionAll } from "drizzle-orm/pg-core";
+import { QueryBuilder, unionAll } from "drizzle-orm/pg-core";
 
 import {
   imageTable,
@@ -51,7 +50,7 @@ export const named = (name?: string) => {
   const pattern = likePattern(name);
   return or(
     ilike(inventoryTable.name, pattern),
-    sql`${productId} = any(array(${db
+    sql`${productId} = any(array(${new QueryBuilder()
       .select({ id: productTranslationTable.productId })
       .from(productTranslationTable)
       .where(
@@ -69,7 +68,7 @@ export const onSale = (sale?: InventoryModel.facetsQuery["sale"]) =>
 
 export const consumers = (inventoryId: SQLWrapper) =>
   unionAll(
-    db
+    new QueryBuilder()
       .select({
         productId: variantInventoryTable.productId,
         variantId: variantInventoryTable.variantId,
@@ -77,7 +76,7 @@ export const consumers = (inventoryId: SQLWrapper) =>
       })
       .from(variantInventoryTable)
       .where(eq(variantInventoryTable.inventoryId, inventoryId)),
-    db
+    new QueryBuilder()
       .select({
         productId: productVariantTable.productId,
         variantId: productVariantTable.id,
@@ -88,7 +87,7 @@ export const consumers = (inventoryId: SQLWrapper) =>
   ).as("consumers");
 
 const drawing = consumers(inventoryTable.id);
-const usedBy = db
+const usedBy = new QueryBuilder()
   .select({
     products: countDistinct(drawing.productId).as("products"),
     variants: count().as("variants"),
@@ -97,7 +96,7 @@ const usedBy = db
   .as("usedBy");
 
 export const coverOf = (owner: AnyPgColumn) =>
-  db
+  new QueryBuilder()
     .select({ urlThumb: imageTable.urlThumb })
     .from(imageTable)
     .where(and(eq(imageTable.productId, owner), eq(imageTable.position, 0)))
@@ -105,7 +104,7 @@ export const coverOf = (owner: AnyPgColumn) =>
     .as("cover");
 const stockCover = coverOf(productId);
 
-export const stocks = (tx: Tx | typeof db = db) =>
+export const stocks = (tx: Pick<Tx, "select">) =>
   tx
     .select({
       id: inventoryTable.id,
@@ -129,7 +128,7 @@ export const stocks = (tx: Tx | typeof db = db) =>
     .crossJoinLateral(usedBy)
     .$dynamic();
 
-export async function find(id: string, tx: Tx | typeof db = db) {
+export async function find(id: string, tx: Pick<Tx, "select">) {
   const [stock] = await stocks(tx).where(eq(inventoryTable.id, id));
   return stock as InventoryModel.inventoryResult | undefined;
 }

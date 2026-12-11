@@ -1,4 +1,4 @@
-import type { db, Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
 import type { AnyColumn } from "drizzle-orm";
 import {
   and,
@@ -46,7 +46,7 @@ interface OfferQuery {
   variantIds: string[];
 }
 
-const ruleColumns = (tx: Tx | typeof db, locale: languageCode) => ({
+const ruleColumns = (tx: Tx, locale: languageCode) => ({
   discountId: discountTable.id,
   name: sql<string>`(${tx
     .select({ name: discountTranslationTable.name })
@@ -80,7 +80,7 @@ const replaceable = (userId: string) =>
   );
 
 function usedByCustomer(
-  tx: Tx | typeof db,
+  tx: Tx,
   { userId, releasable }: OfferQuery,
   discountId: AnyColumn,
 ) {
@@ -102,7 +102,7 @@ function usedByCustomer(
   )}`;
 }
 
-async function lockOffers(tx: Tx | typeof db, { code, userId }: OfferQuery) {
+async function lockOffers(tx: Tx, { code, userId }: OfferQuery) {
   const locked = await tx
     .select({ id: discountTable.id })
     .from(discountTable)
@@ -140,7 +140,7 @@ async function lockOffers(tx: Tx | typeof db, { code, userId }: OfferQuery) {
 }
 
 async function readCode(
-  tx: Tx | typeof db,
+  tx: Tx,
   query: OfferQuery & { code: string },
   locked?: string[],
 ) {
@@ -190,7 +190,7 @@ async function readCode(
 }
 
 async function toOffers(
-  tx: Tx | typeof db,
+  tx: Tx,
   rules: (Rule & { codeId?: string; code?: string })[],
   variantIds: string[],
 ) {
@@ -237,7 +237,7 @@ async function toOffers(
 }
 
 export async function readOffers(
-  tx: Tx | typeof db,
+  tx: Tx,
   query: OfferQuery,
   lock = false,
 ): Promise<

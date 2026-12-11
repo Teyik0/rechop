@@ -1,8 +1,8 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db } from "@spice-world/server/lib/db";
 import type { SQLWrapper } from "drizzle-orm";
 import { eq, exists, inArray, isNotNull, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   inventoryTable,
@@ -25,14 +25,14 @@ export const drawsReady = (inventoryIds?: string[] | SQLWrapper) => {
 
 export const isReadyStock = (inventoryId: AnyPgColumn) =>
   exists(
-    db
+    new QueryBuilder()
       .select({ id: productVariantTable.id })
       .from(productVariantTable)
       .where(eq(productVariantTable.readyStockId, inventoryId)),
   );
 
 export const readyStocksOf = async (
-  tx: Pick<Tx, "select"> | typeof db,
+  tx: Pick<Tx, "select">,
   variantIds: string[],
 ) =>
   variantIds.length

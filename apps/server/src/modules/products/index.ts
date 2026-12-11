@@ -6,7 +6,6 @@ import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
 import { localeQuery } from "../locales/model";
-import { localePlugin } from "../locales/plugin";
 import { mcpPlugin } from "../mcp/tools";
 import { t, TAKE_MAX, uuid, uuidGuard, versionHeaders } from "../shared";
 import * as ProductModel from "./model";
@@ -22,14 +21,12 @@ export const productsRouter = new Elysia({
   .use(validationErrorPlugin)
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
-  .use(localePlugin)
   .use(furinInvalidate())
   .use(mcpPlugin)
   .get(
     "/",
     {
       member: true,
-      liveLocale: true,
       query: ProductModel.getQuery,
       response: {
         200: t.Array(ProductModel.productListItem, { maxItems: TAKE_MAX }),
@@ -40,7 +37,8 @@ export const productsRouter = new Elysia({
           'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
       },
     },
-    async ({ query }) => await productService.get(query),
+    async ({ query, organizationId }) =>
+      await productService.get({ ...query, organizationId }),
   )
   .get(
     "/count",
@@ -52,7 +50,8 @@ export const productsRouter = new Elysia({
         description: "Count products matching the filters.",
       },
     },
-    async ({ query }) => await productService.count(query),
+    async ({ query, organizationId }) =>
+      await productService.count({ ...query, organizationId }),
   )
   .get(
     "/components",
@@ -65,13 +64,13 @@ export const productsRouter = new Elysia({
         description: `Search what can go in a pack slot, by name, SKU or attribute value: variants of draft or published single products (variantId, with price and available units), stocks such as gift boxes (inventoryId) and collections (collectionId), ${ProductModel.MAX_COMPONENT_HITS} of each at most: when more is true, raise skip by ${ProductModel.MAX_COMPONENT_HITS} to read the next ones. Pass the ids as slot options to update_product.`,
       },
     },
-    async ({ query }) => await productService.components(query),
+    async ({ query, organizationId }) =>
+      await productService.components({ ...query, organizationId }),
   )
   .get(
     "/facets",
     {
       member: true,
-      liveLocale: true,
       query: ProductModel.facetsQuery,
       response: { 200: ProductModel.facets },
       mcp: {
@@ -80,7 +79,8 @@ export const productsRouter = new Elysia({
           "Summarize product counts for the filters. Use for catalog aggregates, not to list products.",
       },
     },
-    async ({ query }) => await productService.facets(query),
+    async ({ query, organizationId }) =>
+      await productService.facets({ ...query, organizationId }),
   )
   .post(
     "/",
@@ -92,14 +92,14 @@ export const productsRouter = new Elysia({
       },
       imageCleanup: true,
     },
-    async ({ body, invalidate }) => {
+    async ({ body, invalidate, organizationId }) => {
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
-      return await productService.post(body);
+      return await productService.post({ ...body, organizationId });
     },
   )
   .patch(
@@ -116,7 +116,7 @@ export const productsRouter = new Elysia({
           'Update up to 100 products in one atomic call: names and descriptions per language, status, collections. Each product needs its id and its version from list_products. collections takes { add: [id], remove: [id] } with ids from list_collections: a collection it is already in, or one to remove it is not in, changes nothing. translations takes create for a language the product lacks, update for one it has (only the fields to change; a new name keeps the old URL as a redirect) and delete for one to remove, each language once: { create: [{ locale, name, description }], update: [{ locale, name?, description? }], delete: [locale] }. To translate into a language that is not live yet, list the source texts with list_products { locale: <default>, untranslated: <new code>, take: 20 } and send them translated in batches of about 20, e.g. { products: [{ id, version, translations: { create: [{ locale: "en", name: "smoked paprika", description: "…" }] } }] }. If anything is wrong nothing is saved and details.products lists every product to fix with its problem; resend the whole batch once fixed.',
       },
     },
-    async ({ body, invalidate }) => {
+    async ({ body, invalidate, organizationId }) => {
       invalidate("/products");
       invalidate("/stores/:storeId/products");
       invalidate("/products/facets");
@@ -125,14 +125,13 @@ export const productsRouter = new Elysia({
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
-      return await productService.bulkPatch(body);
+      return await productService.bulkPatch({ ...body, organizationId });
     },
   )
   .get(
     "/slug/:slug",
     {
       member: true,
-      liveLocale: true,
       params: t.Object({ slug: t.String({ minLength: 1 }) }),
       query: localeQuery,
       response: { 200: ProductModel.productResult },
@@ -142,15 +141,14 @@ export const productsRouter = new Elysia({
           "Return one product by its URL slug. A slug of another language finds the same product, served in the requested locale.",
       },
     },
-    async ({ params, query }) =>
-      await productService.getBySlug({ ...params, ...query }),
+    async ({ params, query, organizationId }) =>
+      await productService.getBySlug({ ...params, ...query, organizationId }),
   )
   .guard({ schema: "merge", params: uuidGuard })
   .get(
     "/:id",
     {
       member: true,
-      liveLocale: true,
       query: localeQuery,
       response: { 200: ProductModel.productResult },
       mcp: {
@@ -158,13 +156,13 @@ export const productsRouter = new Elysia({
         description: "Return one product by id. Use after list_products.",
       },
     },
-    async ({ params }) => await productService.getById(params),
+    async ({ params, query, organizationId }) =>
+      await productService.getById({ ...params, ...query, organizationId }),
   )
   .get(
     "/:id/picks/:optionId",
     {
       member: true,
-      liveLocale: true,
       params: t.Object({ optionId: uuid }),
       query: ProductModel.picksQuery,
       response: { 200: ProductModel.picksResult },
@@ -173,8 +171,8 @@ export const productsRouter = new Elysia({
         description: `Page through every variant a customer may pick in a collection option of a pack, ${ProductModel.MAX_PICKABLE_VARIANTS} at most per page, in the order get_product lists them inline. Pass next back as cursor until it is null.`,
       },
     },
-    async ({ params, query: { locale: _locale, ...page } }) =>
-      await productService.picks({ ...params, ...page }),
+    async ({ params, query, organizationId }) =>
+      await productService.picks({ ...params, ...query, organizationId }),
   )
   .get(
     "/:id/comments",
@@ -190,8 +188,8 @@ export const productsRouter = new Elysia({
           "List customer comments on a product. Use an id from list_products.",
       },
     },
-    async ({ params, query }) =>
-      await productService.getComments({ ...params, ...query }),
+    async ({ params, query, organizationId }) =>
+      await productService.getComments({ ...params, ...query, organizationId }),
   )
   .patch(
     "/:id",
@@ -209,7 +207,7 @@ export const productsRouter = new Elysia({
           "Update a product's fields, translations, variants, inventories and collections in one atomic call. Prices are in euro cents. translations: { create: [{ locale, name, description }] for a language the product lacks, update: [{ locale, name?, description? }] for one it has, delete: [locale] }, each language once; a new name keeps the old URL as a redirect. variants, inventories and images take { create, update: [{ id, ...changed fields }], delete: [id] }; inventories also takes release: [id]. A single product's variant takes bundleOnly: true to sell it only inside packs, hidden from the store. A pack variant takes slots as { create, update, delete } and slotIds, the whole ordered list of the slots it keeps, to reorder them; slots it creates go last. A slot's options take { create: [{ variantId } | { inventoryId } | { collectionId }, each with an optional priceDelta], update: [{ id, priceDelta }], delete: [id] }: several options, or a collection, let the customer choose; to change what an option holds, delete it and create another. collections takes { add: [id], remove: [id] } with ids from list_collections. Every list is optional and an empty one changes nothing; an id comes once across them. Pass x-version from get_product; a stale version is rejected with the current one. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.",
       },
     },
-    async ({ params, body, headers, invalidate }) => {
+    async ({ params, body, headers, invalidate, organizationId }) => {
       invalidate("/products");
       invalidate("/stores/:storeId/products");
       invalidate("/products/facets");
@@ -222,6 +220,7 @@ export const productsRouter = new Elysia({
         ...params,
         ...body,
         expectedVersion: headers["x-version"],
+        organizationId,
       });
     },
   )
@@ -235,7 +234,7 @@ export const productsRouter = new Elysia({
         description: "Delete a product by id. Irreversible.",
       },
     },
-    async ({ params, invalidate }) => {
+    async ({ params, invalidate, organizationId }) => {
       invalidate("/products");
       invalidate("/stores/:storeId/products");
       invalidate("/products/facets");
@@ -244,6 +243,6 @@ export const productsRouter = new Elysia({
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
-      return await productService.delete(params);
+      return await productService.delete({ ...params, organizationId });
     },
   );

@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { MAX_CDN_AGE_MINUTES } from "@spice-world/server/lib/cdn";
-import { db } from "@spice-world/server/lib/db";
 import { env } from "@spice-world/server/lib/env";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
@@ -48,6 +47,7 @@ const admin = { headers: { cookie: await createSessionCookie(testDb) } };
 const storefront = treaty(storeRouter);
 const shop = storefront.stores({ storeId: spiceWorldStoreId });
 const served = `store:${spiceWorldStoreId}:locale:${LOCALE}`;
+const org = testDb.shopOrganizationId;
 const { products } = treaty(productsRouter, admin);
 const { categories } = treaty(categoryRouter, admin);
 const { collections } = treaty(collectionRouter, admin);
@@ -117,8 +117,8 @@ describe.concurrent("CDN cache", () => {
         products.count.get({ query: {} }),
       ]);
       expect(results.map(tagOf)).toEqual([
-        `products,locale:${LOCALE},${served}`,
-        "products",
+        `org:${org}:products,org:${org}:locale:${LOCALE},${served}`,
+        `org:${org}:products`,
         null,
         null,
       ]);
@@ -147,7 +147,7 @@ describe.concurrent("CDN cache", () => {
       ]);
       expect(results.map(({ status }) => status)).toEqual([200, 200, 404]);
       expect(results.map(tagOf)).toEqual([
-        `product:${published.id},category:${published.categoryId},locale:${LOCALE},${served}`,
+        `product:${published.id},category:${published.categoryId},org:${org}:locale:${LOCALE},${served}`,
         null,
         null,
       ]);
@@ -171,10 +171,10 @@ describe.concurrent("CDN cache", () => {
       expect(tagOf(read)?.split(",").sort()).toEqual(
         [
           `product:${pack.id}`,
-          "categories",
+          `org:${org}:categories`,
           `product:${a.productId}`,
           `product:${b.productId}`,
-          `locale:${LOCALE}`,
+          `org:${org}:locale:${LOCALE}`,
           `store:${spiceWorldStoreId}:locale:${LOCALE}`,
         ].sort(),
       );
@@ -191,9 +191,9 @@ describe.concurrent("CDN cache", () => {
         categories({ id: category.id }).get(),
       ]);
       expect(results.map(tagOf)).toEqual([
-        `categories,locale:${LOCALE},${served}`,
-        "categories",
-        `category:${category.id},locale:${LOCALE},${served}`,
+        `org:${org}:categories,org:${org}:locale:${LOCALE},${served}`,
+        `org:${org}:categories`,
+        `category:${category.id},org:${org}:locale:${LOCALE},${served}`,
         null,
         null,
       ]);
@@ -251,7 +251,7 @@ describe.concurrent("CDN cache", () => {
         ),
       );
       expect(response.headers.get("vercel-cache-tag")).toBe(
-        `categories,locale:${LOCALE},${served}`,
+        `org:${org}:categories,org:${org}:locale:${LOCALE},${served}`,
       );
       expect(response.headers.get("vary")).toBe("Origin, x-cache-bypass");
       expect(response.headers.get("access-control-allow-origin")).toBe(origin);
@@ -275,14 +275,14 @@ describe.concurrent("CDN cache", () => {
       ),
     );
     expect(result.status).toBe(200);
-    expect(stale).toEqual([`product:${product.id}`, "products"]);
+    expect(stale).toEqual([`org:${org}:products`, `product:${product.id}`]);
     await Bun.sleep(5500);
     expect(all().stale).toEqual([...stale, ...stale].toSorted());
   });
 
   test("keeps a replaced image file as long as a CDN copy can show it", async () => {
     const { category } = await catalog();
-    const [old] = await db
+    const [old] = await testDb.db
       .select()
       .from(imageTable)
       .where(eq(imageTable.id, category.imageId));
@@ -294,7 +294,7 @@ describe.concurrent("CDN cache", () => {
       ),
     );
     expect(result.status).toBe(200);
-    const queued = await db
+    const queued = await testDb.db
       .select({ notBefore: imageDeletionTable.notBefore })
       .from(imageDeletionTable)
       .where(
@@ -327,7 +327,7 @@ describe.concurrent("CDN cache", () => {
         ),
       );
       expect(result.status).toBe(200);
-      expect(stale).toEqual([`product:${product.id}`, "products"]);
+      expect(stale).toEqual([`org:${org}:products`, `product:${product.id}`]);
       expect(gone).toEqual([]);
     });
 
@@ -352,7 +352,7 @@ describe.concurrent("CDN cache", () => {
         }),
       );
       expect(result.status).toBe(200);
-      expect(stale).toEqual(["products"]);
+      expect(stale).toEqual([`org:${org}:products`]);
       expect(gone).toEqual([`product:${product.id}`]);
     });
 
@@ -376,7 +376,7 @@ describe.concurrent("CDN cache", () => {
         ),
       );
       expect(result.status).toBe(200);
-      expect(stale).toEqual([`product:${product.id}`, "products"]);
+      expect(stale).toEqual([`org:${org}:products`, `product:${product.id}`]);
       expect(gone).toEqual([]);
     });
 
@@ -400,7 +400,7 @@ describe.concurrent("CDN cache", () => {
         ),
       );
       expect(result.status).toBe(200);
-      expect(stale).toEqual(["products"]);
+      expect(stale).toEqual([`org:${org}:products`]);
       expect(gone.toSorted()).toEqual(
         [`product:${taker.id}`, `product:${moved.id}`].toSorted(),
       );
@@ -438,7 +438,7 @@ describe.concurrent("CDN cache", () => {
         }),
       );
       expect(result.status).toBe(201);
-      expect(stale).toEqual(["products"]);
+      expect(stale).toEqual([`org:${org}:products`]);
       expect(gone).toEqual([`product:${moved.id}`]);
     });
 
@@ -477,7 +477,7 @@ describe.concurrent("CDN cache", () => {
         }),
       );
       expect(result.status).toBe(201);
-      expect(stale).toEqual(["products"]);
+      expect(stale).toEqual([`org:${org}:products`]);
       expect(gone).toEqual([]);
     });
 
@@ -494,7 +494,7 @@ describe.concurrent("CDN cache", () => {
         }),
       );
       expect(status.result.status).toBe(200);
-      expect(status.stale).toEqual(["products"]);
+      expect(status.stale).toEqual([`org:${org}:products`]);
       expect(status.gone).toEqual(pages);
     });
 
@@ -587,9 +587,9 @@ describe.concurrent("CDN cache", () => {
       expect(tagOf(read)?.split(",").sort()).toEqual(
         [
           page,
-          "categories",
+          `org:${org}:categories`,
           offered,
-          `locale:${LOCALE}`,
+          `org:${org}:locale:${LOCALE}`,
           `store:${spiceWorldStoreId}:locale:${LOCALE}`,
         ].sort(),
       );
@@ -688,7 +688,7 @@ describe.concurrent("CDN cache", () => {
         products({ id: product.id }).delete(),
       );
       expect(result.status).toBe(200);
-      expect(stale).toEqual(["products"]);
+      expect(stale).toEqual([`org:${org}:products`]);
       expect(gone).toEqual([`product:${product.id}`]);
     });
   });
@@ -708,7 +708,7 @@ describe.concurrent("CDN cache", () => {
         }),
       );
       expect(result.status).toBe(201);
-      expect(stale).toEqual(["attributes", "categories"]);
+      expect(stale).toEqual([`org:${org}:attributes`, `org:${org}:categories`]);
       expect(gone).toEqual([]);
     });
 
@@ -726,10 +726,10 @@ describe.concurrent("CDN cache", () => {
       );
       expect(result.status).toBe(200);
       expect(stale).toEqual([
-        "attributes",
-        "categories",
         `category:${category.id}`,
-        "products",
+        `org:${org}:attributes`,
+        `org:${org}:categories`,
+        `org:${org}:products`,
       ]);
     });
 
@@ -802,9 +802,9 @@ describe.concurrent("CDN cache", () => {
         );
         expect(result.status).toBe(200);
         expect(stale).toEqual([
-          "attributes",
-          "categories",
           `category:${fixture.category.id}`,
+          `org:${org}:attributes`,
+          `org:${org}:categories`,
         ]);
         expect(gone).toEqual([]);
       },
@@ -820,9 +820,9 @@ describe.concurrent("CDN cache", () => {
       );
       expect(result.status).toBe(200);
       expect(stale).toEqual([
-        "attributes",
-        "categories",
         `category:${category.id}`,
+        `org:${org}:attributes`,
+        `org:${org}:categories`,
       ]);
       expect(gone).toEqual([`attribute:${attribute.id}`]);
     });
@@ -833,7 +833,7 @@ describe.concurrent("CDN cache", () => {
         categories({ id: category.id }).delete(),
       );
       expect(result.status).toBe(200);
-      expect(stale).toEqual(["attributes", "categories"]);
+      expect(stale).toEqual([`org:${org}:attributes`, `org:${org}:categories`]);
       expect(gone).toEqual([`category:${category.id}`]);
     });
   });
@@ -852,10 +852,10 @@ describe.concurrent("CDN cache", () => {
       ),
     );
     const deleted = await recordPurges(() => collections({ id }).delete());
-    expect(created.stale).toEqual(["products"]);
+    expect(created.stale).toEqual([`org:${org}:products`]);
     for (const { stale } of [patched, deleted]) {
       expect(stale).toEqual(
-        expect.arrayContaining([`collection:${id}`, "products"]),
+        expect.arrayContaining([`collection:${id}`, `org:${org}:products`]),
       );
       expect(stale).toHaveLength(2);
     }
@@ -874,13 +874,13 @@ describe.concurrent("CDN cache", () => {
       locales({ code }).patch({ enabled: false }),
     );
     expect(result.status).toBe(200);
-    expect(stale).not.toContain(`locale:${code}`);
-    expect(gone).toEqual([`locale:${code}`]);
+    expect(stale).not.toContain(`org:${org}:locale:${code}`);
+    expect(gone).toEqual([`org:${org}:locale:${code}`]);
 
     const removed = await recordPurges(() => locales({ code }).delete());
     expect(removed.result.status).toBe(200);
     expect(removed.stale).toEqual([]);
-    expect(removed.gone).toEqual([`locale:${code}`]);
+    expect(removed.gone).toEqual([`org:${org}:locale:${code}`]);
   });
 
   test("only a language code becomes a locale tag", async () => {
@@ -916,7 +916,10 @@ describe.concurrent("CDN cache", () => {
       const variant = await createTestVariant(testDb, { stock: 1 });
       const { result, stale } = await recordPurges(() => buy(variant.id));
       expect(result.status).toBe(201);
-      expect(stale).toEqual([`product:${variant.productId}`, "products"]);
+      expect(stale).toEqual([
+        `org:${org}:products`,
+        `product:${variant.productId}`,
+      ]);
     });
 
     test("a refused checkout purges nothing", async () => {
@@ -939,7 +942,10 @@ describe.concurrent("CDN cache", () => {
           orderService.cancelPending(order.stripeSessionId, order.id),
         ),
       ];
-      expect(first.stale).toEqual([`product:${variant.productId}`, "products"]);
+      expect(first.stale).toEqual([
+        `org:${org}:products`,
+        `product:${variant.productId}`,
+      ]);
       expect(again.stale).toEqual([]);
     });
   });

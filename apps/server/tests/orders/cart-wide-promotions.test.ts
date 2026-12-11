@@ -5,7 +5,7 @@ import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { discountRouter } from "@spice-world/server/modules/discounts";
 
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestVariant,
@@ -68,10 +68,12 @@ describe.concurrent("Cart-wide promotions", () => {
     const guest = treaty(cartRouter, {
       headers: { [PUBLIC_ORIGIN_HEADER]: shopOrigin },
     });
-    const { data: quoted } = await guest.cart.quote.post(
-      { items: [{ variantId: spice.id, quantity: 2 }] },
-      { query: { locale: LOCALE } },
-    );
+    const { data: quoted } = await guest
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.quote.post(
+        { items: [{ variantId: spice.id, quantity: 2 }] },
+        { query: { locale: LOCALE } },
+      );
     expect(quoted).toMatchObject({ subtotalAmount: 4000, discountAmount: 400 });
     expect(quoted?.promotions).toEqual(
       expect.arrayContaining([
@@ -93,10 +95,12 @@ describe.concurrent("Cart-wide promotions", () => {
         [PUBLIC_ORIGIN_HEADER]: shopOrigin,
       },
     });
-    const { data: cart } = await shopper.account.cart.patch(
-      { items: { add: [{ variantId: spice.id, quantity: 3 }] } },
-      { query: { locale: LOCALE } },
-    );
+    const { data: cart } = await shopper
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: spice.id, quantity: 3 }] } },
+        { query: { locale: LOCALE } },
+      );
     expect(cart).toMatchObject({
       subtotalAmount: 7200,
       discountAmount: 600 + 1200,

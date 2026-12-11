@@ -34,7 +34,8 @@ export const discountRouter = new Elysia({
           "List discounts, newest first, with their state, codes usage and targets. Filter by state or search a name or code.",
       },
     },
-    async ({ query }) => await discountService.get(query),
+    async ({ query, organizationId }) =>
+      await discountService.get({ ...query, organizationId }),
   )
   .get(
     "/facets",
@@ -48,7 +49,8 @@ export const discountRouter = new Elysia({
           "Count discounts by state, plus the paid orders of the last 30 days: redemptions (orders given any promotion, code or automatic), discount given, and revenue of all paid orders, in euro cents.",
       },
     },
-    async ({ query }) => await discountService.facets(query),
+    async ({ query, organizationId }) =>
+      await discountService.facets({ ...query, organizationId }),
   )
   .get(
     "/targets",
@@ -62,7 +64,8 @@ export const discountRouter = new Elysia({
           "Search the products, variants, categories, collections and stocks a discount can target, by name.",
       },
     },
-    async ({ query }) => await discountService.targets(query),
+    async ({ query, organizationId }) =>
+      await discountService.targets({ ...query, organizationId }),
   )
   .post(
     "/",
@@ -76,8 +79,8 @@ export const discountRouter = new Elysia({
           "Create a promotion, named in every enabled language (translations: [{ locale, name }]). A code discount comes with its first code, or generates unique codes; an automatic one (automatic: true) applies without a code and takes no codes. PERCENT takes a value from 1 to 100, AMOUNT a value in euro cents, FIXED_PRICE the price in euro cents of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING none. type STANDARD (default): appliesTo ORDER takes no targets, ITEMS needs targets found with search_discount_targets; minQuantity is the number of eligible items needed. type BUY_GET: kind PERCENT (100 = free) off getQuantity items of its GET targets for every minQuantity items bought: its BUY targets with appliesTo ITEMS, any item with appliesTo ORDER (no BUY target); each target has role BUY or GET. gift: true adds its single GET variant to the cart, once per order, with value 100; otherwise the cheapest GET items already in the cart come off. minSubtotal is the eligible amount needed in euro cents. combinable promotions stack with each other, the others never: the cart keeps the best choice.",
       },
     },
-    async ({ body, invalidate }) => {
-      const outcome = await discountService.post(body);
+    async ({ body, organizationId, invalidate }) => {
+      const outcome = await discountService.post({ ...body, organizationId });
       if (!(outcome instanceof Error)) {
         invalidate("/discounts");
         invalidate("/discounts/facets");
@@ -97,7 +100,8 @@ export const discountRouter = new Elysia({
           "Return one discount with its version, targets, its newest 500 codes and codeCount, reach (variants capped just above 10,000, products null past that cap) and order stats. Use an id from list_discounts; list_discount_codes pages older codes.",
       },
     },
-    async ({ params }) => await discountService.getById(params),
+    async ({ params, organizationId }) =>
+      await discountService.getById({ ...params, organizationId }),
   )
   .patch(
     "/:id",
@@ -112,8 +116,9 @@ export const discountRouter = new Elysia({
           "Replace a discount's rule: an omitted optional field returns to its default. Body: translations ({ create, update, delete } of { locale, name }, optional), type (STANDARD or BUY_GET), kind, value (omit or null for FREE_SHIPPING), appliesTo, automatic, combinable, targets (with appliesTo ITEMS; a BUY_GET with appliesTo ORDER needs at least one GET target and takes no BUY target. Each get_discount target { type, role, id } becomes { [type + 'Id']: id, role }, e.g. { variantId, role: 'GET' }), minSubtotal, minQuantity, getQuantity and gift (BUY_GET only), oncePerCustomer, active, startsAt, endsAt. Header x-version: the version from get_discount. Codes are managed with add_discount_codes and delete_discount_code; whether a discount is automatic is set at creation and never changes. Past orders keep the amount they were given.",
       },
     },
-    async ({ params, body, headers, invalidate }) => {
+    async ({ params, body, headers, organizationId, invalidate }) => {
       const outcome = await discountService.patch({
+        organizationId,
         ...params,
         ...body,
         expectedVersion: headers["x-version"],
@@ -136,8 +141,11 @@ export const discountRouter = new Elysia({
           "Delete a discount no order used. Irreversible. Deactivate a used one instead.",
       },
     },
-    async ({ params, invalidate }) => {
-      const outcome = await discountService.delete(params);
+    async ({ params, organizationId, invalidate }) => {
+      const outcome = await discountService.delete({
+        ...params,
+        organizationId,
+      });
       if (!(outcome instanceof Error)) {
         invalidate("/discounts");
         invalidate("/discounts/facets");
@@ -161,8 +169,8 @@ export const discountRouter = new Elysia({
           "List a discount's codes, newest first, up to take (500 at most). Pass after: the last id of a page to get the next one.",
       },
     },
-    async ({ params, query }) =>
-      await discountService.codes({ ...params, ...query }),
+    async ({ params, query, organizationId }) =>
+      await discountService.codes({ ...params, ...query, organizationId }),
   )
   .post(
     "/:id/codes",
@@ -176,8 +184,12 @@ export const discountRouter = new Elysia({
           "Add one code, or generate count unique random codes: prefix + length characters. usageLimit caps the uses of each code. An automatic discount takes no codes.",
       },
     },
-    async ({ params, body, invalidate }) => {
-      const outcome = await discountService.addCodes({ ...params, ...body });
+    async ({ params, body, organizationId, invalidate }) => {
+      const outcome = await discountService.addCodes({
+        ...params,
+        ...body,
+        organizationId,
+      });
       if (!(outcome instanceof Error)) {
         invalidate("/discounts");
         invalidate("/discounts/facets");
@@ -197,8 +209,11 @@ export const discountRouter = new Elysia({
         description: "Delete a code no order used. Irreversible.",
       },
     },
-    async ({ params, invalidate }) => {
-      const outcome = await discountService.deleteCode(params);
+    async ({ params, organizationId, invalidate }) => {
+      const outcome = await discountService.deleteCode({
+        ...params,
+        organizationId,
+      });
       if (!(outcome instanceof Error)) {
         invalidate("/discounts");
         invalidate("/discounts/facets");

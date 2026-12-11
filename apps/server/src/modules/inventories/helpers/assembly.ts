@@ -1,4 +1,4 @@
-import type { db, Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq } from "drizzle-orm";
 
 import {
@@ -20,7 +20,7 @@ import type * as InventoryModel from "../model";
 import { state, translationOf } from "./queries";
 
 export async function readRecipe(
-  tx: Tx | typeof db,
+  tx: Tx,
   variantId: string,
 ): Promise<
   InventoryModel.assemblyResult | PackVariantNotFound | PackNotAssemblable

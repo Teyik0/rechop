@@ -284,7 +284,12 @@ describe.concurrent("Inventory routes", () => {
     const { stale } = await recordPurges(() =>
       api.inventories({ id: stock.id }).patch({ adjust: -2 }),
     );
-    expect(stale).toEqual(["products", `product:${second.id}`].toSorted());
+    expect(stale).toEqual(
+      [
+        `org:${testDb.shopOrganizationId}:products`,
+        `product:${second.id}`,
+      ].toSorted(),
+    );
     expect(await read(first.id)).toMatchObject({
       version: first.version,
       stockState: "in",

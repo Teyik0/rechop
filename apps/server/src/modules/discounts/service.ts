@@ -1,4 +1,8 @@
-import { catchConstraints, db } from "@spice-world/server/lib/db";
+import {
+  catchConstraints,
+  SNAPSHOT,
+  withTenant,
+} from "@spice-world/server/lib/db";
 import type { SQL } from "drizzle-orm";
 import {
   and,
@@ -11,6 +15,7 @@ import {
   sql,
   sum,
 } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import { status } from "elysia";
 
 import {
@@ -55,8 +60,14 @@ import { reviewNames, writeDiscountName } from "./helpers/translations";
 import type * as DiscountModel from "./model";
 
 export const discountService = {
-  async get({ q, state: wanted, skip, take }: DiscountModel.getQuery) {
-    const codes = db
+  async get({
+    organizationId,
+    q,
+    state: wanted,
+    skip,
+    take,
+  }: DiscountModel.getQuery & { organizationId: string }) {
+    const codes = new QueryBuilder()
       .select({
         count: count().as("count"),
         first: sql<string | null>`min(${discountCodeTable.code})`.as("first"),
@@ -72,46 +83,55 @@ export const discountService = {
       .from(discountCodeTable)
       .where(eq(discountCodeTable.discountId, discountTable.id))
       .as("codes");
-    const rows = await db
-      .select({
-        ...discountColumns,
-        codes: {
-          count: codes.count,
-          first: codes.first,
-          used: codes.used,
-          limit: codes.limit,
-        },
-      })
-      .from(discountTable)
-      .crossJoinLateral(codes)
-      .where(and(searched(q), wanted && eq(state, wanted)))
-      .orderBy(desc(discountTable.createdAt), desc(discountTable.id))
-      .limit(take ?? 25)
-      .offset(skip ?? 0);
-    const targets = Map.groupBy(
-      await labeledTargets(
-        db,
-        rows.map(({ id }) => id),
-      ),
-      ({ discountId }) => discountId,
+    return await withTenant(
+      organizationId,
+      async (tx) => {
+        const rows = await tx
+          .select({
+            ...discountColumns,
+            codes: {
+              count: codes.count,
+              first: codes.first,
+              used: codes.used,
+              limit: codes.limit,
+            },
+          })
+          .from(discountTable)
+          .crossJoinLateral(codes)
+          .where(and(searched(q), wanted && eq(state, wanted)))
+          .orderBy(desc(discountTable.createdAt), desc(discountTable.id))
+          .limit(take ?? 25)
+          .offset(skip ?? 0);
+        const targets = Map.groupBy(
+          await labeledTargets(
+            tx,
+            rows.map(({ id }) => id),
+          ),
+          ({ discountId }) => discountId,
+        );
+        return rows.map((row) => ({
+          ...row,
+          targets: [
+            ...Map.groupBy(
+              targets.get(row.id) ?? [],
+              ({ type, role }) => `${role}:${type}`,
+            ).values(),
+          ].map((group) => ({
+            type: group[0]?.type ?? "product",
+            role: group[0]?.role ?? "BUY",
+            count: group.length,
+            name: group[0]?.name ?? "",
+          })),
+        })) as DiscountModel.discountRow[];
+      },
+      SNAPSHOT,
     );
-    return rows.map((row) => ({
-      ...row,
-      targets: [
-        ...Map.groupBy(
-          targets.get(row.id) ?? [],
-          ({ type, role }) => `${role}:${type}`,
-        ).values(),
-      ].map((group) => ({
-        type: group[0]?.type ?? "product",
-        role: group[0]?.role ?? "BUY",
-        count: group.length,
-        name: group[0]?.name ?? "",
-      })),
-    })) as DiscountModel.discountRow[];
   },
 
-  async facets({ q }: DiscountModel.facetsQuery) {
+  async facets({
+    organizationId,
+    q,
+  }: DiscountModel.facetsQuery & { organizationId: string }) {
     const tally = (where?: SQL) =>
       sql<number>`(count(*) filter (where ${where ?? sql`true`}))::int`;
     const is = (wanted: DiscountModel.discountState) => eq(state, wanted);
@@ -119,46 +139,51 @@ export const discountService = {
       inArray(orderTable.status, PAID_STATUSES),
       gt(orderTable.createdAt, sql`now() - interval '30 days'`),
     );
-    const [[counts], [orders]] = await Promise.all([
-      db
-        .select({
-          all: tally(),
-          live: tally(is("live")),
-          scheduled: tally(is("scheduled")),
-          ended: tally(is("ended")),
-          used_up: tally(is("used_up")),
-          disabled: tally(is("disabled")),
-          endingSoon: tally(
-            and(
-              is("live"),
-              sql`${discountTable.endsAt} < now() + interval '7 days'`,
-            ),
-          ),
-        })
-        .from(discountTable)
-        .where(searched(q)),
-      db
-        .select({
-          redemptions: tally(
-            exists(
-              db
-                .select({ id: orderDiscountTable.orderId })
-                .from(orderDiscountTable)
-                .where(eq(orderDiscountTable.orderId, orderTable.id)),
-            ),
-          ),
-          discountGiven:
-            sql<number>`coalesce(${sum(orderTable.discountAmount)}, 0)`.mapWith(
-              Number,
-            ),
-          revenue:
-            sql<number>`coalesce(${sum(orderTable.totalAmount)}, 0)`.mapWith(
-              Number,
-            ),
-        })
-        .from(orderTable)
-        .where(recent),
-    ]);
+    const [[counts], [orders]] = await withTenant(
+      organizationId,
+      (tx) =>
+        Promise.all([
+          tx
+            .select({
+              all: tally(),
+              live: tally(is("live")),
+              scheduled: tally(is("scheduled")),
+              ended: tally(is("ended")),
+              used_up: tally(is("used_up")),
+              disabled: tally(is("disabled")),
+              endingSoon: tally(
+                and(
+                  is("live"),
+                  sql`${discountTable.endsAt} < now() + interval '7 days'`,
+                ),
+              ),
+            })
+            .from(discountTable)
+            .where(searched(q)),
+          tx
+            .select({
+              redemptions: tally(
+                exists(
+                  tx
+                    .select({ id: orderDiscountTable.orderId })
+                    .from(orderDiscountTable)
+                    .where(eq(orderDiscountTable.orderId, orderTable.id)),
+                ),
+              ),
+              discountGiven:
+                sql<number>`coalesce(${sum(orderTable.discountAmount)}, 0)`.mapWith(
+                  Number,
+                ),
+              revenue:
+                sql<number>`coalesce(${sum(orderTable.totalAmount)}, 0)`.mapWith(
+                  Number,
+                ),
+            })
+            .from(orderTable)
+            .where(recent),
+        ]),
+      SNAPSHOT,
+    );
     const { endingSoon = 0, ...stateCounts } = counts ?? {};
     return {
       state: {
@@ -177,43 +202,67 @@ export const discountService = {
     };
   },
 
-  async targets({ q }: DiscountModel.targetsQuery) {
+  async targets({
+    organizationId,
+    q,
+  }: DiscountModel.targetsQuery & { organizationId: string }) {
     return (
-      await Promise.all(searchTargets(q))
+      await withTenant(
+        organizationId,
+        (tx) => Promise.all(searchTargets(tx, q)),
+        SNAPSHOT,
+      )
     ).flat() as DiscountModel.targetResult[];
   },
 
-  async getById({ id }: uuidGuard) {
-    return (await find(id)) ?? new DiscountNotFound();
+  async getById({
+    organizationId,
+    id,
+  }: uuidGuard & { organizationId: string }) {
+    return (
+      (await withTenant(organizationId, (tx) => find(id, tx), SNAPSHOT)) ??
+      new DiscountNotFound()
+    );
   },
 
-  async codes(query: DiscountModel.codesQuery & uuidGuard) {
-    const [codes, [discount]] = await Promise.all([
-      codesOf(db, query),
-      db
-        .select({ id: discountTable.id })
-        .from(discountTable)
-        .where(eq(discountTable.id, query.id)),
-    ]);
+  async codes({
+    organizationId,
+    ...query
+  }: DiscountModel.codesQuery & uuidGuard & { organizationId: string }) {
+    const [codes, [discount]] = await withTenant(
+      organizationId,
+      (tx) =>
+        Promise.all([
+          codesOf(tx, query),
+          tx
+            .select({ id: discountTable.id })
+            .from(discountTable)
+            .where(eq(discountTable.id, query.id)),
+        ]),
+      SNAPSHOT,
+    );
     return discount ? codes : new DiscountNotFound();
   },
 
   async post({
+    organizationId,
     codes,
     targets = [],
     translations,
     ...discount
-  }: DiscountModel.postBody) {
+  }: DiscountModel.postBody & { organizationId: string }) {
     const id = Bun.randomUUIDv7();
     const name = createdTexts(translations);
     const created = await catchConstraints(
       writeFailures,
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const [invalid] = translationProblems(await lockLocales(tx), {
           created: [{ field: "translations", texts: name }],
         });
         const gift =
-          invalid ?? (await giftProblem(tx, { ...discount, targets }));
+          invalid ??
+          (await lockTargets(tx, targets)) ??
+          (await giftProblem(tx, { ...discount, targets }));
         if (gift) {
           return gift;
         }
@@ -233,22 +282,26 @@ export const discountService = {
   },
 
   async patch({
+    organizationId,
     id,
     expectedVersion,
     targets = [],
     translations,
     value,
     ...discount
-  }: DiscountModel.patchBody & uuidGuard & ExpectedVersion) {
+  }: DiscountModel.patchBody &
+    uuidGuard &
+    ExpectedVersion & { organizationId: string }) {
     return await catchConstraints(
       writeFailures,
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const invalid = await reviewNames(tx, id, translations);
         if (invalid) {
           return invalid;
         }
-        await lockTargets(tx, targets);
-        const gift = await giftProblem(tx, { ...discount, targets });
+        const gift =
+          (await lockTargets(tx, targets)) ??
+          (await giftProblem(tx, { ...discount, targets }));
         if (gift) {
           return gift;
         }
@@ -286,10 +339,10 @@ export const discountService = {
     );
   },
 
-  async delete({ id }: uuidGuard) {
+  async delete({ organizationId, id }: uuidGuard & { organizationId: string }) {
     return await catchConstraints(
       [DiscountInUse],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const [deleted] = await tx
           .delete(discountTable)
           .where(eq(discountTable.id, id))
@@ -299,10 +352,14 @@ export const discountService = {
     );
   },
 
-  async addCodes({ id, ...codes }: DiscountModel.codesBody & uuidGuard) {
+  async addCodes({
+    organizationId,
+    id,
+    ...codes
+  }: DiscountModel.codesBody & uuidGuard & { organizationId: string }) {
     return await catchConstraints(
       [DiscountCodeTaken, DiscountAutomatic],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const [discount] = await tx
           .select({ id: discountTable.id })
           .from(discountTable)
@@ -317,10 +374,14 @@ export const discountService = {
     );
   },
 
-  async deleteCode({ id, codeId }: DiscountModel.codeParams) {
+  async deleteCode({
+    organizationId,
+    id,
+    codeId,
+  }: DiscountModel.codeParams & { organizationId: string }) {
     return await catchConstraints(
       [DiscountInUse],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const [deleted] = await tx
           .delete(discountCodeTable)
           .where(
