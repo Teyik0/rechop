@@ -26,6 +26,7 @@ import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
 import type { orderResult } from "../src/modules/orders/model";
 import {
+  LOOPBACK_HOST,
   RESERVED_HANDLES,
   STORE_HANDLE,
   STORE_HOST,
@@ -1216,6 +1217,10 @@ export const storeDomainTable = pgTable(
     check(
       "StoreDomain_host_check",
       sql`${table.host} ~ ${sql.raw(`'${STORE_HOST.source}'`)}`,
+    ),
+    check(
+      "StoreDomain_host_canonical",
+      sql`${table.host} !~ ${sql.raw(`'${LOOPBACK_HOST}:80$'`)} and (${table.host} !~ ':443$' or ${table.host} ~ ${sql.raw(`'${LOOPBACK_HOST}:'`)})`,
     ),
   ],
 );

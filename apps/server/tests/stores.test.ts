@@ -4,9 +4,11 @@ import { treaty } from "@elysia/eden";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { storeRouter } from "@spice-world/server/modules/stores";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
+import { SQL } from "bun";
+import { DrizzleQueryError, eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 
-import { localeTable } from "../drizzle/schema";
+import { localeTable, storeDomainTable, storeTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
   createSessionCookie,
@@ -266,6 +268,53 @@ describe.concurrent("Stores", () => {
     expect(created.error).toMatchObject({ status: 422 });
     const { data } = await stores({ storeId: store.id }).get();
     expect(data?.domains).toEqual([]);
+  });
+
+  test("keeps a domain canonical in the database too, for writes outside the API", async () => {
+    const store = await createStore({ domains: [] });
+    const [row] = await testDb.db
+      .select({ organizationId: storeTable.organizationId })
+      .from(storeTable)
+      .where(eq(storeTable.id, store.id));
+    expectDefined(row);
+    const { organizationId } = row;
+    const host = domain();
+    const violation = async (alias: string) => {
+      try {
+        await testDb.db
+          .insert(storeDomainTable)
+          .values({ host: alias, storeId: store.id, organizationId });
+      } catch (error) {
+        return error instanceof DrizzleQueryError &&
+          error.cause instanceof SQL.PostgresError
+          ? error.cause.constraint
+          : error;
+      }
+      return "inserted";
+    };
+    expect(
+      await Promise.all(
+        [`${host}:443`, "localhost:80", `${host}:0443`, `${host}:65536`].map(
+          violation,
+        ),
+      ),
+    ).toEqual([
+      "StoreDomain_host_canonical",
+      "StoreDomain_host_canonical",
+      "StoreDomain_host_check",
+      "StoreDomain_host_check",
+    ]);
+    await testDb.db.insert(storeDomainTable).values(
+      [`${host}:8443`, "localhost:443"].map((kept) => ({
+        host: kept,
+        storeId: store.id,
+        organizationId,
+      })),
+    );
+    const { data } = await stores({ storeId: store.id }).get();
+    expect(data?.domains.toSorted()).toEqual(
+      [`${host}:8443`, "localhost:443"].toSorted(),
+    );
   });
 
   test("serves at most ten domains a store, and swaps one in the same call", async () => {

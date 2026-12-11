@@ -4,9 +4,11 @@ export const STORE_HANDLE = new RegExp(`^${LABEL}$`, "u");
 
 export const RESERVED_HANDLES = ["api", "app", "www"] as const;
 
-export const STORE_HOST = new RegExp(
-  `^${LABEL}(?:\\.${LABEL})*(?::[0-9]{1,5})?$`,
-  "u",
-);
+const PORT =
+  "(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?";
+
+export const STORE_HOST = new RegExp(`^${LABEL}(?:\\.${LABEL})*${PORT}$`, "u");
+
+export const LOOPBACK_HOST = "^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost)";
 
 export const MAX_STORE_DOMAINS = 10;

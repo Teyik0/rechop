@@ -1,0 +1,2 @@
+ALTER TABLE "StoreDomain" ADD CONSTRAINT "StoreDomain_host_canonical" CHECK ("host" !~ '^(?:localhost|127\.0\.0\.1|.+\.localhost):80$' and ("host" !~ ':443$' or "host" ~ '^(?:localhost|127\.0\.0\.1|.+\.localhost):'));--> statement-breakpoint
+ALTER TABLE "StoreDomain" DROP CONSTRAINT "StoreDomain_host_check", ADD CONSTRAINT "StoreDomain_host_check" CHECK ("host" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$');
