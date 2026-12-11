@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
 import { SKIP_MAX } from "@spice-world/server/modules/shared";
+import { storeRouter } from "@spice-world/server/modules/stores";
 import { inArray, sql } from "drizzle-orm";
 
 import {
@@ -13,7 +13,7 @@ import {
   collectionTranslationTable,
   productTranslationTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import { createDummyProducts } from "../utils/dummy-products";
 import {
   createSessionCookie,
@@ -38,6 +38,7 @@ const api = treaty(productsRouter, {
 });
 
 const userCookie = await createSessionCookie(testDb, "customer");
+const shop = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 
 describe.concurrent("GET /products - Integration Tests", () => {
   let testCategories: Awaited<
@@ -52,14 +53,16 @@ describe.concurrent("GET /products - Integration Tests", () => {
   });
 
   describe("GET /products", () => {
-    it("refuses a fractional or too deep page, and a stock sort to non-admins", async () => {
-      const user = treaty(productsRouter, { headers: { cookie: userCookie } });
+    it("refuses a fractional or too deep page, and a stock sort in the shop", async () => {
       const [fractional, deepest, deep, admin, visitor] = await Promise.all([
         api.products.get({ query: { locale: LOCALE, skip: 1.5 } }),
         api.products.get({ query: { locale: LOCALE, skip: SKIP_MAX } }),
         api.products.get({ query: { locale: LOCALE, skip: SKIP_MAX + 1 } }),
         api.products.get({ query: { locale: LOCALE, sortBy: "stock" } }),
-        user.products.get({ query: { locale: LOCALE, sortBy: "stock" } }),
+        shop.products.get({
+          // @ts-expect-error the shop sorts by its public fields only
+          query: { locale: LOCALE, sortBy: "stock" },
+        }),
       ]);
       expect([
         fractional.status,
@@ -67,10 +70,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
         deep.status,
         admin.status,
       ]).toEqual([422, 200, 422, 200]);
-      expect(visitor.error).toMatchObject({
-        status: 403,
-        value: { code: "STOCK_SORT_FORBIDDEN" },
-      });
+      expect(visitor.error).toMatchObject({ status: 422 });
     });
 
     it("should return a list of products sorted by name", async () => {
@@ -238,82 +238,77 @@ describe.concurrent("GET /products - Integration Tests", () => {
   });
 
   describe("visibility", () => {
-    const visitors = {
-      anonymous: treaty(productsRouter),
-      user: treaty(productsRouter, { headers: { cookie: userCookie } }),
-    };
-
-    for (const [role, visitor] of Object.entries(visitors)) {
-      it(`hides unpublished products from ${role}`, async () => {
-        const [[published], [draft], [archived]] = await Promise.all([
-          createTestProducts(testDb, 1),
-          createTestProducts(testDb, 1, "DRAFT"),
-          createTestProducts(testDb, 1, "ARCHIVED"),
-        ]);
-        expectDefined(published);
-        expectDefined(draft);
-        expectDefined(archived);
-        const categories = await testDb.db.query.category.findMany({
-          where: {
-            products: { id: { in: [published.id, draft.id, archived.id] } },
-          },
-        });
-        const names = categories.map(({ id }) => id);
-
-        const [all, drafts, adminDrafts] = await Promise.all([
-          visitor.products.get({
-            query: { locale: LOCALE, categories: names },
-          }),
-          visitor.products.get({
-            query: { locale: LOCALE, categories: names, status: "DRAFT" },
-          }),
-          api.products.get({
-            query: { locale: LOCALE, categories: names, status: "DRAFT" },
-          }),
-        ]);
-        expect(all.data?.map(({ id }) => id)).toEqual([published.id]);
-        expect(drafts.data?.map(({ id }) => id)).toEqual([published.id]);
-        expect(adminDrafts.data?.map(({ id }) => id)).toEqual([draft.id]);
-
-        const hidden = await Promise.all(
-          [draft, archived].flatMap(({ id, slug }) => [
-            visitor.products({ id }).get({ query: { locale: LOCALE } }),
-            visitor.products.slug({ slug }).get({ query: { locale: LOCALE } }),
-            visitor.products({ id }).comments.get({ query: {} }),
-          ]),
-        );
-        expect(hidden.map(({ status }) => status)).toEqual([
-          404, 404, 404, 404, 404, 404,
-        ]);
-
-        const visible = await Promise.all([
-          visitor
-            .products({ id: published.id })
-            .get({ query: { locale: LOCALE } }),
-          visitor.products
-            .slug({ slug: published.slug })
-            .get({ query: { locale: LOCALE } }),
-          api.products({ id: draft.id }).get({ query: { locale: LOCALE } }),
-          api.products
-            .slug({ slug: draft.slug })
-            .get({ query: { locale: LOCALE } }),
-          visitor.products({ id: published.id }).comments.get({ query: {} }),
-          api.products({ id: draft.id }).comments.get({ query: {} }),
-        ]);
-        expect(visible.map(({ status }) => status)).toEqual([
-          200, 200, 200, 200, 200, 200,
-        ]);
-
-        const [drafted, total] = await Promise.all([
-          visitor.products.count.get({ query: { status: "DRAFT" } }),
-          api.products.count.get({ query: {} }),
-        ]);
-        expectDefined(drafted.data);
-        expectDefined(total.data);
-        // The draft and the archived product are never counted.
-        expect(drafted.data).toBeLessThanOrEqual(total.data - 2);
+    it("hides unpublished products from the shop", async () => {
+      const [[published], [draft], [archived]] = await Promise.all([
+        createTestProducts(testDb, 1),
+        createTestProducts(testDb, 1, "DRAFT"),
+        createTestProducts(testDb, 1, "ARCHIVED"),
+      ]);
+      expectDefined(published);
+      expectDefined(draft);
+      expectDefined(archived);
+      const categories = await testDb.db.query.category.findMany({
+        where: {
+          products: { id: { in: [published.id, draft.id, archived.id] } },
+        },
       });
-    }
+      const names = categories.map(({ id }) => id);
+
+      const [all, adminDrafts] = await Promise.all([
+        shop.products.get({ query: { locale: LOCALE, categories: names } }),
+        api.products.get({
+          query: { locale: LOCALE, categories: names, status: "DRAFT" },
+        }),
+      ]);
+      expect(all.data?.map(({ id }) => id)).toEqual([published.id]);
+      expect(adminDrafts.data?.map(({ id }) => id)).toEqual([draft.id]);
+
+      const hidden = await Promise.all(
+        [draft, archived].flatMap(({ id, slug }) => [
+          shop.products({ id }).get({ query: { locale: LOCALE } }),
+          shop.products.slug({ slug }).get({ query: { locale: LOCALE } }),
+          shop.products({ id }).comments.get({ query: {} }),
+        ]),
+      );
+      expect(hidden.map(({ status }) => status)).toEqual([
+        404, 404, 404, 404, 404, 404,
+      ]);
+
+      const visible = await Promise.all([
+        shop.products({ id: published.id }).get({ query: { locale: LOCALE } }),
+        shop.products
+          .slug({ slug: published.slug })
+          .get({ query: { locale: LOCALE } }),
+        api.products({ id: draft.id }).get({ query: { locale: LOCALE } }),
+        api.products
+          .slug({ slug: draft.slug })
+          .get({ query: { locale: LOCALE } }),
+        shop.products({ id: published.id }).comments.get({ query: {} }),
+        api.products({ id: draft.id }).comments.get({ query: {} }),
+      ]);
+      expect(visible.map(({ status }) => status)).toEqual([
+        200, 200, 200, 200, 200, 200,
+      ]);
+
+      const [listed, total] = await Promise.all([
+        shop.products.count.get(),
+        api.products.count.get({ query: {} }),
+      ]);
+      expectDefined(listed.data);
+      expectDefined(total.data);
+      // The draft and the archived product are never counted.
+      expect(listed.data).toBeLessThanOrEqual(total.data - 2);
+    });
+
+    it("keeps the dashboard routes for members", async () => {
+      const user = treaty(productsRouter, { headers: { cookie: userCookie } });
+      const [anonymous, customer] = await Promise.all([
+        treaty(productsRouter).products.get({ query: { locale: LOCALE } }),
+        user.products.get({ query: { locale: LOCALE } }),
+      ]);
+      expect(anonymous.error).toMatchObject({ status: 401 });
+      expect(customer.error).toMatchObject({ status: 403 });
+    });
   });
 
   describe("cache", () => {
@@ -530,26 +525,23 @@ describe.concurrent("GET /products - Integration Tests", () => {
 
       const [admin, visitor, byLevel, visitorByLevel] = await Promise.all([
         api.products.get({ query: { locale: LOCALE, categories } }),
-        treaty(productsRouter).products.get({
-          query: { locale: LOCALE, categories },
-        }),
+        shop.products.get({ query: { locale: LOCALE, categories } }),
         api.products.get({
           query: { locale: LOCALE, categories, sortBy: "level" },
         }),
-        treaty(productsRouter).products.get({
+        shop.products.get({
+          // @ts-expect-error the shop sorts by its public fields only
           query: { locale: LOCALE, categories, sortBy: "level" },
         }),
       ]);
-      expect(visitorByLevel.error).toMatchObject({ status: 403 });
+      expect(visitorByLevel.error).toMatchObject({ status: 422 });
       expect(byLevel.data?.map(({ id }) => id)).toEqual([
         own.productId,
         shared.productId,
       ]);
       expect(
         Object.fromEntries(
-          (admin.data ?? [])
-            .map(adminView)
-            .map(({ id, lowestStock }) => [id, lowestStock]),
+          (admin.data ?? []).map(({ id, lowestStock }) => [id, lowestStock]),
         ),
       ).toEqual({
         [own.productId]: {
@@ -579,16 +571,12 @@ describe.concurrent("GET /products - Integration Tests", () => {
           }),
         ),
       );
-      const stocks = (
-        data: (ProductModel.productListItem | ProductModel.publicListItem)[],
-      ) =>
-        data
-          .map(adminView)
-          .map(({ stockState, totalStock, stockDimension }) => [
-            stockState,
-            totalStock,
-            stockDimension,
-          ]);
+      const stocks = (data: ProductModel.productListItem[]) =>
+        data.map(({ stockState, totalStock, stockDimension }) => [
+          stockState,
+          totalStock,
+          stockDimension,
+        ]);
       expect(stocks(ascending?.data ?? [])).toEqual([
         ["out", 0, "COUNT"],
         ["out", 0, "COUNT"],

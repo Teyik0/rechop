@@ -1,13 +1,10 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
-import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { Elysia, status } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
-import { localeQuery } from "../locales/model";
 import { localePlugin } from "../locales/plugin";
-import { resolveCategory } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
 import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
 import * as CategoryModel from "./model";
@@ -23,14 +20,12 @@ export const categoryRouter = new Elysia({
   .use(validationErrorPlugin)
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
-  .use(cdnPlugin)
   .use(localePlugin)
   .use(mcpPlugin)
   .get(
     "/",
     {
-      access: "optional",
-      cdn: "categories",
+      member: true,
       liveLocale: true,
       query: CategoryModel.getQuery,
       response: {
@@ -61,8 +56,7 @@ export const categoryRouter = new Elysia({
   .get(
     "/count",
     {
-      access: "optional",
-      cdn: "categories",
+      member: true,
       mcp: { name: "count_categories", description: "Count categories." },
     },
     async () => await categoryService.count(),
@@ -71,28 +65,15 @@ export const categoryRouter = new Elysia({
   .get(
     "/:id",
     {
-      access: "optional",
-      cdn: "category",
-      liveLocale: true,
-      query: localeQuery,
-      response: {
-        200: t.Union([
-          CategoryModel.categoryResult,
-          CategoryModel.publicCategoryResult,
-        ]),
-      },
+      member: true,
+      response: { 200: CategoryModel.categoryResult },
       mcp: {
         name: "get_category",
         description:
           "Return one category with its version, attributes and values in every language. Use an id from list_categories.",
       },
     },
-    async ({ params, query, organizationId }) => {
-      const category = await categoryService.getById(params);
-      return category instanceof Error || organizationId
-        ? category
-        : resolveCategory(category, query.locale);
-    },
+    async ({ params }) => await categoryService.getById(params),
   )
   .delete(
     "/:id",

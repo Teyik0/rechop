@@ -1,14 +1,10 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { db } from "@spice-world/server/lib/db";
-import {
-  authIssuer,
-  env,
-  MCP_SCOPES,
-  mcpResourceUrl,
-  SHOP_SCOPES,
-  shopMcpResourceUrls,
-} from "@spice-world/server/lib/env";
+import { authIssuer, env, mcpResourceUrl } from "@spice-world/server/lib/env";
+import { storeOfShopMcp } from "@spice-world/server/lib/hosts";
+import { SHOP_MCP_PATH } from "@spice-world/server/lib/origins";
+import { MCP_SCOPES, SHOP_SCOPES } from "@spice-world/server/lib/scopes";
 import {
   auth,
   betterAuthPlugin,
@@ -124,7 +120,8 @@ export const chatAgent = (api: AnyElysia) => {
 const SERVERS = {
   admin: {
     path: "/mcp",
-    resources: [mcpResourceUrl],
+    served: (resource: string): { storeId?: string } | undefined =>
+      resource === mcpResourceUrl ? {} : undefined,
     readScope: "mcp:read",
     scopes: MCP_SCOPES,
     instructions: MCP_INSTRUCTIONS,
@@ -135,8 +132,11 @@ const SERVERS = {
     delegate: (user: User) => user,
   },
   shop: {
-    path: "/shop/mcp",
-    resources: shopMcpResourceUrls,
+    path: SHOP_MCP_PATH,
+    served: async (resource: string) => {
+      const store = await storeOfShopMcp(resource);
+      return store && { storeId: store.id };
+    },
     readScope: "shop:read",
     scopes: SHOP_SCOPES,
     instructions: SHOP_MCP_INSTRUCTIONS,
@@ -146,12 +146,18 @@ const SERVERS = {
   },
 } satisfies Record<Audience, unknown>;
 
-const servedResource = (
+interface Served {
+  resource: string;
+  storeId?: string;
+}
+
+const servedResource = async (
   request: Request,
-  { path, resources }: (typeof SERVERS)[Audience],
-) => {
-  const resource = new URL(path, requestOrigin(request)).href;
-  return resources.includes(resource) ? resource : null;
+  { path, served }: (typeof SERVERS)[Audience],
+): Promise<Served | undefined> => {
+  const resource = new URL(path, await requestOrigin(request)).href;
+  const store = await served(resource);
+  return store && { resource, ...store };
 };
 
 const protectedMcp = (api: AnyElysia, audience: Audience) => {
@@ -169,7 +175,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
     { legacy: "reject", onerror: (error) => log.error(error) },
   );
 
-  return async (call: Request, resource: string) => {
+  return async (call: Request, { resource, storeId }: Served) => {
     const context = await auth.$context;
     return await requireMcpAuth(
       {
@@ -216,6 +222,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
         delegatedUsers.set(request, {
           agent: { id: clientId, via: "mcp" },
           ...(organizationId && { organizationId }),
+          ...(storeId && { storeId }),
           user: delegate(user),
         });
         return await handler.fetch(request, {
@@ -236,15 +243,16 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
         challengeScopes: [readScope],
         isScopeSatisfied,
       },
-    )(new Request(onOrigin(call.url, requestOrigin(call)), call));
+    )(new Request(onOrigin(call.url, await requestOrigin(call)), call));
   };
 };
 
-const resourceMetadata = (
+const resourceMetadata = async (
   request: Request,
   server: (typeof SERVERS)[Audience],
 ) => {
-  const resource = servedResource(request, server);
+  const served = await servedResource(request, server);
+  const resource = served?.resource;
   return (
     resource && {
       resource,
@@ -266,30 +274,30 @@ export const aiRouter = (api: AnyElysia) => {
     .post(
       "/mcp",
       { parse: "none", detail: { hide: true } },
-      ({ request, problem }) => {
-        const resource = servedResource(request, SERVERS.admin);
-        return resource ? fetchMcp(request, resource) : problem(404);
+      async ({ request, problem }) => {
+        const served = await servedResource(request, SERVERS.admin);
+        return served ? fetchMcp(request, served) : problem(404);
       },
     )
     .post(
       "/shop/mcp",
       { parse: "none", detail: { hide: true } },
-      ({ request, problem }) => {
-        const resource = servedResource(request, SERVERS.shop);
-        return resource ? fetchShopMcp(request, resource) : problem(404);
+      async ({ request, problem }) => {
+        const served = await servedResource(request, SERVERS.shop);
+        return served ? fetchShopMcp(request, served) : problem(404);
       },
     )
     .get(
       "/.well-known/oauth-protected-resource/mcp",
       { detail: { hide: true } },
-      ({ request, problem }) =>
-        resourceMetadata(request, SERVERS.admin) ?? problem(404),
+      async ({ request, problem }) =>
+        (await resourceMetadata(request, SERVERS.admin)) ?? problem(404),
     )
     .get(
       "/.well-known/oauth-protected-resource/shop/mcp",
       { detail: { hide: true } },
-      ({ request, problem }) =>
-        resourceMetadata(request, SERVERS.shop) ?? problem(404),
+      async ({ request, problem }) =>
+        (await resourceMetadata(request, SERVERS.shop)) ?? problem(404),
     )
     .post(
       "/chat",

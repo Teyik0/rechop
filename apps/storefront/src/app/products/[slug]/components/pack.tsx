@@ -102,10 +102,12 @@ export function PackView({
   locale,
   pack,
   parts,
+  storeId,
 }: {
   locale: languageCode;
   pack: Pack;
   parts: publicListItem[];
+  storeId: string;
 }) {
   const [variant, setVariant] = useState(
     () =>
@@ -212,6 +214,7 @@ export function PackView({
           key={variant.id}
           locale={locale}
           pack={pack}
+          storeId={storeId}
           variant={variant}
         />
       ) : null}
@@ -342,10 +345,12 @@ function Contents({ slots }: { slots: Slot[] }) {
 function Composer({
   locale,
   pack,
+  storeId,
   variant,
 }: {
   locale: languageCode;
   pack: Pack;
+  storeId: string;
   variant: Variant;
 }) {
   const [chosen, setChosen] = useState<Record<string, Picked[]>>({});
@@ -410,6 +415,7 @@ function Composer({
               onPick={(pick, quantity) => set(slot, pick, quantity)}
               packId={pack.id}
               slot={slot}
+              storeId={storeId}
             />
           ) : (
             slot.options.flatMap(picksOf).map((pick) => (
@@ -516,6 +522,7 @@ function ChoiceSlot({
   onPick,
   packId,
   slot,
+  storeId,
 }: {
   chosen: Picked[];
   legend: string;
@@ -523,6 +530,7 @@ function ChoiceSlot({
   onPick: (pick: Pick, quantity: number) => void;
   packId: string;
   slot: Slot;
+  storeId: string;
 }) {
   const [pages, setPages] = useState<
     Record<string, { next: string | null; picks: Pickable[] }>
@@ -541,6 +549,7 @@ function ChoiceSlot({
     setLoading((previous) => new Set(previous).add(option.id));
     try {
       const { data, error } = await api
+        .stores({ storeId })
         .products({ id: packId })
         .picks({ optionId: option.id })
         .get({

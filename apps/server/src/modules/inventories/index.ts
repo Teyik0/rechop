@@ -74,7 +74,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/assembly/:variantId",
     {
-      access: "admin",
+      member: true,
       params: InventoryModel.assemblyParams,
       response: { 200: InventoryModel.assemblyResult },
       mcp: {
@@ -88,7 +88,7 @@ export const inventoryRouter = new Elysia({
   .post(
     "/assembly/:variantId",
     {
-      access: "admin",
+      member: true,
       params: InventoryModel.assemblyParams,
       body: InventoryModel.assembleBody,
       response: { 200: InventoryModel.inventoryResult },
@@ -102,6 +102,7 @@ export const inventoryRouter = new Elysia({
       const outcome = await inventoryService.assemble({ ...params, ...body });
       if (!(outcome instanceof Error)) {
         invalidate("/products");
+        invalidate("/stores/:storeId/products");
         invalidate("/products/facets");
         invalidate("/inventories");
         invalidate("/inventories/facets");
@@ -115,7 +116,7 @@ export const inventoryRouter = new Elysia({
   .post(
     "/disassembly/:variantId",
     {
-      access: "admin",
+      member: true,
       params: InventoryModel.assemblyParams,
       body: InventoryModel.assembleBody,
       response: { 200: InventoryModel.inventoryResult },
@@ -132,6 +133,7 @@ export const inventoryRouter = new Elysia({
       });
       if (!(outcome instanceof Error)) {
         invalidate("/products");
+        invalidate("/stores/:storeId/products");
         invalidate("/products/facets");
         invalidate("/inventories");
         invalidate("/inventories/facets");
@@ -186,6 +188,7 @@ export const inventoryRouter = new Elysia({
       const outcome = await inventoryService.patch({ ...params, ...body });
       if (!(outcome instanceof Error)) {
         invalidate("/products");
+        invalidate("/stores/:storeId/products");
         invalidate("/products/facets");
         invalidate("/inventories");
         invalidate("/inventories/facets");

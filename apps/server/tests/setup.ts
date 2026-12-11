@@ -1,5 +1,4 @@
 import "./utils/vercel"; // first: sets the Vercel env before any import of lib/env
-import "./utils/origins";
 import "./utils/address-validation";
 import "./utils/auth-services";
 import { afterAll, expect } from "bun:test";
@@ -19,6 +18,7 @@ import {
   reservedDrift,
   usageDrift,
 } from "./utils/drift";
+import { serveShopHosts } from "./utils/stores";
 
 setFileTypeDetector(fileTypeFromBlob);
 
@@ -29,6 +29,8 @@ Bun.env.STRIPE_WEBHOOK_SECRET = "whsec_dummy";
 export const testDb = await createTestDatabase(
   relative(import.meta.dir, Bun.main), // "categories/get.test.ts"
 );
+
+export const spiceWorldStoreId = await serveShopHosts(testDb);
 
 afterAll(async () => {
   const { db } = await import("@spice-world/server/lib/db"); // Must stay dynamic: lib/db reads DATABASE_URL when it is loaded.

@@ -6,9 +6,9 @@ import { cartRouter } from "@spice-world/server/modules/carts";
 import { discountRouter } from "@spice-world/server/modules/discounts";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
+import { storeRouter } from "@spice-world/server/modules/stores";
 
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createShopper,
@@ -30,7 +30,7 @@ await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(productsRouter, { headers });
 const discounts = treaty(discountRouter, { headers });
-const visitor = treaty(productsRouter);
+const visitor = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
 const shopper = async () =>
@@ -46,7 +46,7 @@ const read = async (id: string) => {
     .products({ id })
     .get({ query: { locale: LOCALE } });
   expectDefined(data);
-  const product = adminView(data);
+  const product = data;
   if (product.kind !== "SINGLE") {
     throw new Error("Expected a single product");
   }
@@ -136,7 +136,7 @@ const adminRow = async (categoryId: string) => {
   });
   const [row] = data ?? [];
   expectDefined(row);
-  return adminView(row);
+  return row;
 };
 
 const variantsOf = (product: ProductModel.singleResult) => {
@@ -392,12 +392,10 @@ describe.concurrent("Variants sold only inside packs", () => {
 
   it("lets only admins filter by pack-only variants", async () => {
     const { error } = await visitor.products.get({
+      // @ts-expect-error the shop does not filter by pack-only variants
       query: { locale: LOCALE, bundleOnly: "some" },
     });
-    expect(error).toMatchObject({
-      status: 403,
-      value: { code: "BUNDLE_ONLY_FILTER_FORBIDDEN" },
-    });
+    expect(error).toMatchObject({ status: 422 });
   });
 
   it("refuses a pack-only variant as the gift of a promotion", async () => {

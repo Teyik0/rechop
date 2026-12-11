@@ -5,8 +5,8 @@ import {
   apiUrl,
   authIssuer,
   mcpResourceUrl,
-  shopMcpResourceUrls,
 } from "@spice-world/server/lib/env";
+import { shopMcpResource } from "@spice-world/server/lib/origins";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { discountRouter } from "@spice-world/server/modules/discounts";
@@ -15,6 +15,7 @@ import { aiRouter } from "@spice-world/server/modules/mcp";
 import { mcpPlugin, routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { storeRouter } from "@spice-world/server/modules/stores";
 import { accountRouter } from "@spice-world/server/modules/users";
 import { auth } from "@spice-world/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
@@ -33,9 +34,9 @@ import {
   createTestCategory,
   createTestOrder,
   createTestVariant,
-  expectDefined,
   LOCALE,
 } from "../utils/helper";
+import { SHOP_HOSTS } from "../utils/stores";
 
 const echoRouter = new Elysia().use(mcpPlugin).post(
   "/echo/:id",
@@ -54,6 +55,7 @@ const api = new Elysia()
   .use(localeRouter)
   .use(categoryRouter)
   .use(productsRouter)
+  .use(storeRouter)
   .use(ordersRouter)
   .use(discountRouter)
   .use(cartRouter)
@@ -179,9 +181,9 @@ describe.concurrent("MCP", () => {
   });
 
   test("refuses an admin token issued by a shop", async () => {
-    const [shop] = shopMcpResourceUrls;
-    expectDefined(shop);
-    const { token } = await connect({ issuer: authIssuer(shop) });
+    const { token } = await connect({
+      issuer: authIssuer(shopMcpResource(SHOP_HOSTS[0])),
+    });
 
     expect((await rpc(token, "tools/list")).status).toBe(401);
   });
@@ -220,6 +222,7 @@ describe.concurrent("MCP", () => {
       "list_orders",
       "list_product_comments",
       "list_products",
+      "list_stores",
       "order_facets",
       "product_facets",
       "remove_language",
@@ -233,6 +236,7 @@ describe.concurrent("MCP", () => {
       "update_order_status",
       "update_product",
       "update_products",
+      "update_store",
     ]);
     expect(tools.get("delete_product")).toMatchObject({
       annotations: { readOnlyHint: false, destructiveHint: true },

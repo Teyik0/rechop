@@ -1,5 +1,4 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
-import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { Elysia } from "elysia";
@@ -18,13 +17,11 @@ export const localeRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
-  .use(cdnPlugin)
   .use(mcpPlugin)
   .get(
     "/",
     {
-      access: "optional",
-      cdn: "locales",
+      member: true,
       response: {
         200: t.Array(LocaleModel.localeResult, {
           maxItems: LocaleModel.MAX_LOCALES,
@@ -32,13 +29,11 @@ export const localeRouter = new Elysia({
       },
       mcp: {
         name: "list_languages",
-        audience: ["admin", "shop"],
         description:
-          "List the catalog languages; a member also sees the ones not live yet. Pass the default one's code as locale to the catalog and cart tools, unless the user names another live language.",
+          "List the catalog languages, live or not. Pass the default one's code as locale to the catalog tools, unless the user names another live language.",
       },
     },
-    async ({ organizationId }) =>
-      await localeService.get({ live: !organizationId }),
+    async () => await localeService.get(),
   )
   .post(
     "/",

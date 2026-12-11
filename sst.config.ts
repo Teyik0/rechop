@@ -44,8 +44,6 @@ export default $config({
         production: false,
         environment: {
           DATABASE_URL: process.env.PR_DATABASE_URL as string,
-          WEB_ORIGINS: `https://${webDomain},https://${storefrontDomain}`,
-          SHOP_ORIGINS: `https://${storefrontDomain}`,
           // Auth is served through the web /api proxy; Google only knows the production URL.
           BETTER_AUTH_URL: `https://${webDomain}`,
           BETTER_AUTH_PRODUCTION_URL: "https://spice-world-web.vercel.app",
@@ -133,8 +131,6 @@ export default $config({
       "STRIPE_SECRET_KEY",
       "STRIPE_WEBHOOK_SECRET",
       "STRIPE_PUBLISHABLE_KEY",
-      "WEB_ORIGINS",
-      "SHOP_ORIGINS",
       "VERCEL_PURGE_TOKEN", // Vercel token allowed to purge the server project's CDN cache
     ].map((name) => new sst.Secret(name));
     const proxySecret = new sst.Secret("PROXY_SECRET");

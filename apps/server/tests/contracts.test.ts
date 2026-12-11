@@ -4,7 +4,7 @@ import { Glob } from "bun";
 import { Elysia } from "elysia";
 
 interface RouteHooks {
-  response?: Record<number, { anyOf?: unknown[] }>;
+  response?: Record<number, unknown>;
 }
 
 const modules = await Promise.all(
@@ -35,11 +35,9 @@ test("finds the resources to compare", () => {
 test.each(resources)(
   "%s returns the same object from POST, PATCH and GET by id",
   (path) => {
-    const byId = responseOf("GET", `${path}:id`, 200);
-    const views = byId?.anyOf ?? [byId];
     const created = responseOf("POST", path, 201);
     expect(created).toBeDefined();
     expect(responseOf("PATCH", `${path}:id`, 200)).toBe(created);
-    expect(views).toContainEqual(created);
+    expect(responseOf("GET", `${path}:id`, 200)).toBe(created);
   },
 );

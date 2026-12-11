@@ -1,7 +1,8 @@
 import { apiProxy } from "@spice-world/server/client";
+import { originOf } from "@spice-world/server/lib/origins";
 import { LANGUAGE_CODES } from "@spice-world/server/modules/locales/model";
 import { oauthPages } from "@spice-world/server/oauth-pages";
-import { furin } from "@teyik0/furin";
+import { furin, notFound } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { api } from "./lib/api";
@@ -19,16 +20,21 @@ const app = new Elysia()
   .use(
     await furin({
       style: "nextjs",
+      site: (host) => host.toLowerCase(),
       i18n: {
         locales: LANGUAGE_CODES,
-        resolve: async () => {
-          const { data, error } = await api.locales.get();
+        resolve: async ({ site }) => {
+          const { data, error } = await api.stores.host({ host: site }).get();
           if (error) {
+            if (error.status === 404) {
+              notFound();
+            }
             throw error;
           }
-          return shopLocales(data);
+          return shopLocales(data.locales);
         },
-        tags: ["locales"],
+        origin: ({ site }) => originOf(site),
+        tags: ({ site }) => [`host:${site}`],
       },
     }),
   );

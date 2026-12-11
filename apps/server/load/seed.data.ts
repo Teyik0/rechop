@@ -51,6 +51,8 @@ import {
   productTranslationTable,
   productVariantTable,
   sessionTable,
+  storeLocaleTable,
+  storeTable,
   twoFactorTable,
   userTable,
   variantInventoryTable,
@@ -83,6 +85,7 @@ import {
   refreshPerUnit,
 } from "../src/modules/products/helpers/listing";
 import { slugOf } from "../src/modules/products/helpers/slug";
+import { addDomains } from "../src/modules/stores/helpers/writes";
 import {
   allocationDrift,
   bundleStockDrift,
@@ -138,6 +141,7 @@ const plain = (text: string) =>
 
 const LOCALE = "en" as const;
 const LOCALES = [LOCALE, "fr"] as const;
+const STOREFRONT_HOST = "localhost:4172";
 type Text = Record<(typeof LOCALES)[number], string>;
 const texts = (en: string, fr: string) => {
   const french = words(fr);
@@ -604,6 +608,24 @@ function seedProducts(
   );
 }
 
+async function seedStore(tx: Tx, organizationId: string) {
+  await tx.execute(
+    sql`select set_config('app.organization_id', ${organizationId}, true)`,
+  );
+  const id = nextId();
+  await tx
+    .insert(storeTable)
+    .values({ id, handle: "spice-world", name: "Spice World" });
+  await tx.insert(storeLocaleTable).values(
+    LOCALES.map((locale) => ({
+      storeId: id,
+      locale,
+      isDefault: locale === LOCALE,
+    })),
+  );
+  await addDomains(tx, id, [STOREFRONT_HOST]);
+}
+
 async function seedUsers(tx: Tx) {
   const customers = Array.from({ length: NUM_CUSTOMERS }, (_, i) => {
     const first = FIRST_NAMES[i % FIRST_NAMES.length] as string;
@@ -665,6 +687,7 @@ async function seedUsers(tx: Tx) {
     role: "owner",
     createdAt: new Date(),
   });
+  await seedStore(tx, organization.id);
   await step(
     `${customers.length.toLocaleString()} customers`,
     insertAll(customers, (chunk) =>

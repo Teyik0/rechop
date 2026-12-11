@@ -308,21 +308,6 @@ export class ImagesValidationFailed extends HTTPError.id(
   }
 }
 
-export class StockSortForbidden extends HTTPError.id(
-  "STOCK_SORT_FORBIDDEN",
-  "Forbidden",
-) {
-  override readonly detail = "Only admins can sort products by stock";
-}
-
-export class BundleOnlyFilterForbidden extends HTTPError.id(
-  "BUNDLE_ONLY_FILTER_FORBIDDEN",
-  "Forbidden",
-) {
-  override readonly detail =
-    "Only admins can filter products by their pack-only variants";
-}
-
 export class BulkProductsRejected extends HTTPError.id(
   "BULK_PRODUCTS_REJECTED",
   "Unprocessable Content",

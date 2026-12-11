@@ -17,6 +17,31 @@ export const db = drizzle({
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+export const withTenant = <T>(
+  organizationId: string,
+  run: (tx: Tx) => Promise<T>,
+) =>
+  db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select set_config('app.organization_id', ${organizationId}, true)`,
+    );
+    return await run(tx);
+  });
+
+export async function storeTenant(storeId: string) {
+  const [store] = await db.execute<{ organizationId: string }>(
+    sql`select * from store_tenant(${storeId})`,
+  );
+  return store;
+}
+
+export async function hostStore(host: string) {
+  const [store] = await db.execute<{ id: string; organizationId: string }>(
+    sql`select * from host_store(${host})`,
+  );
+  return store;
+}
+
 export const rowColumn = <TColumn extends AnyColumn>(
   row: "old" | "new" | "excluded",
   column: TColumn,

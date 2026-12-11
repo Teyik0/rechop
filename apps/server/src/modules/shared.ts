@@ -163,9 +163,13 @@ export interface References {
   remove?: string[];
 }
 
-const References = (label: string, max = 100) =>
+const References = <I extends TSchema = typeof uuid>(
+  label: string,
+  max = 100,
+  item: I = uuid as unknown as I,
+) =>
   Operations(
-    { add: OptionalArray(uuid, max), remove: OptionalArray(uuid, max) },
+    { add: OptionalArray(item, max), remove: OptionalArray(item, max) },
     (sent) => {
       const { add = [], remove = [] } = sent as References;
       const twice = repeated([...add, ...remove]);

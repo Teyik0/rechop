@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { categoryRouter } from "@spice-world/server/modules/categories";
+import { storeRouter } from "@spice-world/server/modules/stores";
 
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createTestCategory,
   expectDefined,
@@ -14,7 +15,7 @@ import {
 } from "../utils/helper";
 import { api, filePath1 } from "./setup";
 
-const publicApi = treaty(categoryRouter);
+const shop = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 
 describe.concurrent("category GET", () => {
   test("should filter and paginate categories", async () => {
@@ -130,7 +131,7 @@ describe.concurrent("category GET", () => {
     });
     const [attribute] = category.attributes;
     expectDefined(attribute);
-    const { data, status } = await publicApi
+    const { data, status } = await shop
       .categories({ id: category.id })
       .get({ query: { locale: LOCALE } });
     expect(status).toBe(200);
@@ -149,9 +150,7 @@ describe.concurrent("category GET", () => {
 
   test("should return every translation to an admin", async () => {
     const category = await createTestCategory({ testDb });
-    const { data } = await api
-      .categories({ id: category.id })
-      .get({ query: { locale: LOCALE } });
+    const { data } = await api.categories({ id: category.id }).get();
     expect(data).toMatchObject({ name: { [LOCALE]: category.name } });
   });
 
@@ -159,16 +158,18 @@ describe.concurrent("category GET", () => {
     "should reject the unavailable language %p",
     async (locale) => {
       const category = await createTestCategory({ testDb });
-      const list = await api.categories.get({ query: { locale } });
-      const one = await publicApi
-        .categories({ id: category.id })
-        .get({ query: { locale } });
-      for (const { error } of [list, one]) {
-        expect(error).toMatchObject({
-          status: 404,
-          value: { code: "LOCALE_NOT_AVAILABLE" },
-        });
-      }
+      const [list, one] = await Promise.all([
+        api.categories.get({ query: { locale } }),
+        shop.categories({ id: category.id }).get({ query: { locale } }),
+      ]);
+      expect(list.error).toMatchObject({
+        status: 404,
+        value: { code: "LOCALE_NOT_AVAILABLE" },
+      });
+      expect(one.error).toMatchObject({
+        status: 404,
+        value: { code: "STORE_LOCALE_NOT_SERVED" },
+      });
     },
   );
 

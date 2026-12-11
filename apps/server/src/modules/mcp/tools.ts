@@ -38,6 +38,7 @@ export const mcpPlugin = new Elysia({
 });
 
 const inputKeys = ["params", "query", "headers", "body"] as const;
+const SHOP_PARAM = "storeId";
 type Input = (typeof inputKeys)[number];
 type Arguments = Record<string, unknown>;
 
@@ -234,6 +235,9 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
   }
 
   const files = [...new Set(inputs.flatMap((input) => input.files))];
+  const shopBound =
+    audience === "shop" && locations.get(SHOP_PARAM) === "params";
+  const exposed = (name: string) => !(shopBound && name === SHOP_PARAM);
 
   return {
     name: detail.operationId,
@@ -250,17 +254,22 @@ const toolOf = (app: AnyElysia, route: Route, audience: Audience) => {
       type: "object",
       properties: Object.fromEntries(
         inputs.flatMap(({ properties }) =>
-          Object.entries(properties).map(([name, property]) => [
-            name,
-            json(property),
-          ]),
+          Object.entries(properties).flatMap(([name, property]) =>
+            exposed(name) ? [[name, json(property)]] : [],
+          ),
         ),
       ),
-      required: [...new Set(inputs.flatMap(({ required }) => required))],
+      required: [
+        ...new Set(inputs.flatMap(({ required }) => required.filter(exposed))),
+      ],
       additionalProperties: false,
     }),
     call: async (input, delegation) => {
-      const request = requestOf(route, locations, input);
+      const request = requestOf(
+        route,
+        locations,
+        shopBound ? { ...input, [SHOP_PARAM]: delegation.storeId } : input,
+      );
       delegatedUsers.set(request, delegation);
       return await app.handle(request);
     },

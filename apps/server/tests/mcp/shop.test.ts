@@ -2,16 +2,14 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import {
-  authIssuer,
-  mcpResourceUrl,
-  shopMcpResourceUrls,
-} from "@spice-world/server/lib/env";
+import { authIssuer, mcpResourceUrl } from "@spice-world/server/lib/env";
+import { shopMcpResource } from "@spice-world/server/lib/origins";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { storeRouter } from "@spice-world/server/modules/stores";
 import { OAUTH_PAGES } from "@spice-world/server/oauth-pages";
 import { auth } from "@spice-world/server/plugins/auth.plugin";
 import { eq, inArray } from "drizzle-orm";
@@ -31,17 +29,20 @@ import {
   expectDefined,
   LOCALE,
 } from "../utils/helper";
+import { SHOP_HOSTS } from "../utils/stores";
 
 const app = aiRouter(
   new Elysia()
     .use(localeRouter)
     .use(productsRouter)
+    .use(storeRouter)
     .use(ordersRouter)
     .use(cartRouter),
 );
 
 await auth.api.signJWT({ body: { payload: { sub: "jwks" } } });
 
+const shopMcpResourceUrls = SHOP_HOSTS.map(shopMcpResource);
 const [shopMcpResourceUrl, otherShopMcpResourceUrl] = shopMcpResourceUrls;
 expectDefined(shopMcpResourceUrl);
 expectDefined(otherShopMcpResourceUrl);
@@ -321,6 +322,21 @@ describe.concurrent("shop MCP", () => {
       "list_products",
       "update_cart",
     ]);
+    for (const { inputSchema } of result.tools) {
+      expect(inputSchema).not.toMatchObject({ properties: { storeId: {} } });
+    }
+    const languages = await rpc(shopMcpResourceUrl, token, "tools/call", {
+      name: "list_languages",
+      arguments: {},
+    });
+    const listed = (await languages.json()) as {
+      result: { isError: boolean; content: [{ text: string }] };
+    };
+    expect(listed.result.isError).toBe(false);
+    expect(JSON.parse(listed.result.content[0].text)).toContainEqual({
+      code: LOCALE,
+      isDefault: true,
+    });
 
     const variant = await createTestVariant(testDb, { price: 800 });
     const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
@@ -445,7 +461,9 @@ describe.concurrent("shop MCP", () => {
       result: { isError: boolean; content: [{ text: string }] };
     };
     expect(called.result.isError).toBe(true);
-    expect(called.result.content[0].text).toContain("STOCK_SORT_FORBIDDEN");
+    expect(JSON.parse(called.result.content[0].text)).toMatchObject({
+      status: 422,
+    });
   });
 
   test("refuses a customer the admin resource at consent", async () => {

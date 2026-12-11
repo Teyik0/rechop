@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { routeTools } from "@spice-world/server/modules/mcp/tools";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { storeRouter } from "@spice-world/server/modules/stores";
 import type { ModelMessage } from "@tanstack/ai";
 import { Elysia } from "elysia";
 
@@ -24,6 +26,7 @@ import {
 const api = new Elysia()
   .use(localeRouter)
   .use(productsRouter)
+  .use(storeRouter)
   .use(ordersRouter);
 const tools = new Map(
   routeTools(api, "admin").map((tool) => [tool.name, tool]),
@@ -108,8 +111,21 @@ expectDefined(paid);
 
 await testDb.db
   .insert(localeTable)
-  .values({ code: "de", searchConfig: "german" })
+  .values([
+    { code: "de", searchConfig: "german" },
+    { code: "en", searchConfig: "english", enabled: true },
+  ])
   .onConflictDoNothing();
+
+const { data: shop } = await treaty(storeRouter, {
+  headers: { cookie: member.cookie },
+}).stores.post({
+  name: "Maison Poivre",
+  handle: `maison-poivre-${crypto.randomUUID().slice(0, 8)}`,
+  locales: [LOCALE],
+  defaultLocale: LOCALE,
+});
+expectDefined(shop);
 
 const writeTools = [...tools.values()]
   .filter(({ scope }) => scope === "mcp:write")
@@ -304,6 +320,18 @@ const cases: Case[] = [
     approvals: ["update_language"],
     forbid: writeTools,
     args: { update_language: { code: "de", enabled: true } },
+    facts: [],
+    maxCalls: 2,
+  },
+  {
+    id: "a store serves another live language once approved",
+    question: "Add English to the languages our Maison Poivre shop serves.",
+    expected: ["list_stores"],
+    approvals: ["update_store"],
+    forbid: writeTools.filter((name) => name !== "update_store"),
+    args: {
+      update_store: { storeId: shop.id, locales: { add: ["en"] } },
+    },
     facts: [],
     maxCalls: 2,
   },

@@ -1,7 +1,7 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { getQuery } from "@spice-world/server/modules/products/model";
-import { defineRoute, useLocale } from "@teyik0/furin";
+import { publicQuery } from "@spice-world/server/modules/products/model";
+import { defineRoute, notFound, useLocale } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -19,14 +19,25 @@ export const route = defineRoute("/collection/")
     tags: ["products", "categories"],
     query: t.Object(
       {
-        ...t.Pick(getQuery, ["name", "kind", "sortBy", "sortDir"]).properties,
+        ...t.Pick(publicQuery, ["name", "kind", "sortBy", "sortDir"])
+          .properties,
         categories: t.Optional(t.Array(t.String({ maxLength: 100 }))),
       },
       { additionalProperties: false },
     ),
   })
-  .loader(async ({ locale, query }) => {
-    const listed = api.categories.get({ query: { locale, take: 100 } });
+  .loader(async ({ locale, query, site }) => {
+    const { data: store, error: unknown } = await api.stores
+      .host({ host: site })
+      .get();
+    if (unknown) {
+      if (unknown.status === 404) {
+        notFound();
+      }
+      throw unknown;
+    }
+    const shop = api.stores({ storeId: store.id });
+    const listed = shop.categories.get({ query: { locale, take: 100 } });
     const [categories, first] = await Promise.all([
       listed,
       (async () => {
@@ -35,7 +46,7 @@ export const route = defineRoute("/collection/")
           familyIds((await listed).data ?? [], query.categories);
         return families?.length === 0
           ? null
-          : await api.products.get.live({
+          : await shop.products.get.live({
               query: listQuery(query, locale, families, 0),
             });
       })(),
@@ -53,17 +64,12 @@ export const route = defineRoute("/collection/")
         categories: categories.data,
         products,
         since,
+        storeId: store.id,
         suggestions: [],
       };
     }
-    const { data: suggestions, error } = await api.products.get({
-      query: {
-        locale,
-        collection: "featured",
-        status: "PUBLISHED",
-        kind: "SINGLE",
-        take: 3,
-      },
+    const { data: suggestions, error } = await shop.products.get({
+      query: { locale, collection: "featured", kind: "SINGLE", take: 3 },
     });
     if (error) {
       throw error;
@@ -72,6 +78,7 @@ export const route = defineRoute("/collection/")
       categories: categories.data,
       products,
       since,
+      storeId: store.id,
       suggestions,
     };
   })
@@ -84,164 +91,167 @@ export const route = defineRoute("/collection/")
       },
     ],
   }))
-  .page(({ categories, locale, products, query, since, suggestions }) => {
-    const family = query.categories?.[0];
-    const packs = query.kind === "BUNDLE";
-    const sort = sortOf(query);
-    const sortLabel = sort[0]();
-    const families = new Map(
-      categories.map((category) => [category.id, category.name]),
-    );
-    return (
-      <>
-        <section className="fog px-gutter text-soft bg-(image:--spot-lead) pt-[120px] pb-10 text-center sm:pt-[150px]">
-          <h1 className="text-[clamp(44px,7vw,88px)] leading-none font-light tracking-[-0.035em]">
-            {m.catalog_collection_title()}
-          </h1>
-          <p className="mt-4 text-base/[1.6]">
-            {m.catalog_collection_subtitle()}
-          </p>
-          <Search query={query} />
-        </section>
+  .page(
+    ({ categories, locale, products, query, since, storeId, suggestions }) => {
+      const family = query.categories?.[0];
+      const packs = query.kind === "BUNDLE";
+      const sort = sortOf(query);
+      const sortLabel = sort[0]();
+      const families = new Map(
+        categories.map((category) => [category.id, category.name]),
+      );
+      return (
+        <>
+          <section className="fog px-gutter text-soft bg-(image:--spot-lead) pt-[120px] pb-10 text-center sm:pt-[150px]">
+            <h1 className="text-[clamp(44px,7vw,88px)] leading-none font-light tracking-[-0.035em]">
+              {m.catalog_collection_title()}
+            </h1>
+            <p className="mt-4 text-base/[1.6]">
+              {m.catalog_collection_subtitle()}
+            </p>
+            <Search query={query} />
+          </section>
 
-        <div className="border-line bg-fog/92 px-gutter sticky top-0 z-1 flex items-center justify-between gap-4 border-b py-3.5">
-          <nav
-            aria-label={m.catalog_families()}
-            className="-ml-gutter pl-gutter text-label flex gap-1.5 overflow-x-auto uppercase sm:ml-0 sm:flex-wrap sm:pl-0"
-          >
-            <Link
-              aria-current={family || packs ? undefined : "page"}
-              className={`${chip} shrink-0`}
-              resetScroll={false}
-              search={{ ...query, categories: undefined, kind: undefined }}
-              to="/collection"
+          <div className="border-line bg-fog/92 px-gutter sticky top-0 z-1 flex items-center justify-between gap-4 border-b py-3.5">
+            <nav
+              aria-label={m.catalog_families()}
+              className="-ml-gutter pl-gutter text-label flex gap-1.5 overflow-x-auto uppercase sm:ml-0 sm:flex-wrap sm:pl-0"
             >
-              {m.catalog_family_all()}
-            </Link>
-            <Link
-              aria-current={packs ? "page" : undefined}
-              className={`${chip} shrink-0`}
-              resetScroll={false}
-              search={{ ...query, categories: undefined, kind: "BUNDLE" }}
-              to="/collection"
-            >
-              {m.catalog_packs()}
-            </Link>
-            {categories.map((category) => (
               <Link
-                aria-current={family === category.name ? "page" : undefined}
+                aria-current={family || packs ? undefined : "page"}
                 className={`${chip} shrink-0`}
-                key={category.id}
                 resetScroll={false}
-                search={{
-                  ...query,
-                  categories: [category.name],
-                  kind: undefined,
-                }}
+                search={{ ...query, categories: undefined, kind: undefined }}
                 to="/collection"
               >
-                {category.name}
+                {m.catalog_family_all()}
               </Link>
-            ))}
-          </nav>
-          <details
-            className="group text-label relative flex-none uppercase"
-            key={sortLabel}
-          >
-            <summary className="flex min-h-[34px] cursor-pointer list-none items-center gap-1.5 group-open:before:fixed group-open:before:inset-0 group-open:before:bg-black/35 sm:group-open:before:hidden [&::-webkit-details-marker]:hidden">
-              <ParaglideMessage
-                inputs={{ sort: sortLabel }}
-                markup={{
-                  current: ({ children }) => (
-                    <b className="border-ink border-b font-medium">
-                      {children}
-                    </b>
-                  ),
-                  wide: ({ children }) => (
-                    <span className="hidden sm:inline">{children}</span>
-                  ),
-                }}
-                message={m.catalog_sort_by}
-              />
-            </summary>
-            <ul className="bg-soft fixed inset-x-0 bottom-0 rounded-t-2xl pt-2 pb-6 shadow-[0_18px_40px_rgb(0_0_0/0.18)] sm:absolute sm:top-[calc(100%+8px)] sm:right-0 sm:bottom-auto sm:left-auto sm:min-w-[220px] sm:rounded-none sm:py-1.5">
-              {SORTS.map(([title, value]) => {
-                const label = title();
-                return (
-                  <li key={label}>
-                    <Link
-                      aria-current={title === sort[0] ? "true" : undefined}
-                      className="px-gutter hover:bg-ink/6 sm:text-label flex min-h-12 items-center justify-between text-[13px] aria-[current]:after:content-['✓'] sm:min-h-0 sm:px-[18px] sm:py-2.5"
-                      resetScroll={false}
-                      search={{ ...query, ...value }}
-                      to="/collection"
-                    >
-                      {label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
-        </div>
-
-        <section aria-live="polite" className="px-gutter scroll-mt-6 pt-6">
-          <h2 className="text-label mb-4 uppercase opacity-80">
-            {query.name
-              ? m.catalog_results_for({ name: query.name })
-              : (family ??
-                (packs ? m.catalog_packs() : m.catalog_all_spices()))}
-          </h2>
-          {products.length === 0 ? (
-            <div className="grid justify-items-center gap-4 pt-[72px] pb-6 text-center">
-              <h2 className="text-title">
-                {query.name
-                  ? m.catalog_empty_search({ name: query.name })
-                  : m.catalog_empty()}
-              </h2>
-              <p className="opacity-80">{m.catalog_empty_hint()}</p>
-              <Link className={ghost} to="/collection">
-                {m.catalog_see_all()}
+              <Link
+                aria-current={packs ? "page" : undefined}
+                className={`${chip} shrink-0`}
+                resetScroll={false}
+                search={{ ...query, categories: undefined, kind: "BUNDLE" }}
+                to="/collection"
+              >
+                {m.catalog_packs()}
               </Link>
-              {suggestions.length ? (
-                <ul
-                  aria-label={m.catalog_suggestions()}
-                  className="text-label flex flex-wrap justify-center gap-1.5 uppercase"
+              {categories.map((category) => (
+                <Link
+                  aria-current={family === category.name ? "page" : undefined}
+                  className={`${chip} shrink-0`}
+                  key={category.id}
+                  resetScroll={false}
+                  search={{
+                    ...query,
+                    categories: [category.name],
+                    kind: undefined,
+                  }}
+                  to="/collection"
                 >
-                  {suggestions.map((product) => (
-                    <li key={product.id}>
+                  {category.name}
+                </Link>
+              ))}
+            </nav>
+            <details
+              className="group text-label relative flex-none uppercase"
+              key={sortLabel}
+            >
+              <summary className="flex min-h-[34px] cursor-pointer list-none items-center gap-1.5 group-open:before:fixed group-open:before:inset-0 group-open:before:bg-black/35 sm:group-open:before:hidden [&::-webkit-details-marker]:hidden">
+                <ParaglideMessage
+                  inputs={{ sort: sortLabel }}
+                  markup={{
+                    current: ({ children }) => (
+                      <b className="border-ink border-b font-medium">
+                        {children}
+                      </b>
+                    ),
+                    wide: ({ children }) => (
+                      <span className="hidden sm:inline">{children}</span>
+                    ),
+                  }}
+                  message={m.catalog_sort_by}
+                />
+              </summary>
+              <ul className="bg-soft fixed inset-x-0 bottom-0 rounded-t-2xl pt-2 pb-6 shadow-[0_18px_40px_rgb(0_0_0/0.18)] sm:absolute sm:top-[calc(100%+8px)] sm:right-0 sm:bottom-auto sm:left-auto sm:min-w-[220px] sm:rounded-none sm:py-1.5">
+                {SORTS.map(([title, value]) => {
+                  const label = title();
+                  return (
+                    <li key={label}>
                       <Link
-                        className={chip}
-                        params={{ slug: product.slug }}
-                        to="/products/:slug"
+                        aria-current={title === sort[0] ? "true" : undefined}
+                        className="px-gutter hover:bg-ink/6 sm:text-label flex min-h-12 items-center justify-between text-[13px] aria-[current]:after:content-['✓'] sm:min-h-0 sm:px-[18px] sm:py-2.5"
+                        resetScroll={false}
+                        search={{ ...query, ...value }}
+                        to="/collection"
                       >
-                        {product.name}
+                        {label}
                       </Link>
                     </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ) : (
-            <Results
-              categoryIds={familyIds(categories, query.categories)}
-              families={families}
-              key={JSON.stringify([locale, query])}
-              locale={locale}
-              query={query}
-              since={since}
-            />
-          )}
-        </section>
-      </>
-    );
-  });
+                  );
+                })}
+              </ul>
+            </details>
+          </div>
+
+          <section aria-live="polite" className="px-gutter scroll-mt-6 pt-6">
+            <h2 className="text-label mb-4 uppercase opacity-80">
+              {query.name
+                ? m.catalog_results_for({ name: query.name })
+                : (family ??
+                  (packs ? m.catalog_packs() : m.catalog_all_spices()))}
+            </h2>
+            {products.length === 0 ? (
+              <div className="grid justify-items-center gap-4 pt-[72px] pb-6 text-center">
+                <h2 className="text-title">
+                  {query.name
+                    ? m.catalog_empty_search({ name: query.name })
+                    : m.catalog_empty()}
+                </h2>
+                <p className="opacity-80">{m.catalog_empty_hint()}</p>
+                <Link className={ghost} to="/collection">
+                  {m.catalog_see_all()}
+                </Link>
+                {suggestions.length ? (
+                  <ul
+                    aria-label={m.catalog_suggestions()}
+                    className="text-label flex flex-wrap justify-center gap-1.5 uppercase"
+                  >
+                    {suggestions.map((product) => (
+                      <li key={product.id}>
+                        <Link
+                          className={chip}
+                          params={{ slug: product.slug }}
+                          to="/products/:slug"
+                        >
+                          {product.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : (
+              <Results
+                categoryIds={familyIds(categories, query.categories)}
+                families={families}
+                key={JSON.stringify([locale, query])}
+                locale={locale}
+                query={query}
+                since={since}
+                storeId={storeId}
+              />
+            )}
+          </section>
+        </>
+      );
+    },
+  );
 
 const PAGE = 24;
 const RECENT = 30 * 24 * 3600 * 1000;
 
 type CatalogQuery = Pick<
-  getQuery,
+  publicQuery,
   "name" | "categories" | "kind" | "sortBy" | "sortDir"
 >;
 
@@ -274,7 +284,6 @@ const listQuery = (
   locale,
   categories,
   name: query.name,
-  status: "PUBLISHED" as const,
   kind: query.kind,
   skip: index * PAGE,
   take: PAGE + 1,
@@ -286,16 +295,18 @@ function Results({
   locale,
   query,
   since,
+  storeId,
 }: {
   categoryIds: string[] | undefined;
   families: Map<string, string>;
   locale: languageCode;
   query: CatalogQuery;
   since: number;
+  storeId: string;
 }) {
   const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
     (index) =>
-      api.products.get.live({
+      api.stores({ storeId }).products.get.live({
         query: listQuery(query, locale, categoryIds, index),
       }),
     { next: (last) => last.length > PAGE },

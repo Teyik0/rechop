@@ -40,25 +40,21 @@ const defaults = async () =>
     .where(eq(localeTable.isDefault, true));
 
 describe.concurrent("Locales", () => {
-  it("lists the live languages to anyone and every language to an admin", async () => {
+  it("lists every language, live or not, to a member only", async () => {
     const [draft, live] = await Promise.all([newLocale(), newLocale(true)]);
     const [visitor, owner] = await Promise.all([
       treaty(localeRouter).locales.get(),
       api.locales.get(),
     ]);
-    expect(visitor.status).toBe(200);
-    expect(visitor.data).toContainEqual(
-      expect.objectContaining({ code: LOCALE, enabled: true }),
-    );
-    expect(visitor.data).toContainEqual({
-      code: live,
-      enabled: true,
-      isDefault: false,
-    });
-    expect(visitor.data?.map(({ code }) => code)).not.toContain(draft);
+    expect(visitor.status).toBe(401);
     expect(owner.data).toContainEqual({
       code: draft,
       enabled: false,
+      isDefault: false,
+    });
+    expect(owner.data).toContainEqual({
+      code: live,
+      enabled: true,
       isDefault: false,
     });
   });

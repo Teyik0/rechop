@@ -7,7 +7,6 @@ import { collectionRouter } from "@spice-world/server/modules/collections";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
 import { eq } from "drizzle-orm";
 
 import { inventoryTable } from "../../drizzle/schema";
@@ -58,7 +57,7 @@ type ProductRead = NonNullable<
 >;
 
 const packOf = (product: ProductRead) => {
-  const pack = adminView(product);
+  const pack = product;
   if (pack.kind !== "BUNDLE") {
     throw new Error("Expected a pack");
   }
@@ -620,7 +619,7 @@ describe.concurrent("cart choices", () => {
           variants: { delete: [extra.id] },
           inventories: { delete: [extra.inventoryId] },
         },
-        { headers: { "x-version": adminView(owner).version } },
+        { headers: { "x-version": owner.version } },
       );
     expect(deletedVariant).toBeNull();
     const { data: afterVariant } = await api.account.cart.get(query);
@@ -787,7 +786,7 @@ describe.concurrent("cart choices", () => {
       .products({ id: setup.m1.productId })
       .patch(
         { collections: { remove: [setup.collection.id] } },
-        { headers: { "x-version": adminView(firstMember).version } },
+        { headers: { "x-version": firstMember.version } },
       );
     expect(single).toBeNull();
     const { data: afterSingle } = await api.account.cart.get(query);
@@ -807,7 +806,7 @@ describe.concurrent("cart choices", () => {
       products: [
         {
           id: setup.m2.productId,
-          version: adminView(secondMember).version,
+          version: secondMember.version,
           collections: { remove: [setup.collection.id] },
         },
       ],
@@ -858,7 +857,7 @@ describe.concurrent("cart choices", () => {
             update: [{ locale: LOCALE, description: "fresh" }],
           },
         },
-        { headers: { "x-version": adminView(describedMember).version } },
+        { headers: { "x-version": describedMember.version } },
       ),
     );
     expect(described.result.error).toBeNull();
@@ -873,7 +872,7 @@ describe.concurrent("cart choices", () => {
         .products({ id: member })
         .patch(
           { status: "DRAFT" },
-          { headers: { "x-version": adminView(draftedMember).version } },
+          { headers: { "x-version": draftedMember.version } },
         ),
     );
     expect(drafted.result.error).toBeNull();
@@ -1082,10 +1081,7 @@ describe.concurrent("cart choices", () => {
     expectDefined(owner);
     const { error: unpublished } = await admin
       .products({ id: setup.m1.productId })
-      .patch(
-        { status: "DRAFT" },
-        { headers: { "x-version": adminView(owner).version } },
-      );
+      .patch({ status: "DRAFT" }, { headers: { "x-version": owner.version } });
     expect(unpublished).toBeNull();
     const { error: emptied } = await inventories
       .inventories({ id: setup.m2.inventoryId })

@@ -28,6 +28,7 @@ Resets the catalog and orders (identities included), then seeds a fine-food spic
 - collections: one per 2,000 products (50 at 100,000), even without packs, each holding 40 published single products (all of them when there are fewer), named in English and French (`smoky picks 1`, `sélection fumée 1`)
 - two live languages: English (`en`, the default) and French (`fr`); every category, attribute, value and product is written in both, stocks and orders use English
 - 1 customer per product (100,000) and a dev admin (`admin@seed.spiceworld.test` / `spice-world-admin`, owner of the Spice World organization, two-factor setup on first sign-in), all under `@seed.spiceworld.test` and recreated on each run; other users are kept
+- the Spice World store (handle `spice-world`) of that organization, serving both languages (English the default) on `localhost:4172`, the local storefront
 - 0.6 order per product (60,000) over the last 90 days, priced by `priceCart`, each placed by one of the buyers (one customer in three, so two thirds of the accounts never order) and for products that existed at that time: paid, fulfilled, shipped, delivered, cancelled and refunded orders. About 5% of the lines are published packs, split into child lines by `bundleChildren` as checkout does: the child lines hold the stock and share the pack price in `allocatedAmount`. A pack with a choice slot gets random choices (a collection member, or one of the offered variants, split over one or two picks): its child lines follow them and the pack line keeps their `configKey`. `onHand` is the stock left today, after the past sales; paid orders reserve their stock on top of it. No PENDING order: its fake Stripe session could never be cancelled or reconciled
 - carts for one customer in 50 (2,000 at 100,000), 1 to 3 lines of sellable variants. When published packs with a choice slot exist (there are no packs below 34 products), each cart has a one-in-two chance to start with one, with random choices. `checkLines` then fits each cart to the stock as the cart API counts it: a short line drops to what is left, a line that cannot be sold is removed. They are written by `writeCartSelections`, the single writer of `CartItemSelection` and `CartItem.c_configKey`, so cart line ids are random UUIDv7
 
@@ -43,6 +44,14 @@ Before the commit it checks the derived data with the drifts the tests use (`lis
 After the commit it runs `VACUUM (ANALYZE)`: without it, the first reads after a bulk load rewrite every page and the dashboard hits the 8s statement timeout. A failure there keeps the seeded data: rerun `VACUUM (ANALYZE)` alone, no new reset needed.
 
 Reproducible: random choices use a fixed seed and ids are deterministic (sequential UUIDs, `md5` for rows created in SQL), so two runs with the same count produce the same products, packs, collections, variants, stocks, order structure and cart contents (variants, quantities and choices, not the cart line ids, which `writeCartSelections` draws as UUIDv7). Timestamps follow the run time and password hashes are salted, so they differ between runs.
+
+### `serve-domain.ts`
+
+Makes a store serve more domains, as `PATCH /stores/:storeId` does (`addDomains`): the storefront answers on them, the API trusts their origin and their shop MCP resource. No origin lives in an environment variable: production gets its domain from the migration that creates the stores, a PR preview from this script (`.github/workflows/preview.yaml`), a local database from the seed, or from this script to keep its data.
+
+```bash
+DATABASE_URL=<url> bun load/serve-domain.ts spice-world localhost:4172
+```
 
 ### `load.test.ts`
 

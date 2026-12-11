@@ -199,7 +199,7 @@ function Loaded({
   const { data, error } = useQuery(
     api.products({ id }).get.live({ query: { locale } }),
   );
-  const product = data && ProductModel.adminView(data);
+  const product = data && data;
   const live =
     product?.kind === "SINGLE" ? productView(product, locale) : undefined;
   const [held, setHeld] = useState(live);

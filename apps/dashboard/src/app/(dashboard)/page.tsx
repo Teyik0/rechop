@@ -1,6 +1,5 @@
 import type * as OrderModel from "@spice-world/server/modules/orders/model";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
 import { Button } from "@spice-world/ui/components/button";
 import { Skeleton } from "@spice-world/ui/components/skeleton";
 import { Table, TableBody, TableCell } from "@spice-world/ui/components/table";
@@ -416,7 +415,7 @@ function LowStock() {
   return (
     <Panel action={<ViewAll to="/products" />} title="Low Stock">
       {data ? (
-        <LowStockList items={data.map(adminView)} />
+        <LowStockList items={data} />
       ) : (
         <Pending failed={error?.value.detail ?? error?.value.title} />
       )}

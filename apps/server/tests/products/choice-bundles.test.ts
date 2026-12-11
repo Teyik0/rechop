@@ -5,12 +5,10 @@ import { collectionRouter } from "@spice-world/server/modules/collections";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import {
-  adminView,
-  INLINE_PICKS,
-} from "@spice-world/server/modules/products/model";
+import { INLINE_PICKS } from "@spice-world/server/modules/products/model";
+import { storeRouter } from "@spice-world/server/modules/stores";
 
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createSharedVariants,
@@ -31,7 +29,7 @@ const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(productsRouter, { headers });
 const collectionsApi = treaty(collectionRouter, { headers });
 const inventoriesApi = treaty(inventoryRouter, { headers });
-const visitor = treaty(productsRouter);
+const visitor = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 const query = { locale: LOCALE };
 
@@ -110,7 +108,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(readError).toBeNull();
     expectDefined(read);
-    const pack = adminView(read) as Bundle;
+    const pack = read as Bundle;
     const variant = firstVariant(pack);
     expect(variant).toMatchObject({
       choice: true,
@@ -211,7 +209,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(readError).toBeNull();
     expectDefined(read);
-    const pack = adminView(read) as Bundle;
+    const pack = read as Bundle;
     const variant = firstVariant(pack);
     const [slot] = variant.slots;
     expectDefined(slot);
@@ -271,7 +269,7 @@ describe.concurrent("Packs with choices", () => {
     expect(error).toBeNull();
     expectDefined(data);
     expect(data.version).toBe(pack.version + 1);
-    expect(firstVariant(adminView(data) as Bundle)).toMatchObject({
+    expect(firstVariant(data as Bundle)).toMatchObject({
       fromPrice: 1500 + 2 * 30,
       slots: [
         {
@@ -283,7 +281,7 @@ describe.concurrent("Packs with choices", () => {
         },
       ],
     });
-    expect(adminView(data).priceMin).toBe(1560);
+    expect(data.priceMin).toBe(1560);
     await expectNoDrift(testDb);
   });
 
@@ -299,7 +297,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(readError).toBeNull();
     expectDefined(read);
-    const pack = adminView(read) as Bundle;
+    const pack = read as Bundle;
     const variant = firstVariant(pack);
     const [slot] = variant.slots;
     expectDefined(slot);
@@ -382,7 +380,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(readError).toBeNull();
     expectDefined(read);
-    const pack = adminView(read) as Bundle;
+    const pack = read as Bundle;
     const { error: refused } = await collectionsApi
       .collections({ id: collection.id })
       .delete();
@@ -479,7 +477,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(readError).toBeNull();
     expectDefined(read);
-    const pack = adminView(read) as Bundle;
+    const pack = read as Bundle;
     const [boxed, tinned] = pack.variants;
     expectDefined(boxed);
     expectDefined(tinned);
@@ -533,7 +531,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(readError).toBeNull();
     expectDefined(read);
-    const pack = adminView(read) as Bundle;
+    const pack = read as Bundle;
     expect(firstVariant(pack)).toMatchObject({ choice: false, available: 5 });
     const { data: fixedConsumers, error: fixedConsumersError } =
       await inventoriesApi
@@ -571,7 +569,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(chosenReadError).toBeNull();
     expectDefined(chosenRead);
-    const choice = adminView(chosenRead) as Bundle;
+    const choice = chosenRead as Bundle;
     expect(firstVariant(choice)).toMatchObject({
       choice: true,
       available: null,
@@ -612,7 +610,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(backReadError).toBeNull();
     expectDefined(backRead);
-    expect(firstVariant(adminView(backRead) as Bundle)).toMatchObject({
+    expect(firstVariant(backRead as Bundle)).toMatchObject({
       choice: false,
       available: 5,
     });
@@ -657,9 +655,10 @@ describe.concurrent("Packs with choices", () => {
     expect(emptyReadError).toBeNull();
     expectDefined(empty);
     expect(empty.stockState).toBe("out");
-    expect(
-      firstVariant(adminView(empty) as Bundle).slots[0]?.options,
-    ).toMatchObject([{ stockState: "low" }, { stockState: "out" }]);
+    expect(firstVariant(empty as Bundle).slots[0]?.options).toMatchObject([
+      { stockState: "low" },
+      { stockState: "out" },
+    ]);
 
     const { error: restockError } = await inventoriesApi
       .inventories({ id: b.inventoryId })
@@ -735,9 +734,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(readError).toBeNull();
     expectDefined(read);
-    expect(
-      firstVariant(adminView(read) as Bundle).slots[0]?.options,
-    ).toMatchObject([
+    expect(firstVariant(read as Bundle).slots[0]?.options).toMatchObject([
       {
         variants: [
           { variantId: kept.id, stockState: "in" },
@@ -779,10 +776,7 @@ describe.concurrent("Packs with choices", () => {
           .get({ query });
         expect(readError).toBeNull();
         expectDefined(read);
-        return [
-          read.stockState,
-          firstVariant(adminView(read) as Bundle).stockState,
-        ];
+        return [read.stockState, firstVariant(read as Bundle).stockState];
       }),
     );
     expect(states).toEqual(cases.map(({ state }) => [state, state]));
@@ -814,10 +808,7 @@ describe.concurrent("Packs with choices", () => {
           .get({ query });
         expect(readError).toBeNull();
         expectDefined(read);
-        return [
-          read.stockState,
-          firstVariant(adminView(read) as Bundle).stockState,
-        ];
+        return [read.stockState, firstVariant(read as Bundle).stockState];
       }),
     );
     expect(states).toEqual([
@@ -898,7 +889,7 @@ describe.concurrent("Packs with choices", () => {
       .products({ id: member.productId })
       .patch(
         { status: "PUBLISHED" },
-        { headers: { "x-version": adminView(owner).version } },
+        { headers: { "x-version": owner.version } },
       );
     expect(error).toBeNull();
     const { data: repriced, error: repricedError } = await api
@@ -940,7 +931,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(readError).toBeNull();
     expectDefined(read);
-    const variant = firstVariant(adminView(read) as Bundle);
+    const variant = firstVariant(read as Bundle);
     expect(variant.stockState).toBe("in");
     const [fixedOption] = variant.slots[0]?.options ?? [];
     const [picked] = variant.slots[1]?.options ?? [];
@@ -1122,9 +1113,9 @@ describe.concurrent("Packs with choices", () => {
     expect(joinedError).toBeNull();
     expectDefined(joined);
     expect(joined.stockState).toBe("in");
-    expect(
-      firstVariant(adminView(joined) as Bundle).slots[0]?.options[0],
-    ).toMatchObject({ variants: [{ variantId: first.id }] });
+    expect(firstVariant(joined as Bundle).slots[0]?.options[0]).toMatchObject({
+      variants: [{ variantId: first.id }],
+    });
 
     const { data: owner, error: ownerError } = await api
       .products({ id: first.productId })
@@ -1135,7 +1126,7 @@ describe.concurrent("Packs with choices", () => {
       .products({ id: first.productId })
       .patch(
         { collections: { remove: [collection.id] } },
-        { headers: { "x-version": adminView(owner).version } },
+        { headers: { "x-version": owner.version } },
       );
     expect(removed).toBeNull();
     const { data: left, error: leftError } = await api
@@ -1153,7 +1144,7 @@ describe.concurrent("Packs with choices", () => {
       products: [
         {
           id: second.productId,
-          version: adminView(secondOwner).version,
+          version: secondOwner.version,
           collections: { add: [collection.id] },
         },
       ],
@@ -1183,7 +1174,7 @@ describe.concurrent("Packs with choices", () => {
     expect(reorderedError).toBeNull();
     expectDefined(reordered);
     expect(
-      firstVariant(adminView(reordered) as Bundle).slots[0]?.options[0],
+      firstVariant(reordered as Bundle).slots[0]?.options[0],
     ).toMatchObject({ variants: [{ variantId: third.id }] });
 
     const { error: gone } = await api
@@ -1228,7 +1219,7 @@ describe.concurrent("Packs with choices", () => {
       .products({ id: member.productId })
       .patch(
         { status: "PUBLISHED" },
-        { headers: { "x-version": adminView(draft).version } },
+        { headers: { "x-version": draft.version } },
       );
     expect(publishError).toBeNull();
     const { data: offered, error: offeredError } = await api
@@ -1237,9 +1228,9 @@ describe.concurrent("Packs with choices", () => {
     expect(offeredError).toBeNull();
     expectDefined(offered);
     expect(offered.stockState).toBe("in");
-    expect(
-      firstVariant(adminView(offered) as Bundle).slots[0]?.options[0],
-    ).toMatchObject({ variants: [{ variantId: member.id }] });
+    expect(firstVariant(offered as Bundle).slots[0]?.options[0]).toMatchObject({
+      variants: [{ variantId: member.id }],
+    });
 
     const { data: published, error: publishedError } = await api
       .products({ id: member.productId })
@@ -1250,7 +1241,7 @@ describe.concurrent("Packs with choices", () => {
       .products({ id: member.productId })
       .patch(
         { status: "ARCHIVED" },
-        { headers: { "x-version": adminView(published).version } },
+        { headers: { "x-version": published.version } },
       );
     expect(archiveError).toBeNull();
     const { data: withdrawn, error: withdrawnError } = await api
@@ -1260,7 +1251,7 @@ describe.concurrent("Packs with choices", () => {
     expectDefined(withdrawn);
     expect(withdrawn.stockState).toBe("out");
     expect(
-      firstVariant(adminView(withdrawn) as Bundle).slots[0]?.options[0],
+      firstVariant(withdrawn as Bundle).slots[0]?.options[0],
     ).toMatchObject({ variants: [] });
 
     const { data: owner, error: ownerError } = await api
@@ -1272,7 +1263,7 @@ describe.concurrent("Packs with choices", () => {
       products: [
         {
           id: member.productId,
-          version: adminView(owner).version,
+          version: owner.version,
           status: "PUBLISHED",
         },
       ],
@@ -1297,7 +1288,7 @@ describe.concurrent("Packs with choices", () => {
       .products({ id: member.productId })
       .patch(
         { variants: { update: [{ id: member.id, bundleOnly: true }] } },
-        { headers: { "x-version": adminView(owner).version } },
+        { headers: { "x-version": owner.version } },
       );
     expect(error).toBeNull();
     const unsoldQuery = {
@@ -1334,9 +1325,7 @@ describe.concurrent("Packs with choices", () => {
     });
     expect(soldError).toBeNull();
     expect((sold ?? []).some(({ id }) => id === member.productId)).toBe(false);
-    expect(
-      firstVariant(adminView(read) as Bundle).slots[0]?.options[0],
-    ).toMatchObject({
+    expect(firstVariant(read as Bundle).slots[0]?.options[0]).toMatchObject({
       variants: [{ variantId: member.id }],
     });
     const { data: held, error: heldError } = await api
@@ -1344,7 +1333,7 @@ describe.concurrent("Packs with choices", () => {
       .get({ query });
     expect(heldError).toBeNull();
     expectDefined(held);
-    const single = adminView(held);
+    const single = held;
     if (single.kind !== "SINGLE") {
       throw new Error("The member is a single product");
     }
@@ -1377,10 +1366,7 @@ describe.concurrent("Packs with choices", () => {
     expectDefined(owner);
     const { error } = await api
       .products({ id: a.productId })
-      .patch(
-        { status: "DRAFT" },
-        { headers: { "x-version": adminView(owner).version } },
-      );
+      .patch({ status: "DRAFT" }, { headers: { "x-version": owner.version } });
     expect(error).toMatchObject({
       status: 409,
       value: { code: "PRODUCT_IN_BUNDLE" },

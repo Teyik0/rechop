@@ -1,0 +1,278 @@
+import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
+import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
+import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
+import { Elysia } from "elysia";
+
+import * as CategoryModel from "../categories/model";
+import { categoryService } from "../categories/service";
+import { resolveCategory } from "../locales/resolve";
+import { mcpPlugin } from "../mcp/tools";
+import {
+  publicItem,
+  publicProduct,
+  resolvePickable,
+} from "../products/helpers/public";
+import * as ProductModel from "../products/model";
+import { productService } from "../products/service";
+import { t, TAKE_MAX, uuid } from "../shared";
+import * as StoreModel from "./model";
+import { storePlugin } from "./plugin";
+import { storeService } from "./service";
+
+const productParams = t.Object({ storeId: uuid, id: uuid });
+
+const PUBLISHED = { status: "PUBLISHED" } as const;
+
+const adminRouter = new Elysia({
+  normalize: false,
+  name: "stores-admin",
+  prefix: "/stores",
+  tags: ["Stores"],
+})
+  .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
+  .use(betterAuthPlugin)
+  .use(mcpPlugin)
+  .get(
+    "/",
+    {
+      member: true,
+      response: { 200: StoreModel.storeList },
+      mcp: {
+        name: "list_stores",
+        description:
+          "List the organization's stores with the languages each one serves (its default first among them) and its domains.",
+      },
+    },
+    async ({ organizationId }) => await storeService.list({ organizationId }),
+  )
+  .post(
+    "/",
+    {
+      member: true,
+      body: StoreModel.postBody,
+      response: { 201: StoreModel.storeResult },
+    },
+    async ({ body, organizationId }) =>
+      await storeService.post({ ...body, organizationId }),
+  )
+  .get(
+    "/:storeId",
+    {
+      member: true,
+      params: StoreModel.storeParams,
+      response: { 200: StoreModel.storeResult },
+    },
+    async ({ params, organizationId }) =>
+      await storeService.get({ ...params, organizationId }),
+  )
+  .patch(
+    "/:storeId",
+    {
+      member: true,
+      params: StoreModel.storeParams,
+      body: StoreModel.patchBody,
+      response: { 200: StoreModel.storeResult },
+      mcp: {
+        name: "update_store",
+        description:
+          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }), its default language (defaultLocale, one it serves) and its domains ({ add: [host], remove: [host] }). The default language cannot be removed: make another one the default in the same call. Example: { locales: { add: ["en"] }, defaultLocale: "en" }.',
+      },
+    },
+    async ({ params, body, organizationId }) =>
+      await storeService.patch({ ...params, ...body, organizationId }),
+  );
+
+const storefrontRouter = new Elysia({
+  normalize: false,
+  name: "storefront",
+  prefix: "/stores",
+  tags: ["Storefront"],
+})
+  .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
+  .use(cdnPlugin)
+  .use(storePlugin)
+  .use(mcpPlugin)
+  .get(
+    "/host/:host",
+    {
+      params: StoreModel.hostParams,
+      cdn: "host",
+      response: { 200: StoreModel.hostResult },
+    },
+    async ({ params }) => await storeService.byHost(params),
+  )
+  .get(
+    "/:storeId/locales",
+    {
+      liveStore: true,
+      cdn: "storeLocales",
+      response: { 200: StoreModel.locales },
+      mcp: {
+        name: "list_languages",
+        audience: ["shop"],
+        description:
+          "List the languages this shop serves. Pass the default one's code as locale to the catalog and cart tools, unless the user names another one it serves.",
+      },
+    },
+    ({ shop }) => storeService.locales(shop),
+  )
+  .get(
+    "/:storeId/products",
+    {
+      storeLocale: true,
+      cdn: "products",
+      query: ProductModel.publicQuery,
+      response: {
+        200: t.Array(ProductModel.publicListItem, { maxItems: TAKE_MAX }),
+      },
+      mcp: {
+        name: "list_products",
+        audience: ["shop"],
+        description:
+          'List the products this shop sells. Use for product search and ranking; use get_product only with an id from it. Prices are in euro cents. Example: { locale: "fr", take: 5 }.',
+      },
+    },
+    async ({ query }) => {
+      const products = await productService.get({
+        ...query,
+        ...PUBLISHED,
+        forSale: true,
+      });
+      return products instanceof Error ? products : products.map(publicItem);
+    },
+  )
+  .get(
+    "/:storeId/products/count",
+    { liveStore: true, cdn: "products" },
+    async () => await productService.count({ ...PUBLISHED, forSale: true }),
+  )
+  .get(
+    "/:storeId/products/slug/:slug",
+    {
+      storeLocale: true,
+      params: t.Object({ storeId: uuid, slug: t.String({ minLength: 1 }) }),
+      cdn: "product",
+      response: { 200: ProductModel.publicProductResult },
+      mcp: {
+        name: "get_product_by_slug",
+        audience: ["shop"],
+        description:
+          "Return one product by its URL slug. A slug of another language finds the same product, served in the requested locale.",
+      },
+    },
+    async ({ params: { slug }, query: { locale } }) => {
+      const product = await productService.getBySlug({
+        slug,
+        locale,
+        ...PUBLISHED,
+      });
+      return product instanceof Error
+        ? product
+        : publicProduct(product, locale);
+    },
+  )
+  .get(
+    "/:storeId/products/:id",
+    {
+      storeLocale: true,
+      params: productParams,
+      response: { 200: ProductModel.publicProductResult },
+      mcp: {
+        name: "get_product",
+        audience: ["shop"],
+        description: "Return one product by id. Use after list_products.",
+      },
+    },
+    async ({ params: { id }, query: { locale } }) => {
+      const product = await productService.getById({ id, ...PUBLISHED });
+      return product instanceof Error
+        ? product
+        : publicProduct(product, locale);
+    },
+  )
+  .get(
+    "/:storeId/products/:id/picks/:optionId",
+    {
+      storeLocale: true,
+      params: t.Object({ storeId: uuid, id: uuid, optionId: uuid }),
+      query: ProductModel.picksQuery,
+      response: { 200: ProductModel.publicPicksResult },
+      mcp: {
+        name: "list_option_picks",
+        audience: ["shop"],
+        description: `Page through every variant a customer may pick in a collection option of a pack, ${ProductModel.MAX_PICKABLE_VARIANTS} at most per page, in the order get_product lists them inline. Pass next back as cursor until it is null.`,
+      },
+    },
+    async ({ params: { id, optionId }, query: { locale, ...page } }) => {
+      const picks = await productService.picks({
+        id,
+        optionId,
+        ...page,
+        ...PUBLISHED,
+      });
+      return picks instanceof Error
+        ? picks
+        : {
+            ...picks,
+            picks: picks.picks.map((pick) => resolvePickable(pick, locale)),
+          };
+    },
+  )
+  .get(
+    "/:storeId/products/:id/comments",
+    {
+      liveStore: true,
+      params: productParams,
+      query: ProductModel.commentsQuery,
+      response: { 200: ProductModel.commentsResult },
+      mcp: {
+        name: "list_product_comments",
+        audience: ["shop"],
+        description:
+          "List customer comments on a product. Use an id from list_products.",
+      },
+    },
+    async ({ params: { id }, query }) =>
+      await productService.getComments({ id, ...query, ...PUBLISHED }),
+  )
+  .get(
+    "/:storeId/categories",
+    {
+      storeLocale: true,
+      cdn: "categories",
+      query: CategoryModel.getQuery,
+      response: {
+        200: t.Array(CategoryModel.publicCategoryResult, {
+          maxItems: TAKE_MAX,
+        }),
+      },
+    },
+    async ({ query }) => await categoryService.get(query),
+  )
+  .get(
+    "/:storeId/categories/count",
+    { liveStore: true, cdn: "categories" },
+    async () => await categoryService.count(),
+  )
+  .get(
+    "/:storeId/categories/:id",
+    {
+      storeLocale: true,
+      params: productParams,
+      cdn: "category",
+      response: { 200: CategoryModel.publicCategoryResult },
+    },
+    async ({ params: { id }, query: { locale } }) => {
+      const category = await categoryService.getById({ id });
+      return category instanceof Error
+        ? category
+        : resolveCategory(category, locale);
+    },
+  );
+
+export const storeRouter = new Elysia({ normalize: false, name: "stores" })
+  .use(adminRouter)
+  .use(storefrontRouter);

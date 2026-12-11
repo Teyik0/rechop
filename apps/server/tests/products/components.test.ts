@@ -3,10 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { collectionRouter } from "@spice-world/server/modules/collections";
 import { productsRouter } from "@spice-world/server/modules/products";
-import {
-  adminView,
-  MAX_COMPONENT_HITS,
-} from "@spice-world/server/modules/products/model";
+import { MAX_COMPONENT_HITS } from "@spice-world/server/modules/products/model";
 
 import { testDb } from "../setup";
 import {
@@ -97,7 +94,7 @@ describe.concurrent("GET /products/components", () => {
     const product = api.products({ id: variant.productId });
     const { data: read } = await product.get({ query: { locale: LOCALE } });
     expectDefined(read);
-    const before = adminView(read);
+    const before = read;
     const { error: patchError } = await product.patch(
       { images: { create: [{ position: 0, file: file(cumin) }] } },
       { headers: { "x-version": before.version } },

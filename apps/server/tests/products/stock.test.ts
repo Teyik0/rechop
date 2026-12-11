@@ -9,7 +9,7 @@ import {
   refreshPerUnit,
 } from "@spice-world/server/modules/products/helpers/listing";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
+import { storeRouter } from "@spice-world/server/modules/stores";
 import { eq, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 
@@ -22,7 +22,7 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import { listingDrift, usageDrift } from "../utils/drift";
 import {
   createLinkedVariant,
@@ -130,7 +130,7 @@ const read = async (product: Product) => {
     .products({ id: product.id })
     .get({ query: { locale: LOCALE } });
   expectSingle(data);
-  return adminView(data);
+  return data;
 };
 
 const valuesOf = (product: Product) =>
@@ -1304,7 +1304,7 @@ describe.concurrent("Product stock", () => {
   });
 
   describe("views", () => {
-    const anyone = treaty(productsRouter);
+    const anyone = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 
     it("shows anyone the stock as a state, never as counts", async () => {
       const product = await sachets(200 * g);
@@ -1349,7 +1349,7 @@ describe.concurrent("Product stock", () => {
         .slug({ slug: inLocale(product.translations).slug })
         .get({ query: { locale: LOCALE } });
       expectSingle(data);
-      expect(adminView(data)).toMatchObject({
+      expect(data).toMatchObject({
         totalStock: 200 * g,
         variants: [{ available: 4 }, { available: 2 }, { available: 0 }],
       });

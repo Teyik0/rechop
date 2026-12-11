@@ -12,6 +12,7 @@ import { aiRouter } from "@spice-world/server/modules/mcp";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { organizationRouter } from "@spice-world/server/modules/organizations";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { storeRouter } from "@spice-world/server/modules/stores";
 import { accountRouter, userRouter } from "@spice-world/server/modules/users";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
@@ -34,6 +35,7 @@ const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(userRouter)
   .use(accountRouter)
   .use(organizationRouter)
+  .use(storeRouter)
   .use(cartRouter);
 
 const app = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
