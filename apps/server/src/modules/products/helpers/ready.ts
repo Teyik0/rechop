@@ -9,7 +9,6 @@ import {
   productVariantTable,
 } from "../../../../drizzle/schema";
 import { PackReadyLeft } from "../errors";
-import { available } from "./listing";
 
 export const readyStockId = sql<string>`${productVariantTable.readyStockId}`.as(
   "inventoryId",
@@ -42,7 +41,9 @@ export const readyStocksOf = async (
           variantId: productVariantTable.id,
           inventoryId: inventoryTable.id,
           onHand: inventoryTable.onHand,
-          left: available.mapWith(Number),
+          left: sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`.mapWith(
+            Number,
+          ),
         })
         .from(productVariantTable)
         .innerJoin(
