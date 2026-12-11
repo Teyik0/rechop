@@ -1,0 +1,19 @@
+apps/server/tests/utils/helper.ts
+  s_471ffcde5f4611::t_70e92b221464ba 113,118,122,1005
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3699b33d5385e7a9d73b68215a6a3309a6791161",
+  "prompts": {},
+  "sessions": {
+    "s_471ffcde5f4611": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "24a4f318-17e3-4bd1-b7fe-a81725633e0f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
