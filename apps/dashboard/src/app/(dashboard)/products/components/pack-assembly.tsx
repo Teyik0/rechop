@@ -108,10 +108,6 @@ function AssembleForm({
   const { data: recipe, error } = useQuery(
     api.inventories.assembly({ variantId }).get.live(),
   );
-  const [quantity, setQuantity] = useState(1);
-  const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState(false);
-
   if (error) {
     return (
       <DialogHeader>
@@ -132,32 +128,58 @@ function AssembleForm({
       </div>
     );
   }
+  return (
+    <RecipeForm
+      name={name}
+      onDone={onDone}
+      recipe={recipe}
+      variantId={variantId}
+    />
+  );
+}
 
-  const valid =
-    Number.isInteger(quantity) && quantity >= 1 && quantity <= recipe.available;
-  const tooMany = Number.isInteger(quantity) && quantity > recipe.available;
+function RecipeForm({
+  name,
+  onDone,
+  recipe,
+  variantId,
+}: {
+  name: string;
+  onDone: () => void;
+  recipe: InventoryModel.assemblyResult;
+  variantId: string;
+}) {
+  const [quantity, setQuantity] = useState(1);
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const most = Math.min(recipe.available, MAX_ASSEMBLY);
+  const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= most;
+  const tooMany = Number.isInteger(quantity) && quantity > most;
   const quantityProblem = tooMany
-    ? `Only ${formatCount(recipe.available)} can be assembled now.`
+    ? `Only ${formatCount(most)} can be assembled ${most < recipe.available ? "at once" : "now"}.`
     : problem;
-  const ready = recipe.ready ?? 0;
   const submit = async () => {
     if (!valid) {
-      setProblem(`Assemble from 1 to ${formatCount(recipe.available)}.`);
+      setProblem(`Assemble from 1 to ${formatCount(most)}.`);
       return;
     }
     setBusy(true);
-    const { data: stock, error: refused } = await api.inventories
-      .assembly({ variantId })
-      .post({ quantity });
-    setBusy(false);
-    if (refused) {
-      toastProblem(refused.value);
-      return;
+    try {
+      const { data: stock, error: refused } = await api.inventories
+        .assembly({ variantId })
+        .post({ quantity });
+      if (refused) {
+        toastProblem(refused.value);
+        return;
+      }
+      toast.success(
+        `${formatCount(quantity)} ${quantity === 1 ? "pack" : "packs"} assembled: ${formatCount(stock.quantity)} ready.`,
+      );
+      onDone();
+    } finally {
+      setBusy(false);
     }
-    toast.success(
-      `${formatCount(quantity)} ${quantity === 1 ? "pack" : "packs"} assembled: ${formatCount(stock.quantity)} ready.`,
-    );
-    onDone();
   };
 
   return (
@@ -186,7 +208,7 @@ function AssembleForm({
             aria-invalid={Boolean(quantityProblem) || undefined}
             id="assemble-quantity"
             inputMode="numeric"
-            max={Math.min(recipe.available, MAX_ASSEMBLY)}
+            max={most}
             min={1}
             onChange={(event) => {
               setProblem("");
@@ -200,67 +222,10 @@ function AssembleForm({
           </FieldDescription>
           {quantityProblem ? <FieldError>{quantityProblem}</FieldError> : null}
         </Field>
-        <div className="bg-muted/50 grid gap-1 rounded-lg border px-4 py-3">
-          <span className="text-muted-foreground text-sm">Ready-made</span>
-          <span className="text-2xl font-semibold tabular-nums">
-            {formatCount(ready)}
-            {valid ? (
-              <span className="text-muted-foreground font-normal">
-                {" "}
-                → {formatCount(ready + quantity)}
-              </span>
-            ) : null}
-          </span>
-          <span className="text-muted-foreground text-xs">
-            Kept in the pack’s own stock.
-          </span>
-        </div>
+        <ReadyCount added={valid ? quantity : 0} ready={recipe.ready ?? 0} />
       </div>
 
-      <div className="overflow-hidden rounded-lg border">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>Stock</TableHead>
-              <TableHead className="text-right">Per pack</TableHead>
-              <TableHead className="text-right">Uses</TableHead>
-              <TableHead className="text-right">Left after</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {recipe.stocks.map((stock) => {
-              const uses = valid ? stock.perPack * quantity : 0;
-              const left = stock.quantity - uses;
-              return (
-                <TableRow key={stock.inventoryId}>
-                  <TableCell>
-                    <span className="grid min-w-0">
-                      <span className="truncate font-medium first-letter:uppercase">
-                        {stock.name}
-                      </span>
-                      <span className="text-muted-foreground truncate text-xs">
-                        {ownerOf(stock)}
-                      </span>
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {formatStock(stock.perPack, stock.dimension)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {valid ? formatStock(uses, stock.dimension) : "—"}
-                  </TableCell>
-                  <TableCell
-                    className={`text-right tabular-nums ${valid ? leftTone(left, stock) : ""}`}
-                  >
-                    {formatStock(stock.quantity, stock.dimension)} →{" "}
-                    {valid ? formatStock(left, stock.dimension) : "—"}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+      <RecipeTable packs={valid ? quantity : 0} stocks={recipe.stocks} />
 
       <p className="text-muted-foreground text-sm">
         Units reserved by orders stay untouched. To undo, count or write off the
@@ -278,5 +243,80 @@ function AssembleForm({
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+function ReadyCount({ added, ready }: { added: number; ready: number }) {
+  return (
+    <div className="bg-muted/50 grid gap-1 rounded-lg border px-4 py-3">
+      <span className="text-muted-foreground text-sm">Ready-made</span>
+      <span className="text-2xl font-semibold tabular-nums">
+        {formatCount(ready)}
+        {added ? (
+          <span className="text-muted-foreground font-normal">
+            {" "}
+            → {formatCount(ready + added)}
+          </span>
+        ) : null}
+      </span>
+      <span className="text-muted-foreground text-xs">
+        Kept in the pack’s own stock.
+      </span>
+    </div>
+  );
+}
+
+function RecipeTable({
+  packs,
+  stocks,
+}: {
+  packs: number;
+  stocks: Ingredient[];
+}) {
+  return (
+    <div className="overflow-hidden rounded-lg border">
+      <Table>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead>Stock</TableHead>
+            <TableHead className="text-right">Per pack</TableHead>
+            <TableHead className="text-right">Uses</TableHead>
+            <TableHead className="text-right">Left after</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {stocks.map((stock) => {
+            const uses = stock.perPack * packs;
+            const left = stock.quantity - uses;
+            return (
+              <TableRow key={stock.inventoryId}>
+                <TableCell>
+                  <span className="grid min-w-0">
+                    <span className="truncate font-medium first-letter:uppercase">
+                      {stock.name}
+                    </span>
+                    <span className="text-muted-foreground truncate text-xs">
+                      {ownerOf(stock)}
+                    </span>
+                  </span>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {formatStock(stock.perPack, stock.dimension)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {packs ? formatStock(uses, stock.dimension) : "—"}
+                </TableCell>
+                <TableCell
+                  className={`text-right tabular-nums ${packs ? leftTone(left, stock) : ""}`}
+                >
+                  {formatStock(stock.quantity, stock.dimension)} →{" "}
+                  {packs ? formatStock(left, stock.dimension) : "—"}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

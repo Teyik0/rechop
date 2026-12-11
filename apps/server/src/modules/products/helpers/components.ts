@@ -59,6 +59,13 @@ const wordMatches = (tx: Tx, q: string) =>
       );
     });
 
+const notReady = {
+  OR: [
+    { productId: { isNull: true as const } },
+    { product: { kind: "SINGLE" as const } },
+  ],
+};
+
 export async function searchComponents(
   query: ProductModel.componentsQuery,
 ): Promise<ProductModel.componentsResult> {
@@ -68,12 +75,12 @@ export async function searchComponents(
       "ids" in query
         ? {
             variants: [inArray(productVariantTable.id, query.ids)],
-            stocks: { id: { in: query.ids } },
+            stocks: { id: { in: query.ids }, ...notReady },
             collections: { id: { in: query.ids } },
           }
         : {
             variants: wordMatches(tx, query.q),
-            stocks: { name: { ilike: likePattern(query.q) } },
+            stocks: { name: { ilike: likePattern(query.q) }, ...notReady },
             collections: {
               translations: { name: { ilike: likePattern(query.q) } },
             },

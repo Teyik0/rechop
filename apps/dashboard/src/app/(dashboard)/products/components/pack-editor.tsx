@@ -114,7 +114,7 @@ function PackHeader({ pack }: { pack: PackDetails }) {
     `${pack.variants.length} variant${pack.variants.length === 1 ? "" : "s"}`,
     assemblable === null
       ? null
-      : `${pack.variants.length > 1 ? "Up to " : ""}${formatCount(assemblable)} can be assembled now`,
+      : `${pack.variants.length > 1 ? "Up to " : ""}${formatCount(assemblable)} available now`,
     `Updated ${formatAgo(pack.updatedAt)}`,
   ].filter(Boolean);
   return (

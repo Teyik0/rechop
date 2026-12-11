@@ -70,7 +70,7 @@ import { refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
 import { missingReferences } from "./references";
-import { settle } from "./stock";
+import { settle, stockReserved } from "./stock";
 import {
   createdTranslations,
   editedTranslations,
@@ -120,25 +120,43 @@ const droppedChoices = ({
   ),
 });
 
-const recomposed = (slots: ProductModel.slotOperations | undefined) =>
+const resized = (
+  slots: NonNullable<ProductModel.slotOperations["update"]>,
+  saved: Map<string, number>,
+) =>
+  slots.some(
+    ({ id, quantity, options }) =>
+      (quantity !== undefined && quantity !== saved.get(id)) ||
+      options?.create?.length ||
+      options?.delete?.length,
+  );
+
+const recomposed = (
+  slots: ProductModel.slotOperations | undefined,
+  saved: Map<string, number>,
+) =>
   Boolean(
     slots?.create?.length ||
     slots?.delete?.length ||
-    slots?.update?.some(
-      ({ quantity, options }) =>
-        quantity !== undefined ||
-        options?.create?.length ||
-        options?.delete?.length,
-    ),
+    resized(slots?.update ?? [], saved),
   );
 
-const recomposedVariants = ({
-  update = [],
-  delete: deleted = [],
-}: ProductModel.bundleVariantOperations) => [
-  ...deleted,
-  ...update.filter(({ slots }) => recomposed(slots)).map(({ id }) => id),
-];
+const recomposedVariants = (
+  current: ProductModel.bundleResult,
+  { update = [], delete: deleted = [] }: ProductModel.bundleVariantOperations,
+) => {
+  const saved = new Map(
+    current.variants.flatMap(({ slots }) =>
+      slots.map(({ id, quantity }) => [id, quantity] as const),
+    ),
+  );
+  return [
+    ...deleted,
+    ...update
+      .filter(({ slots }) => recomposed(slots, saved))
+      .map(({ id }) => id),
+  ];
+};
 
 const productsOf = (components: Components): ProductOf =>
   new Map(components.map((component) => [component.id, component.productId]));
@@ -503,10 +521,17 @@ async function lockBundlePatch(
   if (reserved) {
     return reserved;
   }
-  const ready = await readyStocksOf(tx, recomposedVariants(vOps));
+  const ready = await readyStocksOf(tx, recomposedVariants(current, vOps));
   const left = ready.find(({ quantity }) => quantity > 0);
   if (left) {
     return new PackReadyLeft(left.variantId, left.quantity);
+  }
+  const shipping = await stockReserved(
+    tx,
+    ready.map(({ inventoryId }) => inventoryId),
+  );
+  if (shipping) {
+    return shipping;
   }
   const statusChanged =
     requestedStatus !== undefined && requestedStatus !== current.status;

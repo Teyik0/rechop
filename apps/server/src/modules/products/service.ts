@@ -56,6 +56,7 @@ import {
   BundleStockTooLarge,
   BundleVariantNameTaken,
   InsufficientStock,
+  PackReadyLeft,
   ProductCategoryNotFound,
   ProductCollectionNotFound,
   ProductHasComments,
@@ -82,6 +83,7 @@ import {
   linkedProducts,
   lockSinglePatch,
   packsHoldingStock,
+  readyStocksOf,
 } from "./helpers/bundles";
 import { collectionPacks, offeredBy, offersMoved } from "./helpers/choice";
 import {
@@ -1063,6 +1065,12 @@ export const productService = {
           );
           if (stockPending) {
             return stockPending;
+          }
+          const ready = (await readyStocksOf(tx, variantIds)).find(
+            ({ quantity }) => quantity > 0,
+          );
+          if (ready) {
+            return new PackReadyLeft(ready.variantId, ready.quantity);
           }
           await writeCartSelections(tx, {
             drop: { variantIds, bundleVariantIds: variantIds },

@@ -19,7 +19,7 @@ export async function removeOrdered(
     .select({
       variantId: orderItemTable.variantId,
       configKey: orderItemTable.configKey,
-      quantity: orderItemTable.quantity,
+      quantity: sql<number>`sum(${orderItemTable.quantity})`.as("quantity"),
     })
     .from(orderItemTable)
     .where(
@@ -29,6 +29,7 @@ export async function removeOrdered(
         isNull(orderItemTable.giftOf),
       ),
     )
+    .groupBy(orderItemTable.variantId, orderItemTable.configKey)
     .as("ordered");
   await tx
     .select({ userId: cartTable.userId })
@@ -40,16 +41,13 @@ export async function removeOrdered(
       eq(cartItemTable.userId, userId),
       exists(
         tx
-          .select({ id: orderItemTable.id })
-          .from(orderItemTable)
+          .select({ variantId: ordered.variantId })
+          .from(ordered)
           .where(
             and(
-              eq(orderItemTable.orderId, orderId),
-              isNull(orderItemTable.parentId),
-              isNull(orderItemTable.giftOf),
-              eq(orderItemTable.variantId, cartItemTable.variantId),
-              eq(orderItemTable.configKey, cartItemTable.configKey),
-              gte(orderItemTable.quantity, cartItemTable.quantity),
+              eq(ordered.variantId, cartItemTable.variantId),
+              eq(ordered.configKey, cartItemTable.configKey),
+              gte(ordered.quantity, cartItemTable.quantity),
             ),
           ),
       ),

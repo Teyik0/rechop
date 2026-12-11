@@ -265,22 +265,34 @@ export const crossedConsumers = async (
       : [],
   );
   const choices = await crossedChoicePacks(tx, moves);
-  if (!(crossing.length || lowered.length)) {
-    return choices;
-  }
-  const rows = await tx
-    .selectDistinct({ productId })
-    .from(variantInventoryTable)
-    .innerJoin(productTable, eq(productTable.id, productId))
-    .where(
-      or(
-        ...crossing,
-        lowered.length
-          ? and(inArray(inventoryId, lowered), eq(productTable.kind, "BUNDLE"))
-          : undefined,
-      ),
-    );
-  const consumers = rows.map((row) => row.productId);
+  const emptied = moves.flatMap(({ id, before, after }) =>
+    Math.min(before, after) < 1 && Math.max(before, after) >= 1 ? [id] : [],
+  );
+  const ready = emptied.length
+    ? await tx
+        .selectDistinct({ productId: productVariantTable.productId })
+        .from(productVariantTable)
+        .where(inArray(productVariantTable.readyStockId, emptied))
+    : [];
+  const rows =
+    crossing.length || lowered.length
+      ? await tx
+          .selectDistinct({ productId })
+          .from(variantInventoryTable)
+          .innerJoin(productTable, eq(productTable.id, productId))
+          .where(
+            or(
+              ...crossing,
+              lowered.length
+                ? and(
+                    inArray(inventoryId, lowered),
+                    eq(productTable.kind, "BUNDLE"),
+                  )
+                : undefined,
+            ),
+          )
+      : [];
+  const consumers = [...rows, ...ready].map((row) => row.productId);
   return {
     refresh: [...new Set([...consumers, ...choices.refresh])],
     purge: [...new Set([...consumers, ...choices.purge])],

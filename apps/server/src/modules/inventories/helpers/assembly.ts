@@ -134,7 +134,7 @@ export async function readyStockOf(
   await tx.insert(inventoryTable).values({
     id,
     productId,
-    name: `${named?.name ?? "pack"} ready-made`,
+    name: `${(named?.name ?? "pack").slice(0, 70)} ready-made ${id.slice(-6)}`,
     dimension: "COUNT",
   });
   await tx

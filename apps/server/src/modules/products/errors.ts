@@ -150,6 +150,16 @@ export class StockNotFound extends unresolved("STOCK_NOT_FOUND") {
   }
 }
 
+export class ReadyStockInBundle extends unresolved("READY_STOCK_LINKED") {
+  constructor(ids: string[]) {
+    super(
+      "variants",
+      `Stock ${ids.join(", ")} holds ready-made packs: only its own pack variant sells from it, so no slot or variant can link to it.`,
+      { ids },
+    );
+  }
+}
+
 export class ProductStockNotFound extends unresolved(
   "PRODUCT_STOCK_NOT_FOUND",
 ) {

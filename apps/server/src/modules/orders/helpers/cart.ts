@@ -267,7 +267,7 @@ interface ReadyShare {
 
 function readyShare(
   stock: ReadyShare["stock"],
-  quantity: number,
+  { key, quantity }: { key: string; quantity: number },
   leftOf: Map<string, number>,
   demand: Map<string, number>,
 ): ReadyShare {
@@ -278,6 +278,9 @@ function readyShare(
         0,
       )
     : 0;
+  if (isGift(key)) {
+    return { stock, left, take: left >= quantity ? quantity : 0 };
+  }
   return { stock, left, take: Math.min(quantity, left) };
 }
 
@@ -373,7 +376,12 @@ export function checkLines(
           left: leftOf.get(link.inventoryId) ?? 0,
         }))
       : (linksOf.get(variantId) ?? []);
-    const share = readyShare(ready.get(variantId), quantity, leftOf, demand);
+    const share = readyShare(
+      ready.get(variantId),
+      { key, quantity },
+      leftOf,
+      demand,
+    );
     const line = lineOf(key, variant, plan, quantity, stock, share);
     lines.push(line);
     const issue = lineIssue(

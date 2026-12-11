@@ -1,11 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
+import { stripeClient } from "@spice-world/server/lib/stripe";
+import { cartRouter } from "@spice-world/server/modules/carts";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import { adminView } from "@spice-world/server/modules/products/model";
+import * as authPlugin from "@spice-world/server/plugins/auth.plugin";
 
 import { testDb } from "./setup";
 import {
@@ -22,6 +26,7 @@ import {
   named,
   randomLowerString,
   shippingAddress,
+  shopOrigin,
   stockOf,
   translated,
 } from "./utils/helper";
@@ -245,7 +250,15 @@ describe.concurrent("Pack assembly", () => {
     }
 
     const { error: repriced } = await patch(
-      { update: [{ id: box.variantId, price: 2100 }] },
+      {
+        update: [
+          {
+            id: box.variantId,
+            price: 2100,
+            slots: { update: [{ id: slot.id, quantity: slot.quantity }] },
+          },
+        ],
+      },
       version,
     );
     expect(repriced).toBeNull();
@@ -264,6 +277,76 @@ describe.concurrent("Pack assembly", () => {
       await testDb.db.query.inventory.findFirst({ where: { id: ready.id } }),
     ).toBeUndefined();
     await expectNoDrift(testDb);
+  });
+
+  it("keeps a pack with ready-made packs left from being deleted", async () => {
+    const box = await twoSpicesAndABox();
+    const ready = await assemble(box.variantId, 1);
+    const remove = () => productsApi.products({ id: box.productId }).delete();
+    const { error } = await remove();
+    expect(error).toMatchObject({
+      status: 409,
+      value: { code: "PACK_READY_LEFT" },
+    });
+    const { error: emptied } = await api
+      .inventories({ id: ready.id })
+      .patch({ adjust: -1 });
+    expect(emptied).toBeNull();
+    const { error: removed } = await remove();
+    expect(removed).toBeNull();
+    await expectNoDrift(testDb);
+  });
+
+  it("keeps a ready-made stock out of other slots and variants", async () => {
+    const box = await twoSpicesAndABox();
+    const ready = await assemble(box.variantId, 1);
+    const { data: found } = await productsApi.products.components.get({
+      query: { q: ready.name },
+    });
+    expect(found?.stocks.map(({ inventoryId }) => inventoryId)).not.toContain(
+      ready.id,
+    );
+    const { error } = await productsApi.products.post({
+      kind: "BUNDLE",
+      translations: translated(`pack ${randomLowerString(8)}`),
+      status: "DRAFT",
+      images: [{ position: 0, file: file(cumin) }],
+      variants: [
+        {
+          price: 3000,
+          names: named("double box"),
+          slots: [{ quantity: 2, options: [{ inventoryId: ready.id }] }],
+        },
+      ],
+    });
+    expect(error).toMatchObject({
+      status: 422,
+      value: { code: "READY_STOCK_LINKED", ids: [ready.id] },
+    });
+  });
+
+  it("names a ready-made stock within the stock name limit", async () => {
+    const spice = await createTestVariant(testDb, { price: 400, stock: 5 });
+    const long = "z".repeat(100);
+    const { data, error } = await productsApi.products.post({
+      kind: "BUNDLE",
+      translations: translated(`pack ${randomLowerString(8)}`),
+      status: "DRAFT",
+      images: [{ position: 0, file: file(cumin) }],
+      variants: [
+        {
+          price: 900,
+          names: named(long),
+          slots: [{ quantity: 1, options: [{ variantId: spice.id }] }],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    const variantId = data?.variants[0]?.id;
+    expectDefined(variantId);
+    const ready = await assemble(variantId, 1);
+    expect(ready.name.length).toBeLessThanOrEqual(100);
+    expect(ready.name).toContain("ready-made");
   });
 
   it("answers 404 for a variant that is not a pack's", async () => {
@@ -338,6 +421,66 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(cancelled).toBeNull();
     expect(await inventory(ready.id)).toEqual({ onHand: 2, reserved: 0 });
     expect(await stockOf(testDb, box.spiceA.id)).toBe(6);
+    await expectNoDrift(testDb);
+  });
+
+  it("empties the cart of a paid line taken partly from ready-made packs", async () => {
+    const box = await twoSpicesAndABox({ a: 20, b: 20, box: 20 });
+    await assemble(box.variantId, 2);
+    const cart = treaty(cartRouter, {
+      headers: {
+        cookie: await createSessionCookie(testDb, "user"),
+        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+      },
+    });
+    const { error: added } = await cart.account.cart.patch(
+      { items: { add: [{ variantId: box.variantId, quantity: 5 }] } },
+      { query: { locale: LOCALE } },
+    );
+    expect(added).toBeNull();
+    const { data, error } = await cart.account.cart.checkout.post({
+      shippingAddress,
+      locale: LOCALE,
+    });
+    expect(error).toBeNull();
+    expectDefined(data);
+    const { order } = data;
+    expect(order.items.map(({ quantity }) => quantity)).toEqual([2, 3]);
+
+    const payload = JSON.stringify({
+      id: `evt_${crypto.randomUUID()}`,
+      object: "event",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          mode: "payment",
+          id: order.stripeSessionId,
+          metadata: { orderId: order.id },
+          payment_status: "paid",
+          payment_intent: `pi_${order.id}`,
+          amount_total: order.totalAmount,
+        },
+      },
+    });
+    const response = await authPlugin.auth.handler(
+      new Request("http://localhost:3000/api/auth/stripe/webhook", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "stripe-signature":
+            await stripeClient.webhooks.generateTestHeaderStringAsync({
+              payload,
+              secret: Bun.env.STRIPE_WEBHOOK_SECRET as string,
+            }),
+        },
+        body: payload,
+      }),
+    );
+    expect(response.status).toBe(200);
+    const { data: after } = await cart.account.cart.get({
+      query: { locale: LOCALE },
+    });
+    expect(after?.lines).toEqual([]);
     await expectNoDrift(testDb);
   });
 
