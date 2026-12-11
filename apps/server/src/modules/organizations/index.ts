@@ -34,9 +34,9 @@ export const organizationRouter = new Elysia({
       body: OrganizationModel.createApiKeyBody,
       response: { 200: OrganizationModel.createdApiKey },
     },
-    async ({ body, organizationId, user }) =>
+    async ({ body, organizationId, role, user }) =>
       await organizationService.createApiKey(
-        { organizationId, userId: user.id },
+        { organizationId, role, userId: user.id },
         body,
       ),
   )
@@ -47,8 +47,8 @@ export const organizationRouter = new Elysia({
       params: keyParams,
       response: { 200: t.Object({ id: t.String(), key: t.String() }) },
     },
-    async ({ organizationId, params }) =>
-      await organizationService.rollApiKey(organizationId, params.id),
+    async ({ organizationId, params, role }) =>
+      await organizationService.rollApiKey({ organizationId, role }, params.id),
   )
   .delete(
     "/api-keys/:id",
@@ -57,6 +57,9 @@ export const organizationRouter = new Elysia({
       params: keyParams,
       response: { 200: t.Object({ id: t.String() }) },
     },
-    async ({ organizationId, params }) =>
-      await organizationService.deleteApiKey(organizationId, params.id),
+    async ({ organizationId, params, role }) =>
+      await organizationService.deleteApiKey(
+        { organizationId, role },
+        params.id,
+      ),
   );

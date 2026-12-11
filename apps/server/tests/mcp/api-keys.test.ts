@@ -133,6 +133,55 @@ describe.concurrent("API keys", () => {
     });
   });
 
+  test("an admin manages the keys, a plain member only reads them", async () => {
+    const [owner, admin, member] = await Promise.all([
+      createKey(),
+      createSession(testDb, "customer", { twoFactor: true }),
+      createSession(testDb, "customer", { twoFactor: true }),
+    ]);
+    const { organizationId } = owner;
+    await Promise.all(
+      (
+        [
+          [admin, "admin"],
+          [member, "member"],
+        ] as const
+      ).map(async ([colleague, role]) => {
+        await auth.api.addMember({
+          body: { userId: colleague.userId, organizationId, role },
+        });
+        await auth.api.setActiveOrganization({
+          body: { organizationId },
+          headers: new Headers({ cookie: colleague.cookie }),
+        });
+      }),
+    );
+    const body = {
+      name: "agent",
+      scopes: ["mcp:read" as const],
+      expiresInDays: 30,
+    };
+    const asMember = keys(member.cookie);
+
+    const [listed, created, rolled, deleted] = await Promise.all([
+      asMember.get(),
+      asMember.post(body),
+      asMember({ id: owner.id }).roll.post(),
+      asMember({ id: owner.id }).delete(),
+    ]);
+    const byAdmin = await keys(admin.cookie).post(body);
+
+    expect(listed.data?.map(({ id }) => id)).toEqual([owner.id]);
+    for (const { error } of [created, rolled, deleted]) {
+      expect(error).toMatchObject({
+        status: 403,
+        value: { code: "API_KEY_ROLE_REQUIRED" },
+      });
+    }
+    expect(byAdmin.data?.key).toMatch(API_KEY);
+    expect((await listUsers(owner.key)).status).toBe(200);
+  });
+
   test("belongs to the organization: listed there, with its creator, and not elsewhere", async () => {
     const [mine, theirs] = await Promise.all([createKey(), createKey()]);
 

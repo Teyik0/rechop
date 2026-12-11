@@ -55,9 +55,11 @@ const SEGMENT =
 
 export function ApiKeysCard({
   apiKeys,
+  canManage,
   organizationName,
 }: {
   apiKeys: OrganizationModel.apiKeyItem[];
+  canManage: boolean;
   organizationName: string;
 }) {
   const { refresh } = useRouter();
@@ -137,73 +139,79 @@ export function ApiKeysCard({
   return (
     <SettingsCard
       className="@3xl/main:col-span-2"
-      description={`Lets an agent with a shell, such as Claude Code, call the API for ${organizationName} as you. A read-only key can only look things up; a read & write key can also upload images and create or edit products and categories. A key stops working if you leave the organization.`}
+      description={`Lets an agent with a shell, such as Claude Code, call the API for ${organizationName} as you. A read-only key can only look things up; a read & write key can also upload images and create or edit products and categories. A key stops working if you leave the organization.${canManage ? "" : " Only owners and admins can create, roll or delete keys."}`}
       footer={
-        <>
-          <ToggleGroup
-            aria-label="Access"
-            className={SEGMENTED}
-            onValueChange={([next]) => {
-              const scope = ACCESS.find((option) => option.value === next);
-              if (scope) {
-                setAccess(scope.value);
+        canManage ? (
+          <>
+            <ToggleGroup
+              aria-label="Access"
+              className={SEGMENTED}
+              onValueChange={([next]) => {
+                const scope = ACCESS.find((option) => option.value === next);
+                if (scope) {
+                  setAccess(scope.value);
+                }
+              }}
+              size="sm"
+              spacing={0}
+              value={[access]}
+            >
+              {ACCESS.map((option) => (
+                <ToggleGroupItem
+                  className={SEGMENT}
+                  key={option.value}
+                  value={option.value}
+                >
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <ToggleGroup
+              aria-label="Expires after"
+              className={SEGMENTED}
+              onValueChange={([next]) => {
+                const days = EXPIRIES.find((option) => String(option) === next);
+                if (days) {
+                  setExpiresInDays(days);
+                }
+              }}
+              size="sm"
+              spacing={0}
+              value={[String(expiresInDays)]}
+            >
+              {EXPIRIES.map((days) => (
+                <ToggleGroupItem
+                  aria-label={`Expires after ${days} days`}
+                  className={SEGMENT}
+                  key={days}
+                  value={String(days)}
+                >
+                  {days} days
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <Input
+              aria-label="Key name"
+              autoComplete="off"
+              className="h-8 w-40 flex-1"
+              maxLength={32}
+              name="api-key-name"
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) =>
+                e.key === "Enter" && name.trim() && !pending ? create() : null
               }
-            }}
-            size="sm"
-            spacing={0}
-            value={[access]}
-          >
-            {ACCESS.map((option) => (
-              <ToggleGroupItem
-                className={SEGMENT}
-                key={option.value}
-                value={option.value}
-              >
-                {option.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <ToggleGroup
-            aria-label="Expires after"
-            className={SEGMENTED}
-            onValueChange={([next]) => {
-              const days = EXPIRIES.find((option) => String(option) === next);
-              if (days) {
-                setExpiresInDays(days);
-              }
-            }}
-            size="sm"
-            spacing={0}
-            value={[String(expiresInDays)]}
-          >
-            {EXPIRIES.map((days) => (
-              <ToggleGroupItem
-                aria-label={`Expires after ${days} days`}
-                className={SEGMENT}
-                key={days}
-                value={String(days)}
-              >
-                {days} days
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <Input
-            aria-label="Key name"
-            autoComplete="off"
-            className="h-8 w-40 flex-1"
-            maxLength={32}
-            name="api-key-name"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) =>
-              e.key === "Enter" && name.trim() && !pending ? create() : null
-            }
-            placeholder="Claude Code…"
-            value={name}
-          />
-          <Button disabled={pending || !name.trim()} onClick={create} size="sm">
-            Create Key
-          </Button>
-        </>
+              placeholder="Claude Code…"
+              value={name}
+            />
+            <Button
+              disabled={pending || !name.trim()}
+              onClick={create}
+              size="sm"
+            >
+              Create Key
+            </Button>
+          </>
+        ) : null
       }
       title="API Keys"
     >
@@ -281,40 +289,44 @@ export function ApiKeysCard({
                   </span>
                 </span>
               </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      aria-label={`Actions for ${apiKey.name}`}
-                      disabled={pending}
-                      size="icon-sm"
-                      variant="ghost"
-                    />
-                  }
-                >
-                  <EllipsisIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-32">
-                  <DropdownMenuItem
-                    disabled={
-                      apiKey.expiresAt !== null &&
-                      new Date(apiKey.expiresAt) <= new Date()
+              {canManage ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        aria-label={`Actions for ${apiKey.name}`}
+                        disabled={pending}
+                        size="icon-sm"
+                        variant="ghost"
+                      />
                     }
-                    onClick={() => setConfirming({ action: "roll", apiKey })}
                   >
-                    <RefreshCwIcon />
-                    Roll
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => setConfirming({ action: "delete", apiKey })}
-                    variant="destructive"
-                  >
-                    <Trash2Icon />
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    <EllipsisIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-32">
+                    <DropdownMenuItem
+                      disabled={
+                        apiKey.expiresAt !== null &&
+                        new Date(apiKey.expiresAt) <= new Date()
+                      }
+                      onClick={() => setConfirming({ action: "roll", apiKey })}
+                    >
+                      <RefreshCwIcon />
+                      Roll
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setConfirming({ action: "delete", apiKey })
+                      }
+                      variant="destructive"
+                    >
+                      <Trash2Icon />
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
             </li>
           ))}
         </ul>

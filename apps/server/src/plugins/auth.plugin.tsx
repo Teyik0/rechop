@@ -528,6 +528,7 @@ const membership = async (userId: string, organizationId: string | null) => {
     .select({
       banExpires: userTable.banExpires,
       banned: userTable.banned,
+      role: memberTable.role,
       twoFactorEnabled: userTable.twoFactorEnabled,
     })
     .from(memberTable)
@@ -541,13 +542,13 @@ const membership = async (userId: string, organizationId: string | null) => {
   if (!(account && isActive(account))) {
     return null;
   }
-  return account.twoFactorEnabled ? "verified" : "two-factor-missing";
+  return { role: account.role, verified: account.twoFactorEnabled };
 };
 
 export const isVerifiedMember = async (
   userId: string,
   organizationId: string | null,
-) => (await membership(userId, organizationId)) === "verified";
+) => (await membership(userId, organizationId))?.verified === true;
 
 export interface Delegation {
   agent: { id: string; via: "api-key" | "chat" | "mcp" };
@@ -695,7 +696,7 @@ export const betterAuthPlugin = new Elysia({
           });
         }
 
-        if (status === "two-factor-missing") {
+        if (!status.verified) {
           return problem("Forbidden", {
             code: "TWO_FACTOR_SETUP_REQUIRED",
             detail: "Members must enable two-factor authentication.",
@@ -711,7 +712,7 @@ export const betterAuthPlugin = new Elysia({
         }
 
         set.headers["cache-control"] = "private, no-store";
-        return { organizationId, user };
+        return { organizationId, role: status.role, user };
       },
     }),
   });

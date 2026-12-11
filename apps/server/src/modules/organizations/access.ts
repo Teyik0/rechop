@@ -24,6 +24,18 @@ export const memberRoles = {
   }),
   member: organizationAccess.newRole({
     ...memberAc.statements,
-    apiKey: apiKeyActions,
+    apiKey: ["read"],
   }),
 };
+
+export const canManageKeys = (
+  role: string,
+  action: "create" | "update" | "delete",
+) =>
+  role.split(",").some(
+    (one) =>
+      Object.hasOwn(memberRoles, one) &&
+      memberRoles[one as keyof typeof memberRoles].authorize({
+        apiKey: [action],
+      }).success,
+  );

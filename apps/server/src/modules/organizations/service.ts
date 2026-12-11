@@ -5,8 +5,10 @@ import { generateRandomString } from "better-auth/crypto";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 
 import { apikeyTable, userTable } from "../../../drizzle/schema";
+import { canManageKeys } from "./access";
 import { DAY } from "./constants";
-import { ApiKeyNotFound } from "./errors";
+import { ApiKeyNotFound, ApiKeyRoleRequired } from "./errors";
+import type { Member, MemberRole } from "./helpers/api-keys";
 import { creatorId, grantedScopes, scopesOf } from "./helpers/api-keys";
 import type * as OrganizationModel from "./model";
 
@@ -36,9 +38,12 @@ export const organizationService = {
   },
 
   async createApiKey(
-    { organizationId, userId }: { organizationId: string; userId: string },
+    { organizationId, role, userId }: Member,
     { name, scopes, expiresInDays }: OrganizationModel.createApiKeyBody,
   ) {
+    if (!canManageKeys(role, "create")) {
+      return new ApiKeyRoleRequired();
+    }
     const granted = grantedScopes(scopes);
     const { id, key, expiresAt } = await auth.api.createApiKey({
       body: {
@@ -55,7 +60,10 @@ export const organizationService = {
     return { id, key, scopes: granted, expiresAt };
   },
 
-  async rollApiKey(organizationId: string, id: string) {
+  async rollApiKey({ organizationId, role }: MemberRole, id: string) {
+    if (!canManageKeys(role, "update")) {
+      return new ApiKeyRoleRequired();
+    }
     const key = `${API_KEY_PREFIX}${generateRandomString(64, "a-z", "A-Z")}`;
     const [rolled] = await db
       .update(apikeyTable)
@@ -78,7 +86,10 @@ export const organizationService = {
     return rolled ? { id: rolled.id, key } : new ApiKeyNotFound();
   },
 
-  async deleteApiKey(organizationId: string, id: string) {
+  async deleteApiKey({ organizationId, role }: MemberRole, id: string) {
+    if (!canManageKeys(role, "delete")) {
+      return new ApiKeyRoleRequired();
+    }
     const [deleted] = await db
       .delete(apikeyTable)
       .where(

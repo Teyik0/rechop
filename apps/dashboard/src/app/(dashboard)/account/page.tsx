@@ -1,3 +1,4 @@
+import { canManageKeys } from "@spice-world/server/modules/organizations/access";
 import { Skeleton } from "@spice-world/ui/components/skeleton";
 import {
   ToggleGroup,
@@ -52,6 +53,7 @@ export const route = defineRoute("/(dashboard)/account/")
           api.account.apps.get({ headers: fetchOptions.headers }),
           api.organization["api-keys"].get({ headers: fetchOptions.headers }),
           authClient.organization.getFullOrganization({ fetchOptions }),
+          authClient.organization.getActiveMemberRole({ fetchOptions }),
         ]);
         return { results };
       } catch (error) {
@@ -70,8 +72,15 @@ export const route = defineRoute("/(dashboard)/account/")
       if ("error" in settled) {
         throw settled.error;
       }
-      const [accounts, passkeys, sessions, apps, apiKeys, organization] =
-        settled.results;
+      const [
+        accounts,
+        passkeys,
+        sessions,
+        apps,
+        apiKeys,
+        organization,
+        memberRole,
+      ] = settled.results;
       if (accounts.error) {
         throw new Error(accounts.error.message);
       }
@@ -94,6 +103,9 @@ export const route = defineRoute("/(dashboard)/account/")
         accounts: accounts.data,
         apiKeys: apiKeys.error ? null : apiKeys.data,
         apps: apps.data,
+        managesKeys: memberRole.data
+          ? canManageKeys(memberRole.data.role, "create")
+          : false,
         organizationId: organization.data?.id,
         organizationName: organization.data?.name ?? "your organization",
         passkeys: passkeys.data,
@@ -135,6 +147,7 @@ export const route = defineRoute("/(dashboard)/account/")
             accounts,
             apiKeys,
             apps,
+            managesKeys,
             organizationId,
             organizationName,
             passkeys,
@@ -248,6 +261,7 @@ export const route = defineRoute("/(dashboard)/account/")
                         {apiKeys ? (
                           <ApiKeysCard
                             apiKeys={apiKeys}
+                            canManage={managesKeys}
                             key={organizationId}
                             organizationName={organizationName}
                           />

@@ -6,3 +6,10 @@ export class ApiKeyNotFound extends HTTPError.id(
 ) {
   override readonly detail = "API key not found";
 }
+
+export class ApiKeyRoleRequired extends HTTPError.id(
+  "API_KEY_ROLE_REQUIRED",
+  "Forbidden",
+) {
+  override readonly detail = "Only owners and admins manage API keys";
+}

@@ -3,6 +3,15 @@ import { sql } from "drizzle-orm";
 import { apikeyTable } from "../../../../drizzle/schema";
 import type * as OrganizationModel from "../model";
 
+export interface MemberRole {
+  organizationId: string;
+  role: string;
+}
+
+export interface Member extends MemberRole {
+  userId: string;
+}
+
 export const creatorId = sql<string>`(${apikeyTable.metadata}::jsonb ->> 'createdBy')`;
 
 export const grantedScopes = (
