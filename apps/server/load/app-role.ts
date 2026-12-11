@@ -1,5 +1,3 @@
-import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
-
 import { SQL } from "bun";
 
 const APP_ROLE = "rechop_app";
@@ -18,23 +16,10 @@ if (!PASSWORD.test(password)) {
   );
 }
 
-const scramVerifier = (secret: string) => {
-  const salt = randomBytes(16);
-  const iterations = 4096;
-  const salted = pbkdf2Sync(secret, salt, iterations, 32, "sha256");
-  const key = (name: string) =>
-    createHmac("sha256", salted).update(name).digest();
-  const stored = createHash("sha256").update(key("Client Key")).digest();
-  const server = key("Server Key");
-  return `SCRAM-SHA-256$${iterations}:${salt.toString("base64")}$${stored.toString("base64")}:${server.toString("base64")}`;
-};
-
 const owner = new SQL(ownerUrl);
 let products: number;
 try {
-  await owner.unsafe(
-    `alter role ${APP_ROLE} login password '${scramVerifier(password)}'`,
-  );
+  await owner.unsafe(`alter role ${APP_ROLE} login password '${password}'`);
   const [row] = await owner<
     { count: number }[]
   >`select count(*)::int from "Product"`;
