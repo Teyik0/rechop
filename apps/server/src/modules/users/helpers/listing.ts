@@ -1,4 +1,4 @@
-import { db } from "@spice-world/server/lib/db";
+import { db } from "@rechop/server/lib/db";
 import { and, count, eq, inArray, max, sql, sum } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 

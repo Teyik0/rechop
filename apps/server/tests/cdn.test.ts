@@ -1,18 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { MAX_CDN_AGE_MINUTES } from "@spice-world/server/lib/cdn";
-import { env } from "@spice-world/server/lib/env";
-import { categoryRouter } from "@spice-world/server/modules/categories";
-import type * as CategoryModel from "@spice-world/server/modules/categories/model";
-import { collectionRouter } from "@spice-world/server/modules/collections";
-import { inventoryRouter } from "@spice-world/server/modules/inventories";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import { orderService } from "@spice-world/server/modules/orders/service";
-import { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { storeRouter } from "@spice-world/server/modules/stores";
-import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
+import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
+import { env } from "@rechop/server/lib/env";
+import { categoryRouter } from "@rechop/server/modules/categories";
+import type * as CategoryModel from "@rechop/server/modules/categories/model";
+import { collectionRouter } from "@rechop/server/modules/collections";
+import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { localeRouter } from "@rechop/server/modules/locales";
+import { orderService } from "@rechop/server/modules/orders/service";
+import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { storeRouter } from "@rechop/server/modules/stores";
+import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 

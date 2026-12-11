@@ -5,13 +5,13 @@ import {
   PROXY_SECRET_HEADER,
   PUBLIC_ORIGIN_HEADER,
   SHOPPER_IP_HEADER,
-} from "@spice-world/server/client";
+} from "@rechop/server/client";
 
 import { testDb } from "../setup";
 
 const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
-const { ordersRouter } = await import("@spice-world/server/modules/orders");
+const { ordersRouter } = await import("@rechop/server/modules/orders");
 const {
   createSession,
   createTestVariant,

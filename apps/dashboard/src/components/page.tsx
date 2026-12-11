@@ -5,9 +5,9 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-} from "@spice-world/ui/components/breadcrumb";
-import { Separator } from "@spice-world/ui/components/separator";
-import { SidebarTrigger } from "@spice-world/ui/components/sidebar";
+} from "@rechop/ui/components/breadcrumb";
+import { Separator } from "@rechop/ui/components/separator";
+import { SidebarTrigger } from "@rechop/ui/components/sidebar";
 import type { RoutePattern } from "@teyik0/furin/link";
 import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";

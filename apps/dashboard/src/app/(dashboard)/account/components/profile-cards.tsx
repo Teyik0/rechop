@@ -1,6 +1,6 @@
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
-import { Input } from "@spice-world/ui/components/input";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
+import { Input } from "@rechop/ui/components/input";
 import { useRouter } from "@teyik0/furin/link";
 import { BadgeCheckIcon, LockIcon, MailIcon } from "lucide-react";
 import type { ReactNode } from "react";

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { aiRouter, chatAgent } from "@spice-world/server/modules/mcp";
-import { organizationRouter } from "@spice-world/server/modules/organizations";
-import { productsRouter } from "@spice-world/server/modules/products";
+import { aiRouter, chatAgent } from "@rechop/server/modules/mcp";
+import { organizationRouter } from "@rechop/server/modules/organizations";
+import { productsRouter } from "@rechop/server/modules/products";
 import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 

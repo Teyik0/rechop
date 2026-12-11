@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
-import { discountService } from "@spice-world/server/modules/discounts/service";
-import { orderService } from "@spice-world/server/modules/orders/service";
-import { MAX_PRICE } from "@spice-world/server/modules/products/model";
+import type * as DiscountModel from "@rechop/server/modules/discounts/model";
+import { discountService } from "@rechop/server/modules/discounts/service";
+import { orderService } from "@rechop/server/modules/orders/service";
+import { MAX_PRICE } from "@rechop/server/modules/products/model";
 import { eq, inArray, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 

@@ -1,4 +1,4 @@
-import * as OrderModel from "@spice-world/server/modules/orders/model";
+import * as OrderModel from "@rechop/server/modules/orders/model";
 
 import type { SortOption } from "../../../components/filters";
 

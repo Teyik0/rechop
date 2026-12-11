@@ -35,7 +35,7 @@ export const route = defineRoute("/(dashboard)/discounts/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Discounts — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Discounts — Rechop" }] }))
   .page(({ list, query }) => (
     <Page title="Discounts">
       <Await fallback={<ListSkeleton />} resolve={list}>

@@ -1,4 +1,4 @@
-import type { Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@rechop/server/lib/db";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 
 import {

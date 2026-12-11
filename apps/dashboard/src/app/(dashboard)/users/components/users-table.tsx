@@ -3,7 +3,7 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@spice-world/ui/components/empty";
+} from "@rechop/ui/components/empty";
 import {
   Table,
   TableBody,
@@ -11,7 +11,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@spice-world/ui/components/table";
+} from "@rechop/ui/components/table";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
 

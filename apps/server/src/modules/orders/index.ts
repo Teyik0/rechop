@@ -1,8 +1,8 @@
-import { env } from "@spice-world/server/lib/env";
-import { shopperIp } from "@spice-world/server/lib/shopper-ip";
-import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
-import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
+import { env } from "@rechop/server/lib/env";
+import { shopperIp } from "@rechop/server/lib/shopper-ip";
+import { betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
+import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 

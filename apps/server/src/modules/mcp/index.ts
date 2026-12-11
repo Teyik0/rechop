@@ -1,10 +1,10 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { db } from "@spice-world/server/lib/db";
-import { authIssuer, env, mcpResourceUrl } from "@spice-world/server/lib/env";
-import { storeOfShopMcp } from "@spice-world/server/lib/hosts";
-import { SHOP_MCP_PATH } from "@spice-world/server/lib/hosts/origins";
-import { MCP_SCOPES, SHOP_SCOPES } from "@spice-world/server/lib/scopes";
+import { db } from "@rechop/server/lib/db";
+import { authIssuer, env, mcpResourceUrl } from "@rechop/server/lib/env";
+import { storeOfShopMcp } from "@rechop/server/lib/hosts";
+import { SHOP_MCP_PATH } from "@rechop/server/lib/hosts/origins";
+import { MCP_SCOPES, SHOP_SCOPES } from "@rechop/server/lib/scopes";
 import {
   auth,
   betterAuthPlugin,
@@ -13,8 +13,8 @@ import {
   isVerifiedMember,
   onOrigin,
   requestOrigin,
-} from "@spice-world/server/plugins/auth.plugin";
-import type { User } from "@spice-world/server/plugins/auth.plugin";
+} from "@rechop/server/plugins/auth.plugin";
+import type { User } from "@rechop/server/plugins/auth.plugin";
 import {
   chat,
   chatParamsFromRequestBody,
@@ -81,7 +81,7 @@ export const chatAgent = (api: AnyElysia) => {
       apiKey,
       baseURL: "https://opencode.ai/inference/go/openai/v1",
       defaultHeaders: {
-        "user-agent": "spice-world/1.0",
+        "user-agent": "rechop/1.0",
         "x-opencode-session": threadId,
       },
     }),

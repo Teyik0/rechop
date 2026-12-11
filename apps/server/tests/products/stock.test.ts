@@ -1,15 +1,15 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { MAX_STOCK } from "@spice-world/server/modules/inventories/model";
-import { orderService } from "@spice-world/server/modules/orders/service";
-import { productsRouter } from "@spice-world/server/modules/products";
+import { MAX_STOCK } from "@rechop/server/modules/inventories/model";
+import { orderService } from "@rechop/server/modules/orders/service";
+import { productsRouter } from "@rechop/server/modules/products";
 import {
   refreshListing,
   refreshPerUnit,
-} from "@spice-world/server/modules/products/helpers/listing";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { storeRouter } from "@spice-world/server/modules/stores";
+} from "@rechop/server/modules/products/helpers/listing";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { storeRouter } from "@rechop/server/modules/stores";
 import { eq, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 

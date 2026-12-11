@@ -1,6 +1,6 @@
-import { tag } from "@spice-world/server/lib/cdn";
-import type { Tx } from "@spice-world/server/lib/db";
-import { anyOf, rowColumn } from "@spice-world/server/lib/db";
+import { tag } from "@rechop/server/lib/cdn";
+import type { Tx } from "@rechop/server/lib/db";
+import { anyOf, rowColumn } from "@rechop/server/lib/db";
 import {
   and,
   asc,

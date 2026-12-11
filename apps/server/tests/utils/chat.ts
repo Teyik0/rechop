@@ -1,7 +1,7 @@
 import { expect } from "bun:test";
 
-import { env } from "@spice-world/server/lib/env";
-import { chatAgent } from "@spice-world/server/modules/mcp";
+import { env } from "@rechop/server/lib/env";
+import { chatAgent } from "@rechop/server/modules/mcp";
 import type { ModelMessage } from "@tanstack/ai";
 import { chat } from "@tanstack/ai";
 import type { AnyElysia } from "elysia";

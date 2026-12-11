@@ -1,6 +1,6 @@
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { resolveProduct } from "@spice-world/server/modules/locales/resolve";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { resolveProduct } from "@rechop/server/modules/locales/resolve";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 
 export const productView = (
   product: ProductModel.singleResult,

@@ -1,4 +1,4 @@
-import { TwoFactorForm } from "@spice-world/ui/components/two-factor-form";
+import { TwoFactorForm } from "@rechop/ui/components/two-factor-form";
 import { defineRoute, useLocale } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 

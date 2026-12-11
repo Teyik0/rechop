@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { cartRouter } from "@spice-world/server/modules/carts";
-import { collectionRouter } from "@spice-world/server/modules/collections";
-import { inventoryRouter } from "@spice-world/server/modules/inventories";
-import { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { cartRouter } from "@rechop/server/modules/carts";
+import { collectionRouter } from "@rechop/server/modules/collections";
+import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import { eq } from "drizzle-orm";
 
 import { inventoryTable } from "../../drizzle/schema";
@@ -963,7 +963,7 @@ describe.concurrent("cart choices", () => {
     expect(await reservedOf(setup.box.id)).toBe(2);
 
     const { orderService } =
-      await import("@spice-world/server/modules/orders/service");
+      await import("@rechop/server/modules/orders/service");
     await orderService.handleOrderPaid(
       data.order.stripeSessionId,
       data.order.id,

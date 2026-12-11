@@ -1,4 +1,4 @@
-import { ResetPasswordForm } from "@spice-world/ui/components/reset-password-form";
+import { ResetPasswordForm } from "@rechop/ui/components/reset-password-form";
 import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -8,7 +8,7 @@ import { authClient } from "../../../lib/api";
 
 export const route = defineRoute("/(login)/reset-password/")
   .config({ mode: "ssr", query: t.Object({ token: t.Optional(t.String()) }) })
-  .head(() => ({ meta: [{ title: "Reset Password — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Reset Password — Rechop" }] }))
   .page(({ query: { token } }) => {
     if (token) {
       return (

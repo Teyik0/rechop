@@ -1,5 +1,5 @@
-import * as UserModel from "@spice-world/server/modules/users/model";
-import { Button } from "@spice-world/ui/components/button";
+import * as UserModel from "@rechop/server/modules/users/model";
+import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,11 +8,11 @@ import {
   DropdownMenuTrigger,
   MENU_CONTENT,
   MENU_ITEM,
-} from "@spice-world/ui/components/dropdown-menu";
+} from "@rechop/ui/components/dropdown-menu";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { ListFilterIcon } from "lucide-react";

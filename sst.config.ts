@@ -19,11 +19,14 @@ export default $config({
     };
   },
   async run() {
+    const repo = "Teyik0/rechop";
+    const dashboardUrl = "https://rechop.vercel.app";
+    const apiUrl = "https://rechop-api.vercel.app";
     // PR stage (pr-<number>): Vercel preview deployments of the PR branch, on the anonymized Neon branch created by preview.yaml.
     if ($app.stage.startsWith("pr-")) {
       const proxySecret = crypto.randomUUID().repeat(2);
       // Stable web URL, known before deploying: the server must trust it as an origin.
-      const webDomain = `spice-world-web-${$app.stage}-teyik0-team.vercel.app`;
+      const webDomain = `rechop-${$app.stage}-teyik0-team.vercel.app`;
       const storefrontDomain = `spice-world-storefront-${$app.stage}-teyik0-team.vercel.app`;
       const storefrontProject = new vercel.Project(
         "spice-world-storefront-pr",
@@ -34,11 +37,11 @@ export default $config({
           resourceConfig: { functionDefaultRegions: ["fra1"] },
           gitRepository: {
             type: "github",
-            repo: "Teyik0/spice-world",
+            repo,
           },
         },
       );
-      const server = new vercel.Deployment("spice-world-server-pr", {
+      const server = new vercel.Deployment("rechop-api-pr", {
         projectId: process.env.VERCEL_SERVER_PROJECT_ID as string,
         ref: process.env.PR_SHA as string, // a new commit replaces the deployment
         production: false,
@@ -46,7 +49,7 @@ export default $config({
           DATABASE_URL: process.env.PR_APP_DATABASE_URL as string,
           // Auth is served through the web /api proxy; Google only knows the production URL.
           BETTER_AUTH_URL: `https://${webDomain}`,
-          BETTER_AUTH_PRODUCTION_URL: "https://spice-world-web.vercel.app",
+          BETTER_AUTH_PRODUCTION_URL: dashboardUrl,
           DASHBOARD_URL: `https://${webDomain}`,
           PROXY_SECRET: proxySecret,
           BEHIND_EDGE: "1",
@@ -54,7 +57,7 @@ export default $config({
         },
         deleteOnDestroy: true,
       });
-      const web = new vercel.Deployment("spice-world-web-pr", {
+      const web = new vercel.Deployment("rechop-pr", {
         projectId: process.env.VERCEL_WEB_PROJECT_ID as string,
         ref: process.env.PR_SHA as string,
         production: false,
@@ -65,7 +68,7 @@ export default $config({
         },
         deleteOnDestroy: true,
       });
-      new vercel.Alias("spice-world-web-pr-alias", {
+      new vercel.Alias("rechop-pr-alias", {
         alias: webDomain,
         deploymentId: web.id,
       });
@@ -136,34 +139,41 @@ export default $config({
     ].map((name) => new sst.Secret(name));
     const proxySecret = new sst.Secret("PROXY_SECRET");
     const googleMapsBrowserKey = new sst.Secret("GOOGLE_MAPS_KEY");
-    const spiceWorldServer = new vercel.Project("spice-world-server", {
-      name: "spice-world-server",
+    const apiProject = new vercel.Project("spice-world-server", {
+      name: "rechop-api",
       framework: "container", // builds Dockerfile.vercel from the repo root
       resourceConfig: { functionDefaultRegions: ["fra1"] }, // same region as the Neon DB (Frankfurt)
       gitRepository: {
         type: "github",
-        repo: "Teyik0/spice-world",
+        repo,
       },
       gitProviderOptions: { createDeployments: true },
       vercelAuthentication: { deploymentType: "none" }, // the web proxy calls it server side; Better Auth guards the API
     });
-    // Keeps the spice-world-web name: its domain is the auth and OAuth origin.
-    const spiceWorldDashboard = new vercel.Project("spice-world-web", {
-      name: "spice-world-web",
+    const dashboardProject = new vercel.Project("spice-world-web", {
+      name: "rechop",
       rootDirectory: "apps/dashboard", // Furin Build Output API: see apps/dashboard/vercel.json
       resourceConfig: { functionDefaultRegions: ["fra1"] },
       gitRepository: {
         type: "github",
-        repo: "Teyik0/spice-world",
+        repo,
       },
       gitProviderOptions: { createDeployments: true },
     });
+    new vercel.ProjectDomain("rechop-domain", {
+      projectId: dashboardProject.id,
+      domain: new URL(dashboardUrl).host,
+    });
+    new vercel.ProjectDomain("rechop-api-domain", {
+      projectId: apiProject.id,
+      domain: new URL(apiUrl).host,
+    });
     new vercel.ProjectEnvironmentVariables("spice-world-web-env", {
-      projectId: spiceWorldDashboard.id,
+      projectId: dashboardProject.id,
       variables: [
         {
           key: "API_URL",
-          value: "https://spice-world-server.vercel.app",
+          value: apiUrl,
           targets: ["production", "preview"], // PR deployments override it with their own server
           sensitive: false,
         },
@@ -187,7 +197,7 @@ export default $config({
       resourceConfig: { functionDefaultRegions: ["fra1"] },
       gitRepository: {
         type: "github",
-        repo: "Teyik0/spice-world",
+        repo,
       },
     });
     new vercel.ProjectEnvironmentVariables("spice-world-storefront-env", {
@@ -195,7 +205,7 @@ export default $config({
       variables: [
         {
           key: "API_URL",
-          value: "https://spice-world-server.vercel.app",
+          value: apiUrl,
           targets: ["production", "preview"],
           sensitive: false,
         },
@@ -220,7 +230,7 @@ export default $config({
       ],
     });
     new vercel.ProjectEnvironmentVariables("spice-world-server-env", {
-      projectId: spiceWorldServer.id,
+      projectId: apiProject.id,
       variables: [
         ...[...serverSecrets, proxySecret].map((secret) => ({
           key: secret.name,
@@ -242,13 +252,13 @@ export default $config({
         },
         {
           key: "DASHBOARD_URL",
-          value: "https://spice-world-web.vercel.app",
+          value: dashboardUrl,
           targets: ["production", "preview"], // PR deployments override it with their own web domain
           sensitive: false,
         },
         {
           key: "VERCEL_PROJECT_IDS",
-          value: $interpolate`${spiceWorldServer.id},${spiceWorldStorefront.id}`,
+          value: $interpolate`${apiProject.id},${spiceWorldStorefront.id}`,
           targets: ["production", "preview"], // a local write must not purge the deployed cache
           sensitive: false,
         },
@@ -294,8 +304,8 @@ export default $config({
     // Values to copy into GitHub (vars/secrets) for the preview workflow.
     return {
       NEON_PROJECT_ID: neonProject.id,
-      VERCEL_SERVER_PROJECT_ID: spiceWorldServer.id,
-      VERCEL_WEB_PROJECT_ID: spiceWorldDashboard.id,
+      VERCEL_SERVER_PROJECT_ID: apiProject.id,
+      VERCEL_WEB_PROJECT_ID: dashboardProject.id,
     };
   },
 });

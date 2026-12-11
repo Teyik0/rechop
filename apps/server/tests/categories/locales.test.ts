@@ -4,8 +4,8 @@ import { treaty } from "@elysia/eden";
 import {
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
-} from "@spice-world/server/modules/shared";
-import { storeRouter } from "@spice-world/server/modules/stores";
+} from "@rechop/server/modules/shared";
+import { storeRouter } from "@rechop/server/modules/stores";
 
 import { localeTable } from "../../drizzle/schema";
 import type * as CategoryModel from "../../src/modules/categories/model";

@@ -1,4 +1,4 @@
-import { ForgotPasswordForm } from "@spice-world/ui/components/forgot-password-form";
+import { ForgotPasswordForm } from "@rechop/ui/components/forgot-password-form";
 import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 

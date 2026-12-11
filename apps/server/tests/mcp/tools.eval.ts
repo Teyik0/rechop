@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import { routeTools } from "@spice-world/server/modules/mcp/tools";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import { productsRouter } from "@spice-world/server/modules/products";
-import { storeRouter } from "@spice-world/server/modules/stores";
+import { localeRouter } from "@rechop/server/modules/locales";
+import { routeTools } from "@rechop/server/modules/mcp/tools";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { productsRouter } from "@rechop/server/modules/products";
+import { storeRouter } from "@rechop/server/modules/stores";
 import type { ModelMessage } from "@tanstack/ai";
 import { Elysia } from "elysia";
 

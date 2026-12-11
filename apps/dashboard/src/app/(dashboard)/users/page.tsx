@@ -1,4 +1,4 @@
-import type * as UserModel from "@spice-world/server/modules/users/model";
+import type * as UserModel from "@rechop/server/modules/users/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import type { ComponentProps } from "react";
@@ -43,7 +43,7 @@ export const route = defineRoute("/(dashboard)/users/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Users — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Users — Rechop" }] }))
   .page(({ list, query }) => (
     <Page title="Users">
       <Users list={list} query={query} />

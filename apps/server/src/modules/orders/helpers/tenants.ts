@@ -1,6 +1,6 @@
-import type { Tx } from "@spice-world/server/lib/db";
-import { SNAPSHOT, withSales, withTenant } from "@spice-world/server/lib/db";
-import { NO_TENANT, setTenant } from "@spice-world/server/lib/db/tenant";
+import type { Tx } from "@rechop/server/lib/db";
+import { SNAPSHOT, withSales, withTenant } from "@rechop/server/lib/db";
+import { NO_TENANT, setTenant } from "@rechop/server/lib/db/tenant";
 import type { SQL } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 

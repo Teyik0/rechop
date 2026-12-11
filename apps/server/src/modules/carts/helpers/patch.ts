@@ -1,4 +1,4 @@
-import type { Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@rechop/server/lib/db";
 
 import { patchProblem } from "../../errors";
 import type { languageCode } from "../../locales/model";

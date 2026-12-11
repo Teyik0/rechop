@@ -1,11 +1,11 @@
-import * as DiscountModel from "@spice-world/server/modules/discounts/model";
-import { Button } from "@spice-world/ui/components/button";
+import * as DiscountModel from "@rechop/server/modules/discounts/model";
+import { Button } from "@rechop/ui/components/button";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@spice-world/ui/components/empty";
+} from "@rechop/ui/components/empty";
 import {
   Table,
   TableBody,
@@ -13,11 +13,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@spice-world/ui/components/table";
+} from "@rechop/ui/components/table";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";

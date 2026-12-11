@@ -1,9 +1,9 @@
-import { setTenant } from "@spice-world/server/lib/db/tenant";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
+import { setTenant } from "@rechop/server/lib/db/tenant";
+import type { languageCode } from "@rechop/server/modules/locales/model";
 import {
   addDomains,
   removeDomains,
-} from "@spice-world/server/modules/stores/helpers/writes";
+} from "@rechop/server/modules/stores/helpers/writes";
 import { eq } from "drizzle-orm";
 
 import { storeLocaleTable, storeTable } from "../../drizzle/schema";
@@ -39,7 +39,7 @@ const writeDomains = async (
 
 export const serveDomains: typeof writeDomains = async (...args) => {
   const written = await writeDomains(...args);
-  const { forgetHosts } = await import("@spice-world/server/lib/hosts");
+  const { forgetHosts } = await import("@rechop/server/lib/hosts");
   forgetHosts(written);
   return written;
 };

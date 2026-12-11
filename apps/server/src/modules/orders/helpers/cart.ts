@@ -1,4 +1,4 @@
-import type { Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@rechop/server/lib/db";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { orderItemTable } from "../../../../drizzle/schema";

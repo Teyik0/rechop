@@ -1,7 +1,7 @@
 "use client";
 
-import { Label } from "@spice-world/ui/components/label";
-import { Separator } from "@spice-world/ui/components/separator";
+import { Label } from "@rechop/ui/components/label";
+import { Separator } from "@rechop/ui/components/separator";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import { cn } from "cn";

@@ -23,7 +23,7 @@ export const route = defineRoute("/(login)")
           Back Office
         </p>
         <p className="relative text-7xl font-semibold tracking-tighter text-balance">
-          Spice World
+          Rechop
         </p>
       </aside>
       <div className="flex items-center justify-center px-6 py-12">

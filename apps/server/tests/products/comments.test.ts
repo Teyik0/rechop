@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { productsRouter } from "@spice-world/server/modules/products";
+import { productsRouter } from "@rechop/server/modules/products";
 
 import { commentTable, userTable } from "../../drizzle/schema";
 import { testDb } from "../setup";

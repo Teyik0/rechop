@@ -1,7 +1,7 @@
-import type * as UserModel from "@spice-world/server/modules/users/model";
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
-import { device, MOBILE } from "@spice-world/ui/lib/device";
+import type * as UserModel from "@rechop/server/modules/users/model";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
+import { device, MOBILE } from "@rechop/ui/lib/device";
 import { useRouter } from "@teyik0/furin/link";
 import { MonitorIcon, SmartphoneIcon } from "lucide-react";
 import { useTransition } from "react";

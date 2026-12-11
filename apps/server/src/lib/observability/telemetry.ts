@@ -3,13 +3,9 @@ import { metrics as api } from "@opentelemetry/api";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-proto";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { metrics, resources, tracing } from "@opentelemetry/sdk-node";
-import {
-  deployed,
-  deploymentEnvironment,
-  env,
-} from "@spice-world/server/lib/env";
+import { deployed, deploymentEnvironment, env } from "@rechop/server/lib/env";
 
-export const SERVICE_NAME = "spice-world-server";
+export const SERVICE_NAME = "rechop-api";
 
 const authorization = `Bearer ${env.AXIOM_TOKEN}`;
 const exporting = deployed && Boolean(env.AXIOM_TOKEN);
@@ -20,7 +16,7 @@ const spanProcessor = exporting
         url: "https://api.axiom.co/v1/traces",
         headers: {
           Authorization: authorization,
-          "X-Axiom-Dataset": "spice-world-traces",
+          "X-Axiom-Dataset": "rechop-traces",
         },
       }),
     )
@@ -32,7 +28,7 @@ const metricReader = exporting
         url: "https://api.axiom.co/v1/metrics",
         headers: {
           Authorization: authorization,
-          "X-Axiom-Metrics-Dataset": "spice-world-metrics",
+          "X-Axiom-Metrics-Dataset": "rechop-metrics",
         },
       }),
       exportIntervalMillis: 10_000,

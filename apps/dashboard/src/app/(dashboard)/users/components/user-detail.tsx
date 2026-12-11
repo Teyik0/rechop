@@ -1,5 +1,5 @@
-import type * as UserModel from "@spice-world/server/modules/users/model";
-import { Button } from "@spice-world/ui/components/button";
+import type * as UserModel from "@rechop/server/modules/users/model";
+import { Button } from "@rechop/ui/components/button";
 import {
   Dialog,
   DialogClose,
@@ -9,14 +9,14 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@spice-world/ui/components/dialog";
-import { Label } from "@spice-world/ui/components/label";
-import { Textarea } from "@spice-world/ui/components/textarea";
+} from "@rechop/ui/components/dialog";
+import { Label } from "@rechop/ui/components/label";
+import { Textarea } from "@rechop/ui/components/textarea";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
-import { device, MOBILE } from "@spice-world/ui/lib/device";
+} from "@rechop/ui/components/toggle-group";
+import { device, MOBILE } from "@rechop/ui/lib/device";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
 import {
   BadgeCheckIcon,

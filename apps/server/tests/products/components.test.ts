@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { collectionRouter } from "@spice-world/server/modules/collections";
-import { productsRouter } from "@spice-world/server/modules/products";
-import { MAX_COMPONENT_HITS } from "@spice-world/server/modules/products/model";
+import { collectionRouter } from "@rechop/server/modules/collections";
+import { productsRouter } from "@rechop/server/modules/products";
+import { MAX_COMPONENT_HITS } from "@rechop/server/modules/products/model";
 
 import { testDb } from "../setup";
 import {

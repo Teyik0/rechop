@@ -1,4 +1,4 @@
-import { productKind } from "@spice-world/server/modules/products/model";
+import { productKind } from "@rechop/server/modules/products/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { t } from "elysia";
 
@@ -35,7 +35,7 @@ export const route = defineRoute("/(dashboard)/products/new/")
     return defer({ options, pack });
   })
   .head(({ pack }) => ({
-    meta: [{ title: `New ${pack ? "Pack" : "Product"} — Spice World` }],
+    meta: [{ title: `New ${pack ? "Pack" : "Product"} — Rechop` }],
   }))
   .page(({ options, pack }) => (
     <Page

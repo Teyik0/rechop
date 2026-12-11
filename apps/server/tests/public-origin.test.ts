@@ -3,12 +3,12 @@ import { describe, expect, test } from "bun:test";
 import {
   PROXY_SECRET_HEADER,
   PUBLIC_ORIGIN_HEADER,
-} from "@spice-world/server/client";
+} from "@rechop/server/client";
 
 const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
-const { authIssuer, env } = await import("@spice-world/server/lib/env");
-const { authHandler } = await import("@spice-world/server/plugins/auth.plugin");
+const { authIssuer, env } = await import("@rechop/server/lib/env");
+const { authHandler } = await import("@rechop/server/plugins/auth.plugin");
 const { SHOP_HOSTS } = await import("./utils/stores");
 
 const shopOrigin = `http://${SHOP_HOSTS[0]}`;

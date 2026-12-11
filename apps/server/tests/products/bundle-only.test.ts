@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { cartRouter } from "@spice-world/server/modules/carts";
-import { discountRouter } from "@spice-world/server/modules/discounts";
-import { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { storeRouter } from "@spice-world/server/modules/stores";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { cartRouter } from "@rechop/server/modules/carts";
+import { discountRouter } from "@rechop/server/modules/discounts";
+import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { storeRouter } from "@rechop/server/modules/stores";
 
 import { spiceWorldStoreId, testDb } from "../setup";
 import {

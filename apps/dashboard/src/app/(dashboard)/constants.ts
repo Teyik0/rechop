@@ -1,5 +1,5 @@
-import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 
 export const RECENT_ORDERS = { take: 5 };
 

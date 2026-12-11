@@ -1,4 +1,4 @@
-import type { publicProductResult } from "@spice-world/server/modules/products/model";
+import type { publicProductResult } from "@rechop/server/modules/products/model";
 import { useRef, useState } from "react";
 
 import { shot } from "../../../../lib/styles";

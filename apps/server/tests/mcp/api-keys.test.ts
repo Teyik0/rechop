@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { env } from "@spice-world/server/lib/env";
-import { organizationRouter } from "@spice-world/server/modules/organizations";
-import { productsRouter } from "@spice-world/server/modules/products";
-import { accountRouter, userRouter } from "@spice-world/server/modules/users";
-import { auth } from "@spice-world/server/plugins/auth.plugin";
+import { env } from "@rechop/server/lib/env";
+import { organizationRouter } from "@rechop/server/modules/organizations";
+import { productsRouter } from "@rechop/server/modules/products";
+import { accountRouter, userRouter } from "@rechop/server/modules/users";
+import { auth } from "@rechop/server/plugins/auth.plugin";
 import { and, eq } from "drizzle-orm";
 
 import { memberTable, userTable } from "../../drizzle/schema";

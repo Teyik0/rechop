@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@spice-world/root",
+      "name": "@rechop/root",
       "dependencies": {
         "sst": "^4.17.2",
       },
@@ -20,7 +20,7 @@
       },
     },
     "apps/dashboard": {
-      "name": "@spice-world/dashboard",
+      "name": "@rechop/dashboard",
       "dependencies": {
         "@better-auth/oauth-provider": "catalog:",
         "@better-auth/passkey": "catalog:",
@@ -28,7 +28,7 @@
         "@dnd-kit/helpers": "0.5.3",
         "@dnd-kit/react": "0.5.3",
         "@elysia/eden": "catalog:",
-        "@spice-world/ui": "workspace:*",
+        "@rechop/ui": "workspace:*",
         "@tanstack/ai": "^1.11.0",
         "@tanstack/ai-react": "1.3.0",
         "@tanstack/markdown": "^1.2.1",
@@ -46,14 +46,14 @@
         "uqr": "0.1.3",
       },
       "devDependencies": {
-        "@spice-world/server": "workspace:*",
+        "@rechop/server": "workspace:*",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
         "bun-plugin-tailwind": "^0.1.2",
       },
     },
     "apps/server": {
-      "name": "@spice-world/server",
+      "name": "@rechop/server",
       "version": "0.1.0",
       "dependencies": {
         "@better-auth/api-key": "catalog:",
@@ -71,7 +71,7 @@
         "@opentelemetry/exporter-metrics-otlp-proto": "^0.221.0",
         "@opentelemetry/exporter-trace-otlp-proto": "^0.221.0",
         "@opentelemetry/sdk-node": "~0.200.0",
-        "@spice-world/emails": "workspace:*",
+        "@rechop/emails": "workspace:*",
         "@tanstack/ai": "^1.11.0",
         "@tanstack/ai-openai": "^1.2.1",
         "@teyik0/furin": "catalog:",
@@ -93,14 +93,14 @@
       },
     },
     "apps/storefront": {
-      "name": "@spice-world/storefront",
+      "name": "@rechop/storefront",
       "dependencies": {
         "@base-ui/react": "^1.9.0",
         "@better-auth/oauth-provider": "catalog:",
         "@better-auth/passkey": "catalog:",
         "@googlemaps/js-api-loader": "2.1.3",
         "@inlang/paraglide-js-react": "1.0.5",
-        "@spice-world/ui": "workspace:*",
+        "@rechop/ui": "workspace:*",
         "@tanstack/react-form": "^1.33.6",
         "@teyik0/furin": "catalog:",
         "@vercel/functions": "^3.10.4",
@@ -117,7 +117,7 @@
         "@inlang/cli": "3.9.1",
         "@inlang/paraglide-js": "3.5.0",
         "@inlang/plugin-message-format": "4.6.4",
-        "@spice-world/server": "workspace:*",
+        "@rechop/server": "workspace:*",
         "@types/google.maps": "3.67.1",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
@@ -126,7 +126,7 @@
       },
     },
     "packages/emails": {
-      "name": "@spice-world/emails",
+      "name": "@rechop/emails",
       "version": "0.1.0",
       "dependencies": {
         "react": "catalog:",
@@ -141,7 +141,7 @@
       },
     },
     "packages/ui": {
-      "name": "@spice-world/ui",
+      "name": "@rechop/ui",
       "version": "0.1.0",
       "dependencies": {
         "@base-ui/react": "^1.9.0",
@@ -437,7 +437,7 @@
 
     "@elysia/eden": ["@elysia/eden@2.0.0-rc.2", "", { "peerDependencies": { "elysia": ">= 2.0.0-rc.0" } }, "sha512-IJPW11XPsVBnioG9gBTHGsK8fiyq9e1oe39a97athqW9vOoVIGxlv7iFC0pHDxGxY+0Hq6VeTNHknc7gZAFF3A=="],
 
-    "@elysia/openapi": ["@elysia/openapi@2.0.0-rc.1", "", { "peerDependencies": { "elysia": ">= 2.0.0-rc.0" } }, "sha512-XzNbSVkgxrsTxK3tq+IUXV84FvmM7dO2uDJ9xS55JJQalKbXOM4TgNAg3Um/pBML5UApIXKh8IZmWXK5WdHitQ=="],
+    "@elysia/openapi": ["@elysia/openapi@2.0.0-rc.2", "", { "peerDependencies": { "elysia": ">= 2.0.0-rc.0" } }, "sha512-1VtAJoyAWSocwvYq8fplbk6GcTuQv+0o9EHLZE2IIkn87rhKdqxMZVklJoVjmuut/wBmdmO/3AE7LbK/4h8LhQ=="],
 
     "@elysia/opentelemetry": ["@elysia/opentelemetry@2.0.0-rc.0", "", { "dependencies": { "@opentelemetry/api": "^1.9.0", "@opentelemetry/instrumentation": "^0.200.0", "@opentelemetry/sdk-node": "^0.200.0" }, "peerDependencies": { "elysia": ">= 2.0.0-rc.0", "graphql": "*", "graphql-yoga": "*" }, "optionalPeers": ["graphql", "graphql-yoga"] }, "sha512-ncfF+qwi7ENf/eEYAsbyZQxH75YOunVbJQYnHGHAXzpijNVR+AGFC2Vcps3rYnRrX0EkAjPfr0Wv4G2w+p/xFQ=="],
 
@@ -899,6 +899,16 @@
 
     "@react-email/ui": ["@react-email/ui@6.11.19", "", { "dependencies": { "esbuild": "0.28.2", "jiti": "2.6.1", "next": "16.5.0" } }, "sha512-aSioQsFTbduBUosd+uYu/KAgqnEI47pDGHU6Oj2p0o/QxjwcdIZFGQDk7V70TXA2O5Zue7YOdSRgEyxHYm0mQA=="],
 
+    "@rechop/dashboard": ["@rechop/dashboard@workspace:apps/dashboard"],
+
+    "@rechop/emails": ["@rechop/emails@workspace:packages/emails"],
+
+    "@rechop/server": ["@rechop/server@workspace:apps/server"],
+
+    "@rechop/storefront": ["@rechop/storefront@workspace:apps/storefront"],
+
+    "@rechop/ui": ["@rechop/ui@workspace:packages/ui"],
+
     "@sec-ant/readable-stream": ["@sec-ant/readable-stream@0.4.1", "", {}, "sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg=="],
 
     "@selderee/plugin-htmlparser2": ["@selderee/plugin-htmlparser2@0.12.0", "", { "dependencies": { "domelementtype": "~2.3.0", "domhandler": "~5.0.3" }, "peerDependencies": { "selderee": "~0.12.0" } }, "sha512-oELmoyA6ML9jDRMV3kgcMQFKxUfBU0yFVn6yTctVaLT5ygXnxH52I3TZEgV9EhXJC68/uFvE5Daj1/25c0Xa/A=="],
@@ -930,16 +940,6 @@
     "@smithy/types": ["@smithy/types@4.20.0", "", { "dependencies": { "tslib": "^2.6.2" } }, "sha512-lCA6QG22dPk9ecHbv91jDQZsmtPUjdS1aE2Il6NNPqe7DrYc0dZQi6DhcESk2KYXH2sp5xbAcGdYMZDFnuzA2A=="],
 
     "@socket.io/component-emitter": ["@socket.io/component-emitter@3.1.2", "", {}, "sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA=="],
-
-    "@spice-world/dashboard": ["@spice-world/dashboard@workspace:apps/dashboard"],
-
-    "@spice-world/emails": ["@spice-world/emails@workspace:packages/emails"],
-
-    "@spice-world/server": ["@spice-world/server@workspace:apps/server"],
-
-    "@spice-world/storefront": ["@spice-world/storefront@workspace:apps/storefront"],
-
-    "@spice-world/ui": ["@spice-world/ui@workspace:packages/ui"],
 
     "@stablelib/base64": ["@stablelib/base64@1.0.1", "", {}, "sha512-1bnPQqSxSuc3Ii6MhBysoWCg58j97aUjuCSZrGSmDxNqtytIi0k8utUenAwTZN4V5mXXYGsVUI9zeBqy+jBOSQ=="],
 

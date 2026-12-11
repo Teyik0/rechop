@@ -1,8 +1,8 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { orderResult } from "@spice-world/server/modules/orders/model";
-import { shippingAddress } from "@spice-world/server/modules/orders/model";
-import { focusFirstError, submitOnce } from "@spice-world/ui/components/form";
-import { standardSchema } from "@spice-world/ui/lib/schema";
+import type { orderResult } from "@rechop/server/modules/orders/model";
+import { shippingAddress } from "@rechop/server/modules/orders/model";
+import { focusFirstError, submitOnce } from "@rechop/ui/components/form";
+import { standardSchema } from "@rechop/ui/lib/schema";
 import { useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";

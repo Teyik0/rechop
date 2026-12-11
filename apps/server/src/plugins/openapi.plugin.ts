@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { fromTypes, openapi } from "@elysia/openapi";
-import { env } from "@spice-world/server/lib/env";
+import { env } from "@rechop/server/lib/env";
 import { Elysia, t } from "elysia";
 
 import { auth, betterAuthPlugin } from "./auth.plugin";

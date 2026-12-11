@@ -1,6 +1,6 @@
-import { FieldSeparator } from "@spice-world/ui/components/field";
-import { GoogleSignInForm } from "@spice-world/ui/components/google-sign-in-form";
-import { SignUpForm } from "@spice-world/ui/components/sign-up-form";
+import { FieldSeparator } from "@rechop/ui/components/field";
+import { GoogleSignInForm } from "@rechop/ui/components/google-sign-in-form";
+import { SignUpForm } from "@rechop/ui/components/sign-up-form";
 import { defineRoute } from "@teyik0/furin";
 import { useRouter } from "@teyik0/furin/link";
 

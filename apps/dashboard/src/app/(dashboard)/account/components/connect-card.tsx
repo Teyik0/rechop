@@ -1,4 +1,4 @@
-import { Button, buttonVariants } from "@spice-world/ui/components/button";
+import { Button, buttonVariants } from "@rechop/ui/components/button";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,16 +12,16 @@ export function ConnectCard({ mcpUrl }: { mcpUrl: string }) {
     [
       "Claude Code",
       "Then run /mcp to sign in",
-      `claude mcp add --transport http spice-world ${mcpUrl}`,
+      `claude mcp add --transport http rechop ${mcpUrl}`,
     ],
     [
       "Codex",
       "Signs you in after adding",
-      `codex mcp add spice-world --url ${mcpUrl} && codex mcp login spice-world`,
+      `codex mcp add rechop --url ${mcpUrl} && codex mcp login rechop`,
     ],
   ] as const;
-  const cursor = `cursor://anysphere.cursor-deeplink/mcp/install?name=spice-world&config=${btoa(JSON.stringify({ url: mcpUrl }))}`;
-  const vscode = `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "spice-world", type: "http", url: mcpUrl }))}`;
+  const cursor = `cursor://anysphere.cursor-deeplink/mcp/install?name=rechop&config=${btoa(JSON.stringify({ url: mcpUrl }))}`;
+  const vscode = `vscode:mcp/install?${encodeURIComponent(JSON.stringify({ name: "rechop", type: "http", url: mcpUrl }))}`;
 
   const copy = async (text: string) => {
     try {

@@ -1,11 +1,8 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import {
-  auth,
-  betterAuthPlugin,
-} from "@spice-world/server/plugins/auth.plugin";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { auth, betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
 import Elysia from "elysia";
 
 import { testDb } from "./setup";

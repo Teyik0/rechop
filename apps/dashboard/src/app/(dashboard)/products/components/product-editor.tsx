@@ -1,11 +1,8 @@
-import type * as CategoryModel from "@spice-world/server/modules/categories/model";
-import type * as CollectionModel from "@spice-world/server/modules/collections/model";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import {
-  localeEntries,
-  localized,
-} from "@spice-world/server/modules/locales/model";
-import * as ProductModel from "@spice-world/server/modules/products/model";
+import type * as CategoryModel from "@rechop/server/modules/categories/model";
+import type * as CollectionModel from "@rechop/server/modules/collections/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { localeEntries, localized } from "@rechop/server/modules/locales/model";
+import * as ProductModel from "@rechop/server/modules/products/model";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,9 +12,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@spice-world/ui/components/alert-dialog";
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
+} from "@rechop/ui/components/alert-dialog";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
 import {
   Card,
   CardAction,
@@ -25,24 +22,24 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@spice-world/ui/components/card";
+} from "@rechop/ui/components/card";
 import {
   SelectField,
   SubmitButton,
   submitOnce,
   useAppForm,
   validateOnSubmitThenChange,
-} from "@spice-world/ui/components/form";
+} from "@rechop/ui/components/form";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@spice-world/ui/components/tooltip";
-import { standardSchema } from "@spice-world/ui/lib/schema";
+} from "@rechop/ui/components/tooltip";
+import { standardSchema } from "@rechop/ui/lib/schema";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";

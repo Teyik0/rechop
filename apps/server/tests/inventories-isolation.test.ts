@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { inventoryRouter } from "@spice-world/server/modules/inventories";
-import { productsRouter } from "@spice-world/server/modules/products";
+import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { productsRouter } from "@rechop/server/modules/products";
 
 import { testDb } from "./setup";
 import {

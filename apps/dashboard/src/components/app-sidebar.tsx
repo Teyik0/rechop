@@ -2,14 +2,14 @@ import {
   Avatar,
   AvatarFallback,
   AvatarImage,
-} from "@spice-world/ui/components/avatar";
+} from "@rechop/ui/components/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@spice-world/ui/components/dropdown-menu";
+} from "@rechop/ui/components/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -20,7 +20,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
-} from "@spice-world/ui/components/sidebar";
+} from "@rechop/ui/components/sidebar";
 import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
 import {
   BoxesIcon,

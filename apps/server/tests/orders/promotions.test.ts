@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { cartRouter } from "@spice-world/server/modules/carts";
-import { discountRouter } from "@spice-world/server/modules/discounts";
-import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
-import { orderService } from "@spice-world/server/modules/orders/service";
-import { productsRouter } from "@spice-world/server/modules/products";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { cartRouter } from "@rechop/server/modules/carts";
+import { discountRouter } from "@rechop/server/modules/discounts";
+import type * as DiscountModel from "@rechop/server/modules/discounts/model";
+import { orderService } from "@rechop/server/modules/orders/service";
+import { productsRouter } from "@rechop/server/modules/products";
 import { eq, sql } from "drizzle-orm";
 
 import {

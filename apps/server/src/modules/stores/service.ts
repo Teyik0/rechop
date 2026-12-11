@@ -1,6 +1,6 @@
-import { purge, tag } from "@spice-world/server/lib/cdn";
-import { catchConstraints, withTenant } from "@spice-world/server/lib/db";
-import { storeOfHost } from "@spice-world/server/lib/hosts";
+import { purge, tag } from "@rechop/server/lib/cdn";
+import { catchConstraints, withTenant } from "@rechop/server/lib/db";
+import { storeOfHost } from "@rechop/server/lib/hosts";
 import { and, eq } from "drizzle-orm";
 import { status } from "elysia";
 

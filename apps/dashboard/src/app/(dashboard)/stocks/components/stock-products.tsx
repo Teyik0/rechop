@@ -1,10 +1,10 @@
-import { Button } from "@spice-world/ui/components/button";
+import { Button } from "@rechop/ui/components/button";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@spice-world/ui/components/empty";
+} from "@rechop/ui/components/empty";
 import {
   Sheet,
   SheetContent,
@@ -12,8 +12,8 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from "@spice-world/ui/components/sheet";
-import { Skeleton } from "@spice-world/ui/components/skeleton";
+} from "@rechop/ui/components/sheet";
+import { Skeleton } from "@rechop/ui/components/skeleton";
 import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { PencilIcon } from "lucide-react";

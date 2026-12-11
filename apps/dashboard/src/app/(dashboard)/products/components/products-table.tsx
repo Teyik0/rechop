@@ -1,7 +1,7 @@
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
-import { Checkbox } from "@spice-world/ui/components/checkbox";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
+import { Checkbox } from "@rechop/ui/components/checkbox";
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuItem,
@@ -9,13 +9,13 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   MENU_ITEM,
-} from "@spice-world/ui/components/dropdown-menu";
+} from "@rechop/ui/components/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@spice-world/ui/components/empty";
+} from "@rechop/ui/components/empty";
 import {
   Table,
   TableBody,
@@ -23,12 +23,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@spice-world/ui/components/table";
+} from "@rechop/ui/components/table";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@spice-world/ui/components/tooltip";
+} from "@rechop/ui/components/tooltip";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { CircleAlertIcon, PackageIcon, PencilIcon } from "lucide-react";

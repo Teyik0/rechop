@@ -1,4 +1,4 @@
-import { tag } from "@spice-world/server/lib/cdn";
+import { tag } from "@rechop/server/lib/cdn";
 
 import type * as ProductModel from "../model";
 

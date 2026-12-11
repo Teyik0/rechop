@@ -1,4 +1,4 @@
-import { PACK_CONFLICTS } from "@spice-world/server/modules/products/constants";
+import { PACK_CONFLICTS } from "@rechop/server/modules/products/constants";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -7,8 +7,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@spice-world/ui/components/alert-dialog";
-import { Badge } from "@spice-world/ui/components/badge";
+} from "@rechop/ui/components/alert-dialog";
+import { Badge } from "@rechop/ui/components/badge";
 import { Link } from "@teyik0/furin/link";
 
 import { label } from "../../../../lib/format";

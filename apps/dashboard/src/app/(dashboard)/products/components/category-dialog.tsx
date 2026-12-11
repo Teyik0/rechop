@@ -1,17 +1,17 @@
-import * as CategoryModel from "@spice-world/server/modules/categories/model";
+import * as CategoryModel from "@rechop/server/modules/categories/model";
 import {
   localized,
   uniquePerLocale,
-} from "@spice-world/server/modules/locales/model";
-import { resolveCategory } from "@spice-world/server/modules/locales/resolve";
+} from "@rechop/server/modules/locales/model";
+import { resolveCategory } from "@rechop/server/modules/locales/resolve";
 import {
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
   nameLowerPattern,
   nameLowerPatternWithNumber,
-} from "@spice-world/server/modules/shared";
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
+} from "@rechop/server/modules/shared";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
 import {
   Combobox,
   ComboboxChip,
@@ -22,7 +22,7 @@ import {
   ComboboxItem,
   ComboboxList,
   useComboboxAnchor,
-} from "@spice-world/ui/components/combobox";
+} from "@rechop/ui/components/combobox";
 import {
   Dialog,
   DialogClose,
@@ -32,21 +32,21 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@spice-world/ui/components/dialog";
+} from "@rechop/ui/components/dialog";
 import {
   Field,
   FieldError,
   FieldGroup,
   FieldLabel,
-} from "@spice-world/ui/components/field";
+} from "@rechop/ui/components/field";
 import {
   SubmitButton,
   submitOnce,
   useAppForm,
-} from "@spice-world/ui/components/form";
-import { Input } from "@spice-world/ui/components/input";
-import { Spinner } from "@spice-world/ui/components/spinner";
-import { standardSchema } from "@spice-world/ui/lib/schema";
+} from "@rechop/ui/components/form";
+import { Input } from "@rechop/ui/components/input";
+import { Spinner } from "@rechop/ui/components/spinner";
+import { standardSchema } from "@rechop/ui/lib/schema";
 import { t } from "elysia";
 import { ImageIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { Dispatch, ReactElement, SetStateAction } from "react";

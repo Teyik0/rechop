@@ -1,14 +1,14 @@
-import * as OrderModel from "@spice-world/server/modules/orders/model";
-import type * as UserModel from "@spice-world/server/modules/users/model";
+import * as OrderModel from "@rechop/server/modules/orders/model";
+import type * as UserModel from "@rechop/server/modules/users/model";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@spice-world/ui/components/tooltip";
+} from "@rechop/ui/components/tooltip";
 import { useQuery } from "@teyik0/furin/client";
 import { useState } from "react";
 

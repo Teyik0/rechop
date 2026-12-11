@@ -1,5 +1,5 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { cart } from "@spice-world/server/modules/carts/model";
+import type { cart } from "@rechop/server/modules/carts/model";
 import { Link } from "@teyik0/furin/link";
 import { BotIcon, GiftIcon } from "lucide-react";
 

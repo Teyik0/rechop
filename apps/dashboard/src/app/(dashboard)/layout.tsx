@@ -1,9 +1,6 @@
-import { defaultLocaleOf } from "@spice-world/server/modules/locales/resolve";
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@spice-world/ui/components/sidebar";
-import { TooltipProvider } from "@spice-world/ui/components/tooltip";
+import { defaultLocaleOf } from "@rechop/server/modules/locales/resolve";
+import { SidebarInset, SidebarProvider } from "@rechop/ui/components/sidebar";
+import { TooltipProvider } from "@rechop/ui/components/tooltip";
 import { defineRoute } from "@teyik0/furin";
 
 import { AppSidebar } from "../../components/app-sidebar";

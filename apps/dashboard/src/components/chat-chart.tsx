@@ -1,9 +1,9 @@
-import type * as McpModel from "@spice-world/server/modules/mcp/model";
+import type * as McpModel from "@rechop/server/modules/mcp/model";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@spice-world/ui/components/tooltip";
+} from "@rechop/ui/components/tooltip";
 import type { ComponentProps } from "react";
 
 import { formatCount, formatPrice, formatPriceShort } from "../lib/format";

@@ -1,9 +1,9 @@
-import * as DiscountModel from "@spice-world/server/modules/discounts/model";
-import { localized } from "@spice-world/server/modules/locales/model";
-import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
-import { MAX_PRICE } from "@spice-world/server/modules/products/model";
-import { Button } from "@spice-world/ui/components/button";
-import { Calendar } from "@spice-world/ui/components/calendar";
+import * as DiscountModel from "@rechop/server/modules/discounts/model";
+import { localized } from "@rechop/server/modules/locales/model";
+import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
+import { MAX_PRICE } from "@rechop/server/modules/products/model";
+import { Button } from "@rechop/ui/components/button";
+import { Calendar } from "@rechop/ui/components/calendar";
 import {
   Card,
   CardAction,
@@ -11,7 +11,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@spice-world/ui/components/card";
+} from "@rechop/ui/components/card";
 import {
   Combobox,
   ComboboxContent,
@@ -19,7 +19,7 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "@spice-world/ui/components/combobox";
+} from "@rechop/ui/components/combobox";
 import {
   Dialog,
   DialogClose,
@@ -29,29 +29,26 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@spice-world/ui/components/dialog";
+} from "@rechop/ui/components/dialog";
 import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
-} from "@spice-world/ui/components/field";
-import type {
-  AnyFormApi,
-  focusFirstError,
-} from "@spice-world/ui/components/form";
-import { submitOnce, useAppForm } from "@spice-world/ui/components/form";
+} from "@rechop/ui/components/field";
+import type { AnyFormApi, focusFirstError } from "@rechop/ui/components/form";
+import { submitOnce, useAppForm } from "@rechop/ui/components/form";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
   InputGroupText,
-} from "@spice-world/ui/components/input-group";
+} from "@rechop/ui/components/input-group";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@spice-world/ui/components/popover";
+} from "@rechop/ui/components/popover";
 import {
   Table,
   TableBody,
@@ -59,11 +56,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@spice-world/ui/components/table";
+} from "@rechop/ui/components/table";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
 import {

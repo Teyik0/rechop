@@ -1,5 +1,5 @@
-import type { Tx } from "@spice-world/server/lib/db";
-import { rowColumn } from "@spice-world/server/lib/db";
+import type { Tx } from "@rechop/server/lib/db";
+import { rowColumn } from "@rechop/server/lib/db";
 import { and, eq, inArray, or } from "drizzle-orm";
 
 import {

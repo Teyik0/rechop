@@ -1,7 +1,7 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { cart as Cart } from "@spice-world/server/modules/carts/model";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { FREE_SHIPPING_ABOVE } from "@spice-world/server/modules/orders/constants";
+import type { cart as Cart } from "@rechop/server/modules/carts/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { FREE_SHIPPING_ABOVE } from "@rechop/server/modules/orders/constants";
 import { Link } from "@teyik0/furin/link";
 import { LockIcon } from "lucide-react";
 import type { ReactNode } from "react";

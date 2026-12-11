@@ -2,15 +2,15 @@ import {
   MAX_CDN_AGE_MINUTES,
   purgeOnSuccess,
   tag,
-} from "@spice-world/server/lib/cdn";
-import { catchConstraints, withTenant } from "@spice-world/server/lib/db";
-import type { MultiSizeUploadData } from "@spice-world/server/lib/images";
+} from "@rechop/server/lib/cdn";
+import { catchConstraints, withTenant } from "@rechop/server/lib/db";
+import type { MultiSizeUploadData } from "@rechop/server/lib/images";
 import {
   claimUploads,
   enqueueImageCheck,
   uploadColumns,
   uploadFiles,
-} from "@spice-world/server/lib/images";
+} from "@rechop/server/lib/images";
 import { and, asc, eq, ilike, sql } from "drizzle-orm";
 import { status } from "elysia";
 

@@ -1,7 +1,7 @@
-import "@spice-world/server/lib/observability/evlog";
+import "@rechop/server/lib/observability/evlog";
 
 import { getCurrentSpan } from "@elysia/opentelemetry";
-import { env } from "@spice-world/server/lib/env";
+import { env } from "@rechop/server/lib/env";
 import { DrizzleQueryError } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { FrameworkRequestHandle } from "evlog/toolkit";
@@ -14,12 +14,12 @@ import { createLoggerStorage } from "evlog/toolkit/storage";
 
 const { storage, useLogger } = createLoggerStorage(
   "request. Make sure loggerPlugin is used by the app.",
-  "spice-world:logger",
+  "rechop:logger",
 );
 export { useLogger };
 
 const integration = defineFrameworkIntegration<Request>({
-  name: "spice-world-elysia",
+  name: "rechop-elysia",
   extractRequest: ({ method, url, headers }) => ({
     method,
     path: new URL(url).pathname,

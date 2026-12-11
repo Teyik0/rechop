@@ -1,5 +1,5 @@
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import {
   Card,
   CardAction,
@@ -7,9 +7,9 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@spice-world/ui/components/card";
-import { FieldGroup } from "@spice-world/ui/components/field";
-import { withFieldGroup } from "@spice-world/ui/components/form";
+} from "@rechop/ui/components/card";
+import { FieldGroup } from "@rechop/ui/components/field";
+import { withFieldGroup } from "@rechop/ui/components/form";
 import type { ReactNode } from "react";
 
 import { AiFilled } from "../../../../components/chat";

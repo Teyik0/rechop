@@ -1,8 +1,8 @@
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { resolveText } from "@spice-world/server/modules/locales/resolve";
-import * as ProductModel from "@spice-world/server/modules/products/model";
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { resolveText } from "@rechop/server/modules/locales/resolve";
+import * as ProductModel from "@rechop/server/modules/products/model";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
 import {
   Combobox,
   ComboboxContent,
@@ -10,13 +10,9 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "@spice-world/ui/components/combobox";
-import {
-  Field,
-  FieldError,
-  FieldLabel,
-} from "@spice-world/ui/components/field";
-import { Input } from "@spice-world/ui/components/input";
+} from "@rechop/ui/components/combobox";
+import { Field, FieldError, FieldLabel } from "@rechop/ui/components/field";
+import { Input } from "@rechop/ui/components/input";
 import {
   Table,
   TableBody,
@@ -24,14 +20,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@spice-world/ui/components/table";
+} from "@rechop/ui/components/table";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "@spice-world/ui/components/tabs";
-import { cn } from "@spice-world/ui/lib/utils";
+} from "@rechop/ui/components/tabs";
+import { cn } from "@rechop/ui/lib/utils";
 import { Link } from "@teyik0/furin/link";
 import {
   ArrowDownIcon,

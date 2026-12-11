@@ -1,4 +1,4 @@
-import { db } from "@spice-world/server/lib/db";
+import { db } from "@rechop/server/lib/db";
 import { and, eq, gt, ilike, inArray, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 

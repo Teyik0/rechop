@@ -1,5 +1,5 @@
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import type { publicProductResult } from "@spice-world/server/modules/products/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import type { publicProductResult } from "@rechop/server/modules/products/model";
 import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
 

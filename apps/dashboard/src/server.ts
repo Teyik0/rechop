@@ -1,5 +1,5 @@
-import { apiProxy } from "@spice-world/server/client";
-import { oauthPages } from "@spice-world/server/oauth-pages";
+import { apiProxy } from "@rechop/server/client";
+import { oauthPages } from "@rechop/server/oauth-pages";
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
@@ -24,7 +24,7 @@ export const port = Number(Bun.env.PORT ?? 5174);
 
 if (import.meta.main) {
   app.listen(port, () => {
-    console.info(`Spice World dashboard : http://localhost:${port}`);
+    console.info(`Rechop dashboard : http://localhost:${port}`);
   });
 }
 export default app;

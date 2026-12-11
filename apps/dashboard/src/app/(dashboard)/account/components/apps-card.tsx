@@ -1,4 +1,4 @@
-import type * as UserModel from "@spice-world/server/modules/users/model";
+import type * as UserModel from "@rechop/server/modules/users/model";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,9 +8,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@spice-world/ui/components/alert-dialog";
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
+} from "@rechop/ui/components/alert-dialog";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
 import { useRouter } from "@teyik0/furin/link";
 import { BotIcon } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -52,7 +52,7 @@ export function AppsCard({ apps }: { apps: UserModel.appItem[] }) {
   return (
     <SettingsCard
       className="@3xl/main:col-span-2"
-      description="Apps that can access your Spice World data through MCP. Revoke any you don’t recognize."
+      description="Apps that can access your Rechop data through MCP. Revoke any you don’t recognize."
       title="MCP Apps"
     >
       {apps.length ? (
@@ -117,8 +117,8 @@ export function AppsCard({ apps }: { apps: UserModel.appItem[] }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Revoke MCP access?</AlertDialogTitle>
             <AlertDialogDescription>
-              {revoking?.name ?? "This app"} will lose access to your Spice
-              World data immediately.
+              {revoking?.name ?? "This app"} will lose access to your Rechop
+              data immediately.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

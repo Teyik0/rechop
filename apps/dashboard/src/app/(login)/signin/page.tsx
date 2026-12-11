@@ -1,8 +1,8 @@
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
-import { FieldError, FieldSeparator } from "@spice-world/ui/components/field";
-import { GoogleSignInForm } from "@spice-world/ui/components/google-sign-in-form";
-import { SignInForm } from "@spice-world/ui/components/sign-in-form";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
+import { FieldError, FieldSeparator } from "@rechop/ui/components/field";
+import { GoogleSignInForm } from "@rechop/ui/components/google-sign-in-form";
+import { SignInForm } from "@rechop/ui/components/sign-in-form";
 import { Await, defineRoute } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { FingerprintIcon, MailIcon } from "lucide-react";
@@ -19,7 +19,7 @@ export const route = defineRoute("/(login)/signin/")
     lastEmail: cookies.get("lastEmail"),
     lastMethod: cookies.get("better-auth.last_used_login_method"),
   }))
-  .head(() => ({ meta: [{ title: "Sign In — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Sign In — Rechop" }] }))
   .page(({ lastEmail, lastMethod }) => (
     <>
       <AuthHeading title="Welcome back">

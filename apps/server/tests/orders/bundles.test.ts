@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { stripeClient } from "@spice-world/server/lib/stripe";
-import { discountRouter } from "@spice-world/server/modules/discounts";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import { productsRouter } from "@spice-world/server/modules/products";
-import * as authPlugin from "@spice-world/server/plugins/auth.plugin";
+import { stripeClient } from "@rechop/server/lib/stripe";
+import { discountRouter } from "@rechop/server/modules/discounts";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { productsRouter } from "@rechop/server/modules/products";
+import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 
 import { testDb } from "../setup";
 import {

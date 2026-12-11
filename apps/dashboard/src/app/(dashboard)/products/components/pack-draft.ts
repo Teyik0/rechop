@@ -1,13 +1,10 @@
-import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { resolveText } from "@spice-world/server/modules/locales/resolve";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import {
-  MAX_PRICE,
-  variantSku,
-} from "@spice-world/server/modules/products/model";
-import { nameLowerPatternWithNumber } from "@spice-world/server/modules/shared";
-import { standardSchema } from "@spice-world/ui/lib/schema";
+import type * as InventoryModel from "@rechop/server/modules/inventories/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { resolveText } from "@rechop/server/modules/locales/resolve";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { MAX_PRICE, variantSku } from "@rechop/server/modules/products/model";
+import { nameLowerPatternWithNumber } from "@rechop/server/modules/shared";
+import { standardSchema } from "@rechop/ui/lib/schema";
 
 import type { Texts } from "../../../../lib/locales";
 import { hasEdits, nameEdits, translationsOf } from "../../../../lib/locales";

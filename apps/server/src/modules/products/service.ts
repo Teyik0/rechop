@@ -2,18 +2,14 @@ import {
   MAX_CDN_AGE_MINUTES,
   purgeOnSuccess,
   tag,
-} from "@spice-world/server/lib/cdn";
-import type { Tx } from "@spice-world/server/lib/db";
-import {
-  catchConstraints,
-  SNAPSHOT,
-  withTenant,
-} from "@spice-world/server/lib/db";
+} from "@rechop/server/lib/cdn";
+import type { Tx } from "@rechop/server/lib/db";
+import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import {
   claimUploads,
   enqueueImageCheck,
   uploadFiles,
-} from "@spice-world/server/lib/images";
+} from "@rechop/server/lib/images";
 import {
   and,
   asc,

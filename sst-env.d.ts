@@ -6,6 +6,14 @@
 
 declare module "sst" {
   export interface Resource {
+    "AI_API_KEY": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "APP_DATABASE_PASSWORD": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
     "AXIOM_TOKEN": {
       "type": "sst.sst.Secret"
       "value": string
@@ -23,6 +31,10 @@ declare module "sst" {
       "prodConnectionString": string
       "type": "sst.sst.Linkable"
     }
+    "GOOGLE_ADDRESS_KEY": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
     "GOOGLE_CLIENT_ID": {
       "type": "sst.sst.Secret"
       "value": string
@@ -31,11 +43,15 @@ declare module "sst" {
       "type": "sst.sst.Secret"
       "value": string
     }
-    "RESEND_API_KEY": {
+    "GOOGLE_MAPS_KEY": {
       "type": "sst.sst.Secret"
       "value": string
     }
-    "STRIPE_CANCEL_URL": {
+    "PROXY_SECRET": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "RESEND_API_KEY": {
       "type": "sst.sst.Secret"
       "value": string
     }
@@ -44,10 +60,6 @@ declare module "sst" {
       "value": string
     }
     "STRIPE_SECRET_KEY": {
-      "type": "sst.sst.Secret"
-      "value": string
-    }
-    "STRIPE_SUCCESS_URL": {
       "type": "sst.sst.Secret"
       "value": string
     }
@@ -60,10 +72,6 @@ declare module "sst" {
       "value": string
     }
     "VERCEL_PURGE_TOKEN": {
-      "type": "sst.sst.Secret"
-      "value": string
-    }
-    "WEB_ORIGINS": {
       "type": "sst.sst.Secret"
       "value": string
     }

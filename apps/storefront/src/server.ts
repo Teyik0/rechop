@@ -1,8 +1,8 @@
-import { apiProxy } from "@spice-world/server/client";
-import { tag } from "@spice-world/server/lib/cdn/tags";
-import { originOf } from "@spice-world/server/lib/hosts/origins";
-import { LANGUAGE_CODES } from "@spice-world/server/modules/locales/model";
-import { oauthPages } from "@spice-world/server/oauth-pages";
+import { apiProxy } from "@rechop/server/client";
+import { tag } from "@rechop/server/lib/cdn/tags";
+import { originOf } from "@rechop/server/lib/hosts/origins";
+import { LANGUAGE_CODES } from "@rechop/server/modules/locales/model";
+import { oauthPages } from "@rechop/server/oauth-pages";
 import { furin, notFound } from "@teyik0/furin";
 import { Elysia } from "elysia";
 

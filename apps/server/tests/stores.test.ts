@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { authIssuer, env } from "@spice-world/server/lib/env";
-import { originOf } from "@spice-world/server/lib/hosts/origins";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import { storeRouter } from "@spice-world/server/modules/stores";
-import { auth } from "@spice-world/server/plugins/auth.plugin";
-import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
+import { authIssuer, env } from "@rechop/server/lib/env";
+import { originOf } from "@rechop/server/lib/hosts/origins";
+import { localeRouter } from "@rechop/server/modules/locales";
+import { storeRouter } from "@rechop/server/modules/stores";
+import { auth } from "@rechop/server/plugins/auth.plugin";
+import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { SQL } from "bun";
 import { DrizzleQueryError, eq } from "drizzle-orm";
 import { Elysia } from "elysia";

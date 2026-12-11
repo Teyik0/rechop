@@ -5,12 +5,12 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from "@spice-world/ui/components/dropdown-menu";
+} from "@rechop/ui/components/dropdown-menu";
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@spice-world/ui/components/sidebar";
+} from "@rechop/ui/components/sidebar";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
 import { useTransition } from "react";

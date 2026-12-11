@@ -1,5 +1,5 @@
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
-import { Button } from "@spice-world/ui/components/button";
+import { Button } from "@rechop/ui/components/button";
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import type * as React from "react";

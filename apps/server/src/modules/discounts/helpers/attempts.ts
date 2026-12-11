@@ -1,4 +1,4 @@
-import { withSales } from "@spice-world/server/lib/db";
+import { withSales } from "@rechop/server/lib/db";
 import { lte, sql } from "drizzle-orm";
 
 import { discountAttemptTable } from "../../../../drizzle/schema";

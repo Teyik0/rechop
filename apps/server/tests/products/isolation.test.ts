@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { categoryRouter } from "@spice-world/server/modules/categories";
-import { collectionRouter } from "@spice-world/server/modules/collections";
-import { productsRouter } from "@spice-world/server/modules/products";
-import { storeRouter } from "@spice-world/server/modules/stores";
+import { categoryRouter } from "@rechop/server/modules/categories";
+import { collectionRouter } from "@rechop/server/modules/collections";
+import { productsRouter } from "@rechop/server/modules/products";
+import { storeRouter } from "@rechop/server/modules/stores";
 
 import { spiceWorldStoreId, testDb } from "../setup";
 import {

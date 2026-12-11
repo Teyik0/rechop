@@ -3,7 +3,7 @@ import { render } from "react-email";
 import ChangeEmailVerification from "./change-email-verification";
 import PasswordReset from "./password-reset";
 import ResetPassword from "./reset-password";
-import VerifyEmail from "./spiceworld-welcome";
+import VerifyEmail from "./verify-email";
 
 /**
  * Renders the verify email template to HTML string

@@ -1,5 +1,5 @@
-import type { sessionItem } from "@spice-world/server/modules/users/model";
-import { device } from "@spice-world/ui/lib/device";
+import type { sessionItem } from "@rechop/server/modules/users/model";
+import { device } from "@rechop/ui/lib/device";
 
 import { api } from "../../../lib/api";
 import { authClient } from "../../../lib/auth";

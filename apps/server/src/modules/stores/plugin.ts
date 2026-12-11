@@ -1,5 +1,5 @@
-import { storeOfOrigin } from "@spice-world/server/lib/hosts";
-import { requestOrigin } from "@spice-world/server/plugins/auth.plugin";
+import { storeOfOrigin } from "@rechop/server/lib/hosts";
+import { requestOrigin } from "@rechop/server/plugins/auth.plugin";
 import { Elysia } from "elysia";
 
 import { localeCode } from "../locales/model";

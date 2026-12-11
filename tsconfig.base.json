@@ -24,7 +24,7 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "paths": {
-      "@spice-world/server/*": ["./apps/server/src/*"]
+      "@rechop/server/*": ["./apps/server/src/*"]
     },
     "strictNullChecks": true
   },

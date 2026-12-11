@@ -1,5 +1,5 @@
-import type { Tx } from "@spice-world/server/lib/db";
-import { anyOf } from "@spice-world/server/lib/db";
+import type { Tx } from "@rechop/server/lib/db";
+import { anyOf } from "@rechop/server/lib/db";
 import {
   and,
   asc,

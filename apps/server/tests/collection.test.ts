@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { collectionRouter } from "@spice-world/server/modules/collections";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { productsRouter } from "@spice-world/server/modules/products";
+import { collectionRouter } from "@rechop/server/modules/collections";
+import { localeRouter } from "@rechop/server/modules/locales";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { productsRouter } from "@rechop/server/modules/products";
 import { eq, inArray } from "drizzle-orm";
 
 import { collectionTable, localeTable, productTable } from "../drizzle/schema";

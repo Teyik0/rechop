@@ -1,9 +1,9 @@
-import type { languageCode } from "@spice-world/server/modules/locales/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
 import type {
   commentsResult,
   publicProductResult,
   publicSingleResult,
-} from "@spice-world/server/modules/products/model";
+} from "@rechop/server/modules/products/model";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";

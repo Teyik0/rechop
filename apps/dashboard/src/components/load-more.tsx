@@ -1,5 +1,5 @@
-import { Button } from "@spice-world/ui/components/button";
-import { Spinner } from "@spice-world/ui/components/spinner";
+import { Button } from "@rechop/ui/components/button";
+import { Spinner } from "@rechop/ui/components/spinner";
 import { useEffect, useRef } from "react";
 
 import { formatCount } from "../lib/format";

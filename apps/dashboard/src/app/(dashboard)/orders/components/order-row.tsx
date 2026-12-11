@@ -1,5 +1,5 @@
-import type * as OrderModel from "@spice-world/server/modules/orders/model";
-import { TableCell, TableRow } from "@spice-world/ui/components/table";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
+import { TableCell, TableRow } from "@rechop/ui/components/table";
 import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 

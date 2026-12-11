@@ -1,4 +1,4 @@
-# Spice World
+# Rechop
 
 Bun monorepo: `apps/server` (Elysia, Drizzle, Better Auth, Stripe), `apps/dashboard` and `apps/storefront` (React on Furin, Eden Treaty), `packages/ui` (shadcn), `packages/emails`.
 
@@ -27,6 +27,10 @@ A PATCH edits a nested collection with `{ create?, update?, delete? }`, built by
 - An id or a locale appears once across the operations, and an update changes at least one field.
 - 404 is for the resource in the URL, 422 for a body reference that does not resolve, with its ids or locales, and 409 for a state conflict (stale version, language already there).
 - A single PATCH lists every unresolved reference at once in `PATCH_REJECTED` (`details.problems`), through `patchProblem()`.
+
+## Infrastructure
+
+`sst.config.ts` keeps the names that key its state, even where they still say `spice-world`: the app name, and the first argument of every resource (its Pulumi name). Renaming one deletes and recreates the resource, and for `spice-world-db` that is the production database. Rename a resource's own `name` property instead, or move it with `aliases`, and check that `sst diff --stage production` replaces and deletes nothing.
 
 ## Rules no lint can check
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import { lockLocales } from "@spice-world/server/modules/locales/helpers/queries";
+import { localeRouter } from "@rechop/server/modules/locales";
+import { lockLocales } from "@rechop/server/modules/locales/helpers/queries";
 import { and, eq } from "drizzle-orm";
 
 import {

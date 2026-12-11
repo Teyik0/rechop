@@ -1,5 +1,5 @@
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import * as ProductModel from "@spice-world/server/modules/products/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import * as ProductModel from "@rechop/server/modules/products/model";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 

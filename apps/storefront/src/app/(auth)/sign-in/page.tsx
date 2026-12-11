@@ -1,7 +1,7 @@
-import { FieldError, FieldSeparator } from "@spice-world/ui/components/field";
-import { SubmitButton } from "@spice-world/ui/components/form";
-import { GoogleSignInForm } from "@spice-world/ui/components/google-sign-in-form";
-import { SignInForm } from "@spice-world/ui/components/sign-in-form";
+import { FieldError, FieldSeparator } from "@rechop/ui/components/field";
+import { SubmitButton } from "@rechop/ui/components/form";
+import { GoogleSignInForm } from "@rechop/ui/components/google-sign-in-form";
+import { SignInForm } from "@rechop/ui/components/sign-in-form";
 import { defineRoute, useLocale } from "@teyik0/furin";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";

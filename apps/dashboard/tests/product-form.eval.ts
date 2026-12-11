@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { categoryRouter } from "@spice-world/server/modules/categories";
-import { inventoryRouter } from "@spice-world/server/modules/inventories";
-import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import { routeTools } from "@spice-world/server/modules/mcp/tools";
-import { productsRouter } from "@spice-world/server/modules/products";
-import { standardSchema } from "@spice-world/ui/lib/schema";
+import { categoryRouter } from "@rechop/server/modules/categories";
+import { inventoryRouter } from "@rechop/server/modules/inventories";
+import type * as InventoryModel from "@rechop/server/modules/inventories/model";
+import { localeRouter } from "@rechop/server/modules/locales";
+import { routeTools } from "@rechop/server/modules/mcp/tools";
+import { productsRouter } from "@rechop/server/modules/products";
+import { standardSchema } from "@rechop/ui/lib/schema";
 import { toolDefinition } from "@tanstack/ai";
 import { Elysia, t } from "elysia";
 

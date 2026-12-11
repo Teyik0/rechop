@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import type { OrderStatus } from "@spice-world/server/modules/orders/model";
-import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import type { OrderStatus } from "@rechop/server/modules/orders/model";
+import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 
 import { testDb } from "../setup";
 import {

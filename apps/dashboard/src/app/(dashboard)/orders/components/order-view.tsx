@@ -1,4 +1,4 @@
-import * as OrderModel from "@spice-world/server/modules/orders/model";
+import * as OrderModel from "@rechop/server/modules/orders/model";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,18 +9,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@spice-world/ui/components/alert-dialog";
-import { Button } from "@spice-world/ui/components/button";
+} from "@rechop/ui/components/alert-dialog";
+import { Button } from "@rechop/ui/components/button";
 import {
   Card,
   CardAction,
   CardContent,
   CardHeader,
   CardTitle,
-} from "@spice-world/ui/components/card";
-import { Input } from "@spice-world/ui/components/input";
-import { Label } from "@spice-world/ui/components/label";
-import { Spinner } from "@spice-world/ui/components/spinner";
+} from "@rechop/ui/components/card";
+import { Input } from "@rechop/ui/components/input";
+import { Label } from "@rechop/ui/components/label";
+import { Spinner } from "@rechop/ui/components/spinner";
 import { Link } from "@teyik0/furin/link";
 import {
   CheckIcon,

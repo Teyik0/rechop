@@ -1,6 +1,6 @@
 import { defaultKeyHasher } from "@better-auth/api-key";
-import { db } from "@spice-world/server/lib/db";
-import { API_KEY_PREFIX, auth } from "@spice-world/server/plugins/auth.plugin";
+import { db } from "@rechop/server/lib/db";
+import { API_KEY_PREFIX, auth } from "@rechop/server/plugins/auth.plugin";
 import { generateRandomString } from "better-auth/crypto";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 
