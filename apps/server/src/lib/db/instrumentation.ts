@@ -1,5 +1,8 @@
 import { SpanKind, SpanStatusCode, trace } from "@opentelemetry/api";
-import { meter, SERVICE_NAME } from "@spice-world/server/lib/telemetry";
+import {
+  meter,
+  SERVICE_NAME,
+} from "@spice-world/server/lib/observability/telemetry";
 import { SQL } from "bun";
 
 const tracer = trace.getTracer(SERVICE_NAME);

@@ -1,5 +1,5 @@
 import { deployed, env } from "@spice-world/server/lib/env";
-import { meter } from "@spice-world/server/lib/telemetry";
+import { meter } from "@spice-world/server/lib/observability/telemetry";
 import { log } from "evlog";
 
 /**
@@ -10,7 +10,7 @@ import { log } from "evlog";
  *   products, since all of them embed the category or its attributes and values.
  * - `attribute:<id>`: the attribute page.
  */
-export { tag } from "./cdn-tags";
+export { tag } from "./tags";
 
 /** A request with this header always reaches the server, for read-your-writes (admin). */
 export const BYPASS_HEADER = "x-cache-bypass";

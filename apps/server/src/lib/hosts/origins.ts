@@ -1,4 +1,4 @@
-import { LOOPBACK_NAME } from "../modules/stores/constants";
+import { LOOPBACK_NAME } from "../../modules/stores/constants";
 
 const LOOPBACK = new RegExp(`^${LOOPBACK_NAME}(?::[0-9]+)?$`, "u");
 

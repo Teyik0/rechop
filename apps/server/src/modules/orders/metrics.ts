@@ -1,4 +1,4 @@
-import { meter } from "@spice-world/server/lib/telemetry";
+import { meter } from "@spice-world/server/lib/observability/telemetry";
 
 export const paidAmount = meter.createHistogram("orders.paid.amount", {
   unit: "{cent}",

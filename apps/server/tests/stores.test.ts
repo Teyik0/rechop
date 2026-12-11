@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { authIssuer, env } from "@spice-world/server/lib/env";
-import { originOf } from "@spice-world/server/lib/origins";
+import { originOf } from "@spice-world/server/lib/hosts/origins";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { storeRouter } from "@spice-world/server/modules/stores";
 import { auth } from "@spice-world/server/plugins/auth.plugin";

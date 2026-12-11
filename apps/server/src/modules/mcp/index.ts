@@ -3,7 +3,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { db } from "@spice-world/server/lib/db";
 import { authIssuer, env, mcpResourceUrl } from "@spice-world/server/lib/env";
 import { storeOfShopMcp } from "@spice-world/server/lib/hosts";
-import { SHOP_MCP_PATH } from "@spice-world/server/lib/origins";
+import { SHOP_MCP_PATH } from "@spice-world/server/lib/hosts/origins";
 import { MCP_SCOPES, SHOP_SCOPES } from "@spice-world/server/lib/scopes";
 import {
   auth,

@@ -6,7 +6,7 @@ import {
   authIssuer,
   mcpResourceUrl,
 } from "@spice-world/server/lib/env";
-import { shopMcpResource } from "@spice-world/server/lib/origins";
+import { shopMcpResource } from "@spice-world/server/lib/hosts/origins";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { discountRouter } from "@spice-world/server/modules/discounts";

@@ -1,4 +1,4 @@
-import { setTenant } from "@spice-world/server/lib/tenant";
+import { setTenant } from "@spice-world/server/lib/db/tenant";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 import {
   addDomains,

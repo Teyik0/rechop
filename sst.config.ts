@@ -245,7 +245,6 @@ export default $config({
           targets: ["production", "preview"], // PR deployments override it with their own web domain
           sensitive: false,
         },
-        // CDN purge through the REST API (apps/server/src/lib/cdn.ts)
         {
           key: "VERCEL_PROJECT_IDS",
           value: $interpolate`${spiceWorldServer.id},${spiceWorldStorefront.id}`,

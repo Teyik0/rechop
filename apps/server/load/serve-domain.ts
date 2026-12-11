@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/bun-sql";
 
 import { relations } from "../drizzle/relations";
 import { storeTable } from "../drizzle/schema";
-import { setTenant } from "../src/lib/tenant";
+import { setTenant } from "../src/lib/db/tenant";
 import { HOST_TTL_MS } from "../src/modules/stores/constants";
 import {
   addDomains,

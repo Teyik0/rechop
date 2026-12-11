@@ -59,8 +59,8 @@ import {
   verificationTable,
   verificationTokenTable,
 } from "../drizzle/schema";
+import { setTenant } from "../src/lib/db/tenant";
 import { env } from "../src/lib/env";
-import { setTenant } from "../src/lib/tenant";
 import type { Selection } from "../src/modules/carts/helpers/choices";
 import type { CartLineWrite } from "../src/modules/carts/helpers/selections";
 import { writeCartSelections } from "../src/modules/carts/helpers/selections";

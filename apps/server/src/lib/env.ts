@@ -45,7 +45,6 @@ const envSchema = t.Refine(
     PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
     BEHIND_EDGE: t.Optional(t.Literal("1")),
 
-    // CDN purge through the Vercel REST API: required when deployed (lib/cdn.ts)
     VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
     VERCEL_PROJECT_IDS: t.Optional(t.String({ minLength: 1 })),
     VERCEL_TEAM_ID: t.Optional(t.String({ minLength: 1 })),

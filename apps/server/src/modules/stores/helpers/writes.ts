@@ -1,5 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { shopMcpResource } from "@spice-world/server/lib/origins";
+import { shopMcpResource } from "@spice-world/server/lib/hosts/origins";
 import { IDENTITY_SCOPES, SHOP_SCOPES } from "@spice-world/server/lib/scopes";
 import { and, eq, inArray, not } from "drizzle-orm";
 

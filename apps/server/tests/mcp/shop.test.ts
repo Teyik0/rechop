@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { authIssuer, mcpResourceUrl } from "@spice-world/server/lib/env";
-import { shopMcpResource } from "@spice-world/server/lib/origins";
+import { shopMcpResource } from "@spice-world/server/lib/hosts/origins";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { aiRouter } from "@spice-world/server/modules/mcp";

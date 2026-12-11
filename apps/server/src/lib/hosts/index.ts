@@ -1,6 +1,6 @@
-import { HOST_TTL_MS } from "../modules/stores/constants";
-import { hostStore } from "./db";
-import { env } from "./env";
+import { HOST_TTL_MS } from "../../modules/stores/constants";
+import { hostStore } from "../db";
+import { env } from "../env";
 import { originOf, SHOP_MCP_PATH } from "./origins";
 
 export interface HostStore {

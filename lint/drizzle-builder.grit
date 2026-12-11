@@ -2,7 +2,7 @@ language js
 
 or {
   `$db.execute($query)` as $call where {
-    $filename <: not r".*/src/lib/(?:db|tenant)\.ts",
+    $filename <: not r"(?:.*/)?src/lib/db/(?:index|tenant)\.ts",
     register_diagnostic(span=$call, message="db.execute: write the query with the drizzle builder")
   },
   JsTemplateExpression(tag = `sql`, elements = $parts) as $template where {

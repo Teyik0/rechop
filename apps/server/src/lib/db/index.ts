@@ -4,10 +4,10 @@ import { DrizzleQueryError, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import type { HTTPError } from "elysia";
 
-import { relations } from "../../drizzle/relations";
-import type { languageCode } from "../modules/locales/model";
-import { instrument } from "./db-instrumentation";
-import { env } from "./env";
+import { relations } from "../../../drizzle/relations";
+import type { languageCode } from "../../modules/locales/model";
+import { env } from "../env";
+import { instrument } from "./instrumentation";
 import { setTenant } from "./tenant";
 
 export const db = drizzle({

@@ -3,7 +3,7 @@ import {
   deploymentEnvironment,
   env,
 } from "@spice-world/server/lib/env";
-import { SERVICE_NAME } from "@spice-world/server/lib/telemetry";
+import { SERVICE_NAME } from "@spice-world/server/lib/observability/telemetry";
 import type { DrainContext } from "evlog";
 import { initLogger } from "evlog";
 import { createAxiomDrain } from "evlog/axiom";

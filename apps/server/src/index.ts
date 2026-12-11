@@ -1,5 +1,5 @@
 import "@spice-world/server/lib/env";
-import { instrumentation } from "@spice-world/server/lib/telemetry";
+import { instrumentation } from "@spice-world/server/lib/observability/telemetry";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { collectionRouter } from "@spice-world/server/modules/collections";

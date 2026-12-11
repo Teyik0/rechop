@@ -54,7 +54,7 @@ DATABASE_URL=<url> bun load/serve-domain.ts spice-world localhost:4172
 DATABASE_URL=<url> bun load/serve-domain.ts --remove spice-world localhost:4172
 ```
 
-A server keeps a domain for 30 seconds (`lib/hosts.ts`): every instance stops serving and trusting a removed domain within that time. `--remove` then needs the server's environment (`lib/env.ts`), with `VERCEL_PURGE_TOKEN`, `VERCEL_PROJECT_IDS` and `VERCEL_TEAM_ID` to purge the CDN: it drops every response tagged `host:<domain>` (the store lookup on the API, the storefront pages), waits those 30 seconds and drops them again, since an instance can still answer from its memory until then. It fails when the CDN still rejects a purge after its retries: run the same command again, which purges the domains even when they are already removed. Wait for it to finish before giving the domain to another store, and detach the domain from the Vercel project too, so the CDN stops answering on it.
+A server keeps a domain for 30 seconds (`lib/hosts`): every instance stops serving and trusting a removed domain within that time. `--remove` then needs the server's environment (`lib/env.ts`), with `VERCEL_PURGE_TOKEN`, `VERCEL_PROJECT_IDS` and `VERCEL_TEAM_ID` to purge the CDN: it drops every response tagged `host:<domain>` (the store lookup on the API, the storefront pages), waits those 30 seconds and drops them again, since an instance can still answer from its memory until then. It fails when the CDN still rejects a purge after its retries: run the same command again, which purges the domains even when they are already removed. Wait for it to finish before giving the domain to another store, and detach the domain from the Vercel project too, so the CDN stops answering on it.
 
 ### `load.test.ts`
 
