@@ -318,21 +318,24 @@ describe.concurrent("Sales isolation", () => {
     });
     const { discounts } = treaty(discountRouter, { headers: { cookie: ours } });
     const discount = discounts({ id: automatic.data.id });
-    const [one, list, patched, deleted, own] = await Promise.all([
+    const edit = {
+      kind: "PERCENT",
+      value: 20,
+      appliesTo: "ORDER",
+      minSubtotal: 0,
+      oncePerCustomer: false,
+      active: true,
+      startsAt: automatic.data.startsAt,
+      endsAt: null,
+    } as const;
+    const version = { headers: { "x-version": automatic.data.version } };
+    const [one, list, patched, renamed, deleted, own] = await Promise.all([
       discount.get(),
       discounts.get({ query: { q: name } }),
+      discount.patch(edit, version),
       discount.patch(
-        {
-          kind: "PERCENT",
-          value: 20,
-          appliesTo: "ORDER",
-          minSubtotal: 0,
-          oncePerCustomer: false,
-          active: true,
-          startsAt: automatic.data.startsAt,
-          endsAt: null,
-        },
-        { headers: { "x-version": automatic.data.version } },
+        { ...edit, translations: { create: named(name) } },
+        version,
       ),
       discount.delete(),
       theirs.discounts({ id: automatic.data.id }).get(),
@@ -340,6 +343,7 @@ describe.concurrent("Sales isolation", () => {
     const notFound = { status: 404, value: { code: "DISCOUNT_NOT_FOUND" } };
     expect(one.error).toMatchObject(notFound);
     expect(patched.error).toMatchObject(notFound);
+    expect(renamed.error).toMatchObject(notFound);
     expect(deleted.error).toMatchObject(notFound);
     expect(list.data).toEqual([]);
     expect(own.data).toMatchObject({ id: automatic.data.id, value: 10 });
