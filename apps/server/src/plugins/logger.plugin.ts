@@ -2,6 +2,7 @@ import "@spice-world/server/lib/evlog";
 
 import { getCurrentSpan } from "@elysia/opentelemetry";
 import { env } from "@spice-world/server/lib/env";
+import { meter } from "@spice-world/server/lib/telemetry";
 import { DrizzleQueryError } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { FrameworkRequestHandle } from "evlog/toolkit";
@@ -30,11 +31,18 @@ const integration = defineFrameworkIntegration<Request>({
 });
 
 const requests = new WeakMap<Request, FrameworkRequestHandle>();
+const starts = new WeakMap<Request, number>();
+
+const requestDuration = meter.createHistogram("http.server.request.duration", {
+  unit: "s",
+  description: "Duration of HTTP server requests",
+});
 
 export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
   .wrap((fetch) => (request, ...rest) => {
     const handle = integration.start(request);
     requests.set(request, handle);
+    starts.set(request, performance.now());
     return handle.runWith(() => fetch(request, ...rest));
   })
   .derive("global", () => {
@@ -69,23 +77,36 @@ export const loggerPlugin = new Elysia({ normalize: false, name: "logger" })
       },
     );
   })
-  .onAfterResponse("global", ({ body, defer, request, responseValue, set }) => {
-    const handle = requests.get(request);
-    if (!handle) {
-      return;
-    }
-    const { status } = responseValue instanceof Response ? responseValue : set;
-    const sent = Number(status ?? 200);
-    const code = request.signal.aborted && sent < 500 ? 499 : sent;
+  .onAfterResponse(
+    "global",
+    ({ body, defer, request, responseValue, route, set }) => {
+      const handle = requests.get(request);
+      if (!handle) {
+        return;
+      }
+      const { status } =
+        responseValue instanceof Response ? responseValue : set;
+      const sent = Number(status ?? 200);
+      const code = request.signal.aborted && sent < 500 ? 499 : sent;
 
-    if (code >= 400 || env.NODE_ENV === "development") {
-      handle.logger.set({ body });
-    }
-    if (code >= 400) {
-      handle.logger.setLevel(code >= 500 ? "error" : "warn");
-    }
-    // Deferred so that route afterResponse hooks can still write to the log
-    defer(async () => {
-      await handle.finish({ status: code });
-    });
-  });
+      const start = starts.get(request);
+      if (start !== undefined) {
+        requestDuration.record((performance.now() - start) / 1000, {
+          "http.request.method": request.method,
+          "http.route": route,
+          "http.response.status_code": code,
+        });
+      }
+
+      if (code >= 400 || env.NODE_ENV === "development") {
+        handle.logger.set({ body });
+      }
+      if (code >= 400) {
+        handle.logger.setLevel(code >= 500 ? "error" : "warn");
+      }
+      // Deferred so that route afterResponse hooks can still write to the log
+      defer(async () => {
+        await handle.finish({ status: code });
+      });
+    },
+  );
