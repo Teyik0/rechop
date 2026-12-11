@@ -491,6 +491,22 @@ describe.concurrent("shop MCP", () => {
     expect(tools.status).toBe(200);
   });
 
+  test("serves the shop to a grant that also holds admin scopes", async () => {
+    const { cookie } = await createSession(testDb);
+    const clientId = await registerClient();
+    const { oauthQuery, verifier } = await authorize(cookie, clientId, {
+      scope: "mcp:read shop:read",
+      resource: shopMcpResourceUrl,
+    });
+    const consented = await consent(cookie, oauthQuery, shopMcpResourceUrl);
+    const { url } = (await consented.json()) as { url: string };
+    const token = await exchange(clientId, url, verifier, shopMcpResourceUrl);
+
+    expect((await rpc(shopMcpResourceUrl, token, "tools/list")).status).toBe(
+      200,
+    );
+  });
+
   test("sends a member without an active organization to pick one before consent", async () => {
     const [owner, colleague] = await Promise.all([
       createSession(testDb),

@@ -43,13 +43,13 @@ import {
   organization,
   twoFactor,
 } from "better-auth/plugins";
-import { and, asc, eq, max, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import type { MacroTypeLambda } from "elysia";
 import { Elysia, macroType } from "elysia";
 import { Resend } from "resend";
 import type Stripe from "stripe";
 
-import { memberTable, sessionTable, userTable } from "../../drizzle/schema";
+import { memberTable, userTable } from "../../drizzle/schema";
 import { orderService } from "../modules/orders/service";
 import { isFullyRefunded } from "../modules/orders/stripe";
 import {
@@ -112,22 +112,29 @@ const lastActiveOrganization = async (userId: string) => {
   const [last] = await db
     .select({ id: memberTable.organizationId })
     .from(memberTable)
-    .leftJoin(
-      sessionTable,
-      and(
-        eq(sessionTable.userId, memberTable.userId),
-        eq(sessionTable.activeOrganizationId, memberTable.organizationId),
-      ),
-    )
     .where(eq(memberTable.userId, userId))
-    .groupBy(memberTable.organizationId, memberTable.createdAt)
     .orderBy(
-      sql`${max(sessionTable.updatedAt)} desc nulls last`,
+      sql`${memberTable.lastActiveAt} desc nulls last`,
       asc(memberTable.createdAt),
       asc(memberTable.organizationId),
     )
     .limit(1);
   return last?.id ?? null;
+};
+
+const markOrganizationUsed = async (session: object & { userId: string }) => {
+  const organizationId = activeOrganizationOf(session);
+  if (organizationId) {
+    await db
+      .update(memberTable)
+      .set({ lastActiveAt: sql`now()` })
+      .where(
+        and(
+          eq(memberTable.userId, session.userId),
+          eq(memberTable.organizationId, organizationId),
+        ),
+      );
+  }
 };
 
 export const auth = betterAuth({
@@ -147,6 +154,15 @@ export const auth = betterAuth({
   trustedOrigins: origins,
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (ctx.request && ctx.path.startsWith("/organization/")) {
+        const session = await getSessionFromCtx<UserRow>(ctx, {
+          disableCookieCache: true,
+        });
+        if (!(session && isActive(session.user))) {
+          throw new APIError("UNAUTHORIZED");
+        }
+        return;
+      }
       if (ctx.path === "/oauth2/consent") {
         const session = await getSessionFromCtx<UserRow>(ctx, {
           disableCookieCache: true,
@@ -200,6 +216,10 @@ export const auth = betterAuth({
             activeOrganizationId: await lastActiveOrganization(session.userId),
           },
         }),
+        after: markOrganizationUsed,
+      },
+      update: {
+        after: markOrganizationUsed,
       },
     },
   },

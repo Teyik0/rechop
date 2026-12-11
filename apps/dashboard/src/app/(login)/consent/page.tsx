@@ -177,7 +177,7 @@ function Consent({
   const decide = (accept: boolean) => {
     setError(undefined);
     startTransition(async () => {
-      if (accept && organization && organization !== organizationId) {
+      if (accept && organization) {
         const { error: switchFailure } =
           await authClient.organization.setActive({
             organizationId: organization,

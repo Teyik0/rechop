@@ -14,7 +14,8 @@ CREATE TABLE "member" (
 	"organizationId" text NOT NULL,
 	"userId" text NOT NULL,
 	"role" text DEFAULT 'member' NOT NULL,
-	"createdAt" timestamp(3) with time zone NOT NULL
+	"createdAt" timestamp(3) with time zone NOT NULL,
+	"lastActiveAt" timestamp(3) with time zone
 );
 --> statement-breakpoint
 CREATE TABLE "organization" (

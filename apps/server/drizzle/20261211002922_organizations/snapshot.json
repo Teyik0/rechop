@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "3eb24c51-e332-4361-93ab-9f63e05b9346",
+  "id": "382e9c85-ee45-4f8e-9e13-8ba0e9a09ca3",
   "prevIds": [
     "46d6d206-3969-45ff-ad19-155e66599701",
     "2f6f4d14-dd7c-4d8f-bb6a-9ff898c47938"
@@ -571,6 +571,22 @@
         "type": "timestamp(3) with time zone",
         "typeSchema": null,
         "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "member",
+        "name": "lastActiveAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": false,
         "dimensions": 0,
         "default": null,
         "generated": null,

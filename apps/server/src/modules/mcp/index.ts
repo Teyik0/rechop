@@ -28,7 +28,7 @@ import {
 } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
-import { and, eq, getTableColumns, isNull, lt } from "drizzle-orm";
+import { and, eq, getTableColumns, lt } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
 import { Elysia } from "elysia";
 import { log } from "evlog";
@@ -192,7 +192,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
               eq(oauthConsentTable.clientId, clientId),
               organizationId
                 ? eq(oauthConsentTable.referenceId, organizationId)
-                : isNull(oauthConsentTable.referenceId),
+                : undefined,
               lt(
                 oauthConsentTable.createdAt,
                 new Date((Number(claims.iat) + 1) * 1000),

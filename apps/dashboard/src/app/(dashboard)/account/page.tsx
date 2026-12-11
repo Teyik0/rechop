@@ -87,10 +87,14 @@ export const route = defineRoute("/(dashboard)/account/")
       if (organization.error) {
         throw new Error(organization.error.message);
       }
+      if (apiKeys.error && apiKeys.error.status !== 403) {
+        throw apiKeys.error;
+      }
       return {
         accounts: accounts.data,
         apiKeys: apiKeys.error ? null : apiKeys.data,
         apps: apps.data,
+        organizationId: organization.data?.id,
         organizationName: organization.data?.name ?? "your organization",
         passkeys: passkeys.data,
         sessions: sessions.data,
@@ -131,6 +135,7 @@ export const route = defineRoute("/(dashboard)/account/")
             accounts,
             apiKeys,
             apps,
+            organizationId,
             organizationName,
             passkeys,
             sessions,
@@ -243,6 +248,7 @@ export const route = defineRoute("/(dashboard)/account/")
                         {apiKeys ? (
                           <ApiKeysCard
                             apiKeys={apiKeys}
+                            key={organizationId}
                             organizationName={organizationName}
                           />
                         ) : null}

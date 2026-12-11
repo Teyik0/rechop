@@ -1107,6 +1107,7 @@ export const memberTable = pgTable(
       .references(() => userTable.id, { onDelete: "cascade" }),
     role: text().default("member").notNull(),
     createdAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+    lastActiveAt: timestamp({ precision: 3, withTimezone: true }),
   },
   (table) => [
     uniqueIndex("member_organizationId_userId_key").on(

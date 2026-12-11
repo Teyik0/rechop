@@ -7,9 +7,9 @@ import { ordersRouter } from "@spice-world/server/modules/orders";
 import { userRouter } from "@spice-world/server/modules/users";
 import { auth, authHandler } from "@spice-world/server/plugins/auth.plugin";
 import { symmetricDecrypt } from "better-auth/crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
-import { userTable } from "../drizzle/schema";
+import { memberTable, userTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { COMPROMISED_PASSWORD, lastEmailTo } from "./utils/auth-services";
 import {
@@ -394,6 +394,83 @@ describe.concurrent("session freshness", () => {
     });
     expect(
       (await auth.api.getSession({ headers: await signIn() }))?.session,
+    ).toMatchObject({ activeOrganizationId: other.id });
+  });
+
+  test("a banned owner can no longer change the organization", async () => {
+    const [owner, colleague, staff] = await Promise.all([
+      createSession(testDb),
+      signedInUser(),
+      createSession(testDb, "customer", { role: "admin" }),
+    ]);
+    const organizationId = String(owner.organizationId);
+    await auth.api.addMember({
+      body: { userId: colleague.userId, organizationId, role: "member" },
+    });
+    await auth.api.banUser({
+      body: { userId: owner.userId },
+      headers: { cookie: staff.cookie },
+    });
+
+    const response = await authHandler(
+      new Request("http://api.internal/api/auth/organization/remove-member", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:5174",
+          cookie: owner.cookie,
+        },
+        body: JSON.stringify({
+          memberIdOrEmail: colleague.email,
+          organizationId,
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(
+      await testDb.db.$count(
+        memberTable,
+        and(
+          eq(memberTable.userId, colleague.userId),
+          eq(memberTable.organizationId, organizationId),
+        ),
+      ),
+    ).toBe(1);
+  });
+
+  test("a sign-in after signing out resumes the organization used last", async () => {
+    const { email, headers, userId } = await signedInUser();
+    const [first, second] = await Promise.all(
+      ["first", "second"].map((name) =>
+        auth.api.createOrganization({
+          body: { name, slug: randomLowerString(16), userId },
+        }),
+      ),
+    );
+    expectDefined(first);
+    expectDefined(second);
+    const session = await auth.api.getSession({ headers });
+    const other =
+      session?.session.activeOrganizationId === first.id ? second : first;
+    await auth.api.setActiveOrganization({
+      body: { organizationId: other.id },
+      headers,
+    });
+    await auth.api.signOut({ headers });
+
+    const { headers: signedIn } = await auth.api.signInEmail({
+      body: { email, password },
+      returnHeaders: true,
+    });
+    const cookie = signedIn
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+
+    expect(
+      (await auth.api.getSession({ headers: new Headers({ cookie }) }))
+        ?.session,
     ).toMatchObject({ activeOrganizationId: other.id });
   });
 
