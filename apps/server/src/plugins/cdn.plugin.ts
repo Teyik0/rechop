@@ -32,7 +32,7 @@ const packTags = (id: string, variants: { slots?: Slots }[]) => {
       ),
     ),
   ];
-  return tags.length < MAX_TAGS ? tags : undefined;
+  return tags;
 };
 
 /**
@@ -103,6 +103,9 @@ export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
           tag.store(storeId),
           ...(locale ? [tag.storeLocale(storeId, locale)] : []),
         );
+      }
+      if (tags.length > MAX_TAGS) {
+        return;
       }
       set.headers["cache-control"] = CACHE_CONTROL;
       set.headers["vercel-cache-tag"] = tags.join(",");

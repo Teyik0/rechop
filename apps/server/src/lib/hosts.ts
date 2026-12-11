@@ -24,26 +24,36 @@ const hosts = new Map<
 
 export const allowedHosts = [...platformHosts];
 
-const syncAllowedHosts = () => {
-  const now = Date.now();
-  const live = [...hosts].flatMap(([host, { expires, store }]) =>
-    store && expires > now ? [host] : [],
-  );
-  allowedHosts.splice(0, allowedHosts.length, ...platformHosts, ...live);
+let generation = 0;
+
+const allow = (host: string, served: boolean) => {
+  const at = allowedHosts.indexOf(host);
+  if (served && at === -1) {
+    allowedHosts.push(host);
+  } else if (!served && at !== -1 && !platformHosts.includes(host)) {
+    allowedHosts.splice(at, 1);
+  }
 };
 
-export async function storeOfHost(host: string) {
+export async function storeOfHost(
+  host: string,
+): Promise<HostStore | undefined> {
   const key = host.toLowerCase();
   const hit = hosts.get(key);
   if (hit && hit.expires > Date.now()) {
     return hit.store;
   }
+  const read = generation;
+  const store = await hostStore(key);
+  if (read !== generation) {
+    return await storeOfHost(key);
+  }
   if (hosts.size >= MAX_HOSTS) {
     hosts.clear();
+    allowedHosts.splice(0, allowedHosts.length, ...platformHosts);
   }
-  const store = await hostStore(key);
   hosts.set(key, { expires: Date.now() + TTL_MS, store });
-  syncAllowedHosts();
+  allow(key, Boolean(store));
   return store;
 }
 
@@ -65,25 +75,12 @@ export const isTrustedOrigin = async (origin: string | null | undefined) =>
     (platformOrigins.includes(origin) || (await storeOfOrigin(origin))),
   );
 
-export const wasTrusted = (origin: string | null) => {
-  const url = parse(origin);
-  if (!(origin && url)) {
-    return false;
-  }
-  const hit = hosts.get(url.host);
-  return (
-    platformOrigins.includes(origin) ||
-    Boolean(
-      hit?.store && hit.expires > Date.now() && originOf(url.host) === origin,
-    )
-  );
-};
-
 export const forgetHosts = (written: readonly string[]) => {
+  generation += 1;
   for (const host of written) {
     hosts.delete(host);
+    allow(host, false);
   }
-  syncAllowedHosts();
 };
 
 export async function storeOfShopMcp(resource: string) {

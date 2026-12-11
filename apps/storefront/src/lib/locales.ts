@@ -1,4 +1,5 @@
 import type { languageCode } from "@spice-world/server/modules/locales/model";
+import { notFound } from "@teyik0/furin";
 
 import { baseLocale, isLocale } from "../paraglide/runtime";
 
@@ -8,7 +9,7 @@ export const shopLocales = (
   const locales = languages.map(({ code }) => code).filter(isLocale);
   const [first] = locales;
   if (first === undefined) {
-    throw new Error("No live language has interface messages.");
+    notFound();
   }
   const preferred = languages.find(({ isDefault }) => isDefault)?.code;
   const defaultLocale =

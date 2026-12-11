@@ -6,6 +6,7 @@ import { status } from "elysia";
 
 import { storeLocaleTable, storeTable } from "../../../drizzle/schema";
 import {
+  StoreDomainsFull,
   StoreDomainTaken,
   StoreHandleReserved,
   StoreHandleTaken,
@@ -82,7 +83,7 @@ export const storeService = {
   }: StoreModel.storeParams &
     StoreModel.patchBody & { organizationId: string }) {
     const outcome = await catchConstraints(
-      [StoreDomainTaken],
+      [StoreDomainTaken, StoreDomainsFull],
       withTenant(organizationId, async (tx) => {
         const live = await lockLiveLocales(tx);
         const [store] = await tx

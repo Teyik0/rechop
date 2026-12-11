@@ -38,6 +38,15 @@ export class StoreDomainTaken extends HTTPError.id(
   override readonly detail = "Another store already serves this domain";
 }
 
+export class StoreDomainsFull extends HTTPError.id(
+  "STORE_DOMAINS_FULL",
+  "Conflict",
+) {
+  static readonly constraints = ["23514:StoreDomain_limit_check"];
+  override readonly detail =
+    "A store serves at most 10 domains: remove one, in the same call or before.";
+}
+
 export class StoreLocaleIsDefault extends HTTPError.id(
   "STORE_LOCALE_IS_DEFAULT",
   "Conflict",

@@ -1,13 +1,9 @@
 import type { UnwrapSchema } from "elysia";
 
+import { originOf } from "../../lib/origins";
 import { localeCode, MAX_LOCALES } from "../locales/model";
 import { t, uuid } from "../shared";
-import {
-  MAX_STORE_DOMAINS,
-  MAX_STORES,
-  STORE_HANDLE,
-  STORE_HOST,
-} from "./constants";
+import { MAX_STORE_DOMAINS, STORE_HANDLE, STORE_HOST } from "./constants";
 
 export const handle = t.String({
   pattern: STORE_HANDLE.source,
@@ -21,6 +17,13 @@ export const host = t.String({
   description:
     "A domain as browsers send it in Host: lowercase, with its port if any.",
 });
+
+const domain = t.Refine(
+  host,
+  (value: string) => URL.parse(originOf(value))?.host === value,
+  () =>
+    "A domain as browsers send it: no default port (443, or 80 on localhost), and a port up to 65535.",
+);
 
 export const storeName = t.String({ minLength: 1, maxLength: 100 });
 
@@ -59,7 +62,7 @@ export const storeResult = t.ObjectClosed({
 });
 export type storeResult = UnwrapSchema<typeof storeResult>;
 
-export const storeList = t.Array(storeResult, { maxItems: MAX_STORES });
+export const storeList = t.ArrayUnbounded(storeResult);
 
 const servedLocales = t.Array(localeCode, {
   minItems: 1,
@@ -74,7 +77,7 @@ export const postBody = t.Refine(
     locales: servedLocales,
     defaultLocale: localeCode,
     domains: t.Optional(
-      t.Array(host, { maxItems: MAX_STORE_DOMAINS, uniqueItems: true }),
+      t.Array(domain, { maxItems: MAX_STORE_DOMAINS, uniqueItems: true }),
     ),
   }),
   ({ locales: served, defaultLocale }) => served.includes(defaultLocale),
@@ -86,6 +89,6 @@ export const patchBody = t.ObjectClosed({
   name: t.Optional(storeName),
   defaultLocale: t.Optional(localeCode),
   locales: t.Optional(t.References("Language", MAX_LOCALES, localeCode)),
-  domains: t.Optional(t.References("Domain", MAX_STORE_DOMAINS, host)),
+  domains: t.Optional(t.References("Domain", MAX_STORE_DOMAINS, domain)),
 });
 export type patchBody = UnwrapSchema<typeof patchBody>;

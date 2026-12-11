@@ -10,4 +10,3 @@ export const STORE_HOST = new RegExp(
 );
 
 export const MAX_STORE_DOMAINS = 10;
-export const MAX_STORES = 100;

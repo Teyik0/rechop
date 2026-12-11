@@ -245,6 +245,52 @@ describe.concurrent("Stores", () => {
     });
   });
 
+  test("refuses a domain written another way than browsers send it", async () => {
+    const store = await createStore({ domains: [] });
+    const host = domain();
+    const [defaultPort, outOfRange, loopbackPort] = await Promise.all(
+      [`${host}:443`, `${host}:65536`, "localhost:80"].map((alias) =>
+        stores({ storeId: store.id }).patch({ domains: { add: [alias] } }),
+      ),
+    );
+    expect(defaultPort?.error).toMatchObject({ status: 422 });
+    expect(outOfRange?.error).toMatchObject({ status: 422 });
+    expect(loopbackPort?.error).toMatchObject({ status: 422 });
+    const created = await stores.post({
+      name: "Aliased",
+      handle: `shop-${randomLowerString(10)}`,
+      locales: [LOCALE],
+      defaultLocale: LOCALE,
+      domains: [`${host}:443`],
+    });
+    expect(created.error).toMatchObject({ status: 422 });
+    const { data } = await stores({ storeId: store.id }).get();
+    expect(data?.domains).toEqual([]);
+  });
+
+  test("serves at most ten domains a store, and swaps one in the same call", async () => {
+    const hosts = Array.from({ length: 10 }, domain);
+    const store = await createStore({ domains: hosts });
+    const extra = domain();
+    const full = await stores({ storeId: store.id }).patch({
+      domains: { add: [extra] },
+    });
+    expect(full.error).toMatchObject({
+      status: 409,
+      value: { code: "STORE_DOMAINS_FULL" },
+    });
+    expect(await allowedOrigin(extra)).toBeNull();
+    const [first] = hosts;
+    expectDefined(first);
+    const { data, error } = await stores({ storeId: store.id }).patch({
+      domains: { add: [extra], remove: [first] },
+    });
+    expect(error).toBeNull();
+    expect(data?.domains).toHaveLength(10);
+    expect(data?.domains).toContain(extra);
+    expect(data?.domains).not.toContain(first);
+  });
+
   test("refuses a handle another store uses or that names a platform host", async () => {
     const store = await createStore();
     const [taken, reserved] = await Promise.all([

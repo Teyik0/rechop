@@ -46,6 +46,24 @@ CREATE FUNCTION host_store(requested text) RETURNS TABLE ("id" uuid, "organizati
         JOIN "Store" ON "Store"."id" = "StoreDomain"."storeId"
         WHERE "StoreDomain"."host" = requested AND "Store"."archivedAt" IS NULL $$;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION host_store(text) FROM PUBLIC;--> statement-breakpoint
+CREATE FUNCTION "StoreDomain_limit"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM 1 FROM "Store"
+    WHERE id IN (SELECT "storeId" FROM added)
+    ORDER BY id FOR NO KEY UPDATE;
+  IF EXISTS (
+    SELECT 1 FROM "StoreDomain"
+    WHERE "storeId" IN (SELECT "storeId" FROM added)
+    GROUP BY "storeId"
+    HAVING count(*) > 10
+  ) THEN
+    RAISE EXCEPTION 'A store serves at most 10 domains'
+      USING ERRCODE = 'check_violation', TABLE = 'StoreDomain', CONSTRAINT = 'StoreDomain_limit_check';
+  END IF;
+  RETURN NULL;
+END $$;--> statement-breakpoint
+CREATE TRIGGER "StoreDomain_limit_check" AFTER INSERT ON "StoreDomain"
+  REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION "StoreDomain_limit"();--> statement-breakpoint
 INSERT INTO "Store" ("id", "organizationId", "handle", "name") SELECT uuidv7(), "id", 'spice-world', 'Spice World' FROM "organization" WHERE "slug" = 'spice-world';--> statement-breakpoint
 INSERT INTO "StoreLocale" ("storeId", "locale", "organizationId", "isDefault") SELECT "Store"."id", "Locale"."code", "Store"."organizationId", "Locale"."isDefault" FROM "Store" CROSS JOIN "Locale" WHERE "Locale"."enabled";--> statement-breakpoint
 INSERT INTO "StoreDomain" ("host", "storeId", "organizationId") SELECT 'spice-world-storefront.vercel.app', "id", "organizationId" FROM "Store";;--> statement-breakpoint
