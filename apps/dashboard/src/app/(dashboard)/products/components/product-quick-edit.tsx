@@ -571,7 +571,7 @@ function PackPeek({
             <p className="text-xs">
               {variant.choice || variant.available === null
                 ? label(variant.stockState)
-                : `${formatCount(variant.available)} can be assembled`}
+                : `${formatCount(variant.available)} available`}
             </p>
           </section>
         ))}

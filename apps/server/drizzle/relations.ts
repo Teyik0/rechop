@@ -74,6 +74,10 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.product.id,
     }),
     stock: r.many.variantInventory(),
+    readyStock: r.one.inventory({
+      from: r.productVariant.readyStockId,
+      to: r.inventory.id,
+    }),
     names: r.many.bundleVariantTranslation({
       from: r.productVariant.id,
       to: r.bundleVariantTranslation.variantId,

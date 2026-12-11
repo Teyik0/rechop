@@ -1,5 +1,5 @@
 import { db } from "@spice-world/server/lib/db";
-import { inArray } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 
 import {
   collectionTable,
@@ -13,8 +13,10 @@ import {
   BundleCollectionNotFound,
   ProductCategoryNotFound,
   ProductCollectionNotFound,
+  ReadyStockInBundle,
   StockNotFound,
 } from "../errors";
+import { isReadyStock } from "./ready";
 
 const missingFrom = async (
   table: typeof collectionTable | typeof inventoryTable,
@@ -30,6 +32,21 @@ const missingFrom = async (
   const found = new Set(rows.map((row) => row.id));
   return ids.filter((id) => !found.has(id));
 };
+
+const readyStocks = async (ids: string[]) =>
+  ids.length
+    ? (
+        await db
+          .select({ id: inventoryTable.id })
+          .from(inventoryTable)
+          .where(
+            and(
+              inArray(inventoryTable.id, ids),
+              isReadyStock(inventoryTable.id),
+            ),
+          )
+      ).map(({ id }) => id)
+    : [];
 
 export async function missingReferences({
   category,
@@ -48,12 +65,15 @@ export async function missingReferences({
   offeredCollectionIds?: string[];
   texts?: { [code in languageCode]?: unknown };
 }) {
-  const [locales, collections, inventories, offered] = await Promise.all([
-    texts ? db.select(localeColumns).from(localeTable) : [],
-    missingFrom(collectionTable, collectionIds),
-    missingFrom(inventoryTable, inventoryIds),
-    missingFrom(collectionTable, offeredCollectionIds),
-  ]);
+  const [locales, collections, inventories, offered, ready] = await Promise.all(
+    [
+      texts ? db.select(localeColumns).from(localeTable) : [],
+      missingFrom(collectionTable, collectionIds),
+      missingFrom(inventoryTable, inventoryIds),
+      missingFrom(collectionTable, offeredCollectionIds),
+      readyStocks(inventoryIds),
+    ],
+  );
   return [
     ...(texts
       ? translationProblems(locales, {
@@ -68,5 +88,6 @@ export async function missingReferences({
       : []),
     ...(inventories.length ? [new StockNotFound(inventories)] : []),
     ...(offered.length ? [new BundleCollectionNotFound(offered)] : []),
+    ...(ready.length ? [new ReadyStockInBundle(ready)] : []),
   ];
 }

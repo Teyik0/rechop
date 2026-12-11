@@ -64,6 +64,8 @@ export async function refreshListing(
     : [];
   const packs = packStats(tx, among, fillChoices(draws));
   const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
+  const ready = alias(inventoryTable, "ready");
+  const readyLeft = sql`max(${ready.onHand} - ${ready.reserved})`;
   const variants = tx
     .select({
       productId: productVariantTable.productId,
@@ -73,10 +75,10 @@ export async function refreshListing(
         ),
       alone: sql<boolean>`not ${productVariantTable.bundleOnly}`.as("alone"),
       sellable:
-        sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${available} >= ${quantityPerUnit}), true) end`.as(
+        sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${available} >= ${quantityPerUnit}), true) or coalesce(${readyLeft} >= 1, false) end`.as(
           "sellable",
         ),
-      low: sql<boolean>`case when ${choice} then bool_or(${packs.low}) else coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId} or ${productTable.kind} = 'BUNDLE'), false) end`.as(
+      low: sql<boolean>`case when ${choice} then bool_or(${packs.low}) else coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId} or ${productTable.kind} = 'BUNDLE'), false) and coalesce(${readyLeft} <= max(${ready.lowStockAt}), true) end`.as(
         "low",
       ),
     })
@@ -100,6 +102,7 @@ export async function refreshListing(
       eq(inventoryTable.id, variantInventoryTable.inventoryId),
     )
     .leftJoin(packs, eq(packs.variantId, productVariantTable.id))
+    .leftJoin(ready, eq(ready.id, productVariantTable.readyStockId))
     .where(among(productVariantTable.productId))
     .groupBy(productVariantTable.id)
     .as("variants");
@@ -262,22 +265,34 @@ export const crossedConsumers = async (
       : [],
   );
   const choices = await crossedChoicePacks(tx, moves);
-  if (!(crossing.length || lowered.length)) {
-    return choices;
-  }
-  const rows = await tx
-    .selectDistinct({ productId })
-    .from(variantInventoryTable)
-    .innerJoin(productTable, eq(productTable.id, productId))
-    .where(
-      or(
-        ...crossing,
-        lowered.length
-          ? and(inArray(inventoryId, lowered), eq(productTable.kind, "BUNDLE"))
-          : undefined,
-      ),
-    );
-  const consumers = rows.map((row) => row.productId);
+  const emptied = moves.flatMap(({ id, before, after }) =>
+    Math.min(before, after) < 1 && Math.max(before, after) >= 1 ? [id] : [],
+  );
+  const ready = emptied.length
+    ? await tx
+        .selectDistinct({ productId: productVariantTable.productId })
+        .from(productVariantTable)
+        .where(inArray(productVariantTable.readyStockId, emptied))
+    : [];
+  const rows =
+    crossing.length || lowered.length
+      ? await tx
+          .selectDistinct({ productId })
+          .from(variantInventoryTable)
+          .innerJoin(productTable, eq(productTable.id, productId))
+          .where(
+            or(
+              ...crossing,
+              lowered.length
+                ? and(
+                    inArray(inventoryId, lowered),
+                    eq(productTable.kind, "BUNDLE"),
+                  )
+                : undefined,
+            ),
+          )
+      : [];
+  const consumers = [...rows, ...ready].map((row) => row.productId);
   return {
     refresh: [...new Set([...consumers, ...choices.refresh])],
     purge: [...new Set([...consumers, ...choices.purge])],

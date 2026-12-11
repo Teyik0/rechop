@@ -55,6 +55,7 @@ import {
   label,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
+import { AssembleDialog } from "./pack-assembly";
 import type {
   Found,
   OptionDraft,
@@ -614,10 +615,22 @@ function Summary({ variant }: { variant: VariantDraft }) {
   );
 }
 
+const readyLead = (ready: number, available: number) => {
+  const more = available - ready;
+  if (!ready) {
+    return `${formatCount(more)} can be assembled now.`;
+  }
+  return `${formatCount(ready)} ready-made, ${more ? `${formatCount(more)} more` : "none more"} can be assembled now.`;
+};
+
 function AssembleNote({
+  packName,
+  onAssembled,
   saved,
   variant,
 }: {
+  onAssembled: () => void;
+  packName: string;
   saved?: Pack["variants"][number];
   variant: VariantDraft;
 }) {
@@ -633,8 +646,10 @@ function AssembleNote({
   let tone = "bg-muted/60";
   if (variant.slots.some(isChoice)) {
     lead = "Its stock depends on the customer’s picks.";
-  } else if (saved?.available !== null && saved?.available !== undefined) {
-    lead = `${formatCount(saved.available)} can be assembled now.`;
+  } else if (!saved) {
+    text = `${text} Save the pack to assemble some ahead.`;
+  } else if (saved.available !== null) {
+    lead = readyLead(saved.ready ?? 0, saved.available);
   }
   if (saved?.stockState === "out") {
     lead = "Out of stock: it can’t be assembled now.";
@@ -645,10 +660,36 @@ function AssembleNote({
   if (limiting.length) {
     text = `${names} ${limiting.length === 1 ? "limits" : "limit"} it. ${text}`;
   }
+  const assemblable = saved && !saved.choice && saved.available !== null;
+  const ready = saved?.ready ?? 0;
   return (
-    <p className={`rounded-lg px-3 py-2.5 text-sm ${tone}`} role="status">
-      <span className="font-medium">{lead}</span> {text}
-    </p>
+    <div
+      className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg px-3 py-2.5 ${tone}`}
+    >
+      <p className="min-w-0 flex-1 basis-64 text-sm" role="status">
+        <span className="font-medium">{lead}</span> {text}
+      </p>
+      {assemblable ? (
+        <div className="flex shrink-0 gap-2">
+          {ready ? (
+            <AssembleDialog
+              available={ready}
+              mode="disassemble"
+              name={packName}
+              onAssembled={onAssembled}
+              variantId={saved.id}
+            />
+          ) : null}
+          <AssembleDialog
+            available={(saved.available ?? 0) - ready}
+            mode="assemble"
+            name={packName}
+            onAssembled={onAssembled}
+            variantId={saved.id}
+          />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -727,6 +768,7 @@ function VariantFields({
 
 export function PackVariants({
   errors,
+  onAssembled,
   onChange,
   onSelect,
   pack,
@@ -735,6 +777,7 @@ export function PackVariants({
   value,
 }: {
   errors: Partial<Record<string, string>>;
+  onAssembled: () => void;
   onChange: (variants: VariantDraft[]) => void;
   onSelect: (key: string | undefined) => void;
   pack?: Pack;
@@ -911,6 +954,8 @@ export function PackVariants({
 
           <Summary variant={selected} />
           <AssembleNote
+            onAssembled={onAssembled}
+            packName={nameOf(selected, value.indexOf(selected))}
             saved={pack?.variants.find(({ id }) => id === selected.id)}
             variant={selected}
           />

@@ -1,6 +1,7 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { db, SNAPSHOT } from "@spice-world/server/lib/db";
-import { and, asc, eq, ilike, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, ne, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import {
   attributeValueToProductVariantTable,
@@ -16,6 +17,7 @@ import type * as ProductModel from "../model";
 import { MAX_COMPONENT_HITS } from "../model";
 import { availableOf, pickView, stateOf } from "./bundle-view";
 import { componentProduct, pickableVariant } from "./queries";
+import { isReadyStock } from "./ready";
 
 const wordMatches = (tx: Tx, q: string) =>
   q
@@ -59,6 +61,10 @@ const wordMatches = (tx: Tx, q: string) =>
       );
     });
 
+const notReady = {
+  RAW: (stock: { id: AnyPgColumn }) => sql`not ${isReadyStock(stock.id)}`,
+};
+
 export async function searchComponents(
   query: ProductModel.componentsQuery,
 ): Promise<ProductModel.componentsResult> {
@@ -68,12 +74,12 @@ export async function searchComponents(
       "ids" in query
         ? {
             variants: [inArray(productVariantTable.id, query.ids)],
-            stocks: { id: { in: query.ids } },
+            stocks: { id: { in: query.ids }, ...notReady },
             collections: { id: { in: query.ids } },
           }
         : {
             variants: wordMatches(tx, query.q),
-            stocks: { name: { ilike: likePattern(query.q) } },
+            stocks: { name: { ilike: likePattern(query.q) }, ...notReady },
             collections: {
               translations: { name: { ilike: likePattern(query.q) } },
             },

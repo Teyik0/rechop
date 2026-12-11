@@ -7,6 +7,8 @@ import {
   bundleSlotTable,
   collectionProductTable,
   inventoryTable,
+  orderItemInventoryTable,
+  orderItemTable,
   productTable,
   productTranslationTable,
   productVariantTable,
@@ -383,6 +385,11 @@ export function allocate(total: number, weights: number[]) {
   return shares.map(Number);
 }
 
+interface Taken {
+  inventoryId: string;
+  quantity: number;
+}
+
 export type ChildLine = Omit<
   CartLine,
   | "configKey"
@@ -390,11 +397,14 @@ export type ChildLine = Omit<
   | "discountAmount"
   | "key"
   | "productId"
+  | "ready"
+  | "stock"
   | "variantId"
 > & {
   allocatedAmount: number;
   discountAmount: number;
   productId: string | null;
+  stock: Taken[];
   variantId: string | null;
 };
 
@@ -431,7 +441,20 @@ export function packStock(plan: Plan, links: StockLinks) {
   }));
 }
 
+const parentStock = (line: CartLine, packed: boolean): Taken[] => {
+  if (!packed) {
+    return line.stock.map(({ inventoryId, quantityPerUnit }) => ({
+      inventoryId,
+      quantity: quantityPerUnit * line.quantity,
+    }));
+  }
+  return line.ready?.quantity
+    ? [{ inventoryId: line.ready.inventoryId, quantity: line.ready.quantity }]
+    : [];
+};
+
 export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
+  const assembled = line.quantity - (line.ready?.quantity ?? 0);
   const children = plan.children.map((child) => {
     const quantity = line.quantity * child.perPack;
     return {
@@ -443,7 +466,12 @@ export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
       unitPrice: child.price,
       quantity,
       totalPrice: child.price * quantity,
-      stock: stockOf(child, links),
+      stock: assembled
+        ? stockOf(child, links).map(({ inventoryId, quantityPerUnit }) => ({
+            inventoryId,
+            quantity: quantityPerUnit * child.perPack * assembled,
+          }))
+        : [],
     };
   });
   const surcharges = plan.children.map(
@@ -460,6 +488,53 @@ export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
     allocatedAmount: shares[index] ?? 0,
     discountAmount: discounts[index] ?? 0,
   }));
+}
+
+export function orderRows(
+  cartLines: CartLine[],
+  plans: Plans,
+  links: StockLinks,
+  { orderId, newId }: { orderId: string; newId: () => string },
+) {
+  const lines = cartLines.map((line) => ({ ...line, id: newId(), orderId }));
+  const children = lines.flatMap((parent) => {
+    const plan = plans.get(parent.key);
+    return plan
+      ? bundleChildren(parent, plan, links).map((child) => ({
+          ...child,
+          id: newId(),
+          orderId,
+          parentId: parent.id,
+        }))
+      : [];
+  });
+  const taken = [
+    ...lines.map((line) => ({
+      id: line.id,
+      stock: parentStock(line, plans.has(line.key)),
+    })),
+    ...children,
+  ].flatMap(({ id: orderItemId, stock }) =>
+    stock.map((link) => ({ ...link, id: newId(), orderItemId })),
+  );
+  return {
+    items: lines.map(({ stock, currency, key, ready, ...line }) => line),
+    children: children.map(({ stock, ...child }) => child),
+    stock: taken,
+  };
+}
+
+export async function insertOrderRows(
+  tx: Tx,
+  { items, children, stock }: ReturnType<typeof orderRows>,
+) {
+  await tx.insert(orderItemTable).values(items);
+  if (children.length) {
+    await tx.insert(orderItemTable).values(children);
+  }
+  if (stock.length) {
+    await tx.insert(orderItemInventoryTable).values(stock);
+  }
 }
 
 export const configKey = (

@@ -13,6 +13,7 @@ import {
   isNull,
   max,
   min,
+  not,
   sql,
 } from "drizzle-orm";
 import { status } from "elysia";
@@ -23,8 +24,8 @@ import {
   orderItemTable,
   orderTable,
   productTranslationTable,
-  variantInventoryTable,
 } from "../../../drizzle/schema";
+import { RELINKED } from "../products/constants";
 import {
   InsufficientStock,
   StockInBundle,
@@ -34,11 +35,20 @@ import {
   StockOwnedByProduct,
 } from "../products/errors";
 import { packsHoldingStock, stockInBundle } from "../products/helpers/bundles";
-import { refreshMoved } from "../products/helpers/listing";
-import { stockReserved, updateStock } from "../products/helpers/stock";
+import { refreshMoved, refreshPerUnit } from "../products/helpers/listing";
+import type { StockMove } from "../products/helpers/listing";
+import { isReadyStock } from "../products/helpers/ready";
+import { settle, stockReserved, updateStock } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
-import { InventoryNotFound } from "./errors";
+import { AssemblyShort, InventoryNotFound, ReadyShort } from "./errors";
 import {
+  lockRecipe,
+  readRecipe,
+  readyStockOf,
+  shortStocks,
+} from "./helpers/assembly";
+import {
+  consumers as consumersOf,
   coverOf,
   find,
   inState,
@@ -82,7 +92,11 @@ export const inventoryService = {
     const byState = wanted && inState(wanted);
     const bySale = onSale(sale);
     const listed = and(byOwner, bySale);
-    const selling = and(listed, onSale("selling"));
+    const toRestock = and(
+      listed,
+      onSale("selling"),
+      not(isReadyStock(inventoryTable.id)),
+    );
     const drawsListed = exists(
       db
         .select({ id: orderItemTable.id })
@@ -109,8 +123,8 @@ export const inventoryService = {
           product: tally(and(byState, bySale, isNotNull(productId))),
           selling: tally(and(byState, byOwner, onSale("selling"))),
           idle: tally(and(byState, byOwner, onSale("idle"))),
-          restockOut: tally(and(selling, inState("out"))),
-          restockLow: tally(and(selling, inState("low"))),
+          restockOut: tally(and(toRestock, inState("out"))),
+          restockLow: tally(and(toRestock, inState("low"))),
           reserved: tally(and(listed, gt(inventoryTable.reserved, 0))),
           unused: tally(
             and(listed, isNull(productId), isNull(inventoryTable.minPerUnit)),
@@ -143,17 +157,17 @@ export const inventoryService = {
   },
 
   async products({ id, skip, take }: InventoryModel.productsQuery & uuidGuard) {
+    const drawing = consumersOf(sql`${id}::uuid`);
     const consumers = db
       .select({
-        productId: variantInventoryTable.productId,
+        productId: drawing.productId,
         variants: count().as("variants"),
-        minPerUnit: min(variantInventoryTable.quantityPerUnit).as("minPerUnit"),
-        maxPerUnit: max(variantInventoryTable.quantityPerUnit).as("maxPerUnit"),
+        minPerUnit: min(drawing.quantityPerUnit).as("minPerUnit"),
+        maxPerUnit: max(drawing.quantityPerUnit).as("maxPerUnit"),
       })
-      .from(variantInventoryTable)
-      .where(eq(variantInventoryTable.inventoryId, id))
-      .groupBy(variantInventoryTable.productId)
-      .as("consumers");
+      .from(drawing)
+      .groupBy(drawing.productId)
+      .as("byProduct");
     const cover = coverOf(consumers.productId);
     const [found, products] = await Promise.all([
       db.$count(inventoryTable, eq(inventoryTable.id, id)),
@@ -224,6 +238,85 @@ export const inventoryService = {
     );
     return purgeOnSuccess(outcome, moved);
   },
+
+  async recipe({ variantId }: InventoryModel.assemblyParams) {
+    return await readRecipe(db, variantId);
+  },
+
+  async assemble({
+    variantId,
+    quantity,
+  }: InventoryModel.assemblyParams & InventoryModel.assembleBody) {
+    let moved: Purge = {};
+    const outcome = await settle(() =>
+      catchConstraints(
+        [StockLimitExceeded, StockNameTaken],
+        db.transaction(async (tx) => {
+          const recipe = await lockRecipe(tx, variantId);
+          if (recipe === RELINKED || recipe instanceof Error) {
+            return recipe;
+          }
+          const short = shortStocks(recipe, quantity);
+          if (short.length) {
+            return new AssemblyShort(short, recipe.available);
+          }
+          const ready = await readyStockOf(tx, recipe);
+          const moves: StockMove[] = [];
+          for (const { inventoryId: id, perPack } of recipe.stocks) {
+            const adjust = -perPack * quantity;
+            // biome-ignore lint/performance/noAwaitInLoops: one transaction runs one statement at a time
+            moves.push(await updateStock(tx, { id, adjust }));
+          }
+          moves.push(await updateStock(tx, { id: ready.id, adjust: quantity }));
+          if (ready.created) {
+            await refreshPerUnit(tx, [ready.id]);
+          }
+          moved = await refreshMoved(tx, moves);
+          return (await find(ready.id, tx)) as InventoryModel.inventoryResult;
+        }),
+      ),
+    );
+    return purgeOnSuccess(outcome, moved);
+  },
+
+  async disassemble({
+    variantId,
+    quantity,
+  }: InventoryModel.assemblyParams & InventoryModel.assembleBody) {
+    let moved: Purge = {};
+    const outcome = await settle(() =>
+      catchConstraints(
+        [StockLimitExceeded],
+        db.transaction(async (tx) => {
+          const recipe = await lockRecipe(tx, variantId);
+          if (recipe === RELINKED || recipe instanceof Error) {
+            return recipe;
+          }
+          if (!recipe.readyStockId || (recipe.ready ?? 0) < quantity) {
+            return new ReadyShort(recipe.ready ?? 0);
+          }
+          const moves = [
+            await updateStock(tx, {
+              id: recipe.readyStockId,
+              adjust: -quantity,
+            }),
+          ];
+          for (const { inventoryId: id, perPack } of recipe.stocks) {
+            const adjust = perPack * quantity;
+            // biome-ignore lint/performance/noAwaitInLoops: one transaction runs one statement at a time
+            moves.push(await updateStock(tx, { id, adjust }));
+          }
+          moved = await refreshMoved(tx, moves);
+          return (await find(
+            recipe.readyStockId,
+            tx,
+          )) as InventoryModel.inventoryResult;
+        }),
+      ),
+    );
+    return purgeOnSuccess(outcome, moved);
+  },
+
   async delete({ id }: uuidGuard) {
     return await catchConstraints(
       [StockInBundle, StockInUse],

@@ -108,6 +108,7 @@ import {
   staleProduct,
   translatedIn,
 } from "./helpers/queries";
+import { emptyReadyStocks } from "./helpers/ready";
 import { missingReferences } from "./helpers/references";
 import {
   editedVariants,
@@ -1063,6 +1064,10 @@ export const productService = {
           );
           if (stockPending) {
             return stockPending;
+          }
+          const ready = await emptyReadyStocks(tx, variantIds);
+          if (ready instanceof Error) {
+            return ready;
           }
           await writeCartSelections(tx, {
             drop: { variantIds, bundleVariantIds: variantIds },

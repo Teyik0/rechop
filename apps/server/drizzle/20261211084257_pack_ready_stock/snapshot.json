@@ -1,0 +1,243 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "3891e114-d100-4b37-bdc2-aa2121ef422a",
+  "prevIds": [
+    "46d6d206-3969-45ff-ad19-155e66599701",
+    "2f6f4d14-dd7c-4d8f-bb6a-9ff898c47938"
+  ],
+  "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderItemInventory",
+        "quantityPerUnit"
+      ],
+      "writes": [
+        "s|col|public.OrderItemInventory.quantityPerUnit",
+        "n|col|public.OrderItemInventory.quantityPerUnit",
+        "s|col|public.OrderItemInventory.quantity",
+        "n|col|public.OrderItemInventory.quantity"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|ck|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check",
+        "n|ck|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check",
+        "n|con|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check",
+        "s|ck|public.OrderItemInventory.OrderItemInventory_quantity_check",
+        "n|ck|public.OrderItemInventory.OrderItemInventory_quantity_check",
+        "n|con|public.OrderItemInventory.OrderItemInventory_quantity_check"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "e|col|public.OrderItemInventory.quantity"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "ProductVariant",
+        "readyStockId"
+      ],
+      "writes": [
+        "s|col|public.ProductVariant.readyStockId",
+        "n|col|public.ProductVariant.readyStockId",
+        "e|col|public.ProductVariant.readyStockId"
+      ],
+      "reads": [
+        "n|tbl|public.ProductVariant",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "Inventory"
+      ],
+      "writes": [
+        "s|uq|public.Inventory.Inventory_id_productId_key",
+        "n|uq|public.Inventory.Inventory_id_productId_key",
+        "e|uq|public.Inventory.Inventory_id_productId_key",
+        "n|con|public.Inventory.Inventory_id_productId_key",
+        "n|rel|public.Inventory_id_productId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Inventory",
+        "n|sch|public",
+        "n|col|public.Inventory.id",
+        "n|col|public.Inventory.productId"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "ProductVariant"
+      ],
+      "writes": [
+        "s|uq|public.ProductVariant.ProductVariant_readyStockId_key",
+        "n|uq|public.ProductVariant.ProductVariant_readyStockId_key",
+        "e|uq|public.ProductVariant.ProductVariant_readyStockId_key",
+        "n|con|public.ProductVariant.ProductVariant_readyStockId_key",
+        "n|rel|public.ProductVariant_readyStockId_key"
+      ],
+      "reads": [
+        "n|tbl|public.ProductVariant",
+        "n|sch|public",
+        "n|col|public.ProductVariant.readyStockId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "ProductVariant"
+      ],
+      "writes": [
+        "s|fk|public.ProductVariant.ProductVariant_readyStockId_fkey",
+        "n|fk|public.ProductVariant.ProductVariant_readyStockId_fkey",
+        "e|fk|public.ProductVariant.ProductVariant_readyStockId_fkey",
+        "n|con|public.ProductVariant.ProductVariant_readyStockId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.ProductVariant",
+        "n|sch|public",
+        "n|tbl|public.Inventory",
+        "n|sch|public",
+        "n|col|public.ProductVariant.readyStockId",
+        "n|col|public.ProductVariant.productId",
+        "n|col|public.Inventory.id",
+        "n|col|public.Inventory.productId",
+        "e|uniqueness|public.Inventory.id.productId"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|ck|public.OrderItemInventory.OrderItemInventory_quantity_check"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "n|col|public.OrderItemInventory.quantity"
+      ],
+      "sqlHash": "5d6dfe9162d52bb7"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"OrderItemInventory\",\"quantityPerUnit\"]",
+      "set": {
+        "name": "quantity"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"OrderItemInventory\",\"OrderItemInventory_quantityPerUnit_check\"]",
+      "set": {
+        "name": "OrderItemInventory_quantity_check"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductVariant",
+        "name": "readyStockId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductVariant",
+        "name": "ProductVariant_readyStockId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "readyStockId",
+          "productId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Inventory",
+        "columnsTo": [
+          "id",
+          "productId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "NO ACTION",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Inventory",
+        "name": "Inventory_id_productId_key",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "productId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ProductVariant",
+        "name": "ProductVariant_readyStockId_key",
+        "nameExplicit": true,
+        "columns": [
+          "readyStockId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"OrderItemInventory\",\"OrderItemInventory_quantity_check\"]",
+      "set": {
+        "value": "\"quantity\" >= 1"
+      }
+    }
+  ]
+}

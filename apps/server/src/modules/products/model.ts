@@ -853,7 +853,11 @@ const bundleVariantResult = t.ObjectClosed({
   currency,
   available: t.Nullable(stockAmount, {
     description:
-      "How many can be made from the stock, or null when no stock limits it or when a slot lets the customer choose.",
+      "How many can be sold now: the ready-made packs plus how many the item stocks can make, or null when no stock limits it or when a slot lets the customer choose.",
+  }),
+  ready: t.Nullable(stockAmount, {
+    description:
+      "Packs assembled ahead with assemble_packs and not yet sold, or null when this variant was never assembled.",
   }),
   stockState,
   choice: t.Boolean({
@@ -953,7 +957,7 @@ export const publicBundleResult = t.ObjectClosed({
   ...publicTexts,
   variants: t.ArrayUnbounded(
     t.ObjectClosed({
-      ...t.Omit(bundleVariantResult, ["available", "names", "slots"])
+      ...t.Omit(bundleVariantResult, ["available", "ready", "names", "slots"])
         .properties,
       name: t.String(),
       slots: bundleSlots(

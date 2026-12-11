@@ -52,10 +52,7 @@ export async function moveStock(
   const ordered = tx
     .select({
       inventoryId: orderItemInventoryTable.inventoryId,
-      quantity:
-        sql`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.quantityPerUnit})`.as(
-          "quantity",
-        ),
+      quantity: sql`sum(${orderItemInventoryTable.quantity})`.as("quantity"),
     })
     .from(orderItemInventoryTable)
     .innerJoin(

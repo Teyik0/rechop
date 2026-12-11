@@ -1,10 +1,15 @@
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { status } from "elysia";
 
-import { localeTable, productTable } from "../../../../drizzle/schema";
+import {
+  inventoryTable,
+  localeTable,
+  productTable,
+  productVariantTable,
+} from "../../../../drizzle/schema";
 import { writeCartSelections } from "../../carts/helpers/selections";
 import { CollectionFull } from "../../collections/errors";
 import { patchProblem } from "../../errors";
@@ -64,8 +69,9 @@ import { uploadImages, writeImages } from "./images";
 import { refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
+import { emptyReadyStocks } from "./ready";
 import { missingReferences } from "./references";
-import { settle } from "./stock";
+import { settle, stockReserved } from "./stock";
 import {
   createdTranslations,
   editedTranslations,
@@ -114,6 +120,44 @@ const droppedChoices = ({
     (slots?.update ?? []).flatMap(({ options }) => options?.delete ?? []),
   ),
 });
+
+const resized = (
+  slots: NonNullable<ProductModel.slotOperations["update"]>,
+  saved: Map<string, number>,
+) =>
+  slots.some(
+    ({ id, quantity, options }) =>
+      (quantity !== undefined && quantity !== saved.get(id)) ||
+      options?.create?.length ||
+      options?.delete?.length,
+  );
+
+const recomposed = (
+  slots: ProductModel.slotOperations | undefined,
+  saved: Map<string, number>,
+) =>
+  Boolean(
+    slots?.create?.length ||
+    slots?.delete?.length ||
+    resized(slots?.update ?? [], saved),
+  );
+
+const recomposedVariants = (
+  current: ProductModel.bundleResult,
+  { update = [], delete: deleted = [] }: ProductModel.bundleVariantOperations,
+) => {
+  const saved = new Map(
+    current.variants.flatMap(({ slots }) =>
+      slots.map(({ id, quantity }) => [id, quantity] as const),
+    ),
+  );
+  return [
+    ...deleted,
+    ...update
+      .filter(({ slots }) => recomposed(slots, saved))
+      .map(({ id }) => id),
+  ];
+};
 
 const productsOf = (components: Components): ProductOf =>
   new Map(components.map((component) => [component.id, component.productId]));
@@ -478,6 +522,17 @@ async function lockBundlePatch(
   if (reserved) {
     return reserved;
   }
+  const ready = await emptyReadyStocks(tx, recomposedVariants(current, vOps));
+  if (ready instanceof Error) {
+    return ready;
+  }
+  const shipping = await stockReserved(
+    tx,
+    ready.map(({ inventoryId }) => inventoryId),
+  );
+  if (shipping) {
+    return shipping;
+  }
   const statusChanged =
     requestedStatus !== undefined && requestedStatus !== current.status;
   const refused = await componentsReady(tx, {
@@ -489,7 +544,13 @@ async function lockBundlePatch(
       current.status === "ARCHIVED" &&
       requestedStatus !== "ARCHIVED",
   });
-  return refused ?? { locales, locked };
+  return (
+    refused ?? {
+      locales,
+      locked,
+      emptied: ready.map(({ inventoryId }) => inventoryId),
+    }
+  );
 }
 
 export async function patchBundle(
@@ -559,6 +620,15 @@ export async function patchBundle(
           vOps,
           productsOf(await readComponents(tx, sent)),
         );
+        if (ready.emptied.length) {
+          await tx
+            .update(productVariantTable)
+            .set({ readyStockId: null })
+            .where(inArray(productVariantTable.readyStockId, ready.emptied));
+          await tx
+            .delete(inventoryTable)
+            .where(inArray(inventoryTable.id, ready.emptied));
+        }
         shown = await refreshBundleStock(tx, touched);
         await refreshPerUnit(tx, [...ready.locked]);
         await refreshListing(tx, [id]);

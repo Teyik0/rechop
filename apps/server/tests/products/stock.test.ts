@@ -181,7 +181,7 @@ const orderOf = async (
         id: Bun.randomUUIDv7(),
         orderItemId,
         inventoryId,
-        quantityPerUnit,
+        quantity: quantityPerUnit,
       });
       if (status !== "CANCELLED") {
         await tx
@@ -1198,7 +1198,7 @@ describe.concurrent("Product stock", () => {
         await testDb.db
           .select({
             inventoryId: orderItemInventoryTable.inventoryId,
-            quantityPerUnit: orderItemInventoryTable.quantityPerUnit,
+            quantity: orderItemInventoryTable.quantity,
           })
           .from(orderItemInventoryTable)
           .innerJoin(
@@ -1206,7 +1206,12 @@ describe.concurrent("Product stock", () => {
             eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
           )
           .where(eq(orderItemTable.orderId, orderId)),
-      ).toEqual(variant.stock ?? []);
+      ).toEqual(
+        (variant.stock ?? []).map(({ inventoryId, quantityPerUnit }) => ({
+          inventoryId,
+          quantity: quantityPerUnit,
+        })),
+      );
     });
 
     it("deletes a stock once its paid orders are shipped, and keeps what they sold", async () => {
@@ -1234,7 +1239,7 @@ describe.concurrent("Product stock", () => {
         await testDb.db
           .select({
             inventoryId: orderItemInventoryTable.inventoryId,
-            quantityPerUnit: orderItemInventoryTable.quantityPerUnit,
+            quantity: orderItemInventoryTable.quantity,
             unitPrice: orderItemTable.unitPrice,
           })
           .from(orderItemInventoryTable)
@@ -1246,7 +1251,7 @@ describe.concurrent("Product stock", () => {
       ).toEqual([
         {
           inventoryId: null,
-          quantityPerUnit: 50 * g,
+          quantity: 50 * g,
           unitPrice: variant.price,
         },
       ]);

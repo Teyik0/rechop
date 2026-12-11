@@ -637,6 +637,7 @@ export const inventoryTable = pgTable(
     unique("Inventory_productId_name_key")
       .on(table.productId, table.name)
       .nullsNotDistinct(),
+    unique("Inventory_id_productId_key").on(table.id, table.productId),
     index("Inventory_urgency_name_id_idx").on(
       table.urgency,
       table.name,
@@ -678,6 +679,7 @@ export const productVariantTable = pgTable(
     price: integer().notNull(),
     currency: currency().default("EUR").notNull(),
     bundleOnly: boolean().default(false).notNull(),
+    readyStockId: uuid(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -689,6 +691,12 @@ export const productVariantTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+    foreignKey({
+      columns: [table.readyStockId, table.productId],
+      foreignColumns: [inventoryTable.id, inventoryTable.productId],
+      name: "ProductVariant_readyStockId_fkey",
+    }),
+    unique("ProductVariant_readyStockId_key").on(table.readyStockId),
     index("ProductVariant_bundleOnly_productId_idx")
       .on(table.productId)
       .where(sql`${table.bundleOnly}`),
@@ -909,7 +917,7 @@ export const orderItemInventoryTable = pgTable(
     id: uuid().primaryKey(),
     orderItemId: uuid().notNull(),
     inventoryId: uuid(),
-    quantityPerUnit: bigint({ mode: "number" }).notNull(),
+    quantity: bigint({ mode: "number" }).notNull(),
   },
   (table) => [
     foreignKey({
@@ -930,10 +938,7 @@ export const orderItemInventoryTable = pgTable(
       table.orderItemId,
       table.inventoryId,
     ),
-    check(
-      "OrderItemInventory_quantityPerUnit_check",
-      sql`${table.quantityPerUnit} between 1 and 1000000000000`,
-    ),
+    check("OrderItemInventory_quantity_check", sql`${table.quantity} >= 1`),
     index("OrderItemInventory_inventoryId_idx").using(
       "btree",
       table.inventoryId.asc().nullsLast(),

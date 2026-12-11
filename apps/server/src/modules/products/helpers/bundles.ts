@@ -1,6 +1,6 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { alias, union } from "drizzle-orm/pg-core";
 
 import {
   bundleSlotOptionTable,
@@ -19,6 +19,7 @@ import {
   offersMoved,
   stockOfProducts,
 } from "./choice";
+import { drawsReady, readyStockId } from "./ready";
 import {
   adjustedConsumers,
   lockProducts,
@@ -78,17 +79,20 @@ export async function bundlesOf(
     .orderBy(bundleSlotTable.bundleVariantId);
 }
 
-export async function drawnBy(
-  tx: Pick<Tx, "selectDistinct">,
-  variantIds: string[],
-) {
+export async function drawnBy(tx: Pick<Tx, "select">, variantIds: string[]) {
   if (!variantIds.length) {
     return [];
   }
-  const rows = await tx
-    .selectDistinct({ inventoryId: variantInventoryTable.inventoryId })
-    .from(variantInventoryTable)
-    .where(inArray(variantInventoryTable.variantId, variantIds));
+  const rows = await union(
+    tx
+      .select({ inventoryId: variantInventoryTable.inventoryId })
+      .from(variantInventoryTable)
+      .where(inArray(variantInventoryTable.variantId, variantIds)),
+    tx
+      .select({ inventoryId: readyStockId })
+      .from(productVariantTable)
+      .where(and(inArray(productVariantTable.id, variantIds), drawsReady())),
+  );
   return rows.map((row) => row.inventoryId);
 }
 

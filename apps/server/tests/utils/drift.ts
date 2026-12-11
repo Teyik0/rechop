@@ -12,6 +12,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import {
   bundleSlotOptionTable,
@@ -141,6 +142,8 @@ const listingRows = async ({ db }: Reader) => {
     sql`${aggregate} filter (where ${eq(inventoryTable.productId, productTable.id)})`;
   const packs = packTerms({ db }, await choiceDraws({ db }));
   const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
+  const readyStock = alias(inventoryTable, "readyStock");
+  const readyLeft = sql`${readyStock.onHand} - ${readyStock.reserved}`;
   const variants = db
     .select({
       price:
@@ -149,10 +152,10 @@ const listingRows = async ({ db }: Reader) => {
         ),
       bundleOnly: productVariantTable.bundleOnly,
       sellable:
-        sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${available} >= ${variantInventoryTable.quantityPerUnit}), true) end`.as(
+        sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${available} >= ${variantInventoryTable.quantityPerUnit}), true) or coalesce(max(${readyLeft}) > 0, false) end`.as(
           "sellable",
         ),
-      low: sql<boolean>`case when ${choice} then bool_or(${packs.low}) else coalesce(bool_or(${available} <= ${inventoryTable.lowStockAt}) filter (where ${or(eq(inventoryTable.productId, productTable.id), eq(productTable.kind, "BUNDLE"))}), false) end`.as(
+      low: sql<boolean>`case when ${choice} then bool_or(${packs.low}) else coalesce(bool_or(${available} <= ${inventoryTable.lowStockAt}) filter (where ${or(eq(inventoryTable.productId, productTable.id), eq(productTable.kind, "BUNDLE"))}), false) and coalesce(max(${readyLeft} - ${readyStock.lowStockAt}) <= 0, true) end`.as(
         "low",
       ),
     })
@@ -166,6 +169,7 @@ const listingRows = async ({ db }: Reader) => {
       eq(inventoryTable.id, variantInventoryTable.inventoryId),
     )
     .leftJoin(packs, eq(packs.variantId, productVariantTable.id))
+    .leftJoin(readyStock, eq(readyStock.id, productVariantTable.readyStockId))
     .where(eq(productVariantTable.productId, productTable.id))
     .groupBy(productVariantTable.id)
     .as("v");
@@ -264,7 +268,11 @@ export const usageDrift = async ({ db }: Reader) => {
           s.quantity, s."bundleProductId"
         from ${bundleSlotOptionTable} o
         join ${bundleSlotTable} s on s.id = o."slotId"
-        where o."inventoryId" is not null and s."bundleVariantId" in (${choiceIds({ db })})) as u
+        where o."inventoryId" is not null and s."bundleVariantId" in (${choiceIds({ db })})
+        union all
+        select v."readyStockId", 1, 1, v."productId"
+        from ${productVariantTable} v
+        where v."readyStockId" is not null) as u
       join ${productTable} p on p.id = u."productId"`,
     )
     .groupBy(sql`u."inventoryId"`)
@@ -287,10 +295,7 @@ export const reservedDrift = async ({ db }: Reader) => {
   const held = db
     .select({
       inventoryId: orderItemInventoryTable.inventoryId,
-      total:
-        sql<number>`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.quantityPerUnit})`.as(
-          "total",
-        ),
+      total: sql<number>`sum(${orderItemInventoryTable.quantity})`.as("total"),
     })
     .from(orderItemInventoryTable)
     .innerJoin(

@@ -497,7 +497,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         id: Bun.randomUUIDv7(),
         orderItemId: repeated,
         inventoryId: variant.inventoryId,
-        quantityPerUnit: 1,
+        quantity: 1,
       });
       await tx
         .update(inventoryTable)
@@ -1243,7 +1243,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expect(await stockOf(variant.id)).toBe(10);
     });
 
-    test("refuses a variant moved to another stock meanwhile", async () => {
+    test("reserves the stock a variant moved to meanwhile", async () => {
       const variant = await createVariant(1000);
       const moved = Bun.randomUUIDv7();
       const result = await runBlocked(
@@ -1268,11 +1268,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
           await refreshListing(tx, [variant.productId]);
         },
       );
-      expect(result).toMatchObject({
-        status: 409,
-        error: { value: { code: "VARIANT_NOT_AVAILABLE" } },
-      });
-      expect(await stockOf(variant.id)).toBe(5);
+      expect(result).toMatchObject({ status: 201, error: null });
+      expect(await stockOf(variant.id)).toBe(4);
     });
 
     const writes: [string, (productId: string) => Promise<unknown>][] = [

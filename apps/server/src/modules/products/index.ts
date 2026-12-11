@@ -106,7 +106,7 @@ const publicBundle = (
   ...product,
   ...(translations[locale] as NonNullable<(typeof translations)[languageCode]>),
   variants: variants.map(
-    ({ available: _available, names, slots, ...variant }) => ({
+    ({ available: _available, ready: _ready, names, slots, ...variant }) => ({
       ...variant,
       name: resolveText(names, locale),
       slots: slots.map(({ options, ...slot }) => ({
@@ -252,6 +252,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories");
       invalidate("/inventories/facets");
       invalidate("/inventories/:id");
+      invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
       return await productService.post(body);
     },
@@ -276,6 +277,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories");
       invalidate("/inventories/facets");
       invalidate("/inventories/:id");
+      invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
       return await productService.bulkPatch(body);
     },
@@ -418,6 +420,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories");
       invalidate("/inventories/facets");
       invalidate("/inventories/:id");
+      invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
       return await productService.patch({
         ...params,
@@ -442,6 +445,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories");
       invalidate("/inventories/facets");
       invalidate("/inventories/:id");
+      invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
       return await productService.delete(params);
     },
