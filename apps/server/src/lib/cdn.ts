@@ -52,7 +52,7 @@ async function send(
   project: string,
   tags: string[],
   attempt = 1,
-): Promise<void> {
+): Promise<boolean> {
   let response: unknown;
   try {
     response = await fetch(
@@ -74,7 +74,7 @@ async function send(
     response = error;
   }
   if (response instanceof Response && response.ok) {
-    return;
+    return true;
   }
   if (attempt < ATTEMPTS) {
     await Bun.sleep(1000 * attempt);
@@ -88,16 +88,17 @@ async function send(
     tags,
     error: await failure(response),
   });
+  return false;
 }
 
-const sendAll = (action: Action, tags: string[]) => {
-  const batches: Promise<void>[] = [];
+const sendAll = async (action: Action, tags: string[]) => {
+  const batches: Promise<boolean>[] = [];
   for (const project of projects) {
     for (let i = 0; i < tags.length; i += TAGS_PER_CALL) {
       batches.push(send(action, project, tags.slice(i, i + TAGS_PER_CALL)));
     }
   }
-  return Promise.all(batches);
+  return (await Promise.all(batches)).every(Boolean);
 };
 
 export interface Purge {
@@ -114,16 +115,19 @@ export interface Purge {
  */
 export async function purge({ stale = [], gone = [] }: Purge) {
   if (!configured || stale.length + gone.length === 0) {
-    return;
+    return true;
   }
-  const once = () =>
-    Promise.all([
-      sendAll("invalidate-by-tags", stale),
-      sendAll("dangerously-delete-by-tags", gone),
-    ]);
-  await once();
+  const once = async () =>
+    (
+      await Promise.all([
+        sendAll("invalidate-by-tags", stale),
+        sendAll("dangerously-delete-by-tags", gone),
+      ])
+    ).every(Boolean);
+  const purged = await once();
   // A read that started before the commit can store old data after the first purge.
   setTimeout(once, REPURGE_MS);
+  return purged;
 }
 
 /** Purges once `result` is a success, then returns it. */

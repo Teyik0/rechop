@@ -41,13 +41,19 @@ try {
       ? `✓ ${handle} ${remove ? "no longer serves" : "now serves"} ${written.join(", ")}`
       : `Nothing to change: ${handle} ${remove ? "does not serve" : "already serves"} ${hosts.join(", ")}`,
   );
-  if (remove && written.length > 0) {
+  if (remove) {
     const { purge, tag } = await import("../src/lib/cdn");
-    const gone = written.map(tag.host);
-    await purge({ gone });
+    const gone = hosts.map(tag.host);
+    const purged = [await purge({ gone })];
     console.log(`Purging the CDN again in ${HOST_TTL_MS / 1000} s…`);
     await Bun.sleep(HOST_TTL_MS);
-    await purge({ gone });
+    purged.push(await purge({ gone }));
+    if (purged.includes(false)) {
+      throw new Error(
+        "The CDN purge failed: run the same command again to purge these domains again",
+      );
+    }
+    console.log(`✓ The CDN no longer serves ${hosts.join(", ")}`);
   }
 } finally {
   await db.$client.close();
