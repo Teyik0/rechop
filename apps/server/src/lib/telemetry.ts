@@ -1,15 +1,8 @@
-import { metrics } from "@opentelemetry/api";
+import { opentelemetry } from "@elysia/opentelemetry";
+import { metrics as api } from "@opentelemetry/api";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-proto";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
-import { resourceFromAttributes } from "@opentelemetry/resources";
-import {
-  MeterProvider,
-  PeriodicExportingMetricReader,
-} from "@opentelemetry/sdk-metrics";
-import {
-  BatchSpanProcessor,
-  NodeTracerProvider,
-} from "@opentelemetry/sdk-trace-node";
+import { metrics, resources, tracing } from "@opentelemetry/sdk-node";
 import {
   deployed,
   deploymentEnvironment,
@@ -18,54 +11,46 @@ import {
 
 export const SERVICE_NAME = "spice-world-server";
 
-const resource = resourceFromAttributes({
-  "service.name": SERVICE_NAME,
-  "deployment.environment.name": deploymentEnvironment,
-});
-
 const authorization = `Bearer ${env.AXIOM_TOKEN}`;
-
 const exporting = deployed && Boolean(env.AXIOM_TOKEN);
 
-const tracerProvider = new NodeTracerProvider({
-  resource,
-  spanProcessors: exporting
-    ? [
-        new BatchSpanProcessor(
-          new OTLPTraceExporter({
-            url: "https://api.axiom.co/v1/traces",
-            headers: {
-              Authorization: authorization,
-              "X-Axiom-Dataset": "spice-world-traces",
-            },
-          }),
-        ),
-      ]
-    : [],
-});
-tracerProvider.register();
+const spanProcessor = exporting
+  ? new tracing.BatchSpanProcessor(
+      new OTLPTraceExporter({
+        url: "https://api.axiom.co/v1/traces",
+        headers: {
+          Authorization: authorization,
+          "X-Axiom-Dataset": "spice-world-traces",
+        },
+      }),
+    )
+  : undefined;
 
-const meterProvider = new MeterProvider({
-  resource,
-  readers: exporting
-    ? [
-        new PeriodicExportingMetricReader({
-          exporter: new OTLPMetricExporter({
-            url: "https://api.axiom.co/v1/metrics",
-            headers: {
-              Authorization: authorization,
-              "X-Axiom-Metrics-Dataset": "spice-world-metrics",
-            },
-          }),
-          exportIntervalMillis: 10_000,
-        }),
-      ]
-    : [],
-});
-metrics.setGlobalMeterProvider(meterProvider);
+const metricReader = exporting
+  ? new metrics.PeriodicExportingMetricReader({
+      exporter: new OTLPMetricExporter({
+        url: "https://api.axiom.co/v1/metrics",
+        headers: {
+          Authorization: authorization,
+          "X-Axiom-Metrics-Dataset": "spice-world-metrics",
+        },
+      }),
+      exportIntervalMillis: 10_000,
+    })
+  : undefined;
 
-export const meter = metrics.getMeter(SERVICE_NAME);
+export const instrumentation = opentelemetry({
+  serviceName: SERVICE_NAME,
+  autoDetectResources: false,
+  resource: resources.resourceFromAttributes({
+    "deployment.environment.name": deploymentEnvironment,
+  }),
+  spanProcessors: spanProcessor ? [spanProcessor] : [],
+  metricReader,
+});
+
+export const meter = api.getMeter(SERVICE_NAME);
 
 process.once("SIGTERM", () =>
-  Promise.all([tracerProvider.shutdown(), meterProvider.shutdown()]),
+  Promise.all([spanProcessor?.shutdown(), metricReader?.shutdown()]),
 );
