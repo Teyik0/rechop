@@ -5,13 +5,16 @@ import { drizzle } from "drizzle-orm/bun-sql";
 import type { HTTPError } from "elysia";
 
 import { relations } from "../../drizzle/relations";
+import { instrument } from "./db-instrumentation";
 import { env } from "./env";
 
 export const db = drizzle({
-  client: new SQL({
-    url: env.DATABASE_URL,
-    connection: { statement_timeout: "8s" },
-  }),
+  client: instrument(
+    new SQL({
+      url: env.DATABASE_URL,
+      connection: { statement_timeout: "8s" },
+    }),
+  ),
   relations,
 });
 
