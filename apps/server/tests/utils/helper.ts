@@ -110,16 +110,16 @@ export function expectSingle<T extends { kind: string } | null | undefined>(
 /** Retries an assertion until it passes, for work running after the response. */
 export const waitFor = async (
   assertion: () => Promise<void>,
-  retries = 50,
+  deadline = Date.now() + 5000,
 ): Promise<void> => {
   try {
     await assertion();
   } catch (error) {
-    if (retries === 0) {
+    if (Date.now() >= deadline) {
       throw error;
     }
     await Bun.sleep(20);
-    await waitFor(assertion, retries - 1);
+    await waitFor(assertion, deadline);
   }
 };
 
@@ -1002,7 +1002,7 @@ export const runBlocked = async <T>(
         sql`select 1 from pg_stat_activity where ${session?.pid}::int = any(pg_blocking_pids(pid))`,
       );
       expect(blocked.length).toBeGreaterThan(0);
-    }, 250); // ~5s: the request may process images before reaching the lock (slow on CI)
+    });
     await meanwhile(tx);
     return running;
   });
