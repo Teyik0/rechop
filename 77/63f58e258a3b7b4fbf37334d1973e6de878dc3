@@ -1,0 +1,23 @@
+apps/server/tests/orders/isolation.test.ts
+  s_d9570d0ee0bcc6::t_d77a3a995af24b 321-332,335,337,346
+  s_d9570d0ee0bcc6::t_df5987c3024fab 338
+apps/server/src/modules/discounts/helpers/translations.ts
+  s_d9570d0ee0bcc6::t_4b070676de796e 2,4-7,18,35-39,41
+  s_d9570d0ee0bcc6::t_0d0d3bf318e066 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7763f58e258a3b7b4fbf37334d1973e6de878dc3",
+  "prompts": {},
+  "sessions": {
+    "s_d9570d0ee0bcc6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7e2cb54-52eb-4898-af13-7dfcb9d8dabd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
