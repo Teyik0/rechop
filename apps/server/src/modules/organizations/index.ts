@@ -22,10 +22,10 @@ export const organizationRouter = new Elysia({
     "/api-keys",
     {
       member: "session",
-      response: { 200: t.ArrayUnbounded(OrganizationModel.apiKeyItem) },
+      response: { 200: OrganizationModel.apiKeyList },
     },
-    async ({ organizationId }) =>
-      await organizationService.apiKeys(organizationId),
+    async ({ organizationId, role }) =>
+      await organizationService.apiKeys({ organizationId, role }),
   )
   .post(
     "/api-keys",

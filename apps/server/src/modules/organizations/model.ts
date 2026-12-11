@@ -40,3 +40,10 @@ export const apiKeyItem = t.ObjectClosed({
   lastRequest: t.Nullable(t.Date()),
 });
 export type apiKeyItem = UnwrapSchema<typeof apiKeyItem>;
+
+export const apiKeyList = t.ObjectClosed({
+  organization: t.ObjectClosed({ id: t.String(), name: t.String() }),
+  canManage: t.Boolean(),
+  keys: t.ArrayUnbounded(apiKeyItem),
+});
+export type apiKeyList = UnwrapSchema<typeof apiKeyList>;

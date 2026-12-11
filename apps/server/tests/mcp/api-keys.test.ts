@@ -49,7 +49,7 @@ const listKeys = async (cookie: string) => {
   if (error) {
     throw new Error(JSON.stringify(error.value));
   }
-  return data;
+  return data.keys;
 };
 
 const authRequest = (cookie: string, path: string, body: unknown) =>
@@ -171,7 +171,11 @@ describe.concurrent("API keys", () => {
     ]);
     const byAdmin = await keys(admin.cookie).post(body);
 
-    expect(listed.data?.map(({ id }) => id)).toEqual([owner.id]);
+    expect(listed.data).toMatchObject({
+      organization: { id: organizationId },
+      canManage: false,
+    });
+    expect(listed.data?.keys.map(({ id }) => id)).toEqual([owner.id]);
     for (const { error } of [created, rolled, deleted]) {
       expect(error).toMatchObject({
         status: 403,
@@ -199,6 +203,10 @@ describe.concurrent("API keys", () => {
       }),
     ]);
     expect(other.map(({ id }) => id)).toEqual([theirs.id]);
+    expect((await keys(mine.cookie).get()).data).toMatchObject({
+      organization: { id: mine.organizationId },
+      canManage: true,
+    });
   });
 
   test("a read-only key reads but cannot write", async () => {

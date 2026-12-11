@@ -1,4 +1,3 @@
-import { canManageKeys } from "@spice-world/server/modules/organizations/access";
 import { Skeleton } from "@spice-world/ui/components/skeleton";
 import {
   ToggleGroup,
@@ -52,8 +51,6 @@ export const route = defineRoute("/(dashboard)/account/")
           api.account.sessions.get({ headers: fetchOptions.headers }),
           api.account.apps.get({ headers: fetchOptions.headers }),
           api.organization["api-keys"].get({ headers: fetchOptions.headers }),
-          authClient.organization.getFullOrganization({ fetchOptions }),
-          authClient.organization.getActiveMemberRole({ fetchOptions }),
         ]);
         return { results };
       } catch (error) {
@@ -72,15 +69,7 @@ export const route = defineRoute("/(dashboard)/account/")
       if ("error" in settled) {
         throw settled.error;
       }
-      const [
-        accounts,
-        passkeys,
-        sessions,
-        apps,
-        apiKeys,
-        organization,
-        memberRole,
-      ] = settled.results;
+      const [accounts, passkeys, sessions, apps, apiKeys] = settled.results;
       if (accounts.error) {
         throw new Error(accounts.error.message);
       }
@@ -93,9 +82,6 @@ export const route = defineRoute("/(dashboard)/account/")
       if (apps.error) {
         throw apps.error;
       }
-      if (organization.error) {
-        throw new Error(organization.error.message);
-      }
       if (apiKeys.error && apiKeys.error.status !== 403) {
         throw apiKeys.error;
       }
@@ -103,11 +89,6 @@ export const route = defineRoute("/(dashboard)/account/")
         accounts: accounts.data,
         apiKeys: apiKeys.error ? null : apiKeys.data,
         apps: apps.data,
-        managesKeys: memberRole.data
-          ? canManageKeys(memberRole.data.role, "create")
-          : false,
-        organizationId: organization.data?.id,
-        organizationName: organization.data?.name ?? "your organization",
         passkeys: passkeys.data,
         sessions: sessions.data,
       };
@@ -143,16 +124,7 @@ export const route = defineRoute("/(dashboard)/account/")
     return (
       <Page title="Account">
         <Await fallback={<AccountSkeleton />} resolve={lists}>
-          {({
-            accounts,
-            apiKeys,
-            apps,
-            managesKeys,
-            organizationId,
-            organizationName,
-            passkeys,
-            sessions,
-          }) => {
+          {({ accounts, apiKeys, apps, passkeys, sessions }) => {
             const hasPassword = accounts.some(
               ({ providerId }) => providerId === "credential",
             );
@@ -260,10 +232,10 @@ export const route = defineRoute("/(dashboard)/account/")
                         <AppsCard apps={apps} />
                         {apiKeys ? (
                           <ApiKeysCard
-                            apiKeys={apiKeys}
-                            canManage={managesKeys}
-                            key={organizationId}
-                            organizationName={organizationName}
+                            apiKeys={apiKeys.keys}
+                            canManage={apiKeys.canManage}
+                            key={apiKeys.organization.id}
+                            organizationName={apiKeys.organization.name}
                           />
                         ) : null}
                       </>
