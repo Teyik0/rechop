@@ -30,7 +30,7 @@ initLogger({
       ? createDrainPipeline<DrainContext>()(
           createAxiomDrain({
             apiKey: env.AXIOM_TOKEN,
-            dataset: "spice-world-logs",
+            dataset: "rechop-logs",
           }),
         )
       : undefined,
