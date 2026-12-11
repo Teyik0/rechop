@@ -70,7 +70,7 @@ describe.concurrent("Locales", () => {
     const client = treaty(localeRouter, {
       headers:
         role === "user"
-          ? { cookie: await createSessionCookie(testDb, "user") }
+          ? { cookie: await createSessionCookie(testDb, "customer") }
           : {},
     });
     const [created, edited, removed] = await Promise.all([

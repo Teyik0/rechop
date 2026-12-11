@@ -12,13 +12,9 @@ import { Elysia, t } from "elysia";
 
 import { testDb } from "../../server/tests/setup";
 import type { Call } from "../../server/tests/utils/chat";
+import { asker, expectCalls, trials } from "../../server/tests/utils/chat";
 import {
-  asker,
-  createAdmin,
-  expectCalls,
-  trials,
-} from "../../server/tests/utils/chat";
-import {
+  createMember,
   createTestCategory,
   createTestStock,
   expectDefined,
@@ -44,7 +40,7 @@ const getInventory = routeTools(api, "admin").find(
   ({ name }) => name === "get_inventory",
 );
 expectDefined(getInventory);
-const admin = await createAdmin(testDb);
+const member = await createMember(testDb);
 const spices = await createTestCategory({
   testDb,
   name: "ground spices",
@@ -62,7 +58,11 @@ const inventory = async (id: string) =>
     (await (
       await getInventory.call(
         { id },
-        { agent: { id: "eval", via: "chat" }, user: admin },
+        {
+          agent: { id: "eval", via: "chat" },
+          organizationId: member.organizationId,
+          user: member.user,
+        },
       )
     ).json()) as InventoryModel.stockResult,
   );
@@ -93,7 +93,7 @@ const productForm = () => {
     };
   });
 };
-const ask = (question: string) => asker(api, admin, [productForm()])(question);
+const ask = (question: string) => asker(api, member, [productForm()])(question);
 
 const filledForm = (calls: Call[]) => {
   const fill = calls.findLast(({ name }) => name === productFormTool.name);

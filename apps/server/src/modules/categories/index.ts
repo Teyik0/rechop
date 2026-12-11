@@ -1,7 +1,4 @@
-import {
-  betterAuthPlugin,
-  isAdmin,
-} from "@spice-world/server/plugins/auth.plugin";
+import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
@@ -52,7 +49,7 @@ export const categoryRouter = new Elysia({
   .post(
     "/",
     {
-      access: "admin",
+      member: true,
       body: CategoryModel.postBody,
       response: {
         201: CategoryModel.categoryResult,
@@ -90,9 +87,9 @@ export const categoryRouter = new Elysia({
           "Return one category with its version, attributes and values in every language. Use an id from list_categories.",
       },
     },
-    async ({ params, query, user }) => {
+    async ({ params, query, organizationId }) => {
       const category = await categoryService.getById(params);
-      return category instanceof Error || isAdmin(user)
+      return category instanceof Error || organizationId
         ? category
         : resolveCategory(category, query.locale);
     },
@@ -100,7 +97,7 @@ export const categoryRouter = new Elysia({
   .delete(
     "/:id",
     {
-      access: "admin",
+      member: true,
       imageCleanup: true,
       mcp: {
         name: "delete_category",
@@ -115,7 +112,7 @@ export const categoryRouter = new Elysia({
   .patch(
     "/:id",
     {
-      access: "admin",
+      member: true,
       body: CategoryModel.patchBody,
       headers: versionHeaders,
       response: {

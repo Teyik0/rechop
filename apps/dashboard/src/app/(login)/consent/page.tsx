@@ -3,6 +3,10 @@ import { Button } from "@spice-world/ui/components/button";
 import { Separator } from "@spice-world/ui/components/separator";
 import { Skeleton } from "@spice-world/ui/components/skeleton";
 import { Spinner } from "@spice-world/ui/components/spinner";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@spice-world/ui/components/toggle-group";
 import { Await, defineRoute } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -46,12 +50,16 @@ export const route = defineRoute("/(login)/consent/")
         },
       };
     }
-    if (session.user.role !== "admin") {
+    const { data: organizations } = await authClient.organization.list({
+      fetchOptions,
+    });
+    if (!organizations?.length) {
       return {
         view: {
           kind: "denied",
           link: backToSignIn,
-          message: "Only back office admins can connect an MCP app.",
+          message:
+            "Only members of an organization can connect an MCP app to its back office.",
           title: "No access",
         },
       };
@@ -79,6 +87,11 @@ export const route = defineRoute("/(login)/consent/")
         clientHost: clientId && hostOf(clientId),
         clientName: data?.client_name ?? "MCP client",
         kind: "consent",
+        organizationId:
+          organizations.find(
+            ({ id }) => id === session.session.activeOrganizationId,
+          )?.id ?? organizations[0]?.id,
+        organizations: organizations.map(({ id, name }) => ({ id, name })),
         redirectHost: query.redirect_uri && hostOf(query.redirect_uri),
         scopes: (query.scope ?? "").split(" ").filter(Boolean),
         verified: !unknownClient && (clientId?.startsWith("https://") ?? false),
@@ -103,6 +116,8 @@ interface ConsentDetails {
   clientHost?: string;
   clientName: string;
   kind: "consent";
+  organizationId?: string;
+  organizations: { id: string; name: string }[];
   redirectHost?: string;
   scopes: string[];
   verified: boolean;
@@ -148,6 +163,8 @@ function Denied({ link, message, title }: Denial) {
 function Consent({
   clientHost,
   clientName,
+  organizationId,
+  organizations,
   redirectHost,
   scopes,
   verified,
@@ -155,10 +172,23 @@ function Consent({
   const router = useRouter();
   const [error, setError] = useState<string>();
   const [isPending, startTransition] = useTransition();
+  const [organization, setOrganization] = useState(organizationId);
 
   const decide = (accept: boolean) => {
     setError(undefined);
     startTransition(async () => {
+      if (accept && organization) {
+        const { error: switchFailure } =
+          await authClient.organization.setActive({
+            organizationId: organization,
+          });
+        if (switchFailure) {
+          setError(
+            switchFailure.message ?? "Couldn’t select the organization.",
+          );
+          return;
+        }
+      }
       const { data, error: failure } = await authClient.oauth2.consent({
         accept,
       });
@@ -180,7 +210,11 @@ function Consent({
           Authorize This App
         </h1>
         <p className="text-muted-foreground text-sm text-pretty">
-          An app wants to connect to your Spice World back office.
+          An app wants to connect to the back office of{" "}
+          {organizations.length > 1
+            ? "one of your organizations"
+            : (organizations[0]?.name ?? "your organization")}
+          .
         </p>
       </header>
 
@@ -241,6 +275,29 @@ function Consent({
             </li>
           ))}
         </ul>
+
+        {organizations.length > 1 ? (
+          <>
+            <Separator className="my-4" />
+            <p className="text-muted-foreground text-[0.65rem] font-medium tracking-wide uppercase">
+              Organization
+            </p>
+            <ToggleGroup
+              aria-label="Organization"
+              className="mt-2 w-full flex-wrap"
+              onValueChange={([next]) => (next ? setOrganization(next) : null)}
+              spacing={1}
+              value={organization ? [organization] : []}
+              variant="outline"
+            >
+              {organizations.map(({ id, name }) => (
+                <ToggleGroupItem key={id} value={id}>
+                  {name}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </>
+        ) : null}
 
         {redirectHost ? (
           <>

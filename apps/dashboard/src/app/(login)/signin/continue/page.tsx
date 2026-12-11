@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
 
 import { AuthHeading } from "../../../../components/auth-heading";
-import { requireAdmin } from "../../../../lib/api";
+import { requireMember } from "../../../../lib/api";
 
 export const route = defineRoute("/(login)/signin/continue/")
   .config({ mode: "ssg" })
@@ -18,7 +18,7 @@ function Continue() {
   useEffect(() => {
     const check = async () => {
       try {
-        const failure = await requireAdmin();
+        const failure = await requireMember();
         if (failure) {
           setDenied(failure);
           return;

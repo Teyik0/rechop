@@ -39,10 +39,13 @@ import {
   collectionTranslationTable,
   imageTable,
   inventoryTable,
+  invitationTable,
   localeTable,
+  memberTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  organizationTable,
   passkeyTable,
   productTable,
   productTranslationTable,
@@ -425,6 +428,9 @@ const inLayout = (
 ) => between(bucketOf(productId), low, high);
 const AUTH_TABLES = new Set<unknown>([
   accountTable,
+  invitationTable,
+  memberTable,
+  organizationTable,
   passkeyTable,
   sessionTable,
   twoFactorTable,
@@ -634,6 +640,29 @@ async function seedUsers(tx: Tx) {
     accountId: adminId,
     providerId: "credential",
     password: await hashPassword(ADMIN.password),
+    createdAt: new Date(),
+  });
+  await tx
+    .insert(organizationTable)
+    .values({
+      id: nextId(),
+      name: "Spice World",
+      slug: "spice-world",
+      createdAt: new Date(),
+    })
+    .onConflictDoNothing({ target: organizationTable.slug });
+  const [organization] = await tx
+    .select({ id: organizationTable.id })
+    .from(organizationTable)
+    .where(eq(organizationTable.slug, "spice-world"));
+  if (!organization) {
+    throw new Error("The Spice World organization is missing.");
+  }
+  await tx.insert(memberTable).values({
+    id: nextId(),
+    organizationId: organization.id,
+    userId: adminId,
+    role: "owner",
     createdAt: new Date(),
   });
   await step(

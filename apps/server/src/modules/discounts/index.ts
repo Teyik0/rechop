@@ -23,7 +23,7 @@ export const discountRouter = new Elysia({
   .get(
     "/",
     {
-      access: "admin",
+      member: true,
       query: DiscountModel.getQuery,
       response: {
         200: t.Array(DiscountModel.discountRow, { maxItems: TAKE_MAX }),
@@ -39,7 +39,7 @@ export const discountRouter = new Elysia({
   .get(
     "/facets",
     {
-      access: "admin",
+      member: true,
       query: DiscountModel.facetsQuery,
       response: { 200: DiscountModel.facets },
       mcp: {
@@ -53,7 +53,7 @@ export const discountRouter = new Elysia({
   .get(
     "/targets",
     {
-      access: "admin",
+      member: true,
       query: DiscountModel.targetsQuery,
       response: { 200: t.ArrayUnbounded(DiscountModel.targetResult) },
       mcp: {
@@ -67,7 +67,7 @@ export const discountRouter = new Elysia({
   .post(
     "/",
     {
-      access: "admin",
+      member: true,
       body: DiscountModel.postBody,
       response: { 201: DiscountModel.discountResult },
       mcp: {
@@ -89,7 +89,7 @@ export const discountRouter = new Elysia({
   .get(
     "/:id",
     {
-      access: "admin",
+      member: true,
       response: { 200: DiscountModel.discountResult },
       mcp: {
         name: "get_discount",
@@ -102,7 +102,7 @@ export const discountRouter = new Elysia({
   .patch(
     "/:id",
     {
-      access: "admin",
+      member: true,
       body: DiscountModel.patchBody,
       headers: versionHeaders,
       response: { 200: DiscountModel.discountResult },
@@ -129,7 +129,7 @@ export const discountRouter = new Elysia({
   .delete(
     "/:id",
     {
-      access: "admin",
+      member: true,
       mcp: {
         name: "delete_discount",
         description:
@@ -148,7 +148,7 @@ export const discountRouter = new Elysia({
   .get(
     "/:id/codes",
     {
-      access: "admin",
+      member: true,
       query: DiscountModel.codesQuery,
       response: {
         200: t.Array(DiscountModel.codeResult, {
@@ -167,7 +167,7 @@ export const discountRouter = new Elysia({
   .post(
     "/:id/codes",
     {
-      access: "admin",
+      member: true,
       body: DiscountModel.codesBody,
       response: { 200: DiscountModel.discountResult },
       mcp: {
@@ -189,7 +189,7 @@ export const discountRouter = new Elysia({
   .delete(
     "/:id/codes/:codeId",
     {
-      access: "admin",
+      member: true,
       params: DiscountModel.codeParams,
       response: { 200: DiscountModel.discountResult },
       mcp: {

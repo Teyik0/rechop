@@ -37,7 +37,7 @@ const api = treaty(productsRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
 
-const userCookie = await createSessionCookie(testDb, "user");
+const userCookie = await createSessionCookie(testDb, "customer");
 
 describe.concurrent("GET /products - Integration Tests", () => {
   let testCategories: Awaited<

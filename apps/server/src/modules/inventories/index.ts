@@ -23,7 +23,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/",
     {
-      access: "admin",
+      member: true,
       query: InventoryModel.getQuery,
       response: {
         200: t.Array(InventoryModel.inventoryResult, { maxItems: TAKE_MAX }),
@@ -39,7 +39,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/facets",
     {
-      access: "admin",
+      member: true,
       query: InventoryModel.facetsQuery,
       response: { 200: InventoryModel.facets },
       mcp: {
@@ -53,7 +53,7 @@ export const inventoryRouter = new Elysia({
   .post(
     "/",
     {
-      access: "admin",
+      member: true,
       body: InventoryModel.postBody,
       response: { 201: InventoryModel.inventoryResult },
       mcp: {
@@ -145,7 +145,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/:id",
     {
-      access: "admin",
+      member: true,
       response: { 200: InventoryModel.inventoryResult },
       mcp: {
         name: "get_inventory",
@@ -157,7 +157,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/:id/products",
     {
-      access: "admin",
+      member: true,
       query: InventoryModel.productsQuery,
       response: {
         200: t.Array(InventoryModel.stockProduct, { maxItems: TAKE_MAX }),
@@ -173,7 +173,7 @@ export const inventoryRouter = new Elysia({
   .patch(
     "/:id",
     {
-      access: "admin",
+      member: true,
       body: InventoryModel.patchBody,
       response: { 200: InventoryModel.inventoryResult },
       mcp: {
@@ -198,7 +198,7 @@ export const inventoryRouter = new Elysia({
   .delete(
     "/:id",
     {
-      access: "admin",
+      member: true,
       mcp: {
         name: "delete_inventory",
         description: "Delete an inventory by id. Irreversible.",

@@ -115,7 +115,7 @@ describe.concurrent("Inventory routes", () => {
     const client = treaty(inventoryRouter, {
       headers:
         role === "user"
-          ? { cookie: await createSessionCookie(testDb, "user") }
+          ? { cookie: await createSessionCookie(testDb, "customer") }
           : {},
     });
     const one = client.inventories({ id: stock.id });

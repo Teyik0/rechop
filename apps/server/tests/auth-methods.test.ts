@@ -7,12 +7,13 @@ import { ordersRouter } from "@spice-world/server/modules/orders";
 import { userRouter } from "@spice-world/server/modules/users";
 import { auth, authHandler } from "@spice-world/server/plugins/auth.plugin";
 import { symmetricDecrypt } from "better-auth/crypto";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
-import { userTable } from "../drizzle/schema";
+import { memberTable, userTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import { COMPROMISED_PASSWORD, lastEmailTo } from "./utils/auth-services";
 import {
+  createSession,
   createSessionCookie,
   expectDefined,
   mockStripe,
@@ -283,15 +284,11 @@ describe.concurrent("auth methods", () => {
 });
 
 describe.concurrent("session freshness", () => {
-  test("refuses admin routes to an admin without two-factor", async () => {
-    const admin = await signedInUser();
-    await testDb.db
-      .update(userTable)
-      .set({ role: "admin" })
-      .where(eq(userTable.id, admin.userId));
-    const api = treaty(userRouter, {
-      headers: { cookie: admin.headers.get("cookie") ?? "" },
+  test("refuses member routes to a member without two-factor", async () => {
+    const { cookie } = await createSession(testDb, "member", {
+      twoFactor: false,
     });
+    const api = treaty(userRouter, { headers: { cookie } });
 
     expect((await api.users.get({ query: {} })).error).toMatchObject({
       status: 403,
@@ -299,32 +296,196 @@ describe.concurrent("session freshness", () => {
     });
   });
 
-  test("an admin demoted to customer loses admin access at once", async () => {
-    const cookie = await createSessionCookie(testDb);
-    const api = treaty(userRouter, { headers: { cookie } });
+  test("a member removed from the organization loses access at once", async () => {
+    const [owner, colleague] = await Promise.all([
+      createSession(testDb),
+      signedInUser(),
+    ]);
+    const organizationId = String(owner.organizationId);
+    await auth.api.addMember({
+      body: { userId: colleague.userId, organizationId, role: "admin" },
+    });
+    await testDb.db
+      .update(userTable)
+      .set({ twoFactorEnabled: true })
+      .where(eq(userTable.id, colleague.userId));
+    await auth.api.setActiveOrganization({
+      body: { organizationId },
+      headers: colleague.headers,
+    });
+    const api = treaty(userRouter, {
+      headers: { cookie: colleague.headers.get("cookie") ?? "" },
+    });
     expect((await api.users.get({ query: {} })).status).toBe(200);
-    const session = await auth.api.getSession({ headers: { cookie } });
-    expectDefined(session);
 
-    await auth.api.setRole({
-      body: { userId: session.user.id, role: "user" },
-      headers: { cookie: await createSessionCookie(testDb) },
+    await auth.api.removeMember({
+      body: { memberIdOrEmail: colleague.email, organizationId },
+      headers: { cookie: owner.cookie },
     });
 
-    expect((await api.users.get({ query: {} })).status).toBe(403);
+    expect((await api.users.get({ query: {} })).error).toMatchObject({
+      status: 403,
+      value: { code: "MEMBER_REQUIRED" },
+    });
+  });
+
+  test("a member added after sign-in picks the organization before the dashboard", async () => {
+    const [owner, colleague] = await Promise.all([
+      createSession(testDb),
+      signedInUser(),
+    ]);
+    const organizationId = String(owner.organizationId);
+    await auth.api.addMember({
+      body: { userId: colleague.userId, organizationId, role: "admin" },
+    });
+    await testDb.db
+      .update(userTable)
+      .set({ twoFactorEnabled: true })
+      .where(eq(userTable.id, colleague.userId));
+    const api = treaty(userRouter, {
+      headers: { cookie: colleague.headers.get("cookie") ?? "" },
+    });
+
+    expect((await api.users.get({ query: {} })).error).toMatchObject({
+      status: 403,
+      value: { code: "ACTIVE_ORGANIZATION_REQUIRED" },
+    });
+
+    await auth.api.setActiveOrganization({
+      body: { organizationId },
+      headers: colleague.headers,
+    });
+    expect((await api.users.get({ query: {} })).status).toBe(200);
+  });
+
+  test("a new sign-in resumes the organization used last", async () => {
+    const { email, userId } = await signedInUser();
+    const [first, second] = await Promise.all(
+      ["first", "second"].map((name) =>
+        auth.api.createOrganization({
+          body: { name, slug: randomLowerString(16), userId },
+        }),
+      ),
+    );
+    expectDefined(first);
+    expectDefined(second);
+    const signIn = async () => {
+      const { headers } = await auth.api.signInEmail({
+        body: { email, password },
+        returnHeaders: true,
+      });
+      return new Headers({
+        cookie: headers
+          .getSetCookie()
+          .map((value) => value.split(";")[0])
+          .join("; "),
+      });
+    };
+
+    const fresh = await signIn();
+    const active = (await auth.api.getSession({ headers: fresh }))?.session
+      .activeOrganizationId;
+    expect([first.id, second.id]).toContain(String(active));
+    const other = active === first.id ? second : first;
+
+    await auth.api.setActiveOrganization({
+      body: { organizationId: other.id },
+      headers: fresh,
+    });
+    expect(
+      (await auth.api.getSession({ headers: await signIn() }))?.session,
+    ).toMatchObject({ activeOrganizationId: other.id });
+  });
+
+  test("a banned owner can no longer change the organization", async () => {
+    const [owner, colleague, staff] = await Promise.all([
+      createSession(testDb),
+      signedInUser(),
+      createSession(testDb, "customer", { role: "admin" }),
+    ]);
+    const organizationId = String(owner.organizationId);
+    await auth.api.addMember({
+      body: { userId: colleague.userId, organizationId, role: "member" },
+    });
+    await auth.api.banUser({
+      body: { userId: owner.userId },
+      headers: { cookie: staff.cookie },
+    });
+
+    const response = await authHandler(
+      new Request("http://api.internal/api/auth/organization/remove-member", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:5174",
+          cookie: owner.cookie,
+        },
+        body: JSON.stringify({
+          memberIdOrEmail: colleague.email,
+          organizationId,
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(
+      await testDb.db.$count(
+        memberTable,
+        and(
+          eq(memberTable.userId, colleague.userId),
+          eq(memberTable.organizationId, organizationId),
+        ),
+      ),
+    ).toBe(1);
+  });
+
+  test("a sign-in after signing out resumes the organization used last", async () => {
+    const { email, headers, userId } = await signedInUser();
+    const [first, second] = await Promise.all(
+      ["first", "second"].map((name) =>
+        auth.api.createOrganization({
+          body: { name, slug: randomLowerString(16), userId },
+        }),
+      ),
+    );
+    expectDefined(first);
+    expectDefined(second);
+    const session = await auth.api.getSession({ headers });
+    const other =
+      session?.session.activeOrganizationId === first.id ? second : first;
+    await auth.api.setActiveOrganization({
+      body: { organizationId: other.id },
+      headers,
+    });
+    await auth.api.signOut({ headers });
+
+    const { headers: signedIn } = await auth.api.signInEmail({
+      body: { email, password },
+      returnHeaders: true,
+    });
+    const cookie = signedIn
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+
+    expect(
+      (await auth.api.getSession({ headers: new Headers({ cookie }) }))
+        ?.session,
+    ).toMatchObject({ activeOrganizationId: other.id });
   });
 
   test("a banned customer loses access at once", async () => {
-    const cookie = await createSessionCookie(testDb, "user");
+    const cookie = await createSessionCookie(testDb, "customer");
     const api = treaty(ordersRouter, { headers: { cookie } });
     const query = { take: 1 };
     expect((await api.orders.get({ query })).status).toBe(200);
     const session = await auth.api.getSession({ headers: { cookie } });
     expectDefined(session);
 
+    const staff = await createSession(testDb, "customer", { role: "admin" });
     await auth.api.banUser({
       body: { userId: session.user.id },
-      headers: { cookie: await createSessionCookie(testDb) },
+      headers: { cookie: staff.cookie },
     });
 
     expect((await api.orders.get({ query })).status).toBe(401);

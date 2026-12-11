@@ -1,8 +1,4 @@
-import type { User } from "@spice-world/server/plugins/auth.plugin";
-import {
-  betterAuthPlugin,
-  isAdmin,
-} from "@spice-world/server/plugins/auth.plugin";
+import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
@@ -20,8 +16,8 @@ import { BundleOnlyFilterForbidden, StockSortForbidden } from "./errors";
 import * as ProductModel from "./model";
 import { productService } from "./service";
 
-const visibility = (user: User | null) =>
-  isAdmin(user) ? {} : { status: "PUBLISHED" as const };
+const visibility = (organizationId: string | null) =>
+  organizationId ? {} : { status: "PUBLISHED" as const };
 
 const publicItem = ({
   totalStock: _,
@@ -173,21 +169,21 @@ export const productsRouter = new Elysia({
           'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
       },
     },
-    async ({ query, user }) => {
+    async ({ query, organizationId }) => {
       if (
         (query.sortBy === "stock" || query.sortBy === "level") &&
-        !isAdmin(user)
+        !organizationId
       ) {
         return new StockSortForbidden();
       }
-      if (query.bundleOnly && !isAdmin(user)) {
+      if (query.bundleOnly && !organizationId) {
         return new BundleOnlyFilterForbidden();
       }
       const products = await productService.get({
         ...query,
-        ...(isAdmin(user) ? {} : { status: "PUBLISHED", forSale: true }),
+        ...(organizationId ? {} : { status: "PUBLISHED", forSale: true }),
       });
-      return products instanceof Error || isAdmin(user)
+      return products instanceof Error || organizationId
         ? products
         : products.map(publicItem);
     },
@@ -203,16 +199,16 @@ export const productsRouter = new Elysia({
         description: "Count products matching the filters.",
       },
     },
-    async ({ query, user }) =>
+    async ({ query, organizationId }) =>
       await productService.count({
         ...query,
-        ...(isAdmin(user) ? {} : { status: "PUBLISHED", forSale: true }),
+        ...(organizationId ? {} : { status: "PUBLISHED", forSale: true }),
       }),
   )
   .get(
     "/components",
     {
-      access: "admin",
+      member: true,
       query: ProductModel.componentsQuery,
       response: { 200: ProductModel.componentsResult },
       mcp: {
@@ -225,7 +221,7 @@ export const productsRouter = new Elysia({
   .get(
     "/facets",
     {
-      access: "admin",
+      member: true,
       liveLocale: true,
       query: ProductModel.facetsQuery,
       response: { 200: ProductModel.facets },
@@ -240,7 +236,7 @@ export const productsRouter = new Elysia({
   .post(
     "/",
     {
-      access: "admin",
+      member: true,
       body: ProductModel.postBody,
       response: {
         201: ProductModel.productResult,
@@ -260,7 +256,7 @@ export const productsRouter = new Elysia({
   .patch(
     "/bulk",
     {
-      access: "admin",
+      member: true,
       body: ProductModel.bulkPatchBody,
       response: {
         200: ProductModel.bulkPatchResult,
@@ -303,13 +299,13 @@ export const productsRouter = new Elysia({
           "Return one product by its URL slug. A slug of another language finds the same product, served in the requested locale.",
       },
     },
-    async ({ params, query, user }) => {
+    async ({ params, query, organizationId }) => {
       const product = await productService.getBySlug({
         ...params,
         ...query,
-        ...visibility(user),
+        ...visibility(organizationId),
       });
-      return product instanceof Error || isAdmin(user)
+      return product instanceof Error || organizationId
         ? product
         : publicProduct(product, query.locale);
     },
@@ -333,12 +329,12 @@ export const productsRouter = new Elysia({
         description: "Return one product by id. Use after list_products.",
       },
     },
-    async ({ params, query, user }) => {
+    async ({ params, query, organizationId }) => {
       const product = await productService.getById({
         ...params,
-        ...visibility(user),
+        ...visibility(organizationId),
       });
-      return product instanceof Error || isAdmin(user)
+      return product instanceof Error || organizationId
         ? product
         : publicProduct(product, query.locale);
     },
@@ -362,13 +358,13 @@ export const productsRouter = new Elysia({
         description: `Page through every variant a customer may pick in a collection option of a pack, ${ProductModel.MAX_PICKABLE_VARIANTS} at most per page, in the order get_product lists them inline. Pass next back as cursor until it is null.`,
       },
     },
-    async ({ params, query: { locale, ...page }, user }) => {
+    async ({ params, query: { locale, ...page }, organizationId }) => {
       const picks = await productService.picks({
         ...params,
         ...page,
-        ...visibility(user),
+        ...visibility(organizationId),
       });
-      return picks instanceof Error || isAdmin(user)
+      return picks instanceof Error || organizationId
         ? picks
         : {
             ...picks,
@@ -391,17 +387,17 @@ export const productsRouter = new Elysia({
           "List customer comments on a product. Use an id from list_products.",
       },
     },
-    async ({ params, query, user }) =>
+    async ({ params, query, organizationId }) =>
       await productService.getComments({
         ...params,
         ...query,
-        ...visibility(user),
+        ...visibility(organizationId),
       }),
   )
   .patch(
     "/:id",
     {
-      access: "admin",
+      member: true,
       body: ProductModel.patchBody,
       headers: versionHeaders,
       response: {
@@ -432,7 +428,7 @@ export const productsRouter = new Elysia({
   .delete(
     "/:id",
     {
-      access: "admin",
+      member: true,
       imageCleanup: true,
       mcp: {
         name: "delete_product",

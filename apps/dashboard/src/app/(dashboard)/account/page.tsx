@@ -50,7 +50,7 @@ export const route = defineRoute("/(dashboard)/account/")
           authClient.passkey.listUserPasskeys({ fetchOptions }),
           api.account.sessions.get({ headers: fetchOptions.headers }),
           api.account.apps.get({ headers: fetchOptions.headers }),
-          authClient.apiKey.list({ fetchOptions }),
+          api.organization["api-keys"].get({ headers: fetchOptions.headers }),
         ]);
         return { results };
       } catch (error) {
@@ -82,12 +82,12 @@ export const route = defineRoute("/(dashboard)/account/")
       if (apps.error) {
         throw apps.error;
       }
-      if (apiKeys.error) {
-        throw new Error(apiKeys.error.message);
+      if (apiKeys.error && apiKeys.error.status !== 403) {
+        throw apiKeys.error;
       }
       return {
         accounts: accounts.data,
-        apiKeys: apiKeys.data.apiKeys,
+        apiKeys: apiKeys.error ? null : apiKeys.data,
         apps: apps.data,
         passkeys: passkeys.data,
         sessions: sessions.data,
@@ -162,7 +162,7 @@ export const route = defineRoute("/(dashboard)/account/")
                       className="border-warning/30 bg-warning/5 rounded-xl border p-3.5 text-sm"
                       role="status"
                     >
-                      Two-factor authentication is required for admins. Set it
+                      Two-factor authentication is required for members. Set it
                       up below to access the back office.
                     </p>
                   )}
@@ -230,7 +230,14 @@ export const route = defineRoute("/(dashboard)/account/")
                         />
                         <ConnectCard mcpUrl={mcpUrl} />
                         <AppsCard apps={apps} />
-                        <ApiKeysCard apiKeys={apiKeys} />
+                        {apiKeys ? (
+                          <ApiKeysCard
+                            apiKeys={apiKeys.keys}
+                            canManage={apiKeys.canManage}
+                            key={apiKeys.organization.id}
+                            organizationName={apiKeys.organization.name}
+                          />
+                        ) : null}
                       </>
                     ) : null}
                   </div>

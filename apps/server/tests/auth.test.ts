@@ -39,16 +39,22 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
       }),
       auth.api.createUser({
         body: {
-          email: "admin@example.com",
+          email: "member@example.com",
           password: "password",
-          name: "Admin Doe",
-          role: "admin",
+          name: "Member Doe",
         },
       }),
     ]);
     await Promise.all([
       verifyEmail(testDb, normalUser.user.id),
       verifyEmail(testDb, adminUser.user.id),
+      auth.api.createOrganization({
+        body: {
+          name: "Test shop",
+          slug: "test-shop",
+          userId: adminUser.user.id,
+        },
+      }),
     ]);
     const { headers } = await auth.api.signInEmail({
       body: { email: adminUser.user.email, password: "password" },
@@ -198,7 +204,10 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
     const app = new Elysia()
       .use(betterAuthPlugin)
       .get("/", { access: "optional" }, async ({ user }) => user)
-      .get("/admin", { access: "admin" }, async ({ user }) => user)
+      .get("/member", { member: true }, async ({ organizationId, user }) => ({
+        organizationId,
+        user,
+      }))
       .get("/login", { access: "login" }, async ({ user }) => user);
     let api: ReturnType<typeof treaty<typeof app>>;
     let normalUserCookie: string;
@@ -257,21 +266,21 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
       expect(status).toBe(401);
     });
 
-    test("should test admin access with admin user", async () => {
-      const { data, status } = await api.admin.get({
+    test("gives a member the organization made active at sign-in", async () => {
+      const { data, status } = await api.member.get({
         headers: {
           cookie: adminUserCookie,
         },
       });
 
       expectDefined(data);
-      expect(data.email).toBe(adminUser.user.email);
-      expect(data.role).toBe("admin");
+      expect(data.user.email).toBe(adminUser.user.email);
+      expect(data.organizationId).toEqual(expect.any(String));
       expect(status).toBe(200);
     });
 
-    test("should test admin access with normal user (should fail)", async () => {
-      const { error, status } = await api.admin.get({
+    test("refuses member routes to a customer", async () => {
+      const { error, status } = await api.member.get({
         headers: {
           cookie: normalUserCookie,
         },
@@ -279,20 +288,20 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
 
       expect(error).toMatchObject({
         status: 403,
-        value: { title: "Forbidden" },
+        value: { code: "MEMBER_REQUIRED" },
       });
       expect(status).toBe(403);
     });
 
-    test("should test admin access without authentication", async () => {
-      const { error, status } = await api.admin.get();
+    test("should test member access without authentication", async () => {
+      const { error, status } = await api.member.get();
 
       expect(error).toMatchObject({ status: 401 });
       expect(status).toBe(401);
     });
   });
 
-  describe("Admin Routes Access Control", () => {
+  describe("Member Routes Access Control", () => {
     let ordersApi: ReturnType<typeof treaty<typeof ordersRouter>>;
     let normalUserCookie: string;
     let adminUserCookie: string;
@@ -314,11 +323,10 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
       adminUserCookie = adminCookie;
     });
 
-    describe("Orders Admin Access", () => {
-      test("admin can update order status", async () => {
+    describe("Orders Member Access", () => {
+      test("a member can update order status", async () => {
         const order = await createTestOrder(testDb, normalUser.user.id, "PAID");
 
-        // Admin can update order status
         const { data, status } = await ordersApi
           .orders({
             id: order.id,
@@ -366,13 +374,12 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
         expect(status).toBe(403);
       });
 
-      test("admin can view all orders", async () => {
+      test("a member can view all orders", async () => {
         await Promise.all([
           createTestOrder(testDb, normalUser.user.id),
           createTestOrder(testDb, adminUser.user.id, "PAID"),
         ]);
 
-        // Admin can see all orders
         const { data, status } = await ordersApi.orders.get({
           query: { take: 10 },
           headers: {

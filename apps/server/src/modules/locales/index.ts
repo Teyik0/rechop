@@ -1,7 +1,4 @@
-import {
-  betterAuthPlugin,
-  isAdmin,
-} from "@spice-world/server/plugins/auth.plugin";
+import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
@@ -37,15 +34,16 @@ export const localeRouter = new Elysia({
         name: "list_languages",
         audience: ["admin", "shop"],
         description:
-          "List the catalog languages; an admin also sees the ones not live yet. Pass the default one's code as locale to the catalog and cart tools, unless the user names another live language.",
+          "List the catalog languages; a member also sees the ones not live yet. Pass the default one's code as locale to the catalog and cart tools, unless the user names another live language.",
       },
     },
-    async ({ user }) => await localeService.get({ live: !isAdmin(user) }),
+    async ({ organizationId }) =>
+      await localeService.get({ live: !organizationId }),
   )
   .post(
     "/",
     {
-      access: "admin",
+      member: true,
       body: LocaleModel.postBody,
       response: { 201: LocaleModel.localeResult },
       mcp: {
@@ -59,7 +57,7 @@ export const localeRouter = new Elysia({
   .patch(
     "/:code",
     {
-      access: "admin",
+      member: true,
       params: LocaleModel.localeParams,
       body: LocaleModel.patchBody,
       response: { 200: LocaleModel.localeResult },
@@ -75,7 +73,7 @@ export const localeRouter = new Elysia({
   .delete(
     "/:code",
     {
-      access: "admin",
+      member: true,
       params: LocaleModel.localeParams,
       mcp: {
         name: "remove_language",

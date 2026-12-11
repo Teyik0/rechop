@@ -1,9 +1,7 @@
 import { env } from "@spice-world/server/lib/env";
 import { shopperIp } from "@spice-world/server/lib/shopper-ip";
-import type { User } from "@spice-world/server/plugins/auth.plugin";
 import {
   betterAuthPlugin,
-  isAdmin,
   requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
@@ -16,7 +14,13 @@ import { uuidGuard } from "../shared";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
 
-const visibility = (user: User) => (isAdmin(user) ? {} : { userId: user.id });
+const visibility = ({
+  organizationId,
+  user,
+}: {
+  organizationId: string | null;
+  user: { id: string };
+}) => (organizationId ? {} : { userId: user.id });
 
 export const ordersRouter = new Elysia({
   normalize: false,
@@ -63,13 +67,16 @@ export const ordersRouter = new Elysia({
           'List orders. Use for order questions; use get_order only with an id from it. Amounts are in euro cents. Example: { status: ["PAID"], period: "30d" }.',
       },
     },
-    async ({ query, user }) =>
-      await orderService.get({ ...query, ...visibility(user) }),
+    async ({ query, organizationId, user }) =>
+      await orderService.get({
+        ...query,
+        ...visibility({ organizationId, user }),
+      }),
   )
   .get(
     "/facets",
     {
-      access: "admin",
+      member: true,
       query: OrderModel.facetsQuery,
       response: { 200: OrderModel.facets },
       mcp: {
@@ -83,7 +90,7 @@ export const ordersRouter = new Elysia({
   .get(
     "/revenue",
     {
-      access: "admin",
+      member: true,
       query: OrderModel.revenueQuery,
       response: { 200: OrderModel.revenue },
       mcp: {
@@ -105,13 +112,16 @@ export const ordersRouter = new Elysia({
         description: "Return one order by id. Use after list_orders.",
       },
     },
-    async ({ params, user }) =>
-      await orderService.getById({ ...params, ...visibility(user) }),
+    async ({ params, organizationId, user }) =>
+      await orderService.getById({
+        ...params,
+        ...visibility({ organizationId, user }),
+      }),
   )
   .patch(
     "/:id/status",
     {
-      access: "admin",
+      member: true,
       body: OrderModel.updateStatusBody,
       response: {
         200: OrderModel.orderResult,
@@ -137,7 +147,7 @@ export const ordersRouter = new Elysia({
   .patch(
     "/:id/shipping",
     {
-      access: "admin",
+      member: true,
       body: OrderModel.updateShippingBody,
       response: {
         200: OrderModel.orderResult,

@@ -12,17 +12,20 @@ import { localeRouter } from "@spice-world/server/modules/locales";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { OAUTH_PAGES } from "@spice-world/server/oauth-pages";
 import { auth } from "@spice-world/server/plugins/auth.plugin";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 
 import {
   oauthClientResourceTable,
   oauthClientTable,
+  oauthConsentTable,
   oauthResourceTable,
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
+  createSession,
   createSessionCookie,
   createTestVariant,
   expectDefined,
@@ -192,7 +195,7 @@ const dpopProof = async (
 
 const connectCustomer = async (
   scope = "shop:read shop:write",
-  role: "user" | "admin" = "user",
+  role: "customer" | "member" = "customer",
   resource = shopMcpResourceUrl,
 ) => {
   const cookie = await createSessionCookie(testDb, role);
@@ -357,7 +360,7 @@ describe.concurrent("shop MCP", () => {
   test("keeps a token issued by the other shop to that shop", async () => {
     const { token } = await connectCustomer(
       "shop:read",
-      "user",
+      "customer",
       otherShopMcpResourceUrl,
     );
     const own = await rpc(otherShopMcpResourceUrl, token, "tools/list");
@@ -372,7 +375,7 @@ describe.concurrent("shop MCP", () => {
       false,
       ["sign", "verify"],
     );
-    const cookie = await createSessionCookie(testDb, "user");
+    const cookie = await createSessionCookie(testDb, "customer");
     const clientId = await registerClient();
     const { oauthQuery, verifier } = await authorize(cookie, clientId, {
       scope: "shop:read",
@@ -408,7 +411,7 @@ describe.concurrent("shop MCP", () => {
     });
     expect(pageUrl.origin).toBe(new URL(otherShopMcpResourceUrl).origin);
     expect(pageUrl.pathname).toBe("/oauth/signin");
-    const cookie = await createSessionCookie(testDb, "user");
+    const cookie = await createSessionCookie(testDb, "customer");
     const { pageUrl: consentUrl } = await authorize(cookie, clientId, {
       scope: "shop:read",
       resource: otherShopMcpResourceUrl,
@@ -433,7 +436,7 @@ describe.concurrent("shop MCP", () => {
   });
 
   test("delegates an admin as a customer on the shop server", async () => {
-    const { token } = await connectCustomer("shop:read", "admin");
+    const { token } = await connectCustomer("shop:read", "member");
     const call = await rpc(shopMcpResourceUrl, token, "tools/call", {
       name: "list_products",
       arguments: { locale: LOCALE, sortBy: "stock" },
@@ -446,7 +449,7 @@ describe.concurrent("shop MCP", () => {
   });
 
   test("refuses a customer the admin resource at consent", async () => {
-    const cookie = await createSessionCookie(testDb, "user");
+    const cookie = await createSessionCookie(testDb, "customer");
     const clientId = await registerClient();
     const { oauthQuery } = await authorize(cookie, clientId, {
       scope: "mcp:read",
@@ -455,8 +458,104 @@ describe.concurrent("shop MCP", () => {
     const response = await consent(cookie, oauthQuery, mcpResourceUrl);
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({
-      code: "MCP_ADMIN_REQUIRED",
+      code: "MCP_MEMBER_REQUIRED",
     });
+  });
+
+  test("ties a member's admin consent and token to the active organization", async () => {
+    const { cookie, organizationId } = await createSession(testDb);
+    const clientId = await registerClient();
+    const { oauthQuery, verifier } = await authorize(cookie, clientId, {
+      scope: "mcp:read",
+      resource: mcpResourceUrl,
+    });
+    const consented = await consent(cookie, oauthQuery, mcpResourceUrl);
+    expect(consented.status).toBe(200);
+    const { url } = (await consented.json()) as { url: string };
+    const token = await exchange(clientId, url, verifier, mcpResourceUrl);
+    const [, payload] = token.split(".");
+    expectDefined(payload);
+
+    const [consents, tools] = await Promise.all([
+      testDb.db
+        .select({ referenceId: oauthConsentTable.referenceId })
+        .from(oauthConsentTable)
+        .where(eq(oauthConsentTable.clientId, clientId)),
+      rpc(mcpResourceUrl, token, "tools/list"),
+    ]);
+
+    expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual(
+      expect.objectContaining({ org: organizationId }),
+    );
+    expect(consents).toEqual([{ referenceId: organizationId }]);
+    expect(tools.status).toBe(200);
+  });
+
+  test("serves the shop to a grant that also holds admin scopes", async () => {
+    const { cookie } = await createSession(testDb);
+    const clientId = await registerClient();
+    const { oauthQuery, verifier } = await authorize(cookie, clientId, {
+      scope: "mcp:read shop:read",
+      resource: shopMcpResourceUrl,
+    });
+    const consented = await consent(cookie, oauthQuery, shopMcpResourceUrl);
+    const { url } = (await consented.json()) as { url: string };
+    const token = await exchange(clientId, url, verifier, shopMcpResourceUrl);
+
+    expect((await rpc(shopMcpResourceUrl, token, "tools/list")).status).toBe(
+      200,
+    );
+  });
+
+  test("sends a member without an active organization to pick one before consent", async () => {
+    const [owner, colleague] = await Promise.all([
+      createSession(testDb),
+      createSession(testDb, "customer", { twoFactor: true }),
+    ]);
+    const organizationId = String(owner.organizationId);
+    await auth.api.addMember({
+      body: { userId: colleague.userId, organizationId, role: "admin" },
+    });
+    const clientId = await registerClient();
+    const { oauthQuery, pageUrl, verifier } = await authorize(
+      colleague.cookie,
+      clientId,
+      { scope: "mcp:read", resource: mcpResourceUrl },
+    );
+    expect(pageUrl.pathname).toBe(OAUTH_PAGES.selectOrganization);
+
+    const { headers } = await auth.api.setActiveOrganization({
+      body: { organizationId },
+      headers: { cookie: colleague.cookie },
+      returnHeaders: true,
+    });
+    const cookie = headers
+      .getSetCookie()
+      .map((one) => one.split(";")[0])
+      .join("; ");
+    const resumed = await auth.handler(
+      new Request(`${authIssuer(mcpResourceUrl)}/oauth2/continue`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ postLogin: true, oauth_query: oauthQuery }),
+      }),
+    );
+    const { url: consentPage } = (await resumed.json()) as { url: string };
+    const consentUrl = new URL(consentPage, mcpResourceUrl);
+    expect(consentUrl.pathname).toBe(OAUTH_PAGES.consent);
+
+    const consented = await consent(
+      cookie,
+      consentUrl.search.slice(1),
+      mcpResourceUrl,
+    );
+    const { url } = (await consented.json()) as { url: string };
+    const token = await exchange(clientId, url, verifier, mcpResourceUrl);
+    const [, payload] = token.split(".");
+    expectDefined(payload);
+    expect(JSON.parse(Buffer.from(payload, "base64url").toString())).toEqual(
+      expect.objectContaining({ org: organizationId }),
+    );
   });
 
   test("asks a read-only agent to step up before changing the cart", async () => {

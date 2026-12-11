@@ -22,7 +22,7 @@ const {
 } = await import("../utils/helper");
 
 const shopperFrom = async (ip: string) => {
-  const { cookie } = await createSession(testDb, "user");
+  const { cookie } = await createSession(testDb, "customer");
   const { orders } = treaty(ordersRouter, {
     headers: {
       cookie,

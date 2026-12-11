@@ -15,17 +15,24 @@ import { LocalesContext } from "../../lib/locales";
 export const route = defineRoute("/(dashboard)")
   .config({ mode: "ssr" })
   .loader(async ({ cookie, headers, path, redirect }) => {
-    const [{ data: session }, locales] = await Promise.all([
-      authClient.getSession({
-        query: { disableCookieCache: true },
-        fetchOptions: {
-          headers: { cookie: headers.cookie ?? "" },
-        },
-      }),
-      api.locales.get({ headers: { cookie: headers.cookie } }),
-    ]);
-    if (session?.user.role !== "admin") {
+    const fetchOptions = { headers: { cookie: headers.cookie ?? "" } };
+    const [{ data: session }, { data: organizations }, locales] =
+      await Promise.all([
+        authClient.getSession({
+          query: { disableCookieCache: true },
+          fetchOptions,
+        }),
+        authClient.organization.list({ fetchOptions }),
+        api.locales.get({ headers: { cookie: headers.cookie } }),
+      ]);
+    const organization = organizations?.find(
+      ({ id }) => id === session?.session.activeOrganizationId,
+    );
+    if (!(session && organizations?.length)) {
       throw redirect("/signin");
+    }
+    if (!organization) {
+      throw redirect("/select-organization");
     }
     if (!session.user.twoFactorEnabled && path !== "/account") {
       throw redirect("/account?tab=security");
@@ -36,6 +43,8 @@ export const route = defineRoute("/(dashboard)")
     const sidebarOpen = String(cookie.sidebar_state?.value) !== "false";
     const chatOpen = String(cookie.chat_state?.value) === "true";
     return {
+      organization,
+      organizations,
       user: session.user,
       sidebarOpen,
       chatOpen,
@@ -43,27 +52,41 @@ export const route = defineRoute("/(dashboard)")
       locale: defaultLocaleOf(locales.data),
     };
   })
-  .layout(({ children, locales, sidebarOpen, chatOpen, user }) => (
-    <LocalesContext value={locales}>
-      <TooltipProvider>
-        <SidebarProvider defaultOpen={sidebarOpen}>
-          <ChatProvider defaultOpen={chatOpen}>
-            <a
-              className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
-              href="#content"
-            >
-              Skip to Content
-            </a>
+  .layout(
+    ({
+      children,
+      locales,
+      organization,
+      organizations,
+      sidebarOpen,
+      chatOpen,
+      user,
+    }) => (
+      <LocalesContext value={locales}>
+        <TooltipProvider>
+          <SidebarProvider defaultOpen={sidebarOpen}>
+            <ChatProvider defaultOpen={chatOpen}>
+              <a
+                className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
+                href="#content"
+              >
+                Skip to Content
+              </a>
 
-            <AppSidebar user={user} />
+              <AppSidebar
+                organization={organization}
+                organizations={organizations}
+                user={user}
+              />
 
-            <SidebarInset className="@container/main min-w-0" id="content">
-              {children}
-            </SidebarInset>
-            <ChatPanel userId={user.id} />
-            <Toaster />
-          </ChatProvider>
-        </SidebarProvider>
-      </TooltipProvider>
-    </LocalesContext>
-  ));
+              <SidebarInset className="@container/main min-w-0" id="content">
+                {children}
+              </SidebarInset>
+              <ChatPanel userId={user.id} />
+              <Toaster />
+            </ChatProvider>
+          </SidebarProvider>
+        </TooltipProvider>
+      </LocalesContext>
+    ),
+  );

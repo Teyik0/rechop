@@ -20,6 +20,9 @@ const tables = {
   orderItemInventory: schema.orderItemInventoryTable,
   orderDiscount: schema.orderDiscountTable,
   apikey: schema.apikeyTable,
+  organization: schema.organizationTable,
+  member: schema.memberTable,
+  invitation: schema.invitationTable,
   passkey: schema.passkeyTable,
   session: schema.sessionTable,
   twoFactor: schema.twoFactorTable,
@@ -164,6 +167,7 @@ export const relations = defineRelations(tables, (r) => ({
     sessions: r.many.session(),
     twoFactors: r.many.twoFactor(),
     passkeys: r.many.passkey(),
+    members: r.many.member(),
   },
   attribute: {
     category: r.one.category({
@@ -273,6 +277,29 @@ export const relations = defineRelations(tables, (r) => ({
     user: r.one.user({
       from: r.session.userId,
       to: r.user.id,
+    }),
+  },
+  organization: {
+    members: r.many.member(),
+    invitations: r.many.invitation(),
+  },
+  member: {
+    organization: r.one.organization({
+      from: r.member.organizationId,
+      to: r.organization.id,
+      optional: false,
+    }),
+    user: r.one.user({
+      from: r.member.userId,
+      to: r.user.id,
+      optional: false,
+    }),
+  },
+  invitation: {
+    organization: r.one.organization({
+      from: r.invitation.organizationId,
+      to: r.organization.id,
+      optional: false,
     }),
   },
   twoFactor: {

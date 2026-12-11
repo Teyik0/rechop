@@ -38,7 +38,7 @@ describe.concurrent("category POST", () => {
     const [anonymous, user] = await Promise.all([
       treaty(categoryRouter).categories.post(body),
       treaty(categoryRouter, {
-        headers: { cookie: await createSessionCookie(testDb, "user") },
+        headers: { cookie: await createSessionCookie(testDb, "customer") },
       }).categories.post(body),
     ]);
     expect(anonymous.error?.status).toBe(401);

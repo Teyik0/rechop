@@ -1,3 +1,4 @@
+import type * as OrganizationModel from "@spice-world/server/modules/organizations/model";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,13 +38,9 @@ import { toast } from "sonner";
 
 import { SettingsCard } from "../../../../components/settings-card";
 import { toastProblem } from "../../../../components/toaster";
-import { api, authClient } from "../../../../lib/api";
+import { api } from "../../../../lib/api";
 import { formatDate } from "../../../../lib/format";
 import { scopeLabels } from "./apps-card";
-
-export type ApiKey = NonNullable<
-  Awaited<ReturnType<typeof authClient.apiKey.list>>["data"]
->["apiKeys"][number];
 
 const ACCESS = [
   { value: "mcp:read", label: "Read only" },
@@ -56,14 +53,15 @@ const SEGMENTED = "bg-muted rounded-lg p-0.5";
 const SEGMENT =
   "data-pressed:bg-background h-7 rounded-md! px-2.5 text-xs data-pressed:shadow-sm";
 
-const keyScopes = (apiKey: ApiKey): string[] => {
-  const actions: unknown = apiKey.permissions?.mcp;
-  return Array.isArray(actions)
-    ? actions.map((action) => `mcp:${String(action)}`)
-    : [];
-};
-
-export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
+export function ApiKeysCard({
+  apiKeys,
+  canManage,
+  organizationName,
+}: {
+  apiKeys: OrganizationModel.apiKeyItem[];
+  canManage: boolean;
+  organizationName: string;
+}) {
   const { refresh } = useRouter();
   const [name, setName] = useState("");
   const [access, setAccess] =
@@ -75,7 +73,7 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState<{
     action: "delete" | "roll";
-    apiKey: ApiKey;
+    apiKey: OrganizationModel.apiKeyItem;
   } | null>(null);
 
   const show = (key: string) => {
@@ -83,9 +81,9 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
     setCopied(false);
   };
 
-  const roll = (apiKey: ApiKey) =>
+  const roll = (apiKey: OrganizationModel.apiKeyItem) =>
     startTransition(async () => {
-      const { data, error } = await api.account["api-keys"]({
+      const { data, error } = await api.organization["api-keys"]({
         id: apiKey.id,
       }).roll.post();
       if (error) {
@@ -98,11 +96,13 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
       await refresh();
     });
 
-  const remove = (apiKey: ApiKey) =>
+  const remove = (apiKey: OrganizationModel.apiKeyItem) =>
     startTransition(async () => {
-      const { error } = await authClient.apiKey.delete({ keyId: apiKey.id });
+      const { error } = await api.organization["api-keys"]({
+        id: apiKey.id,
+      }).delete();
       if (error) {
-        toast.error(error.message ?? "Couldn’t delete the key.");
+        toastProblem(error.value);
         return;
       }
       setCreated(undefined);
@@ -113,7 +113,7 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
 
   const create = () =>
     startTransition(async () => {
-      const { data, error } = await api.account["api-keys"].post({
+      const { data, error } = await api.organization["api-keys"].post({
         name: name.trim(),
         scopes: [access],
         expiresInDays,
@@ -139,73 +139,79 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
   return (
     <SettingsCard
       className="@3xl/main:col-span-2"
-      description="Lets an agent with a shell, such as Claude Code, call the API as you. A read-only key can only look things up; a read & write key can also upload images and create or edit products and categories."
+      description={`Lets an agent with a shell, such as Claude Code, call the API for ${organizationName} as you. A read-only key can only look things up; a read & write key can also upload images and create or edit products and categories. A key stops working if you leave the organization.${canManage ? "" : " Only owners and admins can create, roll or delete keys."}`}
       footer={
-        <>
-          <ToggleGroup
-            aria-label="Access"
-            className={SEGMENTED}
-            onValueChange={([next]) => {
-              const scope = ACCESS.find((option) => option.value === next);
-              if (scope) {
-                setAccess(scope.value);
+        canManage ? (
+          <>
+            <ToggleGroup
+              aria-label="Access"
+              className={SEGMENTED}
+              onValueChange={([next]) => {
+                const scope = ACCESS.find((option) => option.value === next);
+                if (scope) {
+                  setAccess(scope.value);
+                }
+              }}
+              size="sm"
+              spacing={0}
+              value={[access]}
+            >
+              {ACCESS.map((option) => (
+                <ToggleGroupItem
+                  className={SEGMENT}
+                  key={option.value}
+                  value={option.value}
+                >
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <ToggleGroup
+              aria-label="Expires after"
+              className={SEGMENTED}
+              onValueChange={([next]) => {
+                const days = EXPIRIES.find((option) => String(option) === next);
+                if (days) {
+                  setExpiresInDays(days);
+                }
+              }}
+              size="sm"
+              spacing={0}
+              value={[String(expiresInDays)]}
+            >
+              {EXPIRIES.map((days) => (
+                <ToggleGroupItem
+                  aria-label={`Expires after ${days} days`}
+                  className={SEGMENT}
+                  key={days}
+                  value={String(days)}
+                >
+                  {days} days
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <Input
+              aria-label="Key name"
+              autoComplete="off"
+              className="h-8 w-40 flex-1"
+              maxLength={32}
+              name="api-key-name"
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) =>
+                e.key === "Enter" && name.trim() && !pending ? create() : null
               }
-            }}
-            size="sm"
-            spacing={0}
-            value={[access]}
-          >
-            {ACCESS.map((option) => (
-              <ToggleGroupItem
-                className={SEGMENT}
-                key={option.value}
-                value={option.value}
-              >
-                {option.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <ToggleGroup
-            aria-label="Expires after"
-            className={SEGMENTED}
-            onValueChange={([next]) => {
-              const days = EXPIRIES.find((option) => String(option) === next);
-              if (days) {
-                setExpiresInDays(days);
-              }
-            }}
-            size="sm"
-            spacing={0}
-            value={[String(expiresInDays)]}
-          >
-            {EXPIRIES.map((days) => (
-              <ToggleGroupItem
-                aria-label={`Expires after ${days} days`}
-                className={SEGMENT}
-                key={days}
-                value={String(days)}
-              >
-                {days} days
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <Input
-            aria-label="Key name"
-            autoComplete="off"
-            className="h-8 w-40 flex-1"
-            maxLength={32}
-            name="api-key-name"
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) =>
-              e.key === "Enter" && name.trim() && !pending ? create() : null
-            }
-            placeholder="Claude Code…"
-            value={name}
-          />
-          <Button disabled={pending || !name.trim()} onClick={create} size="sm">
-            Create Key
-          </Button>
-        </>
+              placeholder="Claude Code…"
+              value={name}
+            />
+            <Button
+              disabled={pending || !name.trim()}
+              onClick={create}
+              size="sm"
+            >
+              Create Key
+            </Button>
+          </>
+        ) : null
       }
       title="API Keys"
     >
@@ -263,7 +269,7 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
                   </span>
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5">
-                  {keyScopes(apiKey).map((scope) => (
+                  {apiKey.scopes.map((scope) => (
                     <Badge key={scope} variant="secondary">
                       {scopeLabels[scope] ?? scope}
                     </Badge>
@@ -273,6 +279,7 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
                     suppressHydrationWarning
                   >
                     Created {formatDate(apiKey.createdAt)}
+                    {apiKey.createdBy ? ` by ${apiKey.createdBy.name}` : null}
                     {apiKey.expiresAt
                       ? ` · Expires ${formatDate(apiKey.expiresAt)}`
                       : null}
@@ -282,40 +289,44 @@ export function ApiKeysCard({ apiKeys }: { apiKeys: ApiKey[] }) {
                   </span>
                 </span>
               </div>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      aria-label={`Actions for ${apiKey.name}`}
-                      disabled={pending}
-                      size="icon-sm"
-                      variant="ghost"
-                    />
-                  }
-                >
-                  <EllipsisIcon />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-32">
-                  <DropdownMenuItem
-                    disabled={
-                      apiKey.expiresAt !== null &&
-                      new Date(apiKey.expiresAt) <= new Date()
+              {canManage ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        aria-label={`Actions for ${apiKey.name}`}
+                        disabled={pending}
+                        size="icon-sm"
+                        variant="ghost"
+                      />
                     }
-                    onClick={() => setConfirming({ action: "roll", apiKey })}
                   >
-                    <RefreshCwIcon />
-                    Roll
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => setConfirming({ action: "delete", apiKey })}
-                    variant="destructive"
-                  >
-                    <Trash2Icon />
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    <EllipsisIcon />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-32">
+                    <DropdownMenuItem
+                      disabled={
+                        apiKey.expiresAt !== null &&
+                        new Date(apiKey.expiresAt) <= new Date()
+                      }
+                      onClick={() => setConfirming({ action: "roll", apiKey })}
+                    >
+                      <RefreshCwIcon />
+                      Roll
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setConfirming({ action: "delete", apiKey })
+                      }
+                      variant="destructive"
+                    >
+                      <Trash2Icon />
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : null}
             </li>
           ))}
         </ul>

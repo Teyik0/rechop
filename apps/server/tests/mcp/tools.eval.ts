@@ -9,9 +9,10 @@ import { Elysia } from "elysia";
 
 import { localeTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
-import { asker, createAdmin, expectCalls, trials } from "../utils/chat";
+import { asker, expectCalls, trials } from "../utils/chat";
 import {
   createLinkedVariant,
+  createMember,
   createTestOrder,
   createTestUser,
   createTestVariant,
@@ -27,8 +28,8 @@ const api = new Elysia()
 const tools = new Map(
   routeTools(api, "admin").map((tool) => [tool.name, tool]),
 );
-const admin = await createAdmin(testDb);
-const ask = asker(api, admin);
+const member = await createMember(testDb);
+const ask = asker(api, member);
 
 const customerId = await createTestUser(testDb);
 await Promise.all([
@@ -47,7 +48,8 @@ const respond = async (name: string, input: Record<string, unknown>) => {
   expectDefined(tool);
   return await tool.call(input, {
     agent: { id: "eval", via: "chat" },
-    user: admin,
+    organizationId: member.organizationId,
+    user: member.user,
   });
 };
 

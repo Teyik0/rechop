@@ -1,0 +1,145 @@
+import { Button } from "@spice-world/ui/components/button";
+import { Skeleton } from "@spice-world/ui/components/skeleton";
+import { Spinner } from "@spice-world/ui/components/spinner";
+import { Await, defineRoute } from "@teyik0/furin";
+import { Link, useRouter } from "@teyik0/furin/link";
+import { t } from "elysia";
+import { ChevronRightIcon, Undo2Icon } from "lucide-react";
+import { useState, useTransition } from "react";
+
+import { AuthHeading } from "../../../components/auth-heading";
+import { Logo } from "../../../components/logo";
+import { authClient } from "../../../lib/api";
+import { navigateTo } from "../../../lib/sign-in";
+
+export const route = defineRoute("/(login)/select-organization/")
+  .config({
+    mode: "ssg",
+    query: t.Object({ client_id: t.Optional(t.String()) }),
+  })
+  .requestLoader(async ({ headers, query }) => {
+    const fetchOptions = { headers: { cookie: headers.get("cookie") ?? "" } };
+    const { data: organizations } = await authClient.organization.list({
+      fetchOptions,
+    });
+    return {
+      view: {
+        oauth: Boolean(query.client_id),
+        organizations: (organizations ?? []).map(({ id, name }) => ({
+          id,
+          name,
+        })),
+      },
+    };
+  })
+  .head(() => ({ meta: [{ title: "Choose an Organization — Spice World" }] }))
+  .page(({ view }) => (
+    <Await fallback={<Skeleton className="h-64 rounded-xl" />} resolve={view}>
+      {(state) =>
+        state.organizations.length ? (
+          <SelectOrganization {...state} />
+        ) : (
+          <NoOrganization />
+        )
+      }
+    </Await>
+  ));
+
+function NoOrganization() {
+  return (
+    <>
+      <AuthHeading title="No access">
+        This account is not a member of any organization.
+      </AuthHeading>
+      <Button
+        nativeButton={false}
+        render={<Link to="/signin" />}
+        variant="outline"
+      >
+        <Undo2Icon data-icon="inline-start" />
+        Back to Sign In
+      </Button>
+    </>
+  );
+}
+
+function SelectOrganization({
+  oauth,
+  organizations,
+}: {
+  oauth: boolean;
+  organizations: { id: string; name: string }[];
+}) {
+  const router = useRouter();
+  const [error, setError] = useState<string>();
+  const [chosen, setChosen] = useState<string>();
+  const [isPending, startTransition] = useTransition();
+
+  const choose = (organizationId: string) => {
+    setError(undefined);
+    setChosen(organizationId);
+    startTransition(async () => {
+      const { error: switchFailure } = await authClient.organization.setActive({
+        organizationId,
+      });
+      if (switchFailure) {
+        setError(switchFailure.message ?? "Couldn’t select the organization.");
+        return;
+      }
+      if (!oauth) {
+        await router.navigate({ to: "/", replace: true });
+        return;
+      }
+      const { data, error: failure } = await authClient.oauth2.continue({
+        postLogin: true,
+      });
+      if (failure) {
+        setError(failure.message ?? "Authorization failed. Try again.");
+        return;
+      }
+      await navigateTo(router.navigate, data.url);
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <AuthHeading title="Choose an Organization">
+        {oauth
+          ? "Pick the back office this app will connect to."
+          : "Pick the back office to open."}
+      </AuthHeading>
+
+      <ul className="flex flex-col gap-2">
+        {organizations.map(({ id, name }) => (
+          <li key={id}>
+            <Button
+              className="h-auto w-full justify-start gap-3 py-3"
+              disabled={isPending}
+              onClick={() => choose(id)}
+              variant="outline"
+            >
+              <Logo className="size-8! shrink-0" />
+              <span className="grid flex-1 text-left leading-tight">
+                <span className="truncate font-semibold">{name}</span>
+                <span className="text-muted-foreground truncate text-xs">
+                  Back Office
+                </span>
+              </span>
+              {isPending && chosen === id ? (
+                <Spinner className="size-4" />
+              ) : (
+                <ChevronRightIcon aria-hidden="true" className="size-4" />
+              )}
+            </Button>
+          </li>
+        ))}
+      </ul>
+
+      {error ? (
+        <p aria-live="polite" className="text-destructive text-sm" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}

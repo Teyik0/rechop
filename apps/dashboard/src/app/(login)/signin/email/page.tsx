@@ -3,7 +3,7 @@ import { defineRoute } from "@teyik0/furin";
 import { Link, useNavigate } from "@teyik0/furin/link";
 
 import { AuthHeading } from "../../../../components/auth-heading";
-import { authClient, requireAdmin } from "../../../../lib/api";
+import { authClient, requireMember } from "../../../../lib/api";
 
 export const route = defineRoute("/(login)/signin/email/")
   .config({ mode: "ssg" })
@@ -42,7 +42,7 @@ function EmailSignIn() {
           if (error) {
             return error.message ?? "This code is invalid or expired.";
           }
-          const denied = await requireAdmin();
+          const denied = await requireMember();
           if (denied) {
             return denied;
           }

@@ -11,7 +11,13 @@ const app = new Elysia()
   .all("/api/*", proxy)
   .all("/mcp", proxy)
   .all("/.well-known/*", proxy)
-  .use(oauthPages({ signin: "/signin", consent: "/consent" }))
+  .use(
+    oauthPages({
+      signin: "/signin",
+      consent: "/consent",
+      selectOrganization: "/select-organization",
+    }),
+  )
   .use(await furin({ style: "nextjs" }));
 
 export const port = Number(Bun.env.PORT ?? 5174);

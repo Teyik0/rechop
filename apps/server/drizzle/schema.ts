@@ -958,6 +958,7 @@ export const sessionTable = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     impersonatedBy: text(),
+    activeOrganizationId: text(),
   },
   (table) => [
     foreignKey({
@@ -967,6 +968,11 @@ export const sessionTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+    foreignKey({
+      columns: [table.activeOrganizationId],
+      foreignColumns: [organizationTable.id],
+      name: "session_activeOrganizationId_fkey",
+    }).onDelete("set null"),
     uniqueIndex("session_token_key").using(
       "btree",
       table.token.asc().nullsLast(),
@@ -1055,7 +1061,7 @@ export const apikeyTable = pgTable(
     start: text(),
     referenceId: text()
       .notNull()
-      .references(() => userTable.id, { onDelete: "cascade" }),
+      .references(() => organizationTable.id, { onDelete: "cascade" }),
     prefix: text(),
     key: text().notNull(),
     refillInterval: integer(),
@@ -1078,6 +1084,64 @@ export const apikeyTable = pgTable(
     index("apikey_configId_idx").on(table.configId),
     index("apikey_referenceId_idx").on(table.referenceId),
     index("apikey_key_idx").on(table.key),
+  ],
+);
+
+export const organizationTable = pgTable(
+  "organization",
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    slug: text().notNull(),
+    logo: text(),
+    metadata: text(),
+    createdAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+  },
+  (table) => [uniqueIndex("organization_slug_key").on(table.slug)],
+);
+
+export const memberTable = pgTable(
+  "member",
+  {
+    id: text().primaryKey(),
+    organizationId: text()
+      .notNull()
+      .references(() => organizationTable.id, { onDelete: "cascade" }),
+    userId: text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    role: text().default("member").notNull(),
+    createdAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+    lastActiveAt: timestamp({ precision: 3, withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("member_organizationId_userId_key").on(
+      table.organizationId,
+      table.userId,
+    ),
+    index("member_userId_idx").on(table.userId),
+  ],
+);
+
+export const invitationTable = pgTable(
+  "invitation",
+  {
+    id: text().primaryKey(),
+    organizationId: text()
+      .notNull()
+      .references(() => organizationTable.id, { onDelete: "cascade" }),
+    email: text().notNull(),
+    role: text(),
+    status: text().default("pending").notNull(),
+    expiresAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+    createdAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
+    inviterId: text()
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    index("invitation_organizationId_idx").on(table.organizationId),
+    index("invitation_email_idx").on(table.email),
   ],
 );
 
