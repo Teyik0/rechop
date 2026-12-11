@@ -23,10 +23,7 @@ const resource = resourceFromAttributes({
   "deployment.environment.name": deploymentEnvironment,
 });
 
-const axiomHeaders = (dataset: string) => ({
-  Authorization: `Bearer ${env.AXIOM_TOKEN}`,
-  "X-Axiom-Dataset": dataset,
-});
+const authorization = `Bearer ${env.AXIOM_TOKEN}`;
 
 const exporting = deployed && Boolean(env.AXIOM_TOKEN);
 
@@ -37,7 +34,10 @@ const tracerProvider = new NodeTracerProvider({
         new BatchSpanProcessor(
           new OTLPTraceExporter({
             url: "https://api.axiom.co/v1/traces",
-            headers: axiomHeaders("spice-world-traces"),
+            headers: {
+              Authorization: authorization,
+              "X-Axiom-Dataset": "spice-world-traces",
+            },
           }),
         ),
       ]
@@ -52,7 +52,10 @@ const meterProvider = new MeterProvider({
         new PeriodicExportingMetricReader({
           exporter: new OTLPMetricExporter({
             url: "https://api.axiom.co/v1/metrics",
-            headers: axiomHeaders("spice-world-metrics"),
+            headers: {
+              Authorization: authorization,
+              "X-Axiom-Metrics-Dataset": "spice-world-metrics",
+            },
           }),
           exportIntervalMillis: 10_000,
         }),
