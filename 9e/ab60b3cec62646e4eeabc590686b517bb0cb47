@@ -1,0 +1,57 @@
+apps/server/src/modules/products/errors.ts
+  s_471ffcde5f4611::t_96fd360a13e1c7 153-162
+apps/dashboard/src/app/(dashboard)/products/components/product-quick-edit.tsx
+  s_471ffcde5f4611::t_3c087fb2c50160 574
+apps/server/src/modules/carts/helpers/ordered.ts
+  s_471ffcde5f4611::t_9190b54ca2fc57 22,32,44-45,48-50
+apps/server/src/modules/orders/helpers/cart.ts
+  s_471ffcde5f4611::t_4a19c2598bcfcf 270,281-283,379-384
+apps/server/src/modules/products/helpers/references.ts
+  s_471ffcde5f4611::t_96fd360a13e1c7 2,8,17,36-48
+  s_471ffcde5f4611::t_7596dbf4952f4a 49-54,72-80,95
+apps/server/src/modules/products/helpers/components.ts
+  s_471ffcde5f4611::t_3e9877260062dd 63-67
+  s_471ffcde5f4611::t_96fd360a13e1c7 62,68,78,83
+apps/server/src/modules/products/service.ts
+  s_471ffcde5f4611::t_6121154b586fb7 1069-1074
+  s_471ffcde5f4611::t_d7163d113ee860 59,86
+apps/server/src/modules/products/helpers/listing.ts
+  s_471ffcde5f4611::t_375dc05eb798e2 268-276,295
+  s_471ffcde5f4611::t_ae2b6e7952a309 277-294
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_471ffcde5f4611::t_6121154b586fb7 524,529-534
+  s_471ffcde5f4611::t_753ec8ce097ad9 73,123-137,141,144-159
+  s_471ffcde5f4611::t_1cab93f00b8d3a 535
+apps/server/src/modules/inventories/helpers/assembly.ts
+  s_471ffcde5f4611::t_d4b6cbcb23db0c 137
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_471ffcde5f4611::t_3c087fb2c50160 117
+apps/server/tests/assembly.test.ts
+  s_471ffcde5f4611::t_e03b232889a58f 253-261,282-312,314-323,325-334,336-350,484-485
+  s_471ffcde5f4611::t_1f7adc0e1042af 313,335
+  s_471ffcde5f4611::t_de28a8f04c71cf 4-6,12,29,427-483
+  s_471ffcde5f4611::t_a08bfd14985c2e 324
+  s_471ffcde5f4611::t_6b9b9945e32249 351,486
+apps/dashboard/src/app/(dashboard)/products/components/pack-assembly.tsx
+  s_471ffcde5f4611::t_23320715d48030 131-154,168-181,225,228,248-322
+  s_471ffcde5f4611::t_3c087fb2c50160 156-158,164,211
+  s_471ffcde5f4611::t_8914ba9d0e39e9 160
+apps/server/src/modules/mcp/instructions.ts
+  s_471ffcde5f4611::t_aaf71d333c9de9 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9eab60b3cec62646e4eeabc590686b517bb0cb47",
+  "prompts": {},
+  "sessions": {
+    "s_471ffcde5f4611": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "24a4f318-17e3-4bd1-b7fe-a81725633e0f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
