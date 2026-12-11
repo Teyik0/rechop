@@ -40,9 +40,11 @@ describe.concurrent("Merchant isolation", () => {
 
   it("refuses a write outside a merchant's transaction and shows it no row", async () => {
     const db = await appDb();
-    const write = db
-      .insert(collectionTable)
-      .values({ id: Bun.randomUUIDv7(), handle: randomLowerString() });
+    const write = Promise.resolve(
+      db
+        .insert(collectionTable)
+        .values({ id: Bun.randomUUIDv7(), handle: randomLowerString() }),
+    );
     await expect(write).rejects.toBeInstanceOf(DrizzleQueryError);
     await expect(write).rejects.toMatchObject({
       cause: { errno: "42501" },
