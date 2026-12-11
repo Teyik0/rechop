@@ -1,3 +1,4 @@
+import { HOST_TTL_MS } from "../modules/stores/constants";
 import { hostStore } from "./db";
 import { env } from "./env";
 import { originOf, SHOP_MCP_PATH } from "./origins";
@@ -7,7 +8,6 @@ export interface HostStore {
   organizationId: string;
 }
 
-const TTL_MS = 30_000;
 const MAX_SERVED = 10_000;
 const MAX_UNSERVED = 1000;
 
@@ -32,6 +32,7 @@ const syncAllowed = () => {
 };
 
 let generation = 0;
+let nextExpiry = Number.POSITIVE_INFINITY;
 
 const evictOldest = (map: Map<string, unknown>, max: number) => {
   const [oldest] = map.keys();
@@ -40,10 +41,10 @@ const evictOldest = (map: Map<string, unknown>, max: number) => {
   }
 };
 
-function remember(host: string, store: HostStore | undefined) {
+function remember(host: string, store: HostStore | undefined, expires: number) {
   const wasServed = served.delete(host);
   unserved.delete(host);
-  const expires = Date.now() + TTL_MS;
+  nextExpiry = Math.min(nextExpiry, expires);
   if (store) {
     evictOldest(served, MAX_SERVED);
     served.set(host, { expires, store });
@@ -69,29 +70,36 @@ export async function storeOfHost(
     return undefined;
   }
   const read = generation;
+  const expires = Date.now() + HOST_TTL_MS;
   const store = await hostStore(key);
-  if (read !== generation) {
+  if (read !== generation || expires <= Date.now()) {
     return await storeOfHost(key);
   }
-  remember(key, store);
+  remember(key, store, expires);
   return store;
 }
 
 export function sweepHosts() {
   const now = Date.now();
+  if (nextExpiry > now) {
+    return;
+  }
+  nextExpiry = Number.POSITIVE_INFINITY;
   let changed = false;
   for (const [host, { expires }] of served) {
     if (expires > now) {
-      break;
+      nextExpiry = Math.min(nextExpiry, expires);
+    } else {
+      served.delete(host);
+      changed = true;
     }
-    served.delete(host);
-    changed = true;
   }
   for (const [host, expires] of unserved) {
     if (expires > now) {
-      break;
+      nextExpiry = Math.min(nextExpiry, expires);
+    } else {
+      unserved.delete(host);
     }
-    unserved.delete(host);
   }
   if (changed) {
     syncAllowed();

@@ -72,10 +72,8 @@ const violation = async (write: () => Promise<unknown>) => {
   try {
     await write();
   } catch (error) {
-    return error instanceof DrizzleQueryError &&
-      error.cause instanceof SQL.PostgresError
-      ? error.cause.constraint
-      : error;
+    const cause = error instanceof DrizzleQueryError ? error.cause : error;
+    return cause instanceof SQL.PostgresError ? cause.constraint : error;
   }
   return "written";
 };
@@ -321,9 +319,25 @@ describe.concurrent("Stores", () => {
   });
 
   test("keeps one default language and a short name in the database, for every writer", async () => {
-    const store = await createStore({ served: [LOCALE, ENGLISH] });
+    const [store, french, english] = await Promise.all([
+      createStore({ served: [LOCALE, ENGLISH] }),
+      createStore(),
+      createStore({ served: [ENGLISH] }),
+    ]);
     expect(
       await Promise.all([
+        violation(() =>
+          testDb.db.transaction(async (tx) => {
+            await tx
+              .update(storeLocaleTable)
+              .set({ isDefault: false })
+              .where(eq(storeLocaleTable.storeId, english.id));
+            await tx
+              .update(storeLocaleTable)
+              .set({ storeId: english.id })
+              .where(eq(storeLocaleTable.storeId, french.id));
+          }),
+        ),
         violation(() =>
           testDb.db
             .update(storeLocaleTable)
@@ -343,6 +357,7 @@ describe.concurrent("Stores", () => {
         ),
       ]),
     ).toEqual([
+      "StoreLocale_default_check",
       "StoreLocale_default_check",
       "StoreLocale_default_check",
       "Store_name_check",

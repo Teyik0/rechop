@@ -52,17 +52,19 @@ CREATE FUNCTION host_store(requested text) RETURNS TABLE ("id" uuid, "organizati
 REVOKE EXECUTE ON FUNCTION host_store(text) FROM PUBLIC;--> statement-breakpoint
 CREATE FUNCTION "StoreLocale_default"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
-  store uuid;
+  stores uuid[];
 BEGIN
   IF TG_TABLE_NAME = 'Store' THEN
-    store := NEW."id";
+    stores := ARRAY[NEW."id"];
   ELSIF TG_OP = 'DELETE' THEN
-    store := OLD."storeId";
+    stores := ARRAY[OLD."storeId"];
+  ELSIF TG_OP = 'UPDATE' THEN
+    stores := ARRAY[OLD."storeId", NEW."storeId"];
   ELSE
-    store := NEW."storeId";
+    stores := ARRAY[NEW."storeId"];
   END IF;
-  IF EXISTS (SELECT 1 FROM "Store" WHERE "id" = store)
-    AND NOT EXISTS (SELECT 1 FROM "StoreLocale" WHERE "storeId" = store AND "isDefault") THEN
+  IF EXISTS (SELECT 1 FROM "Store" WHERE "id" = ANY (stores)
+    AND NOT EXISTS (SELECT 1 FROM "StoreLocale" WHERE "storeId" = "Store"."id" AND "isDefault")) THEN
     RAISE EXCEPTION 'A store serves one default language'
       USING ERRCODE = 'check_violation', TABLE = 'StoreLocale', CONSTRAINT = 'StoreLocale_default_check';
   END IF;

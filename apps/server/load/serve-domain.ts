@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/bun-sql";
 import { relations } from "../drizzle/relations";
 import { storeTable } from "../drizzle/schema";
 import { setTenant } from "../src/lib/tenant";
+import { HOST_TTL_MS } from "../src/modules/stores/constants";
 import {
   addDomains,
   removeDomains,
@@ -40,6 +41,14 @@ try {
       ? `✓ ${handle} ${remove ? "no longer serves" : "now serves"} ${written.join(", ")}`
       : `Nothing to change: ${handle} ${remove ? "does not serve" : "already serves"} ${hosts.join(", ")}`,
   );
+  if (remove && written.length > 0) {
+    const { purge, tag } = await import("../src/lib/cdn");
+    const gone = written.map(tag.host);
+    await purge({ gone });
+    console.log(`Purging the CDN again in ${HOST_TTL_MS / 1000} s…`);
+    await Bun.sleep(HOST_TTL_MS);
+    await purge({ gone });
+  }
 } finally {
   await db.$client.close();
 }
