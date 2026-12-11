@@ -47,6 +47,7 @@ export async function moveStock(
   tx: Tx,
   orderId: string,
   change: keyof typeof STOCK_CHANGES,
+  organizationId: string,
 ) {
   const { onHand, reserved } = STOCK_CHANGES[change];
   const ordered = tx
@@ -87,5 +88,6 @@ export async function moveStock(
       ...move,
       before: move.after - shift * quantity,
     })),
+    organizationId,
   );
 }

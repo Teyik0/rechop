@@ -1,4 +1,4 @@
-import type { db, Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray } from "drizzle-orm";
 
 import type { orderItemTable } from "../../../../drizzle/schema";
@@ -60,11 +60,7 @@ export interface CartItem {
   variantId: string;
 }
 
-export const readCart = (
-  tx: Tx | typeof db,
-  variantIds: string[],
-  locale: languageCode,
-) =>
+export const readCart = (tx: Tx, variantIds: string[], locale: languageCode) =>
   tx
     .select({
       id: productVariantTable.id,
@@ -90,7 +86,7 @@ export const readCart = (
 
 type StockLink = Awaited<ReturnType<typeof readStock>>[number];
 
-export const readCovers = (tx: Tx | typeof db, productIds: string[]) =>
+export const readCovers = (tx: Tx, productIds: string[]) =>
   tx
     .selectDistinctOn([imageTable.productId], {
       productId: imageTable.productId,
@@ -100,7 +96,7 @@ export const readCovers = (tx: Tx | typeof db, productIds: string[]) =>
     .where(inArray(imageTable.productId, productIds))
     .orderBy(asc(imageTable.productId), asc(imageTable.position));
 
-export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
+export const readStock = (tx: Tx, variantIds: string[]) =>
   tx
     .select({
       variantId: variantInventoryTable.variantId,
@@ -116,7 +112,7 @@ export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
     .where(inArray(variantInventoryTable.variantId, variantIds));
 
 export async function readLines(
-  tx: Tx | typeof db,
+  tx: Tx,
   items: CartItem[],
   locale: languageCode,
 ) {
@@ -459,7 +455,7 @@ export const unseenTotal = (
     : new PriceChanged();
 
 export const readOffered = (
-  tx: Tx | typeof db,
+  tx: Tx,
   items: CartItem[],
   offers: Offers,
   locale: languageCode,

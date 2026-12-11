@@ -1,6 +1,6 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db } from "@spice-world/server/lib/db";
 import { and, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   imageTable,
@@ -33,7 +33,7 @@ export const paidStatus = inArray(orderTable.status, PAID_STATUSES);
 
 const lineExtras = {
   productSlug: (item: typeof orderItemTable) =>
-    sql<string | null>`${db
+    sql<string | null>`${new QueryBuilder()
       .select({ slug: productTranslationTable.slug })
       .from(productTranslationTable)
       .where(
@@ -43,7 +43,7 @@ const lineExtras = {
         ),
       )}`,
   productImage: (item: typeof orderItemTable) =>
-    sql<string | null>`${db
+    sql<string | null>`${new QueryBuilder()
       .select({ urlThumb: imageTable.urlThumb })
       .from(imageTable)
       .where(eq(imageTable.productId, item.productId))
@@ -52,7 +52,7 @@ const lineExtras = {
 };
 
 export const findOptions = {
-  columns: { stripeCouponId: false as const },
+  columns: { organizationId: false as const, stripeCouponId: false as const },
   with: {
     discounts: {
       columns: { orderId: false as const },
@@ -94,9 +94,13 @@ export const findOptions = {
   },
 };
 
+export type OrderScope =
+  | { organizationId: string; userId?: string }
+  | { organizationId?: undefined; userId: string };
+
 export async function find(
-  where: { id: string; stripeSessionId?: string; userId?: string },
-  tx: Tx | typeof db = db,
+  where: { id: string; stripeSessionId?: string } & Partial<OrderScope>,
+  tx: Tx,
 ) {
   return await tx.query.order.findFirst({
     where,
@@ -109,6 +113,7 @@ export const shippable = (order = orderTable) =>
 
 export const listConditions = (
   {
+    organizationId,
     userId,
     status: orderStatus,
     shipping,
@@ -116,13 +121,16 @@ export const listConditions = (
     inventoryId,
     discountId,
     q,
-  }: OrderModel.facetsQuery & { userId?: string },
+  }: OrderModel.facetsQuery & Partial<OrderScope>,
   order = orderTable,
 ) => ({
+  organizationId: organizationId
+    ? eq(order.organizationId, organizationId)
+    : undefined,
   inventoryId: inventoryId
     ? inArray(
         order.id,
-        db
+        new QueryBuilder()
           .select({ id: orderItemTable.orderId })
           .from(orderItemInventoryTable)
           .innerJoin(
@@ -135,7 +143,7 @@ export const listConditions = (
   discountId: discountId
     ? inArray(
         order.id,
-        db
+        new QueryBuilder()
           .select({ id: orderDiscountTable.orderId })
           .from(orderDiscountTable)
           .where(eq(orderDiscountTable.discountId, discountId)),
@@ -152,7 +160,7 @@ export const listConditions = (
         ORDER_NUMBER.test(q) && Number(q) <= MAX_ORDER_NUMBER
           ? eq(order.number, Number(q))
           : undefined,
-        sql`${order.userId} = any(array(${db
+        sql`${order.userId} = any(array(${new QueryBuilder()
           .select({ id: userTable.id })
           .from(userTable)
           .where(

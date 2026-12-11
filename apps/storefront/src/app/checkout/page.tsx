@@ -1,4 +1,4 @@
-import { defineRoute } from "@teyik0/furin";
+import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { api } from "../../lib/api";
@@ -14,10 +14,19 @@ import { AddressForm } from "./components/address-form";
 
 export const route = defineRoute("/checkout/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers, locale, redirect }) => {
+  .loader(async ({ headers, locale, redirect, site }) => {
+    const { data: store, error } = await api.stores.host({ host: site }).get();
+    if (error) {
+      if (error.status === 404) {
+        notFound();
+      }
+      throw error;
+    }
     const cookie = { cookie: headers.cookie ?? "" };
     const [cart, session] = await Promise.all([
-      api.account.cart.get({ headers: cookie, query: { locale } }),
+      api
+        .stores({ storeId: store.id })
+        .cart.get({ headers: cookie, query: { locale } }),
       authClient.getSession({ fetchOptions: { headers: cookie } }),
     ]);
     if (cart.error?.status === 401) {

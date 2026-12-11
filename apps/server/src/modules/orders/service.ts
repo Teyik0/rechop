@@ -2,7 +2,13 @@ import { addressValidation } from "@spice-world/server/lib/address-validation";
 import type { Purge } from "@spice-world/server/lib/cdn";
 import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
-import { catchConstraints, db, rowColumn } from "@spice-world/server/lib/db";
+import {
+  catchConstraints,
+  rowColumn,
+  SNAPSHOT,
+  withSales,
+  withTenant,
+} from "@spice-world/server/lib/db";
 import type { SQL } from "drizzle-orm";
 import {
   and,
@@ -16,6 +22,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 import { status } from "elysia";
 import { log } from "evlog";
 
@@ -77,6 +84,7 @@ import {
 } from "./helpers/cart";
 import { couponName, moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
+import type { OrderScope } from "./helpers/queries";
 import {
   find,
   findOptions,
@@ -91,6 +99,7 @@ import {
   zone,
 } from "./helpers/queries";
 import { lockOrderStock, moveStock, refundStockChange } from "./helpers/stock";
+import { findOrder, findOrders, withOrderTenant } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
 import { paidAmount, refundedOrders } from "./metrics";
 import * as OrderModel from "./model";
@@ -108,6 +117,7 @@ export const orderService = {
   findOptions,
 
   async createCheckout({
+    organizationId,
     userId,
     ip,
     locale,
@@ -118,11 +128,16 @@ export const orderService = {
     origin,
     expectedTotal,
   }: OrderModel.checkoutBody & {
+    organizationId: string;
     userId: string;
     ip?: string | null;
     origin: string;
   }) {
-    const unavailable = await availableLocale(locale);
+    const unavailable = await withTenant(
+      organizationId,
+      (tx) => availableLocale(tx, locale),
+      SNAPSHOT,
+    );
     if (unavailable) {
       return unavailable;
     }
@@ -137,7 +152,7 @@ export const orderService = {
       ...item,
       key: String(index),
     }));
-    const readCode = (tx: Tx | typeof db, lock = false) =>
+    const readCode = (tx: Tx, lock = false) =>
       readOffers(
         tx,
         {
@@ -151,14 +166,20 @@ export const orderService = {
       );
     let quoteItems: CartItem[] = lineItems;
     const quoteCart = async () => {
-      const offers = await readCode(db);
-      if (offers instanceof Error) {
-        return offers;
-      }
-      const quoted = priceCart(
-        lineItems,
-        await readOffered(db, lineItems, offers, locale),
-        offers,
+      const quoted = await withTenant(
+        organizationId,
+        async (tx) => {
+          const offers = await readCode(tx);
+          if (offers instanceof Error) {
+            return offers;
+          }
+          return priceCart(
+            lineItems,
+            await readOffered(tx, lineItems, offers, locale),
+            offers,
+          );
+        },
+        SNAPSHOT,
       );
       if (!(quoted instanceof Error)) {
         quoteItems = [
@@ -207,9 +228,14 @@ export const orderService = {
     const checkout = await createStripeCheckout({
       items: stripeItems(
         quote,
-        await readCovers(db, [
-          ...new Set(quote.lines.map(({ productId }) => productId)),
-        ]),
+        await withTenant(
+          organizationId,
+          (tx) =>
+            readCovers(tx, [
+              ...new Set(quote.lines.map(({ productId }) => productId)),
+            ]),
+          SNAPSHOT,
+        ),
       ),
       metadata: { orderId },
       expiresAt,
@@ -229,7 +255,7 @@ export const orderService = {
       const result = await settle(() =>
         catchConstraints(
           [DiscountExhausted, DiscountHeld],
-          db.transaction(async (tx) => {
+          withTenant(organizationId, async (tx) => {
             const seen = await readLines(tx, quoteItems, locale);
             const locked = await lockStock(tx, lineInventories(seen));
             await tx
@@ -299,7 +325,7 @@ export const orderService = {
                 newId: Bun.randomUUIDv7,
               }),
             );
-            restocked = await moveStock(tx, orderId, "reserve");
+            restocked = await moveStock(tx, orderId, "reserve", organizationId);
             await moveUses(tx, orderId, 1);
             return status("Created", {
               order: (await find(
@@ -333,7 +359,7 @@ export const orderService = {
     const ofCode = discountCode
       ? inArray(
           orderTable.discountCodeId,
-          db
+          new QueryBuilder()
             .select({ id: discountCodeTable.id })
             .from(discountCodeTable)
             .innerJoin(
@@ -347,7 +373,7 @@ export const orderService = {
                   eq(discountTable.oncePerCustomer, true),
                   inArray(
                     discountCodeTable.discountId,
-                    db
+                    new QueryBuilder()
                       .select({ id: discountCodeTable.discountId })
                       .from(discountCodeTable)
                       .where(eq(discountCodeTable.code, discountCode)),
@@ -360,7 +386,7 @@ export const orderService = {
     const ofAutomatic = automaticIds.length
       ? inArray(
           orderTable.id,
-          db
+          new QueryBuilder()
             .select({ id: orderDiscountTable.orderId })
             .from(orderDiscountTable)
             .innerJoin(
@@ -379,20 +405,22 @@ export const orderService = {
     if (!(ofCode || ofAutomatic)) {
       return;
     }
-    const held = await db
-      .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
-      .from(orderTable)
-      .where(
-        and(
-          eq(orderTable.userId, userId),
-          eq(orderTable.status, "PENDING"),
-          lt(
-            orderTable.createdAt,
-            sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`,
+    const held = await withSales((tx) =>
+      tx
+        .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
+        .from(orderTable)
+        .where(
+          and(
+            eq(orderTable.userId, userId),
+            eq(orderTable.status, "PENDING"),
+            lt(
+              orderTable.createdAt,
+              sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`,
+            ),
+            or(ofCode, ofAutomatic),
           ),
-          or(ofCode, ofAutomatic),
         ),
-      );
+    );
     await Promise.all(
       held.map(async ({ id, sessionId }) => {
         try {
@@ -407,26 +435,28 @@ export const orderService = {
   },
 
   async reconcileExpired(discountCode?: string) {
-    const stale = await db
-      .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
-      .from(orderTable)
-      .where(
-        and(
-          eq(orderTable.status, "PENDING"),
-          lt(orderTable.expiresAt, sql`now()`),
-          discountCode
-            ? inArray(
-                orderTable.discountCodeId,
-                db
-                  .select({ id: discountCodeTable.id })
-                  .from(discountCodeTable)
-                  .where(eq(discountCodeTable.code, discountCode)),
-              )
-            : undefined,
-        ),
-      )
-      .orderBy(sql`random()`)
-      .limit(STALE_BATCH);
+    const stale = await withSales((tx) =>
+      tx
+        .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
+        .from(orderTable)
+        .where(
+          and(
+            eq(orderTable.status, "PENDING"),
+            lt(orderTable.expiresAt, sql`now()`),
+            discountCode
+              ? inArray(
+                  orderTable.discountCodeId,
+                  tx
+                    .select({ id: discountCodeTable.id })
+                    .from(discountCodeTable)
+                    .where(eq(discountCodeTable.code, discountCode)),
+                )
+              : undefined,
+          ),
+        )
+        .orderBy(sql`random()`)
+        .limit(STALE_BATCH),
+    );
     await Promise.all(
       stale.map(async ({ id, sessionId }) => {
         try {
@@ -463,7 +493,7 @@ export const orderService = {
     if (amountTotal === null) {
       return new PaymentAmountMissing();
     }
-    const paid = await db.transaction(async (tx) => {
+    const paid = await withOrderTenant(eq(orderTable.id, id), async (tx) => {
       const [order] = await tx
         .update(orderTable)
         .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
@@ -491,7 +521,7 @@ export const orderService = {
     if (paid?.couponId) {
       await deleteStripeCoupon(paid.couponId);
     }
-    const order = await find({ id, stripeSessionId });
+    const order = await findOrder({ id, stripeSessionId });
     if (!order) {
       return new OrderNotFound();
     }
@@ -509,26 +539,29 @@ export const orderService = {
   },
 
   async cancelPending(stripeSessionId: string, id: string) {
-    const { restocked, couponId } = await db.transaction(async (tx) => {
-      const [cancelled] = await tx
-        .update(orderTable)
-        .set({ status: "CANCELLED", closedAt: now })
-        .where(
-          and(
-            eq(orderTable.id, id),
-            eq(orderTable.stripeSessionId, stripeSessionId),
-            eq(orderTable.status, "PENDING"),
-          ),
-        )
-        .returning({ couponId: orderTable.stripeCouponId });
-      if (!cancelled) {
-        return { restocked: {}, couponId: null };
-      }
-      await lockOrderStock(tx, id);
-      const released = await moveStock(tx, id, "release");
-      await moveUses(tx, id, -1);
-      return { restocked: released, couponId: cancelled.couponId };
-    });
+    const { restocked, couponId } = await withOrderTenant(
+      eq(orderTable.id, id),
+      async (tx, organizationId) => {
+        const [cancelled] = await tx
+          .update(orderTable)
+          .set({ status: "CANCELLED", closedAt: now })
+          .where(
+            and(
+              eq(orderTable.id, id),
+              eq(orderTable.stripeSessionId, stripeSessionId),
+              eq(orderTable.status, "PENDING"),
+            ),
+          )
+          .returning({ couponId: orderTable.stripeCouponId });
+        if (!cancelled) {
+          return { restocked: {}, couponId: null };
+        }
+        await lockOrderStock(tx, id);
+        const released = await moveStock(tx, id, "release", organizationId);
+        await moveUses(tx, id, -1);
+        return { restocked: released, couponId: cancelled.couponId };
+      },
+    );
     await purge(restocked);
     if (couponId) {
       await deleteStripeCoupon(couponId);
@@ -541,32 +574,34 @@ export const orderService = {
     sortBy = "createdAt",
     sortDir = "desc",
     ...filters
-  }: OrderModel.getQuery) {
+  }: OrderModel.getQuery & OrderScope) {
     const direction = sortDir === "asc" ? asc : desc;
-    const ids = (
-      await db
-        .select({ id: orderTable.id })
-        .from(orderTable)
-        .where(listFilter(filters))
-        .orderBy(direction(orderTable[sortBy]), direction(orderTable.id))
-        .offset(skip ?? 0)
-        .limit(take ?? 25)
-    ).map(({ id }) => id);
-    const orders = await db.query.order.findMany({
-      where: { id: { in: ids } },
-      ...this.findOptions,
-    });
-    const byId = new Map(orders.map((order) => [order.id, order]));
-    return ids.flatMap((id) => byId.get(id) ?? []);
+    return await findOrders(
+      await withSales(
+        (tx) =>
+          tx
+            .select({
+              id: orderTable.id,
+              organizationId: orderTable.organizationId,
+            })
+            .from(orderTable)
+            .where(listFilter(filters))
+            .orderBy(direction(orderTable[sortBy]), direction(orderTable.id))
+            .offset(skip ?? 0)
+            .limit(take ?? 25),
+        SNAPSHOT,
+      ),
+    );
   },
 
   async facets({
+    organizationId,
     q,
     userId,
     inventoryId,
     discountId,
     ...filters
-  }: OrderModel.facetsQuery) {
+  }: OrderModel.facetsQuery & { organizationId: string }) {
     const { shippingStatus, totalAmount, createdAt } = orderTable;
     const {
       status: byStatus,
@@ -587,59 +622,75 @@ export const orderService = {
       gte(createdAt, sinceShopDay(2 * days - 1)),
       lt(createdAt, sinceShopDay(days - 1)),
     );
-    const [row] = await db
-      .select({
-        status: {
-          PENDING: counted(is("PENDING"), byShipping, period),
-          PAID: counted(is("PAID"), byShipping, period),
-          FULFILLED: counted(is("FULFILLED"), byShipping, period),
-          CANCELLED: counted(is("CANCELLED"), byShipping, period),
-          REFUNDED: counted(is("REFUNDED"), byShipping, period),
-        },
-        shipping: {
-          PENDING: counted(ships("PENDING"), byStatus, period),
-          SHIPPED: counted(ships("SHIPPED"), byStatus, period),
-          DELIVERED: counted(ships("DELIVERED"), byStatus, period),
-        },
-        revenue: summed(and(paidStatus, recent)),
-        previousRevenue: summed(and(paidStatus, previous)),
-        paidOrders: counted(and(paidStatus, recent)),
-        toFulfil: counted(is("PAID")),
-        oldestToFulfil:
-          sql<Date | null>`min(${createdAt}) filter (where ${is("PAID")})`.mapWith(
-            createdAt,
+    const [row] = await withTenant(
+      organizationId,
+      (tx) =>
+        tx
+          .select({
+            status: {
+              PENDING: counted(is("PENDING"), byShipping, period),
+              PAID: counted(is("PAID"), byShipping, period),
+              FULFILLED: counted(is("FULFILLED"), byShipping, period),
+              CANCELLED: counted(is("CANCELLED"), byShipping, period),
+              REFUNDED: counted(is("REFUNDED"), byShipping, period),
+            },
+            shipping: {
+              PENDING: counted(ships("PENDING"), byStatus, period),
+              SHIPPED: counted(ships("SHIPPED"), byStatus, period),
+              DELIVERED: counted(ships("DELIVERED"), byStatus, period),
+            },
+            revenue: summed(and(paidStatus, recent)),
+            previousRevenue: summed(and(paidStatus, previous)),
+            paidOrders: counted(and(paidStatus, recent)),
+            toFulfil: counted(is("PAID")),
+            oldestToFulfil:
+              sql<Date | null>`min(${createdAt}) filter (where ${is("PAID")})`.mapWith(
+                createdAt,
+              ),
+            toShip: counted(is("FULFILLED"), ships("PENDING")),
+            toShipInPeriod: counted(is("FULFILLED"), ships("PENDING"), period),
+            inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
+          })
+          .from(orderTable)
+          .where(
+            listFilter({ organizationId, q, userId, inventoryId, discountId }),
           ),
-        toShip: counted(is("FULFILLED"), ships("PENDING")),
-        toShipInPeriod: counted(is("FULFILLED"), ships("PENDING"), period),
-        inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
-      })
-      .from(orderTable)
-      .where(listFilter({ q, userId, inventoryId, discountId }));
+      SNAPSHOT,
+    );
     return row as NonNullable<typeof row>;
   },
 
-  async revenue({ period }: OrderModel.revenueQuery) {
+  async revenue({
+    organizationId,
+    period,
+  }: OrderModel.revenueQuery & { organizationId: string }) {
     const { createdAt, id, totalAmount } = orderTable;
     const days = OrderModel.REVENUE_DAYS[period];
-    const rows = await db
-      .select({
-        date: sql`day::date::text`.mapWith((day) => new Date(String(day))),
-        revenue: sql<number>`coalesce(sum(${totalAmount}), 0)::int`,
-        orders: count(id),
-      })
-      .from(
-        sql`generate_series(${shopDay(2 * days - 1)}::timestamp, ${shopToday}::timestamp, interval '1 day') as day`,
-      )
-      .leftJoin(
-        orderTable,
-        and(
-          paidStatus,
-          gte(createdAt, sinceShopDay(2 * days - 1)),
-          sql`(${createdAt} at time zone ${zone})::date = day::date`,
-        ),
-      )
-      .groupBy(sql`day`)
-      .orderBy(sql`day`);
+    const rows = await withTenant(
+      organizationId,
+      (tx) =>
+        tx
+          .select({
+            date: sql`day::date::text`.mapWith((day) => new Date(String(day))),
+            revenue: sql<number>`coalesce(sum(${totalAmount}), 0)::int`,
+            orders: count(id),
+          })
+          .from(
+            sql`generate_series(${shopDay(2 * days - 1)}::timestamp, ${shopToday}::timestamp, interval '1 day') as day`,
+          )
+          .leftJoin(
+            orderTable,
+            and(
+              eq(orderTable.organizationId, organizationId),
+              paidStatus,
+              gte(createdAt, sinceShopDay(2 * days - 1)),
+              sql`(${createdAt} at time zone ${zone})::date = day::date`,
+            ),
+          )
+          .groupBy(sql`day`)
+          .orderBy(sql`day`),
+      SNAPSHOT,
+    );
     return {
       days: rows.slice(days),
       previousRevenue: rows
@@ -648,15 +699,16 @@ export const orderService = {
     };
   },
 
-  async getById(query: uuidGuard & { userId?: string }) {
-    return (await find(query)) ?? new OrderNotFound();
+  async getById(query: uuidGuard & OrderScope) {
+    return (await findOrder(query)) ?? new OrderNotFound();
   },
 
   async updateStatus({
     id,
+    organizationId,
     status: orderStatus,
-  }: OrderModel.updateStatusBody & uuidGuard) {
-    const current = await find({ id });
+  }: OrderModel.updateStatusBody & uuidGuard & { organizationId: string }) {
+    const current = await findOrder({ id, organizationId });
     if (!current) {
       return new OrderNotFound();
     }
@@ -669,7 +721,7 @@ export const orderService = {
         return new OrderAlreadyPaid();
       }
       await this.cancelPending(current.stripeSessionId, id);
-      return (await find({ id })) ?? new OrderNotFound();
+      return (await findOrder({ id })) ?? new OrderNotFound();
     }
     if (orderStatus === "REFUNDED") {
       const { stripePaymentIntentId } = current;
@@ -684,83 +736,102 @@ export const orderService = {
         ? new RefundPending()
         : new RefundFailed();
     }
-    const fulfilled = await db.transaction(async (tx) => {
-      const [updated] = await tx
-        .update(orderTable)
-        .set({ status: orderStatus, fulfilledAt: now })
-        .where(
-          and(eq(orderTable.id, id), eq(orderTable.status, current.status)),
-        )
-        .returning({ id: orderTable.id });
-      if (!updated) {
-        return new OrderStatusChanged();
-      }
-      await lockOrderStock(tx, id);
-      return await moveStock(tx, id, "fulfil");
-    });
+    const fulfilled = await withOrderTenant(
+      eq(orderTable.id, id),
+      async (tx) => {
+        const [updated] = await tx
+          .update(orderTable)
+          .set({ status: orderStatus, fulfilledAt: now })
+          .where(
+            and(eq(orderTable.id, id), eq(orderTable.status, current.status)),
+          )
+          .returning({ id: orderTable.id });
+        if (!updated) {
+          return new OrderStatusChanged();
+        }
+        await lockOrderStock(tx, id);
+        return await moveStock(tx, id, "fulfil", organizationId);
+      },
+    );
     if (fulfilled instanceof Error) {
       return fulfilled;
     }
-    return (await find({ id })) ?? new OrderNotFound();
+    return (await findOrder({ id })) ?? new OrderNotFound();
   },
 
   async handleOrderRefunded(stripePaymentIntentId: string) {
-    const { moved, ...restocked } = await db.transaction(async (tx) => {
-      const [refunded] = await tx
-        .update(orderTable)
-        .set({ status: "REFUNDED", closedAt: now })
-        .where(
-          and(
-            eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
-            inArray(orderTable.status, PAID_STATUSES),
-          ),
-        )
-        .returning({
-          id: orderTable.id,
-          shippingStatus: orderTable.shippingStatus,
-          from: rowColumn("old", orderTable.status),
-        });
-      const change =
-        refunded && refundStockChange(refunded.from, refunded.shippingStatus);
-      if (!(refunded && change)) {
-        return { moved: Boolean(refunded) };
-      }
-      await lockOrderStock(tx, refunded.id);
-      return { moved: true, ...(await moveStock(tx, refunded.id, change)) };
-    });
+    const paidBy = eq(orderTable.stripePaymentIntentId, stripePaymentIntentId);
+    const { moved, ...restocked } = await withOrderTenant(
+      paidBy,
+      async (tx, organizationId) => {
+        const [refunded] = await tx
+          .update(orderTable)
+          .set({ status: "REFUNDED", closedAt: now })
+          .where(
+            and(
+              eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
+              inArray(orderTable.status, PAID_STATUSES),
+            ),
+          )
+          .returning({
+            id: orderTable.id,
+            shippingStatus: orderTable.shippingStatus,
+            from: rowColumn("old", orderTable.status),
+          });
+        const change =
+          refunded && refundStockChange(refunded.from, refunded.shippingStatus);
+        if (!(refunded && change)) {
+          return { moved: Boolean(refunded) };
+        }
+        await lockOrderStock(tx, refunded.id);
+        return {
+          moved: true,
+          ...(await moveStock(tx, refunded.id, change, organizationId)),
+        };
+      },
+    );
     if (moved) {
       refundedOrders.add(1);
     }
     await purge(restocked);
     return (
-      (await db.query.order.findFirst({
-        where: { stripePaymentIntentId },
-        ...this.findOptions,
-      })) ?? new OrderNotFound()
+      (await withOrderTenant(
+        paidBy,
+        async (tx) =>
+          await tx.query.order.findFirst({
+            where: { stripePaymentIntentId },
+            ...this.findOptions,
+          }),
+        SNAPSHOT,
+      )) ?? new OrderNotFound()
     );
   },
 
   async updateShipping({
     id,
+    organizationId,
     ...shipping
-  }: OrderModel.updateShippingBody & uuidGuard) {
+  }: OrderModel.updateShippingBody & uuidGuard & { organizationId: string }) {
     const shipped = shipping.shippingStatus === "SHIPPED";
     const from = shipped ? "PENDING" : "SHIPPED";
-    const [updated] = await db
-      .update(orderTable)
-      .set({
-        ...shipping,
-        ...(shipped ? { shippedAt: now } : { deliveredAt: now }),
-      })
-      .where(
-        and(
-          eq(orderTable.id, id),
-          eq(orderTable.status, "FULFILLED"),
-          eq(orderTable.shippingStatus, from),
-        ),
-      )
-      .returning({ id: orderTable.id });
-    const order = await find({ id });
+    const [updated] = await withSales((tx) =>
+      tx
+        .update(orderTable)
+        .set({
+          ...shipping,
+          ...(shipped ? { shippedAt: now } : { deliveredAt: now }),
+        })
+        .where(
+          and(
+            eq(orderTable.id, id),
+            eq(orderTable.organizationId, organizationId),
+            eq(orderTable.status, "FULFILLED"),
+            eq(orderTable.shippingStatus, from),
+          ),
+        )
+        .returning({ id: orderTable.id }),
+    );
+    const order = await findOrder({ id, organizationId });
     if (!order) {
       return new OrderNotFound();
     }

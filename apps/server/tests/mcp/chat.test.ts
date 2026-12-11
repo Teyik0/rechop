@@ -4,8 +4,10 @@ import { treaty } from "@elysia/eden";
 import { aiRouter, chatAgent } from "@spice-world/server/modules/mcp";
 import { organizationRouter } from "@spice-world/server/modules/organizations";
 import { productsRouter } from "@spice-world/server/modules/products";
+import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 
+import { userTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
   createMember,
@@ -99,12 +101,19 @@ describe.concurrent("chat", () => {
   });
 
   test("hands the response text to the model and throws a problem", async () => {
-    const { organizationId, user } = await createMember(testDb);
-    const [product] = await createTestProducts(testDb, 1);
+    const [{ userId }, [product]] = await Promise.all([
+      createSession(testDb, "member"),
+      createTestProducts(testDb, 1),
+    ]);
     expectDefined(product);
+    const [user] = await testDb.db
+      .select()
+      .from(userTable)
+      .where(eq(userTable.id, userId));
+    expectDefined(user);
     const deleteProduct = chatAgent(new Elysia().use(productsRouter))({
       apiKey: "unused",
-      organizationId,
+      organizationId: testDb.shopOrganizationId,
       threadId: "thread",
       user,
     }).tools.find(({ name }) => name === "delete_product");
@@ -113,5 +122,28 @@ describe.concurrent("chat", () => {
     await expect(deleteProduct?.execute?.({ id: product.id })).rejects.toThrow(
       "PRODUCT_NOT_FOUND",
     );
+  });
+
+  test("runs the tools inside the merchant of the chat only", async () => {
+    const [{ organizationId, user }, [product]] = await Promise.all([
+      createMember(testDb),
+      createTestProducts(testDb, 1),
+    ]);
+    expectDefined(product);
+    const { tools } = chatAgent(new Elysia().use(productsRouter))({
+      apiKey: "unused",
+      organizationId,
+      threadId: "thread",
+      user,
+    });
+    const tool = (name: string) => tools.find((one) => one.name === name);
+
+    await expect(
+      tool("get_product")?.execute?.({ id: product.id, locale: "fr" }),
+    ).rejects.toThrow("PRODUCT_NOT_FOUND");
+    await expect(
+      tool("delete_product")?.execute?.({ id: product.id }),
+    ).rejects.toThrow("PRODUCT_NOT_FOUND");
+    expect(await tool("list_products")?.execute?.({ locale: "fr" })).toBe("[]");
   });
 });

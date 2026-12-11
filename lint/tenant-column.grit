@@ -1,0 +1,37 @@
+language js
+
+pattern platform_table() {
+  or {
+    `"account"`, `"apikey"`, `"invitation"`, `"jwks"`, `"member"`,
+    `"oauth_access_token"`, `"oauth_client"`, `"oauth_client_assertion"`,
+    `"oauth_client_resource"`, `"oauth_consent"`, `"oauth_refresh_token"`,
+    `"oauth_resource"`, `"organization"`, `"passkey"`, `"session"`,
+    `"twoFactor"`, `"user"`, `"verification"`, `"VerificationToken"`,
+    `"ImageDeletion"`
+  }
+}
+
+pattern unisolated_sales_table() {
+  or {
+    `"Cart"`, `"CartItem"`, `"CartItemSelection"`, `"Discount"`,
+    `"DiscountAttempt"`, `"DiscountCode"`, `"DiscountTarget"`,
+    `"DiscountTranslation"`, `"Order"`, `"OrderDiscount"`, `"OrderItem"`,
+    `"OrderItemInventory"`
+  }
+}
+
+or {
+  `pgTable($name, $columns)` as $table where {
+    $name <: not platform_table(),
+    register_diagnostic(span=$table, message="A merchant's table has organizationId: tenant() and tenantRows(table); a platform table is listed in lint/tenant-column.grit")
+  },
+  `pgTable($name, $columns, $extras)` as $table where {
+    $name <: not platform_table(),
+    $name <: not unisolated_sales_table(),
+    or {
+      $columns <: not contains `organizationId: tenant()`,
+      $extras <: not contains `tenantRows($_)`
+    },
+    register_diagnostic(span=$table, message="A merchant's table has organizationId: tenant() and tenantRows(table); a platform table is listed in lint/tenant-column.grit")
+  }
+}

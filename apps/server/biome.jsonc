@@ -22,6 +22,19 @@
       ],
     },
     {
+      "includes": [
+        "src/modules/**",
+        "!src/modules/mcp/index.ts",
+        "!src/modules/organizations/**",
+        "!src/modules/users/**",
+      ],
+      "plugins": ["../../lint/tenant-db.grit"],
+    },
+    {
+      "includes": ["drizzle/schema.ts"],
+      "plugins": ["../../lint/tenant-column.grit"],
+    },
+    {
       "includes": ["src/modules/*/service.ts"],
       "plugins": ["../../lint/service-only.grit"],
     },

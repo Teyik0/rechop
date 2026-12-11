@@ -11,7 +11,7 @@ import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
 import * as authPlugin from "@spice-world/server/plugins/auth.plugin";
 
-import { testDb } from "./setup";
+import { spiceWorldStoreId, testDb } from "./setup";
 import {
   createSessionCookie,
   createShopper,
@@ -566,10 +566,12 @@ describe.concurrent("Checkout of ready-made packs", () => {
       .post({ quantity: 2 });
     expectDefined(ready);
     const cart = await shopperCart();
-    const { error: added } = await cart.account.cart.patch(
-      { items: { add: [{ variantId: box.variantId, quantity: 5 }] } },
-      { query: { locale: LOCALE } },
-    );
+    const { error: added } = await cart
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: box.variantId, quantity: 5 }] } },
+        { query: { locale: LOCALE } },
+      );
     expect(added).toBeNull();
     const { data, error } = await cart.account.cart.checkout.post({
       shippingAddress,
@@ -581,9 +583,11 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(order.items.map(({ quantity }) => quantity)).toEqual([5]);
 
     expect(await pay(order)).toBe(200);
-    const { data: after } = await cart.account.cart.get({
-      query: { locale: LOCALE },
-    });
+    const { data: after } = await cart
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     expect(after?.lines).toEqual([]);
 
     const { error: shipped } = await ordersApi
@@ -625,10 +629,12 @@ describe.concurrent("Checkout of ready-made packs", () => {
     expect(promoted).toBeNull();
     expectDefined(promo);
     const cart = await shopperCart();
-    const { error: added } = await cart.account.cart.patch(
-      { items: { add: [{ variantId: spice.id, quantity: 1 }] } },
-      { query: { locale: LOCALE } },
-    );
+    const { error: added } = await cart
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: spice.id, quantity: 1 }] } },
+        { query: { locale: LOCALE } },
+      );
     expect(added).toBeNull();
     const { data, error } = await cart.account.cart.checkout.post({
       shippingAddress,

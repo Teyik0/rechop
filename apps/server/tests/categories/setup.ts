@@ -1,7 +1,6 @@
 import { expect } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { db } from "@spice-world/server/lib/db";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { inArray } from "drizzle-orm";
 
@@ -13,6 +12,8 @@ import {
   mockUtapi,
   waitFor,
 } from "../utils/helper";
+
+const { db } = testDb;
 
 export const filePath1 = `${import.meta.dir}/../public/cumin.webp`;
 export const filePath2 = `${import.meta.dir}/../public/curcuma.jpg`;

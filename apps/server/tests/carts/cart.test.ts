@@ -49,6 +49,7 @@ const createDiscount = async (
   rule: Omit<DiscountModel.postBody, "translations" | "codes">,
 ) => {
   const created = await discountService.post({
+    organizationId: testDb.shopOrganizationId,
     translations: named("cart discount"),
     codes: { code: `C${randomLowerString(12).toUpperCase()}` },
     ...rule,
@@ -75,22 +76,28 @@ describe.concurrent("cart", () => {
   test("sets a line idempotently and prices it", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb, { price: 1200 });
-    const { data: added } = await api.account.cart.patch(
-      {
-        items: { add: [{ variantId: variant.id, quantity: 1 }] },
-      },
-      { query: { locale: LOCALE } },
-    );
+    const { data: added } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        {
+          items: { add: [{ variantId: variant.id, quantity: 1 }] },
+        },
+        { query: { locale: LOCALE } },
+      );
     const id = added?.lines[0]?.id;
     expectDefined(id);
-    await api.account.cart.patch(
-      { items: { set: [{ id, quantity: 2 }] } },
-      { query: { locale: LOCALE } },
-    );
-    const { data, error } = await api.account.cart.patch(
-      { items: { set: [{ id, quantity: 2 }] } },
-      { query: { locale: LOCALE } },
-    );
+    await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { set: [{ id, quantity: 2 }] } },
+        { query: { locale: LOCALE } },
+      );
+    const { data, error } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { set: [{ id, quantity: 2 }] } },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toBeNull();
     expect(data).toMatchObject({
       lines: [
@@ -120,21 +127,23 @@ describe.concurrent("cart", () => {
       createTestVariant(testDb, { price: 500 }),
       createTestVariant(testDb, { stock: 1 }),
     ]);
-    const { data: held } = await api.account.cart.patch(
-      {
-        items: {
-          add: [
-            { variantId: cumin.id, quantity: 1 },
-            { variantId: paprika.id, quantity: 2 },
-          ],
+    const { data: held } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        {
+          items: {
+            add: [
+              { variantId: cumin.id, quantity: 1 },
+              { variantId: paprika.id, quantity: 2 },
+            ],
+          },
         },
-      },
-      { query: { locale: LOCALE } },
-    );
+        { query: { locale: LOCALE } },
+      );
     const [cuminLine, paprikaLine] = held?.lines ?? [];
     expectDefined(cuminLine?.id);
     expectDefined(paprikaLine?.id);
-    const refused = await api.account.cart.patch(
+    const refused = await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: {
           add: [{ variantId: scarce.id, quantity: 2 }],
@@ -152,7 +161,9 @@ describe.concurrent("cart", () => {
         available: 1,
       },
     });
-    const unchanged = await api.account.cart.get({ query: { locale: LOCALE } });
+    const unchanged = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({ query: { locale: LOCALE } });
     expect(
       unchanged.data?.lines.map(({ variantId, quantity }) => ({
         variantId,
@@ -162,15 +173,17 @@ describe.concurrent("cart", () => {
       { variantId: cumin.id, quantity: 1 },
       { variantId: paprika.id, quantity: 2 },
     ]);
-    const { data } = await api.account.cart.patch(
-      {
-        items: {
-          set: [{ id: cuminLine.id, quantity: 4 }],
-          remove: [paprikaLine.id],
+    const { data } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        {
+          items: {
+            set: [{ id: cuminLine.id, quantity: 4 }],
+            remove: [paprikaLine.id],
+          },
         },
-      },
-      { query: { locale: LOCALE } },
-    );
+        { query: { locale: LOCALE } },
+      );
     expect(
       data?.lines.map(({ id, variantId, quantity }) => ({
         id,
@@ -183,10 +196,12 @@ describe.concurrent("cart", () => {
   test("changes nothing for an empty patch or empty operations", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb);
-    const { data: filled, error: fillError } = await api.account.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 2 }] } },
-      { query: { locale: LOCALE } },
-    );
+    const { data: filled, error: fillError } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: variant.id, quantity: 2 }] } },
+        { query: { locale: LOCALE } },
+      );
     expect(fillError).toBeNull();
     expectDefined(filled);
     for (const body of [
@@ -195,9 +210,11 @@ describe.concurrent("cart", () => {
       { items: { add: [], set: [], remove: [] } },
     ]) {
       // biome-ignore lint/performance/noAwaitInLoops: each patch reads the cart the previous one left
-      const { data, error } = await api.account.cart.patch(body, {
-        query: { locale: LOCALE },
-      });
+      const { data, error } = await api
+        .stores({ storeId: spiceWorldStoreId })
+        .cart.patch(body, {
+          query: { locale: LOCALE },
+        });
       expect(error).toBeNull();
       expect(data?.lines).toEqual(filled.lines);
     }
@@ -206,22 +223,28 @@ describe.concurrent("cart", () => {
   test("refuses a line named twice and unknown lines in one patch", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb);
-    const { data } = await api.account.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
-      { query: { locale: LOCALE } },
-    );
+    const { data } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+        { query: { locale: LOCALE } },
+      );
     const id = data?.lines[0]?.id;
     expectDefined(id);
-    const twice = await api.account.cart.patch(
-      { items: { set: [{ id, quantity: 2 }], remove: [id] } },
-      { query: { locale: LOCALE } },
-    );
+    const twice = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { set: [{ id, quantity: 2 }], remove: [id] } },
+        { query: { locale: LOCALE } },
+      );
     expect(twice.error).toMatchObject({ status: 422 });
     const unknown = Bun.randomUUIDv7();
-    const missing = await api.account.cart.patch(
-      { items: { set: [{ id: unknown, quantity: 2 }], remove: [id] } },
-      { query: { locale: LOCALE } },
-    );
+    const missing = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { set: [{ id: unknown, quantity: 2 }], remove: [id] } },
+        { query: { locale: LOCALE } },
+      );
     expect(missing.error).toMatchObject({
       status: 422,
       value: {
@@ -237,7 +260,9 @@ describe.concurrent("cart", () => {
 
   test("reports an empty cart as blocked", async () => {
     const api = await shopper();
-    const { data } = await api.account.cart.get({ query: { locale: LOCALE } });
+    const { data } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({ query: { locale: LOCALE } });
     expect(data).toMatchObject({
       lines: [],
       totalAmount: 500,
@@ -251,18 +276,20 @@ describe.concurrent("cart", () => {
       createTestVariant(testDb, { status: "DRAFT" }),
       createTestVariant(testDb, { stock: 3 }),
     ]);
-    const unpublished = await api.account.cart.patch(
-      {
-        items: { add: [{ variantId: draft.id, quantity: 1 }] },
-      },
-      { query: { locale: LOCALE } },
-    );
+    const unpublished = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        {
+          items: { add: [{ variantId: draft.id, quantity: 1 }] },
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(unpublished.error).toMatchObject({
       status: 409,
       value: { code: "VARIANT_NOT_AVAILABLE" },
     });
     const [ghost, noLine] = [Bun.randomUUIDv7(), Bun.randomUUIDv7()];
-    const missing = await api.account.cart.patch(
+    const missing = await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: {
           add: [{ variantId: ghost, quantity: 1 }],
@@ -283,7 +310,7 @@ describe.concurrent("cart", () => {
         },
       },
     });
-    const short = await api.account.cart.patch(
+    const short = await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: scarce.id, quantity: 4 }] },
       },
@@ -292,14 +319,16 @@ describe.concurrent("cart", () => {
     expect(short.error).toMatchObject({
       value: { code: "INSUFFICIENT_STOCK", available: 3 },
     });
-    const { data } = await api.account.cart.get({ query: { locale: LOCALE } });
+    const { data } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({ query: { locale: LOCALE } });
     expect(data?.lines).toEqual([]);
   });
 
   test("follows product changes without a copy to refresh", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb, { price: 1000 });
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
@@ -307,52 +336,63 @@ describe.concurrent("cart", () => {
     );
 
     const repriced = await productService.patch({
+      organizationId: testDb.shopOrganizationId,
       id: variant.productId,
       expectedVersion: await versionOf(variant.productId),
       variants: { update: [{ id: variant.id, price: 1500 }] },
     });
     expect(repriced).not.toBeInstanceOf(Error);
-    const afterPrice = await api.account.cart.get({
-      query: { locale: LOCALE },
-    });
+    const afterPrice = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     expect(afterPrice.data).toMatchObject({
       lines: [{ unitPrice: 1500, totalPrice: 1500, issue: null }],
       subtotalAmount: 1500,
     });
 
     const archived = await productService.patch({
+      organizationId: testDb.shopOrganizationId,
       id: variant.productId,
       expectedVersion: await versionOf(variant.productId),
       status: "ARCHIVED",
     });
     expect(archived).not.toBeInstanceOf(Error);
-    const afterArchive = await api.account.cart.get({
-      query: { locale: LOCALE },
-    });
+    const afterArchive = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     expect(afterArchive.data).toMatchObject({
       lines: [{ variantId: variant.id, issue: "UNAVAILABLE" }],
       subtotalAmount: 0,
       blockedBy: `Variant ${variant.id} is not available for purchase`,
     });
 
-    await productService.delete({ id: variant.productId });
-    const afterDelete = await api.account.cart.get({
-      query: { locale: LOCALE },
+    await productService.delete({
+      organizationId: testDb.shopOrganizationId,
+      id: variant.productId,
     });
+    const afterDelete = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     expect(afterDelete.data?.lines).toEqual([]);
   });
 
   test("flags a line whose stock dropped after it was added", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb, { stock: 5 });
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 5 }] },
       },
       { query: { locale: LOCALE } },
     );
     const other = await shopper();
-    await other.account.cart.patch(
+    await other.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 2 }] },
       },
@@ -363,7 +403,9 @@ describe.concurrent("cart", () => {
       locale: LOCALE,
     });
     expectDefined(placed);
-    const { data } = await api.account.cart.get({ query: { locale: LOCALE } });
+    const { data } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({ query: { locale: LOCALE } });
     expect(data).toMatchObject({
       lines: [{ issue: "INSUFFICIENT_STOCK", available: 3 }],
       blockedBy: `Insufficient stock for variant ${variant.id}`,
@@ -382,16 +424,15 @@ describe.concurrent("cart", () => {
       appliesTo: "ITEMS",
       targets: [{ variantId: target.id }],
     });
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: other.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
-    const { data } = await api.account.cart.patch(
-      { discountCode: code },
-      { query: { locale: LOCALE } },
-    );
+    const { data } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch({ discountCode: code }, { query: { locale: LOCALE } });
     expect(data).toMatchObject({
       discount: {
         code,
@@ -411,24 +452,22 @@ describe.concurrent("cart", () => {
       appliesTo: "ORDER",
       minSubtotal: 3000,
     });
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
-    const unknown = await api.account.cart.patch(
-      { discountCode: "NOPE-404" },
-      { query: { locale: LOCALE } },
-    );
+    const unknown = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch({ discountCode: "NOPE-404" }, { query: { locale: LOCALE } });
     expect(unknown.error).toMatchObject({
       status: 404,
       value: { code: "DISCOUNT_CODE_NOT_FOUND" },
     });
-    const kept = await api.account.cart.patch(
-      { discountCode: code },
-      { query: { locale: LOCALE } },
-    );
+    const kept = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch({ discountCode: code }, { query: { locale: LOCALE } });
     expect(kept.data).toMatchObject({
       discount: {
         code,
@@ -438,12 +477,14 @@ describe.concurrent("cart", () => {
       discountAmount: 0,
       blockedBy: "This code needs 3000 cents of eligible items",
     });
-    const { data } = await api.account.cart.patch(
-      {
-        items: { add: [{ variantId: variant.id, quantity: 2 }] },
-      },
-      { query: { locale: LOCALE } },
-    );
+    const { data } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        {
+          items: { add: [{ variantId: variant.id, quantity: 2 }] },
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(data).toMatchObject({
       discount: { code, problem: null, missing: null },
       lines: [{ discountAmount: 300 }],
@@ -452,10 +493,9 @@ describe.concurrent("cart", () => {
       totalAmount: 3200,
       blockedBy: null,
     });
-    const removed = await api.account.cart.patch(
-      { discountCode: null },
-      { query: { locale: LOCALE } },
-    );
+    const removed = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch({ discountCode: null }, { query: { locale: LOCALE } });
     expect(removed.data).toMatchObject({ discount: null, discountAmount: 0 });
   });
 
@@ -466,7 +506,7 @@ describe.concurrent("cart", () => {
       createTestVariant(testDb),
       createTestVariant(testDb, { status: "DRAFT" }),
     ]);
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: cumin.id, quantity: 2 }] },
       },
@@ -477,14 +517,12 @@ describe.concurrent("cart", () => {
       { variantId: paprika.id, quantity: 3 },
       { variantId: draft.id, quantity: 1 },
     ];
-    const first = await api.account.cart.merge.post(
-      { items: guest },
-      { query: { locale: LOCALE } },
-    );
-    const second = await api.account.cart.merge.post(
-      { items: guest },
-      { query: { locale: LOCALE } },
-    );
+    const first = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.merge.post({ items: guest }, { query: { locale: LOCALE } });
+    const second = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.merge.post({ items: guest }, { query: { locale: LOCALE } });
     expect(first.data?.skipped).toEqual([draft.id]);
     expect(second.data).toEqual(first.data);
     expect(
@@ -507,32 +545,35 @@ describe.concurrent("cart", () => {
       { variantId: variant.id, quantity: 3 },
       { variantId: short.id, quantity: 1 },
     ];
-    const { data: account } = await api.account.cart.patch(
-      {
-        items: { add: items },
-      },
-      { query: { locale: LOCALE } },
-    );
+    const { data: account } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        {
+          items: { add: items },
+        },
+        { query: { locale: LOCALE } },
+      );
     const guest = treaty(cartRouter);
-    const { data: quoted, error } = await guest.cart.quote.post(
-      { items },
-      { query: { locale: LOCALE } },
-    );
+    const { data: quoted, error } = await guest
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.quote.post({ items }, { query: { locale: LOCALE } });
     expect(error).toBeNull();
     expectDefined(account);
     expect(quoted).toEqual({
       ...account,
       lines: account.lines.map((line) => ({ ...line, id: null })),
     });
-    const { data: blocked } = await guest.cart.quote.post(
-      {
-        items: [
-          { variantId: short.id, quantity: 2 },
-          { variantId: unpublished.id, quantity: 1 },
-        ],
-      },
-      { query: { locale: LOCALE } },
-    );
+    const { data: blocked } = await guest
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.quote.post(
+        {
+          items: [
+            { variantId: short.id, quantity: 2 },
+            { variantId: unpublished.id, quantity: 1 },
+          ],
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(blocked).toMatchObject({
       lines: [
         {
@@ -555,15 +596,17 @@ describe.concurrent("cart", () => {
     });
     expectDefined(large);
     expectDefined(small);
-    const { data } = await treaty(cartRouter).cart.quote.post(
-      {
-        items: [
-          { variantId: large.id, quantity: 2 },
-          { variantId: small.id, quantity: 6 },
-        ],
-      },
-      { query: { locale: LOCALE } },
-    );
+    const { data } = await treaty(cartRouter)
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.quote.post(
+        {
+          items: [
+            { variantId: large.id, quantity: 2 },
+            { variantId: small.id, quantity: 6 },
+          ],
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(data?.lines).toMatchObject([
       { variantId: large.id, issue: null, available: null },
       { variantId: small.id, issue: "INSUFFICIENT_STOCK", available: 5 },
@@ -577,15 +620,17 @@ describe.concurrent("cart", () => {
     });
     expectDefined(first);
     expectDefined(second);
-    const { data } = await treaty(cartRouter).cart.quote.post(
-      {
-        items: [
-          { variantId: first.id, quantity: 6 },
-          { variantId: second.id, quantity: 3 },
-        ],
-      },
-      { query: { locale: LOCALE } },
-    );
+    const { data } = await treaty(cartRouter)
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.quote.post(
+        {
+          items: [
+            { variantId: first.id, quantity: 6 },
+            { variantId: second.id, quantity: 3 },
+          ],
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(data?.lines).toMatchObject([
       { variantId: first.id, issue: "INSUFFICIENT_STOCK", available: 2 },
       { variantId: second.id, issue: null, available: null },
@@ -595,20 +640,21 @@ describe.concurrent("cart", () => {
   test("refuses an empty or repeated guest quote", async () => {
     const guest = treaty(cartRouter);
     const variant = await createTestVariant(testDb);
-    const empty = await guest.cart.quote.post(
-      { items: [] },
-      { query: { locale: LOCALE } },
-    );
+    const empty = await guest
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.quote.post({ items: [] }, { query: { locale: LOCALE } });
     expect(empty.error).toMatchObject({ status: 422 });
-    const repeated = await guest.cart.quote.post(
-      {
-        items: [
-          { variantId: variant.id, quantity: 1 },
-          { variantId: variant.id, quantity: 2 },
-        ],
-      },
-      { query: { locale: LOCALE } },
-    );
+    const repeated = await guest
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.quote.post(
+        {
+          items: [
+            { variantId: variant.id, quantity: 1 },
+            { variantId: variant.id, quantity: 2 },
+          ],
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(repeated.error).toMatchObject({ status: 422 });
   });
 
@@ -627,26 +673,30 @@ describe.concurrent("cart", () => {
     );
     const [last, ...hundred] = variants;
     expectDefined(last);
-    const merged = await api.account.cart.merge.post(
-      {
-        items: hundred.map(({ id }) => ({ variantId: id, quantity: 1 })),
-      },
-      { query: { locale: LOCALE } },
-    );
+    const merged = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.merge.post(
+        {
+          items: hundred.map(({ id }) => ({ variantId: id, quantity: 1 })),
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(merged.data?.cart.lines).toHaveLength(100);
-    const { error } = await api.account.cart.patch(
-      {
-        items: { add: [{ variantId: last.id, quantity: 1 }] },
-      },
-      { query: { locale: LOCALE } },
-    );
+    const { error } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        {
+          items: { add: [{ variantId: last.id, quantity: 1 }] },
+        },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toMatchObject({ status: 409, value: { code: "CART_FULL" } });
   });
 
   test("adds to the held quantity, even from concurrent calls", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb);
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
@@ -654,7 +704,7 @@ describe.concurrent("cart", () => {
     );
     const adds = await Promise.all(
       Array.from({ length: 2 }, () =>
-        api.account.cart.patch(
+        api.stores({ storeId: spiceWorldStoreId }).cart.patch(
           {
             items: { add: [{ variantId: variant.id, quantity: 1 }] },
           },
@@ -663,11 +713,13 @@ describe.concurrent("cart", () => {
       ),
     );
     expect(adds.map(({ error }) => error)).toEqual([null, null]);
-    const { data } = await api.account.cart.get({ query: { locale: LOCALE } });
+    const { data } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({ query: { locale: LOCALE } });
     expect(data?.lines).toMatchObject([{ variantId: variant.id, quantity: 3 }]);
     const id = data?.lines[0]?.id;
     expectDefined(id);
-    const both = await api.account.cart.patch(
+    const both = await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: {
           add: [{ variantId: variant.id, quantity: 1 }],
@@ -677,7 +729,7 @@ describe.concurrent("cart", () => {
       { query: { locale: LOCALE } },
     );
     expect(both.data?.lines).toMatchObject([{ id, quantity: 2 }]);
-    const over = await api.account.cart.patch(
+    const over = await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 10_000 }] },
       },
@@ -697,7 +749,7 @@ describe.concurrent("cart", () => {
     ]);
     const patches = await Promise.all(
       Array.from({ length: 6 }, (_, index) =>
-        api.account.cart.patch(
+        api.stores({ storeId: spiceWorldStoreId }).cart.patch(
           {
             items: {
               add: (index % 2 ? [cumin, paprika] : [paprika, cumin]).map(
@@ -723,7 +775,7 @@ describe.concurrent("cart", () => {
       appliesTo: "ORDER",
       oncePerCustomer: true,
     });
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 1 }] },
         discountCode: code,
@@ -735,27 +787,30 @@ describe.concurrent("cart", () => {
       locale: LOCALE,
     });
     expectDefined(first.data);
-    const { data: held } = await api.account.cart.get({
-      query: { locale: LOCALE },
-    });
+    const { data: held } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     expect(held?.discount?.problem).toBeString();
 
     await testDb.db
       .update(orderTable)
       .set({ createdAt: sql`now() - interval '1 minute'` })
       .where(eq(orderTable.id, first.data.order.id));
-    const { data: released } = await api.account.cart.get({
-      query: { locale: LOCALE },
-    });
+    const { data: released } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     expect(released).toMatchObject({
       discount: { code, problem: null },
       discountAmount: 500,
       blockedBy: null,
     });
-    const reapplied = await api.account.cart.patch(
-      { discountCode: code },
-      { query: { locale: LOCALE } },
-    );
+    const reapplied = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch({ discountCode: code }, { query: { locale: LOCALE } });
     expect(reapplied.error).toBeNull();
     const second = await api.account.cart.checkout.post({
       shippingAddress,
@@ -771,7 +826,7 @@ describe.concurrent("cart", () => {
   test("keeps the cart until the shopper confirms a doubtful address", async () => {
     const api = await shopper();
     const variant = await createTestVariant(testDb);
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
@@ -786,9 +841,11 @@ describe.concurrent("cart", () => {
       status: 409,
       value: { code: "ADDRESS_UNCONFIRMED" },
     });
-    const { data: kept } = await api.account.cart.get({
-      query: { locale: LOCALE },
-    });
+    const { data: kept } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     expect(kept?.lines).toHaveLength(1);
     const placed = await api.account.cart.checkout.post({
       locale: LOCALE,
@@ -807,7 +864,7 @@ describe.concurrent("cart", () => {
       },
     });
     const variant = await createTestVariant(testDb);
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
@@ -827,7 +884,7 @@ describe.concurrent("cart", () => {
     const direct = treaty(cartRouter, {
       headers: { cookie: await createSessionCookie(testDb, "customer") },
     });
-    await direct.account.cart.patch(
+    await direct.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: variant.id, quantity: 1 }] },
       },
@@ -853,10 +910,12 @@ describe.concurrent("cart", () => {
       },
     });
     const variant = await createTestVariant(testDb);
-    await api.account.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
-      { query: { locale: LOCALE } },
-    );
+    await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+        { query: { locale: LOCALE } },
+      );
     await serveDomains(testDb, spiceWorldStoreId, { remove: [host] });
     const { error } = await api.account.cart.checkout.post({
       locale: LOCALE,
@@ -887,25 +946,26 @@ describe.concurrent("cart", () => {
       status: 409,
       value: { code: "CART_EMPTY" },
     });
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: kept.id, quantity: 3 }] },
       },
       { query: { locale: LOCALE } },
     );
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: bought.id, quantity: 1 }] },
       },
       { query: { locale: LOCALE } },
     );
-    await api.account.cart.patch(
-      { discountCode: code },
-      { query: { locale: LOCALE } },
-    );
-    const { data: priced } = await api.account.cart.get({
-      query: { locale: LOCALE },
-    });
+    await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch({ discountCode: code }, { query: { locale: LOCALE } });
+    const { data: priced } = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({
+        query: { locale: LOCALE },
+      });
     const { data, error } = await api.account.cart.checkout.post({
       shippingAddress,
       locale: LOCALE,
@@ -918,7 +978,7 @@ describe.concurrent("cart", () => {
       discountAmount: 500,
     });
 
-    await api.account.cart.patch(
+    await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
         items: { add: [{ variantId: kept.id, quantity: 2 }] },
       },
@@ -930,7 +990,9 @@ describe.concurrent("cart", () => {
       `pi_${data.order.id}`,
       data.order.totalAmount,
     );
-    const after = await api.account.cart.get({ query: { locale: LOCALE } });
+    const after = await api
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.get({ query: { locale: LOCALE } });
     expect(after.data).toMatchObject({
       lines: [{ variantId: kept.id, quantity: 2 }],
       discount: null,

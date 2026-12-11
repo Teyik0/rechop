@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { db } from "@spice-world/server/lib/db";
 import {
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
@@ -10,7 +9,7 @@ import { storeRouter } from "@spice-world/server/modules/stores";
 
 import { localeTable } from "../../drizzle/schema";
 import type * as CategoryModel from "../../src/modules/categories/model";
-import { spiceWorldStoreId } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   expectDefined,
   file,
@@ -19,6 +18,8 @@ import {
   randomLowerString,
 } from "../utils/helper";
 import { api, filePath1 } from "./setup";
+
+const { db } = testDb;
 
 const OTHER = "en" as const;
 const DRAFTS = ["de", "es", "it"] as const;

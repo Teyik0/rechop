@@ -13,7 +13,22 @@ initLogger({
   enabled: env.NODE_ENV !== "test",
   env: { service: SERVICE_NAME, environment: deploymentEnvironment },
   pretty: !deployed,
-  redact: { paths: ["body.shippingAddress"] }, // built-in masking stays on
+  redact: {
+    paths: ["body.shippingAddress"],
+    builtins: [
+      "creditCard",
+      "email",
+      "ipv4",
+      "phone",
+      "jwt",
+      "bearer",
+      "iban",
+      "secrets",
+      "apiKeys",
+      "privateKey",
+      "urlPassword",
+    ],
+  },
   drain:
     deployed && env.AXIOM_TOKEN
       ? createDrainPipeline<DrainContext>()(

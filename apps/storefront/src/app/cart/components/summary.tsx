@@ -75,11 +75,13 @@ export function Summary({
   locale,
   pending,
   signedIn,
+  storeId,
 }: {
   cart: Cart;
   locale: languageCode;
   pending: boolean;
   signedIn: boolean;
+  storeId: string;
 }) {
   const blocked = blocker(cart);
   return (
@@ -98,6 +100,7 @@ export function Summary({
           key={cart.discount?.code}
           locale={locale}
           outranked={codeOutranked(cart)}
+          storeId={storeId}
         />
       ) : (
         <p className="text-pebble text-[13px]">
@@ -261,20 +264,24 @@ function Discount({
   discount,
   locale,
   outranked,
+  storeId,
 }: {
   discount: Cart["discount"];
   locale: languageCode;
   outranked: boolean;
+  storeId: string;
 }) {
   const [state, submit, pending] = useActionState<
     { draft?: string; error?: string },
     FormData
   >(async (_, form) => {
     const draft = form.get("code");
-    const { error } = await api.account.cart.patch(
-      { discountCode: typeof draft === "string" ? draft : null },
-      { query: { locale } },
-    );
+    const { error } = await api
+      .stores({ storeId })
+      .cart.patch(
+        { discountCode: typeof draft === "string" ? draft : null },
+        { query: { locale } },
+      );
     if (error) {
       return {
         draft: typeof draft === "string" ? draft : undefined,

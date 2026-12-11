@@ -1,4 +1,4 @@
-import { db } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
 import { and, inArray } from "drizzle-orm";
 
 import {
@@ -19,13 +19,14 @@ import {
 import { isReadyStock } from "./ready";
 
 const missingFrom = async (
+  tx: Pick<Tx, "select">,
   table: typeof collectionTable | typeof inventoryTable,
   ids: string[],
 ) => {
   if (!ids.length) {
     return [];
   }
-  const rows = await db
+  const rows = await tx
     .select({ id: table.id })
     .from(table)
     .where(inArray(table.id, ids));
@@ -33,10 +34,10 @@ const missingFrom = async (
   return ids.filter((id) => !found.has(id));
 };
 
-const readyStocks = async (ids: string[]) =>
+const readyStocks = async (tx: Pick<Tx, "select">, ids: string[]) =>
   ids.length
     ? (
-        await db
+        await tx
           .select({ id: inventoryTable.id })
           .from(inventoryTable)
           .where(
@@ -48,30 +49,33 @@ const readyStocks = async (ids: string[]) =>
       ).map(({ id }) => id)
     : [];
 
-export async function missingReferences({
-  category,
-  categoryId,
-  collectionIds = [],
-  collectionsField,
-  inventoryIds = [],
-  offeredCollectionIds = [],
-  texts,
-}: {
-  category?: unknown;
-  categoryId?: string;
-  collectionIds?: string[];
-  collectionsField?: string;
-  inventoryIds?: string[];
-  offeredCollectionIds?: string[];
-  texts?: { [code in languageCode]?: unknown };
-}) {
+export async function missingReferences(
+  tx: Pick<Tx, "select">,
+  {
+    category,
+    categoryId,
+    collectionIds = [],
+    collectionsField,
+    inventoryIds = [],
+    offeredCollectionIds = [],
+    texts,
+  }: {
+    category?: unknown;
+    categoryId?: string;
+    collectionIds?: string[];
+    collectionsField?: string;
+    inventoryIds?: string[];
+    offeredCollectionIds?: string[];
+    texts?: { [code in languageCode]?: unknown };
+  },
+) {
   const [locales, collections, inventories, offered, ready] = await Promise.all(
     [
-      texts ? db.select(localeColumns).from(localeTable) : [],
-      missingFrom(collectionTable, collectionIds),
-      missingFrom(inventoryTable, inventoryIds),
-      missingFrom(collectionTable, offeredCollectionIds),
-      readyStocks(inventoryIds),
+      texts ? tx.select(localeColumns).from(localeTable) : [],
+      missingFrom(tx, collectionTable, collectionIds),
+      missingFrom(tx, inventoryTable, inventoryIds),
+      missingFrom(tx, collectionTable, offeredCollectionIds),
+      readyStocks(tx, inventoryIds),
     ],
   );
   return [

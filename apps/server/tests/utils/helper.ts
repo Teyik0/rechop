@@ -3,6 +3,7 @@ import { basename } from "node:path";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
+import { setTenant } from "@spice-world/server/lib/db/tenant";
 import type * as OrderModel from "@spice-world/server/modules/orders/model";
 import type { productsRouter } from "@spice-world/server/modules/products";
 import {
@@ -26,6 +27,8 @@ import {
   imageDeletionTable,
   imageTable,
   inventoryTable,
+  localeTable,
+  memberTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
@@ -224,7 +227,12 @@ export const createSession = async (
   {
     role = "user",
     twoFactor = kind === "member",
-  }: { role?: "admin" | "user"; twoFactor?: boolean } = {},
+    organization = "shop",
+  }: {
+    role?: "admin" | "user";
+    twoFactor?: boolean;
+    organization?: "shop" | "own";
+  } = {},
 ) => {
   await mockStripe(); // createUser would create a real Stripe customer
   const { auth } = await import("@spice-world/server/plugins/auth.plugin");
@@ -233,15 +241,9 @@ export const createSession = async (
     body: { email, password: "password", name: kind, role },
   });
   await verifyEmail(testDb, user.id);
-  const organization =
+  const organizationId =
     kind === "member"
-      ? await auth.api.createOrganization({
-          body: {
-            name: `Shop ${email}`,
-            slug: randomLowerString(16),
-            userId: user.id,
-          },
-        })
+      ? await joinOrganization(testDb, user.id, organization)
       : null;
   const { headers } = await auth.api.signInEmail({
     body: { email, password: "password" },
@@ -254,15 +256,50 @@ export const createSession = async (
     .getSetCookie()
     .map((one) => one.split(";")[0])
     .join("; ");
-  return {
-    userId: user.id,
-    organizationId: organization?.id ?? null,
-    cookie,
-  };
+  return { userId: user.id, organizationId, cookie };
+};
+
+const joinOrganization = async (
+  testDb: TestDatabase,
+  userId: string,
+  organization: "shop" | "own",
+) => {
+  if (organization === "shop") {
+    await testDb.db.insert(memberTable).values({
+      id: crypto.randomUUID(),
+      organizationId: testDb.shopOrganizationId,
+      userId,
+      role: "owner",
+      createdAt: new Date(),
+    });
+    return testDb.shopOrganizationId;
+  }
+  const { auth } = await import("@spice-world/server/plugins/auth.plugin");
+  const { id } = await auth.api.createOrganization({
+    body: {
+      name: `Shop ${userId}`,
+      slug: randomLowerString(16),
+      userId,
+    },
+  });
+  await testDb.db.transaction(async (tx) => {
+    await setTenant(tx, id);
+    await tx.insert(localeTable).values({
+      code: LOCALE,
+      searchConfig: "french",
+      enabled: true,
+      isDefault: true,
+    });
+  });
+  return id;
 };
 
 export const createMember = async (testDb: TestDatabase) => {
-  const { userId, organizationId, cookie } = await createSession(testDb);
+  const { userId, organizationId, cookie } = await createSession(
+    testDb,
+    "member",
+    { organization: "own" },
+  );
   const [user] = await testDb.db
     .select()
     .from(userTable)
@@ -451,6 +488,7 @@ interface CreateTestCategoryOptions {
   attributeCount?: number;
   attributeValueCount?: number;
   name?: string;
+  organizationId?: string;
   testDb: Awaited<ReturnType<typeof createTestDatabase>>;
 }
 
@@ -490,6 +528,7 @@ export const createTestCategory = async ({
   name,
   attributeCount = 0,
   attributeValueCount,
+  organizationId,
 }: CreateTestCategoryOptions) => {
   const testId = randomLowerString(8);
   const categoryName = name ?? `test category ${testId}`;
@@ -526,6 +565,9 @@ export const createTestCategory = async ({
     attributeCount === 0 ? [] : pick(ATTRIBUTE_NAMES, attributeCount);
 
   return await testDb.db.transaction(async (tx) => {
+    if (organizationId) {
+      await setTenant(tx, organizationId);
+    }
     const categoryId = Bun.randomUUIDv7();
     const imageId = Bun.randomUUIDv7();
     await tx.insert(imageTable).values({
@@ -712,9 +754,13 @@ export const createTestProducts = async (
   testDb: TestDatabase,
   amount: number,
   status: ProductModel.productStatus = "PUBLISHED",
+  organizationId?: string,
 ) => {
-  const category = await createTestCategory({ testDb });
+  const category = await createTestCategory({ testDb, organizationId });
   return await testDb.db.transaction(async (tx) => {
+    if (organizationId) {
+      await setTenant(tx, organizationId);
+    }
     const products = await insertProducts(
       tx,
       Array.from({ length: amount }, () => ({
@@ -1046,3 +1092,68 @@ export const expireCdnCopies = ({ db }: TestDatabase, keys: string[]) =>
     .update(imageDeletionTable)
     .set({ notBefore: sql`statement_timestamp()` })
     .where(inArray(imageDeletionTable.fileKey, keys));
+
+export const createMerchantOrder = async (
+  testDb: TestDatabase,
+  {
+    organizationId,
+    userId,
+    variantId,
+  }: { organizationId: string; userId: string; variantId: string },
+) =>
+  await testDb.db.transaction(async (tx) => {
+    await setTenant(tx, organizationId);
+    const [variant] = await tx
+      .select({
+        productId: productVariantTable.productId,
+        sku: productVariantTable.sku,
+        price: productVariantTable.price,
+        inventoryId: variantInventoryTable.inventoryId,
+      })
+      .from(productVariantTable)
+      .innerJoin(
+        variantInventoryTable,
+        eq(variantInventoryTable.variantId, productVariantTable.id),
+      )
+      .where(eq(productVariantTable.id, variantId));
+    expectDefined(variant);
+    const [order] = await tx
+      .insert(orderTable)
+      .values({
+        id: Bun.randomUUIDv7(),
+        userId,
+        locale: LOCALE,
+        expiresAt: new Date(Date.now() + 35 * 60 * 1000),
+        stripeSessionId: `cs_test_${crypto.randomUUID()}`,
+        subtotalAmount: variant.price,
+        shippingAmount: 500,
+        totalAmount: variant.price + 500,
+        shippingAddress,
+      })
+      .returning();
+    expectDefined(order);
+    const orderItemId = Bun.randomUUIDv7();
+    await tx.insert(orderItemTable).values({
+      id: orderItemId,
+      orderId: order.id,
+      productId: variant.productId,
+      productName: "merchant product",
+      variantId,
+      variantSku: variant.sku,
+      unitPrice: variant.price,
+      quantity: 1,
+      totalPrice: variant.price,
+    });
+    await tx.insert(orderItemInventoryTable).values({
+      id: Bun.randomUUIDv7(),
+      orderItemId,
+      inventoryId: variant.inventoryId,
+      quantity: 1,
+    });
+    await tx
+      .update(inventoryTable)
+      .set({ reserved: sql`${inventoryTable.reserved} + 1` })
+      .where(eq(inventoryTable.id, variant.inventoryId));
+    await refreshListing(tx, [variant.productId]);
+    return order;
+  });

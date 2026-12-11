@@ -140,7 +140,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ id: order.id, status: "CANCELLED" });
     expect(stripe.expire).toHaveBeenCalledWith(order.stripeSessionId);
     // The webhook triggered by the expiration must not restore stock again
@@ -152,9 +156,16 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const variant = await createVariant(1000, 1);
     const { order } = await checkout([{ variantId: variant.id, quantity: 1 }]);
     const { stale } = await recordPurges(() =>
-      orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     );
-    expect(stale).toEqual([`product:${variant.productId}`, "products"]);
+    expect(stale).toEqual([
+      `org:${testDb.shopOrganizationId}:products`,
+      `product:${variant.productId}`,
+    ]);
   });
 
   test("admin cancel of an already expired session does not expire it again", async () => {
@@ -162,7 +173,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const { order } = await checkout([{ variantId: variant.id, quantity: 1 }]);
     stripe.statuses.set(order.stripeSessionId, "expired");
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ status: "CANCELLED" });
     expect(stripe.expire).not.toHaveBeenCalledWith(order.stripeSessionId);
     expect(await stockOf(variant.id)).toBe(10);
@@ -173,7 +188,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);
     stripe.statuses.set(order.stripeSessionId, "complete");
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ status: 409, code: "ORDER_ALREADY_PAID" });
     expect(
       await testDb.db.query.order.findFirst({ where: { id: order.id } }),
@@ -188,7 +207,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
       stripe.statuses.set(order.stripeSessionId, "complete"),
     );
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ status: 409, code: "ORDER_ALREADY_PAID" });
     expect(await stockOf(variant.id)).toBe(7);
   });
@@ -200,7 +223,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
       stripe.statuses.set(order.stripeSessionId, "expired"),
     );
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ status: "CANCELLED" });
     expect(await stockOf(variant.id)).toBe(10);
   });
@@ -219,10 +246,18 @@ describe.concurrent("Order checkout amounts and stock", () => {
         order.totalAmount,
       );
       if (status === "FULFILLED") {
-        await orderService.updateStatus({ id: order.id, status });
+        await orderService.updateStatus({
+          organizationId: testDb.shopOrganizationId,
+          id: order.id,
+          status,
+        });
       }
       expect(
-        await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+        await orderService.updateStatus({
+          organizationId: testDb.shopOrganizationId,
+          id: order.id,
+          status: "CANCELLED",
+        }),
       ).toMatchObject({
         status: 409,
         code: "ORDER_REQUIRES_REFUND",
@@ -252,7 +287,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
         },
       ],
     });
-    expect(await orderService.getById({ id: order.id })).toEqual(order);
+    expect(
+      await orderService.getById({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+      }),
+    ).toEqual(order);
     // Stored as a JSON object, not as a JSON string
     const [row] = await testDb.db
       .select({ city: sql<string>`${orderTable.shippingAddress} ->> 'city'` })
@@ -283,7 +323,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
     await testDb.db
       .delete(attributeValueToProductVariantTable)
       .where(eq(attributeValueToProductVariantTable.b, variant.id));
-    expect(await orderService.getById({ id: order.id })).toMatchObject({
+    expect(
+      await orderService.getById({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+      }),
+    ).toMatchObject({
       items: [{ variantName: label }],
     });
   });
@@ -410,19 +455,32 @@ describe.concurrent("Order checkout amounts and stock", () => {
     expect(await shelfOf()).toEqual({ onHand: 10, reserved: 5 });
 
     const { stale } = await recordPurges(() =>
-      orderService.updateStatus({ id: shipped.id, status: "FULFILLED" }),
+      orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: shipped.id,
+        status: "FULFILLED",
+      }),
     );
     expect(stale).toEqual([]);
     expect(await shelfOf()).toEqual({ onHand: 7, reserved: 2 });
     expect(await stockOf(variant.id)).toBe(5);
 
     await orderService.updateShipping({
+      organizationId: testDb.shopOrganizationId,
       id: shipped.id,
       shippingStatus: "SHIPPED",
       trackingNumber: "6A123",
     });
-    await orderService.updateStatus({ id: refunded.id, status: "REFUNDED" });
-    await orderService.updateStatus({ id: shipped.id, status: "REFUNDED" });
+    await orderService.updateStatus({
+      organizationId: testDb.shopOrganizationId,
+      id: refunded.id,
+      status: "REFUNDED",
+    });
+    await orderService.updateStatus({
+      organizationId: testDb.shopOrganizationId,
+      id: shipped.id,
+      status: "REFUNDED",
+    });
     expect(await shelfOf()).toEqual({ onHand: 7, reserved: 0 });
     expect(await stockOf(variant.id)).toBe(7);
     expect(await listingDrift(testDb)).not.toContain(variant.productId);
@@ -721,7 +779,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
         totalStock: null,
       });
       expect(
-        await productService.getById({ id: bundle.productId }),
+        await productService.getById({
+          organizationId: testDb.shopOrganizationId,
+          id: bundle.productId,
+        }),
       ).toMatchObject({ stockState: "out", totalStock: null, priceMin: 1000 });
       expect(purges.stale).toContain(`product:${bundle.productId}`);
       expect(purges.stale).toContain(`product:${component.productId}`);
@@ -870,6 +931,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         [5, 5, 1],
       );
       const current = await productService.getById({
+        organizationId: testDb.shopOrganizationId,
         id: product.id,
       });
       if (!("version" in current)) {
@@ -880,6 +942,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       );
       const [patched, ...results] = await Promise.all([
         productService.patch({
+          organizationId: testDb.shopOrganizationId,
           id: product.id,
           expectedVersion: current.version,
           variants: {
@@ -1031,7 +1094,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
       return { productId, variantId, values };
     };
     const versionOf = async (id: string) => {
-      const product = await productService.getById({ id });
+      const product = await productService.getById({
+        organizationId: testDb.shopOrganizationId,
+        id,
+      });
       if (!("version" in product)) {
         throw product;
       }
@@ -1044,7 +1110,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
           const { productId, variantId } = await labelled();
           const [bought] = await Promise.all([
             tryCheckout([{ variantId, quantity: 1 }]),
-            productService.delete({ id: productId }),
+            productService.delete({
+              organizationId: testDb.shopOrganizationId,
+              id: productId,
+            }),
           ]);
           const kept = await testDb.db.query.product.findFirst({
             where: { id: productId },
@@ -1062,6 +1131,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
           const [bought, relabeled] = await Promise.all([
             tryCheckout([{ variantId, quantity: 1 }]),
             productService.patch({
+              organizationId: testDb.shopOrganizationId,
               id: productId,
               expectedVersion: await versionOf(productId),
               variants: {
@@ -1089,11 +1159,13 @@ describe.concurrent("Order checkout amounts and stock", () => {
           const expectedVersion = await versionOf(productId);
           await Promise.all([
             productService.patch({
+              organizationId: testDb.shopOrganizationId,
               id: productId,
               expectedVersion,
               categoryId: other.id,
             }),
             productService.patch({
+              organizationId: testDb.shopOrganizationId,
               id: productId,
               expectedVersion,
               variants: {
@@ -1124,6 +1196,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
           ),
         ),
         productService.patch({
+          organizationId: testDb.shopOrganizationId,
           id: component.productId,
           expectedVersion: await versionOf(component.productId),
           inventories: {
@@ -1277,12 +1350,14 @@ describe.concurrent("Order checkout amounts and stock", () => {
         "a product edit",
         async (productId: string) => {
           const current = await productService.getById({
+            organizationId: testDb.shopOrganizationId,
             id: productId,
           });
           if (!("version" in current)) {
             throw new Error("product not found");
           }
           return await productService.patch({
+            organizationId: testDb.shopOrganizationId,
             id: productId,
             expectedVersion: current.version,
             translations: {
@@ -1300,6 +1375,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     test("makes a bulk unpublish wait for a checkout holding the stock, then stops selling it", async () => {
       const variant = await createVariant(1000);
       const current = await productService.getById({
+        organizationId: testDb.shopOrganizationId,
         id: variant.productId,
       });
       if (!("version" in current)) {
@@ -1310,6 +1386,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
         lockInventory(variant.inventoryId),
         () =>
           productService.bulkPatch({
+            organizationId: testDb.shopOrganizationId,
             products: [
               {
                 id: variant.productId,

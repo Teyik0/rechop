@@ -284,7 +284,12 @@ describe.concurrent("Inventory routes", () => {
     const { stale } = await recordPurges(() =>
       api.inventories({ id: stock.id }).patch({ adjust: -2 }),
     );
-    expect(stale).toEqual(["products", `product:${second.id}`].toSorted());
+    expect(stale).toEqual(
+      [
+        `org:${testDb.shopOrganizationId}:products`,
+        `product:${second.id}`,
+      ].toSorted(),
+    );
     expect(await read(first.id)).toMatchObject({
       version: first.version,
       stockState: "in",
@@ -830,7 +835,11 @@ describe.concurrent("Inventory routes", () => {
       null,
       order.totalAmount,
     );
-    await orderService.updateStatus({ id: order.id, status: "FULFILLED" });
+    await orderService.updateStatus({
+      organizationId: testDb.shopOrganizationId,
+      id: order.id,
+      status: "FULFILLED",
+    });
     await productsApi.products({ id: variant.productId }).delete();
     const one = api.inventories({ id: stock.id });
     expect((await one.get()).data).toMatchObject({ quantity: 8, reserved: 0 });
@@ -839,6 +848,7 @@ describe.concurrent("Inventory routes", () => {
     expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
     await orderService.updateShipping({
+      organizationId: testDb.shopOrganizationId,
       id: order.id,
       shippingStatus: "SHIPPED",
       trackingNumber: "6A123",

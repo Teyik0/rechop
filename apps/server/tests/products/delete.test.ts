@@ -94,7 +94,10 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
       "FULFILLED",
       { shippingStatus: "SHIPPED" },
     );
-    const placed = await orderService.getById({ id: order.id });
+    const placed = await orderService.getById({
+      organizationId: testDb.shopOrganizationId,
+      id: order.id,
+    });
     if (placed instanceof Error) {
       throw placed;
     }
@@ -103,7 +106,12 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
 
     const { status } = await api.products({ id: line.productId }).delete();
     expect(status).toBe(200);
-    expect(await orderService.getById({ id: order.id })).toMatchObject({
+    expect(
+      await orderService.getById({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+      }),
+    ).toMatchObject({
       items: [
         {
           id: line.id,

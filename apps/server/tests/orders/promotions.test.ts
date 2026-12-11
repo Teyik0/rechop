@@ -14,7 +14,7 @@ import {
   discountTable,
   orderTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestVariant,
@@ -75,10 +75,12 @@ const set = async (
   lines: { variantId: string; quantity: number }[],
   discountCode?: string | null,
 ) => {
-  const { data, error } = await api.account.cart.patch(
-    { items: { add: lines }, discountCode },
-    { query: { locale: LOCALE } },
-  );
+  const { data, error } = await api
+    .stores({ storeId: spiceWorldStoreId })
+    .cart.patch(
+      { items: { add: lines }, discountCode },
+      { query: { locale: LOCALE } },
+    );
   expect(error).toBeNull();
   expectDefined(data);
   return data;

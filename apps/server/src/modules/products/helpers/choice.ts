@@ -1,5 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { anyOf, db } from "@spice-world/server/lib/db";
+import { anyOf } from "@spice-world/server/lib/db";
 import {
   and,
   asc,
@@ -13,7 +13,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { SQL, SQLWrapper } from "drizzle-orm";
-import { alias, union, unionAll } from "drizzle-orm/pg-core";
+import { alias, QueryBuilder, union, unionAll } from "drizzle-orm/pg-core";
 
 import {
   bundleSlotOptionTable,
@@ -49,7 +49,7 @@ const choiceShape = (option: { collectionId: SQLWrapper }) =>
 
 const isChoice = (bundleVariantId: SQLWrapper) =>
   exists(
-    db
+    new QueryBuilder()
       .select({ id: choiceSlot.id })
       .from(choiceSlot)
       .innerJoin(choiceOption, eq(choiceOption.slotId, choiceSlot.id))
@@ -63,7 +63,7 @@ const pickable = (collectionId: SQLWrapper) => {
   return or(
     isNull(collectionId),
     exists(
-      db
+      new QueryBuilder()
         .select({ id: member.id })
         .from(collectionProductTable)
         .innerJoin(

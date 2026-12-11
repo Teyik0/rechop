@@ -300,8 +300,12 @@ export const crossedConsumers = async (
 };
 
 export async function refreshMoved(
-  tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct" | "insert">,
+  tx: Pick<
+    Tx,
+    "$with" | "with" | "select" | "selectDistinct" | "insert" | "execute"
+  >,
   moves: StockMove[],
+  organizationId: string,
 ) {
   const crossed = await crossedConsumers(tx, moves);
   const owners = moves.flatMap(({ productId }) => productId ?? []);
@@ -313,7 +317,7 @@ export async function refreshMoved(
   );
   return {
     stale: [
-      ...(shown.length ? [tag.products] : []),
+      ...(shown.length ? [tag.products(organizationId)] : []),
       ...new Set([...crossed.purge, ...lowered, ...shown].map(tag.product)),
     ],
   };

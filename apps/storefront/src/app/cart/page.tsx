@@ -1,7 +1,7 @@
 import type { cart as Cart } from "@spice-world/server/modules/carts/model";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 import type { appItem } from "@spice-world/server/modules/users/model";
-import { Await, defer, defineRoute } from "@teyik0/furin";
+import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
@@ -28,11 +28,20 @@ import { CheckoutLink, Summary } from "./components/summary";
 
 export const route = defineRoute("/cart/")
   .config({ mode: "ssr" })
-  .loader(({ headers, locale }) => {
+  .loader(async ({ headers, locale, site }) => {
+    const { data: store, error } = await api.stores.host({ host: site }).get();
+    if (error) {
+      if (error.status === 404) {
+        notFound();
+      }
+      throw error;
+    }
     const cookie = { cookie: headers.cookie ?? "" };
     const account = (async () => {
       const [cart, apps] = await Promise.all([
-        api.account.cart.get({ headers: cookie, query: { locale } }),
+        api
+          .stores({ storeId: store.id })
+          .cart.get({ headers: cookie, query: { locale } }),
         api.account.apps.get({ headers: cookie }),
       ]);
       if (cart.error?.status === 401) {
@@ -46,7 +55,7 @@ export const route = defineRoute("/cart/")
       }
       return { apps: apps.data, cart: cart.data };
     })();
-    return defer({ account });
+    return defer({ account, storeId: store.id });
   })
   .head(() => ({
     meta: [
@@ -58,7 +67,7 @@ export const route = defineRoute("/cart/")
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ account, locale }) => (
+  .page(({ account, locale, storeId }) => (
     <div className="min-h-svh">
       <Await
         errorElement={
@@ -71,7 +80,9 @@ export const route = defineRoute("/cart/")
         fallback={<Pending />}
         resolve={account}
       >
-        {(resolved) => <Basket account={resolved} locale={locale} />}
+        {(resolved) => (
+          <Basket account={resolved} locale={locale} storeId={storeId} />
+        )}
       </Await>
     </div>
   ));
@@ -90,9 +101,11 @@ const EMPTY: Cart = {
 function Basket({
   account,
   locale,
+  storeId,
 }: {
   account: { apps: appItem[]; cart: Cart } | null;
   locale: languageCode;
+  storeId: string;
 }) {
   const signedIn = Boolean(account);
   const [cart, setCart] = useState(account?.cart);
@@ -100,12 +113,13 @@ function Basket({
   const [pending, start] = useTransition();
 
   useEffect(() => {
+    const shop = api.stores({ storeId });
     let latest = 0;
     const syncAccount = () => {
       latest += 1;
       const read = latest;
       start(async () => {
-        const { data, error: failure } = await api.account.cart.get({
+        const { data, error: failure } = await shop.cart.get({
           query: { locale },
         });
         if (read !== latest) {
@@ -129,7 +143,7 @@ function Basket({
             setCart(EMPTY);
             return;
           }
-          const { data, error: failure } = await api.cart.quote.post(
+          const { data, error: failure } = await shop.cart.quote.post(
             { items },
             { query: { locale } },
           );
@@ -153,7 +167,7 @@ function Basket({
     sync();
     window.addEventListener(CART_CHANGE, sync);
     return () => window.removeEventListener(CART_CHANGE, sync);
-  }, [locale, signedIn]);
+  }, [locale, signedIn, storeId]);
 
   const update = (line: Cart["lines"][number], quantity: number) =>
     start(async () => {
@@ -170,7 +184,7 @@ function Basket({
         }
         return;
       }
-      const { error: refused } = await api.account.cart.patch(
+      const { error: refused } = await api.stores({ storeId }).cart.patch(
         {
           items: quantity
             ? { set: [{ id: line.id, quantity }] }
@@ -260,6 +274,7 @@ function Basket({
           locale={locale}
           pending={pending}
           signedIn={signedIn}
+          storeId={storeId}
         />
       </section>
       <div className="bg-night px-gutter text-soft sticky bottom-0 z-1 mt-6 flex items-center justify-between gap-4 py-3 md:hidden">

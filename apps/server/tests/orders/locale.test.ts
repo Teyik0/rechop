@@ -15,7 +15,7 @@ import {
   orderTable,
   productTranslationTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -27,6 +27,7 @@ import {
   shippingAddress,
   shopOrigin,
 } from "../utils/helper";
+import { serveLocales } from "../utils/stores";
 
 const ENABLED = "en" as const;
 const DISABLED = "de" as const;
@@ -123,6 +124,7 @@ describe.concurrent("checkout locale", () => {
         { code: RETIRED, searchConfig: "english", enabled: true },
       ])
       .onConflictDoNothing();
+    await serveLocales(testDb, spiceWorldStoreId, [ENABLED]);
   });
 
   afterAll(() => {
@@ -244,13 +246,17 @@ describe.concurrent("checkout locale", () => {
 
   test("reads the cart in the requested language and checks it out in it", async () => {
     const { variant, fr, en, label } = await translatedVariant();
-    const { error } = await shopper.account.cart.patch(
-      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
-      { query: { locale: ENABLED } },
-    );
+    const { error } = await shopper
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.patch(
+        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+        { query: { locale: ENABLED } },
+      );
     expect(error).toBeNull();
     const read = (locale: languageCode) =>
-      shopper.account.cart.get({ query: { locale } });
+      shopper
+        .stores({ storeId: spiceWorldStoreId })
+        .cart.get({ query: { locale } });
     const [english, french, disabled] = await Promise.all([
       read(ENABLED),
       read(LOCALE),
@@ -269,7 +275,7 @@ describe.concurrent("checkout locale", () => {
     ]);
     expect(disabled.error).toMatchObject({
       status: 404,
-      value: { code: "LOCALE_NOT_AVAILABLE" },
+      value: { code: "STORE_LOCALE_NOT_SERVED" },
     });
     const placed = await shopper.account.cart.checkout.post({
       shippingAddress,
@@ -284,10 +290,12 @@ describe.concurrent("checkout locale", () => {
   test("quotes a guest cart in the requested language", async () => {
     const { variant, en, label } = await translatedVariant();
     const quote = (locale: languageCode) =>
-      treaty(cartRouter).cart.quote.post(
-        { items: [{ variantId: variant.id, quantity: 1 }] },
-        { query: { locale } },
-      );
+      treaty(cartRouter)
+        .stores({ storeId: spiceWorldStoreId })
+        .cart.quote.post(
+          { items: [{ variantId: variant.id, quantity: 1 }] },
+          { query: { locale } },
+        );
     const [english, disabled] = await Promise.all([
       quote(ENABLED),
       quote(DISABLED),
@@ -297,7 +305,7 @@ describe.concurrent("checkout locale", () => {
     ]);
     expect(disabled.error).toMatchObject({
       status: 404,
-      value: { code: "LOCALE_NOT_AVAILABLE" },
+      value: { code: "STORE_LOCALE_NOT_SERVED" },
     });
   });
 });

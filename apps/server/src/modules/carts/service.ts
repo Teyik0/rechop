@@ -1,4 +1,8 @@
-import { catchConstraints, db, SNAPSHOT } from "@spice-world/server/lib/db";
+import {
+  catchConstraints,
+  SNAPSHOT,
+  withTenant,
+} from "@spice-world/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { cartItemTable, cartTable } from "../../../drizzle/schema";
@@ -21,37 +25,49 @@ import { writeCartSelections } from "./helpers/selections";
 import type * as CartModel from "./model";
 
 export const cartService = {
-  async get({ userId, locale }: LocaleModel.localeQuery & { userId: string }) {
-    return await db.transaction(
+  async get({
+    organizationId,
+    userId,
+    locale,
+  }: LocaleModel.localeQuery & { organizationId: string; userId: string }) {
+    return await withTenant(
+      organizationId,
       async (tx) => await readPricedCart(tx, userId, locale),
       SNAPSHOT,
     );
   },
 
   async quote({
+    organizationId,
     items,
     locale,
-  }: CartModel.itemsBody & LocaleModel.localeQuery) {
-    return await db.transaction(async (tx) => {
-      const live = new Set(
-        (
-          await liveVariants(
-            tx,
-            items.map(({ variantId }) => variantId),
-          )
-        ).map(({ id }) => id),
-      );
-      return await priceItems(
-        tx,
-        items
-          .filter(({ variantId }) => live.has(variantId))
-          .map((item) => ({ ...item, id: null, addedBy: null })),
-        locale,
-      );
-    }, SNAPSHOT);
+  }: CartModel.itemsBody &
+    LocaleModel.localeQuery & { organizationId: string }) {
+    return await withTenant(
+      organizationId,
+      async (tx) => {
+        const live = new Set(
+          (
+            await liveVariants(
+              tx,
+              items.map(({ variantId }) => variantId),
+            )
+          ).map(({ id }) => id),
+        );
+        return await priceItems(
+          tx,
+          items
+            .filter(({ variantId }) => live.has(variantId))
+            .map((item) => ({ ...item, id: null, addedBy: null })),
+          locale,
+        );
+      },
+      SNAPSHOT,
+    );
   },
 
   async patch({
+    organizationId,
     userId,
     ip,
     addedBy,
@@ -60,6 +76,7 @@ export const cartService = {
     locale,
   }: CartModel.patchBody &
     LocaleModel.localeQuery & {
+      organizationId: string;
       userId: string;
       ip?: string | null;
       addedBy: string | null;
@@ -72,7 +89,7 @@ export const cartService = {
     }
     return await catchConstraints(
       [CartFull],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const patched = await patchedItems(tx, userId, items, locale);
         if (patched instanceof Error) {
           return patched;
@@ -124,13 +141,15 @@ export const cartService = {
   },
 
   async merge({
+    organizationId,
     userId,
     items,
     locale,
-  }: CartModel.itemsBody & LocaleModel.localeQuery & { userId: string }) {
+  }: CartModel.itemsBody &
+    LocaleModel.localeQuery & { organizationId: string; userId: string }) {
     return await catchConstraints(
       [CartFull],
-      db.transaction(async (tx) => {
+      withTenant(organizationId, async (tx) => {
         const locked = await lockChoices(tx, items);
         const live = new Set(
           (
@@ -179,6 +198,7 @@ export const cartService = {
   },
 
   async checkout({
+    organizationId,
     userId,
     ip,
     shippingAddress,
@@ -187,11 +207,13 @@ export const cartService = {
     locale,
     expectedTotal,
   }: CartModel.checkoutBody & {
+    organizationId: string;
     userId: string;
     ip?: string | null;
     origin: string;
   }) {
-    const { items, discountCode } = await db.transaction(
+    const { items, discountCode } = await withTenant(
+      organizationId,
       async (tx) => ({
         items: await readItems(tx, userId),
         discountCode: await readCode(tx, userId),
@@ -202,6 +224,7 @@ export const cartService = {
       return new CartEmpty();
     }
     return await orderService.createCheckout({
+      organizationId,
       userId,
       ip,
       shippingAddress,

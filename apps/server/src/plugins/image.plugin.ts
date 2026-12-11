@@ -10,8 +10,8 @@ import {
 } from "drizzle-orm";
 import { Elysia } from "elysia";
 
-import { imageDeletionTable, imageTable } from "../../drizzle/schema";
-import { db } from "../lib/db";
+import { imageDeletionTable } from "../../drizzle/schema";
+import { db, referencedImageKeys } from "../lib/db";
 import { CLEANUP_LEASE_MINUTES, utapi } from "../lib/images";
 import { loggerPlugin } from "./logger.plugin";
 
@@ -72,27 +72,7 @@ export const imageCleanupPlugin = new Elysia({
             return;
           }
           const keys = tasks.map(({ fileKey }) => fileKey);
-          const references = await db
-            .select({
-              keyThumb: imageTable.keyThumb,
-              keyMedium: imageTable.keyMedium,
-              keyLarge: imageTable.keyLarge,
-            })
-            .from(imageTable)
-            .where(
-              or(
-                inArray(imageTable.keyThumb, keys),
-                inArray(imageTable.keyMedium, keys),
-                inArray(imageTable.keyLarge, keys),
-              ),
-            );
-          const referenced = new Set(
-            references.flatMap((image) => [
-              image.keyThumb,
-              image.keyMedium,
-              image.keyLarge,
-            ]),
-          );
+          const referenced = await referencedImageKeys(keys);
           const deletable = keys.filter((key) => !referenced.has(key));
           const deleted =
             deletable.length === 0 || (await deleteFiles(deletable));

@@ -1,7 +1,10 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
-import { discountTranslationTable } from "../../../../drizzle/schema";
+import {
+  discountTable,
+  discountTranslationTable,
+} from "../../../../drizzle/schema";
 import { patchProblem } from "../../errors";
 import { lockLocales } from "../../locales/helpers/queries";
 import type { Texts } from "../../locales/helpers/translations";
@@ -12,6 +15,7 @@ import {
 } from "../../locales/helpers/translations";
 import type { textEdits } from "../../locales/model";
 import { DiscountNotFound } from "../errors";
+import { ownDiscount } from "./queries";
 
 export async function reviewNames(
   tx: Tx,
@@ -28,7 +32,13 @@ export async function reviewNames(
       name: discountTranslationTable.name,
     })
     .from(discountTranslationTable)
-    .where(eq(discountTranslationTable.discountId, discountId));
+    .innerJoin(
+      discountTable,
+      eq(discountTable.id, discountTranslationTable.discountId),
+    )
+    .where(
+      and(eq(discountTranslationTable.discountId, discountId), ownDiscount),
+    );
   if (!names.length) {
     return new DiscountNotFound();
   }

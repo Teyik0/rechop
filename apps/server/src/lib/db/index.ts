@@ -8,7 +8,7 @@ import { relations } from "../../../drizzle/relations";
 import type { languageCode } from "../../modules/locales/model";
 import { env } from "../env";
 import { instrument } from "./instrumentation";
-import { setTenant } from "./tenant";
+import { NO_TENANT, setTenant } from "./tenant";
 
 export const db = drizzle({
   client: instrument(
@@ -25,11 +25,17 @@ export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export const withTenant = <T>(
   organizationId: string,
   run: (tx: Tx) => Promise<T>,
+  config?: Parameters<typeof db.transaction>[1],
 ) =>
   db.transaction(async (tx) => {
     await setTenant(tx, organizationId);
     return await run(tx);
-  });
+  }, config);
+
+export const withSales = <T>(
+  run: (tx: Tx) => Promise<T>,
+  config?: Parameters<typeof db.transaction>[1],
+) => withTenant(NO_TENANT, run, config);
 
 export async function storeShop(storeId: string) {
   const [store] = await db.execute<{
@@ -38,6 +44,13 @@ export async function storeShop(storeId: string) {
     locales: { code: languageCode; isDefault: boolean }[];
   }>(sql`select * from store_shop(${storeId})`);
   return store;
+}
+
+export async function referencedImageKeys(keys: string[]) {
+  const rows = await db.execute<{ key: string }>(
+    sql`select referenced_image_keys as key from referenced_image_keys(${pgArray(keys)}::text[])`,
+  );
+  return new Set(rows.map(({ key }) => key));
 }
 
 export async function hostStore(host: string) {

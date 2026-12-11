@@ -1,5 +1,4 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db } from "@spice-world/server/lib/db";
 import { and, eq, inArray, or } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 
@@ -141,11 +140,12 @@ export const textByLocale = <K extends string>(
 ) => Object.fromEntries(rows.map((row) => [row.locale, row[key]]));
 
 export const textTaken = (
+  tx: Pick<Tx, "$count">,
   table: TranslationTable,
   column: AnyPgColumn,
   texts: (readonly [languageCode, string])[],
 ) =>
-  db.$count(
+  tx.$count(
     table,
     or(
       ...texts.map(([code, text]) =>

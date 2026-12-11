@@ -12,6 +12,7 @@ import {
   integer,
   jsonb,
   pgEnum,
+  pgPolicy,
   pgTable,
   primaryKey,
   smallint,
@@ -55,6 +56,26 @@ const updatedAt = () =>
     .$onUpdate(() => sql`CURRENT_TIMESTAMP`)
     .notNull();
 
+const tenant = () =>
+  text()
+    .default(sql`nullif(current_setting('app.organization_id', true), '')`)
+    .notNull();
+
+const tenantRows = (table: { organizationId: AnyPgColumn }) =>
+  pgPolicy("tenant", {
+    using: sql`${table.organizationId} = (select current_setting('app.organization_id', true))`,
+  });
+
+const organizationReference = (
+  table: { organizationId: AnyPgColumn },
+  owner: string,
+) =>
+  foreignKey({
+    columns: [table.organizationId],
+    foreignColumns: [organizationTable.id],
+    name: `${owner}_organizationId_fkey`,
+  }).onDelete("restrict");
+
 const regconfig = customType<{ data: string }>({
   dataType: () => "regconfig",
 });
@@ -65,7 +86,8 @@ const tsvector = customType<{ data: string }>({
 export const localeTable = pgTable(
   "Locale",
   {
-    code: text().$type<languageCode>().primaryKey(),
+    organizationId: tenant(),
+    code: text().$type<languageCode>().notNull(),
     searchConfig: regconfig().notNull(),
     enabled: boolean().default(false).notNull(),
     isDefault: boolean().default(false).notNull(),
@@ -73,13 +95,23 @@ export const localeTable = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
-    uniqueIndex("Locale_code_searchConfig_key").on(
+    primaryKey({
+      columns: [table.organizationId, table.code],
+      name: "Locale_pkey",
+    }),
+    organizationReference(table, "Locale"),
+    uniqueIndex("Locale_organizationId_code_searchConfig_key").on(
+      table.organizationId,
       table.code,
       table.searchConfig,
     ),
-    uniqueIndex("Locale_code_enabled_key").on(table.code, table.enabled),
-    uniqueIndex("Locale_isDefault_key")
-      .on(table.isDefault)
+    uniqueIndex("Locale_organizationId_code_enabled_key").on(
+      table.organizationId,
+      table.code,
+      table.enabled,
+    ),
+    uniqueIndex("Locale_organizationId_isDefault_key")
+      .on(table.organizationId)
       .where(sql`${table.isDefault}`),
     check(
       "Locale_default_enabled_check",
@@ -89,13 +121,17 @@ export const localeTable = pgTable(
       "Locale_code_check",
       sql`${table.code} ~ ${sql.raw(`'${LOCALE_CODE.source}'`)}`,
     ),
+    tenantRows(table),
   ],
 );
 
-const localeReference = (table: { locale: AnyPgColumn }, owner: string) =>
+const localeReference = (
+  table: { organizationId: AnyPgColumn; locale: AnyPgColumn },
+  owner: string,
+) =>
   foreignKey({
-    columns: [table.locale],
-    foreignColumns: [localeTable.code],
+    columns: [table.organizationId, table.locale],
+    foreignColumns: [localeTable.organizationId, localeTable.code],
     name: `${owner}_locale_fkey`,
   })
     .onUpdate("cascade")
@@ -146,6 +182,7 @@ export const attributeValueToProductVariantTable = pgTable(
   {
     a: uuid("A").notNull(),
     b: uuid("B").notNull(),
+    organizationId: tenant(),
   },
   (table) => [
     primaryKey({
@@ -153,15 +190,21 @@ export const attributeValueToProductVariantTable = pgTable(
       name: "_AttributeValueToProductVariant_AB_pkey",
     }),
     foreignKey({
-      columns: [table.a],
-      foreignColumns: [attributeValueTable.id],
+      columns: [table.a, table.organizationId],
+      foreignColumns: [
+        attributeValueTable.id,
+        attributeValueTable.organizationId,
+      ],
       name: attributeConstraintNames.variantValueReference,
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
     foreignKey({
-      columns: [table.b],
-      foreignColumns: [productVariantTable.id],
+      columns: [table.b, table.organizationId],
+      foreignColumns: [
+        productVariantTable.id,
+        productVariantTable.organizationId,
+      ],
       name: "_AttributeValueToProductVariant_B_fkey",
     })
       .onUpdate("cascade")
@@ -170,6 +213,7 @@ export const attributeValueToProductVariantTable = pgTable(
       "btree",
       table.b.asc().nullsLast(),
     ),
+    tenantRows(table),
   ],
 );
 
@@ -206,19 +250,29 @@ export const attributeTable = pgTable(
   "Attribute",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     categoryId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     foreignKey({
-      columns: [table.categoryId],
-      foreignColumns: [categoryTable.id],
+      columns: [table.categoryId, table.organizationId],
+      foreignColumns: [categoryTable.id, categoryTable.organizationId],
       name: attributeConstraintNames.categoryReference,
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    uniqueIndex("Attribute_id_categoryId_key").on(table.id, table.categoryId),
+    uniqueIndex("Attribute_id_categoryId_organizationId_key").on(
+      table.id,
+      table.categoryId,
+      table.organizationId,
+    ),
+    uniqueIndex("Attribute_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    tenantRows(table),
   ],
 );
 
@@ -226,22 +280,29 @@ export const attributeValueTable = pgTable(
   "AttributeValue",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     attributeId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     foreignKey({
-      columns: [table.attributeId],
-      foreignColumns: [attributeTable.id],
+      columns: [table.attributeId, table.organizationId],
+      foreignColumns: [attributeTable.id, attributeTable.organizationId],
       name: attributeConstraintNames.attributeReference,
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    uniqueIndex("AttributeValue_id_attributeId_key").on(
+    uniqueIndex("AttributeValue_id_attributeId_organizationId_key").on(
       table.id,
       table.attributeId,
+      table.organizationId,
     ),
+    uniqueIndex("AttributeValue_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    tenantRows(table),
   ],
 );
 
@@ -249,6 +310,7 @@ export const categoryTable = pgTable(
   "Category",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     imageId: uuid().notNull(),
     version: integer().notNull().default(1),
     createdAt: createdAt(),
@@ -256,8 +318,8 @@ export const categoryTable = pgTable(
   },
   (table): PgTableExtraConfigValue[] => [
     foreignKey({
-      columns: [table.imageId],
-      foreignColumns: [imageTable.id],
+      columns: [table.imageId, table.organizationId],
+      foreignColumns: [imageTable.id, imageTable.organizationId],
       name: "Category_imageId_fkey",
     })
       .onUpdate("cascade")
@@ -266,6 +328,11 @@ export const categoryTable = pgTable(
       "btree",
       table.imageId.asc().nullsLast(),
     ),
+    uniqueIndex("Category_organizationId_id_key").on(
+      table.organizationId,
+      table.id,
+    ),
+    tenantRows(table),
   ],
 );
 
@@ -273,6 +340,7 @@ export const commentTable = pgTable(
   "Comment",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     text: text().notNull(),
     productId: uuid().notNull(),
     userId: text().notNull(),
@@ -281,8 +349,8 @@ export const commentTable = pgTable(
   },
   (table) => [
     foreignKey({
-      columns: [table.productId],
-      foreignColumns: [productTable.id],
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
       name: "Comment_productId_fkey",
     })
       .onUpdate("cascade")
@@ -294,6 +362,7 @@ export const commentTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
+    tenantRows(table),
   ],
 );
 
@@ -301,6 +370,7 @@ export const imageTable = pgTable(
   "Image",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     position: integer().notNull(),
     productId: uuid(),
     keyThumb: text().notNull(),
@@ -313,13 +383,18 @@ export const imageTable = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
+    organizationReference(table, "Image"),
     foreignKey({
-      columns: [table.productId],
-      foreignColumns: [productTable.id],
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
       name: "Image_productId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
+    uniqueIndex("Image_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
     uniqueIndex("Image_keyLarge_key").using(
       "btree",
       table.keyLarge.asc().nullsLast(),
@@ -337,6 +412,7 @@ export const imageTable = pgTable(
       table.productId.asc().nullsLast(),
       table.position.asc().nullsLast(),
     ),
+    tenantRows(table),
   ],
 );
 
@@ -357,6 +433,7 @@ export const orderTable = pgTable(
     id: uuid().primaryKey(),
     number: integer().generatedAlwaysAsIdentity({ startWith: 1001 }),
     status: orderStatus().default("PENDING").notNull(),
+    organizationId: tenant(),
     userId: text().notNull(),
     locale: text().$type<languageCode>().notNull(),
     createdAt: createdAt(),
@@ -407,7 +484,10 @@ export const orderTable = pgTable(
       sql`${table.discountAmount} between 0 and ${table.subtotalAmount} and (${table.discountCodeId} is null) = (${table.discountCode} is null)`,
     ),
     localeReference(table, "Order"),
-    index("Order_locale_idx").on(table.locale),
+    index("Order_organizationId_locale_idx").on(
+      table.organizationId,
+      table.locale,
+    ),
     index("Order_createdAt_idx").using(
       "btree",
       table.createdAt.asc().nullsLast(),
@@ -527,6 +607,7 @@ export const productTable = pgTable(
   "Product",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     version: integer().notNull().default(1),
     status: productStatus().default("DRAFT").notNull(),
     kind: productKind().default("SINGLE").notNull(),
@@ -539,13 +620,23 @@ export const productTable = pgTable(
       "Product_kind_category_check",
       sql`(${table.kind} = 'BUNDLE') = (${table.categoryId} is null)`,
     ),
+    organizationReference(table, "Product"),
     uniqueIndex("Product_id_kind_key").on(table.id, table.kind),
+    uniqueIndex("Product_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    uniqueIndex("Product_id_kind_organizationId_key").on(
+      table.id,
+      table.kind,
+      table.organizationId,
+    ),
     index("Product_bundle_id_idx")
       .on(table.id)
       .where(sql`${table.kind} = 'BUNDLE'`),
     foreignKey({
-      columns: [table.categoryId],
-      foreignColumns: [categoryTable.id],
+      columns: [table.categoryId, table.organizationId],
+      foreignColumns: [categoryTable.id, categoryTable.organizationId],
       name: "Product_categoryId_fkey",
     })
       .onUpdate("cascade")
@@ -554,8 +645,17 @@ export const productTable = pgTable(
       "btree",
       table.categoryId.asc().nullsLast(),
     ),
-    index("Product_createdAt_id_idx").on(table.createdAt, table.id),
-    index("Product_updatedAt_id_idx").on(table.updatedAt, table.id),
+    index("Product_organizationId_createdAt_id_idx").on(
+      table.organizationId,
+      table.createdAt,
+      table.id,
+    ),
+    index("Product_organizationId_updatedAt_id_idx").on(
+      table.organizationId,
+      table.updatedAt,
+      table.id,
+    ),
+    tenantRows(table),
   ],
 );
 
@@ -563,6 +663,7 @@ export const productListingTable = pgTable(
   "ProductListing",
   {
     productId: uuid().primaryKey(),
+    organizationId: tenant(),
     stockState: stockState().notNull(),
     stockDimension: stockDimension(),
     totalStock: bigint({ mode: "number" }),
@@ -574,34 +675,40 @@ export const productListingTable = pgTable(
   },
   (table) => [
     foreignKey({
-      columns: [table.productId],
-      foreignColumns: [productTable.id],
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
       name: "ProductListing_productId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    index("ProductListing_priceMin_productId_idx").on(
+    index("ProductListing_organizationId_priceMin_productId_idx").on(
+      table.organizationId,
       table.priceMin,
       table.productId,
     ),
-    index("ProductListing_priceMax_productId_idx").on(
+    index("ProductListing_organizationId_priceMax_productId_idx").on(
+      table.organizationId,
       table.priceMax,
       table.productId,
     ),
-    index("ProductListing_stockRatio_productId_idx").on(
+    index("ProductListing_organizationId_stockRatio_productId_idx").on(
+      table.organizationId,
       table.stockRatio,
       table.productId,
     ),
-    index("ProductListing_stockRatio_desc_productId_idx").on(
+    index("ProductListing_organizationId_stockRatio_desc_productId_idx").on(
+      table.organizationId,
       table.stockRatio.desc().nullsLast(),
       table.productId.desc().nullsFirst(),
     ),
-    index("ProductListing_stock_productId_idx").on(
+    index("ProductListing_organizationId_stock_productId_idx").on(
+      table.organizationId,
       table.stockState,
       table.stockDimension,
       table.totalStock,
       table.productId,
     ),
+    tenantRows(table),
     check(
       "ProductListing_price_check",
       sql`(${table.priceMin} is null) = (${table.variantCount} = 0) and (${table.priceMax} is null) = (${table.variantCount} = 0) and (${table.variantCount} = 0 or ${table.priceMin} <= ${table.priceMax})`,
@@ -617,6 +724,7 @@ export const inventoryTable = pgTable(
   "Inventory",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     productId: uuid(),
     name: text().notNull(),
     dimension: stockDimension().default("COUNT").notNull(),
@@ -638,18 +746,28 @@ export const inventoryTable = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
+    organizationReference(table, "Inventory"),
     foreignKey({
-      columns: [table.productId],
-      foreignColumns: [productTable.id],
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
       name: "Inventory_productId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    unique("Inventory_productId_name_key")
-      .on(table.productId, table.name)
+    unique("Inventory_organizationId_productId_name_key")
+      .on(table.organizationId, table.productId, table.name)
       .nullsNotDistinct(),
-    unique("Inventory_id_productId_key").on(table.id, table.productId),
-    index("Inventory_urgency_name_id_idx").on(
+    unique("Inventory_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    unique("Inventory_id_productId_organizationId_key").on(
+      table.id,
+      table.productId,
+      table.organizationId,
+    ),
+    index("Inventory_organizationId_urgency_name_id_idx").on(
+      table.organizationId,
       table.urgency,
       table.name,
       table.id,
@@ -658,7 +776,8 @@ export const inventoryTable = pgTable(
       "gin",
       table.name.op("gin_trgm_ops"),
     ),
-    index("Inventory_selling_urgency_name_id_idx").on(
+    index("Inventory_organizationId_selling_urgency_name_id_idx").on(
+      table.organizationId,
       table.selling,
       table.urgency,
       table.name,
@@ -678,6 +797,7 @@ export const inventoryTable = pgTable(
       "Inventory_perUnit_check",
       sql`(${table.minPerUnit} is null) = (${table.maxPerUnit} is null) and ${table.minPerUnit} <= ${table.maxPerUnit}`,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -685,6 +805,7 @@ export const productVariantTable = pgTable(
   "ProductVariant",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     productId: uuid().notNull(),
     sku: text(),
     price: integer().notNull(),
@@ -696,15 +817,19 @@ export const productVariantTable = pgTable(
   },
   (table) => [
     foreignKey({
-      columns: [table.productId],
-      foreignColumns: [productTable.id],
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
       name: "ProductVariant_productId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.readyStockId, table.productId],
-      foreignColumns: [inventoryTable.id, inventoryTable.productId],
+      columns: [table.readyStockId, table.productId, table.organizationId],
+      foreignColumns: [
+        inventoryTable.id,
+        inventoryTable.productId,
+        inventoryTable.organizationId,
+      ],
       name: "ProductVariant_readyStockId_fkey",
     }),
     unique("ProductVariant_readyStockId_key").on(table.readyStockId),
@@ -716,9 +841,9 @@ export const productVariantTable = pgTable(
       table.id,
       table.price,
     ),
-    uniqueIndex("ProductVariant_sku_key").using(
-      "btree",
-      table.sku.asc().nullsLast(),
+    uniqueIndex("ProductVariant_organizationId_sku_key").on(
+      table.organizationId,
+      table.sku,
     ),
     index("ProductVariant_sku_trgm_idx").using(
       "gin",
@@ -729,7 +854,17 @@ export const productVariantTable = pgTable(
       table.id.asc().nullsLast(),
       table.productId.asc().nullsLast(),
     ),
+    uniqueIndex("ProductVariant_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    uniqueIndex("ProductVariant_id_productId_organizationId_key").on(
+      table.id,
+      table.productId,
+      table.organizationId,
+    ),
     check("ProductVariant_price_check", sql`${table.price} >= 0`),
+    tenantRows(table),
   ],
 );
 
@@ -739,6 +874,7 @@ export const variantInventoryTable = pgTable(
     variantId: uuid().notNull(),
     inventoryId: uuid().notNull(),
     productId: uuid().notNull(),
+    organizationId: tenant(),
     quantityPerUnit: bigint({ mode: "number" }).notNull(),
   },
   (table) => [
@@ -747,22 +883,26 @@ export const variantInventoryTable = pgTable(
       name: "VariantInventory_pkey",
     }),
     foreignKey({
-      columns: [table.variantId, table.productId],
-      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      columns: [table.variantId, table.productId, table.organizationId],
+      foreignColumns: [
+        productVariantTable.id,
+        productVariantTable.productId,
+        productVariantTable.organizationId,
+      ],
       name: "VariantInventory_variantId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.productId],
-      foreignColumns: [productTable.id],
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
       name: "VariantInventory_productId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.inventoryId],
-      foreignColumns: [inventoryTable.id],
+      columns: [table.inventoryId, table.organizationId],
+      foreignColumns: [inventoryTable.id, inventoryTable.organizationId],
       name: "VariantInventory_inventoryId_fkey",
     })
       .onUpdate("cascade")
@@ -782,6 +922,7 @@ export const variantInventoryTable = pgTable(
       "VariantInventory_quantityPerUnit_check",
       sql`${table.quantityPerUnit} between 1 and 1000000000000`,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -789,6 +930,7 @@ export const bundleSlotTable = pgTable(
   "BundleSlot",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     bundleVariantId: uuid().notNull(),
     bundleProductId: uuid().notNull(),
     bundleKind: productKind().default("BUNDLE").notNull(),
@@ -797,15 +939,27 @@ export const bundleSlotTable = pgTable(
   },
   (table) => [
     foreignKey({
-      columns: [table.bundleVariantId, table.bundleProductId],
-      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      columns: [
+        table.bundleVariantId,
+        table.bundleProductId,
+        table.organizationId,
+      ],
+      foreignColumns: [
+        productVariantTable.id,
+        productVariantTable.productId,
+        productVariantTable.organizationId,
+      ],
       name: "BundleSlot_bundleVariantId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.bundleProductId, table.bundleKind],
-      foreignColumns: [productTable.id, productTable.kind],
+      columns: [table.bundleProductId, table.bundleKind, table.organizationId],
+      foreignColumns: [
+        productTable.id,
+        productTable.kind,
+        productTable.organizationId,
+      ],
       name: "BundleSlot_bundleProductId_fkey",
     })
       .onUpdate("cascade")
@@ -818,6 +972,10 @@ export const bundleSlotTable = pgTable(
       table.id,
       table.bundleVariantId,
     ),
+    unique("BundleSlot_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
     index("BundleSlot_bundleProductId_idx").on(table.bundleProductId),
     check("BundleSlot_bundleKind_check", sql`${table.bundleKind} = 'BUNDLE'`),
     check(
@@ -825,6 +983,7 @@ export const bundleSlotTable = pgTable(
       sql`${table.quantity} between 1 and 100`,
     ),
     check("BundleSlot_position_check", sql`${table.position} >= 0`),
+    tenantRows(table),
   ],
 );
 
@@ -832,6 +991,7 @@ export const bundleSlotOptionTable = pgTable(
   "BundleSlotOption",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     slotId: uuid().notNull(),
     componentVariantId: uuid(),
     componentProductId: uuid(),
@@ -843,36 +1003,52 @@ export const bundleSlotOptionTable = pgTable(
   },
   (table) => [
     foreignKey({
-      columns: [table.slotId],
-      foreignColumns: [bundleSlotTable.id],
+      columns: [table.slotId, table.organizationId],
+      foreignColumns: [bundleSlotTable.id, bundleSlotTable.organizationId],
       name: "BundleSlotOption_slotId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.componentVariantId, table.componentProductId],
-      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      columns: [
+        table.componentVariantId,
+        table.componentProductId,
+        table.organizationId,
+      ],
+      foreignColumns: [
+        productVariantTable.id,
+        productVariantTable.productId,
+        productVariantTable.organizationId,
+      ],
       name: "BundleSlotOption_componentVariantId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
     foreignKey({
-      columns: [table.componentProductId, table.componentKind],
-      foreignColumns: [productTable.id, productTable.kind],
+      columns: [
+        table.componentProductId,
+        table.componentKind,
+        table.organizationId,
+      ],
+      foreignColumns: [
+        productTable.id,
+        productTable.kind,
+        productTable.organizationId,
+      ],
       name: "BundleSlotOption_componentProductId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
     foreignKey({
-      columns: [table.inventoryId],
-      foreignColumns: [inventoryTable.id],
+      columns: [table.inventoryId, table.organizationId],
+      foreignColumns: [inventoryTable.id, inventoryTable.organizationId],
       name: "BundleSlotOption_inventoryId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
     foreignKey({
-      columns: [table.collectionId],
-      foreignColumns: [collectionTable.id],
+      columns: [table.collectionId, table.organizationId],
+      foreignColumns: [collectionTable.id, collectionTable.organizationId],
       name: "BundleSlotOption_collectionId_fkey",
     })
       .onUpdate("cascade")
@@ -919,6 +1095,7 @@ export const bundleSlotOptionTable = pgTable(
     index("BundleSlotOption_componentProductId_idx")
       .on(table.componentProductId)
       .where(sql`${table.componentProductId} is not null`),
+    tenantRows(table),
   ],
 );
 
@@ -1134,11 +1311,6 @@ export const memberTable = pgTable(
   ],
 );
 
-const tenant = () =>
-  text()
-    .default(sql`nullif(current_setting('app.organization_id', true), '')`)
-    .notNull();
-
 export const storeTable = pgTable(
   "Store",
   {
@@ -1171,6 +1343,7 @@ export const storeTable = pgTable(
       "Store_name_check",
       sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_STORE_NAME))}`,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -1196,13 +1369,18 @@ export const storeLocaleTable = pgTable(
       name: "StoreLocale_storeId_fkey",
     }).onDelete("cascade"),
     foreignKey({
-      columns: [table.locale, table.localeLive],
-      foreignColumns: [localeTable.code, localeTable.enabled],
+      columns: [table.organizationId, table.locale, table.localeLive],
+      foreignColumns: [
+        localeTable.organizationId,
+        localeTable.code,
+        localeTable.enabled,
+      ],
       name: "StoreLocale_locale_fkey",
     }).onDelete("restrict"),
     uniqueIndex("StoreLocale_storeId_isDefault_key")
       .on(table.storeId)
       .where(sql`${table.isDefault}`),
+    tenantRows(table),
   ],
 );
 
@@ -1229,6 +1407,7 @@ export const storeDomainTable = pgTable(
       "StoreDomain_host_canonical",
       sql`${table.host} !~ ${sql.raw(`'^${LOOPBACK_NAME}:80$'`)} and (${table.host} !~ ':443$' or ${table.host} ~ ${sql.raw(`'^${LOOPBACK_NAME}:'`)}) and (${table.host} !~ ${sql.raw(`'${NUMERIC_HOST}'`)} or ${table.host} ~ ${sql.raw(`'${LOOPBACK_IP}'`)})`,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -1298,34 +1477,54 @@ export const collectionTable = pgTable(
   "Collection",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     handle: text().notNull(),
     version: integer().notNull().default(1),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [uniqueIndex("Collection_handle_key").on(table.handle)],
+  (table) => [
+    organizationReference(table, "Collection"),
+    uniqueIndex("Collection_organizationId_handle_key").on(
+      table.organizationId,
+      table.handle,
+    ),
+    uniqueIndex("Collection_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    tenantRows(table),
+  ],
 );
 
 export const collectionProductTable = pgTable(
   "CollectionProduct",
   {
-    collectionId: uuid()
-      .notNull()
-      .references(() => collectionTable.id, { onDelete: "cascade" }),
-    productId: uuid()
-      .notNull()
-      .references(() => productTable.id, { onDelete: "cascade" }),
+    collectionId: uuid().notNull(),
+    productId: uuid().notNull(),
+    organizationId: tenant(),
     position: integer().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     primaryKey({ columns: [table.collectionId, table.productId] }),
+    foreignKey({
+      columns: [table.collectionId, table.organizationId],
+      foreignColumns: [collectionTable.id, collectionTable.organizationId],
+      name: "CollectionProduct_collectionId_Collection_id_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
+      name: "CollectionProduct_productId_Product_id_fkey",
+    }).onDelete("cascade"),
     uniqueIndex("CollectionProduct_collectionId_position_key").on(
       table.collectionId,
       table.position,
     ),
     index("CollectionProduct_productId_idx").on(table.productId),
+    tenantRows(table),
   ],
 );
 
@@ -1333,6 +1532,7 @@ export const discountTable = pgTable(
   "Discount",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     type: discountType().default("STANDARD").notNull(),
     kind: discountKind().notNull(),
     value: integer(),
@@ -1374,7 +1574,9 @@ export const discountTable = pgTable(
       "Discount_minQuantity_check",
       sql`${table.minQuantity} between 1 and 100`,
     ),
+    organizationReference(table, "Discount"),
     unique("Discount_id_automatic_key").on(table.id, table.automatic),
+    unique("Discount_id_organizationId_key").on(table.id, table.organizationId),
     index("Discount_automatic_idx")
       .on(table.id)
       .where(sql`${table.automatic} and ${table.active}`),
@@ -1728,6 +1930,7 @@ export const productTranslationTable = pgTable(
   "ProductTranslation",
   {
     productId: uuid().notNull(),
+    organizationId: tenant(),
     locale: text().$type<languageCode>().notNull(),
     searchConfig: regconfig("c_searchConfig").notNull(),
     name: text().notNull(),
@@ -1746,24 +1949,30 @@ export const productTranslationTable = pgTable(
       name: "ProductTranslation_pkey",
     }),
     foreignKey({
-      columns: [table.productId],
-      foreignColumns: [productTable.id],
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
       name: "ProductTranslation_productId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.locale, table.searchConfig],
-      foreignColumns: [localeTable.code, localeTable.searchConfig],
+      columns: [table.organizationId, table.locale, table.searchConfig],
+      foreignColumns: [
+        localeTable.organizationId,
+        localeTable.code,
+        localeTable.searchConfig,
+      ],
       name: "ProductTranslation_locale_fkey",
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
-    uniqueIndex("ProductTranslation_locale_name_key").on(
+    uniqueIndex("ProductTranslation_organizationId_locale_name_key").on(
+      table.organizationId,
       table.locale,
       table.name,
     ),
-    uniqueIndex("ProductTranslation_locale_slug_key").on(
+    uniqueIndex("ProductTranslation_organizationId_locale_slug_key").on(
+      table.organizationId,
       table.locale,
       table.slug,
     ),
@@ -1776,12 +1985,14 @@ export const productTranslationTable = pgTable(
       "gin",
       table.name.op("gin_trgm_ops"),
     ),
+    tenantRows(table),
   ],
 );
 
 export const productSlugRedirectTable = pgTable(
   "ProductSlugRedirect",
   {
+    organizationId: tenant(),
     locale: text().$type<languageCode>().notNull(),
     slug: text().notNull(),
     productId: uuid().notNull(),
@@ -1789,18 +2000,19 @@ export const productSlugRedirectTable = pgTable(
   },
   (table) => [
     primaryKey({
-      columns: [table.locale, table.slug],
+      columns: [table.organizationId, table.locale, table.slug],
       name: "ProductSlugRedirect_pkey",
     }),
     foreignKey({
-      columns: [table.productId],
-      foreignColumns: [productTable.id],
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
       name: "ProductSlugRedirect_productId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     localeReference(table, "ProductSlugRedirect"),
     index("ProductSlugRedirect_productId_idx").on(table.productId),
+    tenantRows(table),
   ],
 );
 
@@ -1809,6 +2021,7 @@ export const bundleVariantTranslationTable = pgTable(
   {
     variantId: uuid().notNull(),
     productId: uuid().notNull(),
+    organizationId: tenant(),
     bundleKind: productKind().default("BUNDLE").notNull(),
     locale: text().$type<languageCode>().notNull(),
     name: text().notNull(),
@@ -1819,15 +2032,23 @@ export const bundleVariantTranslationTable = pgTable(
       name: "BundleVariantTranslation_pkey",
     }),
     foreignKey({
-      columns: [table.variantId, table.productId],
-      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      columns: [table.variantId, table.productId, table.organizationId],
+      foreignColumns: [
+        productVariantTable.id,
+        productVariantTable.productId,
+        productVariantTable.organizationId,
+      ],
       name: "BundleVariantTranslation_variantId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.productId, table.bundleKind],
-      foreignColumns: [productTable.id, productTable.kind],
+      columns: [table.productId, table.bundleKind, table.organizationId],
+      foreignColumns: [
+        productTable.id,
+        productTable.kind,
+        productTable.organizationId,
+      ],
       name: "BundleVariantTranslation_productId_fkey",
     })
       .onUpdate("cascade")
@@ -1842,6 +2063,7 @@ export const bundleVariantTranslationTable = pgTable(
       table.locale,
       table.name,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -1849,6 +2071,7 @@ export const categoryTranslationTable = pgTable(
   "CategoryTranslation",
   {
     categoryId: uuid().notNull(),
+    organizationId: tenant(),
     locale: text().$type<languageCode>().notNull(),
     name: text().notNull(),
   },
@@ -1858,17 +2081,19 @@ export const categoryTranslationTable = pgTable(
       name: "CategoryTranslation_pkey",
     }),
     foreignKey({
-      columns: [table.categoryId],
-      foreignColumns: [categoryTable.id],
+      columns: [table.categoryId, table.organizationId],
+      foreignColumns: [categoryTable.id, categoryTable.organizationId],
       name: "CategoryTranslation_categoryId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     localeReference(table, "CategoryTranslation"),
-    uniqueIndex("CategoryTranslation_locale_name_key").on(
+    uniqueIndex("CategoryTranslation_organizationId_locale_name_key").on(
+      table.organizationId,
       table.locale,
       table.name,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -1877,6 +2102,7 @@ export const attributeTranslationTable = pgTable(
   {
     attributeId: uuid().notNull(),
     categoryId: uuid("c_categoryId").notNull(),
+    organizationId: tenant(),
     locale: text().$type<languageCode>().notNull(),
     name: text().notNull(),
   },
@@ -1886,8 +2112,12 @@ export const attributeTranslationTable = pgTable(
       name: "AttributeTranslation_pkey",
     }),
     foreignKey({
-      columns: [table.attributeId, table.categoryId],
-      foreignColumns: [attributeTable.id, attributeTable.categoryId],
+      columns: [table.attributeId, table.categoryId, table.organizationId],
+      foreignColumns: [
+        attributeTable.id,
+        attributeTable.categoryId,
+        attributeTable.organizationId,
+      ],
       name: "AttributeTranslation_attributeId_fkey",
     })
       .onUpdate("cascade")
@@ -1898,6 +2128,7 @@ export const attributeTranslationTable = pgTable(
       table.locale,
       table.name,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -1906,6 +2137,7 @@ export const attributeValueTranslationTable = pgTable(
   {
     attributeValueId: uuid().notNull(),
     attributeId: uuid("c_attributeId").notNull(),
+    organizationId: tenant(),
     locale: text().$type<languageCode>().notNull(),
     value: text().notNull(),
   },
@@ -1915,8 +2147,16 @@ export const attributeValueTranslationTable = pgTable(
       name: "AttributeValueTranslation_pkey",
     }),
     foreignKey({
-      columns: [table.attributeValueId, table.attributeId],
-      foreignColumns: [attributeValueTable.id, attributeValueTable.attributeId],
+      columns: [
+        table.attributeValueId,
+        table.attributeId,
+        table.organizationId,
+      ],
+      foreignColumns: [
+        attributeValueTable.id,
+        attributeValueTable.attributeId,
+        attributeValueTable.organizationId,
+      ],
       name: "AttributeValueTranslation_attributeValueId_fkey",
     })
       .onUpdate("cascade")
@@ -1927,6 +2167,7 @@ export const attributeValueTranslationTable = pgTable(
       table.locale,
       table.value,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -1973,6 +2214,7 @@ export const collectionTranslationTable = pgTable(
   "CollectionTranslation",
   {
     collectionId: uuid().notNull(),
+    organizationId: tenant(),
     locale: text().$type<languageCode>().notNull(),
     name: text().notNull(),
   },
@@ -1982,13 +2224,14 @@ export const collectionTranslationTable = pgTable(
       name: "CollectionTranslation_pkey",
     }),
     foreignKey({
-      columns: [table.collectionId],
-      foreignColumns: [collectionTable.id],
+      columns: [table.collectionId, table.organizationId],
+      foreignColumns: [collectionTable.id, collectionTable.organizationId],
       name: "CollectionTranslation_collectionId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     localeReference(table, "CollectionTranslation"),
+    tenantRows(table),
   ],
 );
 
@@ -1996,6 +2239,7 @@ export const discountTranslationTable = pgTable(
   "DiscountTranslation",
   {
     discountId: uuid().notNull(),
+    organizationId: tenant(),
     locale: text().$type<languageCode>().notNull(),
     name: text().notNull(),
   },
@@ -2005,8 +2249,8 @@ export const discountTranslationTable = pgTable(
       name: "DiscountTranslation_pkey",
     }),
     foreignKey({
-      columns: [table.discountId],
-      foreignColumns: [discountTable.id],
+      columns: [table.discountId, table.organizationId],
+      foreignColumns: [discountTable.id, discountTable.organizationId],
       name: "DiscountTranslation_discountId_fkey",
     })
       .onUpdate("cascade")

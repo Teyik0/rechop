@@ -21,7 +21,13 @@ const signedOut = async () => {
   }
 };
 
-export function CartLink({ className }: { className: string }) {
+export function CartLink({
+  className,
+  storeId,
+}: {
+  className: string;
+  storeId: string;
+}) {
   const [count, setCount] = useState(0);
 
   useEffect(() => {
@@ -31,7 +37,8 @@ export function CartLink({ className }: { className: string }) {
         return;
       }
       const query = { locale: getLocale() };
-      const { data, error } = await api.account.cart.get({ query });
+      const { cart } = api.stores({ storeId });
+      const { data, error } = await cart.get({ query });
       if (error) {
         setCount(
           error.status === 401 ? countOf((await guestItems()) ?? []) : 0,
@@ -48,11 +55,13 @@ export function CartLink({ className }: { className: string }) {
           return data.lines;
         }
         if (!guest.length) {
-          const { data: fresh } = await api.account.cart.get({ query });
+          const { data: fresh } = await cart.get({ query });
           return fresh?.lines ?? data.lines;
         }
-        const { data: merged, error: refused } =
-          await api.account.cart.merge.post({ items: guest }, { query });
+        const { data: merged, error: refused } = await cart.merge.post(
+          { items: guest },
+          { query },
+        );
         if (refused) {
           return data.lines;
         }
@@ -64,7 +73,7 @@ export function CartLink({ className }: { className: string }) {
     sync();
     window.addEventListener(CART_CHANGE, sync);
     return () => window.removeEventListener(CART_CHANGE, sync);
-  }, []);
+  }, [storeId]);
 
   return (
     <Link className={className} to="/cart">

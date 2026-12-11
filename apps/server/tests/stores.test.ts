@@ -14,6 +14,7 @@ import { Elysia } from "elysia";
 import { localeTable, storeLocaleTable, storeTable } from "../drizzle/schema";
 import { testDb } from "./setup";
 import {
+  createMember,
   createSessionCookie,
   expectDefined,
   expectNoDrift,
@@ -398,7 +399,7 @@ describe.concurrent("Stores", () => {
   test("keeps each organization's stores to its members", async () => {
     const store = await createStore();
     const outsider = treaty(storeRouter, {
-      headers: { cookie: await createSessionCookie(testDb) },
+      headers: { cookie: (await createMember(testDb)).cookie },
     });
     const customer = treaty(storeRouter, {
       headers: { cookie: await createSessionCookie(testDb, "customer") },

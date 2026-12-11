@@ -10,6 +10,7 @@ import Elysia from "elysia";
 
 import { testDb } from "./setup";
 import {
+  createSessionCookie,
   createTestOrder,
   enableTwoFactor,
   expectDefined,
@@ -320,7 +321,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
       const normalUserSetCookie = normalUserResp.headers.get("set-cookie");
       normalUserCookie = normalUserSetCookie?.split(";")[0] || "";
 
-      adminUserCookie = adminCookie;
+      adminUserCookie = await createSessionCookie(testDb);
     });
 
     describe("Orders Member Access", () => {

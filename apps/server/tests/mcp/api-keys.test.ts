@@ -32,7 +32,13 @@ const createKey = async (
   scopes: ("mcp:read" | "mcp:write")[] = ["mcp:write"],
   expiresInDays = 30,
 ) => {
-  const { cookie, organizationId, userId } = await createSession(testDb);
+  const { cookie, organizationId, userId } = await createSession(
+    testDb,
+    "member",
+    {
+      organization: "own",
+    },
+  );
   const { data, error } = await keys(cookie).post({
     name: "agent",
     scopes,
@@ -65,8 +71,16 @@ const authRequest = (cookie: string, path: string, body: unknown) =>
     }),
   );
 
-const addImage = async (key: string | null) => {
-  const [product] = await createTestProducts(testDb, 1, "DRAFT");
+const addImage = async (
+  { key, organizationId }: { key: string; organizationId: string },
+  sent: string | null = key,
+) => {
+  const [product] = await createTestProducts(
+    testDb,
+    1,
+    "DRAFT",
+    organizationId,
+  );
   const form = new FormData();
   form.append("images", JSON.stringify({ create: [{ position: 0 }] }));
   form.append("images.create[0].file", file(photo));
@@ -75,7 +89,7 @@ const addImage = async (key: string | null) => {
       method: "PATCH",
       headers: {
         "x-version": String(product?.version),
-        ...(key && { "x-api-key": key }),
+        ...(sent && { "x-api-key": sent }),
       },
       body: form,
     }),
@@ -91,12 +105,12 @@ const listUsers = (key: string) =>
 
 describe.concurrent("API keys", () => {
   test("upload an image as multipart/form-data, as the MCP instructions describe", async () => {
-    const { key } = await createKey();
+    const created = await createKey();
 
     const [withKey, withoutKey, wrongKey] = await Promise.all([
-      addImage(key),
-      addImage(null),
-      addImage(`${key}x`),
+      addImage(created),
+      addImage(created, null),
+      addImage(created, `${created.key}x`),
     ]);
 
     expect(withKey.status).toBe(200);
@@ -210,9 +224,13 @@ describe.concurrent("API keys", () => {
   });
 
   test("a read-only key reads but cannot write", async () => {
-    const { key, scopes } = await createKey(["mcp:read"]);
+    const created = await createKey(["mcp:read"]);
+    const { key, scopes } = created;
 
-    const [read, write] = await Promise.all([listUsers(key), addImage(key)]);
+    const [read, write] = await Promise.all([
+      listUsers(key),
+      addImage(created),
+    ]);
 
     expect(scopes).toEqual(["mcp:read"]);
     expect(read.status).toBe(200);
@@ -221,9 +239,13 @@ describe.concurrent("API keys", () => {
   });
 
   test("mcp:write also grants mcp:read", async () => {
-    const { key, scopes } = await createKey(["mcp:write"]);
+    const created = await createKey(["mcp:write"]);
+    const { key, scopes } = created;
 
-    const [read, write] = await Promise.all([listUsers(key), addImage(key)]);
+    const [read, write] = await Promise.all([
+      listUsers(key),
+      addImage(created),
+    ]);
 
     expect(scopes).toEqual(["mcp:read", "mcp:write"]);
     expect(read.status).toBe(200);
@@ -282,8 +304,8 @@ describe.concurrent("API keys", () => {
     ]);
 
     const [withLost, withLeft] = await Promise.all([
-      addImage(lost.key),
-      addImage(left.key),
+      addImage(lost),
+      addImage(left),
     ]);
 
     expect(withLost.status).toBe(401);

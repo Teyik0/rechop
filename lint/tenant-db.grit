@@ -1,0 +1,7 @@
+language js
+
+`import { $names } from $source` as $import where {
+  $source <: or { `"@spice-world/server/lib/db"`, r"\"(?:\.\./)+lib/db(?:/index)?\"" },
+  $names <: contains `db`,
+  register_diagnostic(span=$import, message="Merchant data is read and written inside withTenant: import withTenant, not db")
+}

@@ -43,7 +43,7 @@ export default $config({
         ref: process.env.PR_SHA as string, // a new commit replaces the deployment
         production: false,
         environment: {
-          DATABASE_URL: process.env.PR_DATABASE_URL as string,
+          DATABASE_URL: process.env.PR_APP_DATABASE_URL as string,
           // Auth is served through the web /api proxy; Google only knows the production URL.
           BETTER_AUTH_URL: `https://${webDomain}`,
           BETTER_AUTH_PRODUCTION_URL: "https://spice-world-web.vercel.app",
@@ -112,9 +112,10 @@ export default $config({
     });
     const connectionString = (host: $util.Input<string>) =>
       $interpolate`postgresql://${neonProject.databaseUser}:${neonProject.databasePassword}@${host}/${neonProject.databaseName}?sslmode=require`;
+    const appDatabasePassword = new sst.Secret("APP_DATABASE_PASSWORD");
     const database = new sst.Linkable("Database", {
       properties: {
-        prodConnectionString: neonProject.connectionUri,
+        prodConnectionString: $interpolate`postgresql://rechop_app:${appDatabasePassword.value}@${neonProject.databaseHost}/${neonProject.databaseName}?sslmode=require`,
         devConnectionString: connectionString(devEndpoint.host),
       },
     });

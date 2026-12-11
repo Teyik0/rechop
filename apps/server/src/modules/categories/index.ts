@@ -4,7 +4,6 @@ import { validationErrorPlugin } from "@spice-world/server/plugins/validation.pl
 import { Elysia, status } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
-import { localePlugin } from "../locales/plugin";
 import { mcpPlugin } from "../mcp/tools";
 import { t, TAKE_MAX, uuidGuard, versionHeaders } from "../shared";
 import * as CategoryModel from "./model";
@@ -20,13 +19,11 @@ export const categoryRouter = new Elysia({
   .use(validationErrorPlugin)
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
-  .use(localePlugin)
   .use(mcpPlugin)
   .get(
     "/",
     {
       member: true,
-      liveLocale: true,
       query: CategoryModel.getQuery,
       response: {
         200: t.Array(CategoryModel.publicCategoryResult, {
@@ -39,7 +36,8 @@ export const categoryRouter = new Elysia({
           "List categories with their version, attributes and values in one language. Filter by name.",
       },
     },
-    async ({ query }) => await categoryService.get(query),
+    async ({ query, organizationId }) =>
+      await categoryService.get({ ...query, organizationId }),
   )
   .post(
     "/",
@@ -51,7 +49,8 @@ export const categoryRouter = new Elysia({
       },
       imageCleanup: true,
     },
-    async ({ body }) => await categoryService.post(body),
+    async ({ body, organizationId }) =>
+      await categoryService.post({ ...body, organizationId }),
   )
   .get(
     "/count",
@@ -59,7 +58,8 @@ export const categoryRouter = new Elysia({
       member: true,
       mcp: { name: "count_categories", description: "Count categories." },
     },
-    async () => await categoryService.count(),
+    async ({ organizationId }) =>
+      await categoryService.count({ organizationId }),
   )
   .guard({ schema: "merge", params: uuidGuard })
   .get(
@@ -73,7 +73,8 @@ export const categoryRouter = new Elysia({
           "Return one category with its version, attributes and values in every language. Use an id from list_categories.",
       },
     },
-    async ({ params }) => await categoryService.getById(params),
+    async ({ params, organizationId }) =>
+      await categoryService.getById({ ...params, organizationId }),
   )
   .delete(
     "/:id",
@@ -85,8 +86,11 @@ export const categoryRouter = new Elysia({
         description: "Delete a category by id. Irreversible.",
       },
     },
-    async ({ params }) => {
-      const result = await categoryService.delete(params);
+    async ({ params, organizationId }) => {
+      const result = await categoryService.delete({
+        ...params,
+        organizationId,
+      });
       return result instanceof Error ? result : status(200);
     },
   )
@@ -106,9 +110,10 @@ export const categoryRouter = new Elysia({
           'Rename a category and create, rename or delete its attributes and their values, in one atomic call: this is the only way to edit attributes and values. Pass x-version from get_category or list_categories; a stale version is rejected. Every operation list is optional and an empty one changes nothing. attributes: { create: [{ translations, values: [{ translations }] }] with its first values, update: [{ id, translations }], delete: [id] }. values, for attributes that already exist: { create: [{ attributeId, translations }], update: [{ id, translations }], delete: [id] }. A new name takes translations: [{ locale, name }]; a name edit takes translations: { create: [{ locale, name }] for a language it lacks, update: [{ locale, name }] for one it has, delete: [locale] }, each language once. e.g. { x_version: 3, values: { create: [{ attributeId, translations: [{ locale: "fr", name: "fumé" }] }], update: [{ id, translations: { update: [{ locale: "en", name: "smoked" }] } }] } }. If ids or languages do not resolve nothing is saved and details.problems lists every one to fix.',
       },
     },
-    async ({ body, headers, params }) =>
+    async ({ body, headers, params, organizationId }) =>
       await categoryService.patch({
         ...params,
+        organizationId,
         ...body,
         expectedVersion: headers["x-version"],
       }),

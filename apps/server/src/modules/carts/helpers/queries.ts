@@ -1,4 +1,4 @@
-import type { db, Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import {
@@ -34,7 +34,7 @@ import type * as OrderModel from "../../orders/model";
 import { InsufficientStock } from "../../products/errors";
 import type * as CartModel from "../model";
 
-export const liveVariants = (tx: Tx | typeof db, variantIds: string[]) =>
+export const liveVariants = (tx: Tx, variantIds: string[]) =>
   tx
     .select({ id: productVariantTable.id })
     .from(productVariantTable)
@@ -47,7 +47,7 @@ export const liveVariants = (tx: Tx | typeof db, variantIds: string[]) =>
     )
     .orderBy(asc(productVariantTable.id));
 
-export async function readItems(tx: Tx | typeof db, userId: string) {
+export async function readItems(tx: Tx, userId: string) {
   const lines = await tx
     .select({
       id: cartItemTable.id,
@@ -113,7 +113,7 @@ export async function lockCart(tx: Tx, userId: string) {
     .for("no key update");
 }
 
-export const readCode = async (tx: Tx | typeof db, userId: string) => {
+export const readCode = async (tx: Tx, userId: string) => {
   const [cart] = await tx
     .select({ code: discountCodeTable.code })
     .from(cartTable)
@@ -126,7 +126,7 @@ export const readCode = async (tx: Tx | typeof db, userId: string) => {
 };
 
 export async function checkItems(
-  tx: Tx | typeof db,
+  tx: Tx,
   items: (CartItem & { selections?: OrderModel.choice[] })[],
   locale: languageCode,
 ) {
@@ -134,11 +134,7 @@ export async function checkItems(
   return { ...checkLines(items, read), plans: read.plans };
 }
 
-const readProducts = (
-  tx: Tx | typeof db,
-  productIds: string[],
-  locale: languageCode,
-) =>
+const readProducts = (tx: Tx, productIds: string[], locale: languageCode) =>
   tx
     .select({
       id: productTranslationTable.productId,
@@ -202,7 +198,7 @@ const contentsView = (plan: Plan | undefined) =>
   }));
 
 export async function readPricedCart(
-  tx: Tx | typeof db,
+  tx: Tx,
   userId: string,
   locale: languageCode,
 ): Promise<CartModel.cart> {
@@ -214,7 +210,7 @@ export async function readPricedCart(
 }
 
 async function readCartOffers(
-  tx: Tx | typeof db,
+  tx: Tx,
   items: CartItem[],
   locale: languageCode,
   applied?: { code?: string; userId?: string },
@@ -236,7 +232,7 @@ async function readCartOffers(
 }
 
 export async function priceItems(
-  tx: Tx | typeof db,
+  tx: Tx,
   held: PricedItem[],
   locale: languageCode,
   applied?: { code?: string; userId?: string },

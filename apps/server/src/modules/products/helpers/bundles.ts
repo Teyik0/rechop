@@ -1,4 +1,4 @@
-import type { db, Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@spice-world/server/lib/db";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias, union } from "drizzle-orm/pg-core";
 
@@ -96,10 +96,7 @@ export async function drawnBy(tx: Pick<Tx, "select">, variantIds: string[]) {
   return rows.map((row) => row.inventoryId);
 }
 
-export const readComponents = async (
-  tx: Tx | typeof db,
-  variantIds: string[],
-) =>
+export const readComponents = async (tx: Tx, variantIds: string[]) =>
   variantIds.length
     ? await tx
         .select({

@@ -196,6 +196,7 @@ export function PackView({
                 locale={locale}
                 name={pack.name}
                 price={variant.fromPrice}
+                storeId={storeId}
                 variant={variant}
               />
             </>
@@ -505,6 +506,7 @@ function Composer({
           name={pack.name}
           price={total}
           selections={selections}
+          storeId={storeId}
           variant={variant}
         />
       </aside>

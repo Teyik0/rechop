@@ -1,5 +1,4 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db, SNAPSHOT } from "@spice-world/server/lib/db";
 import {
   and,
   EmptyFilter,
@@ -13,19 +12,23 @@ import {
   sql,
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { alias, QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   bundleSlotOptionTable,
   bundleSlotTable,
   collectionProductTable,
   productListingTable,
+  productSlugRedirectTable,
   productTable,
   productTranslationTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
-import { inDefaultLocale } from "../../locales/helpers/queries";
+import {
+  availableLocale,
+  inDefaultLocale,
+} from "../../locales/helpers/queries";
 import {
   nameTexts,
   textByLocale,
@@ -100,7 +103,7 @@ export const translatedIn = (locale: languageCode) =>
   );
 
 const bundleOnlyVariants = (where?: SQL, counted = false) =>
-  db
+  new QueryBuilder()
     .select(
       counted
         ? { count: sql<number>`count(*)::int` }
@@ -118,7 +121,7 @@ const bundleOnlyVariants = (where?: SQL, counted = false) =>
 const pack = alias(productTable, "pack");
 
 const publishedOffers = (where: SQL) =>
-  db
+  new QueryBuilder()
     .select({ id: bundleSlotOptionTable.id })
     .from(bundleSlotOptionTable)
     .innerJoin(
@@ -138,7 +141,7 @@ const unsold = and(
     ne(productTable.status, "PUBLISHED"),
     notExists(
       publishedOffers(
-        sql`${bundleSlotOptionTable.collectionId} = any(array(${db
+        sql`${bundleSlotOptionTable.collectionId} = any(array(${new QueryBuilder()
           .select({ id: collectionProductTable.collectionId })
           .from(collectionProductTable)
           .where(eq(collectionProductTable.productId, productTable.id))}))`,
@@ -189,7 +192,7 @@ export const listingFilters = ({
       ? exists(bundleOnlyVariants(bundleOnly === "unsold" ? unsold : undefined))
       : undefined,
     kind === "BUNDLE"
-      ? sql`${productTable.id} = any(array(${db
+      ? sql`${productTable.id} = any(array(${new QueryBuilder()
           .select({ id: pack.id })
           .from(pack)
           .where(eq(pack.kind, "BUNDLE"))}))`
@@ -206,7 +209,7 @@ export const listingFilters = ({
       : stock && eq(productListingTable.stockState, stock),
     untranslated
       ? notExists(
-          db
+          new QueryBuilder()
             .select({ productId: productTranslationTable.productId })
             .from(productTranslationTable)
             .where(
@@ -224,15 +227,10 @@ export async function find(
     status: productStatus,
     ...key
   }: ProductKey & { status?: ProductModel.productStatus },
-  tx?: Tx,
+  tx: Tx,
 ): Promise<ProductModel.productResult | undefined> {
-  if (!tx) {
-    return await db.transaction(
-      (snapshot) => find({ status: productStatus, ...key }, snapshot),
-      SNAPSHOT,
-    );
-  }
   const product = await tx.query.product.findFirst({
+    columns: { organizationId: false },
     where: {
       ...("id" in key
         ? { id: key.id }
@@ -264,7 +262,10 @@ export async function find(
           },
         },
       },
-      images: { columns: { productId: false }, orderBy: { position: "asc" } },
+      images: {
+        columns: { productId: false, organizationId: false },
+        orderBy: { position: "asc" },
+      },
       variants: {
         columns: {
           id: true,
@@ -379,7 +380,9 @@ export async function find(
         columns: { collectionId: true },
         orderBy: { collectionId: "asc" },
       },
-      listing: { columns: { productId: false, stockRatio: false } },
+      listing: {
+        columns: { productId: false, stockRatio: false, organizationId: false },
+      },
     },
   });
   if (!product) {
@@ -532,7 +535,7 @@ interface Translated {
 type Holder = ProductModel.singleResult["variants"][number]["bundles"][number];
 
 async function offeringPacks(
-  tx: Tx | typeof db,
+  tx: Tx,
   product: { id: string; kind: ProductModel.productKind; status: string },
 ) {
   if (product.kind !== "SINGLE" || product.status !== "PUBLISHED") {
@@ -575,3 +578,60 @@ const packsOf = (
         translations.map(({ locale, ...text }) => [locale, text]),
       ),
     }));
+
+export async function bySlug(
+  tx: Tx,
+  {
+    slug,
+    locale,
+    status: productStatus,
+  }: {
+    slug: string;
+    locale: languageCode;
+    status?: ProductModel.productStatus;
+  },
+) {
+  const unavailable = await availableLocale(tx, locale);
+  if (unavailable) {
+    return unavailable;
+  }
+  const product = await find({ slug, locale, status: productStatus }, tx);
+  if (product) {
+    return product;
+  }
+  const [moved] = await tx
+    .select({ id: productSlugRedirectTable.productId })
+    .from(productSlugRedirectTable)
+    .where(
+      and(
+        eq(productSlugRedirectTable.locale, locale),
+        eq(productSlugRedirectTable.slug, slug),
+      ),
+    );
+  if (moved) {
+    return (
+      (await find({ id: moved.id, status: productStatus }, tx)) ??
+      new ProductNotFound()
+    );
+  }
+  const [translated] = await tx
+    .select({ id: productTranslationTable.productId })
+    .from(productTranslationTable)
+    .innerJoin(
+      productTable,
+      eq(productTable.id, productTranslationTable.productId),
+    )
+    .where(
+      and(
+        eq(productTranslationTable.slug, slug),
+        productStatus && eq(productTable.status, productStatus),
+      ),
+    )
+    .orderBy(productTranslationTable.locale)
+    .limit(1);
+  return (
+    (translated &&
+      (await find({ id: translated.id, status: productStatus }, tx))) ??
+    new ProductNotFound()
+  );
+}

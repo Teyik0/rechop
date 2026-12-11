@@ -1,4 +1,3 @@
-import { db } from "@spice-world/server/lib/db";
 import type { Tx } from "@spice-world/server/lib/db";
 import type { AnyColumn } from "drizzle-orm";
 import {
@@ -14,7 +13,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { alias, union } from "drizzle-orm/pg-core";
+import { alias, QueryBuilder, union } from "drizzle-orm/pg-core";
 
 import {
   bundleSlotOptionTable,
@@ -33,7 +32,7 @@ import { defaultLocale, inDefaultLocale } from "../../locales/helpers/queries";
 import { variantLabel } from "../../products/helpers/variants";
 import { likePattern } from "../../shared";
 import { targetTables, TRIGRAM_LENGTH } from "../constants";
-import { DiscountGiftInvalid } from "../errors";
+import { DiscountGiftInvalid, DiscountTargetNotFound } from "../errors";
 import type * as DiscountModel from "../model";
 
 const ownerProduct = alias(productTranslationTable, "ownerProduct");
@@ -50,7 +49,7 @@ const targetType = sql<DiscountModel.targetType>`case
   when ${discountTargetTable.collectionId} is not null then 'collection'
   else 'inventory' end`;
 
-export const labeledTargets = (tx: Tx | typeof db, discountIds: string[]) =>
+export const labeledTargets = (tx: Tx, discountIds: string[]) =>
   tx
     .select({
       discountId: discountTargetTable.discountId,
@@ -102,7 +101,7 @@ export const labeledTargets = (tx: Tx | typeof db, discountIds: string[]) =>
     .orderBy(asc(discountTargetTable.id));
 
 export const targetedVariants = (
-  tx: Tx | typeof db,
+  tx: Tx,
   discountIds: string[],
   variantIds?: string[],
 ) => {
@@ -175,7 +174,7 @@ export const targetedVariants = (
   ).as("targeted");
 };
 
-export const eligibleVariants = (tx: Tx | typeof db, discountId: string) => {
+export const eligibleVariants = (tx: Tx, discountId: string) => {
   const targeted = targetedVariants(tx, [discountId]);
   return tx
     .selectDistinct({ id: targeted.variantId, productId: targeted.productId })
@@ -238,24 +237,27 @@ export async function setTargets(
 }
 
 export async function lockTargets(tx: Tx, targets: DiscountModel.target[]) {
+  let missing = false;
   for (const [table, key] of targetTables) {
     const ids = targets.flatMap((target) =>
       key in target ? [(target as Record<typeof key, string>)[key]] : [],
     );
     if (ids.length) {
       // biome-ignore lint/performance/noAwaitInLoops: locks are taken one table after another, in the shared order
-      await tx
+      const found = await tx
         .select({ id: table.id })
         .from(table)
         .where(inArray(table.id, ids))
         .orderBy(asc(table.id))
         .for("key share");
+      missing ||= found.length < new Set(ids).size;
     }
   }
+  return missing ? new DiscountTargetNotFound() : undefined;
 }
 
 const namedMatches = (pattern: string) =>
-  db
+  new QueryBuilder()
     .select({
       productId: productTranslationTable.productId,
       name: productTranslationTable.name,
@@ -284,7 +286,7 @@ const variantHits = (q: string, pattern: string) => {
     string | null
   >`coalesce(${label}, ${productVariantTable.sku})`.as("detail");
   return union(
-    db
+    new QueryBuilder()
       .select({
         id: productVariantTable.id,
         name: named.name.as("name"),
@@ -297,7 +299,7 @@ const variantHits = (q: string, pattern: string) => {
       )
       .orderBy(asc(named.name), asc(productVariantTable.id))
       .limit(8),
-    db
+    new QueryBuilder()
       .select({
         id: productVariantTable.id,
         name: productTranslationTable.name,
@@ -314,11 +316,11 @@ const variantHits = (q: string, pattern: string) => {
   ).as("hits");
 };
 
-export const searchTargets = (q: string) => {
+export const searchTargets = (tx: Tx, q: string) => {
   const pattern = likePattern(q);
   const hits = variantHits(q, pattern);
   return [
-    db
+    tx
       .select({
         type: sql<DiscountModel.targetType>`'product'`,
         id: productTable.id,
@@ -336,7 +338,7 @@ export const searchTargets = (q: string) => {
       )
       .orderBy(asc(named.name))
       .limit(5),
-    db
+    tx
       .select({
         type: sql<DiscountModel.targetType>`'variant'`,
         id: hits.id,
@@ -346,7 +348,7 @@ export const searchTargets = (q: string) => {
       .from(hits)
       .orderBy(asc(hits.name), asc(hits.id))
       .limit(8),
-    db
+    tx
       .select({
         type: sql<DiscountModel.targetType>`'category'`,
         id: categoryTranslationTable.categoryId,
@@ -362,7 +364,7 @@ export const searchTargets = (q: string) => {
       )
       .orderBy(asc(categoryTranslationTable.name))
       .limit(5),
-    db
+    tx
       .select({
         type: sql<DiscountModel.targetType>`'collection'`,
         id: collectionTranslationTable.collectionId,
@@ -378,7 +380,7 @@ export const searchTargets = (q: string) => {
       )
       .orderBy(asc(collectionTranslationTable.name))
       .limit(5),
-    db
+    tx
       .select({
         type: sql<DiscountModel.targetType>`'inventory'`,
         id: inventoryTable.id,

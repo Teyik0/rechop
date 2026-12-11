@@ -5,7 +5,7 @@ import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { discountRouter } from "@spice-world/server/modules/discounts";
 
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestVariant,
@@ -43,10 +43,12 @@ describe.concurrent("Stacked order promotions", () => {
     const shop = treaty(cartRouter, {
       headers: { [PUBLIC_ORIGIN_HEADER]: shopOrigin },
     });
-    const { data, error } = await shop.cart.quote.post(
-      { items: [{ variantId: spice.id, quantity: 1 }] },
-      { query: { locale: LOCALE } },
-    );
+    const { data, error } = await shop
+      .stores({ storeId: spiceWorldStoreId })
+      .cart.quote.post(
+        { items: [{ variantId: spice.id, quantity: 1 }] },
+        { query: { locale: LOCALE } },
+      );
     expect(error).toBeNull();
     expectDefined(data);
     expect(data).toMatchObject({

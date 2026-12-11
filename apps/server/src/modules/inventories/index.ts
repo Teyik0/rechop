@@ -34,7 +34,8 @@ export const inventoryRouter = new Elysia({
           "List stock inventories with quantity, reserved and low-stock threshold. Filter by out or low stock, shared or product-owned, selling or idle.",
       },
     },
-    async ({ query }) => await inventoryService.get(query),
+    async ({ query, organizationId }) =>
+      await inventoryService.get({ ...query, organizationId }),
   )
   .get(
     "/facets",
@@ -48,7 +49,8 @@ export const inventoryRouter = new Elysia({
           "Count inventories by stock state, owner and sale activity for the filters.",
       },
     },
-    async ({ query }) => await inventoryService.facets(query),
+    async ({ query, organizationId }) =>
+      await inventoryService.facets({ ...query, organizationId }),
   )
   .post(
     "/",
@@ -62,8 +64,8 @@ export const inventoryRouter = new Elysia({
           "Create a shared stock. quantity and lowStockAt are in the stock's base unit: piece, mg, ml, mm or mm².",
       },
     },
-    async ({ body, invalidate }) => {
-      const outcome = await inventoryService.post(body);
+    async ({ body, invalidate, organizationId }) => {
+      const outcome = await inventoryService.post({ ...body, organizationId });
       if (!(outcome instanceof Error)) {
         invalidate("/inventories");
         invalidate("/inventories/facets");
@@ -83,7 +85,8 @@ export const inventoryRouter = new Elysia({
           "Read what one variant of a fixed pack takes from each stock, how many more packs the stocks can make now and how many ready-made packs are left, before assemble_packs.",
       },
     },
-    async ({ params }) => await inventoryService.recipe(params),
+    async ({ params, organizationId }) =>
+      await inventoryService.recipe({ ...params, organizationId }),
   )
   .post(
     "/assembly/:variantId",
@@ -98,8 +101,12 @@ export const inventoryRouter = new Elysia({
           "Assemble ready-made packs ahead of orders: take quantity packs' worth of each item out of their stocks and add quantity to the pack variant's own ready-made stock, created on the first assembly. Orders take ready-made packs first. Only a fixed pack variant can be assembled, and its slots cannot change while ready-made packs are left. Undo with disassemble_packs.",
       },
     },
-    async ({ params, body, invalidate }) => {
-      const outcome = await inventoryService.assemble({ ...params, ...body });
+    async ({ params, body, invalidate, organizationId }) => {
+      const outcome = await inventoryService.assemble({
+        ...params,
+        ...body,
+        organizationId,
+      });
       if (!(outcome instanceof Error)) {
         invalidate("/products");
         invalidate("/stores/:storeId/products");
@@ -126,10 +133,11 @@ export const inventoryRouter = new Elysia({
           "Take ready-made packs apart: remove quantity from the pack variant's ready-made stock and put each item back into its stock, as the pack's recipe reads now. Only ready-made packs no order holds can be taken apart.",
       },
     },
-    async ({ params, body, invalidate }) => {
+    async ({ params, body, invalidate, organizationId }) => {
       const outcome = await inventoryService.disassemble({
         ...params,
         ...body,
+        organizationId,
       });
       if (!(outcome instanceof Error)) {
         invalidate("/products");
@@ -154,7 +162,8 @@ export const inventoryRouter = new Elysia({
         description: "Return one inventory. Use an id from list_inventories.",
       },
     },
-    async ({ params }) => await inventoryService.getById(params),
+    async ({ params, organizationId }) =>
+      await inventoryService.getById({ ...params, organizationId }),
   )
   .get(
     "/:id/products",
@@ -169,8 +178,8 @@ export const inventoryRouter = new Elysia({
         description: "List the products that draw from an inventory.",
       },
     },
-    async ({ params, query }) =>
-      await inventoryService.products({ ...params, ...query }),
+    async ({ params, query, organizationId }) =>
+      await inventoryService.products({ ...params, ...query, organizationId }),
   )
   .patch(
     "/:id",
@@ -184,8 +193,12 @@ export const inventoryRouter = new Elysia({
           "Either rename, adjust by a signed delta or change lowStockAt; or set the absolute count after a stock take. Not both.",
       },
     },
-    async ({ params, body, invalidate }) => {
-      const outcome = await inventoryService.patch({ ...params, ...body });
+    async ({ params, body, invalidate, organizationId }) => {
+      const outcome = await inventoryService.patch({
+        ...params,
+        ...body,
+        organizationId,
+      });
       if (!(outcome instanceof Error)) {
         invalidate("/products");
         invalidate("/stores/:storeId/products");
@@ -207,8 +220,11 @@ export const inventoryRouter = new Elysia({
         description: "Delete an inventory by id. Irreversible.",
       },
     },
-    async ({ params, invalidate }) => {
-      const outcome = await inventoryService.delete(params);
+    async ({ params, invalidate, organizationId }) => {
+      const outcome = await inventoryService.delete({
+        ...params,
+        organizationId,
+      });
       if (!(outcome instanceof Error)) {
         invalidate("/inventories");
         invalidate("/inventories/facets");

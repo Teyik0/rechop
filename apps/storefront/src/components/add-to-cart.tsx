@@ -62,8 +62,10 @@ const tooMany = (available: number, held: number): Refusal => ({
 async function addToAccount(
   item: CartItems[number],
   locale: languageCode,
+  storeId: string,
 ): Promise<Refusal> {
-  const { error } = await api.account.cart.patch(
+  const { cart } = api.stores({ storeId });
+  const { error } = await cart.patch(
     { items: { add: [item] } },
     { query: { locale } },
   );
@@ -73,8 +75,8 @@ async function addToAccount(
   }
   const body: unknown = error.value;
   if (typeof body === "object" && body !== null && "available" in body) {
-    const { data: cart } = await api.account.cart.get({ query: { locale } });
-    return tooMany(Number(body.available), heldOf(cart?.lines ?? [], item));
+    const { data } = await cart.get({ query: { locale } });
+    return tooMany(Number(body.available), heldOf(data?.lines ?? [], item));
   }
   return { error: cartError(codeOf(body)) };
 }
@@ -82,6 +84,7 @@ async function addToAccount(
 async function addAsGuest(
   item: CartItems[number],
   locale: languageCode,
+  storeId: string,
 ): Promise<Refusal> {
   const guest = await guestItems();
   if (!guest) {
@@ -89,10 +92,9 @@ async function addAsGuest(
   }
   const held = heldOf(guest, item);
   const items = withQuantity(guest, item, held + item.quantity);
-  const { data, error } = await api.cart.quote.post(
-    { items },
-    { query: { locale } },
-  );
+  const { data, error } = await api
+    .stores({ storeId })
+    .cart.quote.post({ items }, { query: { locale } });
   if (error) {
     return { error: cartError() };
   }
@@ -116,6 +118,7 @@ export function AddToCart({
   name,
   price,
   selections = [],
+  storeId,
   variant,
 }: {
   locale: languageCode;
@@ -123,6 +126,7 @@ export function AddToCart({
   name: string;
   price?: number;
   selections?: readonly Chosen[];
+  storeId: string;
   variant?: publicProductResult["variants"][number];
 }) {
   const [quantity, setQuantity] = useState(1);
@@ -133,7 +137,7 @@ export function AddToCart({
     if (!variant) {
       return;
     }
-    const { data: cart, error } = await api.account.cart.get({
+    const { data: cart, error } = await api.stores({ storeId }).cart.get({
       query: { locale },
     });
     if (error && error.status !== 401) {
@@ -141,8 +145,8 @@ export function AddToCart({
     }
     const item = itemOf({ quantity, selections, variantId: variant.id });
     const refusal = cart
-      ? await addToAccount(item, locale)
-      : await withGuestCart(() => addAsGuest(item, locale));
+      ? await addToAccount(item, locale, storeId)
+      : await withGuestCart(() => addAsGuest(item, locale, storeId));
     if (refusal?.room) {
       setQuantity(refusal.room);
     }

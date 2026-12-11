@@ -1,5 +1,4 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { db } from "@spice-world/server/lib/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import {
@@ -14,6 +13,8 @@ import { editedLocales } from "../../locales/model";
 import { lockMemberships } from "../../products/helpers/collections";
 import type { References } from "../../shared";
 import { CollectionNotFound, CollectionProductNotFound } from "../errors";
+
+export const collectionColumns = { organizationId: false } as const;
 
 export const withItems = {
   items: {
@@ -41,9 +42,10 @@ export const shape = ({
   productIds: items.map((item) => item.productId),
 });
 
-export async function find(id: string, tx: Tx | typeof db = db) {
+export async function find(id: string, tx: Pick<Tx, "query">) {
   const row = await tx.query.collection.findFirst({
     where: { id },
+    columns: collectionColumns,
     with: withItems,
   });
   return row && shape(row);

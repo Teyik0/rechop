@@ -1,8 +1,9 @@
 import { tag } from "@spice-world/server/lib/cdn";
-import { db } from "@spice-world/server/lib/db";
+import { currentTenant } from "@spice-world/server/lib/db/tenant";
 import type { SQL } from "drizzle-orm";
 import { eq, inArray } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   attributeTable,
@@ -71,6 +72,7 @@ export const TRANSLATED: [
     discountTable.id,
     discountTranslationTable,
     discountTranslationTable.discountId,
+    eq(discountTable.organizationId, currentTenant),
   ],
   [
     "pack variants",
@@ -80,7 +82,7 @@ export const TRANSLATED: [
     bundleVariantTranslationTable.variantId,
     inArray(
       productVariantTable.productId,
-      db
+      new QueryBuilder()
         .select({ id: productTable.id })
         .from(productTable)
         .where(eq(productTable.kind, "BUNDLE")),
@@ -88,11 +90,21 @@ export const TRANSLATED: [
   ],
 ];
 
-export const LOCALIZED: (PgTable & { locale: AnyPgColumn })[] = [
+export const LOCALIZED: (PgTable & {
+  locale: AnyPgColumn;
+  organizationId: AnyPgColumn;
+})[] = [
   ...TRANSLATED.map(
-    ([, , , translations]) => translations as PgTable & { locale: AnyPgColumn },
+    ([, , , translations]) =>
+      translations as PgTable & {
+        locale: AnyPgColumn;
+        organizationId: AnyPgColumn;
+      },
   ),
   productSlugRedirectTable,
 ];
 
-export const CATALOG = [tag.products, tag.categories, tag.attributes];
+export const CATALOG = (organizationId: string) => [
+  tag.products(organizationId),
+  tag.categories(organizationId),
+];
