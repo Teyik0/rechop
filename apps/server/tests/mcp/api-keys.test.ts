@@ -2,14 +2,16 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { env } from "@spice-world/server/lib/env";
+import { organizationRouter } from "@spice-world/server/modules/organizations";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { accountRouter, userRouter } from "@spice-world/server/modules/users";
 import { auth } from "@spice-world/server/plugins/auth.plugin";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
-import { userTable } from "../../drizzle/schema";
+import { memberTable, userTable } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
+  createSession,
   createSessionCookie,
   createTestProducts,
   file,
@@ -23,19 +25,31 @@ const API_KEY = /^sw_/u;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const keys = (cookie: string) =>
+  treaty(organizationRouter, { headers: { cookie } }).organization["api-keys"];
+
 const createKey = async (
   scopes: ("mcp:read" | "mcp:write")[] = ["mcp:write"],
   expiresInDays = 30,
 ) => {
-  const cookie = await createSessionCookie(testDb, "admin");
-  const session = await auth.api.getSession({ headers: { cookie } });
-  const { data, error } = await treaty(accountRouter, {
-    headers: { cookie },
-  }).account["api-keys"].post({ name: "agent", scopes, expiresInDays });
+  const { cookie, organizationId, userId } = await createSession(testDb);
+  const { data, error } = await keys(cookie).post({
+    name: "agent",
+    scopes,
+    expiresInDays,
+  });
   if (error) {
     throw new Error(JSON.stringify(error.value));
   }
-  return { cookie, userId: String(session?.user.id), ...data };
+  return { cookie, organizationId: String(organizationId), userId, ...data };
+};
+
+const listKeys = async (cookie: string) => {
+  const { data, error } = await keys(cookie).get();
+  if (error) {
+    throw new Error(JSON.stringify(error.value));
+  }
+  return data;
 };
 
 const authRequest = (cookie: string, path: string, body: unknown) =>
@@ -93,20 +107,49 @@ describe.concurrent("API keys", () => {
     expect(wrongKey.status).toBe(401);
   });
 
-  test("refuses a key to a user who is not an admin with two-factor", async () => {
-    const cookie = await createSessionCookie(testDb, "user");
-    const { error } = await treaty(accountRouter, {
-      headers: { cookie },
-    }).account["api-keys"].post({
+  test("refuses a key to a customer and to a member without two-factor", async () => {
+    const [customer, member] = await Promise.all([
+      createSessionCookie(testDb, "customer"),
+      createSession(testDb, "member", { twoFactor: false }),
+    ]);
+    const body = {
       name: "agent",
-      scopes: ["mcp:read"],
+      scopes: ["mcp:read" as const],
       expiresInDays: 30,
-    });
+    };
 
-    expect(error).toMatchObject({
+    const [fromCustomer, fromMember] = await Promise.all([
+      keys(customer).post(body),
+      keys(member.cookie).post(body),
+    ]);
+
+    expect(fromCustomer.error).toMatchObject({
       status: 403,
-      value: { code: "MCP_ADMIN_REQUIRED" },
+      value: { code: "MEMBER_REQUIRED" },
     });
+    expect(fromMember.error).toMatchObject({
+      status: 403,
+      value: { code: "TWO_FACTOR_SETUP_REQUIRED" },
+    });
+  });
+
+  test("belongs to the organization: listed there, with its creator, and not elsewhere", async () => {
+    const [mine, theirs] = await Promise.all([createKey(), createKey()]);
+
+    const [own, other] = await Promise.all([
+      listKeys(mine.cookie),
+      listKeys(theirs.cookie),
+    ]);
+
+    expect(own).toEqual([
+      expect.objectContaining({
+        id: mine.id,
+        name: "agent",
+        scopes: ["mcp:read", "mcp:write"],
+        createdBy: { id: mine.userId, name: "member" },
+      }),
+    ]);
+    expect(other.map(({ id }) => id)).toEqual([theirs.id]);
   });
 
   test("a read-only key reads but cannot write", async () => {
@@ -133,9 +176,7 @@ describe.concurrent("API keys", () => {
   test("expires after the chosen number of days, at most 90", async () => {
     const before = Date.now();
     const { cookie, expiresAt } = await createKey(["mcp:read"], 7);
-    const { error } = await treaty(accountRouter, {
-      headers: { cookie },
-    }).account["api-keys"].post({
+    const { error } = await keys(cookie).post({
       name: "agent",
       scopes: ["mcp:read"],
       expiresInDays: 91,
@@ -146,81 +187,93 @@ describe.concurrent("API keys", () => {
     expect(error).toMatchObject({ status: 422 });
   });
 
-  test("Better Auth cannot create a key, nor change its scopes or expiry", async () => {
+  test("Better Auth's own key routes are closed", async () => {
     const { cookie, id, expiresAt } = await createKey(["mcp:read"]);
 
-    const [create, update] = await Promise.all([
+    const responses = await Promise.all([
       authRequest(cookie, "/api-key/create", { name: "agent" }),
       authRequest(cookie, "/api-key/update", { keyId: id, expiresIn: null }),
+      authRequest(cookie, "/api-key/delete", { keyId: id }),
+      auth.handler(
+        new Request(`${env.BETTER_AUTH_URL}/api/auth/api-key/list`, {
+          headers: { cookie },
+        }),
+      ),
     ]);
-    const [after] = (await auth.api.listApiKeys({ headers: { cookie } }))
-      .apiKeys;
 
-    expect(create.status).toBe(404);
-    expect(update.status).toBe(404);
-    expect(after).toMatchObject({
-      id,
-      expiresAt,
-      permissions: { mcp: ["read"] },
-    });
+    expect(responses.map(({ status }) => status)).toEqual([404, 404, 404, 404]);
+    expect(await listKeys(cookie)).toEqual([
+      expect.objectContaining({ id, expiresAt, scopes: ["mcp:read"] }),
+    ]);
   });
 
-  test("stops a key once its owner is no longer an admin with two-factor", async () => {
-    const { userId, key } = await createKey();
-    await testDb.db
-      .update(userTable)
-      .set({ twoFactorEnabled: false })
-      .where(eq(userTable.id, userId));
+  test("stops a key once its creator loses two-factor or leaves the organization", async () => {
+    const [lost, left] = await Promise.all([createKey(), createKey()]);
+    await Promise.all([
+      testDb.db
+        .update(userTable)
+        .set({ twoFactorEnabled: false })
+        .where(eq(userTable.id, lost.userId)),
+      testDb.db
+        .delete(memberTable)
+        .where(
+          and(
+            eq(memberTable.userId, left.userId),
+            eq(memberTable.organizationId, left.organizationId),
+          ),
+        ),
+    ]);
 
-    expect((await addImage(key)).status).toBe(401);
+    const [withLost, withLeft] = await Promise.all([
+      addImage(lost.key),
+      addImage(left.key),
+    ]);
+
+    expect(withLost.status).toBe(401);
+    expect(withLeft.status).toBe(401);
   });
 
-  test("is accepted on admin routes only, not on account routes", async () => {
+  test("is accepted on member routes only, not on account or key routes", async () => {
     const { key } = await createKey();
 
-    const [admin, account] = await Promise.all([
+    const [member, account, keyRoutes] = await Promise.all([
       listUsers(key),
       accountRouter.handle(
         new Request("http://localhost/account/apps", {
           headers: { "x-api-key": key },
         }),
       ),
+      organizationRouter.handle(
+        new Request("http://localhost/organization/api-keys", {
+          headers: { "x-api-key": key },
+        }),
+      ),
     ]);
 
-    expect(admin.status).toBe(200);
+    expect(member.status).toBe(200);
     expect(account.status).toBe(401);
+    expect(keyRoutes.status).toBe(401);
   });
 
   test("rolling a key replaces its value and keeps its id, name and expiry", async () => {
     const { cookie, key } = await createKey();
-    const [before] = (await auth.api.listApiKeys({ headers: { cookie } }))
-      .apiKeys;
+    const [before] = await listKeys(cookie);
     if (!before) {
       throw new Error("no key");
     }
-    const account = treaty(accountRouter, { headers: { cookie } });
 
-    const { data } = await account.account["api-keys"]({
-      id: before.id,
-    }).roll.post();
+    const { data } = await keys(cookie)({ id: before.id }).roll.post();
     if (!data) {
       throw new Error("roll failed");
     }
-    const [after] = (await auth.api.listApiKeys({ headers: { cookie } }))
-      .apiKeys;
+    const [after] = await listKeys(cookie);
 
     expect(data).toEqual({
       id: before.id,
       key: expect.stringMatching(API_KEY),
     });
     expect(data.key).not.toBe(key);
-    expect(after).toMatchObject({
-      id: before.id,
-      name: before.name,
-      expiresAt: before.expiresAt,
-      permissions: { mcp: ["read", "write"] },
-      start: data.key.slice(0, 6),
-    });
+    expect(after).toEqual({ ...before, start: data.key.slice(0, 6) });
     const [oldKey, newKey] = await Promise.all([
       listUsers(key),
       listUsers(data.key),
@@ -229,27 +282,35 @@ describe.concurrent("API keys", () => {
     expect(newKey.status).toBe(200);
   });
 
-  test("refuses to roll a key with the key itself or from another account", async () => {
+  test("a key of another organization can be neither rolled nor deleted", async () => {
     const [owner, other] = await Promise.all([createKey(), createKey()]);
-    const [ownerKey] = (
-      await auth.api.listApiKeys({ headers: { cookie: owner.cookie } })
-    ).apiKeys;
-    const id = String(ownerKey?.id);
+    const { id } = owner;
 
-    const [withKey, fromOther] = await Promise.all([
-      treaty(accountRouter, { headers: { "x-api-key": owner.key } })
-        .account["api-keys"]({ id })
+    const [withKey, rolled, deleted] = await Promise.all([
+      treaty(organizationRouter, { headers: { "x-api-key": owner.key } })
+        .organization["api-keys"]({ id })
         .roll.post(),
-      treaty(accountRouter, { headers: { cookie: other.cookie } })
-        .account["api-keys"]({ id })
-        .roll.post(),
+      keys(other.cookie)({ id }).roll.post(),
+      keys(other.cookie)({ id }).delete(),
     ]);
 
     expect(withKey.error).toMatchObject({ status: 401 });
-    expect(fromOther.error).toMatchObject({
-      status: 404,
-      value: { code: "API_KEY_NOT_FOUND" },
-    });
+    for (const { error } of [rolled, deleted]) {
+      expect(error).toMatchObject({
+        status: 404,
+        value: { code: "API_KEY_NOT_FOUND" },
+      });
+    }
     expect((await listUsers(owner.key)).status).toBe(200);
+  });
+
+  test("deleting a key revokes it at once", async () => {
+    const { cookie, id, key } = await createKey();
+
+    const { data } = await keys(cookie)({ id }).delete();
+
+    expect(data).toEqual({ id });
+    expect(await listKeys(cookie)).toEqual([]);
+    expect((await listUsers(key)).status).toBe(401);
   });
 });

@@ -21,7 +21,7 @@ export const collectionRouter = new Elysia({
   .get(
     "/",
     {
-      access: "admin",
+      member: true,
       response: { 200: t.ArrayUnbounded(CollectionModel.collectionResult) },
       mcp: {
         name: "list_collections",
@@ -33,7 +33,7 @@ export const collectionRouter = new Elysia({
   .post(
     "/",
     {
-      access: "admin",
+      member: true,
       body: CollectionModel.postBody,
       response: { 201: CollectionModel.collectionResult },
       mcp: {
@@ -48,7 +48,7 @@ export const collectionRouter = new Elysia({
   .get(
     "/:id",
     {
-      access: "admin",
+      member: true,
       response: {
         200: CollectionModel.collectionResult,
       },
@@ -63,7 +63,7 @@ export const collectionRouter = new Elysia({
   .patch(
     "/:id",
     {
-      access: "admin",
+      member: true,
       body: CollectionModel.patchBody,
       headers: versionHeaders,
       response: {
@@ -85,7 +85,7 @@ export const collectionRouter = new Elysia({
   .delete(
     "/:id",
     {
-      access: "admin",
+      member: true,
       mcp: {
         name: "delete_collection",
         description:

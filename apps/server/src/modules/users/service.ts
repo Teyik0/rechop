@@ -1,11 +1,4 @@
-import { defaultKeyHasher } from "@better-auth/api-key";
 import { db } from "@spice-world/server/lib/db";
-import {
-  API_KEY_PREFIX,
-  auth,
-  isMcpAdmin,
-} from "@spice-world/server/plugins/auth.plugin";
-import { generateRandomString } from "better-auth/crypto";
 import {
   and,
   asc,
@@ -16,14 +9,12 @@ import {
   inArray,
   isNull,
   not,
-  or,
   sql,
 } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
 
 import {
   accountTable,
-  apikeyTable,
   oauthAccessTokenTable,
   oauthClientTable,
   oauthConsentTable,
@@ -32,14 +23,7 @@ import {
   sessionTable,
   userTable,
 } from "../../../drizzle/schema";
-import { DAY } from "./constants";
-import {
-  ApiKeyNotFound,
-  AppNotFound,
-  McpAdminRequired,
-  SessionNotFound,
-  UserNotFound,
-} from "./errors";
+import { AppNotFound, SessionNotFound, UserNotFound } from "./errors";
 import { activity, listColumns, paidStats, sortKeys } from "./helpers/listing";
 import {
   banned,
@@ -208,55 +192,5 @@ export const userService = {
       );
       return app;
     });
-  },
-
-  async createApiKey(
-    userId: string,
-    { name, scopes, expiresInDays }: UserModel.apiKeyCreate,
-  ) {
-    const [user] = await db
-      .select()
-      .from(userTable)
-      .where(eq(userTable.id, userId));
-    if (!(user && isMcpAdmin(user))) {
-      return new McpAdminRequired();
-    }
-    const granted: UserModel.apiKeyScope[] = scopes.includes("mcp:write")
-      ? ["mcp:read", "mcp:write"]
-      : ["mcp:read"];
-    const { id, key, expiresAt } = await auth.api.createApiKey({
-      body: {
-        name,
-        userId: user.id,
-        expiresIn: expiresInDays * DAY,
-        permissions: {
-          mcp: granted.map((scope) => scope.replace("mcp:", "")),
-        },
-      },
-    });
-    return { id, key, scopes: granted, expiresAt };
-  },
-
-  async rollApiKey(userId: string, id: string) {
-    const key = `${API_KEY_PREFIX}${generateRandomString(64, "a-z", "A-Z")}`;
-    const [rolled] = await db
-      .update(apikeyTable)
-      .set({
-        key: await defaultKeyHasher(key),
-        start: key.slice(0, 6),
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(apikeyTable.id, id),
-          eq(apikeyTable.referenceId, userId),
-          or(
-            isNull(apikeyTable.expiresAt),
-            gt(apikeyTable.expiresAt, new Date()),
-          ),
-        ),
-      )
-      .returning({ id: apikeyTable.id });
-    return rolled ? { id: rolled.id, key } : new ApiKeyNotFound();
   },
 };

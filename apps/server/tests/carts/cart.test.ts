@@ -30,7 +30,7 @@ import {
 const shopper = async () =>
   treaty(cartRouter, {
     headers: {
-      cookie: await createSessionCookie(testDb, "user"),
+      cookie: await createSessionCookie(testDb, "customer"),
       [PUBLIC_ORIGIN_HEADER]: shopOrigin,
     },
   });
@@ -801,7 +801,7 @@ describe.concurrent("cart", () => {
     const shop = "http://localhost:4173";
     const api = treaty(cartRouter, {
       headers: {
-        cookie: await createSessionCookie(testDb, "user"),
+        cookie: await createSessionCookie(testDb, "customer"),
         [PUBLIC_ORIGIN_HEADER]: shop,
       },
     });
@@ -824,7 +824,7 @@ describe.concurrent("cart", () => {
       }),
     );
     const direct = treaty(cartRouter, {
-      headers: { cookie: await createSessionCookie(testDb, "user") },
+      headers: { cookie: await createSessionCookie(testDb, "customer") },
     });
     await direct.account.cart.patch(
       {

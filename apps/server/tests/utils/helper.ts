@@ -213,40 +213,68 @@ export const createTestUser = async ({ db }: TestDatabase) => {
   return id;
 };
 
-/** Creates a user with the given role and returns its session cookie. */
 export const createSessionCookie = async (
   testDb: TestDatabase,
-  role: "user" | "admin" = "admin",
-) => (await createSession(testDb, role)).cookie;
+  kind: "customer" | "member" = "member",
+) => (await createSession(testDb, kind)).cookie;
 
 export const createSession = async (
   testDb: TestDatabase,
-  role: "user" | "admin" = "admin",
+  kind: "customer" | "member" = "member",
+  {
+    role = "user",
+    twoFactor = kind === "member",
+  }: { role?: "admin" | "user"; twoFactor?: boolean } = {},
 ) => {
   await mockStripe(); // createUser would create a real Stripe customer
   const { auth } = await import("@spice-world/server/plugins/auth.plugin");
   const email = `${randomLowerString()}@example.com`;
   const { user } = await auth.api.createUser({
-    body: { email, password: "password", name: role, role },
+    body: { email, password: "password", name: kind, role },
   });
   await verifyEmail(testDb, user.id);
+  const organization =
+    kind === "member"
+      ? await auth.api.createOrganization({
+          body: {
+            name: `Shop ${email}`,
+            slug: randomLowerString(16),
+            userId: user.id,
+          },
+        })
+      : null;
   const { headers } = await auth.api.signInEmail({
     body: { email, password: "password" },
     returnHeaders: true,
   });
-  if (role === "admin") {
+  if (twoFactor) {
     await enableTwoFactor(testDb, user.id);
   }
   const cookie = headers
     .getSetCookie()
     .map((one) => one.split(";")[0])
     .join("; ");
-  return { userId: user.id, cookie };
+  return {
+    userId: user.id,
+    organizationId: organization?.id ?? null,
+    cookie,
+  };
+};
+
+export const createMember = async (testDb: TestDatabase) => {
+  const { userId, organizationId, cookie } = await createSession(testDb);
+  const [user] = await testDb.db
+    .select()
+    .from(userTable)
+    .where(eq(userTable.id, userId));
+  expectDefined(user);
+  expectDefined(organizationId);
+  return { cookie, organizationId, user };
 };
 
 export const createShopper = async (testDb: TestDatabase) => {
   const { ordersRouter } = await import("@spice-world/server/modules/orders");
-  const { userId, cookie } = await createSession(testDb, "user");
+  const { userId, cookie } = await createSession(testDb, "customer");
   const { orders } = treaty(ordersRouter, {
     headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
   });

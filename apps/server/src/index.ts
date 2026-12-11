@@ -10,6 +10,7 @@ import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { aiRouter } from "@spice-world/server/modules/mcp";
 import { ordersRouter } from "@spice-world/server/modules/orders";
+import { organizationRouter } from "@spice-world/server/modules/organizations";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { accountRouter, userRouter } from "@spice-world/server/modules/users";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
@@ -32,6 +33,7 @@ const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(ordersRouter)
   .use(userRouter)
   .use(accountRouter)
+  .use(organizationRouter)
   .use(cartRouter);
 
 const app = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })

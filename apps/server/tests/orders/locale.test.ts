@@ -38,13 +38,13 @@ const admin = treaty(localeRouter, {
 
 const user = treaty(ordersRouter, {
   headers: {
-    cookie: await createSessionCookie(testDb, "user"),
+    cookie: await createSessionCookie(testDb, "customer"),
     [PUBLIC_ORIGIN_HEADER]: shopOrigin,
   },
 });
 const shopper = treaty(cartRouter, {
   headers: {
-    cookie: await createSessionCookie(testDb, "user"),
+    cookie: await createSessionCookie(testDb, "customer"),
     [PUBLIC_ORIGIN_HEADER]: shopOrigin,
   },
 });

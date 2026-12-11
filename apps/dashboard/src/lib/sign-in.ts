@@ -1,6 +1,6 @@
 import type { Router } from "@teyik0/furin/link";
 
-import { requireAdmin } from "./api";
+import { requireMember } from "./api";
 
 export const navigateTo = async (navigate: Router["navigate"], url: string) => {
   const target = new URL(url, window.location.origin);
@@ -23,7 +23,7 @@ export const finishSignIn = async (
     await navigateTo(navigate, data.url);
     return;
   }
-  const denied = await requireAdmin();
+  const denied = await requireMember();
   if (denied) {
     return denied;
   }

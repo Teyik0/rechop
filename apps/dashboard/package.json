@@ -10,7 +10,6 @@
     "eval": "bun --env-file=../server/.env test ./tests/product-form.eval.ts ./tests/pack-form.eval.ts --preload ../server/tests/setup.ts --timeout=180000"
   },
   "dependencies": {
-    "@better-auth/api-key": "catalog:",
     "@better-auth/oauth-provider": "catalog:",
     "@better-auth/passkey": "catalog:",
     "@dnd-kit/dom": "0.5.3",

@@ -28,10 +28,10 @@ import {
 } from "../../drizzle/schema";
 import { testDb } from "../setup";
 import {
+  createSession,
   createSessionCookie,
   createTestCategory,
   createTestOrder,
-  createTestUser,
   createTestVariant,
   expectDefined,
   LOCALE,
@@ -71,23 +71,21 @@ const envelope = {
 };
 
 const connect = async ({
-  userId,
-  role = "admin",
+  kind = "member",
   twoFactorEnabled = true,
   scope = "mcp:read",
   issuer = authIssuer(mcpResourceUrl),
+  claimedOrganizationId,
 }: {
-  userId?: string;
-  role?: string;
+  kind?: "customer" | "member";
   twoFactorEnabled?: boolean;
   scope?: string;
   issuer?: string;
+  claimedOrganizationId?: string | null;
 } = {}) => {
-  const id = userId ?? (await createTestUser(testDb));
-  await testDb.db
-    .update(userTable)
-    .set({ role, twoFactorEnabled })
-    .where(eq(userTable.id, id));
+  const { cookie, organizationId, userId } = await createSession(testDb, kind, {
+    twoFactor: twoFactorEnabled,
+  });
   const clientId = crypto.randomUUID();
   await testDb.db.insert(oauthClientTable).values({
     id: clientId,
@@ -98,25 +96,31 @@ const connect = async ({
   await testDb.db.insert(oauthConsentTable).values({
     id: crypto.randomUUID(),
     clientId,
-    userId: id,
+    userId,
+    referenceId: organizationId,
     scopes: scope.split(" "),
     createdAt: new Date(),
     updatedAt: new Date(),
   });
+  const reference =
+    claimedOrganizationId === undefined
+      ? organizationId
+      : claimedOrganizationId;
   const iat = Math.floor(Date.now() / 1000);
   const { token } = await auth.api.signJWT({
     body: {
       payload: {
-        sub: id,
+        sub: userId,
         iss: issuer,
         aud: mcpResourceUrl,
         azp: clientId,
         iat,
         scope,
+        ...(reference && { org: reference }),
       },
     },
   });
-  return { clientId, token, userId: id };
+  return { clientId, cookie, organizationId, token, userId };
 };
 
 const rpc = (
@@ -497,9 +501,9 @@ describe.concurrent("MCP", () => {
     expect(bannedResponse.status).toBe(403);
   });
 
-  test("forbids a user who is not an admin with two-factor", async () => {
+  test("forbids a customer and a member without two-factor", async () => {
     const [customer, noTwoFactor] = await Promise.all([
-      connect({ role: "user" }),
+      connect({ kind: "customer" }),
       connect({ twoFactorEnabled: false }),
     ]);
 
@@ -512,15 +516,24 @@ describe.concurrent("MCP", () => {
     expect(noTwoFactorResponse.status).toBe(403);
   });
 
+  test("forbids a token without an organization, or for one its user did not consent to", async () => {
+    const other = await connect();
+    const [missing, foreign] = await Promise.all([
+      connect({ claimedOrganizationId: null }),
+      connect({ claimedOrganizationId: other.organizationId }),
+    ]);
+
+    const [missingResponse, foreignResponse] = await Promise.all([
+      rpc(missing.token, "tools/list"),
+      rpc(foreign.token, "tools/list"),
+    ]);
+
+    expect(missingResponse.status).toBe(403);
+    expect(foreignResponse.status).toBe(403);
+  });
+
   test("revoking an app removes its consent, revokes its tokens and cuts MCP", async () => {
-    const cookie = await createSessionCookie(testDb);
-    const session = await auth.api.getSession({ headers: { cookie } });
-    if (!session) {
-      throw new Error("no session");
-    }
-    const { clientId, token, userId } = await connect({
-      userId: session.user.id,
-    });
+    const { clientId, cookie, organizationId, token, userId } = await connect();
     await testDb.db.insert(oauthRefreshTokenTable).values({
       id: crypto.randomUUID(),
       token: crypto.randomUUID(),
@@ -566,6 +579,7 @@ describe.concurrent("MCP", () => {
       id: crypto.randomUUID(),
       clientId,
       userId,
+      referenceId: organizationId,
       scopes: ["mcp:read"],
       createdAt: new Date(Date.now() + 1000),
       updatedAt: new Date(Date.now() + 1000),
@@ -585,11 +599,21 @@ describe.concurrent("MCP", () => {
     expect(response.status).toBe(403);
   });
 
-  test("refuses the consent of a user who is not an admin with two-factor", async () => {
-    const cookie = await createSessionCookie(testDb, "user");
+  test("refuses the consent of a customer and of a member without two-factor", async () => {
+    const [customer, member] = await Promise.all([
+      createSessionCookie(testDb, "customer"),
+      createSession(testDb, "member", { twoFactor: false }),
+    ]);
 
-    expect(
-      auth.api.oauth2Consent({ headers: { cookie }, body: { accept: true } }),
-    ).rejects.toMatchObject({ body: { code: "MCP_ADMIN_REQUIRED" } });
+    await Promise.all(
+      [customer, member.cookie].map((cookie) =>
+        expect(
+          auth.api.oauth2Consent({
+            headers: { cookie },
+            body: { accept: true },
+          }),
+        ).rejects.toMatchObject({ body: { code: "MCP_MEMBER_REQUIRED" } }),
+      ),
+    );
   });
 });

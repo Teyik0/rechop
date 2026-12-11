@@ -17,7 +17,7 @@ const admin = treaty(ordersRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
 const user = treaty(ordersRouter, {
-  headers: { cookie: await createSessionCookie(testDb, "user") },
+  headers: { cookie: await createSessionCookie(testDb, "customer") },
 });
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);

@@ -41,7 +41,8 @@ import { useState } from "react";
 import { authClient } from "../lib/api";
 import { chatStorage } from "./chat";
 import { LanguagesDialog } from "./languages-dialog";
-import { Logo } from "./logo";
+import type { Organization } from "./organization-switcher";
+import { OrganizationSwitcher } from "./organization-switcher";
 import { useTheme } from "./theme";
 
 const NAV = [
@@ -54,8 +55,12 @@ const NAV = [
 ] as const;
 
 export function AppSidebar({
+  organization,
+  organizations,
   user,
 }: {
+  organization: Organization;
+  organizations: Organization[];
   user: (typeof authClient.$Infer.Session)["user"];
 }) {
   const [path] = useRouter().currentHref.split("?");
@@ -72,19 +77,10 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton render={<Link to="/" />} size="lg">
-              <Logo className="size-8! shrink-0" />
-              <span className="grid leading-tight">
-                <span className="truncate font-semibold">Spice World</span>
-                <span className="text-muted-foreground truncate text-xs">
-                  Back Office
-                </span>
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <OrganizationSwitcher
+          organization={organization}
+          organizations={organizations}
+        />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>

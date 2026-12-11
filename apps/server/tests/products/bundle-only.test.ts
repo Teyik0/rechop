@@ -36,7 +36,7 @@ const cumin = `${import.meta.dir}/../public/cumin.webp`;
 const shopper = async () =>
   treaty(cartRouter, {
     headers: {
-      cookie: await createSessionCookie(testDb, "user"),
+      cookie: await createSessionCookie(testDb, "customer"),
       [PUBLIC_ORIGIN_HEADER]: shopOrigin,
     },
   });

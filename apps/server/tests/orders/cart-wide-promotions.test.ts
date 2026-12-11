@@ -89,7 +89,7 @@ describe.concurrent("Cart-wide promotions", () => {
     );
     const shopper = treaty(cartRouter, {
       headers: {
-        cookie: await createSessionCookie(testDb, "user"),
+        cookie: await createSessionCookie(testDb, "customer"),
         [PUBLIC_ORIGIN_HEADER]: shopOrigin,
       },
     });

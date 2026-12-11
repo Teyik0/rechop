@@ -40,22 +40,27 @@ import {
   magicLink,
   oAuthProxy,
   openAPI,
+  organization,
   twoFactor,
 } from "better-auth/plugins";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, max, sql } from "drizzle-orm";
 import type { MacroTypeLambda } from "elysia";
 import { Elysia, macroType } from "elysia";
 import { Resend } from "resend";
 import type Stripe from "stripe";
 
-import { userTable } from "../../drizzle/schema";
+import { memberTable, sessionTable, userTable } from "../../drizzle/schema";
 import { orderService } from "../modules/orders/service";
 import { isFullyRefunded } from "../modules/orders/stripe";
+import {
+  memberRoles,
+  organizationAccess,
+} from "../modules/organizations/access";
 import {
   API_KEY_DEFAULT_DAYS,
   API_KEY_MAX_DAYS,
   DAY,
-} from "../modules/users/constants";
+} from "../modules/organizations/constants";
 import { loggerPlugin } from "./logger.plugin";
 
 const resend = new Resend(env.RESEND_API_KEY);
@@ -87,6 +92,9 @@ const requiredScope = (method: string) =>
 
 const IDENTITY_SCOPES = ["openid", "profile", "email", "offline_access"];
 
+const grantsAdmin = (scopes: readonly string[]) =>
+  scopes.some((scope) => scope.startsWith("mcp:"));
+
 const grantsShopOnly = (body?: { oauth_query?: string; scope?: string }) => {
   const query = new URLSearchParams(body?.oauth_query ?? "");
   const resources = query.getAll("resource");
@@ -96,8 +104,30 @@ const grantsShopOnly = (body?: { oauth_query?: string; scope?: string }) => {
   return (
     resources.length > 0 &&
     resources.every((resource) => shopMcpResourceUrls.includes(resource)) &&
-    scopes.every((scope) => !scope.startsWith("mcp:"))
+    !grantsAdmin(scopes)
   );
+};
+
+const lastActiveOrganization = async (userId: string) => {
+  const [last] = await db
+    .select({ id: memberTable.organizationId })
+    .from(memberTable)
+    .leftJoin(
+      sessionTable,
+      and(
+        eq(sessionTable.userId, memberTable.userId),
+        eq(sessionTable.activeOrganizationId, memberTable.organizationId),
+      ),
+    )
+    .where(eq(memberTable.userId, userId))
+    .groupBy(memberTable.organizationId, memberTable.createdAt)
+    .orderBy(
+      sql`${max(sessionTable.updatedAt)} desc nulls last`,
+      asc(memberTable.createdAt),
+      asc(memberTable.organizationId),
+    )
+    .limit(1);
+  return last?.id ?? null;
 };
 
 export const auth = betterAuth({
@@ -106,7 +136,14 @@ export const auth = betterAuth({
     fallback: env.BETTER_AUTH_URL,
   },
   database: drizzleAdapter(db, { provider: "pg" }),
-  disabledPaths: ["/token", "/api-key/create", "/api-key/update"],
+  disabledPaths: [
+    "/token",
+    "/api-key/create",
+    "/api-key/update",
+    "/api-key/get",
+    "/api-key/list",
+    "/api-key/delete",
+  ],
   trustedOrigins: origins,
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
@@ -114,11 +151,18 @@ export const auth = betterAuth({
         const session = await getSessionFromCtx<UserRow>(ctx, {
           disableCookieCache: true,
         });
-        if (session && !isMcpAdmin(session.user) && !grantsShopOnly(ctx.body)) {
+        if (
+          session &&
+          !grantsShopOnly(ctx.body) &&
+          !(await isVerifiedMember(
+            session.user.id,
+            activeOrganizationOf(session.session),
+          ))
+        ) {
           throw new APIError("FORBIDDEN", {
-            code: "MCP_ADMIN_REQUIRED",
+            code: "MCP_MEMBER_REQUIRED",
             message:
-              "Agent access requires an admin account with two-factor authentication.",
+              "Agent access requires a member of the organization with two-factor authentication.",
           });
         }
         return;
@@ -147,6 +191,18 @@ export const auth = betterAuth({
     }),
   },
   advanced: { database: { joins: true } },
+  databaseHooks: {
+    session: {
+      create: {
+        before: async (session) => ({
+          data: {
+            ...session,
+            activeOrganizationId: await lastActiveOrganization(session.userId),
+          },
+        }),
+      },
+    },
+  },
   session: {
     cookieCache: {
       enabled: true,
@@ -263,6 +319,17 @@ export const auth = betterAuth({
         "shop:read",
       ],
       clientRegistrationAllowedScopes: ["mcp:write", "shop:write"],
+      postLogin: {
+        page: OAUTH_PAGES.selectOrganization,
+        shouldRedirect: ({ session, scopes }) =>
+          grantsAdmin(scopes) && !activeOrganizationOf(session),
+        consentReferenceId: ({ session, scopes }) =>
+          grantsAdmin(scopes)
+            ? (activeOrganizationOf(session) ?? undefined)
+            : undefined,
+      },
+      customAccessTokenClaims: ({ referenceId }) =>
+        referenceId ? { org: referenceId } : {},
     }),
     cimd({
       fetchClientMetadataResource,
@@ -270,9 +337,17 @@ export const auth = betterAuth({
     }),
     openAPI(),
     admin(),
+    organization({
+      ac: organizationAccess,
+      roles: memberRoles,
+      allowUserToCreateOrganization: false,
+      disableOrganizationDeletion: true,
+    }),
     twoFactor({ issuer: "Spice World", allowPasswordless: true }),
     passkey({ rpName: "Spice World" }),
     apiKey({
+      references: "organization",
+      enableMetadata: true,
       defaultPrefix: API_KEY_PREFIX,
       requireName: true,
       keyExpiration: {
@@ -409,20 +484,55 @@ export const authHandler = (request: Request) => {
 
 export type User = typeof auth.$Infer.Session.user;
 
-export const isAdmin = (user: User | null) => user?.role === "admin";
-
 type UserRow = typeof userTable.$inferSelect;
 
-export const isActive = (user: Pick<UserRow, "banExpires" | "banned">) =>
+interface Ban {
+  banExpires?: Date | null;
+  banned?: boolean | null;
+}
+
+export const isActive = (user: Ban) =>
   !(user.banned && (!user.banExpires || user.banExpires > new Date()));
 
-export const isMcpAdmin = (
-  user: Pick<UserRow, "banExpires" | "banned" | "role" | "twoFactorEnabled">,
-) => user.role === "admin" && user.twoFactorEnabled && isActive(user);
+export const activeOrganizationOf = (session: object) =>
+  "activeOrganizationId" in session &&
+  typeof session.activeOrganizationId === "string"
+    ? session.activeOrganizationId
+    : null;
+
+const membership = async (userId: string, organizationId: string | null) => {
+  if (!organizationId) {
+    return null;
+  }
+  const [account] = await db
+    .select({
+      banExpires: userTable.banExpires,
+      banned: userTable.banned,
+      twoFactorEnabled: userTable.twoFactorEnabled,
+    })
+    .from(memberTable)
+    .innerJoin(userTable, eq(userTable.id, memberTable.userId))
+    .where(
+      and(
+        eq(memberTable.userId, userId),
+        eq(memberTable.organizationId, organizationId),
+      ),
+    );
+  if (!(account && isActive(account))) {
+    return null;
+  }
+  return account.twoFactorEnabled ? "verified" : "two-factor-missing";
+};
+
+export const isVerifiedMember = async (
+  userId: string,
+  organizationId: string | null,
+) => (await membership(userId, organizationId)) === "verified";
 
 export interface Delegation {
   agent: { id: string; via: "api-key" | "chat" | "mcp" };
   apiKeyScopes?: ReadonlySet<string>;
+  organizationId?: string;
   user: User;
 }
 
@@ -435,28 +545,65 @@ const apiKeyDelegation = async (
     return null;
   }
   const { key: verified } = await auth.api.verifyApiKey({ body: { key } });
-  if (!verified) {
+  const creatorId: unknown = verified?.metadata?.createdBy;
+  if (!(verified && typeof creatorId === "string")) {
     return null;
   }
   const [user] = await db
     .select()
     .from(userTable)
-    .where(eq(userTable.id, verified.referenceId));
-  return user && isMcpAdmin(user)
+    .where(eq(userTable.id, creatorId));
+  return user && (await isVerifiedMember(user.id, verified.referenceId))
     ? {
         agent: { id: verified.id, via: "api-key" },
         apiKeyScopes: new Set(
           (verified.permissions?.mcp ?? []).map((action) => `mcp:${action}`),
         ),
+        organizationId: verified.referenceId,
         user,
       }
     : null;
 };
 
+const activeMember = async (
+  session: { session: object; user: User } | null,
+) => {
+  const organizationId = session && activeOrganizationOf(session.session);
+  return session && (await isVerifiedMember(session.user.id, organizationId))
+    ? organizationId
+    : null;
+};
+
+const memberActor = async (
+  request: Request,
+  entry: true | "session",
+): Promise<
+  Partial<Omit<Delegation, "organizationId">> & {
+    organizationId: string | null;
+  }
+> => {
+  const delegation =
+    entry === "session"
+      ? null
+      : (delegatedUsers.get(request) ??
+        (await apiKeyDelegation(request.headers.get("x-api-key"))));
+  if (delegation) {
+    return { ...delegation, organizationId: delegation.organizationId ?? null };
+  }
+  const session = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableCookieCache: true },
+  });
+  return {
+    organizationId: session && activeOrganizationOf(session.session),
+    user: session?.user,
+  };
+};
+
 export interface AccessContext extends MacroTypeLambda {
   output: "optional" extends this["input"]
-    ? { user: User | null }
-    : { user: User };
+    ? { organizationId: string | null; user: User | null }
+    : { organizationId: string | null; user: User };
 }
 
 export const betterAuthPlugin = new Elysia({
@@ -466,23 +613,17 @@ export const betterAuthPlugin = new Elysia({
 })
   .use(loggerPlugin)
   .macro({
-    access: (level: "optional" | "login" | "admin") => ({
+    access: (level: "optional" | "login") => ({
       $type: macroType<AccessContext>(),
       async derive({ log, request, problem, set }) {
-        const delegation =
-          delegatedUsers.get(request) ??
-          (level === "admin"
-            ? await apiKeyDelegation(request.headers.get("x-api-key"))
-            : null);
-        const user =
-          delegation?.user ??
-          (
-            await auth.api.getSession({
+        const delegation = delegatedUsers.get(request);
+        const session = delegation
+          ? null
+          : await auth.api.getSession({
               headers: request.headers,
               query: { disableCookieCache: level !== "optional" },
-            })
-          )?.user ??
-          null;
+            });
+        const user = delegation?.user ?? session?.user ?? null;
         log.set({
           user: user ? { id: user.id, role: user.role } : { role: "anonymous" },
           agent: delegation?.agent,
@@ -492,30 +633,65 @@ export const betterAuthPlugin = new Elysia({
           return problem("Unauthorized");
         }
 
-        if (level === "admin" && user && user.role !== "admin") {
-          return problem("Forbidden");
+        const organizationId = delegation
+          ? (delegation.organizationId ?? null)
+          : await activeMember(session);
+        if (organizationId) {
+          set.headers["cache-control"] = "private, no-store";
+        }
+        return { organizationId, user };
+      },
+    }),
+    member: (entry: true | "session") => ({
+      async derive({ log, request, problem, set }) {
+        const { agent, apiKeyScopes, organizationId, user } = await memberActor(
+          request,
+          entry,
+        );
+        if (!user) {
+          return problem("Unauthorized");
+        }
+        log.set({
+          user: { id: user.id, role: user.role },
+          organizationId,
+          agent,
+        });
+
+        if (
+          !organizationId &&
+          (await db.$count(memberTable, eq(memberTable.userId, user.id))) > 0
+        ) {
+          return problem("Forbidden", {
+            code: "ACTIVE_ORGANIZATION_REQUIRED",
+            detail: "Select an organization before using the dashboard.",
+          });
         }
 
-        if (level === "admin" && user && !user.twoFactorEnabled) {
+        const status = await membership(user.id, organizationId);
+        if (!(organizationId && status)) {
+          return problem("Forbidden", {
+            code: "MEMBER_REQUIRED",
+            detail: "This account is not a member of the active organization.",
+          });
+        }
+
+        if (status === "two-factor-missing") {
           return problem("Forbidden", {
             code: "TWO_FACTOR_SETUP_REQUIRED",
-            detail: "Admins must enable two-factor authentication.",
+            detail: "Members must enable two-factor authentication.",
           });
         }
 
         const scope = requiredScope(request.method);
-        if (delegation?.apiKeyScopes && !delegation.apiKeyScopes.has(scope)) {
+        if (apiKeyScopes && !apiKeyScopes.has(scope)) {
           return problem("Forbidden", {
             code: "INSUFFICIENT_SCOPE",
             detail: `This API key lacks the ${scope} scope.`,
           });
         }
 
-        if (isAdmin(user)) {
-          set.headers["cache-control"] = "private, no-store";
-        }
-
-        return { user };
+        set.headers["cache-control"] = "private, no-store";
+        return { organizationId, user };
       },
     }),
   });

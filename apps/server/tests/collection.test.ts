@@ -55,7 +55,7 @@ describe.concurrent("Collection routes test", () => {
     const client = treaty(collectionRouter, {
       headers:
         role === "user"
-          ? { cookie: await createSessionCookie(testDb, "user") }
+          ? { cookie: await createSessionCookie(testDb, "customer") }
           : {},
     });
     const collection = client.collections({ id: data.id });

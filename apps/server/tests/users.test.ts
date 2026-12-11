@@ -286,7 +286,7 @@ describe.concurrent("users routes", () => {
     const client = treaty(userRouter, {
       headers:
         role === "user"
-          ? { cookie: await createSessionCookie(testDb, "user") }
+          ? { cookie: await createSessionCookie(testDb, "customer") }
           : {},
     });
     const results = await Promise.all([
@@ -322,7 +322,7 @@ describe.concurrent("account routes", () => {
     return session;
   };
 
-  const signIn = async (role: "user" | "admin" = "admin") => {
+  const signIn = async (role: "customer" | "member" = "member") => {
     const cookie = await createSessionCookie(testDb, role);
     const token = cookie.match(sessionToken)?.groups?.token;
     expectDefined(token);
@@ -440,7 +440,7 @@ describe.concurrent("account routes", () => {
   });
 
   test("lets any signed-in role read its own sessions", async () => {
-    const { cookie, current } = await signIn("user");
+    const { cookie, current } = await signIn("customer");
     const { data, status } = await treaty(accountRouter, {
       headers: { cookie },
     }).account.sessions.get();

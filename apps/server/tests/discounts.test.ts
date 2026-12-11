@@ -466,7 +466,7 @@ describe.concurrent("Discount routes", () => {
 
   test("is for admins only", async () => {
     const userApi = treaty(discountRouter, {
-      headers: { cookie: await createSessionCookie(testDb, "user") },
+      headers: { cookie: await createSessionCookie(testDb, "customer") },
     });
     const { error } = await userApi.discounts.get();
     expect(error?.status).toBe(403);

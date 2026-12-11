@@ -10,13 +10,9 @@ import { Elysia, t } from "elysia";
 
 import { testDb } from "../../server/tests/setup";
 import type { Call } from "../../server/tests/utils/chat";
+import { asker, expectCalls, trials } from "../../server/tests/utils/chat";
 import {
-  asker,
-  createAdmin,
-  expectCalls,
-  trials,
-} from "../../server/tests/utils/chat";
-import {
+  createMember,
   createTestCategory,
   createTestStock,
   expectDefined,
@@ -43,7 +39,7 @@ const components = routeTools(api, "admin").find(
   ({ name }) => name === "search_pack_components",
 );
 expectDefined(components);
-const admin = await createAdmin(testDb);
+const member = await createMember(testDb);
 const category = await createTestCategory({ testDb, name: "pack herbs" });
 
 const variantOf = async (name: string, price: number) => {
@@ -90,7 +86,11 @@ const packForm = () => {
           (await (
             await components.call(
               { ids },
-              { agent: { id: "eval", via: "chat" }, user: admin },
+              {
+                agent: { id: "eval", via: "chat" },
+                organizationId: member.organizationId,
+                user: member.user,
+              },
             )
           ).json()) as FoundComponents,
         LOCALE,
@@ -99,7 +99,7 @@ const packForm = () => {
     return { filled: Object.keys(fields), form: packRecap(variants) };
   });
 };
-const ask = (question: string) => asker(api, admin, [packForm()])(question);
+const ask = (question: string) => asker(api, member, [packForm()])(question);
 
 type Option = PackForm["variants"][number]["slots"][number]["options"][number];
 const targetOf = (option: Option) => {

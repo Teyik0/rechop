@@ -22,7 +22,6 @@
     "apps/dashboard": {
       "name": "@spice-world/dashboard",
       "dependencies": {
-        "@better-auth/api-key": "catalog:",
         "@better-auth/oauth-provider": "catalog:",
         "@better-auth/passkey": "catalog:",
         "@dnd-kit/dom": "0.5.3",

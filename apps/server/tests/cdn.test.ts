@@ -45,7 +45,7 @@ await mockUtapi();
 const stripe = await mockStripe();
 const admin = { headers: { cookie: await createSessionCookie(testDb) } };
 const visitor = {
-  headers: { cookie: await createSessionCookie(testDb, "user") },
+  headers: { cookie: await createSessionCookie(testDb, "customer") },
 };
 const bypass = { headers: { ...admin.headers, "x-cache-bypass": "1" } };
 const { products } = treaty(productsRouter, admin);

@@ -50,7 +50,8 @@ export const route = defineRoute("/(dashboard)/account/")
           authClient.passkey.listUserPasskeys({ fetchOptions }),
           api.account.sessions.get({ headers: fetchOptions.headers }),
           api.account.apps.get({ headers: fetchOptions.headers }),
-          authClient.apiKey.list({ fetchOptions }),
+          api.organization["api-keys"].get({ headers: fetchOptions.headers }),
+          authClient.organization.getFullOrganization({ fetchOptions }),
         ]);
         return { results };
       } catch (error) {
@@ -69,7 +70,8 @@ export const route = defineRoute("/(dashboard)/account/")
       if ("error" in settled) {
         throw settled.error;
       }
-      const [accounts, passkeys, sessions, apps, apiKeys] = settled.results;
+      const [accounts, passkeys, sessions, apps, apiKeys, organization] =
+        settled.results;
       if (accounts.error) {
         throw new Error(accounts.error.message);
       }
@@ -82,13 +84,14 @@ export const route = defineRoute("/(dashboard)/account/")
       if (apps.error) {
         throw apps.error;
       }
-      if (apiKeys.error) {
-        throw new Error(apiKeys.error.message);
+      if (organization.error) {
+        throw new Error(organization.error.message);
       }
       return {
         accounts: accounts.data,
-        apiKeys: apiKeys.data.apiKeys,
+        apiKeys: apiKeys.error ? null : apiKeys.data,
         apps: apps.data,
+        organizationName: organization.data?.name ?? "your organization",
         passkeys: passkeys.data,
         sessions: sessions.data,
       };
@@ -124,7 +127,14 @@ export const route = defineRoute("/(dashboard)/account/")
     return (
       <Page title="Account">
         <Await fallback={<AccountSkeleton />} resolve={lists}>
-          {({ accounts, apiKeys, apps, passkeys, sessions }) => {
+          {({
+            accounts,
+            apiKeys,
+            apps,
+            organizationName,
+            passkeys,
+            sessions,
+          }) => {
             const hasPassword = accounts.some(
               ({ providerId }) => providerId === "credential",
             );
@@ -162,7 +172,7 @@ export const route = defineRoute("/(dashboard)/account/")
                       className="border-warning/30 bg-warning/5 rounded-xl border p-3.5 text-sm"
                       role="status"
                     >
-                      Two-factor authentication is required for admins. Set it
+                      Two-factor authentication is required for members. Set it
                       up below to access the back office.
                     </p>
                   )}
@@ -230,7 +240,12 @@ export const route = defineRoute("/(dashboard)/account/")
                         />
                         <ConnectCard mcpUrl={mcpUrl} />
                         <AppsCard apps={apps} />
-                        <ApiKeysCard apiKeys={apiKeys} />
+                        {apiKeys ? (
+                          <ApiKeysCard
+                            apiKeys={apiKeys}
+                            organizationName={organizationName}
+                          />
+                        ) : null}
                       </>
                     ) : null}
                   </div>

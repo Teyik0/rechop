@@ -37,7 +37,7 @@ const admin = treaty(ordersRouter, {
 });
 const user = treaty(ordersRouter, {
   headers: {
-    cookie: await createSessionCookie(testDb, "user"),
+    cookie: await createSessionCookie(testDb, "customer"),
     [PUBLIC_ORIGIN_HEADER]: shopOrigin,
   },
 });

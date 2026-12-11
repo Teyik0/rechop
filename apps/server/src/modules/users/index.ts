@@ -21,7 +21,7 @@ export const userRouter = new Elysia({
   .get(
     "/",
     {
-      access: "admin",
+      member: true,
       query: UserModel.getQuery,
       response: {
         200: t.Array(UserModel.userListItem, { maxItems: TAKE_MAX }),
@@ -37,7 +37,7 @@ export const userRouter = new Elysia({
   .get(
     "/facets",
     {
-      access: "admin",
+      member: true,
       query: UserModel.facetsQuery,
       response: { 200: UserModel.facets },
       mcp: {
@@ -50,7 +50,7 @@ export const userRouter = new Elysia({
   .get(
     "/:id",
     {
-      access: "admin",
+      member: true,
       params: t.Object({ id: t.String({ minLength: 1 }) }),
       response: { 200: UserModel.userResult },
       mcp: {
@@ -114,23 +114,4 @@ export const accountRouter = new Elysia({
     },
     async ({ params, user }) =>
       await userService.revokeApp(user.id, params.clientId),
-  )
-  .post(
-    "/api-keys",
-    {
-      access: "login",
-      body: UserModel.apiKeyCreate,
-      response: { 200: UserModel.createdApiKey },
-    },
-    async ({ body, user }) => await userService.createApiKey(user.id, body),
-  )
-  .post(
-    "/api-keys/:id/roll",
-    {
-      access: "login",
-      params: t.Object({ id: t.String({ minLength: 1 }) }),
-      response: { 200: t.Object({ id: t.String(), key: t.String() }) },
-    },
-    async ({ params, user }) =>
-      await userService.rollApiKey(user.id, params.id),
   );

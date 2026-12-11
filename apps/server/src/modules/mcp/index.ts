@@ -14,7 +14,7 @@ import {
   betterAuthPlugin,
   delegatedUsers,
   isActive,
-  isMcpAdmin,
+  isVerifiedMember,
   onOrigin,
   requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
@@ -28,7 +28,7 @@ import {
 } from "@tanstack/ai";
 import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import { DPOP_SIGNING_ALGORITHMS } from "better-auth/oauth2";
-import { and, eq, getTableColumns, lt } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, lt } from "drizzle-orm";
 import type { AnyElysia } from "elysia";
 import { Elysia } from "elysia";
 import { log } from "evlog";
@@ -72,10 +72,12 @@ export const chatAgent = (api: AnyElysia) => {
 
   return ({
     apiKey,
+    organizationId,
     threadId,
     user,
   }: {
     apiKey: string;
+    organizationId: string;
     threadId: string;
     user: User;
   }) => ({
@@ -99,6 +101,7 @@ export const chatAgent = (api: AnyElysia) => {
         }).server(async (input) => {
           const response = await tool.call(input, {
             agent: { id: threadId, via: "chat" },
+            organizationId,
             user,
           });
           const text = await response.text();
@@ -125,7 +128,10 @@ const SERVERS = {
     readScope: "mcp:read",
     scopes: MCP_SCOPES,
     instructions: MCP_INSTRUCTIONS,
-    allows: isMcpAdmin,
+    organizationOf: (claims: Record<string, unknown>) =>
+      typeof claims.org === "string" ? claims.org : null,
+    allows: (user: User, organizationId: string | null) =>
+      isVerifiedMember(user.id, organizationId),
     delegate: (user: User) => user,
   },
   shop: {
@@ -134,7 +140,8 @@ const SERVERS = {
     readScope: "shop:read",
     scopes: SHOP_SCOPES,
     instructions: SHOP_MCP_INSTRUCTIONS,
-    allows: isActive,
+    organizationOf: () => null,
+    allows: async (user: User) => isActive(user),
     delegate: (user: User): User => ({ ...user, role: "user" }),
   },
 } satisfies Record<Audience, unknown>;
@@ -148,7 +155,8 @@ const servedResource = (
 };
 
 const protectedMcp = (api: AnyElysia, audience: Audience) => {
-  const { readScope, instructions, allows, delegate } = SERVERS[audience];
+  const { readScope, instructions, organizationOf, allows, delegate } =
+    SERVERS[audience];
   const tools = routeTools(api, audience);
   const handler = createMcpHandler(
     ({ requestInfo }) => {
@@ -173,6 +181,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
       },
       async (request, claims) => {
         const clientId = String(claims.azp);
+        const organizationId = organizationOf(claims);
         const [user] = await db
           .select(getTableColumns(userTable))
           .from(userTable)
@@ -181,6 +190,9 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
             and(
               eq(oauthConsentTable.userId, userTable.id),
               eq(oauthConsentTable.clientId, clientId),
+              organizationId
+                ? eq(oauthConsentTable.referenceId, organizationId)
+                : isNull(oauthConsentTable.referenceId),
               lt(
                 oauthConsentTable.createdAt,
                 new Date((Number(claims.iat) + 1) * 1000),
@@ -190,7 +202,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
           .where(eq(userTable.id, String(claims.sub)))
           .limit(1);
 
-        if (!(user && allows(user))) {
+        if (!(user && (await allows(user, organizationId)))) {
           return Response.json(
             {
               jsonrpc: "2.0",
@@ -203,6 +215,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
 
         delegatedUsers.set(request, {
           agent: { id: clientId, via: "mcp" },
+          ...(organizationId && { organizationId }),
           user: delegate(user),
         });
         return await handler.fetch(request, {
@@ -281,13 +294,13 @@ export const aiRouter = (api: AnyElysia) => {
     .post(
       "/chat",
       {
-        access: "admin",
+        member: "session",
         body: t.Object(
           { threadId: t.String({ minLength: 1 }) },
           { additionalProperties: true },
         ),
       },
-      async ({ body, user, problem }) => {
+      async ({ body, organizationId, user, problem }) => {
         let run: Awaited<ReturnType<typeof chatParamsFromRequestBody>>;
         try {
           run = await chatParamsFromRequestBody(body);
@@ -305,6 +318,7 @@ export const aiRouter = (api: AnyElysia) => {
         }
         const options = agent({
           apiKey: env.AI_API_KEY,
+          organizationId,
           threadId: run.threadId,
           user,
         });

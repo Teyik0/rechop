@@ -1,4 +1,3 @@
-import { apiKeyClient } from "@better-auth/api-key/client";
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { treaty } from "@elysia/eden";
@@ -13,6 +12,7 @@ import {
   inferAdditionalFields,
   lastLoginMethodClient,
   magicLinkClient,
+  organizationClient,
   twoFactorClient,
 } from "better-auth/client/plugins";
 
@@ -34,7 +34,7 @@ const plugins = [
   magicLinkClient(),
   lastLoginMethodClient(),
   oauthProviderClient(),
-  apiKeyClient(),
+  organizationClient(),
   inferAdditionalFields<typeof auth>(),
 ];
 
@@ -42,16 +42,16 @@ export const authClient = createIsomorphicFn()
   .server(() => createAuthClient({ baseURL: env.API_URL, plugins }))
   .client(() => createAuthClient({ plugins }))();
 
-export const requireAdmin = async () => {
+export const requireMember = async () => {
   const { data, error } = await authClient.getSession({
     query: { disableCookieCache: true },
   });
   if (error) {
     return "We couldn’t check your account. Try again.";
   }
-  if (data?.user.role === "admin") {
+  if (data?.session.activeOrganizationId) {
     return;
   }
   await authClient.signOut();
-  return "This account has no access to the back office.";
+  return "This account is not a member of any organization.";
 };
