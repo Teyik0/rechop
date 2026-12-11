@@ -24,8 +24,6 @@ import {
   discountCodeTable,
   discountTable,
   orderDiscountTable,
-  orderItemInventoryTable,
-  orderItemTable,
   orderTable,
   productVariantTable,
 } from "../../../drizzle/schema";
@@ -35,8 +33,9 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
+import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
-import { lockStock } from "../products/helpers/stock";
+import { lockStock, settle } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
 import {
   CHECKOUT_HOLD_MS,
@@ -62,16 +61,17 @@ import {
   StripeUnavailable,
 } from "./errors";
 import {
-  bundleChildren,
+  insertOrderRows,
   lockPicked,
+  orderRows,
   pickedProducts,
   planVariants,
-  readyParts,
 } from "./helpers/bundles";
 import type { CartItem } from "./helpers/cart";
 import {
   lineInventories,
   priceCart,
+  quoteChanged,
   readCovers,
   readLines,
   readOffered,
@@ -230,143 +230,90 @@ export const orderService = {
     let restocked: Purge = {};
     let placed = false;
     try {
-      const result = await catchConstraints(
-        [DiscountExhausted, DiscountHeld],
-        db.transaction(async (tx) => {
-          const seen = await readLines(tx, quoteItems, locale);
-          const locked = await lockStock(tx, lineInventories(seen));
-          await tx
-            .select({ id: productVariantTable.id })
-            .from(productVariantTable)
-            .where(
-              inArray(productVariantTable.id, [
-                ...new Set([
-                  ...quoteItems.map(({ variantId }) => variantId),
-                  ...planVariants(seen.plans),
-                ]),
-              ]),
-            )
-            .orderBy(asc(productVariantTable.id))
-            .for("share");
-          await lockPicked(tx, pickedProducts(seen.plans), {
-            memberships: false,
-          });
-          const offers = await readCode(tx, true);
-          if (offers instanceof Error) {
-            return offers;
-          }
-          const read = await readLines(tx, quoteItems, locale);
-          const cart = priceCart(lineItems, read, offers, locked);
-          if (cart instanceof Error) {
-            return cart;
-          }
-          if (
-            cart.totalAmount !== quote.totalAmount ||
-            cart.discountAmount !== quote.discountAmount ||
-            cart.lines.length !== quote.lines.length ||
-            cart.lines.some(
-              (line, i) =>
-                line.key !== quote.lines[i]?.key ||
-                line.variantId !== quote.lines[i]?.variantId ||
-                line.unitPrice !== quote.lines[i]?.unitPrice ||
-                line.discountAmount !== quote.lines[i]?.discountAmount,
-            )
-          ) {
-            return new PriceChanged();
-          }
-          await tx.insert(orderTable).values({
-            id: orderId,
-            userId,
-            locale,
-            stripeSessionId: checkout.id,
-            expiresAt,
-            subtotalAmount: cart.subtotalAmount,
-            shippingAmount: cart.shippingAmount,
-            discountAmount: cart.discountAmount,
-            discountCodeId: cart.code?.codeId,
-            discountCode: cart.code?.code,
-            stripeCouponId: checkout.couponId,
-            totalAmount: cart.totalAmount,
-            shippingAddress,
-          });
-          const lines = cart.lines.flatMap(readyParts).map((line) => ({
-            ...line,
-            id: Bun.randomUUIDv7(),
-            orderId,
-          }));
-          const given = cart.promotions.filter(
-            (promotion) => promotion.status === "applied",
-          );
-          if (given.length) {
-            await tx.insert(orderDiscountTable).values(
-              given.map(({ discountId, name, amount, shippingAmount }) => ({
-                orderId,
-                discountId,
-                name,
-                amount,
-                shippingAmount,
-              })),
-            );
-          }
-          await tx
-            .insert(orderItemTable)
-            .values(
-              lines.map(
-                ({ stock, currency, key, ready, fromReady, ...line }) => line,
-              ),
-            );
-          const children = lines.flatMap((parent) => {
-            const plan = read.plans.get(parent.key);
-            return plan
-              ? bundleChildren(parent, plan, read.linksOf).map((child) => ({
-                  ...child,
-                  stock: parent.fromReady ? [] : child.stock,
-                  id: Bun.randomUUIDv7(),
-                  orderId,
-                  parentId: parent.id,
-                }))
-              : [];
-          });
-          if (children.length) {
+      const result = await settle(() =>
+        catchConstraints(
+          [DiscountExhausted, DiscountHeld],
+          db.transaction(async (tx) => {
+            const seen = await readLines(tx, quoteItems, locale);
+            const locked = await lockStock(tx, lineInventories(seen));
             await tx
-              .insert(orderItemTable)
-              .values(children.map(({ stock, ...child }) => child));
-          }
-          const reserved = [
-            ...lines.flatMap((line) => {
-              if (line.fromReady && line.ready) {
-                return [
-                  {
-                    id: line.id,
-                    stock: [
-                      {
-                        inventoryId: line.ready.inventoryId,
-                        quantityPerUnit: 1,
-                      },
-                    ],
-                  },
-                ];
-              }
-              return read.plans.has(line.key) ? [] : [line];
-            }),
-            ...children,
-          ].flatMap(({ id, stock }) =>
-            stock.map((link) => ({
-              ...link,
-              id: Bun.randomUUIDv7(),
-              orderItemId: id,
-            })),
-          );
-          if (reserved.length) {
-            await tx.insert(orderItemInventoryTable).values(reserved);
-          }
-          restocked = await moveStock(tx, orderId, "reserve");
-          await moveUses(tx, orderId, 1);
-          return status("Created", {
-            order: (await find({ id: orderId }, tx)) as OrderModel.orderResult,
-            checkoutUrl: checkout.url,
-          });
-        }),
+              .select({ id: productVariantTable.id })
+              .from(productVariantTable)
+              .where(
+                inArray(productVariantTable.id, [
+                  ...new Set([
+                    ...quoteItems.map(({ variantId }) => variantId),
+                    ...planVariants(seen.plans),
+                  ]),
+                ]),
+              )
+              .orderBy(asc(productVariantTable.id))
+              .for("share");
+            await lockPicked(tx, pickedProducts(seen.plans), {
+              memberships: false,
+            });
+            const offers = await readCode(tx, true);
+            if (offers instanceof Error) {
+              return offers;
+            }
+            const read = await readLines(tx, quoteItems, locale);
+            if (lineInventories(read).some((id) => !locked.has(id))) {
+              return RELINKED;
+            }
+            const cart = priceCart(lineItems, read, offers);
+            if (cart instanceof Error) {
+              return cart;
+            }
+            if (quoteChanged(cart, quote)) {
+              return new PriceChanged();
+            }
+            await tx.insert(orderTable).values({
+              id: orderId,
+              userId,
+              locale,
+              stripeSessionId: checkout.id,
+              expiresAt,
+              subtotalAmount: cart.subtotalAmount,
+              shippingAmount: cart.shippingAmount,
+              discountAmount: cart.discountAmount,
+              discountCodeId: cart.code?.codeId,
+              discountCode: cart.code?.code,
+              stripeCouponId: checkout.couponId,
+              totalAmount: cart.totalAmount,
+              shippingAddress,
+            });
+            const given = cart.promotions.filter(
+              (promotion) => promotion.status === "applied",
+            );
+            if (given.length) {
+              await tx.insert(orderDiscountTable).values(
+                given.map(({ discountId, name, amount, shippingAmount }) => ({
+                  orderId,
+                  discountId,
+                  name,
+                  amount,
+                  shippingAmount,
+                })),
+              );
+            }
+            await insertOrderRows(
+              tx,
+              orderRows(cart.lines, read.plans, read.linksOf, {
+                orderId,
+                newId: Bun.randomUUIDv7,
+              }),
+            );
+            restocked = await moveStock(tx, orderId, "reserve");
+            await moveUses(tx, orderId, 1);
+            return status("Created", {
+              order: (await find(
+                { id: orderId },
+                tx,
+              )) as OrderModel.orderResult,
+              checkoutUrl: checkout.url,
+            });
+          }),
+        ),
       );
       placed = !(result instanceof Error);
       return await purgeOnSuccess(result, restocked);

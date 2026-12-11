@@ -2,12 +2,52 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "696aa81a-6da5-4ca9-8cdf-3b2810225382",
+  "id": "3891e114-d100-4b37-bdc2-aa2121ef422a",
   "prevIds": [
     "46d6d206-3969-45ff-ad19-155e66599701",
     "2f6f4d14-dd7c-4d8f-bb6a-9ff898c47938"
   ],
   "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderItemInventory",
+        "quantityPerUnit"
+      ],
+      "writes": [
+        "s|col|public.OrderItemInventory.quantityPerUnit",
+        "n|col|public.OrderItemInventory.quantityPerUnit",
+        "s|col|public.OrderItemInventory.quantity",
+        "n|col|public.OrderItemInventory.quantity"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_constraint",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|ck|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check",
+        "n|ck|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check",
+        "n|con|public.OrderItemInventory.OrderItemInventory_quantityPerUnit_check",
+        "s|ck|public.OrderItemInventory.OrderItemInventory_quantity_check",
+        "n|ck|public.OrderItemInventory.OrderItemInventory_quantity_check",
+        "n|con|public.OrderItemInventory.OrderItemInventory_quantity_check"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "e|col|public.OrderItemInventory.quantity"
+      ]
+    },
     {
       "statementType": "add_column",
       "statementTarget": [
@@ -91,9 +131,40 @@
         "n|col|public.Inventory.productId",
         "e|uniqueness|public.Inventory.id.productId"
       ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|ck|public.OrderItemInventory.OrderItemInventory_quantity_check"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "n|col|public.OrderItemInventory.quantity"
+      ],
+      "sqlHash": "5d6dfe9162d52bb7"
     }
   ],
   "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"OrderItemInventory\",\"quantityPerUnit\"]",
+      "set": {
+        "name": "quantity"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "checks\u0000[\"public\",\"OrderItemInventory\",\"OrderItemInventory_quantityPerUnit_check\"]",
+      "set": {
+        "name": "OrderItemInventory_quantity_check"
+      }
+    },
     {
       "op": "create",
       "row": {
@@ -159,6 +230,13 @@
         ],
         "nullsNotDistinct": false,
         "entityType": "uniques"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"OrderItemInventory\",\"OrderItemInventory_quantity_check\"]",
+      "set": {
+        "value": "\"quantity\" >= 1"
       }
     }
   ]

@@ -38,3 +38,18 @@ export class AssemblyShort extends HTTPError.id("ASSEMBLY_SHORT", "Conflict") {
     return { ids: this.ids, available: this.available };
   }
 }
+
+export class ReadyShort extends HTTPError.id("READY_SHORT", "Conflict") {
+  readonly available: number;
+
+  constructor(available: number) {
+    super(
+      `Only ${available} ready-made ${available === 1 ? "pack" : "packs"} can be taken apart now.`,
+    );
+    this.available = available;
+  }
+
+  override extension() {
+    return { available: this.available };
+  }
+}

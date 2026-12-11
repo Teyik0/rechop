@@ -24,6 +24,7 @@ import {
 } from "../../../../drizzle/schema";
 import { inDefaultLocale } from "../../locales/helpers/queries";
 import { available } from "../../products/helpers/listing";
+import { drawsReady } from "../../products/helpers/ready";
 import { likePattern } from "../../shared";
 import { URGENCY } from "../constants";
 import type * as InventoryModel from "../model";
@@ -83,7 +84,7 @@ export const consumers = (inventoryId: SQLWrapper) =>
         quantityPerUnit: sql<number>`1`.mapWith(Number).as("quantityPerUnit"),
       })
       .from(productVariantTable)
-      .where(eq(productVariantTable.readyStockId, inventoryId)),
+      .where(drawsReady(inventoryId)),
   ).as("consumers");
 
 const drawing = consumers(inventoryTable.id);

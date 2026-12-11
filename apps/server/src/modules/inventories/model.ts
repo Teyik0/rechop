@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { skip, t, take, uuid } from "../shared";
+import { MAX_ASSEMBLY } from "./constants";
 
 export const stockDimension = t.Union([
   t.Literal("COUNT"),
@@ -136,8 +137,6 @@ export const patchBody = t.Union([
   t.ObjectClosed({ count: stockAmount }),
 ]);
 export type patchBody = UnwrapSchema<typeof patchBody>;
-
-export const MAX_ASSEMBLY = 10_000;
 
 export const assemblyParams = t.Object({ variantId: uuid });
 export type assemblyParams = UnwrapSchema<typeof assemblyParams>;

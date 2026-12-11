@@ -8,6 +8,7 @@ import {
   inventoryTable,
   localeTable,
   productTable,
+  productVariantTable,
 } from "../../../../drizzle/schema";
 import { writeCartSelections } from "../../carts/helpers/selections";
 import { CollectionFull } from "../../collections/errors";
@@ -31,7 +32,6 @@ import {
   BundleStockTooLarge,
   BundleVariantNameTaken,
   InvalidBundle,
-  PackReadyLeft,
   ProductCollectionNotFound,
   ProductNameTaken,
   StockNotFound,
@@ -59,7 +59,7 @@ import { refreshBundleStock } from "./bundle-stock";
 import type { ProductOf } from "./bundle-variants";
 import { insertBundleVariants, writeBundleVariants } from "./bundle-variants";
 import type { Components } from "./bundles";
-import { lockBundleWrite, readComponents, readyStocksOf } from "./bundles";
+import { lockBundleWrite, readComponents } from "./bundles";
 import {
   applyCollections,
   planCollections,
@@ -69,6 +69,7 @@ import { uploadImages, writeImages } from "./images";
 import { refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
+import { emptyReadyStocks } from "./ready";
 import { missingReferences } from "./references";
 import { settle, stockReserved } from "./stock";
 import {
@@ -521,10 +522,9 @@ async function lockBundlePatch(
   if (reserved) {
     return reserved;
   }
-  const ready = await readyStocksOf(tx, recomposedVariants(current, vOps));
-  const left = ready.find(({ quantity }) => quantity > 0);
-  if (left) {
-    return new PackReadyLeft(left.variantId, left.quantity);
+  const ready = await emptyReadyStocks(tx, recomposedVariants(current, vOps));
+  if (ready instanceof Error) {
+    return ready;
   }
   const shipping = await stockReserved(
     tx,
@@ -548,9 +548,7 @@ async function lockBundlePatch(
     refused ?? {
       locales,
       locked,
-      emptied: ready
-        .filter(({ variantId }) => vOps.delete?.includes(variantId))
-        .map(({ inventoryId }) => inventoryId),
+      emptied: ready.map(({ inventoryId }) => inventoryId),
     }
   );
 }
@@ -623,6 +621,10 @@ export async function patchBundle(
           productsOf(await readComponents(tx, sent)),
         );
         if (ready.emptied.length) {
+          await tx
+            .update(productVariantTable)
+            .set({ readyStockId: null })
+            .where(inArray(productVariantTable.readyStockId, ready.emptied));
           await tx
             .delete(inventoryTable)
             .where(inArray(inventoryTable.id, ready.emptied));

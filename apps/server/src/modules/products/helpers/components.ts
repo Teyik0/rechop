@@ -1,6 +1,7 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { db, SNAPSHOT } from "@spice-world/server/lib/db";
-import { and, asc, eq, ilike, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, ne, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import {
   attributeValueToProductVariantTable,
@@ -16,6 +17,7 @@ import type * as ProductModel from "../model";
 import { MAX_COMPONENT_HITS } from "../model";
 import { availableOf, pickView, stateOf } from "./bundle-view";
 import { componentProduct, pickableVariant } from "./queries";
+import { isReadyStock } from "./ready";
 
 const wordMatches = (tx: Tx, q: string) =>
   q
@@ -60,10 +62,7 @@ const wordMatches = (tx: Tx, q: string) =>
     });
 
 const notReady = {
-  OR: [
-    { productId: { isNull: true as const } },
-    { product: { kind: "SINGLE" as const } },
-  ],
+  RAW: (stock: { id: AnyPgColumn }) => sql`not ${isReadyStock(stock.id)}`,
 };
 
 export async function searchComponents(

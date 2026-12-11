@@ -27,6 +27,7 @@ import {
 } from "../../../../drizzle/schema";
 import type { ChoiceDraw, ChoiceFill } from "./fill";
 import type { StockMove } from "./listing";
+import { drawsReady, readyStockId } from "./ready";
 
 type Among = (column: SQLWrapper) => SQL | undefined;
 
@@ -323,9 +324,7 @@ export function stockUses(tx: Pick<Tx, "select">, inventoryIds?: string[]) {
       ),
     tx
       .select({
-        inventoryId: sql<string>`${productVariantTable.readyStockId}`.as(
-          "inventoryId",
-        ),
+        inventoryId: readyStockId,
         least: sql<number>`1::bigint`.as("least"),
         most: sql<number>`1::bigint`.as("most"),
         productId: sql<string>`${productVariantTable.productId}`.as(
@@ -333,11 +332,7 @@ export function stockUses(tx: Pick<Tx, "select">, inventoryIds?: string[]) {
         ),
       })
       .from(productVariantTable)
-      .where(
-        inventoryIds
-          ? inArray(productVariantTable.readyStockId, inventoryIds)
-          : isNotNull(productVariantTable.readyStockId),
-      ),
+      .where(drawsReady(inventoryIds)),
   ).as("uses");
 }
 

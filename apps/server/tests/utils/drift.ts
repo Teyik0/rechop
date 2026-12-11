@@ -295,10 +295,7 @@ export const reservedDrift = async ({ db }: Reader) => {
   const held = db
     .select({
       inventoryId: orderItemInventoryTable.inventoryId,
-      total:
-        sql<number>`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.quantityPerUnit})`.as(
-          "total",
-        ),
+      total: sql<number>`sum(${orderItemInventoryTable.quantity})`.as("total"),
     })
     .from(orderItemInventoryTable)
     .innerJoin(

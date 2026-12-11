@@ -917,7 +917,7 @@ export const orderItemInventoryTable = pgTable(
     id: uuid().primaryKey(),
     orderItemId: uuid().notNull(),
     inventoryId: uuid(),
-    quantityPerUnit: bigint({ mode: "number" }).notNull(),
+    quantity: bigint({ mode: "number" }).notNull(),
   },
   (table) => [
     foreignKey({
@@ -938,10 +938,7 @@ export const orderItemInventoryTable = pgTable(
       table.orderItemId,
       table.inventoryId,
     ),
-    check(
-      "OrderItemInventory_quantityPerUnit_check",
-      sql`${table.quantityPerUnit} between 1 and 1000000000000`,
-    ),
+    check("OrderItemInventory_quantity_check", sql`${table.quantity} >= 1`),
     index("OrderItemInventory_inventoryId_idx").using(
       "btree",
       table.inventoryId.asc().nullsLast(),

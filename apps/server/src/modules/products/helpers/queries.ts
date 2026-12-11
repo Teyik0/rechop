@@ -38,6 +38,7 @@ import type * as ProductModel from "../model";
 import { bundleVariantView, stateOf } from "./bundle-view";
 import { choiceDraws, collectionPacks } from "./choice";
 import { fillChoices } from "./fill";
+import { packsFrom } from "./ready";
 
 type ProductKey = { id: string } | { slug: string; locale: languageCode };
 
@@ -402,13 +403,12 @@ export async function find(
       quantity: inventory.onHand - inventory.reserved,
       lowStockAt: inventory.lowStockAt,
     }));
-    const assemblable = drawn.length
-      ? Math.min(
-          ...drawn.map(({ quantityPerUnit, quantity }) =>
-            Math.floor(quantity / quantityPerUnit),
-          ),
-        )
-      : null;
+    const assemblable = packsFrom(
+      drawn.map(({ quantityPerUnit, quantity }) => ({
+        perPack: quantityPerUnit,
+        quantity,
+      })),
+    );
     const ready = readyStock && readyStock.onHand - readyStock.reserved;
     const units =
       assemblable === null || ready === null

@@ -17,6 +17,7 @@ import type { Offers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
 import { InsufficientStock } from "../../products/errors";
 import { available } from "../../products/helpers/listing";
+import { readyStocksOf } from "../../products/helpers/ready";
 import { variantLabel } from "../../products/helpers/variants";
 import { MAX_PRICE } from "../../products/model";
 import { CARD_MINIMUM } from "../constants";
@@ -114,20 +115,6 @@ export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
     )
     .where(inArray(variantInventoryTable.variantId, variantIds));
 
-const readReady = (tx: Tx | typeof db, variantIds: string[]) =>
-  tx
-    .select({
-      variantId: productVariantTable.id,
-      inventoryId: inventoryTable.id,
-      left: available.mapWith(Number),
-    })
-    .from(productVariantTable)
-    .innerJoin(
-      inventoryTable,
-      eq(inventoryTable.id, productVariantTable.readyStockId),
-    )
-    .where(inArray(productVariantTable.id, variantIds));
-
 export async function readLines(
   tx: Tx | typeof db,
   items: CartItem[],
@@ -160,7 +147,7 @@ export async function readLines(
       ),
     ),
   ];
-  const ready = packs.length ? await readReady(tx, packs) : [];
+  const ready = await readyStocksOf(tx, packs);
   return {
     rows: await readCart(tx, variantIds, locale),
     links,
@@ -175,7 +162,10 @@ export async function readLines(
           .where(inArray(inventoryTable.id, direct))
       : [],
     ready: new Map(
-      ready.map(({ variantId, ...stock }) => [variantId, stock] as const),
+      ready.map(
+        ({ variantId, inventoryId, left }) =>
+          [variantId, { inventoryId, left }] as const,
+      ),
     ),
     plans,
   };
@@ -203,16 +193,8 @@ type Stock = { inventoryId: string; quantityPerUnit: number; left: number }[];
 const unsold = (variantId: string) =>
   new VariantNotAvailable(`Variant ${variantId} is not available for purchase`);
 
-function lineIssue(
-  variant: ReadLines["rows"][number],
-  plan: Plan | undefined,
-  stock: Stock,
-  lockedIds?: Set<string>,
-) {
-  if (
-    variant.productStatus !== "PUBLISHED" ||
-    (lockedIds && stock.some((link) => !lockedIds.has(link.inventoryId)))
-  ) {
+function lineIssue(variant: ReadLines["rows"][number], plan: Plan | undefined) {
+  if (variant.productStatus !== "PUBLISHED") {
     return unsold(variant.id);
   }
   if (variant.bundleOnly) {
@@ -267,7 +249,7 @@ interface ReadyShare {
 
 function readyShare(
   stock: ReadyShare["stock"],
-  { key, quantity }: { key: string; quantity: number },
+  quantity: number,
   leftOf: Map<string, number>,
   demand: Map<string, number>,
 ): ReadyShare {
@@ -278,9 +260,6 @@ function readyShare(
         0,
       )
     : 0;
-  if (isGift(key)) {
-    return { stock, left, take: left >= quantity ? quantity : 0 };
-  }
   return { stock, left, take: Math.min(quantity, left) };
 }
 
@@ -344,7 +323,6 @@ function lineOf(
 export function checkLines(
   items: CartItem[],
   { rows, links, linksOf, levels, plans, ready }: ReadLines,
-  lockedIds?: Set<string>,
 ) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const demand = new Map<string, number>();
@@ -376,20 +354,10 @@ export function checkLines(
           left: leftOf.get(link.inventoryId) ?? 0,
         }))
       : (linksOf.get(variantId) ?? []);
-    const share = readyShare(
-      ready.get(variantId),
-      { key, quantity },
-      leftOf,
-      demand,
-    );
+    const share = readyShare(ready.get(variantId), quantity, leftOf, demand);
     const line = lineOf(key, variant, plan, quantity, stock, share);
     lines.push(line);
-    const issue = lineIssue(
-      variant,
-      plan,
-      share.stock ? [...stock, { ...share.stock, quantityPerUnit: 1 }] : stock,
-      lockedIds,
-    );
+    const issue = lineIssue(variant, plan);
     if (issue) {
       issues.set(key, issue);
       continue;
@@ -412,20 +380,13 @@ export function checkLines(
 
 export type Gifts = Map<string, CartLine | Error>;
 
-function checkGifted(
-  items: CartItem[],
-  read: ReadLines,
-  offers: Offer[],
-  lockedIds?: Set<string>,
-) {
-  const first = checkLines(items, read, lockedIds);
+function checkGifted(items: CartItem[], read: ReadLines, offers: Offer[]) {
+  const first = checkLines(items, read);
   const gifts = giftItems(
     offers,
     first.lines.filter(({ key }) => !first.issues.has(key)),
   );
-  return gifts.length
-    ? checkLines([...items, ...gifts], read, lockedIds)
-    : first;
+  return gifts.length ? checkLines([...items, ...gifts], read) : first;
 }
 
 function splitGifts(lines: CartLine[], issues: Map<string, Error>) {
@@ -504,13 +465,8 @@ export const readOffered = (
   locale: languageCode,
 ) => readLines(tx, [...items, ...giftItems(offers.list)], locale);
 
-export function quoteLines(
-  items: CartItem[],
-  read: ReadLines,
-  offers: Offers,
-  lockedIds?: Set<string>,
-) {
-  const { lines, issues } = checkGifted(items, read, offers.list, lockedIds);
+export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {
+  const { lines, issues } = checkGifted(items, read, offers.list);
   const sellable = lines.filter(({ key }) => !(issues.has(key) || isGift(key)));
   const { gifts } = splitGifts(lines, issues);
   const [issue] = [...issues].flatMap(([key, problem]) =>
@@ -519,13 +475,8 @@ export function quoteLines(
   return { lines, issues, issue, ...priceLines(sellable, gifts, offers) };
 }
 
-export function priceCart(
-  items: CartItem[],
-  read: ReadLines,
-  offers: Offers,
-  lockedIds?: Set<string>,
-) {
-  const { issue, cart, code } = quoteLines(items, read, offers, lockedIds);
+export function priceCart(items: CartItem[], read: ReadLines, offers: Offers) {
+  const { issue, cart, code } = quoteLines(items, read, offers);
   return (
     issue ??
     refusal(cart, code?.problem) ?? {
@@ -534,3 +485,15 @@ export function priceCart(
     }
   );
 }
+
+export const quoteChanged = (cart: Totals<CartLine>, quote: Totals<CartLine>) =>
+  cart.totalAmount !== quote.totalAmount ||
+  cart.discountAmount !== quote.discountAmount ||
+  cart.lines.length !== quote.lines.length ||
+  cart.lines.some(
+    (line, i) =>
+      line.key !== quote.lines[i]?.key ||
+      line.variantId !== quote.lines[i]?.variantId ||
+      line.unitPrice !== quote.lines[i]?.unitPrice ||
+      line.discountAmount !== quote.lines[i]?.discountAmount,
+  );

@@ -646,7 +646,9 @@ function AssembleNote({
   let tone = "bg-muted/60";
   if (variant.slots.some(isChoice)) {
     lead = "Its stock depends on the customer’s picks.";
-  } else if (saved?.available !== null && saved?.available !== undefined) {
+  } else if (!saved) {
+    text = `${text} Save the pack to assemble some ahead.`;
+  } else if (saved.available !== null) {
     lead = readyLead(saved.ready ?? 0, saved.available);
   }
   if (saved?.stockState === "out") {
@@ -659,6 +661,7 @@ function AssembleNote({
     text = `${names} ${limiting.length === 1 ? "limits" : "limit"} it. ${text}`;
   }
   const assemblable = saved && !saved.choice && saved.available !== null;
+  const ready = saved?.ready ?? 0;
   return (
     <div
       className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg px-3 py-2.5 ${tone}`}
@@ -667,12 +670,24 @@ function AssembleNote({
         <span className="font-medium">{lead}</span> {text}
       </p>
       {assemblable ? (
-        <AssembleDialog
-          available={(saved.available ?? 0) - (saved.ready ?? 0)}
-          name={packName}
-          onAssembled={onAssembled}
-          variantId={saved.id}
-        />
+        <div className="flex shrink-0 gap-2">
+          {ready ? (
+            <AssembleDialog
+              available={ready}
+              mode="disassemble"
+              name={packName}
+              onAssembled={onAssembled}
+              variantId={saved.id}
+            />
+          ) : null}
+          <AssembleDialog
+            available={(saved.available ?? 0) - ready}
+            mode="assemble"
+            name={packName}
+            onAssembled={onAssembled}
+            variantId={saved.id}
+          />
+        </div>
       ) : null}
     </div>
   );

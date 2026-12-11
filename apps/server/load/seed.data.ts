@@ -61,7 +61,7 @@ import { writeCartSelections } from "../src/modules/carts/helpers/selections";
 import { LANGUAGES } from "../src/modules/locales/model";
 import type { Plans } from "../src/modules/orders/helpers/bundles";
 import {
-  bundleChildren,
+  orderRows,
   planVariants,
   readPlans,
 } from "../src/modules/orders/helpers/bundles";
@@ -842,21 +842,9 @@ async function seedOrders(
       oldEnough + Math.floor(random() * (buyers.length - oldEnough))
     ] as (typeof customers)[number];
     const id = nextId();
-    const lines = cart.lines.map((line) => ({
-      ...line,
-      id: nextId(),
+    const rows = orderRows(cart.lines, plans, read.linksOf, {
       orderId: id,
-    }));
-    const children = lines.flatMap((parent) => {
-      const plan = plans.get(parent.key);
-      return plan
-        ? bundleChildren(parent, plan, read.linksOf).map((child) => ({
-            ...child,
-            id: nextId(),
-            orderId: id,
-            parentId: parent.id,
-          }))
-        : [];
+      newId: nextId,
     });
     orders.push({
       order: {
@@ -872,18 +860,7 @@ async function seedOrders(
         shippingAmount: cart.shippingAmount,
         totalAmount: cart.subtotalAmount + cart.shippingAmount,
       },
-      items: lines.map(({ stock, currency, key, ...line }) => line),
-      children: children.map(({ stock, ...child }) => child),
-      stock: [
-        ...lines.filter((line) => !plans.has(line.key)),
-        ...children,
-      ].flatMap(({ id: orderItemId, stock }) =>
-        stock.map((link) => ({
-          ...link,
-          id: nextId(),
-          orderItemId,
-        })),
-      ),
+      ...rows,
     });
   }
   orders.sort(
@@ -998,10 +975,9 @@ function holdOpenOrders(tx: Tx) {
     tx
       .select({
         inventoryId: orderItemInventoryTable.inventoryId,
-        total:
-          sql<number>`sum(${orderItemTable.quantity} * ${orderItemInventoryTable.quantityPerUnit})`.as(
-            "total",
-          ),
+        total: sql<number>`sum(${orderItemInventoryTable.quantity})`.as(
+          "total",
+        ),
       })
       .from(orderItemInventoryTable)
       .innerJoin(

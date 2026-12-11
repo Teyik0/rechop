@@ -905,7 +905,7 @@ export const createTestOrder = async (
       id: Bun.randomUUIDv7(),
       orderItemId,
       inventoryId: variant.inventoryId,
-      quantityPerUnit: 1,
+      quantity: 1,
     });
     if (status === "PENDING" || status === "PAID") {
       await tx

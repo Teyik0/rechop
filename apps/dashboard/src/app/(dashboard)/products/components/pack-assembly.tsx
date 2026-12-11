@@ -1,5 +1,5 @@
+import { MAX_ASSEMBLY } from "@spice-world/server/modules/inventories/constants";
 import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import { MAX_ASSEMBLY } from "@spice-world/server/modules/inventories/model";
 import { Button } from "@spice-world/ui/components/button";
 import {
   Dialog,
@@ -28,7 +28,7 @@ import {
   TableRow,
 } from "@spice-world/ui/components/table";
 import { useQuery } from "@teyik0/furin/client";
-import { PackageCheckIcon } from "lucide-react";
+import { PackageCheckIcon, PackageOpenIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -37,6 +37,38 @@ import { api } from "../../../../lib/api";
 import { formatCount, formatStock } from "../../../../lib/format";
 
 type Ingredient = InventoryModel.assemblyStock;
+
+const MODES = {
+  assemble: {
+    verb: "Assemble",
+    busy: "Assembling…",
+    done: "assembled",
+    icon: PackageCheckIcon,
+    sign: 1,
+    moved: "Uses",
+    intro:
+      "Take the items out of their stocks now. Orders take ready-made packs first, then assemble the rest from the items.",
+    note: "Units reserved by orders stay untouched. Take packs apart to put their items back.",
+  },
+  disassemble: {
+    verb: "Take apart",
+    busy: "Taking apart…",
+    done: "taken apart",
+    icon: PackageOpenIcon,
+    sign: -1,
+    moved: "Returns",
+    intro:
+      "Put the items of ready-made packs back into their stocks, as the pack is made now.",
+    note: "Ready-made packs held by orders stay in the pack’s stock.",
+  },
+} as const;
+
+type Mode = keyof typeof MODES;
+
+const send = (mode: Mode, variantId: string, quantity: number) =>
+  mode === "assemble"
+    ? api.inventories.assembly({ variantId }).post({ quantity })
+    : api.inventories.disassembly({ variantId }).post({ quantity });
 
 const leftTone = (left: number, { perPack, lowStockAt }: Ingredient) => {
   if (left < perPack) {
@@ -54,16 +86,19 @@ const ownerOf = ({ name, productName }: Ingredient) => {
 
 export function AssembleDialog({
   name,
+  mode,
   onAssembled,
   variantId,
   available,
 }: {
   available: number;
+  mode: Mode;
   name: string;
   onAssembled: () => void;
   variantId: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { icon: Icon, verb } = MODES[mode];
   return (
     <Dialog onOpenChange={setOpen} open={open}>
       <DialogTrigger
@@ -77,12 +112,13 @@ export function AssembleDialog({
           />
         }
       >
-        <PackageCheckIcon data-icon="inline-start" />
-        Assemble…
+        <Icon data-icon="inline-start" />
+        {verb}…
       </DialogTrigger>
       <DialogContent className="sm:max-w-xl">
         {open ? (
           <AssembleForm
+            mode={mode}
             name={name}
             onDone={() => {
               setOpen(false);
@@ -97,10 +133,12 @@ export function AssembleDialog({
 }
 
 function AssembleForm({
+  mode,
   name,
   onDone,
   variantId,
 }: {
+  mode: Mode;
   name: string;
   onDone: () => void;
   variantId: string;
@@ -130,6 +168,7 @@ function AssembleForm({
   }
   return (
     <RecipeForm
+      mode={mode}
       name={name}
       onDone={onDone}
       recipe={recipe}
@@ -139,11 +178,13 @@ function AssembleForm({
 }
 
 function RecipeForm({
+  mode,
   name,
   onDone,
   recipe,
   variantId,
 }: {
+  mode: Mode;
   name: string;
   onDone: () => void;
   recipe: InventoryModel.assemblyResult;
@@ -153,28 +194,34 @@ function RecipeForm({
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const most = Math.min(recipe.available, MAX_ASSEMBLY);
+  const text = MODES[mode];
+  const ready = recipe.ready ?? 0;
+  const possible = mode === "assemble" ? recipe.available : ready;
+  const most = Math.min(possible, MAX_ASSEMBLY);
   const valid = Number.isInteger(quantity) && quantity >= 1 && quantity <= most;
   const tooMany = Number.isInteger(quantity) && quantity > most;
   const quantityProblem = tooMany
-    ? `Only ${formatCount(most)} can be assembled ${most < recipe.available ? "at once" : "now"}.`
+    ? `Only ${formatCount(most)} can be ${text.done} ${most < possible ? "at once" : "now"}.`
     : problem;
+  const packs = valid ? quantity : 0;
   const submit = async () => {
     if (!valid) {
-      setProblem(`Assemble from 1 to ${formatCount(most)}.`);
+      setProblem(`${text.verb} from 1 to ${formatCount(most)}.`);
       return;
     }
     setBusy(true);
     try {
-      const { data: stock, error: refused } = await api.inventories
-        .assembly({ variantId })
-        .post({ quantity });
+      const { data: stock, error: refused } = await send(
+        mode,
+        variantId,
+        quantity,
+      );
       if (refused) {
         toastProblem(refused.value);
         return;
       }
       toast.success(
-        `${formatCount(quantity)} ${quantity === 1 ? "pack" : "packs"} assembled: ${formatCount(stock.quantity)} ready.`,
+        `${formatCount(quantity)} ${quantity === 1 ? "pack" : "packs"} ${text.done}: ${formatCount(stock.quantity)} ready.`,
       );
       onDone();
     } finally {
@@ -193,12 +240,9 @@ function RecipeForm({
     >
       <DialogHeader>
         <DialogTitle>
-          Assemble <span className="first-letter:uppercase">{name}</span>
+          {text.verb} <span className="first-letter:uppercase">{name}</span>
         </DialogTitle>
-        <DialogDescription>
-          Take the items out of their stocks now. Orders take ready-made packs
-          first, then assemble the rest from the items.
-        </DialogDescription>
+        <DialogDescription>{text.intro}</DialogDescription>
       </DialogHeader>
 
       <div className="grid gap-4 sm:grid-cols-[9rem_1fr] sm:items-start">
@@ -217,20 +261,19 @@ function RecipeForm({
             type="number"
             value={Number.isNaN(quantity) ? "" : quantity}
           />
-          <FieldDescription>
-            {formatCount(recipe.available)} possible
-          </FieldDescription>
+          <FieldDescription>{formatCount(possible)} possible</FieldDescription>
           {quantityProblem ? <FieldError>{quantityProblem}</FieldError> : null}
         </Field>
-        <ReadyCount added={valid ? quantity : 0} ready={recipe.ready ?? 0} />
+        <ReadyCount added={text.sign * packs} ready={ready} />
       </div>
 
-      <RecipeTable packs={valid ? quantity : 0} stocks={recipe.stocks} />
+      <RecipeTable
+        change={-text.sign * packs}
+        moved={text.moved}
+        stocks={recipe.stocks}
+      />
 
-      <p className="text-muted-foreground text-sm">
-        Units reserved by orders stay untouched. To undo, count or write off the
-        stocks.
-      </p>
+      <p className="text-muted-foreground text-sm">{text.note}</p>
 
       <DialogFooter>
         <DialogClose render={<Button type="button" variant="outline" />}>
@@ -238,8 +281,8 @@ function RecipeForm({
         </DialogClose>
         <Button disabled={busy} type="submit">
           {busy
-            ? "Assembling…"
-            : `Assemble ${valid ? formatCount(quantity) : ""}`.trim()}
+            ? text.busy
+            : `${text.verb} ${valid ? formatCount(quantity) : ""}`.trim()}
         </Button>
       </DialogFooter>
     </form>
@@ -267,10 +310,12 @@ function ReadyCount({ added, ready }: { added: number; ready: number }) {
 }
 
 function RecipeTable({
-  packs,
+  change,
+  moved,
   stocks,
 }: {
-  packs: number;
+  change: number;
+  moved: string;
   stocks: Ingredient[];
 }) {
   return (
@@ -280,14 +325,14 @@ function RecipeTable({
           <TableRow className="hover:bg-transparent">
             <TableHead>Stock</TableHead>
             <TableHead className="text-right">Per pack</TableHead>
-            <TableHead className="text-right">Uses</TableHead>
+            <TableHead className="text-right">{moved}</TableHead>
             <TableHead className="text-right">Left after</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {stocks.map((stock) => {
-            const uses = stock.perPack * packs;
-            const left = stock.quantity - uses;
+            const uses = stock.perPack * Math.abs(change);
+            const left = stock.quantity + stock.perPack * change;
             return (
               <TableRow key={stock.inventoryId}>
                 <TableCell>
@@ -304,13 +349,13 @@ function RecipeTable({
                   {formatStock(stock.perPack, stock.dimension)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {packs ? formatStock(uses, stock.dimension) : "—"}
+                  {change ? formatStock(uses, stock.dimension) : "—"}
                 </TableCell>
                 <TableCell
-                  className={`text-right tabular-nums ${packs ? leftTone(left, stock) : ""}`}
+                  className={`text-right tabular-nums ${change ? leftTone(left, stock) : ""}`}
                 >
                   {formatStock(stock.quantity, stock.dimension)} →{" "}
-                  {packs ? formatStock(left, stock.dimension) : "—"}
+                  {change ? formatStock(left, stock.dimension) : "—"}
                 </TableCell>
               </TableRow>
             );

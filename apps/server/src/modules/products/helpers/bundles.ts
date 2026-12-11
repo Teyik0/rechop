@@ -1,11 +1,10 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias, union } from "drizzle-orm/pg-core";
 
 import {
   bundleSlotOptionTable,
   bundleSlotTable,
-  inventoryTable,
   productTable,
   productVariantTable,
   variantInventoryTable,
@@ -20,6 +19,7 @@ import {
   offersMoved,
   stockOfProducts,
 } from "./choice";
+import { drawsReady, readyStockId } from "./ready";
 import {
   adjustedConsumers,
   lockProducts,
@@ -89,37 +89,11 @@ export async function drawnBy(tx: Pick<Tx, "select">, variantIds: string[]) {
       .from(variantInventoryTable)
       .where(inArray(variantInventoryTable.variantId, variantIds)),
     tx
-      .select({
-        inventoryId: sql<string>`${productVariantTable.readyStockId}`.as(
-          "inventoryId",
-        ),
-      })
+      .select({ inventoryId: readyStockId })
       .from(productVariantTable)
-      .where(
-        and(
-          inArray(productVariantTable.id, variantIds),
-          isNotNull(productVariantTable.readyStockId),
-        ),
-      ),
+      .where(and(inArray(productVariantTable.id, variantIds), drawsReady())),
   );
   return rows.map((row) => row.inventoryId);
-}
-
-export async function readyStocksOf(tx: Tx, variantIds: string[]) {
-  return variantIds.length
-    ? await tx
-        .select({
-          variantId: productVariantTable.id,
-          inventoryId: inventoryTable.id,
-          quantity: inventoryTable.onHand,
-        })
-        .from(productVariantTable)
-        .innerJoin(
-          inventoryTable,
-          eq(inventoryTable.id, productVariantTable.readyStockId),
-        )
-        .where(inArray(productVariantTable.id, variantIds))
-    : [];
 }
 
 export const readComponents = async (

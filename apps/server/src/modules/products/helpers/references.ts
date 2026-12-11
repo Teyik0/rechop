@@ -1,11 +1,10 @@
 import { db } from "@spice-world/server/lib/db";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, inArray } from "drizzle-orm";
 
 import {
   collectionTable,
   inventoryTable,
   localeTable,
-  productTable,
 } from "../../../../drizzle/schema";
 import { localeColumns } from "../../locales/helpers/queries";
 import { translationProblems } from "../../locales/helpers/translations";
@@ -17,6 +16,7 @@ import {
   ReadyStockInBundle,
   StockNotFound,
 } from "../errors";
+import { isReadyStock } from "./ready";
 
 const missingFrom = async (
   table: typeof collectionTable | typeof inventoryTable,
@@ -39,14 +39,10 @@ const readyStocks = async (ids: string[]) =>
         await db
           .select({ id: inventoryTable.id })
           .from(inventoryTable)
-          .innerJoin(
-            productTable,
-            eq(productTable.id, inventoryTable.productId),
-          )
           .where(
             and(
               inArray(inventoryTable.id, ids),
-              eq(productTable.kind, "BUNDLE"),
+              isReadyStock(inventoryTable.id),
             ),
           )
       ).map(({ id }) => id)

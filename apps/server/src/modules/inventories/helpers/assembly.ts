@@ -1,6 +1,5 @@
 import type { db, Tx } from "@spice-world/server/lib/db";
-import { and, asc, eq, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { and, asc, eq } from "drizzle-orm";
 
 import {
   bundleVariantTranslationTable,
@@ -14,12 +13,11 @@ import { inDefaultLocale } from "../../locales/helpers/queries";
 import { RELINKED } from "../../products/constants";
 import { choiceVariants } from "../../products/helpers/choice";
 import { available } from "../../products/helpers/listing";
+import { packsFrom, readyStocksOf } from "../../products/helpers/ready";
 import { lockStock } from "../../products/helpers/stock";
 import { PackNotAssemblable, PackVariantNotFound } from "../errors";
 import type * as InventoryModel from "../model";
 import { state, translationOf } from "./queries";
-
-const readyStock = alias(inventoryTable, "readyStock");
 
 export async function readRecipe(
   tx: Tx | typeof db,
@@ -31,14 +29,9 @@ export async function readRecipe(
     .select({
       productId: productVariantTable.productId,
       kind: productTable.kind,
-      readyStockId: productVariantTable.readyStockId,
-      ready: sql<
-        number | null
-      >`${readyStock.onHand} - ${readyStock.reserved}`.mapWith(Number),
     })
     .from(productVariantTable)
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
-    .leftJoin(readyStock, eq(readyStock.id, productVariantTable.readyStockId))
     .where(eq(productVariantTable.id, variantId));
   if (pack?.kind !== "BUNDLE") {
     return new PackVariantNotFound();
@@ -72,14 +65,13 @@ export async function readRecipe(
       "This pack draws from no tracked stock: there is nothing to assemble it from.",
     );
   }
+  const [ready] = await readyStocksOf(tx, [variantId]);
   return {
     variantId,
     productId: pack.productId,
-    readyStockId: pack.readyStockId,
-    ready: pack.readyStockId ? pack.ready : null,
-    available: Math.min(
-      ...stocks.map(({ quantity, perPack }) => Math.floor(quantity / perPack)),
-    ),
+    readyStockId: ready?.inventoryId ?? null,
+    ready: ready?.left ?? null,
+    available: packsFrom(stocks) ?? 0,
     stocks,
   };
 }
@@ -136,6 +128,7 @@ export async function readyStockOf(
     productId,
     name: `${(named?.name ?? "pack").slice(0, 70)} ready-made ${id.slice(-6)}`,
     dimension: "COUNT",
+    lowStockAt: 1,
   });
   await tx
     .update(productVariantTable)
