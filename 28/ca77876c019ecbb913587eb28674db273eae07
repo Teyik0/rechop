@@ -1,0 +1,19 @@
+apps/server/tests/auth-methods.test.ts
+  s_aef5ee44181944::t_4a525319bb5ae2 386-389,392,397
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "28ca77876c019ecbb913587eb28674db273eae07",
+  "prompts": {},
+  "sessions": {
+    "s_aef5ee44181944": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4910bacf-e875-4a82-88a8-2324674507f0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
