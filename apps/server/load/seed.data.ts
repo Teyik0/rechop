@@ -751,6 +751,7 @@ async function seedLines(
         inventoryId ? [{ inventoryId, left: Number.POSITIVE_INFINITY }] : [],
       ),
     ),
+    ready: new Map<string, { inventoryId: string; left: number }>(),
     plans,
   };
 }

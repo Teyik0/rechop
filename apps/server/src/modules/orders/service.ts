@@ -66,6 +66,7 @@ import {
   lockPicked,
   pickedProducts,
   planVariants,
+  readyParts,
 } from "./helpers/bundles";
 import type { CartItem } from "./helpers/cart";
 import {
@@ -288,7 +289,7 @@ export const orderService = {
             totalAmount: cart.totalAmount,
             shippingAddress,
           });
-          const lines = cart.lines.map((line) => ({
+          const lines = cart.lines.flatMap(readyParts).map((line) => ({
             ...line,
             id: Bun.randomUUIDv7(),
             orderId,
@@ -309,12 +310,17 @@ export const orderService = {
           }
           await tx
             .insert(orderItemTable)
-            .values(lines.map(({ stock, currency, key, ...line }) => line));
+            .values(
+              lines.map(
+                ({ stock, currency, key, ready, fromReady, ...line }) => line,
+              ),
+            );
           const children = lines.flatMap((parent) => {
             const plan = read.plans.get(parent.key);
             return plan
               ? bundleChildren(parent, plan, read.linksOf).map((child) => ({
                   ...child,
+                  stock: parent.fromReady ? [] : child.stock,
                   id: Bun.randomUUIDv7(),
                   orderId,
                   parentId: parent.id,
@@ -327,7 +333,22 @@ export const orderService = {
               .values(children.map(({ stock, ...child }) => child));
           }
           const reserved = [
-            ...lines.filter((line) => !read.plans.has(line.key)),
+            ...lines.flatMap((line) => {
+              if (line.fromReady && line.ready) {
+                return [
+                  {
+                    id: line.id,
+                    stock: [
+                      {
+                        inventoryId: line.ready.inventoryId,
+                        quantityPerUnit: 1,
+                      },
+                    ],
+                  },
+                ];
+              }
+              return read.plans.has(line.key) ? [] : [line];
+            }),
             ...children,
           ].flatMap(({ id, stock }) =>
             stock.map((link) => ({

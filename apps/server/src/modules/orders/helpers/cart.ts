@@ -49,6 +49,7 @@ export type CartLine = Omit<
   variantId: string;
   currency: (typeof productVariantTable.$inferSelect)["currency"];
   stock: { inventoryId: string; quantityPerUnit: number }[];
+  ready: { inventoryId: string; quantity: number } | null;
 };
 
 export interface CartItem {
@@ -113,6 +114,20 @@ export const readStock = (tx: Tx | typeof db, variantIds: string[]) =>
     )
     .where(inArray(variantInventoryTable.variantId, variantIds));
 
+const readReady = (tx: Tx | typeof db, variantIds: string[]) =>
+  tx
+    .select({
+      variantId: productVariantTable.id,
+      inventoryId: inventoryTable.id,
+      left: available.mapWith(Number),
+    })
+    .from(productVariantTable)
+    .innerJoin(
+      inventoryTable,
+      eq(inventoryTable.id, productVariantTable.readyStockId),
+    )
+    .where(inArray(productVariantTable.id, variantIds));
+
 export async function readLines(
   tx: Tx | typeof db,
   items: CartItem[],
@@ -125,6 +140,7 @@ export async function readLines(
       links: [],
       linksOf: new Map<string, StockLink[]>(),
       levels: [],
+      ready: new Map<string, { inventoryId: string; left: number }>(),
       plans: new Map() as Plans,
     };
   }
@@ -137,6 +153,14 @@ export async function readLines(
     ),
   ];
   const links = await readStock(tx, [...variantIds, ...planVariants(plans)]);
+  const packs = [
+    ...new Set(
+      items.flatMap(({ key, variantId }) =>
+        plans.get(key)?.choice === false ? [variantId] : [],
+      ),
+    ),
+  ];
+  const ready = packs.length ? await readReady(tx, packs) : [];
   return {
     rows: await readCart(tx, variantIds, locale),
     links,
@@ -150,14 +174,21 @@ export async function readLines(
           .from(inventoryTable)
           .where(inArray(inventoryTable.id, direct))
       : [],
+    ready: new Map(
+      ready.map(({ variantId, ...stock }) => [variantId, stock] as const),
+    ),
     plans,
   };
 }
 
 export type ReadLines = Awaited<ReturnType<typeof readLines>>;
 
-export const lineInventories = ({ links, levels }: ReadLines) => [
-  ...new Set([...links, ...levels].map(({ inventoryId }) => inventoryId)),
+export const lineInventories = ({ links, levels, ready }: ReadLines) => [
+  ...new Set(
+    [...links, ...levels, ...ready.values()].map(
+      ({ inventoryId }) => inventoryId,
+    ),
+  ),
 ];
 
 type LineIssue =
@@ -200,7 +231,13 @@ function shortIssue(
     variantId,
     chosen,
     stock,
-  }: { variantId: string; chosen: Set<string>; stock: Stock },
+    ready,
+  }: {
+    variantId: string;
+    chosen: Set<string>;
+    stock: Stock;
+    ready: number;
+  },
   demand: Map<string, number>,
 ) {
   const rooms = stock.map(({ inventoryId, quantityPerUnit, left }) => ({
@@ -210,9 +247,10 @@ function shortIssue(
       0,
     ),
   }));
-  const room = Math.min(...rooms.map((one) => one.room));
+  const room = ready + Math.min(...rooms.map((one) => one.room));
   const empty = rooms.filter((one) => !one.room);
-  return empty.length &&
+  return !ready &&
+    empty.length &&
     empty.every(({ inventoryId }) => chosen.has(inventoryId))
     ? new ChoiceOutOfStock(variantId)
     : new InsufficientStock(
@@ -221,9 +259,88 @@ function shortIssue(
       );
 }
 
+interface ReadyShare {
+  left: number;
+  stock: { inventoryId: string; left: number } | undefined;
+  take: number;
+}
+
+function readyShare(
+  stock: ReadyShare["stock"],
+  quantity: number,
+  leftOf: Map<string, number>,
+  demand: Map<string, number>,
+): ReadyShare {
+  const left = stock
+    ? Math.max(
+        (leftOf.get(stock.inventoryId) ?? 0) -
+          (demand.get(stock.inventoryId) ?? 0),
+        0,
+      )
+    : 0;
+  return { stock, left, take: Math.min(quantity, left) };
+}
+
+function claim(
+  demand: Map<string, number>,
+  stock: Stock,
+  quantity: number,
+  share: ReadyShare,
+) {
+  const assembled = quantity - share.take;
+  const needs = stock.map(({ inventoryId, quantityPerUnit, left }) => ({
+    inventoryId,
+    left,
+    needed: (demand.get(inventoryId) ?? 0) + assembled * quantityPerUnit,
+  }));
+  if (needs.some(({ left, needed }) => left < needed)) {
+    return false;
+  }
+  for (const { inventoryId, needed } of needs) {
+    demand.set(inventoryId, needed);
+  }
+  if (share.stock && share.take) {
+    const { inventoryId } = share.stock;
+    demand.set(inventoryId, (demand.get(inventoryId) ?? 0) + share.take);
+  }
+  return true;
+}
+
+function lineOf(
+  key: string,
+  variant: ReadLines["rows"][number],
+  plan: Plan | undefined,
+  quantity: number,
+  stock: Stock,
+  share: ReadyShare,
+): CartLine {
+  const unitPrice = variant.price + (plan?.surcharge ?? 0);
+  return {
+    key,
+    configKey: chosenKey(plan),
+    productId: variant.productId,
+    productName: variant.productName,
+    variantId: variant.id,
+    variantName: variant.label,
+    variantSku: variant.sku,
+    currency: variant.currency,
+    stock: stock.map(({ inventoryId, quantityPerUnit }) => ({
+      inventoryId,
+      quantityPerUnit,
+    })),
+    unitPrice,
+    quantity,
+    totalPrice: unitPrice * quantity,
+    discountAmount: 0,
+    ready: share.stock
+      ? { inventoryId: share.stock.inventoryId, quantity: share.take }
+      : null,
+  };
+}
+
 export function checkLines(
   items: CartItem[],
-  { rows, links, linksOf, levels, plans }: ReadLines,
+  { rows, links, linksOf, levels, plans, ready }: ReadLines,
   lockedIds?: Set<string>,
 ) {
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -235,9 +352,13 @@ export function checkLines(
     variantId: string;
     chosen: Set<string>;
     stock: Stock;
+    ready: number;
   }[] = [];
   const leftOf = new Map(
-    [...links, ...levels].map(({ inventoryId, left }) => [inventoryId, left]),
+    [...links, ...levels, ...ready.values()].map(({ inventoryId, left }) => [
+      inventoryId,
+      left,
+    ]),
   );
   for (const { key, variantId, quantity } of items) {
     const variant = byId.get(variantId);
@@ -252,46 +373,27 @@ export function checkLines(
           left: leftOf.get(link.inventoryId) ?? 0,
         }))
       : (linksOf.get(variantId) ?? []);
-    const unitPrice = variant.price + (plan?.surcharge ?? 0);
-    lines.push({
-      key,
-      configKey: chosenKey(plan),
-      productId: variant.productId,
-      productName: variant.productName,
-      variantId,
-      variantName: variant.label,
-      variantSku: variant.sku,
-      currency: variant.currency,
-      stock: stock.map(({ inventoryId, quantityPerUnit }) => ({
-        inventoryId,
-        quantityPerUnit,
-      })),
-      unitPrice,
-      quantity,
-      totalPrice: unitPrice * quantity,
-      discountAmount: 0,
-    });
-    const issue = lineIssue(variant, plan, stock, lockedIds);
+    const share = readyShare(ready.get(variantId), quantity, leftOf, demand);
+    const line = lineOf(key, variant, plan, quantity, stock, share);
+    lines.push(line);
+    const issue = lineIssue(
+      variant,
+      plan,
+      share.stock ? [...stock, { ...share.stock, quantityPerUnit: 1 }] : stock,
+      lockedIds,
+    );
     if (issue) {
       issues.set(key, issue);
       continue;
     }
-    const needs = stock.map(({ inventoryId, quantityPerUnit, left }) => ({
-      inventoryId,
-      left,
-      needed: (demand.get(inventoryId) ?? 0) + quantity * quantityPerUnit,
-    }));
-    if (needs.some(({ left, needed }) => left < needed)) {
+    if (!claim(demand, stock, quantity, share)) {
       short.push({
         key,
         variantId,
         chosen: chosenStock(plan, linksOf),
         stock,
+        ready: share.left,
       });
-      continue;
-    }
-    for (const { inventoryId, needed } of needs) {
-      demand.set(inventoryId, needed);
     }
   }
   for (const line of short) {

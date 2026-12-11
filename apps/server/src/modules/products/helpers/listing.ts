@@ -64,6 +64,8 @@ export async function refreshListing(
     : [];
   const packs = packStats(tx, among, fillChoices(draws));
   const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
+  const ready = alias(inventoryTable, "ready");
+  const readyLeft = sql`max(${ready.onHand} - ${ready.reserved})`;
   const variants = tx
     .select({
       productId: productVariantTable.productId,
@@ -73,10 +75,10 @@ export async function refreshListing(
         ),
       alone: sql<boolean>`not ${productVariantTable.bundleOnly}`.as("alone"),
       sellable:
-        sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${available} >= ${quantityPerUnit}), true) end`.as(
+        sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${available} >= ${quantityPerUnit}), true) or coalesce(${readyLeft} >= 1, false) end`.as(
           "sellable",
         ),
-      low: sql<boolean>`case when ${choice} then bool_or(${packs.low}) else coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId} or ${productTable.kind} = 'BUNDLE'), false) end`.as(
+      low: sql<boolean>`case when ${choice} then bool_or(${packs.low}) else coalesce(bool_or(${available} <= ${lowStockAt}) filter (where ${inventoryTable.productId} = ${productVariantTable.productId} or ${productTable.kind} = 'BUNDLE'), false) and coalesce(${readyLeft} <= max(${ready.lowStockAt}), true) end`.as(
         "low",
       ),
     })
@@ -100,6 +102,7 @@ export async function refreshListing(
       eq(inventoryTable.id, variantInventoryTable.inventoryId),
     )
     .leftJoin(packs, eq(packs.variantId, productVariantTable.id))
+    .leftJoin(ready, eq(ready.id, productVariantTable.readyStockId))
     .where(among(productVariantTable.productId))
     .groupBy(productVariantTable.id)
     .as("variants");

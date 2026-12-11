@@ -136,3 +136,50 @@ export const patchBody = t.Union([
   t.ObjectClosed({ count: stockAmount }),
 ]);
 export type patchBody = UnwrapSchema<typeof patchBody>;
+
+export const MAX_ASSEMBLY = 10_000;
+
+export const assemblyParams = t.Object({ variantId: uuid });
+export type assemblyParams = UnwrapSchema<typeof assemblyParams>;
+
+export const assemblyStock = t.ObjectClosed({
+  inventoryId: uuid,
+  name: stockName,
+  productName: t.Nullable(t.String()),
+  dimension: stockDimension,
+  perPack: quantityPerUnit,
+  quantity: t.Integer({
+    minimum: 0,
+    description: "What the stock can still sell: on hand minus reserved.",
+  }),
+  lowStockAt: stockAmount,
+  state: stockState,
+});
+export type assemblyStock = UnwrapSchema<typeof assemblyStock>;
+
+export const assemblyResult = t.ObjectClosed({
+  variantId: uuid,
+  productId: uuid,
+  readyStockId: t.Nullable(uuid, {
+    description:
+      "The pack's own stock of ready-made packs, created by the first assembly.",
+  }),
+  ready: t.Nullable(t.Integer({ minimum: 0 }), {
+    description:
+      "Ready-made packs not yet sold, or null before the first assembly.",
+  }),
+  available: t.Integer({
+    minimum: 0,
+    description: "How many more packs the item stocks can make now.",
+  }),
+  stocks: t.ArrayUnbounded(assemblyStock, {
+    description:
+      "What one pack takes from each stock, in the stock's base unit.",
+  }),
+});
+export type assemblyResult = UnwrapSchema<typeof assemblyResult>;
+
+export const assembleBody = t.ObjectClosed({
+  quantity: t.Integer({ minimum: 1, maximum: MAX_ASSEMBLY }),
+});
+export type assembleBody = UnwrapSchema<typeof assembleBody>;

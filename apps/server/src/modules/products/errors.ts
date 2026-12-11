@@ -214,6 +214,14 @@ export class VariantReserved extends HTTPError.id(
   "Conflict",
 ) {}
 
+export class PackReadyLeft extends HTTPError.id("PACK_READY_LEFT", "Conflict") {
+  constructor(variantId: string, ready: number) {
+    super(
+      `${ready} ready-made packs of variant ${variantId} are in stock: sell them or set their stock to 0 before changing what the variant holds or deleting it`,
+    );
+  }
+}
+
 export class ProductReserved extends HTTPError.id(
   "PRODUCT_RESERVED",
   "Conflict",

@@ -71,6 +71,46 @@ export const inventoryRouter = new Elysia({
       return outcome;
     },
   )
+  .get(
+    "/assembly/:variantId",
+    {
+      access: "admin",
+      params: InventoryModel.assemblyParams,
+      response: { 200: InventoryModel.assemblyResult },
+      mcp: {
+        name: "get_pack_recipe",
+        description:
+          "Read what one variant of a fixed pack takes from each stock, how many more packs the stocks can make now and how many ready-made packs are left, before assemble_packs.",
+      },
+    },
+    async ({ params }) => await inventoryService.recipe(params),
+  )
+  .post(
+    "/assembly/:variantId",
+    {
+      access: "admin",
+      params: InventoryModel.assemblyParams,
+      body: InventoryModel.assembleBody,
+      response: { 200: InventoryModel.inventoryResult },
+      mcp: {
+        name: "assemble_packs",
+        description:
+          "Assemble ready-made packs ahead of orders: take quantity packs' worth of each item out of their stocks and add quantity to the pack variant's own ready-made stock, created on the first assembly. Orders take ready-made packs first. Only a fixed pack variant can be assembled, and its items cannot change while ready-made packs are left. Irreversible: correct the stocks with update_inventory.",
+      },
+    },
+    async ({ params, body, invalidate }) => {
+      const outcome = await inventoryService.assemble({ ...params, ...body });
+      if (!(outcome instanceof Error)) {
+        invalidate("/products");
+        invalidate("/products/facets");
+        invalidate("/inventories");
+        invalidate("/inventories/facets");
+        invalidate("/inventories/:id");
+        invalidate("/inventories/assembly/:variantId");
+      }
+      return outcome;
+    },
+  )
   .guard({ schema: "merge", params: uuidGuard })
   .get(
     "/:id",

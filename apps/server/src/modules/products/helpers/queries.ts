@@ -293,6 +293,7 @@ export async function find(
               },
             },
           },
+          readyStock: { columns: countedStock },
           stock: {
             columns: { inventoryId: true, quantityPerUnit: true },
             orderBy: { inventoryId: "asc" },
@@ -394,32 +395,40 @@ export async function find(
     collectionIds: collections.map((c) => c.collectionId),
   };
   const offering = await offeringPacks(tx, product);
-  const stocked = variants.map(({ stock, holders, ...variant }) => {
+  const stocked = variants.map(({ stock, holders, readyStock, ...variant }) => {
     const drawn = stock.map(({ quantityPerUnit, inventory }) => ({
       quantityPerUnit,
       productId: inventory.productId,
       quantity: inventory.onHand - inventory.reserved,
       lowStockAt: inventory.lowStockAt,
     }));
-    const units = drawn.length
+    const assemblable = drawn.length
       ? Math.min(
           ...drawn.map(({ quantityPerUnit, quantity }) =>
             Math.floor(quantity / quantityPerUnit),
           ),
         )
       : null;
+    const ready = readyStock && readyStock.onHand - readyStock.reserved;
+    const units =
+      assemblable === null || ready === null
+        ? assemblable
+        : assemblable + ready;
+    const componentsLow = drawn.some(
+      ({ productId, quantity, lowStockAt }) =>
+        (product.kind === "BUNDLE" || productId === product.id) &&
+        quantity <= lowStockAt,
+    );
     return {
       ...variant,
       bundles: packsOf([...holders, ...offering]),
       stock,
+      ready,
       available: units,
       stockState: stateOf(
         units,
-        drawn.some(
-          ({ productId, quantity, lowStockAt }) =>
-            (product.kind === "BUNDLE" || productId === product.id) &&
-            quantity <= lowStockAt,
-        ),
+        componentsLow &&
+          (readyStock === null || (ready ?? 0) <= readyStock.lowStockAt),
       ),
     };
   });
@@ -440,8 +449,10 @@ export async function find(
           slots,
           bundleOnly: ___,
           bundles: ____,
+          ready,
           ...variant
         }) => ({
+          ready,
           ...variant,
           ...bundleVariantView(slots, {
             ...variant,
@@ -488,7 +499,14 @@ export async function find(
       a.id.localeCompare(b.id),
     ),
     variants: stocked.map(
-      ({ stock, attributeValues, names: _, slots: __, ...variant }) => ({
+      ({
+        stock,
+        attributeValues,
+        names: _,
+        slots: __,
+        ready: ___,
+        ...variant
+      }) => ({
         ...variant,
         attributeValues: attributeValues.map(
           ({ translations: values, ...value }) => ({

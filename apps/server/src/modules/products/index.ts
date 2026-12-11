@@ -106,7 +106,7 @@ const publicBundle = (
   ...product,
   ...(translations[locale] as NonNullable<(typeof translations)[languageCode]>),
   variants: variants.map(
-    ({ available: _available, names, slots, ...variant }) => ({
+    ({ available: _available, ready: _ready, names, slots, ...variant }) => ({
       ...variant,
       name: resolveText(names, locale),
       slots: slots.map(({ options, ...slot }) => ({

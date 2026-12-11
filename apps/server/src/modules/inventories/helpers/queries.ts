@@ -1,6 +1,6 @@
 import type { Tx } from "@spice-world/server/lib/db";
 import { db } from "@spice-world/server/lib/db";
-import type { SQL } from "drizzle-orm";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 import {
   and,
   count,
@@ -13,11 +13,13 @@ import {
   sql,
 } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
+import { unionAll } from "drizzle-orm/pg-core";
 
 import {
   imageTable,
   inventoryTable,
   productTranslationTable,
+  productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { inDefaultLocale } from "../../locales/helpers/queries";
@@ -27,7 +29,7 @@ import { URGENCY } from "../constants";
 import type * as InventoryModel from "../model";
 
 export const { productId, urgency } = inventoryTable;
-const state = sql<
+export const state = sql<
   InventoryModel.inventoryResult["state"]
 >`case ${urgency} when 0 then 'out' when 1 then 'low' else 'in' end`;
 export const inState = (value: keyof typeof URGENCY) =>
@@ -64,13 +66,33 @@ export const owned = (owner?: InventoryModel.facetsQuery["owner"]) =>
 export const onSale = (sale?: InventoryModel.facetsQuery["sale"]) =>
   sale && eq(inventoryTable.selling, sale === "selling");
 
+export const consumers = (inventoryId: SQLWrapper) =>
+  unionAll(
+    db
+      .select({
+        productId: variantInventoryTable.productId,
+        variantId: variantInventoryTable.variantId,
+        quantityPerUnit: variantInventoryTable.quantityPerUnit,
+      })
+      .from(variantInventoryTable)
+      .where(eq(variantInventoryTable.inventoryId, inventoryId)),
+    db
+      .select({
+        productId: productVariantTable.productId,
+        variantId: productVariantTable.id,
+        quantityPerUnit: sql<number>`1`.mapWith(Number).as("quantityPerUnit"),
+      })
+      .from(productVariantTable)
+      .where(eq(productVariantTable.readyStockId, inventoryId)),
+  ).as("consumers");
+
+const drawing = consumers(inventoryTable.id);
 const usedBy = db
   .select({
-    products: countDistinct(variantInventoryTable.productId).as("products"),
+    products: countDistinct(drawing.productId).as("products"),
     variants: count().as("variants"),
   })
-  .from(variantInventoryTable)
-  .where(eq(variantInventoryTable.inventoryId, inventoryTable.id))
+  .from(drawing)
   .as("usedBy");
 
 export const coverOf = (owner: AnyPgColumn) =>

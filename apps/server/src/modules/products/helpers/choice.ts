@@ -321,6 +321,23 @@ export function stockUses(tx: Pick<Tx, "select">, inventoryIds?: string[]) {
           isChoice(bundleSlotTable.bundleVariantId),
         ),
       ),
+    tx
+      .select({
+        inventoryId: sql<string>`${productVariantTable.readyStockId}`.as(
+          "inventoryId",
+        ),
+        least: sql<number>`1::bigint`.as("least"),
+        most: sql<number>`1::bigint`.as("most"),
+        productId: sql<string>`${productVariantTable.productId}`.as(
+          "productId",
+        ),
+      })
+      .from(productVariantTable)
+      .where(
+        inventoryIds
+          ? inArray(productVariantTable.readyStockId, inventoryIds)
+          : isNotNull(productVariantTable.readyStockId),
+      ),
   ).as("uses");
 }
 

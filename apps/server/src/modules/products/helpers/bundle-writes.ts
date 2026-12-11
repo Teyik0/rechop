@@ -1,10 +1,14 @@
 import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
 import { catchConstraints, db } from "@spice-world/server/lib/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { status } from "elysia";
 
-import { localeTable, productTable } from "../../../../drizzle/schema";
+import {
+  inventoryTable,
+  localeTable,
+  productTable,
+} from "../../../../drizzle/schema";
 import { writeCartSelections } from "../../carts/helpers/selections";
 import { CollectionFull } from "../../collections/errors";
 import { patchProblem } from "../../errors";
@@ -27,6 +31,7 @@ import {
   BundleStockTooLarge,
   BundleVariantNameTaken,
   InvalidBundle,
+  PackReadyLeft,
   ProductCollectionNotFound,
   ProductNameTaken,
   StockNotFound,
@@ -54,7 +59,7 @@ import { refreshBundleStock } from "./bundle-stock";
 import type { ProductOf } from "./bundle-variants";
 import { insertBundleVariants, writeBundleVariants } from "./bundle-variants";
 import type { Components } from "./bundles";
-import { lockBundleWrite, readComponents } from "./bundles";
+import { lockBundleWrite, readComponents, readyStocksOf } from "./bundles";
 import {
   applyCollections,
   planCollections,
@@ -114,6 +119,26 @@ const droppedChoices = ({
     (slots?.update ?? []).flatMap(({ options }) => options?.delete ?? []),
   ),
 });
+
+const recomposed = (slots: ProductModel.slotOperations | undefined) =>
+  Boolean(
+    slots?.create?.length ||
+    slots?.delete?.length ||
+    slots?.update?.some(
+      ({ quantity, options }) =>
+        quantity !== undefined ||
+        options?.create?.length ||
+        options?.delete?.length,
+    ),
+  );
+
+const recomposedVariants = ({
+  update = [],
+  delete: deleted = [],
+}: ProductModel.bundleVariantOperations) => [
+  ...deleted,
+  ...update.filter(({ slots }) => recomposed(slots)).map(({ id }) => id),
+];
 
 const productsOf = (components: Components): ProductOf =>
   new Map(components.map((component) => [component.id, component.productId]));
@@ -478,6 +503,11 @@ async function lockBundlePatch(
   if (reserved) {
     return reserved;
   }
+  const ready = await readyStocksOf(tx, recomposedVariants(vOps));
+  const left = ready.find(({ quantity }) => quantity > 0);
+  if (left) {
+    return new PackReadyLeft(left.variantId, left.quantity);
+  }
   const statusChanged =
     requestedStatus !== undefined && requestedStatus !== current.status;
   const refused = await componentsReady(tx, {
@@ -489,7 +519,15 @@ async function lockBundlePatch(
       current.status === "ARCHIVED" &&
       requestedStatus !== "ARCHIVED",
   });
-  return refused ?? { locales, locked };
+  return (
+    refused ?? {
+      locales,
+      locked,
+      emptied: ready
+        .filter(({ variantId }) => vOps.delete?.includes(variantId))
+        .map(({ inventoryId }) => inventoryId),
+    }
+  );
 }
 
 export async function patchBundle(
@@ -559,6 +597,11 @@ export async function patchBundle(
           vOps,
           productsOf(await readComponents(tx, sent)),
         );
+        if (ready.emptied.length) {
+          await tx
+            .delete(inventoryTable)
+            .where(inArray(inventoryTable.id, ready.emptied));
+        }
         shown = await refreshBundleStock(tx, touched);
         await refreshPerUnit(tx, [...ready.locked]);
         await refreshListing(tx, [id]);

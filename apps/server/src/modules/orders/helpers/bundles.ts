@@ -390,6 +390,7 @@ export type ChildLine = Omit<
   | "discountAmount"
   | "key"
   | "productId"
+  | "ready"
   | "variantId"
 > & {
   allocatedAmount: number;
@@ -428,6 +429,23 @@ export function packStock(plan: Plan, links: StockLinks) {
   return [...perPack].map(([inventoryId, quantityPerUnit]) => ({
     inventoryId,
     quantityPerUnit,
+  }));
+}
+
+export function readyParts(line: CartLine) {
+  const ready = line.ready?.quantity ?? 0;
+  if (!ready || ready === line.quantity) {
+    return [{ ...line, fromReady: ready > 0 }];
+  }
+  const parts = [ready, line.quantity - ready];
+  const totals = parts.map((quantity) => line.unitPrice * quantity);
+  const discounts = allocate(line.discountAmount ?? 0, totals);
+  return parts.map((quantity, index) => ({
+    ...line,
+    quantity,
+    totalPrice: totals[index] ?? 0,
+    discountAmount: discounts[index] ?? 0,
+    fromReady: index === 0,
   }));
 }
 

@@ -382,6 +382,28 @@ export function PackEditor({
     },
   });
 
+  const reloadSaved = async () => {
+    if (!saved) {
+      return;
+    }
+    const { data, error } = await api
+      .products({ id: saved.id })
+      .get({ query: { locale } });
+    if (error) {
+      toast.error(problemMessage(error.value));
+      return;
+    }
+    const product = ProductModel.adminView(data);
+    if (product.kind !== "BUNDLE") {
+      return;
+    }
+    const view = packView(product, locale);
+    setSaved(view);
+    if (!form.state.isDirty) {
+      form.reset(fieldsOf(view));
+    }
+  };
+
   const toForm = useCallback(
     async ({ translations, variants, ...rest }: Partial<PackForm>) => {
       const texts = { ...form.getFieldValue("translations") };
@@ -526,6 +548,7 @@ export function PackEditor({
                         {(fieldMeta) => (
                           <PackVariants
                             errors={messagesOf(fieldMeta)}
+                            onAssembled={reloadSaved}
                             onChange={field.handleChange}
                             onSelect={setSelectedKey}
                             pack={saved}
