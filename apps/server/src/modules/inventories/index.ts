@@ -74,7 +74,7 @@ export const inventoryRouter = new Elysia({
   .get(
     "/assembly/:variantId",
     {
-      access: "admin",
+      member: true,
       params: InventoryModel.assemblyParams,
       response: { 200: InventoryModel.assemblyResult },
       mcp: {
@@ -88,7 +88,7 @@ export const inventoryRouter = new Elysia({
   .post(
     "/assembly/:variantId",
     {
-      access: "admin",
+      member: true,
       params: InventoryModel.assemblyParams,
       body: InventoryModel.assembleBody,
       response: { 200: InventoryModel.inventoryResult },
@@ -115,7 +115,7 @@ export const inventoryRouter = new Elysia({
   .post(
     "/disassembly/:variantId",
     {
-      access: "admin",
+      member: true,
       params: InventoryModel.assemblyParams,
       body: InventoryModel.assembleBody,
       response: { 200: InventoryModel.inventoryResult },

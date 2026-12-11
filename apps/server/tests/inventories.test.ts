@@ -111,7 +111,10 @@ describe.concurrent("Inventory routes", () => {
     ["anonymous", 401],
     ["user", 403],
   ] as const)("requests are refused to %s", async (role, expected) => {
-    const stock = await sachets();
+    const [stock, variant] = await Promise.all([
+      sachets(),
+      createTestVariant(testDb),
+    ]);
     const client = treaty(inventoryRouter, {
       headers:
         role === "user"
@@ -131,9 +134,16 @@ describe.concurrent("Inventory routes", () => {
       client.inventories.facets.get({ query: {} }),
       one.get(),
       one.products.get({ query: {} }),
+      client.inventories.assembly({ variantId: variant.id }).get(),
+      client.inventories
+        .assembly({ variantId: variant.id })
+        .post({ quantity: 1 }),
+      client.inventories
+        .disassembly({ variantId: variant.id })
+        .post({ quantity: 1 }),
     ]);
     expect(results.map(({ status }) => status)).toEqual(
-      new Array(7).fill(expected),
+      new Array(10).fill(expected),
     );
     expect((await api.inventories({ id: stock.id }).get()).data).toEqual(stock);
   });
