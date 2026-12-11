@@ -140,7 +140,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ id: order.id, status: "CANCELLED" });
     expect(stripe.expire).toHaveBeenCalledWith(order.stripeSessionId);
     // The webhook triggered by the expiration must not restore stock again
@@ -152,7 +156,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const variant = await createVariant(1000, 1);
     const { order } = await checkout([{ variantId: variant.id, quantity: 1 }]);
     const { stale } = await recordPurges(() =>
-      orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     );
     expect(stale).toEqual([
       `org:${testDb.shopOrganizationId}:products`,
@@ -165,7 +173,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const { order } = await checkout([{ variantId: variant.id, quantity: 1 }]);
     stripe.statuses.set(order.stripeSessionId, "expired");
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ status: "CANCELLED" });
     expect(stripe.expire).not.toHaveBeenCalledWith(order.stripeSessionId);
     expect(await stockOf(variant.id)).toBe(10);
@@ -176,7 +188,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);
     stripe.statuses.set(order.stripeSessionId, "complete");
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ status: 409, code: "ORDER_ALREADY_PAID" });
     expect(
       await testDb.db.query.order.findFirst({ where: { id: order.id } }),
@@ -191,7 +207,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
       stripe.statuses.set(order.stripeSessionId, "complete"),
     );
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ status: 409, code: "ORDER_ALREADY_PAID" });
     expect(await stockOf(variant.id)).toBe(7);
   });
@@ -203,7 +223,11 @@ describe.concurrent("Order checkout amounts and stock", () => {
       stripe.statuses.set(order.stripeSessionId, "expired"),
     );
     expect(
-      await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+        status: "CANCELLED",
+      }),
     ).toMatchObject({ status: "CANCELLED" });
     expect(await stockOf(variant.id)).toBe(10);
   });
@@ -222,10 +246,18 @@ describe.concurrent("Order checkout amounts and stock", () => {
         order.totalAmount,
       );
       if (status === "FULFILLED") {
-        await orderService.updateStatus({ id: order.id, status });
+        await orderService.updateStatus({
+          organizationId: testDb.shopOrganizationId,
+          id: order.id,
+          status,
+        });
       }
       expect(
-        await orderService.updateStatus({ id: order.id, status: "CANCELLED" }),
+        await orderService.updateStatus({
+          organizationId: testDb.shopOrganizationId,
+          id: order.id,
+          status: "CANCELLED",
+        }),
       ).toMatchObject({
         status: 409,
         code: "ORDER_REQUIRES_REFUND",
@@ -255,7 +287,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
         },
       ],
     });
-    expect(await orderService.getById({ id: order.id })).toEqual(order);
+    expect(
+      await orderService.getById({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+      }),
+    ).toEqual(order);
     // Stored as a JSON object, not as a JSON string
     const [row] = await testDb.db
       .select({ city: sql<string>`${orderTable.shippingAddress} ->> 'city'` })
@@ -286,7 +323,12 @@ describe.concurrent("Order checkout amounts and stock", () => {
     await testDb.db
       .delete(attributeValueToProductVariantTable)
       .where(eq(attributeValueToProductVariantTable.b, variant.id));
-    expect(await orderService.getById({ id: order.id })).toMatchObject({
+    expect(
+      await orderService.getById({
+        organizationId: testDb.shopOrganizationId,
+        id: order.id,
+      }),
+    ).toMatchObject({
       items: [{ variantName: label }],
     });
   });
@@ -413,19 +455,32 @@ describe.concurrent("Order checkout amounts and stock", () => {
     expect(await shelfOf()).toEqual({ onHand: 10, reserved: 5 });
 
     const { stale } = await recordPurges(() =>
-      orderService.updateStatus({ id: shipped.id, status: "FULFILLED" }),
+      orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: shipped.id,
+        status: "FULFILLED",
+      }),
     );
     expect(stale).toEqual([]);
     expect(await shelfOf()).toEqual({ onHand: 7, reserved: 2 });
     expect(await stockOf(variant.id)).toBe(5);
 
     await orderService.updateShipping({
+      organizationId: testDb.shopOrganizationId,
       id: shipped.id,
       shippingStatus: "SHIPPED",
       trackingNumber: "6A123",
     });
-    await orderService.updateStatus({ id: refunded.id, status: "REFUNDED" });
-    await orderService.updateStatus({ id: shipped.id, status: "REFUNDED" });
+    await orderService.updateStatus({
+      organizationId: testDb.shopOrganizationId,
+      id: refunded.id,
+      status: "REFUNDED",
+    });
+    await orderService.updateStatus({
+      organizationId: testDb.shopOrganizationId,
+      id: shipped.id,
+      status: "REFUNDED",
+    });
     expect(await shelfOf()).toEqual({ onHand: 7, reserved: 0 });
     expect(await stockOf(variant.id)).toBe(7);
     expect(await listingDrift(testDb)).not.toContain(variant.productId);

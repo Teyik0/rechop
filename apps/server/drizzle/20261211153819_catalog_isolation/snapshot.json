@@ -1640,19 +1640,19 @@
         "index",
         "public",
         "Category",
-        "Category_id_organizationId_key"
+        "Category_organizationId_id_key"
       ],
       "writes": [
-        "s|idx|public.Category_id_organizationId_key",
-        "n|idx|public.Category_id_organizationId_key",
-        "e|idx|public.Category_id_organizationId_key",
-        "n|rel|public.Category_id_organizationId_key"
+        "s|idx|public.Category_organizationId_id_key",
+        "n|idx|public.Category_organizationId_id_key",
+        "e|idx|public.Category_organizationId_id_key",
+        "n|rel|public.Category_organizationId_id_key"
       ],
       "reads": [
         "n|tbl|public.Category",
         "n|sch|public",
-        "n|col|public.Category.id",
-        "n|col|public.Category.organizationId"
+        "n|col|public.Category.organizationId",
+        "n|col|public.Category.id"
       ]
     },
     {
@@ -4488,18 +4488,18 @@
       "row": {
         "schema": "public",
         "table": "Category",
-        "name": "Category_id_organizationId_key",
+        "name": "Category_organizationId_id_key",
         "nameExplicit": true,
         "columns": [
           {
-            "value": "id",
+            "value": "organizationId",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,
             "opclass": null
           },
           {
-            "value": "organizationId",
+            "value": "id",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,

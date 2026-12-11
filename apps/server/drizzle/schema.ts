@@ -328,9 +328,9 @@ export const categoryTable = pgTable(
       "btree",
       table.imageId.asc().nullsLast(),
     ),
-    uniqueIndex("Category_id_organizationId_key").on(
-      table.id,
+    uniqueIndex("Category_organizationId_id_key").on(
       table.organizationId,
+      table.id,
     ),
     tenantRows(table),
   ],

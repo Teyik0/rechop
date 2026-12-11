@@ -82,7 +82,7 @@ export const cartService = {
       addedBy: string | null;
     }) {
     if (discountCode) {
-      const limited = await limitAttempts(organizationId, userId, ip);
+      const limited = await limitAttempts(userId, ip);
       if (limited) {
         return limited;
       }

@@ -694,7 +694,7 @@ describe.concurrent("CDN cache", () => {
   });
 
   describe("purges after a category write", () => {
-    test("a post refreshes the category and attribute listings", async () => {
+    test("a post refreshes the category listings", async () => {
       const { result, stale, gone } = await recordPurges(() =>
         categories.post({
           translations: named(`new category ${randomLowerString(8)}`),
@@ -708,7 +708,7 @@ describe.concurrent("CDN cache", () => {
         }),
       );
       expect(result.status).toBe(201);
-      expect(stale).toEqual([`org:${org}:attributes`, `org:${org}:categories`]);
+      expect(stale).toEqual([`org:${org}:categories`]);
       expect(gone).toEqual([]);
     });
 
@@ -727,7 +727,6 @@ describe.concurrent("CDN cache", () => {
       expect(result.status).toBe(200);
       expect(stale).toEqual([
         `category:${category.id}`,
-        `org:${org}:attributes`,
         `org:${org}:categories`,
         `org:${org}:products`,
       ]);
@@ -803,14 +802,13 @@ describe.concurrent("CDN cache", () => {
         expect(result.status).toBe(200);
         expect(stale).toEqual([
           `category:${fixture.category.id}`,
-          `org:${org}:attributes`,
           `org:${org}:categories`,
         ]);
         expect(gone).toEqual([]);
       },
     );
 
-    test("a deleted attribute drops its page", async () => {
+    test("a deleted attribute refreshes its category", async () => {
       const { category, attribute } = await catalog();
       const { result, stale, gone } = await recordPurges(() =>
         categories({ id: category.id }).patch(
@@ -821,19 +819,18 @@ describe.concurrent("CDN cache", () => {
       expect(result.status).toBe(200);
       expect(stale).toEqual([
         `category:${category.id}`,
-        `org:${org}:attributes`,
         `org:${org}:categories`,
       ]);
-      expect(gone).toEqual([`attribute:${attribute.id}`]);
+      expect(gone).toEqual([]);
     });
 
-    test("a delete drops the category and its attribute pages", async () => {
+    test("a delete drops the category page", async () => {
       const { category } = await catalog();
       const { result, stale, gone } = await recordPurges(() =>
         categories({ id: category.id }).delete(),
       );
       expect(result.status).toBe(200);
-      expect(stale).toEqual([`org:${org}:attributes`, `org:${org}:categories`]);
+      expect(stale).toEqual([`org:${org}:categories`]);
       expect(gone).toEqual([`category:${category.id}`]);
     });
   });

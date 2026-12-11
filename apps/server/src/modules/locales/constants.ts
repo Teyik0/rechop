@@ -107,5 +107,4 @@ export const LOCALIZED: (PgTable & {
 export const CATALOG = (organizationId: string) => [
   tag.products(organizationId),
   tag.categories(organizationId),
-  tag.attributes(organizationId),
 ];

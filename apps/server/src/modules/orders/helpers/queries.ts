@@ -94,8 +94,12 @@ export const findOptions = {
   },
 };
 
+export type OrderScope =
+  | { organizationId: string; userId?: string }
+  | { organizationId?: undefined; userId: string };
+
 export async function find(
-  where: { id: string; stripeSessionId?: string; userId?: string },
+  where: { id: string; stripeSessionId?: string } & Partial<OrderScope>,
   tx: Tx,
 ) {
   return await tx.query.order.findFirst({
@@ -109,6 +113,7 @@ export const shippable = (order = orderTable) =>
 
 export const listConditions = (
   {
+    organizationId,
     userId,
     status: orderStatus,
     shipping,
@@ -116,9 +121,12 @@ export const listConditions = (
     inventoryId,
     discountId,
     q,
-  }: OrderModel.facetsQuery & { userId?: string },
+  }: OrderModel.facetsQuery & Partial<OrderScope>,
   order = orderTable,
 ) => ({
+  organizationId: organizationId
+    ? eq(order.organizationId, organizationId)
+    : undefined,
   inventoryId: inventoryId
     ? inArray(
         order.id,

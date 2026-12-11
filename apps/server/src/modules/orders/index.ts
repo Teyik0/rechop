@@ -18,7 +18,7 @@ const visibility = ({
 }: {
   organizationId: string | null;
   user: { id: string };
-}) => (organizationId ? {} : { userId: user.id });
+}) => (organizationId ? { organizationId } : { userId: user.id });
 
 export const ordersRouter = new Elysia({
   normalize: false,
@@ -136,7 +136,7 @@ export const ordersRouter = new Elysia({
         destructive: true,
       },
     },
-    async ({ params, body, invalidate }) => {
+    async ({ params, body, organizationId, invalidate }) => {
       invalidate("/orders");
       invalidate("/orders/facets");
       invalidate("/orders/revenue");
@@ -145,7 +145,11 @@ export const ordersRouter = new Elysia({
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");
-      return await orderService.updateStatus({ ...params, ...body });
+      return await orderService.updateStatus({
+        ...params,
+        ...body,
+        organizationId,
+      });
     },
   )
   .patch(
@@ -162,9 +166,13 @@ export const ordersRouter = new Elysia({
           "Mark a fulfilled order SHIPPED with its trackingNumber, then DELIVERED.",
       },
     },
-    async ({ params, body, invalidate }) => {
+    async ({ params, body, organizationId, invalidate }) => {
       invalidate("/orders");
       invalidate("/orders/facets");
-      return await orderService.updateShipping({ ...params, ...body });
+      return await orderService.updateShipping({
+        ...params,
+        ...body,
+        organizationId,
+      });
     },
   );

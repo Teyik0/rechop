@@ -1,7 +1,6 @@
 import { tag } from "@spice-world/server/lib/cdn";
 import type { Tx } from "@spice-world/server/lib/db";
 import { anyOf, rowColumn } from "@spice-world/server/lib/db";
-import { currentTenant } from "@spice-world/server/lib/db/tenant";
 import {
   and,
   asc,
@@ -300,19 +299,13 @@ export const crossedConsumers = async (
   };
 };
 
-const tenantOf = async (tx: Pick<Tx, "execute">) => {
-  const [row] = await tx.execute<{ id: string }>(
-    sql`select ${currentTenant} as id`,
-  );
-  return row?.id;
-};
-
 export async function refreshMoved(
   tx: Pick<
     Tx,
     "$with" | "with" | "select" | "selectDistinct" | "insert" | "execute"
   >,
   moves: StockMove[],
+  organizationId: string,
 ) {
   const crossed = await crossedConsumers(tx, moves);
   const owners = moves.flatMap(({ productId }) => productId ?? []);
@@ -322,10 +315,9 @@ export async function refreshMoved(
   const lowered = moves.flatMap((move) =>
     move.productId && lowFlipped(move) ? [move.productId] : [],
   );
-  const listed = shown.length ? await tenantOf(tx) : undefined;
   return {
     stale: [
-      ...(listed ? [tag.products(listed)] : []),
+      ...(shown.length ? [tag.products(organizationId)] : []),
       ...new Set([...crossed.purge, ...lowered, ...shown].map(tag.product)),
     ],
   };

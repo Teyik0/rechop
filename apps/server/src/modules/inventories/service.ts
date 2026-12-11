@@ -270,7 +270,7 @@ export const inventoryService = {
           "count" in body
             ? await countStock(tx, id, body.count, locked.available)
             : await updateStock(tx, { id, ...body });
-        const { stale } = await refreshMoved(tx, [move]);
+        const { stale } = await refreshMoved(tx, [move], organizationId);
         const renamed = "name" in body && body.name !== locked.name;
         const packs = renamed ? await packsHoldingStock(tx, [id]) : [];
         moved = { stale: [...stale, ...packs.map(tag.product)] };
@@ -317,7 +317,7 @@ export const inventoryService = {
           if (ready.created) {
             await refreshPerUnit(tx, [ready.id]);
           }
-          moved = await refreshMoved(tx, moves);
+          moved = await refreshMoved(tx, moves, organizationId);
           return (await find(ready.id, tx)) as InventoryModel.inventoryResult;
         }),
       ),
@@ -354,7 +354,7 @@ export const inventoryService = {
             // biome-ignore lint/performance/noAwaitInLoops: one transaction runs one statement at a time
             moves.push(await updateStock(tx, { id, adjust }));
           }
-          moved = await refreshMoved(tx, moves);
+          moved = await refreshMoved(tx, moves, organizationId);
           return (await find(
             recipe.readyStockId,
             tx,

@@ -1,21 +1,17 @@
 import type { Tx } from "@spice-world/server/lib/db";
-import { SNAPSHOT, withTenant } from "@spice-world/server/lib/db";
-import { setTenant } from "@spice-world/server/lib/db/tenant";
+import { SNAPSHOT, withSales, withTenant } from "@spice-world/server/lib/db";
+import { NO_TENANT, setTenant } from "@spice-world/server/lib/db/tenant";
 import type { SQL } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 
 import { orderTable } from "../../../../drizzle/schema";
-import { NO_TENANT } from "../constants";
 import { find, findOptions } from "./queries";
 
 type Config = Parameters<typeof withTenant>[2];
 
-export const withSales = <T>(run: (tx: Tx) => Promise<T>, config?: Config) =>
-  withTenant(NO_TENANT, run, config);
-
 export const withOrderTenant = <T>(
   order: SQL,
-  run: (tx: Tx) => Promise<T>,
+  run: (tx: Tx, organizationId: string) => Promise<T>,
   config?: Config,
 ) =>
   withSales(async (tx) => {
@@ -27,7 +23,7 @@ export const withOrderTenant = <T>(
     if (found) {
       await setTenant(tx, found.organizationId);
     }
-    return await run(tx);
+    return await run(tx, found?.organizationId ?? NO_TENANT);
   }, config);
 
 export const findOrder = (where: Parameters<typeof find>[0]) =>

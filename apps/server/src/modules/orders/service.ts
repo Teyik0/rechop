@@ -6,6 +6,7 @@ import {
   catchConstraints,
   rowColumn,
   SNAPSHOT,
+  withSales,
   withTenant,
 } from "@spice-world/server/lib/db";
 import type { SQL } from "drizzle-orm";
@@ -83,6 +84,7 @@ import {
 } from "./helpers/cart";
 import { couponName, moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
+import type { OrderScope } from "./helpers/queries";
 import {
   find,
   findOptions,
@@ -97,12 +99,7 @@ import {
   zone,
 } from "./helpers/queries";
 import { lockOrderStock, moveStock, refundStockChange } from "./helpers/stock";
-import {
-  findOrder,
-  findOrders,
-  withOrderTenant,
-  withSales,
-} from "./helpers/tenants";
+import { findOrder, findOrders, withOrderTenant } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
 import { paidAmount, refundedOrders } from "./metrics";
 import * as OrderModel from "./model";
@@ -195,7 +192,7 @@ export const orderService = {
       return quoted;
     };
     if (discountCode) {
-      const limited = await limitAttempts(organizationId, userId, ip);
+      const limited = await limitAttempts(userId, ip);
       if (limited) {
         return limited;
       }
@@ -328,7 +325,7 @@ export const orderService = {
                 newId: Bun.randomUUIDv7,
               }),
             );
-            restocked = await moveStock(tx, orderId, "reserve");
+            restocked = await moveStock(tx, orderId, "reserve", organizationId);
             await moveUses(tx, orderId, 1);
             return status("Created", {
               order: (await find(
@@ -544,7 +541,7 @@ export const orderService = {
   async cancelPending(stripeSessionId: string, id: string) {
     const { restocked, couponId } = await withOrderTenant(
       eq(orderTable.id, id),
-      async (tx) => {
+      async (tx, organizationId) => {
         const [cancelled] = await tx
           .update(orderTable)
           .set({ status: "CANCELLED", closedAt: now })
@@ -560,7 +557,7 @@ export const orderService = {
           return { restocked: {}, couponId: null };
         }
         await lockOrderStock(tx, id);
-        const released = await moveStock(tx, id, "release");
+        const released = await moveStock(tx, id, "release", organizationId);
         await moveUses(tx, id, -1);
         return { restocked: released, couponId: cancelled.couponId };
       },
@@ -577,7 +574,7 @@ export const orderService = {
     sortBy = "createdAt",
     sortDir = "desc",
     ...filters
-  }: OrderModel.getQuery) {
+  }: OrderModel.getQuery & OrderScope) {
     const direction = sortDir === "asc" ? asc : desc;
     return await findOrders(
       await withSales(
@@ -655,7 +652,9 @@ export const orderService = {
             inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
           })
           .from(orderTable)
-          .where(listFilter({ q, userId, inventoryId, discountId })),
+          .where(
+            listFilter({ organizationId, q, userId, inventoryId, discountId }),
+          ),
       SNAPSHOT,
     );
     return row as NonNullable<typeof row>;
@@ -682,6 +681,7 @@ export const orderService = {
           .leftJoin(
             orderTable,
             and(
+              eq(orderTable.organizationId, organizationId),
               paidStatus,
               gte(createdAt, sinceShopDay(2 * days - 1)),
               sql`(${createdAt} at time zone ${zone})::date = day::date`,
@@ -699,15 +699,16 @@ export const orderService = {
     };
   },
 
-  async getById(query: uuidGuard & { userId?: string }) {
+  async getById(query: uuidGuard & OrderScope) {
     return (await findOrder(query)) ?? new OrderNotFound();
   },
 
   async updateStatus({
     id,
+    organizationId,
     status: orderStatus,
-  }: OrderModel.updateStatusBody & uuidGuard) {
-    const current = await findOrder({ id });
+  }: OrderModel.updateStatusBody & uuidGuard & { organizationId: string }) {
+    const current = await findOrder({ id, organizationId });
     if (!current) {
       return new OrderNotFound();
     }
@@ -749,7 +750,7 @@ export const orderService = {
           return new OrderStatusChanged();
         }
         await lockOrderStock(tx, id);
-        return await moveStock(tx, id, "fulfil");
+        return await moveStock(tx, id, "fulfil", organizationId);
       },
     );
     if (fulfilled instanceof Error) {
@@ -762,7 +763,7 @@ export const orderService = {
     const paidBy = eq(orderTable.stripePaymentIntentId, stripePaymentIntentId);
     const { moved, ...restocked } = await withOrderTenant(
       paidBy,
-      async (tx) => {
+      async (tx, organizationId) => {
         const [refunded] = await tx
           .update(orderTable)
           .set({ status: "REFUNDED", closedAt: now })
@@ -783,7 +784,10 @@ export const orderService = {
           return { moved: Boolean(refunded) };
         }
         await lockOrderStock(tx, refunded.id);
-        return { moved: true, ...(await moveStock(tx, refunded.id, change)) };
+        return {
+          moved: true,
+          ...(await moveStock(tx, refunded.id, change, organizationId)),
+        };
       },
     );
     if (moved) {
@@ -805,8 +809,9 @@ export const orderService = {
 
   async updateShipping({
     id,
+    organizationId,
     ...shipping
-  }: OrderModel.updateShippingBody & uuidGuard) {
+  }: OrderModel.updateShippingBody & uuidGuard & { organizationId: string }) {
     const shipped = shipping.shippingStatus === "SHIPPED";
     const from = shipped ? "PENDING" : "SHIPPED";
     const [updated] = await withSales((tx) =>
@@ -819,13 +824,14 @@ export const orderService = {
         .where(
           and(
             eq(orderTable.id, id),
+            eq(orderTable.organizationId, organizationId),
             eq(orderTable.status, "FULFILLED"),
             eq(orderTable.shippingStatus, from),
           ),
         )
         .returning({ id: orderTable.id }),
     );
-    const order = await findOrder({ id });
+    const order = await findOrder({ id, organizationId });
     if (!order) {
       return new OrderNotFound();
     }

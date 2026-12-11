@@ -1224,11 +1224,16 @@ describe.concurrent("Product stock", () => {
       expect(refused.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
       expect(await read(product)).toEqual(before);
 
-      await orderService.updateStatus({ id: orderId, status: "FULFILLED" });
+      await orderService.updateStatus({
+        organizationId: testDb.shopOrganizationId,
+        id: orderId,
+        status: "FULFILLED",
+      });
       const unshipped = await patch(product, replaced(product));
       expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
       await orderService.updateShipping({
+        organizationId: testDb.shopOrganizationId,
         id: orderId,
         shippingStatus: "SHIPPED",
         trackingNumber: "6A123",

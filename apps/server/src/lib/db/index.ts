@@ -8,7 +8,7 @@ import { relations } from "../../../drizzle/relations";
 import type { languageCode } from "../../modules/locales/model";
 import { env } from "../env";
 import { instrument } from "./instrumentation";
-import { setTenant } from "./tenant";
+import { NO_TENANT, setTenant } from "./tenant";
 
 export const db = drizzle({
   client: instrument(
@@ -31,6 +31,11 @@ export const withTenant = <T>(
     await setTenant(tx, organizationId);
     return await run(tx);
   }, config);
+
+export const withSales = <T>(
+  run: (tx: Tx) => Promise<T>,
+  config?: Parameters<typeof db.transaction>[1],
+) => withTenant(NO_TENANT, run, config);
 
 export async function storeShop(storeId: string) {
   const [store] = await db.execute<{

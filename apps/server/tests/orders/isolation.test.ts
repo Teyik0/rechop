@@ -5,6 +5,7 @@ import { stripeClient } from "@spice-world/server/lib/stripe";
 import { cartRouter } from "@spice-world/server/modules/carts";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import { discountRouter } from "@spice-world/server/modules/discounts";
+import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import * as authPlugin from "@spice-world/server/plugins/auth.plugin";
 
@@ -13,7 +14,9 @@ import {
   createMember,
   createMerchantOrder,
   createSessionCookie,
+  createTestOrder,
   createTestUser,
+  createTestVariant,
   expectDefined,
   expectSingle,
   file,
@@ -62,7 +65,7 @@ const foreignProduct = async (name = `cumin ${randomLowerString(8)}`) => {
   expectSingle(data);
   const [variant] = data.variants;
   expectDefined(variant);
-  return { organizationId, product: data, variantId: variant.id };
+  return { cookie, organizationId, product: data, variantId: variant.id };
 };
 
 const send = async (type: string, session: Record<string, unknown>) => {
@@ -208,5 +211,137 @@ describe.concurrent("Sales isolation", () => {
       value: { code: "DISCOUNT_TARGET_NOT_FOUND" },
     });
     expect(targets.data).toEqual([]);
+  });
+
+  test("keeps another merchant's orders out of a Spice World member's reach", async () => {
+    const [{ cookie, organizationId, variantId }, userId, ours] =
+      await Promise.all([
+        foreignProduct(),
+        createTestUser(testDb),
+        createSessionCookie(testDb),
+      ]);
+    const order = await createMerchantOrder(testDb, {
+      organizationId,
+      userId,
+      variantId,
+    });
+    const spiceWorld = treaty(ordersRouter, { headers: { cookie: ours } });
+    const merchant = treaty(ordersRouter, { headers: { cookie } });
+    const placed = spiceWorld.orders({ id: order.id });
+    const [one, list, facets, cancelled, shipped, own] = await Promise.all([
+      placed.get(),
+      spiceWorld.orders.get({ query: { userId } }),
+      spiceWorld.orders.facets.get({ query: { userId } }),
+      placed.status.patch({ status: "CANCELLED" }),
+      placed.shipping.patch({
+        shippingStatus: "SHIPPED",
+        trackingNumber: "TRACK-1",
+      }),
+      merchant.orders.get({ query: { userId } }),
+    ]);
+    const notFound = { status: 404, value: { code: "ORDER_NOT_FOUND" } };
+    expect(one.error).toMatchObject(notFound);
+    expect(cancelled.error).toMatchObject(notFound);
+    expect(shipped.error).toMatchObject(notFound);
+    expect(list.data).toEqual([]);
+    expect(facets.data?.status).toMatchObject({ PENDING: 0 });
+    expect(own.data?.map(({ id, status }) => ({ id, status }))).toEqual([
+      { id: order.id, status: "PENDING" },
+    ]);
+  });
+
+  test("counts only the merchant's own paid orders in its revenue and facets", async () => {
+    const [{ cookie }] = await Promise.all([
+      createMember(testDb),
+      createTestOrder(testDb, await createTestUser(testDb), "PAID"),
+    ]);
+    const { orders } = treaty(ordersRouter, { headers: { cookie } });
+    const [revenue, facets] = await Promise.all([
+      orders.revenue.get({ query: { period: "7d" } }),
+      orders.facets.get({ query: {} }),
+    ]);
+    expect(revenue.error).toBeNull();
+    expect(
+      revenue.data?.days.filter((day) => day.revenue > 0 || day.orders > 0),
+    ).toEqual([]);
+    expect(revenue.data?.previousRevenue).toBe(0);
+    expect(facets.data).toMatchObject({
+      status: { PAID: 0 },
+      revenue: 0,
+      paidOrders: 0,
+      toFulfil: 0,
+    });
+  });
+
+  test("never applies, redeems or shows another merchant's discounts in Spice World", async () => {
+    const [{ cookie }, variant, shopper, ours] = await Promise.all([
+      createMember(testDb),
+      createTestVariant(testDb, { price: 1000 }),
+      createSessionCookie(testDb, "customer"),
+      createSessionCookie(testDb),
+    ]);
+    const theirs = treaty(discountRouter, { headers: { cookie } });
+    const name = `welcome ${randomLowerString(8)}`;
+    const code = `THEIRS-${randomLowerString(8).toUpperCase()}`;
+    const [automatic, coded] = await Promise.all([
+      theirs.discounts.post({
+        translations: named(name),
+        kind: "PERCENT",
+        value: 10,
+        appliesTo: "ORDER",
+        automatic: true,
+      }),
+      theirs.discounts.post({
+        translations: named(`code ${randomLowerString(8)}`),
+        kind: "PERCENT",
+        value: 10,
+        appliesTo: "ORDER",
+        codes: { code },
+      }),
+    ]);
+    expect(coded.error).toBeNull();
+    expectDefined(automatic.data);
+    const { cart } = treaty(cartRouter, {
+      headers: { cookie: shopper },
+    }).stores({ storeId: spiceWorldStoreId });
+    const items = [{ variantId: variant.id, quantity: 1 }];
+    const [quoted, redeemed] = await Promise.all([
+      cart.quote.post({ items }, query),
+      cart.patch({ items: { add: items }, discountCode: code }, query),
+    ]);
+    expect(
+      quoted.data?.promotions.map(({ discountId }) => discountId),
+    ).not.toContain(automatic.data.id);
+    expect(redeemed.error).toMatchObject({
+      status: 404,
+      value: { code: "DISCOUNT_CODE_NOT_FOUND" },
+    });
+    const { discounts } = treaty(discountRouter, { headers: { cookie: ours } });
+    const discount = discounts({ id: automatic.data.id });
+    const [one, list, patched, deleted, own] = await Promise.all([
+      discount.get(),
+      discounts.get({ query: { q: name } }),
+      discount.patch(
+        {
+          kind: "PERCENT",
+          value: 20,
+          appliesTo: "ORDER",
+          minSubtotal: 0,
+          oncePerCustomer: false,
+          active: true,
+          startsAt: automatic.data.startsAt,
+          endsAt: null,
+        },
+        { headers: { "x-version": automatic.data.version } },
+      ),
+      discount.delete(),
+      theirs.discounts({ id: automatic.data.id }).get(),
+    ]);
+    const notFound = { status: 404, value: { code: "DISCOUNT_NOT_FOUND" } };
+    expect(one.error).toMatchObject(notFound);
+    expect(patched.error).toMatchObject(notFound);
+    expect(deleted.error).toMatchObject(notFound);
+    expect(list.data).toEqual([]);
+    expect(own.data).toMatchObject({ id: automatic.data.id, value: 10 });
   });
 });

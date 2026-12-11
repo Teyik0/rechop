@@ -1,4 +1,5 @@
 import type { Tx } from "@spice-world/server/lib/db";
+import { currentTenant } from "@spice-world/server/lib/db/tenant";
 import type { AnyColumn, SQL } from "drizzle-orm";
 import {
   and,
@@ -37,6 +38,7 @@ import { CODES_SHOWN, REACH_CAP } from "../model";
 import { eligibleVariants, labeledTargets } from "./targets";
 
 const clock = sql`CURRENT_TIMESTAMP(3)`;
+export const ownDiscount = eq(discountTable.organizationId, currentTenant);
 export const liveAt = (at: SQL) =>
   and(
     eq(discountTable.active, true),
@@ -177,7 +179,7 @@ export async function find(id: string, tx: Tx) {
       updatedAt: discountTable.updatedAt,
     })
     .from(discountTable)
-    .where(eq(discountTable.id, id));
+    .where(and(eq(discountTable.id, id), ownDiscount));
   if (!discount) {
     return;
   }

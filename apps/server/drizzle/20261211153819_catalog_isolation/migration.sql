@@ -104,7 +104,7 @@ CREATE UNIQUE INDEX "Attribute_id_categoryId_organizationId_key" ON "Attribute" 
 CREATE UNIQUE INDEX "Attribute_id_organizationId_key" ON "Attribute" ("id","organizationId");--> statement-breakpoint
 CREATE UNIQUE INDEX "AttributeValue_id_attributeId_organizationId_key" ON "AttributeValue" ("id","attributeId","organizationId");--> statement-breakpoint
 CREATE UNIQUE INDEX "AttributeValue_id_organizationId_key" ON "AttributeValue" ("id","organizationId");--> statement-breakpoint
-CREATE UNIQUE INDEX "Category_id_organizationId_key" ON "Category" ("id","organizationId");--> statement-breakpoint
+CREATE UNIQUE INDEX "Category_organizationId_id_key" ON "Category" ("organizationId","id");--> statement-breakpoint
 CREATE UNIQUE INDEX "CategoryTranslation_organizationId_locale_name_key" ON "CategoryTranslation" ("organizationId","locale","name");--> statement-breakpoint
 CREATE UNIQUE INDEX "Collection_organizationId_handle_key" ON "Collection" ("organizationId","handle");--> statement-breakpoint
 CREATE UNIQUE INDEX "Collection_id_organizationId_key" ON "Collection" ("id","organizationId");--> statement-breakpoint
@@ -239,6 +239,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rechop_ap
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rechop_app;--> statement-breakpoint
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO rechop_app;--> statement-breakpoint
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO rechop_app;--> statement-breakpoint
+REVOKE INSERT, UPDATE, DELETE ON "StoreDomain" FROM rechop_app;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION store_shop(uuid) TO rechop_app;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION host_store(text) TO rechop_app;--> statement-breakpoint
 CREATE FUNCTION referenced_image_keys(keys text[]) RETURNS SETOF text

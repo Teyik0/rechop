@@ -176,7 +176,7 @@ export const categoryService = {
     return purgeOnSuccess(
       status("Created", category as CategoryModel.categoryResult),
       {
-        stale: [tag.categories(organizationId), tag.attributes(organizationId)],
+        stale: [tag.categories(organizationId)],
       },
     );
   },
@@ -319,11 +319,9 @@ export const categoryService = {
     return purgeOnSuccess(outcome, {
       stale: [
         tag.categories(organizationId),
-        tag.attributes(organizationId),
         tag.category(id),
         ...(name === undefined ? [] : [tag.products(organizationId)]),
       ],
-      gone: (attributes?.delete ?? []).map(tag.attribute),
     });
   },
 
@@ -359,7 +357,7 @@ export const categoryService = {
       }),
     );
     return purgeOnSuccess(deleted, {
-      stale: [tag.categories(organizationId), tag.attributes(organizationId)],
+      stale: [tag.categories(organizationId)],
       gone: [tag.category(id)],
     });
   },
