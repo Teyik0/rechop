@@ -1,4 +1,4 @@
-import type { languageCode } from "@spice-world/server/modules/locales/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
 import { useLocale } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 

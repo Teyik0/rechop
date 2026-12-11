@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { validateImages } from "@spice-world/server/modules/products/validators/images";
+import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { validateImages } from "@rechop/server/modules/products/validators/images";
 
 import { testDb } from "../setup";
 import {

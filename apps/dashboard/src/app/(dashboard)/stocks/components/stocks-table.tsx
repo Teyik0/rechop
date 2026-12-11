@@ -1,6 +1,6 @@
-import * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import { uuid } from "@spice-world/server/modules/shared";
-import { Button } from "@spice-world/ui/components/button";
+import * as InventoryModel from "@rechop/server/modules/inventories/model";
+import { uuid } from "@rechop/server/modules/shared";
+import { Button } from "@rechop/ui/components/button";
 import {
   Dialog,
   DialogClose,
@@ -10,37 +10,33 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@spice-world/ui/components/dialog";
+} from "@rechop/ui/components/dialog";
 import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   MENU_ITEM,
-} from "@spice-world/ui/components/dropdown-menu";
+} from "@rechop/ui/components/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@spice-world/ui/components/empty";
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-} from "@spice-world/ui/components/field";
+} from "@rechop/ui/components/empty";
+import { Field, FieldGroup, FieldLabel } from "@rechop/ui/components/field";
 import {
   focusFirstError,
   SelectField,
   SubmitButton,
   submitOnce,
   useAppForm,
-} from "@spice-world/ui/components/form";
+} from "@rechop/ui/components/form";
 import {
   Popover,
   PopoverContent,
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
-} from "@spice-world/ui/components/popover";
+} from "@rechop/ui/components/popover";
 import {
   Table,
   TableBody,
@@ -48,12 +44,12 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@spice-world/ui/components/table";
+} from "@rechop/ui/components/table";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
-import { standardSchema } from "@spice-world/ui/lib/schema";
+} from "@rechop/ui/components/toggle-group";
+import { standardSchema } from "@rechop/ui/lib/schema";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";

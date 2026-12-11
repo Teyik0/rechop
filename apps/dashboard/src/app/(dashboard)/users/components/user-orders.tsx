@@ -1,5 +1,5 @@
-import type * as OrderModel from "@spice-world/server/modules/orders/model";
-import { Badge } from "@spice-world/ui/components/badge";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
+import { Badge } from "@rechop/ui/components/badge";
 import {
   Table,
   TableBody,
@@ -7,7 +7,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@spice-world/ui/components/table";
+} from "@rechop/ui/components/table";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link } from "@teyik0/furin/link";
 

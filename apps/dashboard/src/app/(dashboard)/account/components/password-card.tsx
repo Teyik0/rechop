@@ -1,7 +1,7 @@
-import { Button } from "@spice-world/ui/components/button";
-import { Checkbox } from "@spice-world/ui/components/checkbox";
-import { Input } from "@spice-world/ui/components/input";
-import { Label } from "@spice-world/ui/components/label";
+import { Button } from "@rechop/ui/components/button";
+import { Checkbox } from "@rechop/ui/components/checkbox";
+import { Input } from "@rechop/ui/components/input";
+import { Label } from "@rechop/ui/components/label";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 

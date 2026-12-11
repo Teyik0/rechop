@@ -1,5 +1,5 @@
-import type { Tx } from "@spice-world/server/lib/db";
-import { currentTenant } from "@spice-world/server/lib/db/tenant";
+import type { Tx } from "@rechop/server/lib/db";
+import { currentTenant } from "@rechop/server/lib/db/tenant";
 import type { AnyColumn, SQL } from "drizzle-orm";
 import {
   and,

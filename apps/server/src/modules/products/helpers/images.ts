@@ -1,12 +1,12 @@
-import { MAX_CDN_AGE_MINUTES } from "@spice-world/server/lib/cdn";
-import type { Tx } from "@spice-world/server/lib/db";
-import type { MultiSizeUploadData } from "@spice-world/server/lib/images";
+import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
+import type { Tx } from "@rechop/server/lib/db";
+import type { MultiSizeUploadData } from "@rechop/server/lib/images";
 import {
   claimUploads,
   enqueueImageCheck,
   uploadColumns,
   uploadFiles,
-} from "@spice-world/server/lib/images";
+} from "@rechop/server/lib/images";
 import { eq, inArray, sql } from "drizzle-orm";
 
 import { imageTable } from "../../../../drizzle/schema";

@@ -1,4 +1,4 @@
-import type { appItem } from "@spice-world/server/modules/users/model";
+import type { appItem } from "@rechop/server/modules/users/model";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "../../../lib/api";

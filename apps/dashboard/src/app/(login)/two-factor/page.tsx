@@ -1,4 +1,4 @@
-import { TwoFactorForm } from "@spice-world/ui/components/two-factor-form";
+import { TwoFactorForm } from "@rechop/ui/components/two-factor-form";
 import { defineRoute } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 
@@ -9,7 +9,7 @@ import { finishSignIn } from "../../../lib/sign-in";
 export const route = defineRoute("/(login)/two-factor/")
   .config({ mode: "ssg" })
   .head(() => ({
-    meta: [{ title: "Two-Factor Authentication — Spice World" }],
+    meta: [{ title: "Two-Factor Authentication — Rechop" }],
   }))
   .page(() => <TwoFactor />);
 

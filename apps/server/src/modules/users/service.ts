@@ -1,4 +1,4 @@
-import { db } from "@spice-world/server/lib/db";
+import { db } from "@rechop/server/lib/db";
 import {
   and,
   asc,

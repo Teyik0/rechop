@@ -1,6 +1,6 @@
-import * as CollectionModel from "@spice-world/server/modules/collections/model";
-import { localized } from "@spice-world/server/modules/locales/model";
-import { Button } from "@spice-world/ui/components/button";
+import * as CollectionModel from "@rechop/server/modules/collections/model";
+import { localized } from "@rechop/server/modules/locales/model";
+import { Button } from "@rechop/ui/components/button";
 import {
   Combobox,
   ComboboxContent,
@@ -8,7 +8,7 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "@spice-world/ui/components/combobox";
+} from "@rechop/ui/components/combobox";
 import {
   Dialog,
   DialogClose,
@@ -18,14 +18,14 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@spice-world/ui/components/dialog";
-import { FieldGroup } from "@spice-world/ui/components/field";
+} from "@rechop/ui/components/dialog";
+import { FieldGroup } from "@rechop/ui/components/field";
 import {
   SubmitButton,
   submitOnce,
   useAppForm,
-} from "@spice-world/ui/components/form";
-import { standardSchema } from "@spice-world/ui/lib/schema";
+} from "@rechop/ui/components/form";
+import { standardSchema } from "@rechop/ui/lib/schema";
 import { t } from "elysia";
 import { PencilIcon, XIcon } from "lucide-react";
 import type { ReactElement } from "react";

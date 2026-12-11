@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { SKIP_MAX } from "@spice-world/server/modules/shared";
-import { accountRouter, userRouter } from "@spice-world/server/modules/users";
-import type * as UserModel from "@spice-world/server/modules/users/model";
+import { SKIP_MAX } from "@rechop/server/modules/shared";
+import { accountRouter, userRouter } from "@rechop/server/modules/users";
+import type * as UserModel from "@rechop/server/modules/users/model";
 import { eq } from "drizzle-orm";
 
 import { sessionTable, userTable } from "../drizzle/schema";

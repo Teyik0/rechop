@@ -1,8 +1,8 @@
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { treaty } from "@elysia/eden";
-import type { App } from "@spice-world/server/index";
-import type { auth } from "@spice-world/server/plugins/auth.plugin";
+import type { App } from "@rechop/server/index";
+import type { auth } from "@rechop/server/plugins/auth.plugin";
 import { createIsomorphicFn } from "@teyik0/furin";
 import { furinSync } from "@teyik0/furin/client";
 import { createAuthClient } from "better-auth/client";

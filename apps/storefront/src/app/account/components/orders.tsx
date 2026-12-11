@@ -1,7 +1,7 @@
 import type {
   orderResult,
   OrderStatus,
-} from "@spice-world/server/modules/orders/model";
+} from "@rechop/server/modules/orders/model";
 import { useLocale } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";

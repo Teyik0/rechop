@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { cartRouter } from "@spice-world/server/modules/carts";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { ordersRouter } from "@spice-world/server/modules/orders";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { cartRouter } from "@rechop/server/modules/carts";
+import { localeRouter } from "@rechop/server/modules/locales";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { ordersRouter } from "@rechop/server/modules/orders";
 import { and, eq } from "drizzle-orm";
 
 import {

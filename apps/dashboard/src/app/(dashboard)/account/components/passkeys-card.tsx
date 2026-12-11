@@ -1,5 +1,5 @@
-import { Button } from "@spice-world/ui/components/button";
-import { device } from "@spice-world/ui/lib/device";
+import { Button } from "@rechop/ui/components/button";
+import { device } from "@rechop/ui/lib/device";
 import { useRouter } from "@teyik0/furin/link";
 import { KeyRoundIcon, PlusIcon } from "lucide-react";
 import { useTransition } from "react";

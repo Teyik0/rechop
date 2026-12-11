@@ -1,5 +1,5 @@
-import * as OrderModel from "@spice-world/server/modules/orders/model";
-import { Button } from "@spice-world/ui/components/button";
+import * as OrderModel from "@rechop/server/modules/orders/model";
+import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -9,13 +9,13 @@ import {
   DropdownMenuTrigger,
   MENU_CONTENT,
   MENU_ITEM,
-} from "@spice-world/ui/components/dropdown-menu";
+} from "@rechop/ui/components/dropdown-menu";
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-} from "@spice-world/ui/components/empty";
+} from "@rechop/ui/components/empty";
 import {
   Table,
   TableBody,
@@ -23,11 +23,11 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@spice-world/ui/components/table";
+} from "@rechop/ui/components/table";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { useNavigate, useRouter } from "@teyik0/furin/link";
@@ -140,7 +140,7 @@ export const route = defineRoute("/(dashboard)/orders/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Orders — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Orders — Rechop" }] }))
   .page(({ list, query }) => (
     <Page title="Orders">
       <Orders list={list} query={query} />

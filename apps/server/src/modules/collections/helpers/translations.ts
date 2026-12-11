@@ -1,4 +1,4 @@
-import type { Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@rechop/server/lib/db";
 
 import { collectionTranslationTable } from "../../../../drizzle/schema";
 import type { Texts } from "../../locales/helpers/translations";

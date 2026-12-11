@@ -16,7 +16,7 @@ services:
     restart: always
 
   server:
-    container_name: spice-world-api
+    container_name: rechop-api
     build:
       context: .
       dockerfile: ./Dockerfile.vercel

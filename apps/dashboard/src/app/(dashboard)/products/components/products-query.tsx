@@ -1,5 +1,5 @@
-import * as ProductModel from "@spice-world/server/modules/products/model";
-import { uuid } from "@spice-world/server/modules/shared";
+import * as ProductModel from "@rechop/server/modules/products/model";
+import { uuid } from "@rechop/server/modules/shared";
 import { useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";

@@ -1,4 +1,4 @@
-import type * as ProductModel from "@spice-world/server/modules/products/model";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import type { ComponentProps } from "react";
 
@@ -69,7 +69,7 @@ export const route = defineRoute("/(dashboard)/products/")
     })();
     return defer({ list });
   })
-  .head(() => ({ meta: [{ title: "Products — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Products — Rechop" }] }))
   .page(({ list, query }) => (
     <ProductsQueryProvider query={query}>
       <QuickEditProvider>

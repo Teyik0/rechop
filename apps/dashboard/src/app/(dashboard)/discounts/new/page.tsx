@@ -5,7 +5,7 @@ import { DiscountEditor } from "../components/discount-editor";
 
 export const route = defineRoute("/(dashboard)/discounts/new/")
   .config({ mode: "ssr" })
-  .head(() => ({ meta: [{ title: "New Discount — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "New Discount — Rechop" }] }))
   .page(() => (
     <Page
       parents={[{ label: "Discounts", to: "/discounts" }]}

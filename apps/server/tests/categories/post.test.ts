@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { categoryRouter } from "@spice-world/server/modules/categories";
+import { categoryRouter } from "@rechop/server/modules/categories";
 import { eq, notExists } from "drizzle-orm";
 
 import {

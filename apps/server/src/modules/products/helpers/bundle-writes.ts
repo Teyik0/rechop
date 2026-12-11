@@ -1,6 +1,6 @@
-import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
-import type { Tx } from "@spice-world/server/lib/db";
-import { catchConstraints, withTenant } from "@spice-world/server/lib/db";
+import { purgeOnSuccess, tag } from "@rechop/server/lib/cdn";
+import type { Tx } from "@rechop/server/lib/db";
+import { catchConstraints, withTenant } from "@rechop/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { status } from "elysia";
 

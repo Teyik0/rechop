@@ -1,12 +1,12 @@
 {
-  "name": "@spice-world/server",
+  "name": "@rechop/server",
   "version": "0.1.0",
   "private": true,
   "module": "src/index.ts",
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
-    "dev": "PORT=3001 bun run --bun --watch --cpu-prof --cpu-prof-name '@spice-world/server' --inspect --title '@spice-world/server' src/index.ts",
+    "dev": "PORT=3001 bun run --bun --watch --cpu-prof --cpu-prof-name '@rechop/server' --inspect --title '@rechop/server' src/index.ts",
     "stripe": "stripe listen --events checkout.session.completed,checkout.session.async_payment_failed,checkout.session.expired,refund.created,refund.updated --forward-to localhost:3001/api/auth/stripe/webhook",
     "test": "bun test --randomize --parallel=4 --concurrent --bail --timeout=20000",
     "eval": "bun test ./tests/mcp/tools.eval.ts --timeout=180000",
@@ -30,7 +30,7 @@
     "@opentelemetry/exporter-metrics-otlp-proto": "^0.221.0",
     "@opentelemetry/exporter-trace-otlp-proto": "^0.221.0",
     "@opentelemetry/sdk-node": "~0.200.0",
-    "@spice-world/emails": "workspace:*",
+    "@rechop/emails": "workspace:*",
     "@tanstack/ai": "^1.11.0",
     "@tanstack/ai-openai": "^1.2.1",
     "@teyik0/furin": "catalog:",

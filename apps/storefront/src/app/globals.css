@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@spice-world/ui/theme.css";
+@import "@rechop/ui/theme.css";
 
 @source "../";
 @source "../../../../packages/ui/src/components/{*-form,button,checkbox,combobox,field,form,input,label,separator,spinner,textarea}.tsx";

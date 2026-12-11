@@ -1,15 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { stripeClient } from "@spice-world/server/lib/stripe";
-import { cartRouter } from "@spice-world/server/modules/carts";
-import { discountRouter } from "@spice-world/server/modules/discounts";
-import { inventoryRouter } from "@spice-world/server/modules/inventories";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import * as authPlugin from "@spice-world/server/plugins/auth.plugin";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { stripeClient } from "@rechop/server/lib/stripe";
+import { cartRouter } from "@rechop/server/modules/carts";
+import { discountRouter } from "@rechop/server/modules/discounts";
+import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 
 import { spiceWorldStoreId, testDb } from "./setup";
 import {

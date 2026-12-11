@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { inventoryRouter } from "@spice-world/server/modules/inventories";
-import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import { orderService } from "@spice-world/server/modules/orders/service";
-import { productsRouter } from "@spice-world/server/modules/products";
-import { refreshListing } from "@spice-world/server/modules/products/helpers/listing";
+import { inventoryRouter } from "@rechop/server/modules/inventories";
+import type * as InventoryModel from "@rechop/server/modules/inventories/model";
+import { orderService } from "@rechop/server/modules/orders/service";
+import { productsRouter } from "@rechop/server/modules/products";
+import { refreshListing } from "@rechop/server/modules/products/helpers/listing";
 import { eq, inArray } from "drizzle-orm";
 
 import {

@@ -1,4 +1,4 @@
-import { Button, buttonVariants } from "@spice-world/ui/components/button";
+import { Button, buttonVariants } from "@rechop/ui/components/button";
 import { cn } from "cn";
 import {
   ChevronDownIcon,

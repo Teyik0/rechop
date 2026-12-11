@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import { orderService } from "@spice-world/server/modules/orders/service";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { orderService } from "@rechop/server/modules/orders/service";
 import { eq } from "drizzle-orm";
 import Stripe from "stripe";
 

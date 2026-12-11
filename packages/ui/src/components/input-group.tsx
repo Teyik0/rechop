@@ -1,6 +1,6 @@
-import { Button } from "@spice-world/ui/components/button";
-import { Input } from "@spice-world/ui/components/input";
-import { Textarea } from "@spice-world/ui/components/textarea";
+import { Button } from "@rechop/ui/components/button";
+import { Input } from "@rechop/ui/components/input";
+import { Textarea } from "@rechop/ui/components/textarea";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
 import * as React from "react";

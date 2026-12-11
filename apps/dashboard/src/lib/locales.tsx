@@ -1,11 +1,11 @@
-import type * as LocaleModel from "@spice-world/server/modules/locales/model";
-import { localeEntries } from "@spice-world/server/modules/locales/model";
-import { defaultLocaleOf } from "@spice-world/server/modules/locales/resolve";
-import { focusFirstError } from "@spice-world/ui/components/form";
+import type * as LocaleModel from "@rechop/server/modules/locales/model";
+import { localeEntries } from "@rechop/server/modules/locales/model";
+import { defaultLocaleOf } from "@rechop/server/modules/locales/resolve";
+import { focusFirstError } from "@rechop/ui/components/form";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import { createContext, use, useState } from "react";
 import { flushSync } from "react-dom";
 

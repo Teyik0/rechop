@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { discountRouter } from "@spice-world/server/modules/discounts";
-import type * as DiscountModel from "@spice-world/server/modules/discounts/model";
+import { discountRouter } from "@rechop/server/modules/discounts";
+import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { and, eq, inArray } from "drizzle-orm";
 
 import {

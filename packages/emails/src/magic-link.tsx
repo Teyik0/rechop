@@ -4,7 +4,6 @@ import {
   Head,
   Hr,
   Html,
-  Img,
   Link,
   Preview,
   Section,
@@ -16,22 +15,18 @@ function MagicLink({ signInLink }: { signInLink: string }) {
   return (
     <Html lang="fr">
       <Head />
-      <Preview>Votre lien de connexion Spice World</Preview>
+      <Preview>Votre lien de connexion Rechop</Preview>
       <Tailwind>
         <Body className="bg-[#f6f9fc] font-sans" lang="fr">
           <Container className="mx-auto mb-16 bg-white py-5">
             <Section className="px-12">
-              <Img
-                alt="Spice World"
-                height="100"
-                src="/static/spice-world-logo-2.webp"
-                width="100"
-              />
+              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
+                Rechop
+              </Text>
               <Hr className="my-5 border-t-[#e6ebf1]" />
               <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Cliquez sur le bouton ci-dessous pour vous connecter à Spice
-                World. Le lien expire dans 5 minutes et ne fonctionne qu'une
-                fois.
+                Cliquez sur le bouton ci-dessous pour vous connecter à Rechop.
+                Le lien expire dans 5 minutes et ne fonctionne qu'une fois.
               </Text>
               <Link
                 className="block w-full rounded bg-[#656ee8] py-2.5 text-center text-base font-bold text-white no-underline"
@@ -44,11 +39,7 @@ function MagicLink({ signInLink }: { signInLink: string }) {
                 email.
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
-                — L'équipe de Spice World
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-xs leading-4 text-[#8898aa]">
-                Épices, 123 Rue des Saveurs, Paris, France
+                — L'équipe Rechop
               </Text>
             </Section>
           </Container>

@@ -4,7 +4,7 @@ import {
   ComboboxContent,
   ComboboxItem,
   ComboboxList,
-} from "@spice-world/ui/components/combobox";
+} from "@rechop/ui/components/combobox";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { FormField } from "../../../components/form";

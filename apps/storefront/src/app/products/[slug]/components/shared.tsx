@@ -1,4 +1,4 @@
-import type { stockState } from "@spice-world/server/modules/inventories/model";
+import type { stockState } from "@rechop/server/modules/inventories/model";
 
 import { freeShippingAbove } from "../../../../lib/format";
 import { m } from "../../../../paraglide/messages";

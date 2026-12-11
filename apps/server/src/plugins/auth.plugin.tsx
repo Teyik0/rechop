@@ -6,29 +6,29 @@ import { i18n, locales } from "@better-auth/i18n";
 import { mcp } from "@better-auth/mcp";
 import { passkey } from "@better-auth/passkey";
 import { stripe } from "@better-auth/stripe";
-import ChangeEmailVerification from "@spice-world/emails/src/change-email-verification";
-import MagicLink from "@spice-world/emails/src/magic-link";
-import OneTimeCode from "@spice-world/emails/src/one-time-code";
-import PasswordReset from "@spice-world/emails/src/password-reset";
-import ResetPassword from "@spice-world/emails/src/reset-password";
-import VerifyEmail from "@spice-world/emails/src/spiceworld-welcome";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { db } from "@spice-world/server/lib/db";
-import { env, mcpResourceUrl } from "@spice-world/server/lib/env";
+import ChangeEmailVerification from "@rechop/emails/src/change-email-verification";
+import MagicLink from "@rechop/emails/src/magic-link";
+import OneTimeCode from "@rechop/emails/src/one-time-code";
+import PasswordReset from "@rechop/emails/src/password-reset";
+import ResetPassword from "@rechop/emails/src/reset-password";
+import VerifyEmail from "@rechop/emails/src/verify-email";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { db } from "@rechop/server/lib/db";
+import { env, mcpResourceUrl } from "@rechop/server/lib/env";
 import {
   allowedHosts,
   isTrustedOrigin,
   storeOfShopMcp,
   sweepHosts,
-} from "@spice-world/server/lib/hosts";
+} from "@rechop/server/lib/hosts";
 import {
   IDENTITY_SCOPES,
   MCP_SCOPES,
   SHOP_SCOPES,
-} from "@spice-world/server/lib/scopes";
-import { fromProxy } from "@spice-world/server/lib/shopper-ip";
-import { stripeClient } from "@spice-world/server/lib/stripe";
-import { OAUTH_PAGES } from "@spice-world/server/oauth-pages";
+} from "@rechop/server/lib/scopes";
+import { fromProxy } from "@rechop/server/lib/shopper-ip";
+import { stripeClient } from "@rechop/server/lib/stripe";
+import { OAUTH_PAGES } from "@rechop/server/oauth-pages";
 import {
   APIError,
   createAuthMiddleware,
@@ -89,7 +89,7 @@ const publicLink = async (url: string, request?: Request) => {
   const origin = await publicOrigin(request);
   return origin ? onOrigin(url, origin) : url;
 };
-const from = "Spice World <noreply@teyik0.dev>";
+const from = "Rechop <noreply@teyik0.dev>";
 
 export const API_KEY_PREFIX = "sw_";
 const requiredScope = (method: string) =>
@@ -249,7 +249,7 @@ export const auth = betterAuth({
       const { error } = await resend.emails.send({
         from,
         to: [user.email],
-        subject: "Spice World - Réinitialisez votre mot de passe",
+        subject: "Rechop - Réinitialisez votre mot de passe",
         react: <ResetPassword resetLink={await publicLink(url, request)} />,
       });
       if (error) {
@@ -260,7 +260,7 @@ export const auth = betterAuth({
       await resend.emails.send({
         from,
         to: [user.email],
-        subject: "Spice World - Votre mot de passe a été réinitialisé",
+        subject: "Rechop - Votre mot de passe a été réinitialisé",
         react: <PasswordReset />,
       });
     },
@@ -273,7 +273,7 @@ export const auth = betterAuth({
       const { error } = await resend.emails.send({
         from,
         to: [user.email],
-        subject: "Spice World - Confirmez votre adresse e-mail",
+        subject: "Rechop - Confirmez votre adresse e-mail",
         react: <VerifyEmail verifyLink={await publicLink(url, request)} />,
       });
       if (error) {
@@ -297,8 +297,7 @@ export const auth = betterAuth({
         const { error } = await resend.emails.send({
           from,
           to: [user.email],
-          subject:
-            "Spice World - Approuvez le changement de votre adresse email",
+          subject: "Rechop - Approuvez le changement de votre adresse email",
           react: (
             <ChangeEmailVerification newEmail={newEmail} verifyLink={url} />
           ),
@@ -361,8 +360,8 @@ export const auth = betterAuth({
       allowUserToCreateOrganization: false,
       disableOrganizationDeletion: true,
     }),
-    twoFactor({ issuer: "Spice World", allowPasswordless: true }),
-    passkey({ rpName: "Spice World" }),
+    twoFactor({ issuer: "Rechop", allowPasswordless: true }),
+    passkey({ rpName: "Rechop" }),
     apiKey({
       references: "organization",
       enableMetadata: true,
@@ -383,7 +382,7 @@ export const auth = betterAuth({
         const { error } = await resend.emails.send({
           from,
           to: [email],
-          subject: `Spice World - Votre code : ${otp}`,
+          subject: `Rechop - Votre code : ${otp}`,
           react: <OneTimeCode code={otp} purpose={type} />,
         });
         if (error) {
@@ -397,7 +396,7 @@ export const auth = betterAuth({
         const { error } = await resend.emails.send({
           from,
           to: [email],
-          subject: "Spice World - Votre lien de connexion",
+          subject: "Rechop - Votre lien de connexion",
           react: <MagicLink signInLink={await publicLink(url, ctx?.request)} />,
         });
         if (error) {

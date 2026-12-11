@@ -4,7 +4,6 @@ import {
   Head,
   Hr,
   Html,
-  Img,
   Link,
   Preview,
   Section,
@@ -20,7 +19,7 @@ function PasswordReset() {
   return (
     <Html lang="fr">
       <Head />
-      <Preview>Votre mot de passe Spice World a été réinitialisé</Preview>
+      <Preview>Votre mot de passe Rechop a été réinitialisé</Preview>
       <Tailwind
         config={{
           theme: {
@@ -35,19 +34,16 @@ function PasswordReset() {
         <Body className="bg-[#f6f9fc] font-sans" lang="fr">
           <Container className="mx-auto mb-16 bg-white py-5">
             <Section className="px-12">
-              <Img
-                alt="Spice World"
-                height="100"
-                src={"/static/spice-world-logo-2.webp"}
-                width="100"
-              />
+              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
+                Rechop
+              </Text>
               <Hr className="my-5 border-t-[#e6ebf1]" />
               <Text className="text-left text-base leading-6 text-[#525f7f]">
                 Votre mot de passe a été réinitialisé avec succès.
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Vous pouvez maintenant vous connecter à votre compte Spice World
-                avec votre nouveau mot de passe.
+                Vous pouvez maintenant vous connecter à votre compte Rechop avec
+                votre nouveau mot de passe.
               </Text>
               <Link
                 className="block w-full rounded bg-[#656ee8] py-2.5 text-center text-base font-bold text-white no-underline"
@@ -74,11 +70,7 @@ function PasswordReset() {
                 soit
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
-                — L'équipe de Spice World
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-xs leading-4 text-[#8898aa]">
-                Épices, 123 Rue des Saveurs, Paris, France
+                — L'équipe Rechop
               </Text>
             </Section>
           </Container>

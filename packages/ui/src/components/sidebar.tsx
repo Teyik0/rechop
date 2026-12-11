@@ -2,23 +2,23 @@
 
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { Button } from "@spice-world/ui/components/button";
-import { Input } from "@spice-world/ui/components/input";
-import { Separator } from "@spice-world/ui/components/separator";
+import { Button } from "@rechop/ui/components/button";
+import { Input } from "@rechop/ui/components/input";
+import { Separator } from "@rechop/ui/components/separator";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@spice-world/ui/components/sheet";
-import { Skeleton } from "@spice-world/ui/components/skeleton";
+} from "@rechop/ui/components/sheet";
+import { Skeleton } from "@rechop/ui/components/skeleton";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@spice-world/ui/components/tooltip";
-import { useIsMobile } from "@spice-world/ui/hooks/use-mobile";
+} from "@rechop/ui/components/tooltip";
+import { useIsMobile } from "@rechop/ui/hooks/use-mobile";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
 import { cn } from "cn";

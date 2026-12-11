@@ -21,7 +21,7 @@ export const route = defineRoute("/(dashboard)/discounts/$id/")
     return { discount: data, name: data.name[shown] ?? "" };
   })
   .head(({ name }) => ({
-    meta: [{ title: `${name} — Spice World` }],
+    meta: [{ title: `${name} — Rechop` }],
   }))
   .page(({ discount, name }) => (
     <Page parents={[{ label: "Discounts", to: "/discounts" }]} title={name}>

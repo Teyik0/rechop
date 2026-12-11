@@ -1,4 +1,4 @@
-import type { publicListItem } from "@spice-world/server/modules/products/model";
+import type { publicListItem } from "@rechop/server/modules/products/model";
 import { Link } from "@teyik0/furin/link";
 
 import { formatPrice } from "../lib/format";

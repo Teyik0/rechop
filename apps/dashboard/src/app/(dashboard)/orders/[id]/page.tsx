@@ -1,4 +1,4 @@
-import { uuid } from "@spice-world/server/modules/shared";
+import { uuid } from "@rechop/server/modules/shared";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
@@ -21,7 +21,7 @@ export const route = defineRoute("/(dashboard)/orders/$id/")
     return { order: data };
   })
   .head(({ order }) => ({
-    meta: [{ title: `Order #${order.number} — Spice World` }],
+    meta: [{ title: `Order #${order.number} — Rechop` }],
   }))
   .page(({ order }) => (
     <Page

@@ -1,6 +1,6 @@
-import type * as CategoryModel from "@spice-world/server/modules/categories/model";
-import { adminCategory } from "@spice-world/server/modules/categories/model";
-import { resolveCategory } from "@spice-world/server/modules/locales/resolve";
+import type * as CategoryModel from "@rechop/server/modules/categories/model";
+import { adminCategory } from "@rechop/server/modules/categories/model";
+import { resolveCategory } from "@rechop/server/modules/locales/resolve";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
@@ -96,7 +96,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
     });
   })
   .head(({ product }) => ({
-    meta: [{ title: `${product.name} — Spice World` }],
+    meta: [{ title: `${product.name} — Rechop` }],
   }))
   .page(({ options, product }) => (
     <Page

@@ -1,11 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import type { IpServer } from "@spice-world/server/client";
+import type { IpServer } from "@rechop/server/client";
 import {
   callerIp,
   PROXY_SECRET_HEADER,
   SHOPPER_IP_HEADER,
-} from "@spice-world/server/client";
+} from "@rechop/server/client";
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 

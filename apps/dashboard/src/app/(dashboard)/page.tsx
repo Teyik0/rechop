@@ -1,8 +1,8 @@
-import type * as OrderModel from "@spice-world/server/modules/orders/model";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { Button } from "@spice-world/ui/components/button";
-import { Skeleton } from "@spice-world/ui/components/skeleton";
-import { Table, TableBody, TableCell } from "@spice-world/ui/components/table";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { Button } from "@rechop/ui/components/button";
+import { Skeleton } from "@rechop/ui/components/skeleton";
+import { Table, TableBody, TableCell } from "@rechop/ui/components/table";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useQuery } from "@teyik0/furin/client";
 import { Link } from "@teyik0/furin/link";
@@ -118,7 +118,7 @@ export const route = defineRoute("/(dashboard)/")
       lowStock,
     });
   })
-  .head(() => ({ meta: [{ title: "Dashboard — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Dashboard — Rechop" }] }))
   .page(
     ({ lowStock, orders, products, recentOrders, revenue, user, users }) => (
       <Page title="Dashboard">

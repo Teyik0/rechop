@@ -3,20 +3,20 @@ import { Accessibility } from "@dnd-kit/dom";
 import { arrayMove } from "@dnd-kit/helpers";
 import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
-import * as ProductModel from "@spice-world/server/modules/products/model";
-import type { ImageResult } from "@spice-world/server/modules/shared";
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button, buttonVariants } from "@spice-world/ui/components/button";
+import * as ProductModel from "@rechop/server/modules/products/model";
+import type { ImageResult } from "@rechop/server/modules/shared";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button, buttonVariants } from "@rechop/ui/components/button";
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@spice-world/ui/components/card";
-import { FieldError } from "@spice-world/ui/components/field";
-import { standardSchema } from "@spice-world/ui/lib/schema";
-import { cn } from "@spice-world/ui/lib/utils";
+} from "@rechop/ui/components/card";
+import { FieldError } from "@rechop/ui/components/field";
+import { standardSchema } from "@rechop/ui/lib/schema";
+import { cn } from "@rechop/ui/lib/utils";
 import {
   ImagePlusIcon,
   RefreshCwIcon,

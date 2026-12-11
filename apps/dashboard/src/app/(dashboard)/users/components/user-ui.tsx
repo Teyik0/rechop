@@ -1,10 +1,10 @@
-import type * as UserModel from "@spice-world/server/modules/users/model";
+import type * as UserModel from "@rechop/server/modules/users/model";
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
-} from "@spice-world/ui/components/avatar";
-import { Badge } from "@spice-world/ui/components/badge";
+} from "@rechop/ui/components/avatar";
+import { Badge } from "@rechop/ui/components/badge";
 import { ShieldIcon } from "lucide-react";
 
 const hue = (id: string) =>

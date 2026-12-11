@@ -1,4 +1,4 @@
-import { Skeleton } from "@spice-world/ui/components/skeleton";
+import { Skeleton } from "@rechop/ui/components/skeleton";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
@@ -70,7 +70,7 @@ export const route = defineRoute("/(dashboard)/users/$id/")
     });
   })
   .head(({ profile }) => ({
-    meta: [{ title: `${profile.name || profile.email} — Spice World` }],
+    meta: [{ title: `${profile.name || profile.email} — Rechop` }],
   }))
   .page(({ orderFacets, profile, sessions, user }) => {
     const self = profile.id === user.id;

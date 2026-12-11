@@ -1,4 +1,4 @@
-import type * as OrganizationModel from "@spice-world/server/modules/organizations/model";
+import type * as OrganizationModel from "@rechop/server/modules/organizations/model";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,21 +8,21 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@spice-world/ui/components/alert-dialog";
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
+} from "@rechop/ui/components/alert-dialog";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@spice-world/ui/components/dropdown-menu";
-import { Input } from "@spice-world/ui/components/input";
+} from "@rechop/ui/components/dropdown-menu";
+import { Input } from "@rechop/ui/components/input";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import { useRouter } from "@teyik0/furin/link";
 import {
   CheckIcon,
@@ -129,7 +129,7 @@ export function ApiKeysCard({
 
   const copy = async (key: string) => {
     try {
-      await navigator.clipboard.writeText(`SPICE_WORLD_API_KEY=${key}`);
+      await navigator.clipboard.writeText(`RECHOP_API_KEY=${key}`);
       setCopied(true);
     } catch {
       toast.error("Couldn’t copy. Select the key to copy it.");
@@ -229,7 +229,7 @@ export function ApiKeysCard({
               className="min-w-0 flex-1 truncate font-mono text-xs"
               translate="no"
             >
-              SPICE_WORLD_API_KEY={created}
+              RECHOP_API_KEY={created}
             </code>
             <Button
               aria-label={copied ? "Copied" : "Copy key"}

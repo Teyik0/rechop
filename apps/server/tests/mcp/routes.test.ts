@@ -1,23 +1,19 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import {
-  apiUrl,
-  authIssuer,
-  mcpResourceUrl,
-} from "@spice-world/server/lib/env";
-import { shopMcpResource } from "@spice-world/server/lib/hosts/origins";
-import { cartRouter } from "@spice-world/server/modules/carts";
-import { categoryRouter } from "@spice-world/server/modules/categories";
-import { discountRouter } from "@spice-world/server/modules/discounts";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import { aiRouter } from "@spice-world/server/modules/mcp";
-import { mcpPlugin, routeTools } from "@spice-world/server/modules/mcp/tools";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import { productsRouter } from "@spice-world/server/modules/products";
-import { storeRouter } from "@spice-world/server/modules/stores";
-import { accountRouter } from "@spice-world/server/modules/users";
-import { auth } from "@spice-world/server/plugins/auth.plugin";
+import { apiUrl, authIssuer, mcpResourceUrl } from "@rechop/server/lib/env";
+import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
+import { cartRouter } from "@rechop/server/modules/carts";
+import { categoryRouter } from "@rechop/server/modules/categories";
+import { discountRouter } from "@rechop/server/modules/discounts";
+import { localeRouter } from "@rechop/server/modules/locales";
+import { aiRouter } from "@rechop/server/modules/mcp";
+import { mcpPlugin, routeTools } from "@rechop/server/modules/mcp/tools";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { productsRouter } from "@rechop/server/modules/products";
+import { storeRouter } from "@rechop/server/modules/stores";
+import { accountRouter } from "@rechop/server/modules/users";
+import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 

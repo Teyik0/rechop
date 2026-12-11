@@ -5,8 +5,8 @@
     "jsxImportSource": "react",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "paths": {
-      "@spice-world/dashboard/*": ["./src/*"],
-      "@spice-world/server/*": ["../server/src/*"]
+      "@rechop/dashboard/*": ["./src/*"],
+      "@rechop/server/*": ["../server/src/*"]
     }
   },
   "include": ["src", "tests", "furin.config.ts", "furin-env.d.ts"]

@@ -1,17 +1,17 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { authIssuer, mcpResourceUrl } from "@spice-world/server/lib/env";
-import { shopMcpResource } from "@spice-world/server/lib/hosts/origins";
-import { cartRouter } from "@spice-world/server/modules/carts";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import { aiRouter } from "@spice-world/server/modules/mcp";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import { productsRouter } from "@spice-world/server/modules/products";
-import { storeRouter } from "@spice-world/server/modules/stores";
-import { OAUTH_PAGES } from "@spice-world/server/oauth-pages";
-import { auth } from "@spice-world/server/plugins/auth.plugin";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { authIssuer, mcpResourceUrl } from "@rechop/server/lib/env";
+import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
+import { cartRouter } from "@rechop/server/modules/carts";
+import { localeRouter } from "@rechop/server/modules/locales";
+import { aiRouter } from "@rechop/server/modules/mcp";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { productsRouter } from "@rechop/server/modules/products";
+import { storeRouter } from "@rechop/server/modules/stores";
+import { OAUTH_PAGES } from "@rechop/server/oauth-pages";
+import { auth } from "@rechop/server/plugins/auth.plugin";
 import { eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 

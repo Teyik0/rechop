@@ -1,8 +1,4 @@
-import {
-  catchConstraints,
-  SNAPSHOT,
-  withTenant,
-} from "@spice-world/server/lib/db";
+import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
 import {
   and,

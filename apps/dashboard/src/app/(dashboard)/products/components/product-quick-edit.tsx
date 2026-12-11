@@ -1,5 +1,5 @@
-import { resolveText } from "@spice-world/server/modules/locales/resolve";
-import * as ProductModel from "@spice-world/server/modules/products/model";
+import { resolveText } from "@rechop/server/modules/locales/resolve";
+import * as ProductModel from "@rechop/server/modules/products/model";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,8 +9,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@spice-world/ui/components/alert-dialog";
-import { Button } from "@spice-world/ui/components/button";
+} from "@rechop/ui/components/alert-dialog";
+import { Button } from "@rechop/ui/components/button";
 import {
   Field,
   FieldError,
@@ -18,14 +18,14 @@ import {
   FieldLabel,
   FieldLegend,
   FieldSet,
-} from "@spice-world/ui/components/field";
+} from "@rechop/ui/components/field";
 import {
   focusFirstError,
   SubmitButton,
   submitOnce,
   useAppForm,
-} from "@spice-world/ui/components/form";
-import { Input } from "@spice-world/ui/components/input";
+} from "@rechop/ui/components/form";
+import { Input } from "@rechop/ui/components/input";
 import {
   Sheet,
   SheetContent,
@@ -33,13 +33,13 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from "@spice-world/ui/components/sheet";
-import { Skeleton } from "@spice-world/ui/components/skeleton";
+} from "@rechop/ui/components/sheet";
+import { Skeleton } from "@rechop/ui/components/skeleton";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
-import { standardSchema } from "@spice-world/ui/lib/schema";
+} from "@rechop/ui/components/toggle-group";
+import { standardSchema } from "@rechop/ui/lib/schema";
 import { useQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";

@@ -11,11 +11,11 @@
   },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@spice-world/dashboard/components",
-    "hooks": "@spice-world/dashboard/hooks",
-    "lib": "@spice-world/dashboard/lib",
-    "utils": "@spice-world/ui/lib/utils",
-    "ui": "@spice-world/ui/components"
+    "components": "@rechop/dashboard/components",
+    "hooks": "@rechop/dashboard/hooks",
+    "lib": "@rechop/dashboard/lib",
+    "utils": "@rechop/ui/lib/utils",
+    "ui": "@rechop/ui/components"
   },
   "rtl": false,
   "menuColor": "default",

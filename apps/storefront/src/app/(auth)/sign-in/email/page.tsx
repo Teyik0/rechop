@@ -1,4 +1,4 @@
-import { EmailSignInForm } from "@spice-world/ui/components/email-sign-in-form";
+import { EmailSignInForm } from "@rechop/ui/components/email-sign-in-form";
 import { defineRoute, useLocale } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 

@@ -1,6 +1,6 @@
-import * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import * as ProductModel from "@spice-world/server/modules/products/model";
-import { Button } from "@spice-world/ui/components/button";
+import * as InventoryModel from "@rechop/server/modules/inventories/model";
+import * as ProductModel from "@rechop/server/modules/products/model";
+import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,8 +8,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
   MENU_ITEM,
-} from "@spice-world/ui/components/dropdown-menu";
-import { Input } from "@spice-world/ui/components/input";
+} from "@rechop/ui/components/dropdown-menu";
+import { Input } from "@rechop/ui/components/input";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 import { ChevronDownIcon } from "lucide-react";

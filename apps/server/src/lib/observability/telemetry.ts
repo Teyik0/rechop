@@ -3,11 +3,7 @@ import { metrics as api } from "@opentelemetry/api";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-proto";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { metrics, resources, tracing } from "@opentelemetry/sdk-node";
-import {
-  deployed,
-  deploymentEnvironment,
-  env,
-} from "@spice-world/server/lib/env";
+import { deployed, deploymentEnvironment, env } from "@rechop/server/lib/env";
 
 export const SERVICE_NAME = "spice-world-server";
 

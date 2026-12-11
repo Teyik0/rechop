@@ -1,9 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { LANGUAGES } from "@spice-world/server/modules/locales/model";
+import { localeRouter } from "@rechop/server/modules/locales";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { LANGUAGES } from "@rechop/server/modules/locales/model";
 import { eq } from "drizzle-orm";
 
 import { localeTable } from "../drizzle/schema";

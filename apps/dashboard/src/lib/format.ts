@@ -1,5 +1,5 @@
-import { STOCK_UNITS } from "@spice-world/server/modules/inventories/model";
-import { SHOP_TIME_ZONE } from "@spice-world/server/modules/orders/model";
+import { STOCK_UNITS } from "@rechop/server/modules/inventories/model";
+import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 
 const eur = new Intl.NumberFormat("fr-FR", {
   currency: "EUR",

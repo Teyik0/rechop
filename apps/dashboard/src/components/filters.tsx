@@ -1,4 +1,4 @@
-import { Button } from "@spice-world/ui/components/button";
+import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,8 +11,8 @@ import {
   MENU_CONTENT,
   MENU_ITEM,
   MENU_LABEL,
-} from "@spice-world/ui/components/dropdown-menu";
-import { Input } from "@spice-world/ui/components/input";
+} from "@rechop/ui/components/dropdown-menu";
+import { Input } from "@rechop/ui/components/input";
 import {
   ArrowDownIcon,
   ArrowUpDownIcon,

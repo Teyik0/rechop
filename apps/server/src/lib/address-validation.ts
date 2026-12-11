@@ -1,4 +1,4 @@
-import { useLogger } from "@spice-world/server/plugins/logger.plugin";
+import { useLogger } from "@rechop/server/plugins/logger.plugin";
 
 import { env } from "./env";
 

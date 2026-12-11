@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { inventoryRouter } from "@spice-world/server/modules/inventories";
-import { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { MAX_BUNDLE_SLOTS } from "@spice-world/server/modules/products/model";
-import { storeRouter } from "@spice-world/server/modules/stores";
+import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { MAX_BUNDLE_SLOTS } from "@rechop/server/modules/products/model";
+import { storeRouter } from "@rechop/server/modules/stores";
 
 import { spiceWorldStoreId, testDb } from "../setup";
 import {

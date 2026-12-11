@@ -1,4 +1,4 @@
-import { ForgotPasswordForm } from "@spice-world/ui/components/forgot-password-form";
+import { ForgotPasswordForm } from "@rechop/ui/components/forgot-password-form";
 import { defineRoute } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
@@ -7,7 +7,7 @@ import { authClient } from "../../../lib/api";
 
 export const route = defineRoute("/(login)/forgot-password/")
   .config({ mode: "ssg" })
-  .head(() => ({ meta: [{ title: "Forgot Password — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Forgot Password — Rechop" }] }))
   .page(() => (
     <>
       <AuthHeading title="Forgot your password?">

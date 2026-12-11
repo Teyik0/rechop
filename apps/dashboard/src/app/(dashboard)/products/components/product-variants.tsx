@@ -1,7 +1,7 @@
-import * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import * as ProductModel from "@spice-world/server/modules/products/model";
-import { SKIP_MAX } from "@spice-world/server/modules/shared";
-import { Button } from "@spice-world/ui/components/button";
+import * as InventoryModel from "@rechop/server/modules/inventories/model";
+import * as ProductModel from "@rechop/server/modules/products/model";
+import { SKIP_MAX } from "@rechop/server/modules/shared";
+import { Button } from "@rechop/ui/components/button";
 import {
   Combobox,
   ComboboxContent,
@@ -10,7 +10,7 @@ import {
   ComboboxItem,
   ComboboxList,
   ComboboxTrigger,
-} from "@spice-world/ui/components/combobox";
+} from "@rechop/ui/components/combobox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,25 +22,25 @@ import {
   DropdownMenuTrigger,
   MENU_ITEM,
   MENU_LABEL,
-} from "@spice-world/ui/components/dropdown-menu";
+} from "@rechop/ui/components/dropdown-menu";
 import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
-} from "@spice-world/ui/components/field";
-import { Input } from "@spice-world/ui/components/input";
-import { Switch } from "@spice-world/ui/components/switch";
+} from "@rechop/ui/components/field";
+import { Input } from "@rechop/ui/components/input";
+import { Switch } from "@rechop/ui/components/switch";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@spice-world/ui/components/tooltip";
-import { cn } from "@spice-world/ui/lib/utils";
+} from "@rechop/ui/components/tooltip";
+import { cn } from "@rechop/ui/lib/utils";
 import {
   ChevronDownIcon,
   CircleAlertIcon,

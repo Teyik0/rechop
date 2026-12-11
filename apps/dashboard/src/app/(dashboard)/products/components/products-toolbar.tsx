@@ -1,5 +1,5 @@
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { Button } from "@spice-world/ui/components/button";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,11 +9,11 @@ import {
   DropdownMenuTrigger,
   MENU_CONTENT,
   MENU_ITEM,
-} from "@spice-world/ui/components/dropdown-menu";
+} from "@rechop/ui/components/dropdown-menu";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import { Link } from "@teyik0/furin/link";
 import { ChevronDownIcon, PackageIcon, PlusIcon } from "lucide-react";
 

@@ -1,6 +1,6 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { publicQuery } from "@spice-world/server/modules/products/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { publicQuery } from "@rechop/server/modules/products/model";
 import { defineRoute, notFound, useLocale } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";

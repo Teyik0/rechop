@@ -1,5 +1,5 @@
-import type { Tx } from "@spice-world/server/lib/db";
-import { anyOf, pgArray, rowColumn } from "@spice-world/server/lib/db";
+import type { Tx } from "@rechop/server/lib/db";
+import { anyOf, pgArray, rowColumn } from "@rechop/server/lib/db";
 import { asc, eq, or, sql } from "drizzle-orm";
 
 import {

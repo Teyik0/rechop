@@ -1,7 +1,7 @@
-import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
-import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
-import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
-import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
+import { betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
+import { cdnPlugin } from "@rechop/server/plugins/cdn.plugin";
+import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
 import { Elysia } from "elysia";
 
 import * as CategoryModel from "../categories/model";

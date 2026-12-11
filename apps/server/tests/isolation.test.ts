@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { collectionRouter } from "@spice-world/server/modules/collections";
-import { localeRouter } from "@spice-world/server/modules/locales";
+import { collectionRouter } from "@rechop/server/modules/collections";
+import { localeRouter } from "@rechop/server/modules/locales";
 import { DrizzleQueryError, sql } from "drizzle-orm";
 
 import { collectionTable } from "../drizzle/schema";
@@ -10,7 +10,7 @@ import { testDb } from "./setup";
 import { APP_ROLE } from "./utils/db-manager";
 import { createMember, named, randomLowerString } from "./utils/helper";
 
-const appDb = async () => (await import("@spice-world/server/lib/db")).db;
+const appDb = async () => (await import("@rechop/server/lib/db")).db;
 
 const merchant = async () => {
   const { cookie, organizationId } = await createMember(testDb);

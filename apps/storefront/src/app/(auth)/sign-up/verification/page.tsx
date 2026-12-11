@@ -1,6 +1,6 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { Button } from "@spice-world/ui/components/button";
-import { FieldDescription } from "@spice-world/ui/components/field";
+import { Button } from "@rechop/ui/components/button";
+import { FieldDescription } from "@rechop/ui/components/field";
 import { defineRoute, useLocale } from "@teyik0/furin";
 import { t } from "elysia";
 import { MailIcon } from "lucide-react";

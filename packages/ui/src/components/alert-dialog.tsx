@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
-import { Button } from "@spice-world/ui/components/button";
+import { Button } from "@rechop/ui/components/button";
 import { cn } from "cn";
 import * as React from "react";
 

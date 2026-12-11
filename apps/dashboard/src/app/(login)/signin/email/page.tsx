@@ -1,4 +1,4 @@
-import { EmailSignInForm } from "@spice-world/ui/components/email-sign-in-form";
+import { EmailSignInForm } from "@rechop/ui/components/email-sign-in-form";
 import { defineRoute } from "@teyik0/furin";
 import { Link, useNavigate } from "@teyik0/furin/link";
 
@@ -7,7 +7,7 @@ import { authClient, requireMember } from "../../../../lib/api";
 
 export const route = defineRoute("/(login)/signin/email/")
   .config({ mode: "ssg" })
-  .head(() => ({ meta: [{ title: "Sign In with Email — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Sign In with Email — Rechop" }] }))
   .page(() => <EmailSignIn />);
 
 function EmailSignIn() {

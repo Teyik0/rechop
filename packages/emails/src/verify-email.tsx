@@ -4,7 +4,6 @@ import {
   Head,
   Hr,
   Html,
-  Img,
   Link,
   Preview,
   Section,
@@ -20,7 +19,7 @@ function VerifyEmail({ verifyLink }: { verifyLink: string }) {
   return (
     <Html lang="fr">
       <Head />
-      <Preview>Bienvenue sur notre site de vente d'épices en ligne !</Preview>
+      <Preview>Bienvenue sur Rechop !</Preview>
       <Tailwind
         config={{
           theme: {
@@ -35,16 +34,13 @@ function VerifyEmail({ verifyLink }: { verifyLink: string }) {
         <Body className="bg-[#f6f9fc] font-sans" lang="fr">
           <Container className="mx-auto mb-16 bg-white py-5">
             <Section className="px-12">
-              <Img
-                alt="Spice World"
-                height="100"
-                src={`${baseUrl}/static/spice-world-logo-2.webp`}
-                width="100"
-              />
+              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
+                Rechop
+              </Text>
               <Hr className="my-5 border-t-[#e6ebf1]" />
               <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Merci de vous être inscrit sur notre site de vente d'épices en
-                ligne. Nous sommes ravis de vous compter parmi nos clients !
+                Merci de vous être inscrit sur Rechop. Nous sommes ravis de vous
+                compter parmi nous !
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
                 Veuillez confirmer votre adresse email en cliquant sur le bouton
@@ -66,11 +62,7 @@ function VerifyEmail({ verifyLink }: { verifyLink: string }) {
                 .
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
-                — L'équipe de Spice World
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-xs leading-4 text-[#8898aa]">
-                Épices, 123 Rue des Saveurs, Paris, France
+                — L'équipe Rechop
               </Text>
             </Section>
           </Container>

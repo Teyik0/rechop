@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { localeRouter } from "@spice-world/server/modules/locales";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import { LANGUAGES } from "@spice-world/server/modules/locales/model";
-import { productsRouter } from "@spice-world/server/modules/products";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { storeRouter } from "@spice-world/server/modules/stores";
+import { localeRouter } from "@rechop/server/modules/locales";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { LANGUAGES } from "@rechop/server/modules/locales/model";
+import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { storeRouter } from "@rechop/server/modules/stores";
 import { eq } from "drizzle-orm";
 
 import {

@@ -1,6 +1,6 @@
-import { MAX_ASSEMBLY } from "@spice-world/server/modules/inventories/constants";
-import type * as InventoryModel from "@spice-world/server/modules/inventories/model";
-import { Button } from "@spice-world/ui/components/button";
+import { MAX_ASSEMBLY } from "@rechop/server/modules/inventories/constants";
+import type * as InventoryModel from "@rechop/server/modules/inventories/model";
+import { Button } from "@rechop/ui/components/button";
 import {
   Dialog,
   DialogClose,
@@ -10,15 +10,15 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@spice-world/ui/components/dialog";
+} from "@rechop/ui/components/dialog";
 import {
   Field,
   FieldDescription,
   FieldError,
   FieldLabel,
-} from "@spice-world/ui/components/field";
-import { Input } from "@spice-world/ui/components/input";
-import { Skeleton } from "@spice-world/ui/components/skeleton";
+} from "@rechop/ui/components/field";
+import { Input } from "@rechop/ui/components/input";
+import { Skeleton } from "@rechop/ui/components/skeleton";
 import {
   Table,
   TableBody,
@@ -26,7 +26,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@spice-world/ui/components/table";
+} from "@rechop/ui/components/table";
 import { useQuery } from "@teyik0/furin/client";
 import { PackageCheckIcon, PackageOpenIcon } from "lucide-react";
 import { useState } from "react";

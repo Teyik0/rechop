@@ -1,4 +1,4 @@
-import { Spinner } from "@spice-world/ui/components/spinner";
+import { Spinner } from "@rechop/ui/components/spinner";
 import { defineRoute } from "@teyik0/furin";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import { useEffect, useState } from "react";
@@ -8,7 +8,7 @@ import { requireMember } from "../../../../lib/api";
 
 export const route = defineRoute("/(login)/signin/continue/")
   .config({ mode: "ssg" })
-  .head(() => ({ meta: [{ title: "Signing In — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Signing In — Rechop" }] }))
   .page(() => <Continue />);
 
 function Continue() {

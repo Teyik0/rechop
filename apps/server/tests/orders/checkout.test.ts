@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { orderService } from "@spice-world/server/modules/orders/service";
+import { orderService } from "@rechop/server/modules/orders/service";
 import {
   refreshListing,
   refreshPerUnit,
-} from "@spice-world/server/modules/products/helpers/listing";
-import { MAX_PRICE } from "@spice-world/server/modules/products/model";
-import { productService } from "@spice-world/server/modules/products/service";
+} from "@rechop/server/modules/products/helpers/listing";
+import { MAX_PRICE } from "@rechop/server/modules/products/model";
+import { productService } from "@rechop/server/modules/products/service";
 import { eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 

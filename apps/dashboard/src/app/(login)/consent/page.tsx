@@ -1,12 +1,12 @@
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
-import { Separator } from "@spice-world/ui/components/separator";
-import { Skeleton } from "@spice-world/ui/components/skeleton";
-import { Spinner } from "@spice-world/ui/components/spinner";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
+import { Separator } from "@rechop/ui/components/separator";
+import { Skeleton } from "@rechop/ui/components/skeleton";
+import { Spinner } from "@rechop/ui/components/spinner";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import { Await, defineRoute } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -98,7 +98,7 @@ export const route = defineRoute("/(login)/consent/")
       },
     };
   })
-  .head(() => ({ meta: [{ title: "Authorize MCP Client — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Authorize MCP Client — Rechop" }] }))
   .page(({ view }) => (
     <Await fallback={<Skeleton className="h-64 rounded-xl" />} resolve={view}>
       {(state) =>
@@ -235,7 +235,7 @@ function Consent({
           {verified ? (
             <Badge
               className="ml-auto shrink-0"
-              title={`Spice World loaded this app’s details from ${clientHost}.`}
+              title={`Rechop loaded this app’s details from ${clientHost}.`}
               variant="secondary"
             >
               <BadgeCheckIcon data-icon="inline-start" />
@@ -244,7 +244,7 @@ function Consent({
           ) : (
             <Badge
               className="ml-auto shrink-0"
-              title="This name is supplied by the app, not verified by Spice World."
+              title="This name is supplied by the app, not verified by Rechop."
               variant="outline"
             >
               Unverified

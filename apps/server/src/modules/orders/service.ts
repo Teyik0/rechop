@@ -1,14 +1,14 @@
-import { addressValidation } from "@spice-world/server/lib/address-validation";
-import type { Purge } from "@spice-world/server/lib/cdn";
-import { purge, purgeOnSuccess } from "@spice-world/server/lib/cdn";
-import type { Tx } from "@spice-world/server/lib/db";
+import { addressValidation } from "@rechop/server/lib/address-validation";
+import type { Purge } from "@rechop/server/lib/cdn";
+import { purge, purgeOnSuccess } from "@rechop/server/lib/cdn";
+import type { Tx } from "@rechop/server/lib/db";
 import {
   catchConstraints,
   rowColumn,
   SNAPSHOT,
   withSales,
   withTenant,
-} from "@spice-world/server/lib/db";
+} from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
 import {
   and,

@@ -1,5 +1,5 @@
-import type * as OrderModel from "@spice-world/server/modules/orders/model";
-import { Badge } from "@spice-world/ui/components/badge";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
+import { Badge } from "@rechop/ui/components/badge";
 
 import { label } from "../../../../lib/format";
 

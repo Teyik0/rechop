@@ -1,4 +1,4 @@
-import type { itemsBody } from "@spice-world/server/modules/carts/model";
+import type { itemsBody } from "@rechop/server/modules/carts/model";
 
 import { m } from "../paraglide/messages";
 
@@ -19,7 +19,7 @@ const storedCart = () => {
 const cartCheck = async () => {
   try {
     const [{ itemsBody: schema }, { Value }] = await Promise.all([
-      import("@spice-world/server/modules/carts/model"),
+      import("@rechop/server/modules/carts/model"),
       import("typebox/value"),
     ]);
     return (items: unknown) => Value.Check(schema, { items });

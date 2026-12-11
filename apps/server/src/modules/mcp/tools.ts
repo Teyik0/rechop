@@ -1,7 +1,7 @@
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
-import { apiUrl, mcpResourceUrl } from "@spice-world/server/lib/env";
-import type { Delegation } from "@spice-world/server/plugins/auth.plugin";
-import { delegatedUsers } from "@spice-world/server/plugins/auth.plugin";
+import { apiUrl, mcpResourceUrl } from "@rechop/server/lib/env";
+import type { Delegation } from "@rechop/server/plugins/auth.plugin";
+import { delegatedUsers } from "@rechop/server/plugins/auth.plugin";
 import type { AnyElysia } from "elysia";
 import { Elysia } from "elysia";
 

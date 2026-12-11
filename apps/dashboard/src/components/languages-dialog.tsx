@@ -1,6 +1,6 @@
-import * as LocaleModel from "@spice-world/server/modules/locales/model";
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
+import * as LocaleModel from "@rechop/server/modules/locales/model";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
 import {
   Combobox,
   ComboboxContent,
@@ -8,19 +8,19 @@ import {
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
-} from "@spice-world/ui/components/combobox";
+} from "@rechop/ui/components/combobox";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@spice-world/ui/components/dialog";
+} from "@rechop/ui/components/dialog";
 import {
   Field,
   FieldDescription,
   FieldLabel,
-} from "@spice-world/ui/components/field";
+} from "@rechop/ui/components/field";
 import { useRouter } from "@teyik0/furin/link";
 import { useTransition } from "react";
 import { toast } from "sonner";

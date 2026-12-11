@@ -1,11 +1,8 @@
-import type * as CollectionModel from "@spice-world/server/modules/collections/model";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import {
-  localeEntries,
-  localized,
-} from "@spice-world/server/modules/locales/model";
-import * as ProductModel from "@spice-world/server/modules/products/model";
-import { Badge } from "@spice-world/ui/components/badge";
+import type * as CollectionModel from "@rechop/server/modules/collections/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import { localeEntries, localized } from "@rechop/server/modules/locales/model";
+import * as ProductModel from "@rechop/server/modules/products/model";
+import { Badge } from "@rechop/ui/components/badge";
 import {
   Card,
   CardAction,
@@ -13,13 +10,13 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-} from "@spice-world/ui/components/card";
+} from "@rechop/ui/components/card";
 import {
   submitOnce,
   useAppForm,
   validateOnSubmitThenChange,
-} from "@spice-world/ui/components/form";
-import { standardSchema } from "@spice-world/ui/lib/schema";
+} from "@rechop/ui/components/form";
+import { standardSchema } from "@rechop/ui/lib/schema";
 import { useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
 import { PackageIcon } from "lucide-react";

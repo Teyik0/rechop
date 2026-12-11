@@ -1,6 +1,6 @@
-import { Button } from "@spice-world/ui/components/button";
-import { Skeleton } from "@spice-world/ui/components/skeleton";
-import { Spinner } from "@spice-world/ui/components/spinner";
+import { Button } from "@rechop/ui/components/button";
+import { Skeleton } from "@rechop/ui/components/skeleton";
+import { Spinner } from "@rechop/ui/components/spinner";
 import { Await, defineRoute } from "@teyik0/furin";
 import { Link, useRouter } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -32,7 +32,7 @@ export const route = defineRoute("/(login)/select-organization/")
       },
     };
   })
-  .head(() => ({ meta: [{ title: "Choose an Organization — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Choose an Organization — Rechop" }] }))
   .page(({ view }) => (
     <Await fallback={<Skeleton className="h-64 rounded-xl" />} resolve={view}>
       {(state) =>

@@ -5,8 +5,8 @@ import {
   PROXY_SECRET_HEADER,
   PUBLIC_ORIGIN_HEADER,
   SHOPPER_IP_HEADER,
-} from "@spice-world/server/client";
-import { shopperIp } from "@spice-world/server/lib/shopper-ip";
+} from "@rechop/server/client";
+import { shopperIp } from "@rechop/server/lib/shopper-ip";
 
 const upstream = Bun.serve({
   port: 0,

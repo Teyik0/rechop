@@ -2,15 +2,15 @@ import { expect, spyOn } from "bun:test";
 import { basename } from "node:path";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { setTenant } from "@spice-world/server/lib/db/tenant";
-import type * as OrderModel from "@spice-world/server/modules/orders/model";
-import type { productsRouter } from "@spice-world/server/modules/products";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { setTenant } from "@rechop/server/lib/db/tenant";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
+import type { productsRouter } from "@rechop/server/modules/products";
 import {
   refreshListing,
   refreshPerUnit,
-} from "@spice-world/server/modules/products/helpers/listing";
-import type * as ProductModel from "@spice-world/server/modules/products/model";
+} from "@rechop/server/modules/products/helpers/listing";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import { eq, inArray, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
@@ -127,7 +127,7 @@ export const waitFor = async (
 };
 
 export const mockUtapi = async () => {
-  const imagesModule = await import("@spice-world/server/lib/images");
+  const imagesModule = await import("@rechop/server/lib/images");
   const uploadedFiles: UploadedFileData[] = [];
 
   const createUploadedFileData = (uploadedFile: File): UploadedFileData => ({
@@ -235,7 +235,7 @@ export const createSession = async (
   } = {},
 ) => {
   await mockStripe(); // createUser would create a real Stripe customer
-  const { auth } = await import("@spice-world/server/plugins/auth.plugin");
+  const { auth } = await import("@rechop/server/plugins/auth.plugin");
   const email = `${randomLowerString()}@example.com`;
   const { user } = await auth.api.createUser({
     body: { email, password: "password", name: kind, role },
@@ -274,7 +274,7 @@ const joinOrganization = async (
     });
     return testDb.shopOrganizationId;
   }
-  const { auth } = await import("@spice-world/server/plugins/auth.plugin");
+  const { auth } = await import("@rechop/server/plugins/auth.plugin");
   const { id } = await auth.api.createOrganization({
     body: {
       name: `Shop ${userId}`,
@@ -310,7 +310,7 @@ export const createMember = async (testDb: TestDatabase) => {
 };
 
 export const createShopper = async (testDb: TestDatabase) => {
-  const { ordersRouter } = await import("@spice-world/server/modules/orders");
+  const { ordersRouter } = await import("@rechop/server/modules/orders");
   const { userId, cookie } = await createSession(testDb, "customer");
   const { orders } = treaty(ordersRouter, {
     headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
@@ -322,7 +322,7 @@ export type Shopper = Awaited<ReturnType<typeof createShopper>>;
 
 /** Third party: replaces every Stripe call made by checkout and sign-up. */
 const createStripeMock = async () => {
-  const { stripeClient } = await import("@spice-world/server/lib/stripe");
+  const { stripeClient } = await import("@rechop/server/lib/stripe");
   const statuses = new Map<string, "open" | "complete" | "expired">();
   const amounts = new Map<string, number>();
   const couponAmounts = new Map<string, number>();

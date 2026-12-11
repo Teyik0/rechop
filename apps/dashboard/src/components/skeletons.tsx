@@ -1,4 +1,4 @@
-import { Skeleton } from "@spice-world/ui/components/skeleton";
+import { Skeleton } from "@rechop/ui/components/skeleton";
 
 const ROWS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
 

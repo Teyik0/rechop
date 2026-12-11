@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { refreshListing } from "@spice-world/server/modules/products/helpers/listing";
+import { refreshListing } from "@rechop/server/modules/products/helpers/listing";
 
 import { testDb } from "../setup";
 import {

@@ -1,5 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import type { Delegation } from "@spice-world/server/plugins/auth.plugin";
+import type { Delegation } from "@rechop/server/plugins/auth.plugin";
 
 import type { RouteTool } from "./tools";
 import { isScopeSatisfied } from "./tools";
@@ -10,7 +10,7 @@ export const createMcpServer = (
   instructions: string,
 ) => {
   const server = new McpServer(
-    { name: "spice-world", version: "1.0.0" },
+    { name: "rechop", version: "1.0.0" },
     { instructions },
   );
 

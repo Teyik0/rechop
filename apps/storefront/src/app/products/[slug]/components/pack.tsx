@@ -1,10 +1,10 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
 import type {
   publicListItem,
   publicProductResult,
-} from "@spice-world/server/modules/products/model";
-import { INLINE_PICKS } from "@spice-world/server/modules/products/model";
+} from "@rechop/server/modules/products/model";
+import { INLINE_PICKS } from "@rechop/server/modules/products/model";
 import { Link } from "@teyik0/furin/link";
 import { PackageIcon } from "lucide-react";
 import { useState } from "react";

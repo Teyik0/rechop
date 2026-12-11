@@ -1,22 +1,22 @@
-import * as McpModel from "@spice-world/server/modules/mcp/model";
-import { Button } from "@spice-world/ui/components/button";
-import type { AnyFormApi } from "@spice-world/ui/components/form";
-import { useSelector } from "@spice-world/ui/components/form";
+import * as McpModel from "@rechop/server/modules/mcp/model";
+import { Button } from "@rechop/ui/components/button";
+import type { AnyFormApi } from "@rechop/ui/components/form";
+import { useSelector } from "@rechop/ui/components/form";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
-} from "@spice-world/ui/components/input-group";
-import { Sheet, SheetContent } from "@spice-world/ui/components/sheet";
+} from "@rechop/ui/components/input-group";
+import { Sheet, SheetContent } from "@rechop/ui/components/sheet";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@spice-world/ui/components/tooltip";
-import { useIsMobile } from "@spice-world/ui/hooks/use-mobile";
-import { standardSchema } from "@spice-world/ui/lib/schema";
-import { cn } from "@spice-world/ui/lib/utils";
+} from "@rechop/ui/components/tooltip";
+import { useIsMobile } from "@rechop/ui/hooks/use-mobile";
+import { standardSchema } from "@rechop/ui/lib/schema";
+import { cn } from "@rechop/ui/lib/utils";
 import {
   fetchServerSentEvents,
   localStoragePersistence,

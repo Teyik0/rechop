@@ -1,5 +1,5 @@
-import { Badge } from "@spice-world/ui/components/badge";
-import { Button } from "@spice-world/ui/components/button";
+import { Badge } from "@rechop/ui/components/badge";
+import { Button } from "@rechop/ui/components/button";
 import {
   Dialog,
   DialogClose,
@@ -9,9 +9,9 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@spice-world/ui/components/dialog";
-import { Input } from "@spice-world/ui/components/input";
-import { Label } from "@spice-world/ui/components/label";
+} from "@rechop/ui/components/dialog";
+import { Input } from "@rechop/ui/components/input";
+import { Label } from "@rechop/ui/components/label";
 import { useRouter } from "@teyik0/furin/link";
 import { CopyIcon, ShieldCheckIcon } from "lucide-react";
 import { useState, useTransition } from "react";

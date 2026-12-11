@@ -1,4 +1,4 @@
-import { createApiClient } from "@spice-world/server/client";
+import { createApiClient } from "@rechop/server/client";
 import { createIsomorphicFn } from "@teyik0/furin";
 
 import { env } from "./env";

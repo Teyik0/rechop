@@ -1,5 +1,5 @@
-import { deployed, env } from "@spice-world/server/lib/env";
-import { meter } from "@spice-world/server/lib/observability/telemetry";
+import { deployed, env } from "@rechop/server/lib/env";
+import { meter } from "@rechop/server/lib/observability/telemetry";
 import { log } from "evlog";
 
 /**

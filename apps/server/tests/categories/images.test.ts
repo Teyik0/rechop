@@ -30,7 +30,7 @@ const { db } = testDb;
 
 describe.concurrent("category images", () => {
   test("should refuse to claim uploads the cleanup may already have deleted", async () => {
-    const { claimUploads } = await import("@spice-world/server/lib/images");
+    const { claimUploads } = await import("@rechop/server/lib/images");
     const ids = Array.from({ length: 3 }, () => Bun.randomUUIDv7());
     await db.insert(imageDeletionTable).values(
       ids.map((fileKey) => ({

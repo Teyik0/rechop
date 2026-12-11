@@ -4,7 +4,6 @@ import {
   Head,
   Hr,
   Html,
-  Img,
   Link,
   Preview,
   Section,
@@ -26,9 +25,7 @@ function ChangeEmailVerification({
   return (
     <Html lang="fr">
       <Head />
-      <Preview>
-        Approuvez le changement de votre adresse email Spice World
-      </Preview>
+      <Preview>Approuvez le changement de votre adresse email Rechop</Preview>
       <Tailwind
         config={{
           theme: {
@@ -43,16 +40,13 @@ function ChangeEmailVerification({
         <Body className="bg-[#f6f9fc] font-sans" lang="fr">
           <Container className="mx-auto mb-16 bg-white py-5">
             <Section className="px-12">
-              <Img
-                alt="Spice World"
-                height="100"
-                src={"/static/spice-world-logo-2.webp"}
-                width="100"
-              />
+              <Text className="m-0 text-2xl font-bold tracking-tight text-[#0d0906]">
+                Rechop
+              </Text>
               <Hr className="my-5 border-t-[#e6ebf1]" />
               <Text className="text-left text-base leading-6 text-[#525f7f]">
                 Vous avez demandé à remplacer l'adresse email de votre compte
-                Spice World par <strong>{newEmail}</strong>.
+                Rechop par <strong>{newEmail}</strong>.
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
                 Si c'est bien vous, approuvez ce changement en cliquant sur le
@@ -79,11 +73,7 @@ function ChangeEmailVerification({
                 .
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
-                — L'équipe de Spice World
-              </Text>
-              <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-xs leading-4 text-[#8898aa]">
-                Épices, 123 Rue des Saveurs, Paris, France
+                — L'équipe Rechop
               </Text>
             </Section>
           </Container>

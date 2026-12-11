@@ -1,6 +1,6 @@
-import type { cart as Cart } from "@spice-world/server/modules/carts/model";
-import type { languageCode } from "@spice-world/server/modules/locales/model";
-import type { appItem } from "@spice-world/server/modules/users/model";
+import type { cart as Cart } from "@rechop/server/modules/carts/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
+import type { appItem } from "@rechop/server/modules/users/model";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import type { ReactNode } from "react";

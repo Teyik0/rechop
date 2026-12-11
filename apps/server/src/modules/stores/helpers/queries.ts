@@ -1,5 +1,5 @@
-import type { Tx } from "@spice-world/server/lib/db";
-import { storeShop } from "@spice-world/server/lib/db";
+import type { Tx } from "@rechop/server/lib/db";
+import { storeShop } from "@rechop/server/lib/db";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import {

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { env } from "@spice-world/server/lib/env";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import { userRouter } from "@spice-world/server/modules/users";
-import { auth, authHandler } from "@spice-world/server/plugins/auth.plugin";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { env } from "@rechop/server/lib/env";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import { userRouter } from "@rechop/server/modules/users";
+import { auth, authHandler } from "@rechop/server/plugins/auth.plugin";
 import { symmetricDecrypt } from "better-auth/crypto";
 import { and, eq } from "drizzle-orm";
 
@@ -171,7 +171,7 @@ describe.concurrent("auth methods", () => {
       auth.api.signInEmail({ body: { email, password } }),
     ).rejects.toMatchObject({ body: { code: "EMAIL_NOT_VERIFIED" } });
     expect(lastEmailTo(email)).toMatchObject({
-      subject: "Spice World - Confirmez votre adresse e-mail",
+      subject: "Rechop - Confirmez votre adresse e-mail",
     });
   });
 
@@ -271,7 +271,7 @@ describe.concurrent("auth methods", () => {
     ]);
 
     expect(options).toMatchObject({
-      rp: { name: "Spice World" },
+      rp: { name: "Rechop" },
       user: { name: email },
     });
     expect(passkeys).toEqual([]);

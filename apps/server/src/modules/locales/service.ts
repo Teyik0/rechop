@@ -1,5 +1,5 @@
-import { purgeOnSuccess, tag } from "@spice-world/server/lib/cdn";
-import { catchConstraints, withTenant } from "@spice-world/server/lib/db";
+import { purgeOnSuccess, tag } from "@rechop/server/lib/cdn";
+import { catchConstraints, withTenant } from "@rechop/server/lib/db";
 import { and, asc, eq } from "drizzle-orm";
 import { status } from "elysia";
 

@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { stripeClient } from "@spice-world/server/lib/stripe";
-import type { OrderStatus } from "@spice-world/server/modules/orders/model";
-import * as authPlugin from "@spice-world/server/plugins/auth.plugin";
+import { stripeClient } from "@rechop/server/lib/stripe";
+import type { OrderStatus } from "@rechop/server/modules/orders/model";
+import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 
 import { testDb } from "../setup";
 import {

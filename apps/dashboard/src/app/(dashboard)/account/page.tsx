@@ -1,8 +1,8 @@
-import { Skeleton } from "@spice-world/ui/components/skeleton";
+import { Skeleton } from "@rechop/ui/components/skeleton";
 import {
   ToggleGroup,
   ToggleGroupItem,
-} from "@spice-world/ui/components/toggle-group";
+} from "@rechop/ui/components/toggle-group";
 import { Await, defer, defineRoute } from "@teyik0/furin";
 import { useNavigate } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -100,7 +100,7 @@ export const route = defineRoute("/(dashboard)/account/")
       me: session.data.user,
     });
   })
-  .head(() => ({ meta: [{ title: "Account — Spice World" }] }))
+  .head(() => ({ meta: [{ title: "Account — Rechop" }] }))
   .page(({ currentSession, lists, mcpUrl, me, query }) => {
     const navigate = useNavigate();
     const [isPending, startTransition] = useTransition();

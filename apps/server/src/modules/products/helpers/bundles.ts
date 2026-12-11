@@ -1,4 +1,4 @@
-import type { Tx } from "@spice-world/server/lib/db";
+import type { Tx } from "@rechop/server/lib/db";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias, union } from "drizzle-orm/pg-core";
 

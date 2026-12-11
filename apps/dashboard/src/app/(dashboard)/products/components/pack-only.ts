@@ -1,4 +1,4 @@
-import type { languageCode } from "@spice-world/server/modules/locales/model";
+import type { languageCode } from "@rechop/server/modules/locales/model";
 
 import { formatList } from "../../../../lib/format";
 import type { Product } from "./product-view";

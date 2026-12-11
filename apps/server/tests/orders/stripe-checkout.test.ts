@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import * as stripeCheckoutModule from "@spice-world/server/modules/orders/stripe";
-import { productsRouter } from "@spice-world/server/modules/products";
-import { auth } from "@spice-world/server/plugins/auth.plugin";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import * as stripeCheckoutModule from "@rechop/server/modules/orders/stripe";
+import { productsRouter } from "@rechop/server/modules/products";
+import { auth } from "@rechop/server/plugins/auth.plugin";
 
 import { testDb } from "../setup";
 import {

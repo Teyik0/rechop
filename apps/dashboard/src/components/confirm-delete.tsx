@@ -8,8 +8,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from "@spice-world/ui/components/alert-dialog";
-import { Button } from "@spice-world/ui/components/button";
+} from "@rechop/ui/components/alert-dialog";
+import { Button } from "@rechop/ui/components/button";
 import type { ComponentProps } from "react";
 import { useTransition } from "react";
 

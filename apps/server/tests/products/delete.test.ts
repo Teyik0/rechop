@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { orderService } from "@spice-world/server/modules/orders/service";
-import { productsRouter } from "@spice-world/server/modules/products";
+import { orderService } from "@rechop/server/modules/orders/service";
+import { productsRouter } from "@rechop/server/modules/products";
 
 import { testDb } from "../setup";
 import {

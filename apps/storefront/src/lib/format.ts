@@ -1,4 +1,4 @@
-import { FREE_SHIPPING_ABOVE } from "@spice-world/server/modules/orders/constants";
+import { FREE_SHIPPING_ABOVE } from "@rechop/server/modules/orders/constants";
 import { getLocale } from "@teyik0/furin";
 
 const perLocale = <T>(create: (locale: string) => T) => {

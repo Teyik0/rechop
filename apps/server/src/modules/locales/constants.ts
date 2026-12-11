@@ -1,5 +1,5 @@
-import { tag } from "@spice-world/server/lib/cdn";
-import { currentTenant } from "@spice-world/server/lib/db/tenant";
+import { tag } from "@rechop/server/lib/cdn";
+import { currentTenant } from "@rechop/server/lib/db/tenant";
 import type { SQL } from "drizzle-orm";
 import { eq, inArray } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";

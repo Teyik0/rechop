@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
-import { ordersRouter } from "@spice-world/server/modules/orders";
-import type * as OrderModel from "@spice-world/server/modules/orders/model";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { ordersRouter } from "@rechop/server/modules/orders";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
 import type {
   OrderStatus,
   ShippingStatus,
-} from "@spice-world/server/modules/orders/model";
-import { orderService } from "@spice-world/server/modules/orders/service";
+} from "@rechop/server/modules/orders/model";
+import { orderService } from "@rechop/server/modules/orders/service";
 import { eq } from "drizzle-orm";
 
 import { imageTable, productTable } from "../../drizzle/schema";
