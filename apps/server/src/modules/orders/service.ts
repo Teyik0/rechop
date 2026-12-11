@@ -94,6 +94,7 @@ import {
 } from "./helpers/queries";
 import { lockOrderStock, moveStock, refundStockChange } from "./helpers/stock";
 import { transitionError } from "./helpers/transitions";
+import { paidAmount, refundedOrders } from "./metrics";
 import * as OrderModel from "./model";
 import {
   checkoutSession,
@@ -489,6 +490,9 @@ export const orderService = {
       }
       return order;
     });
+    if (paid) {
+      paidAmount.record(amountTotal);
+    }
     if (paid?.couponId) {
       await deleteStripeCoupon(paid.couponId);
     }
@@ -706,7 +710,7 @@ export const orderService = {
   },
 
   async handleOrderRefunded(stripePaymentIntentId: string) {
-    const restocked = await db.transaction(async (tx) => {
+    const { moved, ...restocked } = await db.transaction(async (tx) => {
       const [refunded] = await tx
         .update(orderTable)
         .set({ status: "REFUNDED", closedAt: now })
@@ -724,11 +728,14 @@ export const orderService = {
       const change =
         refunded && refundStockChange(refunded.from, refunded.shippingStatus);
       if (!(refunded && change)) {
-        return {};
+        return { moved: Boolean(refunded) };
       }
       await lockOrderStock(tx, refunded.id);
-      return await moveStock(tx, refunded.id, change);
+      return { moved: true, ...(await moveStock(tx, refunded.id, change)) };
     });
+    if (moved) {
+      refundedOrders.add(1);
+    }
     await purge(restocked);
     return (
       (await db.query.order.findFirst({
