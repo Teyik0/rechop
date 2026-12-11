@@ -115,7 +115,7 @@ export default $config({
     const appDatabasePassword = new sst.Secret("APP_DATABASE_PASSWORD");
     const database = new sst.Linkable("Database", {
       properties: {
-        prodConnectionString: $interpolate`postgresql://spice_world_app:${appDatabasePassword.value}@${neonProject.databaseHost}/${neonProject.databaseName}?sslmode=require`,
+        prodConnectionString: $interpolate`postgresql://rechop_app:${appDatabasePassword.value}@${neonProject.databaseHost}/${neonProject.databaseName}?sslmode=require`,
         devConnectionString: connectionString(devEndpoint.host),
       },
     });

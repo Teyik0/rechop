@@ -24,7 +24,7 @@ async function runAdmin(adminUrl: string, statement: string) {
   }
 }
 
-export const APP_ROLE = "spice_world_app";
+export const APP_ROLE = "rechop_app";
 const APP_PASSWORD = "spice-world-tests";
 
 async function loginAppRole(adminUrl: string) {

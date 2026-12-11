@@ -231,20 +231,20 @@ CREATE POLICY "tenant" ON "StoreLocale" AS PERMISSIVE FOR ALL TO public USING ("
 CREATE POLICY "tenant" ON "Store" AS PERMISSIVE FOR ALL TO public USING ("Store"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
 CREATE POLICY "tenant" ON "VariantInventory" AS PERMISSIVE FOR ALL TO public USING ("VariantInventory"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
 DO $$ BEGIN
-  CREATE ROLE spice_world_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
+  CREATE ROLE rechop_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
 EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL;
 END $$;--> statement-breakpoint
-GRANT USAGE ON SCHEMA public TO spice_world_app;--> statement-breakpoint
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO spice_world_app;--> statement-breakpoint
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO spice_world_app;--> statement-breakpoint
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO spice_world_app;--> statement-breakpoint
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO spice_world_app;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION store_shop(uuid) TO spice_world_app;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION host_store(text) TO spice_world_app;--> statement-breakpoint
+GRANT USAGE ON SCHEMA public TO rechop_app;--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rechop_app;--> statement-breakpoint
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rechop_app;--> statement-breakpoint
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO rechop_app;--> statement-breakpoint
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO rechop_app;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION store_shop(uuid) TO rechop_app;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION host_store(text) TO rechop_app;--> statement-breakpoint
 CREATE FUNCTION referenced_image_keys(keys text[]) RETURNS SETOF text
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
   AS $$ SELECT "key" FROM "Image" CROSS JOIN LATERAL unnest(ARRAY["keyThumb", "keyMedium", "keyLarge"]) AS "key"
         WHERE ("keyThumb" = ANY (keys) OR "keyMedium" = ANY (keys) OR "keyLarge" = ANY (keys)) AND "key" = ANY (keys) $$;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION referenced_image_keys(text[]) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION referenced_image_keys(text[]) TO spice_world_app;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION referenced_image_keys(text[]) TO rechop_app;--> statement-breakpoint
 SELECT set_config('app.organization_id', '', true);

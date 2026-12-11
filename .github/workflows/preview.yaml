@@ -76,7 +76,7 @@ jobs:
         working-directory: apps/server
         run: DATABASE_URL=$PR_DATABASE_URL bun run db:migrate
 
-      # The server connects as spice_world_app, the role row security binds; it fails here if the role could read another merchant.
+      # The server connects as rechop_app, the role row security binds; it fails here if the role could read another merchant.
       - name: Log in the app role
         working-directory: apps/server
         run: |

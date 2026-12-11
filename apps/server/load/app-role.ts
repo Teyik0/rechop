@@ -1,6 +1,6 @@
 import { SQL } from "bun";
 
-const APP_ROLE = "spice_world_app";
+const APP_ROLE = "rechop_app";
 const PASSWORD = /^[A-Za-z0-9_-]{32,}$/u;
 
 const ownerUrl = Bun.env.DATABASE_URL;

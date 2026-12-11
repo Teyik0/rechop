@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import { lockLocales } from "@spice-world/server/modules/locales/helpers/queries";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import {
   collectionTable,
@@ -47,7 +47,12 @@ describe.concurrent("Enabling a language during a catalog write", () => {
           await testDb.db
             .select({ enabled: localeTable.enabled })
             .from(localeTable)
-            .where(eq(localeTable.code, "en")),
+            .where(
+              and(
+                eq(localeTable.organizationId, testDb.shopOrganizationId),
+                eq(localeTable.code, "en"),
+              ),
+            ),
         ).toEqual([{ enabled: false }]),
     );
     expect(error).toMatchObject({
