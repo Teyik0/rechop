@@ -3,7 +3,13 @@ import type { UnwrapSchema } from "elysia";
 import { originOf } from "../../lib/origins";
 import { localeCode, MAX_LOCALES } from "../locales/model";
 import { t, uuid } from "../shared";
-import { MAX_STORE_DOMAINS, STORE_HANDLE, STORE_HOST } from "./constants";
+import {
+  LOOPBACK_IP,
+  MAX_STORE_DOMAINS,
+  NUMERIC_HOST,
+  STORE_HANDLE,
+  STORE_HOST,
+} from "./constants";
 
 export const handle = t.String({
   pattern: STORE_HANDLE.source,
@@ -20,9 +26,12 @@ export const host = t.String({
 
 const domain = t.Refine(
   host,
-  (value: string) => URL.parse(originOf(value))?.host === value,
+  (value: string) =>
+    URL.parse(originOf(value))?.host === value &&
+    (new RegExp(LOOPBACK_IP, "u").test(value) ||
+      !new RegExp(NUMERIC_HOST, "u").test(value)),
   () =>
-    "A domain as browsers send it: no default port (443, or 80 on localhost), and a port up to 65535.",
+    "A domain name as browsers send it: no IP address, no default port (443, or 80 on localhost), and a port up to 65535.",
 );
 
 export const storeName = t.String({ minLength: 1, maxLength: 100 });

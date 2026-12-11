@@ -250,14 +250,15 @@ describe.concurrent("Stores", () => {
   test("refuses a domain written another way than browsers send it", async () => {
     const store = await createStore({ domains: [] });
     const host = domain();
-    const [defaultPort, outOfRange, loopbackPort] = await Promise.all(
-      [`${host}:443`, `${host}:65536`, "localhost:80"].map((alias) =>
+    const [defaultPort, outOfRange, loopbackPort, address] = await Promise.all(
+      [`${host}:443`, `${host}:65536`, "localhost:80", "1.2.3.4"].map((alias) =>
         stores({ storeId: store.id }).patch({ domains: { add: [alias] } }),
       ),
     );
     expect(defaultPort?.error).toMatchObject({ status: 422 });
     expect(outOfRange?.error).toMatchObject({ status: 422 });
     expect(loopbackPort?.error).toMatchObject({ status: 422 });
+    expect(address?.error).toMatchObject({ status: 422 });
     const created = await stores.post({
       name: "Aliased",
       handle: `shop-${randomLowerString(10)}`,
@@ -294,27 +295,33 @@ describe.concurrent("Stores", () => {
     };
     expect(
       await Promise.all(
-        [`${host}:443`, "localhost:80", `${host}:0443`, `${host}:65536`].map(
-          violation,
-        ),
+        [
+          `${host}:443`,
+          "localhost:80",
+          "1.2.3.004",
+          "0x7f000001",
+          `${host}:0443`,
+          `${host}:65536`,
+        ].map(violation),
       ),
     ).toEqual([
+      "StoreDomain_host_canonical",
+      "StoreDomain_host_canonical",
       "StoreDomain_host_canonical",
       "StoreDomain_host_canonical",
       "StoreDomain_host_check",
       "StoreDomain_host_check",
     ]);
+    const kept = [`${host}:8443`, "localhost:443", "127.0.0.1:4174"];
     await testDb.db.insert(storeDomainTable).values(
-      [`${host}:8443`, "localhost:443"].map((kept) => ({
-        host: kept,
+      kept.map((canonical) => ({
+        host: canonical,
         storeId: store.id,
         organizationId,
       })),
     );
     const { data } = await stores({ storeId: store.id }).get();
-    expect(data?.domains.toSorted()).toEqual(
-      [`${host}:8443`, "localhost:443"].toSorted(),
-    );
+    expect(data?.domains.toSorted()).toEqual(kept.toSorted());
   });
 
   test("serves at most ten domains a store, and swaps one in the same call", async () => {

@@ -11,4 +11,8 @@ export const STORE_HOST = new RegExp(`^${LABEL}(?:\\.${LABEL})*${PORT}$`, "u");
 
 export const LOOPBACK_HOST = "^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost)";
 
+export const LOOPBACK_IP = "^127\\.0\\.0\\.1(?::|$)";
+
+export const NUMERIC_HOST = "(?:^|\\.)(?:[0-9]+|0x[0-9a-f]*)(?::[0-9]+)?$";
+
 export const MAX_STORE_DOMAINS = 10;

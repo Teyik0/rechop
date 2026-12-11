@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "7b3ebf43-f5d6-44b6-9014-9f44407195e0",
+  "id": "a811cb07-83c3-4993-a659-8b29c6cb64be",
   "prevIds": [
     "dc51dd49-cb2a-45c2-908d-3cae3ff2bdf6"
   ],
@@ -52,7 +52,7 @@
         "schema": "public",
         "table": "StoreDomain",
         "name": "StoreDomain_host_canonical",
-        "value": "\"host\" !~ '^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost):80$' and (\"host\" !~ ':443$' or \"host\" ~ '^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost):')",
+        "value": "\"host\" !~ '^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost):80$' and (\"host\" !~ ':443$' or \"host\" ~ '^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost):') and (\"host\" !~ '(?:^|\\.)(?:[0-9]+|0x[0-9a-f]*)(?::[0-9]+)?$' or \"host\" ~ '^127\\.0\\.0\\.1(?::|$)')",
         "entityType": "checks"
       }
     },
