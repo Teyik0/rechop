@@ -1,0 +1,24 @@
+apps/server/src/lib/db-instrumentation.ts
+  s_e4daeff39bbdcb::t_fa958f600df135 46-54
+  s_e4daeff39bbdcb::t_ebbef1c88ceac7 1-16,20,22-25,57,63-65,71,75,77-86,88-99
+  s_e4daeff39bbdcb::t_8014b8d3240ed3 17-18,21,26-45,55-56,58-62,66-70,72-74,76,87
+  s_e4daeff39bbdcb::t_5a8e04537287d6 19
+apps/server/src/lib/db.ts
+  s_e4daeff39bbdcb::t_481e18e2133775 8,12-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ba1518a2b1a0bab0d4d7bb9edf0634f1bf46b25d",
+  "prompts": {},
+  "sessions": {
+    "s_e4daeff39bbdcb": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "aa311201-9066-420b-82fc-a7c974b8c474",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
