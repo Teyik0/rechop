@@ -2,14 +2,15 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { db } from "@spice-world/server/lib/db";
-import { categoryRouter } from "@spice-world/server/modules/categories";
 import {
   MAX_ATTRIBUTE_VALUES,
   MAX_ATTRIBUTES,
 } from "@spice-world/server/modules/shared";
+import { storeRouter } from "@spice-world/server/modules/stores";
 
 import { localeTable } from "../../drizzle/schema";
 import type * as CategoryModel from "../../src/modules/categories/model";
+import { spiceWorldStoreId } from "../setup";
 import {
   expectDefined,
   file,
@@ -230,18 +231,19 @@ describe.concurrent("category translations", () => {
       file: file(filePath1),
     });
     expectDefined(data);
+    const shop = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
     const [list, one] = await Promise.all([
-      treaty(categoryRouter).categories.get({ query: { locale: OTHER } }),
-      treaty(categoryRouter)
-        .categories({ id: data.id })
-        .get({ query: { locale: OTHER } }),
+      api.categories.get({ query: { locale: OTHER } }),
+      shop.categories({ id: data.id }).get({ query: { locale: OTHER } }),
     ]);
-    for (const { error } of [list, one]) {
-      expect(error).toMatchObject({
-        status: 404,
-        value: { code: "LOCALE_NOT_AVAILABLE" },
-      });
-    }
+    expect(list.error).toMatchObject({
+      status: 404,
+      value: { code: "LOCALE_NOT_AVAILABLE" },
+    });
+    expect(one.error).toMatchObject({
+      status: 404,
+      value: { code: "STORE_LOCALE_NOT_SERVED" },
+    });
   });
 
   test("should replace a language with update and keep the others", async () => {

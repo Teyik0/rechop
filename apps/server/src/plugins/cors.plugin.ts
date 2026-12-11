@@ -1,9 +1,9 @@
 import { cors } from "@elysia/cors";
-import { origins } from "@spice-world/server/lib/env";
+import { platformOrigins } from "@spice-world/server/lib/hosts";
 
 /** Shared CDN copies keep their CORS headers, so they must not depend on the request. */
 export const corsPlugin = cors({
-  origin: origins,
+  origin: platformOrigins,
   methods: ["GET", "QUERY", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   credentials: true,
   allowedHeaders: [

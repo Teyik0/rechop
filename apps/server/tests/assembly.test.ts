@@ -9,7 +9,6 @@ import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { ordersRouter } from "@spice-world/server/modules/orders";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
 import * as authPlugin from "@spice-world/server/plugins/auth.plugin";
 
 import { testDb } from "./setup";
@@ -76,7 +75,7 @@ const packVariant = async (productId: string) => {
     .products({ id: productId })
     .get({ query: { locale: LOCALE } });
   expectDefined(data);
-  const view = adminView(data);
+  const view = data;
   const variant = view.kind === "BUNDLE" ? view.variants[0] : undefined;
   expectDefined(variant);
   return { version: view.version, variant };

@@ -1,139 +1,16 @@
 import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
-import { cdnPlugin } from "@spice-world/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { imageCleanupPlugin } from "../../plugins/image.plugin";
-import type { languageCode } from "../locales/model";
 import { localeQuery } from "../locales/model";
 import { localePlugin } from "../locales/plugin";
-import { resolveProduct, resolveText } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
 import { t, TAKE_MAX, uuid, uuidGuard, versionHeaders } from "../shared";
-import { BundleOnlyFilterForbidden, StockSortForbidden } from "./errors";
 import * as ProductModel from "./model";
 import { productService } from "./service";
-
-const visibility = (organizationId: string | null) =>
-  organizationId ? {} : { status: "PUBLISHED" as const };
-
-const publicItem = ({
-  totalStock: _,
-  stockCount: _count,
-  stockDimension: _dimension,
-  version: _version,
-  lowestStock: _lowest,
-  bundleOnlyCount: _bundleOnly,
-  unsoldCount: _unsold,
-  ...item
-}: ProductModel.productListItem): ProductModel.publicListItem => item;
-
-const publicSingle = (
-  {
-    totalStock: _,
-    stockCount: _count,
-    stockDimension: _dimension,
-    version: _version,
-    inventories: _inventories,
-    ...product
-  }: ProductModel.singleResult,
-  locale: languageCode,
-): ProductModel.publicProductResult => {
-  const {
-    translations: _translations,
-    variants,
-    ...resolved
-  } = resolveProduct(product, locale);
-  const packs = new Map(
-    variants.flatMap(({ bundles }) =>
-      bundles.flatMap(({ id, status, translations }) => {
-        const text = translations[locale];
-        return status === "PUBLISHED" && text
-          ? [[id, { id, ...text }] as const]
-          : [];
-      }),
-    ),
-  );
-  return {
-    ...resolved,
-    variants: variants.flatMap(
-      ({
-        available: _available,
-        stock: _stock,
-        bundleOnly,
-        bundles: _bundles,
-        ...variant
-      }) => (bundleOnly ? [] : [variant]),
-    ),
-    bundles: [...packs.values()],
-  };
-};
-
-const resolvePickable = <
-  T extends {
-    label: Parameters<typeof resolveText>[0] | null;
-    productName: Parameters<typeof resolveText>[0];
-    productSlug: Parameters<typeof resolveText>[0];
-  },
->(
-  pick: T,
-  locale: languageCode,
-) => ({
-  ...pick,
-  productName: resolveText(pick.productName, locale),
-  productSlug: resolveText(pick.productSlug, locale),
-  label: pick.label && resolveText(pick.label, locale),
-});
-
-const publicBundle = (
-  {
-    totalStock: _,
-    stockCount: _count,
-    stockDimension: _dimension,
-    version: _version,
-    translations,
-    variants,
-    ...product
-  }: ProductModel.bundleResult,
-  locale: languageCode,
-): ProductModel.publicProductResult => ({
-  ...product,
-  ...(translations[locale] as NonNullable<(typeof translations)[languageCode]>),
-  variants: variants.map(
-    ({ available: _available, ready: _ready, names, slots, ...variant }) => ({
-      ...variant,
-      name: resolveText(names, locale),
-      slots: slots.map(({ options, ...slot }) => ({
-        ...slot,
-        options: options.map((option) => {
-          if ("variantId" in option) {
-            return resolvePickable(option, locale);
-          }
-          if ("inventoryId" in option) {
-            const { id, inventoryName, priceDelta, stockState } = option;
-            return { id, name: inventoryName, priceDelta, stockState };
-          }
-          const { collectionName, variants: picks, ...collection } = option;
-          return {
-            ...collection,
-            collectionName: resolveText(collectionName, locale),
-            variants: picks.map((pick) => resolvePickable(pick, locale)),
-          };
-        }),
-      })),
-    }),
-  ),
-});
-
-const publicProduct = (
-  product: ProductModel.productResult,
-  locale: languageCode,
-) =>
-  product.kind === "BUNDLE"
-    ? publicBundle(product, locale)
-    : publicSingle(product, locale);
 
 export const productsRouter = new Elysia({
   normalize: false,
@@ -145,65 +22,37 @@ export const productsRouter = new Elysia({
   .use(validationErrorPlugin)
   .use(imageCleanupPlugin)
   .use(betterAuthPlugin)
-  .use(cdnPlugin)
   .use(localePlugin)
   .use(furinInvalidate())
   .use(mcpPlugin)
   .get(
     "/",
     {
-      access: "optional",
+      member: true,
       liveLocale: true,
-      cdn: "products",
       query: ProductModel.getQuery,
       response: {
-        200: t.Array(
-          t.Union([ProductModel.productListItem, ProductModel.publicListItem]),
-          { maxItems: TAKE_MAX },
-        ),
+        200: t.Array(ProductModel.productListItem, { maxItems: TAKE_MAX }),
       },
       mcp: {
         name: "list_products",
-        audience: ["admin", "shop"],
         description:
           'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are in euro cents. untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
       },
     },
-    async ({ query, organizationId }) => {
-      if (
-        (query.sortBy === "stock" || query.sortBy === "level") &&
-        !organizationId
-      ) {
-        return new StockSortForbidden();
-      }
-      if (query.bundleOnly && !organizationId) {
-        return new BundleOnlyFilterForbidden();
-      }
-      const products = await productService.get({
-        ...query,
-        ...(organizationId ? {} : { status: "PUBLISHED", forSale: true }),
-      });
-      return products instanceof Error || organizationId
-        ? products
-        : products.map(publicItem);
-    },
+    async ({ query }) => await productService.get(query),
   )
   .get(
     "/count",
     {
-      access: "optional",
-      cdn: "products",
+      member: true,
       query: ProductModel.countQuery,
       mcp: {
         name: "count_products",
         description: "Count products matching the filters.",
       },
     },
-    async ({ query, organizationId }) =>
-      await productService.count({
-        ...query,
-        ...(organizationId ? {} : { status: "PUBLISHED", forSale: true }),
-      }),
+    async ({ query }) => await productService.count(query),
   )
   .get(
     "/components",
@@ -269,6 +118,7 @@ export const productsRouter = new Elysia({
     },
     async ({ body, invalidate }) => {
       invalidate("/products");
+      invalidate("/stores/:storeId/products");
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");
@@ -281,118 +131,67 @@ export const productsRouter = new Elysia({
   .get(
     "/slug/:slug",
     {
-      access: "optional",
+      member: true,
       liveLocale: true,
       params: t.Object({ slug: t.String({ minLength: 1 }) }),
-      cdn: "product",
       query: localeQuery,
-      response: {
-        200: t.Union([
-          ProductModel.productResult,
-          ProductModel.publicProductResult,
-        ]),
-      },
+      response: { 200: ProductModel.productResult },
       mcp: {
         name: "get_product_by_slug",
-        audience: ["admin", "shop"],
         description:
           "Return one product by its URL slug. A slug of another language finds the same product, served in the requested locale.",
       },
     },
-    async ({ params, query, organizationId }) => {
-      const product = await productService.getBySlug({
-        ...params,
-        ...query,
-        ...visibility(organizationId),
-      });
-      return product instanceof Error || organizationId
-        ? product
-        : publicProduct(product, query.locale);
-    },
+    async ({ params, query }) =>
+      await productService.getBySlug({ ...params, ...query }),
   )
   .guard({ schema: "merge", params: uuidGuard })
   .get(
     "/:id",
     {
-      access: "optional",
+      member: true,
       liveLocale: true,
       query: localeQuery,
-      response: {
-        200: t.Union([
-          ProductModel.productResult,
-          ProductModel.publicProductResult,
-        ]),
-      },
+      response: { 200: ProductModel.productResult },
       mcp: {
         name: "get_product",
-        audience: ["admin", "shop"],
         description: "Return one product by id. Use after list_products.",
       },
     },
-    async ({ params, query, organizationId }) => {
-      const product = await productService.getById({
-        ...params,
-        ...visibility(organizationId),
-      });
-      return product instanceof Error || organizationId
-        ? product
-        : publicProduct(product, query.locale);
-    },
+    async ({ params }) => await productService.getById(params),
   )
   .get(
     "/:id/picks/:optionId",
     {
-      access: "optional",
+      member: true,
       liveLocale: true,
       params: t.Object({ optionId: uuid }),
       query: ProductModel.picksQuery,
-      response: {
-        200: t.Union([
-          ProductModel.picksResult,
-          ProductModel.publicPicksResult,
-        ]),
-      },
+      response: { 200: ProductModel.picksResult },
       mcp: {
         name: "list_option_picks",
-        audience: ["admin", "shop"],
         description: `Page through every variant a customer may pick in a collection option of a pack, ${ProductModel.MAX_PICKABLE_VARIANTS} at most per page, in the order get_product lists them inline. Pass next back as cursor until it is null.`,
       },
     },
-    async ({ params, query: { locale, ...page }, organizationId }) => {
-      const picks = await productService.picks({
-        ...params,
-        ...page,
-        ...visibility(organizationId),
-      });
-      return picks instanceof Error || organizationId
-        ? picks
-        : {
-            ...picks,
-            picks: picks.picks.map((pick) => resolvePickable(pick, locale)),
-          };
-    },
+    async ({ params, query: { locale: _locale, ...page } }) =>
+      await productService.picks({ ...params, ...page }),
   )
   .get(
     "/:id/comments",
     {
-      access: "optional",
+      member: true,
       query: ProductModel.commentsQuery,
       response: {
         200: ProductModel.commentsResult,
       },
       mcp: {
         name: "list_product_comments",
-        audience: ["admin", "shop"],
         description:
           "List customer comments on a product. Use an id from list_products.",
       },
     },
-    async ({ params, query, organizationId }) =>
-      await productService.getComments({
-        ...params,
-        ...query,
-        ...visibility(organizationId),
-      }),
+    async ({ params, query }) =>
+      await productService.getComments({ ...params, ...query }),
   )
   .patch(
     "/:id",
@@ -412,6 +211,7 @@ export const productsRouter = new Elysia({
     },
     async ({ params, body, headers, invalidate }) => {
       invalidate("/products");
+      invalidate("/stores/:storeId/products");
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");
@@ -437,6 +237,7 @@ export const productsRouter = new Elysia({
     },
     async ({ params, invalidate }) => {
       invalidate("/products");
+      invalidate("/stores/:storeId/products");
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");

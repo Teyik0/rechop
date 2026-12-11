@@ -1,9 +1,6 @@
 import { env } from "@spice-world/server/lib/env";
 import { shopperIp } from "@spice-world/server/lib/shopper-ip";
-import {
-  betterAuthPlugin,
-  requestOrigin,
-} from "@spice-world/server/plugins/auth.plugin";
+import { betterAuthPlugin } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
 import { furinInvalidate } from "@teyik0/furin";
@@ -11,6 +8,7 @@ import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
+import { storePlugin } from "../stores/plugin";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
 
@@ -31,18 +29,20 @@ export const ordersRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
+  .use(storePlugin)
   .use(furinInvalidate())
   .use(mcpPlugin)
   .post(
     "/checkout",
     {
       access: "login",
+      originStore: true,
       body: OrderModel.checkoutBody,
       response: {
         201: OrderModel.checkoutResult,
       },
     },
-    async ({ body, user, request, server }) =>
+    async ({ body, user, request, server, shop }) =>
       await orderService.createCheckout({
         ...body,
         userId: user.id,
@@ -52,7 +52,7 @@ export const ordersRouter = new Elysia({
           env.PROXY_SECRET,
           env.BEHIND_EDGE === "1",
         ),
-        origin: requestOrigin(request),
+        origin: shop.origin,
       }),
   )
   .get(
@@ -138,6 +138,7 @@ export const ordersRouter = new Elysia({
       invalidate("/orders/facets");
       invalidate("/orders/revenue");
       invalidate("/products");
+      invalidate("/stores/:storeId/products");
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");

@@ -1,4 +1,4 @@
-import "@spice-world/server/lib/evlog";
+import "@spice-world/server/lib/observability/evlog";
 
 import { getCurrentSpan } from "@elysia/opentelemetry";
 import { env } from "@spice-world/server/lib/env";

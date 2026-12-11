@@ -25,6 +25,16 @@ import {
 import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
 import type { orderResult } from "../src/modules/orders/model";
+import {
+  LOOPBACK_IP,
+  LOOPBACK_NAME,
+  MAX_HOST_LENGTH,
+  MAX_STORE_NAME,
+  NUMERIC_HOST,
+  RESERVED_HANDLES,
+  STORE_HANDLE,
+  STORE_HOST,
+} from "../src/modules/stores/constants";
 
 export const attributeConstraintNames = {
   namePerCategory: "AttributeTranslation_categoryId_locale_name_key",
@@ -67,6 +77,7 @@ export const localeTable = pgTable(
       table.code,
       table.searchConfig,
     ),
+    uniqueIndex("Locale_code_enabled_key").on(table.code, table.enabled),
     uniqueIndex("Locale_isDefault_key")
       .on(table.isDefault)
       .where(sql`${table.isDefault}`),
@@ -1120,6 +1131,104 @@ export const memberTable = pgTable(
       table.userId,
     ),
     index("member_userId_idx").on(table.userId),
+  ],
+);
+
+const tenant = () =>
+  text()
+    .default(sql`nullif(current_setting('app.organization_id', true), '')`)
+    .notNull();
+
+export const storeTable = pgTable(
+  "Store",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    handle: text().notNull(),
+    name: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.organizationId],
+      foreignColumns: [organizationTable.id],
+      name: "Store_organizationId_fkey",
+    }).onDelete("restrict"),
+    uniqueIndex("Store_handle_key").on(table.handle),
+    uniqueIndex("Store_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    index("Store_organizationId_idx").on(table.organizationId),
+    check(
+      "Store_handle_check",
+      sql`${table.handle} ~ ${sql.raw(`'${STORE_HANDLE.source}'`)} and ${table.handle} not in (${sql.raw(
+        RESERVED_HANDLES.map((handle) => `'${handle}'`).join(", "),
+      )})`,
+    ),
+    check(
+      "Store_name_check",
+      sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_STORE_NAME))}`,
+    ),
+  ],
+);
+
+export const storeLocaleTable = pgTable(
+  "StoreLocale",
+  {
+    storeId: uuid().notNull(),
+    locale: text().$type<languageCode>().notNull(),
+    organizationId: tenant(),
+    isDefault: boolean().default(false).notNull(),
+    localeLive: boolean("c_localeLive")
+      .generatedAlwaysAs((): SQL => sql`true`)
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.storeId, table.locale],
+      name: "StoreLocale_pkey",
+    }),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "StoreLocale_storeId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.locale, table.localeLive],
+      foreignColumns: [localeTable.code, localeTable.enabled],
+      name: "StoreLocale_locale_fkey",
+    }).onDelete("restrict"),
+    uniqueIndex("StoreLocale_storeId_isDefault_key")
+      .on(table.storeId)
+      .where(sql`${table.isDefault}`),
+  ],
+);
+
+export const storeDomainTable = pgTable(
+  "StoreDomain",
+  {
+    host: text().primaryKey(),
+    storeId: uuid().notNull(),
+    organizationId: tenant(),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "StoreDomain_storeId_fkey",
+    }).onDelete("restrict"),
+    index("StoreDomain_storeId_idx").on(table.storeId),
+    check(
+      "StoreDomain_host_check",
+      sql`${table.host} ~ ${sql.raw(`'${STORE_HOST.source}'`)} and char_length(${table.host}) <= ${sql.raw(String(MAX_HOST_LENGTH))}`,
+    ),
+    check(
+      "StoreDomain_host_canonical",
+      sql`${table.host} !~ ${sql.raw(`'^${LOOPBACK_NAME}:80$'`)} and (${table.host} !~ ':443$' or ${table.host} ~ ${sql.raw(`'^${LOOPBACK_NAME}:'`)}) and (${table.host} !~ ${sql.raw(`'${NUMERIC_HOST}'`)} or ${table.host} ~ ${sql.raw(`'${LOOPBACK_IP}'`)})`,
+    ),
   ],
 );
 

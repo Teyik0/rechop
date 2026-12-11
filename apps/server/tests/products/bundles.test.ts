@@ -4,12 +4,10 @@ import { treaty } from "@elysia/eden";
 import { inventoryRouter } from "@spice-world/server/modules/inventories";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import {
-  adminView,
-  MAX_BUNDLE_SLOTS,
-} from "@spice-world/server/modules/products/model";
+import { MAX_BUNDLE_SLOTS } from "@spice-world/server/modules/products/model";
+import { storeRouter } from "@spice-world/server/modules/stores";
 
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -30,7 +28,7 @@ await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(productsRouter, { headers });
 const inventoriesApi = treaty(inventoryRouter, { headers });
-const visitor = treaty(productsRouter);
+const visitor = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
 type BundleVariant = ProductModel.bundleVariantCreate;
@@ -66,7 +64,7 @@ const read = async (id: string) => {
     .products({ id })
     .get({ query: { locale: LOCALE } });
   expectDefined(data);
-  return adminView(data);
+  return data;
 };
 
 const readPack = async (id: string) => {
@@ -368,7 +366,7 @@ describe.concurrent("Packs", () => {
     expect(singles.map(({ id }) => id)).not.toContain(pack.id);
 
     const { data: shop } = await visitor.products.get({
-      query: { locale: LOCALE, status: "PUBLISHED", kind: "SINGLE", take: 100 },
+      query: { locale: LOCALE, kind: "SINGLE", take: 100 },
     });
     expectDefined(shop);
     expect(shop.map(({ id }) => id)).not.toContain(pack.id);

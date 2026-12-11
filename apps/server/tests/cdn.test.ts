@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { MAX_CDN_AGE_MINUTES } from "@spice-world/server/lib/cdn";
 import { db } from "@spice-world/server/lib/db";
-import { origins } from "@spice-world/server/lib/env";
+import { env } from "@spice-world/server/lib/env";
 import { categoryRouter } from "@spice-world/server/modules/categories";
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import { collectionRouter } from "@spice-world/server/modules/collections";
@@ -12,13 +12,13 @@ import { localeRouter } from "@spice-world/server/modules/locales";
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
+import { storeRouter } from "@spice-world/server/modules/stores";
 import { corsPlugin } from "@spice-world/server/plugins/cors.plugin";
 import { eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 
 import { imageDeletionTable, imageTable, localeTable } from "../drizzle/schema";
-import { testDb } from "./setup";
+import { spiceWorldStoreId, testDb } from "./setup";
 import type { Shopper } from "./utils/helper";
 import {
   createSessionCookie,
@@ -39,15 +39,15 @@ import {
   shippingAddress,
   translated,
 } from "./utils/helper";
+import { SHOP_HOSTS } from "./utils/stores";
 import { recordPurges } from "./utils/vercel";
 
 await mockUtapi();
 const stripe = await mockStripe();
 const admin = { headers: { cookie: await createSessionCookie(testDb) } };
-const visitor = {
-  headers: { cookie: await createSessionCookie(testDb, "customer") },
-};
-const bypass = { headers: { ...admin.headers, "x-cache-bypass": "1" } };
+const storefront = treaty(storeRouter);
+const shop = storefront.stores({ storeId: spiceWorldStoreId });
+const served = `store:${spiceWorldStoreId}:locale:${LOCALE}`;
 const { products } = treaty(productsRouter, admin);
 const { categories } = treaty(categoryRouter, admin);
 const { collections } = treaty(collectionRouter, admin);
@@ -109,23 +109,16 @@ describe.concurrent("CDN cache", () => {
   });
 
   describe("tags of the shared responses", () => {
-    test("product listings only when restricted to published, and never an admin's view", async () => {
+    test("product listings of a store, and never an admin's view", async () => {
       const results = await Promise.all([
-        products.get({
-          query: { locale: LOCALE, status: "PUBLISHED" },
-          ...visitor,
-        }),
-        products.count.get({ query: { status: "PUBLISHED" }, ...visitor }),
+        shop.products.get({ query: { locale: LOCALE } }),
+        shop.products.count.get(),
         products.get({ query: { locale: LOCALE, status: "PUBLISHED" } }),
-        products.get({ query: { locale: LOCALE } }),
-        products.get({ query: { locale: LOCALE, status: "DRAFT" } }),
         products.count.get({ query: {} }),
       ]);
       expect(results.map(tagOf)).toEqual([
-        `products,locale:${LOCALE}`,
+        `products,locale:${LOCALE},${served}`,
         "products",
-        null,
-        null,
         null,
         null,
       ]);
@@ -142,21 +135,19 @@ describe.concurrent("CDN cache", () => {
       expectDefined(published);
       expectDefined(draft);
       const results = await Promise.all([
-        products
+        shop.products
           .slug({ slug: published.slug })
-          .get({ query: { locale: LOCALE }, ...visitor }),
+          .get({ query: { locale: LOCALE } }),
         products
           .slug({ slug: published.slug })
           .get({ query: { locale: LOCALE } }),
-        products.slug({ slug: draft.slug }).get({ query: { locale: LOCALE } }),
-        products
+        shop.products
           .slug({ slug: draft.slug })
-          .get({ query: { locale: LOCALE }, ...visitor }),
+          .get({ query: { locale: LOCALE } }),
       ]);
-      expect(results.map(({ status }) => status)).toEqual([200, 200, 200, 404]);
+      expect(results.map(({ status }) => status)).toEqual([200, 200, 404]);
       expect(results.map(tagOf)).toEqual([
-        `product:${published.id},category:${published.categoryId},locale:${LOCALE}`,
-        null,
+        `product:${published.id},category:${published.categoryId},locale:${LOCALE},${served}`,
         null,
         null,
       ]);
@@ -173,9 +164,9 @@ describe.concurrent("CDN cache", () => {
       );
       const slug = pack.translations[LOCALE]?.slug;
       expectDefined(slug);
-      const read = await products
+      const read = await shop.products
         .slug({ slug })
-        .get({ query: { locale: LOCALE }, ...visitor });
+        .get({ query: { locale: LOCALE } });
       expect(read.status).toBe(200);
       expect(tagOf(read)?.split(",").sort()).toEqual(
         [
@@ -184,6 +175,7 @@ describe.concurrent("CDN cache", () => {
           `product:${a.productId}`,
           `product:${b.productId}`,
           `locale:${LOCALE}`,
+          `store:${spiceWorldStoreId}:locale:${LOCALE}`,
         ].sort(),
       );
     });
@@ -192,22 +184,16 @@ describe.concurrent("CDN cache", () => {
       const { category } = await catalog();
       const missing = Bun.randomUUIDv7();
       const results = await Promise.all([
-        categories.get({ query: { locale: LOCALE }, ...visitor }),
-        categories.count.get(visitor),
-        categories({ id: category.id }).get({
-          query: { locale: LOCALE },
-          ...visitor,
-        }),
-        categories({ id: missing }).get({
-          query: { locale: LOCALE },
-          ...visitor,
-        }),
-        categories({ id: category.id }).get({ query: { locale: LOCALE } }),
+        shop.categories.get({ query: { locale: LOCALE } }),
+        shop.categories.count.get(),
+        shop.categories({ id: category.id }).get({ query: { locale: LOCALE } }),
+        shop.categories({ id: missing }).get({ query: { locale: LOCALE } }),
+        categories({ id: category.id }).get(),
       ]);
       expect(results.map(tagOf)).toEqual([
-        `categories,locale:${LOCALE}`,
+        `categories,locale:${LOCALE},${served}`,
         "categories",
-        `category:${category.id},locale:${LOCALE}`,
+        `category:${category.id},locale:${LOCALE},${served}`,
         null,
         null,
       ]);
@@ -216,20 +202,31 @@ describe.concurrent("CDN cache", () => {
       );
     });
 
+    test("the store of a domain, by the store and the domain", async () => {
+      const results = await Promise.all([
+        storefront.stores.host({ host: SHOP_HOSTS[0] }).get(),
+        storefront.stores
+          .host({ host: `unknown-${randomLowerString(8)}.com` })
+          .get(),
+      ]);
+      expect(results.map(({ status }) => status)).toEqual([200, 404]);
+      expect(results.map(tagOf)).toEqual([
+        `store:${spiceWorldStoreId},host:${SHOP_HOSTS[0]}`,
+        null,
+      ]);
+    });
+
     test("never with the bypass header, which the shared copies vary on", async () => {
       const { category } = await catalog();
       const [shared, ...bypassed] = await Promise.all([
-        categories({ id: category.id }).get({
+        shop.categories({ id: category.id }).get({ query: { locale: LOCALE } }),
+        shop.categories({ id: category.id }).get({
           query: { locale: LOCALE },
-          ...visitor,
+          headers: { "x-cache-bypass": "1" },
         }),
-        categories({ id: category.id }).get({
+        shop.products.get({
           query: { locale: LOCALE },
-          ...bypass,
-        }),
-        products.get({
-          query: { locale: LOCALE, status: "PUBLISHED" },
-          ...bypass,
+          headers: { "x-cache-bypass": "1" },
         }),
       ]);
       expect(shared.response.headers.get("vary")).toContain("x-cache-bypass");
@@ -245,19 +242,19 @@ describe.concurrent("CDN cache", () => {
     });
 
     test("with the CORS vary kept and no request header copied", async () => {
-      const app = new Elysia().use(corsPlugin).use(categoryRouter);
+      const { origin } = new URL(env.DASHBOARD_URL);
+      const app = new Elysia().use(corsPlugin).use(storeRouter);
       const response = await app.handle(
-        new Request(`http://localhost/categories?locale=${LOCALE}`, {
-          headers: { origin: String(origins[0]), "x-private-name": "1" },
-        }),
+        new Request(
+          `http://localhost/stores/${spiceWorldStoreId}/categories?locale=${LOCALE}`,
+          { headers: { origin, "x-private-name": "1" } },
+        ),
       );
       expect(response.headers.get("vercel-cache-tag")).toBe(
-        `categories,locale:${LOCALE}`,
+        `categories,locale:${LOCALE},${served}`,
       );
       expect(response.headers.get("vary")).toBe("Origin, x-cache-bypass");
-      expect(response.headers.get("access-control-allow-origin")).toBe(
-        String(origins[0]),
-      );
+      expect(response.headers.get("access-control-allow-origin")).toBe(origin);
       expect(
         response.headers.get("access-control-expose-headers") ?? "",
       ).not.toContain("x-private-name");
@@ -407,9 +404,9 @@ describe.concurrent("CDN cache", () => {
       expect(gone.toSorted()).toEqual(
         [`product:${taker.id}`, `product:${moved.id}`].toSorted(),
       );
-      const { data } = await products
+      const { data } = await shop.products
         .slug({ slug: moved.slug })
-        .get({ query: { locale: LOCALE }, ...visitor });
+        .get({ query: { locale: LOCALE } });
       expect(data?.id).toBe(taker.id);
     });
 
@@ -583,12 +580,18 @@ describe.concurrent("CDN cache", () => {
       );
       const page = `product:${pack.id}`;
       const offered = `collection:${collection.id}`;
-      const read = await products
+      const read = await shop.products
         .slug({ slug: pack.translations[LOCALE]?.slug ?? "" })
-        .get({ query: { locale: LOCALE }, ...visitor });
+        .get({ query: { locale: LOCALE } });
       expect(read.status).toBe(200);
       expect(tagOf(read)?.split(",").sort()).toEqual(
-        [page, "categories", offered, `locale:${LOCALE}`].sort(),
+        [
+          page,
+          "categories",
+          offered,
+          `locale:${LOCALE}`,
+          `store:${spiceWorldStoreId}:locale:${LOCALE}`,
+        ].sort(),
       );
 
       const joined = await recordPurges(() =>
@@ -607,7 +610,7 @@ describe.concurrent("CDN cache", () => {
       const repriced = await recordPurges(() =>
         products({ id: member.productId }).patch(
           { variants: { update: [{ id: member.id, price: 999 }] } },
-          at(adminView(owner.data).version),
+          at(owner.data.version),
         ),
       );
       expect(repriced.result.status).toBe(200);
@@ -619,11 +622,11 @@ describe.concurrent("CDN cache", () => {
       expect(sold.result.status).toBe(200);
       expect(sold.stale).toContain(page);
 
-      const held = await products
+      const held = await shop.products
         .slug({
-          slug: adminView(owner.data).translations[LOCALE]?.slug ?? "",
+          slug: owner.data.translations[LOCALE]?.slug ?? "",
         })
-        .get({ query: { locale: LOCALE }, ...visitor });
+        .get({ query: { locale: LOCALE } });
       expect(held.data).toMatchObject({ bundles: [{ id: pack.id }] });
       expect(tagOf(held)?.split(",")).toContain(offered);
       const drafted = await recordPurges(() =>
@@ -671,7 +674,7 @@ describe.concurrent("CDN cache", () => {
               ],
             },
           },
-          at(adminView(product).version),
+          at(product.version),
         ),
       );
       expect(relabeled.result.status).toBe(200);
@@ -876,16 +879,22 @@ describe.concurrent("CDN cache", () => {
 
     const removed = await recordPurges(() => locales({ code }).delete());
     expect(removed.result.status).toBe(200);
-    expect(removed.stale).toEqual(["locales"]);
+    expect(removed.stale).toEqual([]);
     expect(removed.gone).toEqual([`locale:${code}`]);
   });
 
   test("only a language code becomes a locale tag", async () => {
     const response = await new Elysia()
-      .use(localeRouter)
-      .handle(new Request("http://localhost/locales?locale=fr%2Cproducts"));
+      .use(storeRouter)
+      .handle(
+        new Request(
+          `http://localhost/stores/${spiceWorldStoreId}/locales?locale=fr%2Cproducts`,
+        ),
+      );
     expect(response.status).toBe(200);
-    expect(response.headers.get("vercel-cache-tag")).toBe("locales");
+    expect(response.headers.get("vercel-cache-tag")).toBe(
+      `store:${spiceWorldStoreId}`,
+    );
   });
 
   describe("purges after a stock move", () => {

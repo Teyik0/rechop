@@ -1,6 +1,6 @@
 import "./globals.css";
 import "../lib/i18n";
-import { defineRootRoute, HeadContent, Scripts } from "@teyik0/furin";
+import { defineRootRoute, HeadContent, notFound, Scripts } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { CartLink } from "../components/cart-link";
@@ -12,14 +12,20 @@ import { m } from "../paraglide/messages";
 
 export const route = defineRootRoute()
   .config({ mode: "ssg" })
-  .loader(async () => {
-    const { data, error } = await api.locales.get();
+  .loader(async ({ site }) => {
+    const { data: store, error } = await api.stores.host({ host: site }).get();
     if (error) {
+      if (error.status === 404) {
+        notFound();
+      }
       throw error;
     }
-    return { languages: shopLocales(data).locales.map(languageOf) };
+    return {
+      languages: shopLocales(store.locales).locales.map(languageOf),
+      storeName: store.name,
+    };
   })
-  .layout(({ children, languages, locale }) => (
+  .layout(({ children, languages, locale, storeName }) => (
     <html
       className="scroll-smooth scheme-light motion-reduce:scroll-auto"
       lang={locale}
@@ -69,7 +75,7 @@ export const route = defineRootRoute()
               to="/"
               translate="no"
             >
-              Spice World
+              {storeName}
             </Link>
             <span className="text-label flex gap-3.5 whitespace-nowrap uppercase sm:gap-7">
               <Link className={navLink} to="/collection">
@@ -93,10 +99,10 @@ export const route = defineRootRoute()
         <main id="contenu">{children}</main>
         <footer className="bg-night px-gutter text-ash mt-24 grid gap-2 py-10">
           <p className={`${logo} text-bone`} translate="no">
-            Spice World
+            {storeName}
           </p>
           <p>{m.common_footer_tagline()}</p>
-          <p className="text-label uppercase">© 2026 Spice World</p>
+          <p className="text-label uppercase">© 2026 {storeName}</p>
         </footer>
         <Scripts />
       </body>

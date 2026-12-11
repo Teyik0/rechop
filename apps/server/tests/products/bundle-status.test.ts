@@ -3,7 +3,6 @@ import { describe, expect, it } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
 
 import { testDb } from "../setup";
 import {
@@ -31,7 +30,7 @@ const read = async (id: string) => {
     .products({ id })
     .get({ query: { locale: LOCALE } });
   expectDefined(data);
-  return adminView(data);
+  return data;
 };
 
 const box = (variantIds: string[]): ProductModel.bundleVariantCreate => ({

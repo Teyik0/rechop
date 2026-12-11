@@ -27,15 +27,6 @@ const envSchema = t.Refine(
       { default: "development" },
     ),
     PORT: t.String({ default: "3001" }),
-    WEB_ORIGINS: t.String({
-      pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
-      default:
-        "http://localhost:3000,http://localhost:3001,http://localhost:4172,http://localhost:5174",
-    }),
-    SHOP_ORIGINS: t.String({
-      pattern: "^https?://[^/,\\s*]+(,https?://[^/,\\s*]+)*$",
-      default: "http://localhost:4172",
-    }),
     STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
     STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),
     STRIPE_PUBLISHABLE_KEY: t.String({ minLength: 1 }),
@@ -54,7 +45,6 @@ const envSchema = t.Refine(
     PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
     BEHIND_EDGE: t.Optional(t.Literal("1")),
 
-    // CDN purge through the Vercel REST API: required when deployed (lib/cdn.ts)
     VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
     VERCEL_PROJECT_IDS: t.Optional(t.String({ minLength: 1 })),
     VERCEL_TEAM_ID: t.Optional(t.String({ minLength: 1 })),
@@ -66,8 +56,10 @@ const envSchema = t.Refine(
       ]),
     ),
   }),
-  ({ AXIOM_TOKEN, NODE_ENV }) => !isDeployed(NODE_ENV) || Boolean(AXIOM_TOKEN),
-  () => "AXIOM_TOKEN is required in production and preview",
+  ({ AXIOM_TOKEN, NODE_ENV, PROXY_SECRET }) =>
+    !isDeployed(NODE_ENV) || Boolean(AXIOM_TOKEN && PROXY_SECRET),
+  () =>
+    "AXIOM_TOKEN and PROXY_SECRET are required in production and preview: without the secret, any request could name the public origin it comes from",
 );
 export type EnvSchema = UnwrapSchema<typeof envSchema>;
 
@@ -99,8 +91,6 @@ function validateEnv(): EnvSchema {
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
       NODE_ENV: process.env.NODE_ENV,
       PORT: process.env.PORT,
-      WEB_ORIGINS: process.env.WEB_ORIGINS,
-      SHOP_ORIGINS: process.env.SHOP_ORIGINS,
       VERCEL_PURGE_TOKEN: process.env.VERCEL_PURGE_TOKEN,
       VERCEL_PROJECT_IDS: process.env.VERCEL_PROJECT_IDS,
       VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID,
@@ -118,27 +108,8 @@ export const deployed = isDeployed(env.NODE_ENV);
 
 export const deploymentEnvironment = env.VERCEL_ENV ?? env.NODE_ENV;
 
-export const shopOrigins = env.SHOP_ORIGINS.split(",");
-
-export const origins = [
-  ...new Set([...env.WEB_ORIGINS.split(","), ...shopOrigins]),
-];
-
-if (origins.some((origin) => new URL(origin).origin !== origin)) {
-  throw new Error(
-    `WEB_ORIGINS and SHOP_ORIGINS must list canonical origins: ${origins.join(",")}`,
-  );
-}
-
 export const authIssuer = (url: string) => new URL("/api/auth", url).href;
 
 export const mcpResourceUrl = new URL("/mcp", env.DASHBOARD_URL).href;
-
-export const MCP_SCOPES = ["mcp:read", "mcp:write"];
-export const SHOP_SCOPES = ["shop:read", "shop:write"];
-
-export const shopMcpResourceUrls = shopOrigins.map(
-  (origin) => new URL("/shop/mcp", origin).href,
-);
 
 export const apiUrl = new URL("/api", env.DASHBOARD_URL).href;

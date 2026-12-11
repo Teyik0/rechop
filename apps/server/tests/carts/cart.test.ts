@@ -10,7 +10,7 @@ import { productService } from "@spice-world/server/modules/products/service";
 import { eq, sql } from "drizzle-orm";
 
 import { orderTable, productTable } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import { DOUBTFUL_STREET } from "../utils/address-validation";
 import {
   createSessionCookie,
@@ -26,6 +26,7 @@ import {
   shippingAddress,
   shopOrigin,
 } from "../utils/helper";
+import { serveDomains } from "../utils/stores";
 
 const shopper = async () =>
   treaty(cartRouter, {
@@ -837,6 +838,31 @@ describe.concurrent("cart", () => {
       shippingAddress,
     });
     expect(refused.error).toMatchObject({
+      status: 403,
+      value: { code: "SHOP_ORIGIN_REQUIRED" },
+    });
+  });
+
+  test("refuses a checkout from a domain its store no longer serves", async () => {
+    const host = `shop-${randomLowerString(10)}.example.com`;
+    await serveDomains(testDb, spiceWorldStoreId, { add: [host] });
+    const api = treaty(cartRouter, {
+      headers: {
+        cookie: await createSessionCookie(testDb, "customer"),
+        [PUBLIC_ORIGIN_HEADER]: `https://${host}`,
+      },
+    });
+    const variant = await createTestVariant(testDb);
+    await api.account.cart.patch(
+      { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+      { query: { locale: LOCALE } },
+    );
+    await serveDomains(testDb, spiceWorldStoreId, { remove: [host] });
+    const { error } = await api.account.cart.checkout.post({
+      locale: LOCALE,
+      shippingAddress,
+    });
+    expect(error).toMatchObject({
       status: 403,
       value: { code: "SHOP_ORIGIN_REQUIRED" },
     });

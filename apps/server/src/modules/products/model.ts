@@ -211,6 +211,30 @@ export const getQuery = t.ObjectClosed({
   sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
 });
 export type getQuery = UnwrapSchema<typeof getQuery>;
+
+export const publicQuery = t.ObjectClosed({
+  ...t.Pick(getQuery, [
+    "locale",
+    "name",
+    "skip",
+    "take",
+    "kind",
+    "categories",
+    "ids",
+    "collection",
+    "sortDir",
+  ]).properties,
+  sortBy: t.Optional(
+    t.Union([
+      t.Literal("name"),
+      t.Literal("createdAt"),
+      t.Literal("updatedAt"),
+      t.Literal("priceMin"),
+      t.Literal("priceMax"),
+    ]),
+  ),
+});
+export type publicQuery = UnwrapSchema<typeof publicQuery>;
 export const commentsQuery = t.ObjectClosed({
   skip,
   take: take(15, 50),
@@ -976,13 +1000,6 @@ export const publicProductResult = t.Union([
   publicBundleResult,
 ]);
 export type publicProductResult = UnwrapSchema<typeof publicProductResult>;
-
-export function adminView<T extends object>(view: T) {
-  if (!("totalStock" in view)) {
-    throw new Error("This view has no stock counts: sign in as an admin.");
-  }
-  return view as Extract<T, { totalStock: number | null }>;
-}
 
 export const commentsResult = t.ObjectClosed({
   comments: t.ArrayUnbounded(

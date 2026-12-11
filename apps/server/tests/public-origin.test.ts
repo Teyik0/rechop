@@ -7,12 +7,11 @@ import {
 
 const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
-const { authIssuer, env, shopMcpResourceUrls } =
-  await import("@spice-world/server/lib/env");
+const { authIssuer, env } = await import("@spice-world/server/lib/env");
 const { authHandler } = await import("@spice-world/server/plugins/auth.plugin");
+const { SHOP_HOSTS } = await import("./utils/stores");
 
-const [shop] = shopMcpResourceUrls;
-const shopOrigin = new URL(shop ?? "").origin;
+const shopOrigin = `http://${SHOP_HOSTS[0]}`;
 
 const issuerSeenBy = async (headers: Record<string, string>) => {
   const response = await authHandler(

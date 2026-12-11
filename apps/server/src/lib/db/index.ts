@@ -4,9 +4,11 @@ import { DrizzleQueryError, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/bun-sql";
 import type { HTTPError } from "elysia";
 
-import { relations } from "../../drizzle/relations";
-import { instrument } from "./db-instrumentation";
-import { env } from "./env";
+import { relations } from "../../../drizzle/relations";
+import type { languageCode } from "../../modules/locales/model";
+import { env } from "../env";
+import { instrument } from "./instrumentation";
+import { setTenant } from "./tenant";
 
 export const db = drizzle({
   client: instrument(
@@ -19,6 +21,31 @@ export const db = drizzle({
 });
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export const withTenant = <T>(
+  organizationId: string,
+  run: (tx: Tx) => Promise<T>,
+) =>
+  db.transaction(async (tx) => {
+    await setTenant(tx, organizationId);
+    return await run(tx);
+  });
+
+export async function storeShop(storeId: string) {
+  const [store] = await db.execute<{
+    organizationId: string;
+    name: string;
+    locales: { code: languageCode; isDefault: boolean }[];
+  }>(sql`select * from store_shop(${storeId})`);
+  return store;
+}
+
+export async function hostStore(host: string) {
+  const [store] = await db.execute<{ id: string; organizationId: string }>(
+    sql`select * from host_store(${host})`,
+  );
+  return store;
+}
 
 export const rowColumn = <TColumn extends AnyColumn>(
   row: "old" | "new" | "excluded",

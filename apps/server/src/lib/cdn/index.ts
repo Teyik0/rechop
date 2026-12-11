@@ -1,5 +1,5 @@
 import { deployed, env } from "@spice-world/server/lib/env";
-import { meter } from "@spice-world/server/lib/telemetry";
+import { meter } from "@spice-world/server/lib/observability/telemetry";
 import { log } from "evlog";
 
 /**
@@ -10,17 +10,7 @@ import { log } from "evlog";
  *   products, since all of them embed the category or its attributes and values.
  * - `attribute:<id>`: the attribute page.
  */
-export const tag = {
-  products: "products",
-  categories: "categories",
-  attributes: "attributes",
-  locales: "locales",
-  product: (id: string) => `product:${id}`,
-  category: (id: string) => `category:${id}`,
-  attribute: (id: string) => `attribute:${id}`,
-  collection: (id: string) => `collection:${id}`,
-  locale: (code: string) => `locale:${code}`,
-};
+export { tag } from "./tags";
 
 /** A request with this header always reaches the server, for read-your-writes (admin). */
 export const BYPASS_HEADER = "x-cache-bypass";
@@ -62,7 +52,7 @@ async function send(
   project: string,
   tags: string[],
   attempt = 1,
-): Promise<void> {
+): Promise<boolean> {
   let response: unknown;
   try {
     response = await fetch(
@@ -84,7 +74,7 @@ async function send(
     response = error;
   }
   if (response instanceof Response && response.ok) {
-    return;
+    return true;
   }
   if (attempt < ATTEMPTS) {
     await Bun.sleep(1000 * attempt);
@@ -98,16 +88,17 @@ async function send(
     tags,
     error: await failure(response),
   });
+  return false;
 }
 
-const sendAll = (action: Action, tags: string[]) => {
-  const batches: Promise<void>[] = [];
+const sendAll = async (action: Action, tags: string[]) => {
+  const batches: Promise<boolean>[] = [];
   for (const project of projects) {
     for (let i = 0; i < tags.length; i += TAGS_PER_CALL) {
       batches.push(send(action, project, tags.slice(i, i + TAGS_PER_CALL)));
     }
   }
-  return Promise.all(batches);
+  return (await Promise.all(batches)).every(Boolean);
 };
 
 export interface Purge {
@@ -124,16 +115,19 @@ export interface Purge {
  */
 export async function purge({ stale = [], gone = [] }: Purge) {
   if (!configured || stale.length + gone.length === 0) {
-    return;
+    return true;
   }
-  const once = () =>
-    Promise.all([
-      sendAll("invalidate-by-tags", stale),
-      sendAll("dangerously-delete-by-tags", gone),
-    ]);
-  await once();
+  const once = async () =>
+    (
+      await Promise.all([
+        sendAll("invalidate-by-tags", stale),
+        sendAll("dangerously-delete-by-tags", gone),
+      ])
+    ).every(Boolean);
+  const purged = await once();
   // A read that started before the commit can store old data after the first purge.
   setTimeout(once, REPURGE_MS);
+  return purged;
 }
 
 /** Purges once `result` is a success, then returns it. */

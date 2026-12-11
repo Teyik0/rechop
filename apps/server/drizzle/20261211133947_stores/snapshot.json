@@ -1,0 +1,885 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5972508a-8029-4221-be4c-aef8c9a4e594",
+  "prevIds": [
+    "3891e114-d100-4b37-bdc2-aa2121ef422a",
+    "382e9c85-ee45-4f8e-9e13-8ba0e9a09ca3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreDomain"
+      ],
+      "writes": [
+        "s|tbl|public.StoreDomain",
+        "n|tbl|public.StoreDomain",
+        "e|tbl|public.StoreDomain",
+        "n|rel|public.StoreDomain",
+        "n|type|public.StoreDomain",
+        "n|rel|public.StoreDomain_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreLocale"
+      ],
+      "writes": [
+        "s|tbl|public.StoreLocale",
+        "n|tbl|public.StoreLocale",
+        "e|tbl|public.StoreLocale",
+        "n|rel|public.StoreLocale",
+        "n|type|public.StoreLocale",
+        "n|rel|public.StoreLocale_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "Store"
+      ],
+      "writes": [
+        "s|tbl|public.Store",
+        "n|tbl|public.Store",
+        "e|tbl|public.Store",
+        "n|rel|public.Store",
+        "n|type|public.Store",
+        "n|rel|public.Store_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Locale",
+        "Locale_code_enabled_key"
+      ],
+      "writes": [
+        "s|idx|public.Locale_code_enabled_key",
+        "n|idx|public.Locale_code_enabled_key",
+        "e|idx|public.Locale_code_enabled_key",
+        "n|rel|public.Locale_code_enabled_key"
+      ],
+      "reads": [
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.Locale.code",
+        "n|col|public.Locale.enabled"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "StoreDomain",
+        "StoreDomain_storeId_idx"
+      ],
+      "writes": [
+        "s|idx|public.StoreDomain_storeId_idx",
+        "n|idx|public.StoreDomain_storeId_idx",
+        "e|idx|public.StoreDomain_storeId_idx",
+        "n|rel|public.StoreDomain_storeId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.StoreDomain",
+        "n|sch|public",
+        "n|col|public.StoreDomain.storeId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "StoreLocale",
+        "StoreLocale_storeId_isDefault_key"
+      ],
+      "writes": [
+        "s|idx|public.StoreLocale_storeId_isDefault_key",
+        "n|idx|public.StoreLocale_storeId_isDefault_key",
+        "e|idx|public.StoreLocale_storeId_isDefault_key",
+        "n|rel|public.StoreLocale_storeId_isDefault_key"
+      ],
+      "reads": [
+        "n|tbl|public.StoreLocale",
+        "n|sch|public",
+        "n|col|public.StoreLocale.storeId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Store",
+        "Store_handle_key"
+      ],
+      "writes": [
+        "s|idx|public.Store_handle_key",
+        "n|idx|public.Store_handle_key",
+        "e|idx|public.Store_handle_key",
+        "n|rel|public.Store_handle_key"
+      ],
+      "reads": [
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.Store.handle"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Store",
+        "Store_id_organizationId_key"
+      ],
+      "writes": [
+        "s|idx|public.Store_id_organizationId_key",
+        "n|idx|public.Store_id_organizationId_key",
+        "e|idx|public.Store_id_organizationId_key",
+        "n|rel|public.Store_id_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Store",
+        "Store_organizationId_idx"
+      ],
+      "writes": [
+        "s|idx|public.Store_organizationId_idx",
+        "n|idx|public.Store_organizationId_idx",
+        "e|idx|public.Store_organizationId_idx",
+        "n|rel|public.Store_organizationId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.Store.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreDomain"
+      ],
+      "writes": [
+        "s|fk|public.StoreDomain.StoreDomain_storeId_fkey",
+        "n|fk|public.StoreDomain.StoreDomain_storeId_fkey",
+        "e|fk|public.StoreDomain.StoreDomain_storeId_fkey",
+        "n|con|public.StoreDomain.StoreDomain_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.StoreDomain",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.StoreDomain.storeId",
+        "n|col|public.StoreDomain.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreLocale"
+      ],
+      "writes": [
+        "s|fk|public.StoreLocale.StoreLocale_storeId_fkey",
+        "n|fk|public.StoreLocale.StoreLocale_storeId_fkey",
+        "e|fk|public.StoreLocale.StoreLocale_storeId_fkey",
+        "n|con|public.StoreLocale.StoreLocale_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.StoreLocale",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.StoreLocale.storeId",
+        "n|col|public.StoreLocale.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreLocale"
+      ],
+      "writes": [
+        "s|fk|public.StoreLocale.StoreLocale_locale_fkey",
+        "n|fk|public.StoreLocale.StoreLocale_locale_fkey",
+        "e|fk|public.StoreLocale.StoreLocale_locale_fkey",
+        "n|con|public.StoreLocale.StoreLocale_locale_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.StoreLocale",
+        "n|sch|public",
+        "n|tbl|public.Locale",
+        "n|sch|public",
+        "n|col|public.StoreLocale.locale",
+        "n|col|public.StoreLocale.c_localeLive",
+        "n|col|public.Locale.code",
+        "n|col|public.Locale.enabled",
+        "e|uniqueness|public.Locale.code.enabled"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Store"
+      ],
+      "writes": [
+        "s|fk|public.Store.Store_organizationId_fkey",
+        "n|fk|public.Store.Store_organizationId_fkey",
+        "e|fk|public.Store.Store_organizationId_fkey",
+        "n|con|public.Store.Store_organizationId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|tbl|public.organization",
+        "n|sch|public",
+        "n|col|public.Store.organizationId",
+        "n|col|public.organization.id",
+        "e|uniqueness|public.organization.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "StoreDomain",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "StoreLocale",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "Store",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "host",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "createdAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreLocale",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreLocale",
+        "name": "locale",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreLocale",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreLocale",
+        "name": "isDefault",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreLocale",
+        "name": "c_localeLive",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": {
+          "as": "true",
+          "type": "stored"
+        },
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "handle",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "createdAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "updatedAt",
+        "type": "timestamp(3) with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "CURRENT_TIMESTAMP",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Locale",
+        "name": "Locale_code_enabled_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "enabled",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "StoreDomain_storeId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "storeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreLocale",
+        "name": "StoreLocale_storeId_isDefault_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "storeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"isDefault\"",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_handle_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "handle",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_id_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_organizationId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "StoreDomain_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreLocale",
+        "name": "StoreLocale_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreLocale",
+        "name": "StoreLocale_locale_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "locale",
+          "c_localeLive"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Locale",
+        "columnsTo": [
+          "code",
+          "enabled"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_organizationId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "organization",
+        "columnsTo": [
+          "id"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreLocale",
+        "name": "StoreLocale_pkey",
+        "columns": [
+          "storeId",
+          "locale"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "StoreDomain_pkey",
+        "columns": [
+          "host"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_pkey",
+        "columns": [
+          "id"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "StoreDomain_host_check",
+        "value": "\"host\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::(?:[1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?$' and char_length(\"host\") <= 251",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreDomain",
+        "name": "StoreDomain_host_canonical",
+        "value": "\"host\" !~ '^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost):80$' and (\"host\" !~ ':443$' or \"host\" ~ '^(?:localhost|127\\.0\\.0\\.1|.+\\.localhost):') and (\"host\" !~ '(?:^|\\.)(?:[0-9]+|0x[0-9a-f]*)(?::[0-9]+)?$' or \"host\" ~ '^127\\.0\\.0\\.1(?::|$)')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_handle_check",
+        "value": "\"handle\" ~ '^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$' and \"handle\" not in ('api', 'app', 'www')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_name_check",
+        "value": "char_length(\"name\") between 1 and 100",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

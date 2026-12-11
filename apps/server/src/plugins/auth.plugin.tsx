@@ -14,14 +14,18 @@ import ResetPassword from "@spice-world/emails/src/reset-password";
 import VerifyEmail from "@spice-world/emails/src/spiceworld-welcome";
 import { PUBLIC_ORIGIN_HEADER } from "@spice-world/server/client";
 import { db } from "@spice-world/server/lib/db";
+import { env, mcpResourceUrl } from "@spice-world/server/lib/env";
 import {
-  env,
+  allowedHosts,
+  isTrustedOrigin,
+  storeOfShopMcp,
+  sweepHosts,
+} from "@spice-world/server/lib/hosts";
+import {
+  IDENTITY_SCOPES,
   MCP_SCOPES,
-  mcpResourceUrl,
-  origins,
   SHOP_SCOPES,
-  shopMcpResourceUrls,
-} from "@spice-world/server/lib/env";
+} from "@spice-world/server/lib/scopes";
 import { fromProxy } from "@spice-world/server/lib/shopper-ip";
 import { stripeClient } from "@spice-world/server/lib/stripe";
 import { OAUTH_PAGES } from "@spice-world/server/oauth-pages";
@@ -66,12 +70,12 @@ import { loggerPlugin } from "./logger.plugin";
 
 const resend = new Resend(env.RESEND_API_KEY);
 
-const publicOrigin = (request?: Request) => {
+const publicOrigin = async (request?: Request) => {
   const origin = request?.headers.get(PUBLIC_ORIGIN_HEADER);
   return request &&
     origin &&
-    origins.includes(origin) &&
-    (!env.PROXY_SECRET || fromProxy(request, env.PROXY_SECRET))
+    (!env.PROXY_SECRET || fromProxy(request, env.PROXY_SECRET)) &&
+    (await isTrustedOrigin(origin))
     ? origin
     : undefined;
 };
@@ -81,8 +85,8 @@ export const onOrigin = (url: string, origin: string) => {
   return `${origin}${pathname}${search}`;
 };
 
-const publicLink = (url: string, request?: Request) => {
-  const origin = publicOrigin(request);
+const publicLink = async (url: string, request?: Request) => {
+  const origin = await publicOrigin(request);
   return origin ? onOrigin(url, origin) : url;
 };
 const from = "Spice World <noreply@teyik0.dev>";
@@ -91,22 +95,20 @@ export const API_KEY_PREFIX = "sw_";
 const requiredScope = (method: string) =>
   method === "GET" || method === "HEAD" ? "mcp:read" : "mcp:write";
 
-const IDENTITY_SCOPES = ["openid", "profile", "email", "offline_access"];
-
 const grantsAdmin = (scopes: readonly string[]) =>
   scopes.some((scope) => scope.startsWith("mcp:"));
 
-const grantsShopOnly = (body?: { oauth_query?: string; scope?: string }) => {
+const grantsShopOnly = async (body?: {
+  oauth_query?: string;
+  scope?: string;
+}) => {
   const query = new URLSearchParams(body?.oauth_query ?? "");
   const resources = query.getAll("resource");
   const scopes = (body?.scope ?? query.get("scope") ?? "")
     .split(" ")
     .filter(Boolean);
-  return (
-    resources.length > 0 &&
-    resources.every((resource) => shopMcpResourceUrls.includes(resource)) &&
-    !grantsAdmin(scopes)
-  );
+  const stores = await Promise.all(resources.map(storeOfShopMcp));
+  return resources.length > 0 && stores.every(Boolean) && !grantsAdmin(scopes);
 };
 
 const lastActiveOrganization = async (userId: string) => {
@@ -140,7 +142,7 @@ const markOrganizationUsed = async (session: object & { userId: string }) => {
 
 export const auth = betterAuth({
   baseURL: {
-    allowedHosts: origins.map((origin) => new URL(origin).host),
+    allowedHosts,
     fallback: env.BETTER_AUTH_URL,
   },
   database: drizzleAdapter(db, { provider: "pg" }),
@@ -152,7 +154,6 @@ export const auth = betterAuth({
     "/api-key/list",
     "/api-key/delete",
   ],
-  trustedOrigins: origins,
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.request && ctx.path.startsWith("/organization/")) {
@@ -170,7 +171,7 @@ export const auth = betterAuth({
         });
         if (
           session &&
-          !grantsShopOnly(ctx.body) &&
+          !(await grantsShopOnly(ctx.body)) &&
           !(await isVerifiedMember(
             session.user.id,
             activeOrganizationOf(session.session),
@@ -249,7 +250,7 @@ export const auth = betterAuth({
         from,
         to: [user.email],
         subject: "Spice World - Réinitialisez votre mot de passe",
-        react: <ResetPassword resetLink={publicLink(url, request)} />,
+        react: <ResetPassword resetLink={await publicLink(url, request)} />,
       });
       if (error) {
         throw new Error(error.message);
@@ -273,7 +274,7 @@ export const auth = betterAuth({
         from,
         to: [user.email],
         subject: "Spice World - Confirmez votre adresse e-mail",
-        react: <VerifyEmail verifyLink={publicLink(url, request)} />,
+        react: <VerifyEmail verifyLink={await publicLink(url, request)} />,
       });
       if (error) {
         throw new Error(error.message);
@@ -325,11 +326,7 @@ export const auth = betterAuth({
       loginPage: OAUTH_PAGES.signin,
       consentPage: OAUTH_PAGES.consent,
       resource: mcpResourceUrl,
-      resources: shopMcpResourceUrls.map((identifier) => ({
-        identifier,
-        allowedScopes: [...IDENTITY_SCOPES, ...SHOP_SCOPES],
-      })),
-      clientRegistrationDefaultResources: shopMcpResourceUrls,
+      enforcePerClientResources: false,
       scopes: [...IDENTITY_SCOPES, ...MCP_SCOPES, ...SHOP_SCOPES],
       refreshTokenReuseInterval: 0,
       clientRegistrationDefaultScopes: [
@@ -401,7 +398,7 @@ export const auth = betterAuth({
           from,
           to: [email],
           subject: "Spice World - Votre lien de connexion",
-          react: <MagicLink signInLink={publicLink(url, ctx?.request)} />,
+          react: <MagicLink signInLink={await publicLink(url, ctx?.request)} />,
         });
         if (error) {
           throw new Error(error.message);
@@ -454,11 +451,12 @@ export const auth = betterAuth({
   ],
 });
 
-export const requestOrigin = (request: Request) =>
-  publicOrigin(request) ?? new URL(request.url).origin;
+export const requestOrigin = async (request: Request) =>
+  (await publicOrigin(request)) ?? new URL(request.url).origin;
 
-export const authHandler = (request: Request) => {
-  const origin = publicOrigin(request);
+export const authHandler = async (request: Request) => {
+  sweepHosts();
+  const origin = await publicOrigin(request);
   if (!origin) {
     return auth.handler(request);
   }
@@ -519,6 +517,7 @@ export interface Delegation {
   agent: { id: string; via: "api-key" | "chat" | "mcp" };
   apiKeyScopes?: ReadonlySet<string>;
   organizationId?: string;
+  storeId?: string;
   user: User;
 }
 

@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { categoryRouter } from "@spice-world/server/modules/categories";
 import { localeRouter } from "@spice-world/server/modules/locales";
 import type { languageCode } from "@spice-world/server/modules/locales/model";
 import { LANGUAGES } from "@spice-world/server/modules/locales/model";
 import { productsRouter } from "@spice-world/server/modules/products";
 import type * as ProductModel from "@spice-world/server/modules/products/model";
+import { storeRouter } from "@spice-world/server/modules/stores";
 import { eq } from "drizzle-orm";
 
 import {
@@ -15,7 +15,7 @@ import {
   categoryTranslationTable,
   localeTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -28,6 +28,7 @@ import {
   ownStock,
   randomLowerString,
 } from "../utils/helper";
+import { serveLocales } from "../utils/stores";
 
 const ENABLED = "en" as const;
 const MISSING_CATALOG = /\d+ products, \d+ categories/u;
@@ -36,7 +37,7 @@ const DISABLED = "de" as const;
 await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const api = treaty(productsRouter, { headers });
-const anyone = treaty(productsRouter);
+const anyone = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const filePath = `${import.meta.dir}/../public/cumin.webp`;
 
 beforeAll(async () => {
@@ -44,6 +45,7 @@ beforeAll(async () => {
     { code: ENABLED, searchConfig: "english", enabled: true },
     { code: DISABLED, searchConfig: "german" },
   ]);
+  await serveLocales(testDb, spiceWorldStoreId, [ENABLED]);
 });
 
 const bilingualCategory = async () => {
@@ -153,7 +155,7 @@ describe.concurrent("Product translations", () => {
     const [english, french] = await Promise.all(
       [ENABLED, LOCALE].map(
         async (locale) =>
-          await treaty(categoryRouter)
+          await anyone
             .categories({ id: category.id })
             .get({ query: { locale } }),
       ),
@@ -676,7 +678,7 @@ describe.concurrent("Product translations", () => {
       for (const { error } of [list, byId]) {
         expect(error).toMatchObject({
           status: 404,
-          value: { code: "LOCALE_NOT_AVAILABLE" },
+          value: { code: "STORE_LOCALE_NOT_SERVED" },
         });
       }
     },

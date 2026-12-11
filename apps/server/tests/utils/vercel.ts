@@ -6,10 +6,6 @@ interface Purged {
   stale: string[];
 }
 
-/**
- * Vercel REST API (third party) stand-in: `lib/cdn.ts` purges through it. Records the
- * purges made while `recordPurges` runs, isolated per call for concurrent tests.
- */
 const purges = new AsyncLocalStorage<Map<string, Purged>>();
 const EDGE_CACHE = "https://api.vercel.com/v1/edge-cache/";
 const PROJECTS = ["prj_server", "prj_storefront"];

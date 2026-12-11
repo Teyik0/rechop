@@ -1,5 +1,4 @@
 import type * as ProductModel from "@spice-world/server/modules/products/model";
-import { adminView } from "@spice-world/server/modules/products/model";
 import { Badge } from "@spice-world/ui/components/badge";
 import { Button } from "@spice-world/ui/components/button";
 import { Checkbox } from "@spice-world/ui/components/checkbox";
@@ -257,7 +256,7 @@ export function ProductsTable({
       }),
     { next: (last) => last.length === PAGE_SIZE },
   );
-  const products = infinite.pages.flat().map(adminView);
+  const products = infinite.pages.flat();
   const listed = JSON.stringify(query);
   const [selection, setSelection] = useState({
     listed,

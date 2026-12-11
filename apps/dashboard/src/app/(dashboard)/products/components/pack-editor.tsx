@@ -393,7 +393,7 @@ export function PackEditor({
       toast.error(problemMessage(error.value));
       return;
     }
-    const product = ProductModel.adminView(data);
+    const product = data;
     if (product.kind !== "BUNDLE") {
       return;
     }

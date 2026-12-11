@@ -6,7 +6,6 @@ import type * as InventoryModel from "@spice-world/server/modules/inventories/mo
 import { orderService } from "@spice-world/server/modules/orders/service";
 import { productsRouter } from "@spice-world/server/modules/products";
 import { refreshListing } from "@spice-world/server/modules/products/helpers/listing";
-import { adminView } from "@spice-world/server/modules/products/model";
 import { eq, inArray } from "drizzle-orm";
 
 import {
@@ -92,7 +91,7 @@ describe.concurrent("Inventory routes", () => {
       .products({ id: productId })
       .get({ query: { locale: LOCALE } });
     expectSingle(data);
-    const product = adminView(data);
+    const product = data;
     const text = product.translations[LOCALE];
     expectDefined(text);
     return { ...product, ...text };

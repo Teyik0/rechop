@@ -1,7 +1,6 @@
 import type * as CategoryModel from "@spice-world/server/modules/categories/model";
 import { adminCategory } from "@spice-world/server/modules/categories/model";
 import { resolveCategory } from "@spice-world/server/modules/locales/resolve";
-import { adminView } from "@spice-world/server/modules/products/model";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
 
@@ -40,7 +39,7 @@ export const route = defineRoute("/(dashboard)/products/$slug/")
       }
       throw product.error;
     }
-    const view = adminView(product.data);
+    const view = product.data;
     if (view.kind === "BUNDLE") {
       const collections = (async () => {
         const settled = await lists;

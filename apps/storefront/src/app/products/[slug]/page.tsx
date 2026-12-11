@@ -26,8 +26,18 @@ export const route = defineRoute("/products/$slug/")
     tags: ["products"],
     params: t.Object({ slug: t.String({ minLength: 1 }) }),
   })
-  .loader(async ({ locale, params, redirect }) => {
-    const { data: product, error } = await api.products
+  .loader(async ({ locale, params, redirect, site }) => {
+    const { data: store, error: unknown } = await api.stores
+      .host({ host: site })
+      .get();
+    if (unknown) {
+      if (unknown.status === 404) {
+        notFound();
+      }
+      throw unknown;
+    }
+    const shop = api.stores({ storeId: store.id });
+    const { data: product, error } = await shop.products
       .slug({ slug: params.slug })
       .get({ query: { locale } });
     if (error) {
@@ -36,9 +46,6 @@ export const route = defineRoute("/products/$slug/")
       }
       throw error;
     }
-    if ("translations" in product) {
-      throw new Error("The storefront reads products without a session");
-    }
     if (product.slug !== params.slug) {
       throw redirect(
         `/${locale}/products/${encodeURIComponent(product.slug)}/`,
@@ -46,20 +53,25 @@ export const route = defineRoute("/products/$slug/")
       );
     }
     if (product.kind === "BUNDLE") {
-      const parts = await partsOf(product, locale);
-      return { kind: "BUNDLE" as const, parts, product };
+      const parts = await partsOf(store.id, product, locale);
+      return {
+        kind: "BUNDLE" as const,
+        parts,
+        product,
+        storeId: store.id,
+        storeName: store.name,
+      };
     }
     const [related, comments] = await Promise.all([
-      api.products.get({
+      shop.products.get({
         query: {
           locale,
           categories: [product.category.id],
-          status: "PUBLISHED",
           kind: "SINGLE",
           take: 5,
         },
       }),
-      api.products({ id: product.id }).comments.get({ query: { take: 15 } }),
+      shop.products({ id: product.id }).comments.get({ query: { take: 15 } }),
     ]);
     if (related.error) {
       throw related.error;
@@ -72,11 +84,12 @@ export const route = defineRoute("/products/$slug/")
       kind: "SINGLE" as const,
       product,
       related: related.data.filter(({ id }) => id !== product.id).slice(0, 4),
+      storeName: store.name,
     };
   })
-  .head(({ product }) => ({
+  .head(({ product, storeName }) => ({
     meta: [
-      { title: `${product.name} — Spice World` },
+      { title: `${product.name} — ${storeName}` },
       { name: "description", content: product.description },
       { property: "og:title", content: product.name },
       ...product.images
@@ -115,6 +128,7 @@ export const route = defineRoute("/products/$slug/")
         locale={data.locale}
         pack={data.product}
         parts={data.parts}
+        storeId={data.storeId}
       />
     ) : (
       <>
@@ -144,7 +158,7 @@ type Pack = Extract<publicProductResult, { kind: "BUNDLE" }>;
 
 const ALONE_MAX = 24;
 
-async function partsOf(pack: Pack, locale: languageCode) {
+async function partsOf(storeId: string, pack: Pack, locale: languageCode) {
   const ids = [
     ...new Set(
       pack.variants.flatMap(({ slots }) =>
@@ -159,12 +173,11 @@ async function partsOf(pack: Pack, locale: languageCode) {
   if (!ids.length) {
     return [];
   }
-  const { data, error } = await api.products.get({
+  const { data, error } = await api.stores({ storeId }).products.get({
     query: {
       locale,
       ids,
       kind: "SINGLE",
-      status: "PUBLISHED",
       take: ids.length,
     },
   });

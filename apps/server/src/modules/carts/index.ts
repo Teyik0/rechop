@@ -3,7 +3,6 @@ import { shopperIp } from "@spice-world/server/lib/shopper-ip";
 import {
   betterAuthPlugin,
   delegatedUsers,
-  requestOrigin,
 } from "@spice-world/server/plugins/auth.plugin";
 import { drizzleErrorPlugin } from "@spice-world/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@spice-world/server/plugins/validation.plugin";
@@ -13,6 +12,7 @@ import * as LocaleModel from "../locales/model";
 import { localePlugin } from "../locales/plugin";
 import { mcpPlugin } from "../mcp/tools";
 import * as OrderModel from "../orders/model";
+import { storePlugin } from "../stores/plugin";
 import * as CartModel from "./model";
 import { cartService } from "./service";
 
@@ -26,6 +26,7 @@ const accountCartRouter = new Elysia({
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
   .use(localePlugin)
+  .use(storePlugin)
   .use(mcpPlugin)
   .get(
     "/",
@@ -91,10 +92,11 @@ const accountCartRouter = new Elysia({
     "/checkout",
     {
       access: "login",
+      originStore: true,
       body: CartModel.checkoutBody,
       response: { 201: OrderModel.checkoutResult },
     },
-    async ({ body, user, request, server }) =>
+    async ({ body, user, request, server, shop }) =>
       await cartService.checkout({
         ...body,
         userId: user.id,
@@ -104,7 +106,7 @@ const accountCartRouter = new Elysia({
           env.PROXY_SECRET,
           env.BEHIND_EDGE === "1",
         ),
-        origin: requestOrigin(request),
+        origin: shop.origin,
       }),
   );
 

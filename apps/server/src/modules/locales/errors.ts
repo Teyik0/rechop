@@ -60,6 +60,12 @@ export class LocaleInUse extends HTTPError.id("LOCALE_IN_USE", "Conflict") {
     "Orders were placed in this language: it cannot be removed.";
 }
 
+export class LocaleServed extends HTTPError.id("LOCALE_SERVED", "Conflict") {
+  static readonly constraints = ["23503:StoreLocale_locale_fkey"];
+  override readonly detail =
+    "A store serves this language: remove it from every store before taking it offline.";
+}
+
 export class LocaleIncomplete extends HTTPError.id(
   "LOCALE_INCOMPLETE",
   "Conflict",

@@ -4,8 +4,8 @@ import { BYPASS_HEADER, CACHE_CONTROL, tag } from "../lib/cdn";
 import { LOCALE_CODE } from "../modules/locales/model";
 
 type Tags = (
-  query: Record<string, unknown>,
   value: Record<string, unknown>,
+  params: Record<string, unknown>,
 ) => string[] | undefined;
 
 type Slots = { options: { productId?: unknown; collectionId?: unknown }[] }[];
@@ -32,7 +32,7 @@ const packTags = (id: string, variants: { slots?: Slots }[]) => {
       ),
     ),
   ];
-  return tags.length < MAX_TAGS ? tags : undefined;
+  return tags;
 };
 
 /**
@@ -41,9 +41,8 @@ const packTags = (id: string, variants: { slots?: Slots }[]) => {
  * restricted to published products, since admins also see the others.
  */
 const kinds = {
-  products: (query) =>
-    query.status === "PUBLISHED" ? [tag.products] : undefined,
-  product: (_, product) => {
+  products: () => [tag.products],
+  product: (product) => {
     if (product.status !== "PUBLISHED" || typeof product.id !== "string") {
       return;
     }
@@ -64,15 +63,22 @@ const kinds = {
       : undefined;
   },
   categories: () => [tag.categories],
-  category: (_, category) =>
+  category: (category) =>
     typeof category.id === "string" ? [tag.category(category.id)] : undefined,
-  locales: () => [tag.locales],
+  storeLocales: (_, params) =>
+    typeof params.storeId === "string"
+      ? [tag.store(params.storeId)]
+      : undefined,
+  host: (store, params) =>
+    typeof store.id === "string" && typeof params.host === "string"
+      ? [tag.store(store.id), tag.host(params.host)]
+      : undefined,
 } satisfies Record<string, Tags>;
 
 /** `cdn` lets the shared CDN keep a successful response, tagged for `purgeOnSuccess`. */
 export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
   cdn: (kind: keyof typeof kinds) => ({
-    afterHandle({ query, request, responseValue, set }) {
+    afterHandle({ params, query, request, responseValue, set }) {
       if (
         responseValue instanceof ElysiaStatus ||
         request.headers.has(BYPASS_HEADER) ||
@@ -81,14 +87,25 @@ export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
         return;
       }
       const tags = kinds[kind](
-        query,
         responseValue instanceof Object ? { ...responseValue } : {},
+        params,
       );
       if (!tags) {
         return;
       }
-      if (typeof query.locale === "string" && LOCALE_CODE.test(query.locale)) {
-        tags.push(tag.locale(query.locale));
+      const { storeId } = params;
+      const locale =
+        typeof query.locale === "string" && LOCALE_CODE.test(query.locale)
+          ? query.locale
+          : undefined;
+      if (locale) {
+        tags.push(tag.locale(locale));
+      }
+      if (typeof storeId === "string" && locale) {
+        tags.push(tag.storeLocale(storeId, locale));
+      }
+      if (tags.length > MAX_TAGS) {
+        return;
       }
       set.headers["cache-control"] = CACHE_CONTROL;
       set.headers["vercel-cache-tag"] = tags.join(",");

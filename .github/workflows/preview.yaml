@@ -76,6 +76,10 @@ jobs:
         working-directory: apps/server
         run: DATABASE_URL=$PR_DATABASE_URL bun run db:migrate
 
+      - name: Serve the PR storefront domain
+        working-directory: apps/server
+        run: DATABASE_URL=$PR_DATABASE_URL bun load/serve-domain.ts spice-world "spice-world-storefront-$STAGE-teyik0-team.vercel.app"
+
       - name: Prune unused server images
         continue-on-error: true
         run: bun .github/scripts/prune-server-images.ts

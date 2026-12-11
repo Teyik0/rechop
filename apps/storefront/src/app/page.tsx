@@ -1,5 +1,5 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
-import { defineRoute } from "@teyik0/furin";
+import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
 import { ProductCard } from "../components/product-card";
@@ -14,18 +14,20 @@ export const route = defineRoute("/")
     revalidate: 600,
     tags: ["products", "categories"],
   })
-  .loader(async ({ locale }) => {
+  .loader(async ({ locale, site }) => {
+    const { data: store, error } = await api.stores.host({ host: site }).get();
+    if (error) {
+      if (error.status === 404) {
+        notFound();
+      }
+      throw error;
+    }
+    const shop = api.stores({ storeId: store.id });
     const [products, categories] = await Promise.all([
-      api.products.get({
-        query: {
-          locale,
-          collection: "featured",
-          status: "PUBLISHED",
-          kind: "SINGLE",
-          take: 4,
-        },
+      shop.products.get({
+        query: { locale, collection: "featured", kind: "SINGLE", take: 4 },
       }),
-      api.categories.get({ query: { locale, take: 3 } }),
+      shop.categories.get({ query: { locale, take: 3 } }),
     ]);
     if (products.error) {
       throw products.error;

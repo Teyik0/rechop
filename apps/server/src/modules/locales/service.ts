@@ -13,6 +13,7 @@ import {
   LocaleIsDefault,
   LocaleLive,
   LocaleNotFound,
+  LocaleServed,
 } from "./errors";
 import {
   listedColumns,
@@ -22,11 +23,10 @@ import {
 import * as LocaleModel from "./model";
 
 export const localeService = {
-  async get({ live }: { live: boolean }) {
+  async get() {
     return await db
       .select(listedColumns)
       .from(localeTable)
-      .where(live ? eq(localeTable.enabled, true) : undefined)
       .orderBy(asc(localeTable.code));
   },
 
@@ -41,10 +41,7 @@ export const localeService = {
     if (created instanceof Error) {
       return created;
     }
-    return purgeOnSuccess(
-      status("Created", created[0] as LocaleModel.localeResult),
-      { stale: [tag.locales] },
-    );
+    return status("Created", created[0] as LocaleModel.localeResult);
   },
 
   async patch({
@@ -53,52 +50,55 @@ export const localeService = {
     isDefault,
   }: LocaleModel.localeParams & LocaleModel.patchBody) {
     const unchanged = enabled === undefined && isDefault === undefined;
-    const outcome = await db.transaction(async (tx) => {
-      const locked = await lockLocalesForChange(tx);
-      const current = locked.find((locale) => locale.code === code);
-      if (!current) {
-        return new LocaleNotFound();
-      }
-      if (unchanged) {
-        return {
-          code,
-          enabled: current.enabled,
-          isDefault: current.isDefault,
-        };
-      }
-      if (enabled === false && current.isDefault) {
-        return new LocaleIsDefault();
-      }
-      if (isDefault && !(enabled ?? current.enabled)) {
-        return new LocaleDisabled();
-      }
-      if (enabled && !current.enabled) {
-        const missing = await untranslated(tx, code);
-        if (Object.keys(missing).length) {
-          return new LocaleIncomplete(missing);
+    const outcome = await catchConstraints(
+      [LocaleServed],
+      db.transaction(async (tx) => {
+        const locked = await lockLocalesForChange(tx);
+        const current = locked.find((locale) => locale.code === code);
+        if (!current) {
+          return new LocaleNotFound();
         }
-      }
-      if (isDefault && !current.isDefault) {
-        await tx
+        if (unchanged) {
+          return {
+            code,
+            enabled: current.enabled,
+            isDefault: current.isDefault,
+          };
+        }
+        if (enabled === false && current.isDefault) {
+          return new LocaleIsDefault();
+        }
+        if (isDefault && !(enabled ?? current.enabled)) {
+          return new LocaleDisabled();
+        }
+        if (enabled && !current.enabled) {
+          const missing = await untranslated(tx, code);
+          if (Object.keys(missing).length) {
+            return new LocaleIncomplete(missing);
+          }
+        }
+        if (isDefault && !current.isDefault) {
+          await tx
+            .update(localeTable)
+            .set({ isDefault: false })
+            .where(eq(localeTable.isDefault, true));
+        }
+        const [updated] = await tx
           .update(localeTable)
-          .set({ isDefault: false })
-          .where(eq(localeTable.isDefault, true));
-      }
-      const [updated] = await tx
-        .update(localeTable)
-        .set({ enabled, isDefault })
-        .where(eq(localeTable.code, code))
-        .returning(listedColumns);
-      return updated as LocaleModel.localeResult;
-    });
+          .set({ enabled, isDefault })
+          .where(eq(localeTable.code, code))
+          .returning(listedColumns);
+        return updated as LocaleModel.localeResult;
+      }),
+    );
     if (unchanged) {
       return outcome;
     }
     return purgeOnSuccess(
       outcome,
       enabled === false
-        ? { stale: [tag.locales, ...CATALOG], gone: [tag.locale(code)] }
-        : { stale: [tag.locales, ...CATALOG, tag.locale(code)] },
+        ? { stale: CATALOG, gone: [tag.locale(code)] }
+        : { stale: [...CATALOG, tag.locale(code)] },
     );
   },
 
@@ -126,9 +126,6 @@ export const localeService = {
         return status(200);
       }),
     );
-    return purgeOnSuccess(outcome, {
-      stale: [tag.locales],
-      gone: [tag.locale(code)],
-    });
+    return purgeOnSuccess(outcome, { gone: [tag.locale(code)] });
   },
 };

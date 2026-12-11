@@ -199,9 +199,7 @@ function Loaded({
   const { data, error } = useQuery(
     api.products({ id }).get.live({ query: { locale } }),
   );
-  const product = data && ProductModel.adminView(data);
-  const live =
-    product?.kind === "SINGLE" ? productView(product, locale) : undefined;
+  const live = data?.kind === "SINGLE" ? productView(data, locale) : undefined;
   const [held, setHeld] = useState(live);
   if (live && live.version !== held?.version && !(held && dirty.current)) {
     setHeld(live);
@@ -216,8 +214,8 @@ function Loaded({
       </SheetHeader>
     );
   }
-  if (product?.kind === "BUNDLE") {
-    return <PackPeek locale={locale} pack={product} />;
+  if (data?.kind === "BUNDLE") {
+    return <PackPeek locale={locale} pack={data} />;
   }
   if (!held) {
     return (
