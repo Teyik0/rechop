@@ -1,4 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
+import { pgArray } from "@rechop/server/lib/db";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 
 import {
@@ -43,40 +44,52 @@ export async function lockOrderStock(tx: Tx, orderId: string) {
     .for("update");
 }
 
-export async function moveStock(
-  tx: Tx,
-  orderId: string,
-  change: keyof typeof STOCK_CHANGES,
-  organizationId: string,
-) {
-  const { onHand, reserved } = STOCK_CHANGES[change];
-  const ordered = tx
+export const orderStock = (tx: Tx, orderId: string) =>
+  tx
     .select({
       inventoryId: orderItemInventoryTable.inventoryId,
-      quantity: sql`sum(${orderItemInventoryTable.quantity})`.as("quantity"),
+      quantity: orderItemInventoryTable.quantity,
     })
     .from(orderItemInventoryTable)
     .innerJoin(
       orderItemTable,
       eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
     )
-    .where(eq(orderItemTable.orderId, orderId))
-    .groupBy(orderItemInventoryTable.inventoryId)
-    .as("ordered");
+    .where(eq(orderItemTable.orderId, orderId));
+
+export async function moveStock(
+  tx: Tx,
+  taken: { inventoryId: string | null; quantity: number }[],
+  change: keyof typeof STOCK_CHANGES,
+  organizationId: string,
+) {
+  const { onHand, reserved } = STOCK_CHANGES[change];
+  const quantities = new Map<string, number>();
+  for (const { inventoryId, quantity } of taken) {
+    if (!inventoryId) {
+      continue;
+    }
+    quantities.set(inventoryId, (quantities.get(inventoryId) ?? 0) + quantity);
+  }
+  if (!quantities.size) {
+    return {};
+  }
   const moved = await tx
     .update(inventoryTable)
     .set({
-      onHand: sql`${inventoryTable.onHand} + ${onHand}::int * ${ordered.quantity}`,
-      reserved: sql`${inventoryTable.reserved} + ${reserved}::int * ${ordered.quantity}`,
+      onHand: sql`${inventoryTable.onHand} + ${onHand}::int * taken.quantity`,
+      reserved: sql`${inventoryTable.reserved} + ${reserved}::int * taken.quantity`,
     })
-    .from(ordered)
-    .where(eq(ordered.inventoryId, inventoryTable.id))
+    .from(
+      sql`unnest(${pgArray([...quantities.keys()])}::uuid[], ${pgArray([...quantities.values()])}::int[]) as taken(id, quantity)`,
+    )
+    .where(eq(inventoryTable.id, sql`taken.id`))
     .returning({
       id: inventoryTable.id,
       productId: inventoryTable.productId,
       lowStockAt: inventoryTable.lowStockAt,
       after: available.mapWith(Number),
-      quantity: sql`${ordered.quantity}`.mapWith(Number),
+      quantity: sql`taken.quantity`.mapWith(Number),
     });
   const shift = onHand - reserved;
   if (!shift) {
