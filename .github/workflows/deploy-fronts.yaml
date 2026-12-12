@@ -12,6 +12,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Vercel reports each deployment's own URL, whose origin the auth server rejects:
+  # GitHub must link the stable production domain instead.
+  api-url:
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment == 'Production – rechop-api'
+    runs-on: ubuntu-latest
+    permissions:
+      deployments: write
+    steps:
+      - name: Point the deployment at https://rechop-api.vercel.app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYMENT: ${{ github.event.deployment.id }}
+          LOG_URL: ${{ github.event.deployment_status.log_url }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$DEPLOYMENT/statuses" \
+            -f state=success -f environment_url=https://rechop-api.vercel.app -f log_url="$LOG_URL"
+
   deploy:
     if: >-
       github.event_name == 'workflow_dispatch' ||
@@ -20,12 +39,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      deployments: write
     strategy:
       fail-fast: false
       matrix:
-        project: [spice-world-storefront, rechop]
+        include:
+          - project: spice-world-storefront
+          - project: rechop
+            url: https://rechop.vercel.app
     steps:
       - name: Deploy ${{ matrix.project }}
+        id: deploy
         env:
           GH_TOKEN: ${{ github.token }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
@@ -62,7 +86,10 @@ jobs:
             state=$(curl -sSf "$VERCEL_API/v13/deployments/$id?teamId=$TEAM" \
               -H "Authorization: Bearer $VERCEL_TOKEN" | jq -r .readyState)
             case "$state" in
-              READY) echo "$PROJECT is live"; exit 0 ;;
+              READY)
+                echo "$PROJECT is live"
+                echo "sha=$sha" >> "$GITHUB_OUTPUT"
+                exit 0 ;;
               ERROR | CANCELED)
                 echo "::error::$PROJECT deployment $id ended $state, see https://vercel.com/teyik0-team/$PROJECT"
                 exit 1 ;;
@@ -71,3 +98,25 @@ jobs:
           done
           echo "::error::$PROJECT deployment $id still building after 20 minutes"
           exit 1
+      - name: Point the deployment at ${{ matrix.url }}
+        if: matrix.url && steps.deploy.outputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT: Production – ${{ matrix.project }}
+          SHA: ${{ steps.deploy.outputs.sha }}
+          URL: ${{ matrix.url }}
+        run: |
+          set -euo pipefail
+          # Vercel opens the GitHub deployment shortly after its own one is ready.
+          for _ in $(seq 12); do
+            deployment=$(gh api -X GET "repos/$GITHUB_REPOSITORY/deployments" \
+              -f sha="$SHA" -f environment="$ENVIRONMENT" --jq '.[0].id // empty')
+            if [ -n "$deployment" ]; then
+              log=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$deployment/statuses" --jq '.[0].log_url // ""')
+              gh api "repos/$GITHUB_REPOSITORY/deployments/$deployment/statuses" \
+                -f state=success -f environment_url="$URL" -f log_url="$log"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::warning::no GitHub deployment for $ENVIRONMENT at $SHA, it keeps Vercel's URL"
