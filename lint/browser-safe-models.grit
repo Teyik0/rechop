@@ -1,0 +1,7 @@
+language js
+
+`import $imports from $source` as $import where {
+  $import <: not r"import type[\s\S]*",
+  $source <: r"[\"'](?:bun|bun:.*|node:.*|drizzle-orm.*|@rechop/server/(?:lib|plugins)/.*|\.\.?/.*(?:lib|plugins|drizzle)/.*|\.\.?/(?:.*/)?service)[\"']",
+  register_diagnostic(span=$import, message="The dashboard bundles model.ts for the browser: import constants from constants.ts, never a plugin, lib, drizzle or service module")
+}
