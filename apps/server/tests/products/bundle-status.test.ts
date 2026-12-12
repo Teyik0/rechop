@@ -4,7 +4,7 @@ import { treaty } from "@elysia/eden";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 
-import { testDb } from "../setup";
+import { priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestVariant,
@@ -34,7 +34,7 @@ const read = async (id: string) => {
 };
 
 const box = (variantIds: string[]): ProductModel.bundleVariantCreate => ({
-  price: 1500,
+  prices: priced(1500),
   names: named("gift box"),
   slots: variantIds.map((variantId) => ({
     quantity: 1,

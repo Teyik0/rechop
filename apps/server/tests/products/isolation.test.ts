@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
+import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 
@@ -29,7 +30,14 @@ const at = (version: number) => ({ headers: { "x-version": version } });
 const merchant = async () => {
   const { cookie } = await createMember(testDb);
   const headers = { headers: { cookie } };
+  const { data: list, error } = await treaty(priceListRouter, headers)[
+    "price-lists"
+  ].post({ name: "Prix EUR", currency: "EUR" });
+  expect(error).toBeNull();
+  expectDefined(list);
   return {
+    priceListId: list.id,
+    priced: (amount: number) => [{ priceListId: list.id, amount }],
     products: treaty(productsRouter, headers).products,
     categories: treaty(categoryRouter, headers).categories,
     collections: treaty(collectionRouter, headers).collections,
@@ -61,7 +69,12 @@ const post = async (
     status: "PUBLISHED",
     categoryId,
     ...ownStock([
-      { price: 500, sku, inventory: { quantity: 5 }, attributeValueIds: [] },
+      {
+        prices: seller.priced(500),
+        sku,
+        inventory: { quantity: 5 },
+        attributeValueIds: [],
+      },
     ]),
     images: [{ position: 0, file: file(image) }],
   });
@@ -167,7 +180,11 @@ describe.concurrent("Product isolation", () => {
         ...single,
         categoryId: foreign.categoryId,
         ...ownStock([
-          { price: 500, inventory: { quantity: 1 }, attributeValueIds: [] },
+          {
+            prices: mine.priced(500),
+            inventory: { quantity: 1 },
+            attributeValueIds: [],
+          },
         ]),
       }),
       mine.products.post({
@@ -175,7 +192,7 @@ describe.concurrent("Product isolation", () => {
         categoryId: own.id,
         variants: [
           {
-            price: 500,
+            prices: mine.priced(500),
             attributeValueIds: [],
             stock: [{ inventoryId: stock.id, quantityPerUnit: 1 }],
           },
@@ -188,19 +205,31 @@ describe.concurrent("Product isolation", () => {
         images: [{ position: 0, file: file(image) }],
         variants: [
           {
-            price: 900,
+            prices: mine.priced(900),
             names: named("duo"),
             slots: [{ quantity: 2, options: [{ variantId: variant.id }] }],
           },
         ],
+      }),
+      mine.products.post({
+        ...single,
+        categoryId: own.id,
+        ...ownStock([
+          {
+            prices: theirs.priced(500),
+            inventory: { quantity: 1 },
+            attributeValueIds: [],
+          },
+        ]),
       }),
     ]);
     expect(results.map(({ error }) => error?.value)).toMatchObject([
       { code: "PRODUCT_CATEGORY_NOT_FOUND", ids: [foreign.categoryId] },
       { code: "STOCK_NOT_FOUND", ids: [stock.id] },
       { code: "BUNDLE_COMPONENT_NOT_FOUND", ids: [variant.id] },
+      { code: "PRICE_LIST_NOT_FOUND", ids: [theirs.priceListId] },
     ]);
-    expect(results.map(({ status }) => status)).toEqual([422, 422, 422]);
+    expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
   });
 
   test("rejects another merchant's category and collection in a patch", async () => {

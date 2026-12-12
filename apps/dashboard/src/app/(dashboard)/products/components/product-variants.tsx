@@ -1,5 +1,4 @@
 import * as InventoryModel from "@rechop/server/modules/inventories/model";
-import * as ProductModel from "@rechop/server/modules/products/model";
 import { SKIP_MAX } from "@rechop/server/modules/shared";
 import { Button } from "@rechop/ui/components/button";
 import {
@@ -40,7 +39,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@rechop/ui/components/tooltip";
-import { cn } from "@rechop/ui/lib/utils";
 import {
   ChevronDownIcon,
   CircleAlertIcon,
@@ -66,7 +64,10 @@ import {
   label,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
+import type { PriceList } from "../../../../lib/prices";
+import { pricesValid, usePriceLists } from "../../../../lib/prices";
 import { soldInPack, unsoldText } from "./pack-only";
+import { PriceHeads, PriceInputs } from "./price-inputs";
 import { variantName } from "./product-quick-edit";
 import type { Product } from "./product-view";
 import type { Layout, Stock, StockDraft } from "./stock";
@@ -135,7 +136,6 @@ const countOf = (available: number | null) => {
   return Number.isFinite(available) ? formatCount(available) : "—";
 };
 
-const PRICE = ProductModel.variantCreate.properties.price;
 const { stockAmount: AMOUNT, quantityPerUnit: PER_UNIT } = InventoryModel;
 
 const fits = (schema: TSchema, amounts: number[]) =>
@@ -148,10 +148,7 @@ const incomplete = (draft: StockDraft) => {
     links.some(({ stock }) => stock === key),
   );
   return !(
-    fits(
-      PRICE,
-      rows.map((row) => row.price),
-    ) &&
+    rows.every((row) => pricesValid(row.prices)) &&
     fits(
       PER_UNIT,
       links.map(({ quantityPerUnit }) => quantityPerUnit),
@@ -163,43 +160,6 @@ const incomplete = (draft: StockDraft) => {
     used.every(({ name }) => name.trim())
   );
 };
-
-export function PriceInput({
-  className,
-  onBlur,
-  onChange,
-  value,
-  ...props
-}: Omit<ComponentProps<typeof Input>, "onChange" | "value"> & {
-  onChange: (cents: number) => void;
-  value: number;
-}) {
-  const [typed, setTyped] = useState<string | null>(null);
-  return (
-    <Input
-      autoComplete="off"
-      className={cn(
-        "[appearance:textfield] text-right tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-        className,
-      )}
-      inputMode="decimal"
-      min={0}
-      onBlur={(e) => {
-        setTyped(null);
-        onBlur?.(e);
-      }}
-      onChange={(e) => {
-        setTyped(e.target.value);
-        onChange(Math.round(e.target.valueAsNumber * 100));
-      }}
-      placeholder="0.00"
-      step={0.01}
-      type="number"
-      value={typed ?? (Number.isNaN(value) ? "" : (value / 100).toFixed(2))}
-      {...props}
-    />
-  );
-}
 
 function AttributePicker({
   attributes,
@@ -612,6 +572,7 @@ function VariantRow({
   invalid,
   last,
   layout,
+  lists,
   onChange,
   onStock,
   onToggle,
@@ -628,6 +589,7 @@ function VariantRow({
   index: number;
   invalid: Invalid;
   last: boolean;
+  lists: PriceList[];
   layout: Layout;
   onChange: (patch: Partial<Row>) => void;
   onStock: (key: string, patch: Partial<Stock>) => void;
@@ -677,13 +639,14 @@ function VariantRow({
           ) : null}
         </span>
       )}
-      <PriceInput
-        aria-invalid={invalid(row.price, PRICE)}
-        aria-label={`${name} price`}
+      <PriceInputs
         disabled={deleted}
-        id={`${path}.price`}
-        onChange={(price) => onChange({ price })}
-        value={row.price}
+        invalid={showErrors && !deleted}
+        lists={lists}
+        name={name}
+        onChange={(prices) => onChange({ prices })}
+        path={path}
+        value={row.prices}
       />
       <VariantStock
         invalid={invalid}
@@ -1725,6 +1688,7 @@ export function ProductVariants({
   value: StockDraft;
 }) {
   const { attributes } = category;
+  const lists = usePriceLists();
   const onChange = (next: StockDraft) =>
     onDraft(settle(next, attributes, productName));
   const replaced = replacedText(product, value);
@@ -1760,7 +1724,7 @@ export function ProductVariants({
   const full =
     active.length >= shape.reduce((n, { values }) => n * values.length, 1);
   const cols =
-    "grid grid-cols-[minmax(9rem,1fr)_6rem_7rem_minmax(7rem,13rem)_4.5rem_2rem] items-start gap-x-3 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
+    "grid grid-cols-[minmax(9rem,1fr)_max-content_7rem_minmax(7rem,13rem)_4.5rem_2rem] items-start gap-x-3 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
   const [third, fourth] = HEADS[value.layout];
 
   return (
@@ -1801,7 +1765,7 @@ export function ProductVariants({
         >
           <div className={`${cols} text-muted-foreground text-xs`}>
             <span>Variant</span>
-            <span>Price (€)</span>
+            <PriceHeads lists={lists} />
             <span>{third}</span>
             <span
               className={
@@ -1840,6 +1804,7 @@ export function ProductVariants({
               key={row.id ?? row.key}
               last={!row.deleted && active.length === 1}
               layout={value.layout}
+              lists={lists}
               onChange={(patch) => setRow(i, patch)}
               onStock={(key, patch) =>
                 onChange({
@@ -1872,9 +1837,10 @@ export function ProductVariants({
       />
       {showErrors && incomplete(value) ? (
         <p className="text-destructive text-sm" role="alert">
-          Fill in the highlighted fields to save: every variant needs a price,
-          every stock a name and an amount, and every amount per sale is at
-          least 1, in whole base units (pieces, mg, ml, mm, mm²), none negative.
+          Fill in the highlighted fields to save: every variant needs a price in
+          at least one price list, every stock a name and an amount, and every
+          amount per sale is at least 1, in whole base units (pieces, mg, ml,
+          mm, mm²), none negative.
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">

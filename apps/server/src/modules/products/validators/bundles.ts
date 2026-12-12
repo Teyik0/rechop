@@ -1,5 +1,11 @@
 import { editProblems } from "../../locales/helpers/translations";
 import { MAX_CHOICES } from "../../orders/constants";
+import { MAX_PRICE } from "../../price-lists/constants";
+import {
+  applyPriceEdits,
+  priceMapOf,
+  pricesChange,
+} from "../../price-lists/model";
 import { repeated } from "../../shared";
 import {
   BundleComponentNotFound,
@@ -15,7 +21,7 @@ import {
 import type { Components } from "../helpers/bundles";
 import { isChoiceSlot } from "../helpers/slots";
 import type * as ProductModel from "../model";
-import { MAX_BUNDLE_SLOTS, MAX_PRICE, MAX_SLOT_OPTIONS } from "../model";
+import { MAX_BUNDLE_SLOTS, MAX_SLOT_OPTIONS } from "../model";
 import { unknownIds } from "./operations";
 
 type BundleVariant = ProductModel.bundleResult["variants"][number];
@@ -133,7 +139,7 @@ export function resultingVariants(
       const slotOps = op?.slots ?? {};
       return {
         id: variant.id,
-        price: op?.price ?? variant.price,
+        prices: applyPriceEdits(variant.prices, op?.prices),
         slots: [
           ...variant.slots
             .filter(({ id }) => !slotOps.delete?.includes(id))
@@ -163,7 +169,11 @@ export function resultingVariants(
     });
   return [
     ...kept,
-    ...create.map(({ price, slots }) => ({ id: undefined, price, slots })),
+    ...create.map(({ prices, slots }) => ({
+      id: undefined,
+      prices: priceMapOf(prices),
+      slots,
+    })),
   ];
 }
 
@@ -185,10 +195,10 @@ export function optionTwiceProblems(resulting: Resulting) {
 
 export function surchargeProblem(resulting: Resulting) {
   const priciest = resulting
-    .map(({ id, price, slots }) => ({
+    .map(({ id, prices, slots }) => ({
       id,
       highest:
-        price +
+        Math.max(0, ...Object.values(prices)) +
         slots.reduce(
           (sum, { quantity, options }) =>
             sum +
@@ -202,7 +212,7 @@ export function surchargeProblem(resulting: Resulting) {
     priciest &&
     new InvalidBundle(
       "variants",
-      `${priciest.id ? `Variant ${priciest.id}` : "A new variant"} could cost ${priciest.highest}: its price plus, for each slot, its highest priceDelta times its quantity stays within ${MAX_PRICE}`,
+      `${priciest.id ? `Variant ${priciest.id}` : "A new variant"} could cost ${priciest.highest}: its price in each list plus, for each slot, its highest priceDelta times its quantity stays within ${MAX_PRICE}`,
     )
   );
 }
@@ -352,19 +362,23 @@ export function bundleShapeProblem(
 }
 
 export function bundlePublishProblem(
-  current: Pick<BundleVariant, "id" | "price">[],
+  current: Pick<BundleVariant, "id" | "prices">[],
   vOps: ProductModel.bundleVariantOperations = {},
 ) {
   const updates = new Map((vOps.update ?? []).map((op) => [op.id, op]));
   const prices = [
     ...current
       .filter(({ id }) => !vOps.delete?.includes(id))
-      .map(({ id, price }) => updates.get(id)?.price ?? price),
-    ...(vOps.create ?? []).map(({ price }) => price),
+      .flatMap(({ id, prices: saved }) =>
+        Object.values(applyPriceEdits(saved, updates.get(id)?.prices)),
+      ),
+    ...(vOps.create ?? []).flatMap((variant) =>
+      variant.prices.map(({ amount }) => amount),
+    ),
   ];
   if (!prices.some((price) => price > 0)) {
     return new PublishPriceRequired(
-      "Cannot publish: at least one variant must have a price greater than 0",
+      "Cannot publish: at least one variant must have a price greater than 0 in a price list",
     );
   }
 }
@@ -387,9 +401,8 @@ export function hasBundleVariantChanges(
     }
     const names = op.names ?? {};
     return (
-      (op.price !== undefined && op.price !== variant.price) ||
+      pricesChange(variant.prices, op.prices) ||
       (op.sku !== undefined && op.sku !== variant.sku) ||
-      (op.currency !== undefined && op.currency !== variant.currency) ||
       Boolean(names.create?.length || names.delete?.length) ||
       (names.update ?? []).some(
         ({ locale, name }) => variant.names[locale] !== name,

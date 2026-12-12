@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
+import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { toolDefinition } from "@tanstack/ai";
@@ -35,12 +37,17 @@ const api = new Elysia()
   .use(localeRouter)
   .use(productsRouter)
   .use(categoryRouter)
-  .use(inventoryRouter);
+  .use(inventoryRouter)
+  .use(priceListRouter);
 const getInventory = routeTools(api, "admin").find(
   ({ name }) => name === "get_inventory",
 );
 expectDefined(getInventory);
 const member = await createMember(testDb);
+const { data: priceList } = await treaty(priceListRouter, {
+  headers: { cookie: member.cookie },
+})["price-lists"].post({ name: "Prix EUR", currency: "EUR" });
+expectDefined(priceList);
 const spices = await createTestCategory({
   testDb,
   name: "ground spices",
@@ -101,11 +108,12 @@ const filledForm = (calls: Call[]) => {
   const { form } = fill.result as { form: ReturnType<typeof formRecap> };
   const stocks = new Map(form.stocks.map((stock) => [stock.name, stock]));
   const variants = form.variants.map(
-    ({ values, price, stock }) =>
+    ({ values, prices, stock }) =>
       [
         values.split(" · ").toSorted().join(" "),
         {
-          price,
+          price: prices.find(({ priceListId }) => priceListId === priceList.id)
+            ?.amount,
           stock: stock.map(({ name, quantityPerUnit }) => ({
             ...stocks.get(name ?? ""),
             quantityPerUnit,
@@ -234,7 +242,7 @@ const cases: Case[] = [
       'one 250g variant at 24.90 € that takes one jar from our existing "cumin jars" stock and one from our existing "paprika jars" stock',
     values: ["250g"],
     expected: ["list_inventories"],
-    maxCalls: 5,
+    maxCalls: 6,
     check: ({ layout, stocks, variants }) => {
       expect(layout).toBe("CUSTOM");
       expect(stocks.map(({ name }) => name).toSorted()).toEqual([
@@ -269,7 +277,7 @@ describe.concurrent(
   () => {
     test.each(cases)(
       "$id",
-      async ({ check, expected = [], maxCalls = 4, name, request, values }) => {
+      async ({ check, expected = [], maxCalls = 5, name, request, values }) => {
         const runs = await Promise.all(
           Array.from({ length: trials }, () =>
             ask(
@@ -282,6 +290,7 @@ describe.concurrent(
             expected: [
               "list_languages",
               "list_categories",
+              "list_price_lists",
               ...expected,
               productFormTool.name,
             ],

@@ -62,6 +62,7 @@ import { api } from "../../../../lib/api";
 import {
   formatAgo,
   formatList,
+  formatPrice,
   formatTotalStock,
   label,
 } from "../../../../lib/format";
@@ -71,6 +72,7 @@ import {
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
+import { usePriceLists } from "../../../../lib/prices";
 import { ON_DARK } from "./bulk-actions";
 import { CategoryActions, CategoryAttributes } from "./category-dialog";
 import type { ProductForm } from "./chat-form";
@@ -102,7 +104,7 @@ import {
 import type { Product } from "./product-view";
 import { productView } from "./product-view";
 import { STATUSES } from "./products-query";
-import { Price, STATUS_BADGE } from "./products-table";
+import { STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
 import {
   initialShape,
@@ -344,12 +346,49 @@ function ProductHeader({
   );
 }
 
+function PriceRanges({ product }: { product: Product }) {
+  const lists = usePriceLists();
+  const ranges = lists.flatMap((list) => {
+    const prices = product.variants.flatMap(({ prices: priced }) =>
+      priced[list.id] === undefined ? [] : [priced[list.id] as number],
+    );
+    if (!prices.length) {
+      return [];
+    }
+    const [low, high] = [Math.min(...prices), Math.max(...prices)];
+    return [
+      {
+        list,
+        text:
+          low === high
+            ? formatPrice(low, list.currency)
+            : `${formatPrice(low, list.currency)} – ${formatPrice(high, list.currency)}`,
+      },
+    ];
+  });
+  if (!ranges.length) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <span className="grid gap-0.5">
+      {ranges.map(({ list, text }) => (
+        <span key={list.id}>
+          {text}
+          {lists.length > 1 ? (
+            <span className="text-muted-foreground text-xs"> {list.name}</span>
+          ) : null}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function ListingSummary({ product }: { product: Product }) {
   const { layout } = stockDraftOf(product);
   const [tone, availability] = STOCK_STATE[product.stockState];
   const soldOut = product.variants.filter((v) => v.stockState === "out").length;
   const stats = [
-    ["Price Range", <Price key="price" {...product} />],
+    ["Price Range", <PriceRanges key="price" product={product} />],
     [
       "Total Stock",
       formatTotalStock(
@@ -453,9 +492,9 @@ function Readiness({
     {
       label: "Prices",
       ok: stock.variants.every(
-        (row) => row.deleted || Number.isInteger(row.price),
+        (row) => row.deleted || Object.keys(row.prices).length > 0,
       ),
-      detail: "Every variant needs one",
+      detail: "Every variant needs one in at least one price list",
     },
     {
       label: "Stock",

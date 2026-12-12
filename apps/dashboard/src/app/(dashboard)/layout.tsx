@@ -8,12 +8,13 @@ import { ChatPanel, ChatProvider } from "../../components/chat";
 import { Toaster } from "../../components/toaster";
 import { api, authClient } from "../../lib/api";
 import { LocalesContext } from "../../lib/locales";
+import { PriceListsContext } from "../../lib/prices";
 
 export const route = defineRoute("/(dashboard)")
   .config({ mode: "ssr" })
   .loader(async ({ cookie, headers, path, redirect }) => {
     const fetchOptions = { headers: { cookie: headers.cookie ?? "" } };
-    const [{ data: session }, { data: organizations }, locales] =
+    const [{ data: session }, { data: organizations }, locales, priceLists] =
       await Promise.all([
         authClient.getSession({
           query: { disableCookieCache: true },
@@ -21,6 +22,7 @@ export const route = defineRoute("/(dashboard)")
         }),
         authClient.organization.list({ fetchOptions }),
         api.locales.get({ headers: { cookie: headers.cookie } }),
+        api["price-lists"].get({ headers: { cookie: headers.cookie } }),
       ]);
     const organization = organizations?.find(
       ({ id }) => id === session?.session.activeOrganizationId,
@@ -37,6 +39,9 @@ export const route = defineRoute("/(dashboard)")
     if (locales.error) {
       throw locales.error;
     }
+    if (priceLists.error) {
+      throw priceLists.error;
+    }
     const sidebarOpen = String(cookie.sidebar_state?.value) !== "false";
     const chatOpen = String(cookie.chat_state?.value) === "true";
     return {
@@ -46,6 +51,7 @@ export const route = defineRoute("/(dashboard)")
       sidebarOpen,
       chatOpen,
       locales: locales.data,
+      priceLists: priceLists.data,
       locale: defaultLocaleOf(locales.data),
     };
   })
@@ -55,35 +61,38 @@ export const route = defineRoute("/(dashboard)")
       locales,
       organization,
       organizations,
+      priceLists,
       sidebarOpen,
       chatOpen,
       user,
     }) => (
       <LocalesContext value={locales}>
-        <TooltipProvider>
-          <SidebarProvider defaultOpen={sidebarOpen}>
-            <ChatProvider defaultOpen={chatOpen}>
-              <a
-                className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
-                href="#content"
-              >
-                Skip to Content
-              </a>
+        <PriceListsContext value={priceLists}>
+          <TooltipProvider>
+            <SidebarProvider defaultOpen={sidebarOpen}>
+              <ChatProvider defaultOpen={chatOpen}>
+                <a
+                  className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
+                  href="#content"
+                >
+                  Skip to Content
+                </a>
 
-              <AppSidebar
-                organization={organization}
-                organizations={organizations}
-                user={user}
-              />
+                <AppSidebar
+                  organization={organization}
+                  organizations={organizations}
+                  user={user}
+                />
 
-              <SidebarInset className="@container/main min-w-0" id="content">
-                {children}
-              </SidebarInset>
-              <ChatPanel userId={user.id} />
-              <Toaster />
-            </ChatProvider>
-          </SidebarProvider>
-        </TooltipProvider>
+                <SidebarInset className="@container/main min-w-0" id="content">
+                  {children}
+                </SidebarInset>
+                <ChatPanel userId={user.id} />
+                <Toaster />
+              </ChatProvider>
+            </SidebarProvider>
+          </TooltipProvider>
+        </PriceListsContext>
       </LocalesContext>
     ),
   );

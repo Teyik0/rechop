@@ -19,13 +19,16 @@ import { alias } from "drizzle-orm/pg-core";
 
 import {
   inventoryTable,
+  priceTable,
   productListingTable,
   productTable,
   productVariantTable,
+  storeListingTable,
+  storeTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import type * as InventoryModel from "../../inventories/model";
-import { LISTED } from "../constants";
+import { LISTED, STORE_LISTED } from "../constants";
 import {
   choiceDraws,
   crossedChoicePacks,
@@ -42,12 +45,15 @@ const excluded = (key: (typeof LISTED)[number]) =>
   rowColumn("excluded", productListingTable[key]);
 const differs = (key: (typeof LISTED)[number]) =>
   sql`${rowColumn("old", productListingTable[key])} is distinct from ${rowColumn("new", productListingTable[key])}`;
+const storeExcluded = (key: (typeof STORE_LISTED)[number]) =>
+  rowColumn("excluded", storeListingTable[key]);
 
 export async function refreshListing(
   tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct" | "insert">,
   productIds?: string[],
+  storeIds?: string[],
 ) {
-  if (productIds?.length === 0) {
+  if (productIds?.length === 0 || storeIds?.length === 0) {
     return [];
   }
   const among = (column: SQLWrapper) => productIds && anyOf(column, productIds);
@@ -68,11 +74,11 @@ export async function refreshListing(
   const readyLeft = sql`max(${ready.onHand} - ${ready.reserved})`;
   const variants = tx
     .select({
+      variantId: productVariantTable.id,
       productId: productVariantTable.productId,
-      price:
-        sql<number>`${productVariantTable.price} + coalesce(max(${packs.surcharge}), 0)`.as(
-          "price",
-        ),
+      surcharge: sql<number>`coalesce(max(${packs.surcharge}), 0)`.as(
+        "surcharge",
+      ),
       alone: sql<boolean>`not ${productVariantTable.bundleOnly}`.as("alone"),
       sellable:
         sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${available} >= ${quantityPerUnit}), true) or coalesce(${readyLeft} >= 1, false) end`.as(
@@ -111,6 +117,82 @@ export async function refreshListing(
     sql`case when not bool_or(${variants.sellable}) ${scope} then 'out'
         when bool_or(not ${variants.sellable} or ${variants.low}) ${scope} then 'low'
         else 'in' end`;
+  const stores = tx
+    .select({
+      id: storeTable.id,
+      organizationId: storeTable.organizationId,
+      priceListId: storeTable.priceListId,
+    })
+    .from(storeTable)
+    .where(storeIds && anyOf(storeTable.id, storeIds))
+    .as("stores");
+  const offers = tx
+    .select({
+      storeId: sql<string>`${stores.id}`.as("offerStoreId"),
+      productId: sql<string>`${variants.productId}`.as("offerProductId"),
+      stockState:
+        sql<InventoryModel.stockState>`(case when bool_or(${variants.alone}) then ${state(alone)} else ${state()} end)::"StockState"`.as(
+          "offerStockState",
+        ),
+      priceMin:
+        sql<number>`min(${priceTable.amount} + ${variants.surcharge}) ${alone}`.as(
+          "offerPriceMin",
+        ),
+      priceMax:
+        sql<number>`max(${priceTable.amount} + ${variants.surcharge}) ${alone}`.as(
+          "offerPriceMax",
+        ),
+      variantCount: sql<number>`count(*) ${alone}`.as("offerVariantCount"),
+    })
+    .from(variants)
+    .innerJoin(priceTable, eq(priceTable.variantId, variants.variantId))
+    .innerJoin(stores, eq(stores.priceListId, priceTable.priceListId))
+    .groupBy(stores.id, variants.productId)
+    .as("offers");
+  const offered = await tx
+    .insert(storeListingTable)
+    .select(
+      tx
+        .select({
+          storeId: sql`${stores.id}`.as("storeId"),
+          productId: sql`${productTable.id}`.as("productId"),
+          stockState: sql`coalesce(${offers.stockState}, 'out')`.as(
+            "stockState",
+          ),
+          variantCount: sql`coalesce(${offers.variantCount}, 0)`.as(
+            "variantCount",
+          ),
+          priceMin: sql`${offers.priceMin}`.as("priceMin"),
+          priceMax: sql`${offers.priceMax}`.as("priceMax"),
+        })
+        .from(productTable)
+        .innerJoin(
+          stores,
+          eq(stores.organizationId, productTable.organizationId),
+        )
+        .leftJoin(
+          offers,
+          and(
+            eq(offers.storeId, stores.id),
+            eq(offers.productId, productTable.id),
+          ),
+        )
+        .where(among(productTable.id)),
+    )
+    .onConflictDoUpdate({
+      target: [storeListingTable.storeId, storeListingTable.productId],
+      set: Object.fromEntries(
+        STORE_LISTED.map((key) => [key, storeExcluded(key)]),
+      ),
+      setWhere: sql`(${sql.join(
+        STORE_LISTED.map((key) => storeListingTable[key]),
+        sql`, `,
+      )}) is distinct from (${sql.join(STORE_LISTED.map(storeExcluded), sql`, `)})`,
+    })
+    .returning({ productId: storeListingTable.productId });
+  if (storeIds) {
+    return [...new Set(offered.map(({ productId }) => productId))];
+  }
   const sales = tx
     .select({
       productId: variants.productId,
@@ -118,12 +200,6 @@ export async function refreshListing(
         sql<InventoryModel.stockState>`(case when bool_or(${variants.alone}) then ${state(alone)} else ${state()} end)::"StockState"`.as(
           "salesStockState",
         ),
-      priceMin: sql<number>`min(${variants.price}) ${alone}`.as(
-        "salesPriceMin",
-      ),
-      priceMax: sql<number>`max(${variants.price}) ${alone}`.as(
-        "salesPriceMax",
-      ),
       variantCount: sql<number>`count(*) ${alone}`.as("salesVariantCount"),
     })
     .from(variants)
@@ -172,8 +248,6 @@ export async function refreshListing(
           variantCount: sql`coalesce(${sales.variantCount}, 0)`.as(
             "variantCount",
           ),
-          priceMin: sql`${sales.priceMin}`.as("priceMin"),
-          priceMax: sql`${sales.priceMax}`.as("priceMax"),
           stockRatio: sql`${stocks.stockRatio}`.as("stockRatio"),
         })
         .from(productTable)
@@ -191,12 +265,14 @@ export async function refreshListing(
     })
     .returning({
       productId: productListingTable.productId,
-      shown: sql<boolean>`${sql.join(
-        (["stockState", "priceMin", "priceMax"] as const).map(differs),
-        sql` or `,
-      )}`,
+      shown: sql<boolean>`${differs("stockState")}`,
     });
-  return listed.flatMap(({ productId, shown }) => (shown ? [productId] : []));
+  return [
+    ...new Set([
+      ...offered.map(({ productId }) => productId),
+      ...listed.flatMap(({ productId, shown }) => (shown ? [productId] : [])),
+    ]),
+  ];
 }
 
 export async function refreshPerUnit(

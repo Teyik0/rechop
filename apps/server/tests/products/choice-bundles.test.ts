@@ -8,7 +8,7 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import { INLINE_PICKS } from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 
-import { spiceWorldStoreId, testDb } from "../setup";
+import { inList, priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createSharedVariants,
@@ -46,7 +46,11 @@ const component = (
 const choiceBox = (
   slots: { quantity: number; options: Option[] }[],
   price = 1500,
-): BundleVariant => ({ price, names: named("choice box"), slots });
+): BundleVariant => ({
+  prices: priced(price),
+  names: named("choice box"),
+  slots,
+});
 
 const packBody = (
   variants: BundleVariant[],
@@ -114,8 +118,8 @@ describe.concurrent("Packs with choices", () => {
       choice: true,
       available: null,
       stockState: "in",
-      fromPrice: 1500 + 2 * 0 + 50,
-      value: 2 * 400 + 300,
+      fromPrice: inList(1500 + 2 * 0 + 50),
+      value: inList(2 * 400 + 300),
       slots: [
         {
           quantity: 2,
@@ -134,7 +138,7 @@ describe.concurrent("Packs with choices", () => {
                 {
                   variantId: member.id,
                   productId: member.productId,
-                  price: 300,
+                  prices: inList(300),
                   stockState: "in",
                 },
               ],
@@ -146,8 +150,6 @@ describe.concurrent("Packs with choices", () => {
         },
       ],
     });
-    expect(pack).toMatchObject({ priceMin: 1550, priceMax: 1550 });
-
     const { data: shown, error: shownError } = await visitor
       .products({ id: pack.id })
       .get({ query });
@@ -270,7 +272,7 @@ describe.concurrent("Packs with choices", () => {
     expectDefined(data);
     expect(data.version).toBe(pack.version + 1);
     expect(firstVariant(data as Bundle)).toMatchObject({
-      fromPrice: 1500 + 2 * 30,
+      fromPrice: inList(1500 + 2 * 30),
       slots: [
         {
           id: slot.id,
@@ -281,7 +283,6 @@ describe.concurrent("Packs with choices", () => {
         },
       ],
     });
-    expect(data.priceMin).toBe(1560);
     await expectNoDrift(testDb);
   });
 
@@ -860,7 +861,7 @@ describe.concurrent("Packs with choices", () => {
       await collectionsApi.collections.post(collectionBody([member.productId]));
     expect(collectionError).toBeNull();
     expectDefined(collection);
-    const { data: priced, error: pricedError } = await api.products.post(
+    const { data: pricey, error: pricedError } = await api.products.post(
       packBody([
         choiceBox([
           {
@@ -874,9 +875,9 @@ describe.concurrent("Packs with choices", () => {
       ]),
     );
     expect(pricedError).toBeNull();
-    expectDefined(priced);
-    const { data: pricedRead, error: pricedReadError } = await api
-      .products({ id: priced.id })
+    expectDefined(pricey);
+    const { data: pricedRead, error: pricedReadError } = await visitor
+      .products({ id: pricey.id })
       .get({ query });
     expect(pricedReadError).toBeNull();
     expect(pricedRead?.priceMin).toBe(1600);
@@ -892,8 +893,8 @@ describe.concurrent("Packs with choices", () => {
         { headers: { "x-version": owner.version } },
       );
     expect(error).toBeNull();
-    const { data: repriced, error: repricedError } = await api
-      .products({ id: priced.id })
+    const { data: repriced, error: repricedError } = await visitor
+      .products({ id: pricey.id })
       .get({ query });
     expect(repricedError).toBeNull();
     expect(repriced?.priceMin).toBe(1500);
@@ -969,7 +970,7 @@ describe.concurrent("Packs with choices", () => {
           productImage: null,
           label: null,
           sku: expect.any(String),
-          price: 900,
+          prices: inList(900),
           stockState: "in",
         },
       ],

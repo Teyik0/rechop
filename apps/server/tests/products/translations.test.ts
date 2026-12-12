@@ -15,7 +15,7 @@ import {
   categoryTranslationTable,
   localeTable,
 } from "../../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "../setup";
+import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -97,7 +97,7 @@ const create = async (
     categoryId: category.id,
     ...ownStock([
       {
-        price: 1000,
+        prices: priced(1000),
         inventory: { quantity: 5 },
         attributeValueIds: [],
       },

@@ -2,12 +2,18 @@ import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { resolveText } from "@rechop/server/modules/locales/resolve";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import { MAX_PRICE, variantSku } from "@rechop/server/modules/products/model";
+import { variantSku } from "@rechop/server/modules/products/model";
 import { nameLowerPatternWithNumber } from "@rechop/server/modules/shared";
 import { standardSchema } from "@rechop/ui/lib/schema";
 
 import type { Texts } from "../../../../lib/locales";
 import { hasEdits, nameEdits, translationsOf } from "../../../../lib/locales";
+import type { Prices } from "../../../../lib/prices";
+import {
+  changedPrices,
+  priceEntries,
+  pricesValid,
+} from "../../../../lib/prices";
 
 export type Pack = ProductModel.bundleResult;
 type SavedVariant = Pack["variants"][number];
@@ -42,8 +48,8 @@ export interface OptionDraft {
   key: string;
   kind: "variant" | "stock" | "collection";
   name: string;
-  price: number | null;
   priceDelta: number;
+  prices: Prices | null;
   product?: {
     id: string;
     image: string | null;
@@ -65,7 +71,7 @@ export interface VariantDraft {
   id?: string;
   key: string;
   names: Texts<string>;
-  price: number;
+  prices: Prices;
   sku: string;
   slots: SlotDraft[];
 }
@@ -108,7 +114,7 @@ function optionDraft(option: SavedOption, locale: languageCode): OptionDraft {
   return {
     ...foundOption(found, locale),
     ...saved,
-    price: option.cheapestPrice,
+    prices: option.cheapestPrice,
   };
 }
 
@@ -120,7 +126,7 @@ export const variantDraftsOf = (
     id: variant.id,
     key: variant.id,
     names: { ...variant.names },
-    price: variant.price,
+    prices: { ...variant.prices },
     sku: variant.sku ?? "",
     slots: variant.slots.map((slot) => ({
       id: slot.id,
@@ -133,7 +139,7 @@ export const variantDraftsOf = (
 export const newVariant = (names: Texts<string> = {}): VariantDraft => ({
   key: crypto.randomUUID(),
   names,
-  price: Number.NaN,
+  prices: {},
   sku: "",
   slots: [],
 });
@@ -164,7 +170,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
       target: { variantId: found.variantId },
       name: resolveText(found.productName, locale),
       detail: label || found.sku,
-      price: found.price,
+      prices: found.prices,
       priceDelta: 0,
       stockState: found.stockState,
       product: {
@@ -182,7 +188,7 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
       target: { inventoryId: found.inventoryId },
       name: found.name,
       detail: "Stock, not sold apart",
-      price: 0,
+      prices: {},
       priceDelta: 0,
       stockState: found.stockState,
     };
@@ -193,23 +199,36 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
     target: { collectionId: found.collectionId },
     name: resolveText(found.name, locale),
     detail: "Any product of this collection",
-    price: null,
+    prices: null,
     priceDelta: 0,
     stockState: null,
   };
 }
 
-export const slotPrice = ({ options, quantity }: SlotDraft) => {
-  const prices = options.flatMap(({ price }) => (price === null ? [] : price));
-  return prices.length === options.length && prices.length
-    ? Math.min(...prices) * quantity
-    : null;
+const priceIn = (option: OptionDraft, priceListId: string) => {
+  if (option.kind === "stock") {
+    return 0;
+  }
+  return option.prices?.[priceListId] ?? null;
 };
 
-export function apartValue({ slots }: Pick<VariantDraft, "slots">) {
+export const slotPrice = (
+  { options, quantity }: SlotDraft,
+  priceListId: string,
+) => {
+  const prices = options.flatMap(
+    (option) => priceIn(option, priceListId) ?? [],
+  );
+  return prices.length ? Math.min(...prices) * quantity : null;
+};
+
+export function apartValue(
+  { slots }: Pick<VariantDraft, "slots">,
+  priceListId: string,
+) {
   let sum = 0;
   for (const slot of slots) {
-    const price = slotPrice(slot);
+    const price = slotPrice(slot, priceListId);
     if (price === null) {
       return null;
     }
@@ -288,8 +307,8 @@ export function variantOperations(
   const operations = {
     create: drafts
       .filter(({ id }) => !id)
-      .map(({ names, price, sku, slots }) => ({
-        price,
+      .map(({ names, prices, sku, slots }) => ({
+        prices: priceEntries(prices),
         ...(sku.trim() ? { sku: sku.trim() } : {}),
         names: translationsOf(trimmed(names)),
         slots: slots.map(slotBody),
@@ -301,8 +320,9 @@ export function variantOperations(
       }
       const names = nameEdits(before.names, trimmed(draft.names));
       const sku = draft.sku.trim();
+      const prices = changedPrices(before.prices, draft.prices);
       const edit = {
-        ...(before.price === draft.price ? {} : { price: draft.price }),
+        ...(prices ? { prices } : {}),
         ...(sku && sku !== (before.sku ?? "") ? { sku } : {}),
         ...(hasEdits(names) ? { names } : {}),
         ...Object.fromEntries(
@@ -354,12 +374,10 @@ function variantFieldErrors(
   return [
     ...names,
     [
-      "price",
-      Number.isInteger(draft.price) &&
-      draft.price >= 0 &&
-      draft.price <= MAX_PRICE
+      "prices",
+      pricesValid(draft.prices)
         ? ""
-        : "Set a price.",
+        : "Set a price in at least one price list.",
     ],
     ["slots", draft.slots.length ? "" : "Add an item to this variant."],
     [

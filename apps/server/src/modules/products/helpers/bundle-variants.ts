@@ -10,6 +10,7 @@ import {
 } from "../../../../drizzle/schema";
 import type { textEdits, textTranslation } from "../../locales/model";
 import { written } from "../../locales/model";
+import { insertPrices, writePrices } from "../../price-lists/helpers/prices";
 import type * as ProductModel from "../model";
 
 export type ProductOf = Map<string, string>;
@@ -104,7 +105,11 @@ export async function insertBundleVariants(
   }
   await tx
     .insert(productVariantTable)
-    .values(rows.map(({ names, slots, ...row }) => row));
+    .values(rows.map(({ names, slots, prices, ...row }) => row));
+  await insertPrices(
+    tx,
+    rows.map(({ id, prices }) => ({ variantId: id, prices })),
+  );
   await insertNames(
     tx,
     rows.map(({ id, names }) => ({ productId, variantId: id, texts: names })),
@@ -290,12 +295,12 @@ export async function writeBundleVariants(
       .where(inArray(productVariantTable.id, deleted));
   }
   const restocked: string[] = [];
-  for (const { id, price, sku, currency, slots, slotIds } of update) {
-    if (price !== undefined || sku !== undefined || currency !== undefined) {
+  for (const { id, prices, sku, slots, slotIds } of update) {
+    if (prices !== undefined || sku !== undefined) {
       // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
       await tx
         .update(productVariantTable)
-        .set({ price, sku, currency, updatedAt: sql`CURRENT_TIMESTAMP` })
+        .set({ sku, updatedAt: sql`CURRENT_TIMESTAMP` })
         .where(eq(productVariantTable.id, id));
     }
     const variant = current.find((one) => one.id === id);
@@ -306,6 +311,12 @@ export async function writeBundleVariants(
       restocked.push(id);
     }
   }
+  await writePrices(
+    tx,
+    update.flatMap(({ id, prices }) =>
+      prices ? [{ variantId: id, prices }] : [],
+    ),
+  );
   await renameBundleVariants(
     tx,
     update.flatMap(({ id, names }) =>

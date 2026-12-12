@@ -4,7 +4,7 @@ import { treaty } from "@elysia/eden";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { orderService } from "@rechop/server/modules/orders/service";
-import { MAX_PRICE } from "@rechop/server/modules/products/model";
+import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
 import { eq, inArray, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 

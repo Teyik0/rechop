@@ -1,6 +1,8 @@
 import type { Tx } from "@rechop/server/lib/db";
 import {
   and,
+  asc,
+  desc,
   EmptyFilter,
   eq,
   exists,
@@ -23,6 +25,7 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
+  storeListingTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import {
@@ -36,6 +39,7 @@ import {
 } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import { LANGUAGES } from "../../locales/model";
+import { priceMapOf } from "../../price-lists/model";
 import { ProductNotFound } from "../errors";
 import type * as ProductModel from "../model";
 import { bundleVariantView, stateOf } from "./bundle-view";
@@ -69,10 +73,16 @@ export const componentProduct = {
   with: { translations: componentTexts, images: componentCover },
 } as const;
 
+export const variantPrices = {
+  columns: { priceListId: true, amount: true },
+  orderBy: { priceListId: "asc" },
+} as const;
+
 export const pickableVariant = {
-  columns: { id: true, sku: true, price: true, productId: true },
+  columns: { id: true, sku: true, productId: true },
   orderBy: { id: "asc" },
   with: {
+    prices: variantPrices,
     attributeValues: {
       columns: { id: true },
       orderBy: { id: "asc" },
@@ -150,10 +160,49 @@ const unsold = and(
   ),
 ) as SQL;
 
-export const forSaleFilter = or(
-  gt(productListingTable.variantCount, 0),
-  notExists(bundleOnlyVariants()),
-);
+type SortKey =
+  | NonNullable<ProductModel.getQuery["sortBy"]>
+  | NonNullable<ProductModel.publicQuery["sortBy"]>
+  | "position";
+
+const {
+  stockState,
+  stockDimension,
+  totalStock,
+  stockRatio: ratio,
+} = productListingTable;
+const sortKeys = {
+  name: [productTranslationTable.name, productTable.id],
+  createdAt: [productTable.createdAt, productTable.id],
+  updatedAt: [productTable.updatedAt, productTable.id],
+  priceMin: [storeListingTable.priceMin, productTable.id],
+  priceMax: [storeListingTable.priceMax, productTable.id],
+  stock: [stockState, stockDimension, totalStock, productTable.id],
+  level: [ratio, productTable.id],
+  position: [collectionProductTable.position],
+} satisfies Record<SortKey, unknown[]>;
+
+export const listingOrder = (sort: SortKey, sortDir?: "asc" | "desc") => {
+  const direction = sortDir === "desc" ? desc : asc;
+  return sortKeys[sort].map((key, index) =>
+    sort === "level" && index === 0
+      ? sql`${direction(key)} nulls last`
+      : direction(key),
+  );
+};
+
+export const shelved = (storeId: string) =>
+  and(
+    eq(storeListingTable.productId, productTable.id),
+    eq(storeListingTable.storeId, storeId),
+  );
+
+export const shelfColumns = {
+  stockState: storeListingTable.stockState,
+  variantCount: storeListingTable.variantCount,
+  priceMin: storeListingTable.priceMin,
+  priceMax: storeListingTable.priceMax,
+};
 
 export const bundleOnlyCounts = (counted: boolean) =>
   counted
@@ -173,7 +222,7 @@ export const listingFilters = ({
   stock,
   untranslated,
   bundleOnly,
-  forSale,
+  storeId,
 }: Pick<
   ProductModel.getQuery,
   | "locale"
@@ -184,10 +233,10 @@ export const listingFilters = ({
   | "stock"
   | "untranslated"
   | "bundleOnly"
-> & { kind?: ProductModel.productKind; forSale?: boolean }) =>
+> & { kind?: ProductModel.productKind; storeId?: string }) =>
   and(
     productStatus && eq(productTable.status, productStatus),
-    forSale ? forSaleFilter : undefined,
+    storeId ? gt(storeListingTable.variantCount, 0) : undefined,
     bundleOnly
       ? exists(bundleOnlyVariants(bundleOnly === "unsold" ? unsold : undefined))
       : undefined,
@@ -270,12 +319,11 @@ export async function find(
         columns: {
           id: true,
           sku: true,
-          price: true,
-          currency: true,
           bundleOnly: true,
         },
         orderBy: { id: "asc" },
         with: {
+          prices: variantPrices,
           holders: {
             columns: {},
             with: {
@@ -508,9 +556,11 @@ export async function find(
         names: _,
         slots: __,
         ready: ___,
+        prices,
         ...variant
       }) => ({
         ...variant,
+        prices: priceMapOf(prices),
         attributeValues: attributeValues.map(
           ({ translations: values, ...value }) => ({
             ...value,

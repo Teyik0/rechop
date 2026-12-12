@@ -24,7 +24,7 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "../setup";
+import { priced, priceOf, spiceWorldStoreId, testDb } from "../setup";
 import { listingDrift, usageDrift } from "../utils/drift";
 import {
   createLinkedVariant,
@@ -85,7 +85,7 @@ const post = async (body: {
     categoryId,
     ...body,
     variants: body.variants.map((variant, index) => ({
-      price: 100 * (index + 1),
+      prices: priced(100 * (index + 1)),
       attributeValueIds: [values[index] ?? ""],
       ...variant,
     })),
@@ -166,9 +166,9 @@ const orderOf = async (
       locale: LOCALE,
       expiresAt: new Date(Date.now() + 35 * 60 * 1000),
       stripeSessionId: `cs_test_${crypto.randomUUID()}`,
-      subtotalAmount: variant.price,
+      subtotalAmount: priceOf(variant),
       shippingAmount: 0,
-      totalAmount: variant.price,
+      totalAmount: priceOf(variant),
       shippingAddress,
     });
     await tx.insert(orderItemTable).values({
@@ -177,9 +177,9 @@ const orderOf = async (
       productId: product.id,
       productName: inLocale(product.translations).name,
       variantId: variant.id,
-      unitPrice: variant.price,
+      unitPrice: priceOf(variant),
       quantity: 1,
-      totalPrice: variant.price,
+      totalPrice: priceOf(variant),
     });
     for (const { inventoryId, quantityPerUnit } of variant.stock ?? []) {
       // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
@@ -243,8 +243,6 @@ describe.concurrent("Product stock", () => {
         totalStock: 200 * g,
         stockDimension: "MASS",
         stockState: "low",
-        priceMin: 100,
-        priceMax: 300,
       });
     });
 
@@ -334,8 +332,6 @@ describe.concurrent("Product stock", () => {
         totalStock: null,
         stockDimension: null,
         stockState: "in",
-        priceMin: 100,
-        priceMax: 100,
       });
     });
 
@@ -605,7 +601,7 @@ describe.concurrent("Product stock", () => {
           delete: [product.variants[2]?.id ?? ""],
           create: [
             {
-              price: 50,
+              prices: priced(50),
               attributeValueIds: [value],
               stock: [{ inventoryId, quantityPerUnit: 20 * g }],
             },
@@ -762,7 +758,7 @@ describe.concurrent("Product stock", () => {
           ],
           create: [
             {
-              price: 900,
+              prices: priced(900),
               attributeValueIds: [valuesOf(product)[2] ?? ""],
               stock: [{ ref: "c", quantityPerUnit: 1 }],
             },
@@ -837,7 +833,7 @@ describe.concurrent("Product stock", () => {
       await created({
         variants: [
           {
-            price: 999,
+            prices: priced(999),
             stock: [
               {
                 inventoryId: component.inventories[0]?.id ?? "",
@@ -854,7 +850,6 @@ describe.concurrent("Product stock", () => {
       expect(bundle).toMatchObject({
         stockState: "in",
         totalStock: null,
-        priceMin: 999,
         variants: [{ available: 2 }],
       });
       expect(bundle.inventories).toMatchObject([{ productId: component.id }]);
@@ -868,7 +863,6 @@ describe.concurrent("Product stock", () => {
       expect(await read(bundle)).toMatchObject({
         version: bundle.version,
         stockState: "in",
-        priceMin: 999,
         variants: [{ available: 1 }],
       });
       expect(await listingDrift(testDb)).not.toContain(bundle.id);
@@ -885,8 +879,6 @@ describe.concurrent("Product stock", () => {
         version: bundle.version,
         stockState: "out",
         totalStock: null,
-        priceMin: 999,
-        priceMax: 999,
         variants: [{ available: 0, stockState: "out" }],
       });
       expect(await listed(bundle)).toMatchObject({
@@ -894,7 +886,6 @@ describe.concurrent("Product stock", () => {
         totalStock: null,
         stockDimension: null,
         stockCount: 1,
-        priceMin: 999,
       });
       expect(await listingDrift(testDb)).not.toContain(bundle.id);
       const { data: out } = await api.products.get({
@@ -1260,7 +1251,7 @@ describe.concurrent("Product stock", () => {
         {
           inventoryId: null,
           quantity: 50 * g,
-          unitPrice: variant.price,
+          unitPrice: priceOf(variant),
         },
       ]);
     });
@@ -1418,12 +1409,14 @@ describe.concurrent("Product stock", () => {
             .where(eq(productVariantTable.id, variant.id))
             .for("update"),
         () =>
-          api
-            .products({ id: product.id })
-            .patch(
-              { variants: { update: [{ id: variant.id, price: 1234 }] } },
-              { headers: { "x-version": product.version } },
-            ),
+          api.products({ id: product.id }).patch(
+            {
+              variants: {
+                update: [{ id: variant.id, prices: { update: priced(1234) } }],
+              },
+            },
+            { headers: { "x-version": product.version } },
+          ),
         (tx) =>
           tx
             .select()
@@ -1433,11 +1426,11 @@ describe.concurrent("Product stock", () => {
       );
       expect(error).toBeNull();
       expect(
-        await testDb.db.query.productVariant.findFirst({
-          where: { id: variant.id },
-          columns: { price: true },
+        await testDb.db.query.price.findFirst({
+          where: { variantId: variant.id },
+          columns: { amount: true },
         }),
-      ).toEqual({ price: 1234 });
+      ).toEqual({ amount: 1234 });
     });
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
 
 import { testDb } from "./setup";
@@ -20,7 +21,13 @@ const image = `${import.meta.dir}/public/cumin.webp`;
 
 const merchant = async () => {
   const { cookie } = await createMember(testDb);
+  const { data: list, error } = await treaty(priceListRouter, {
+    headers: { cookie },
+  })["price-lists"].post({ name: "Prix EUR", currency: "EUR" });
+  expect(error).toBeNull();
+  expectDefined(list);
   return {
+    priceListId: list.id,
     inventories: treaty(inventoryRouter, { headers: { cookie } }).inventories,
     products: treaty(productsRouter, { headers: { cookie } }).products,
   };
@@ -47,7 +54,7 @@ const pack = async (owner: Merchant) => {
     images: [{ position: 0, file: file(image) }],
     variants: [
       {
-        price: 2000,
+        prices: [{ priceListId: owner.priceListId, amount: 2000 }],
         names: named("coffret"),
         slots: [{ quantity: 1, options: [{ inventoryId: boxes.id }] }],
       },

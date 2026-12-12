@@ -17,7 +17,7 @@ import { eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 
 import { imageDeletionTable, imageTable, localeTable } from "../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "./setup";
+import { priced, spiceWorldStoreId, testDb } from "./setup";
 import type { Shopper } from "./utils/helper";
 import {
   createSessionCookie,
@@ -46,7 +46,8 @@ const stripe = await mockStripe();
 const admin = { headers: { cookie: await createSessionCookie(testDb) } };
 const storefront = treaty(storeRouter);
 const shop = storefront.stores({ storeId: spiceWorldStoreId });
-const served = `store:${spiceWorldStoreId}:locale:${LOCALE}`;
+const store = `store:${spiceWorldStoreId}`;
+const served = `${store},store:${spiceWorldStoreId}:locale:${LOCALE}`;
 const org = testDb.shopOrganizationId;
 const { products } = treaty(productsRouter, admin);
 const { categories } = treaty(categoryRouter, admin);
@@ -72,7 +73,7 @@ const postPack = async (
     images: [{ position: 0, file: image }],
     variants: [
       {
-        price: 1200,
+        prices: priced(1200),
         names: named("duo box"),
         slots: slots.map((option) => ({ quantity: 1, options: [option] })),
       },
@@ -118,7 +119,7 @@ describe.concurrent("CDN cache", () => {
       ]);
       expect(results.map(tagOf)).toEqual([
         `org:${org}:products,org:${org}:locale:${LOCALE},${served}`,
-        `org:${org}:products`,
+        `org:${org}:products,${store}`,
         null,
         null,
       ]);
@@ -175,6 +176,7 @@ describe.concurrent("CDN cache", () => {
           `product:${a.productId}`,
           `product:${b.productId}`,
           `org:${org}:locale:${LOCALE}`,
+          store,
           `store:${spiceWorldStoreId}:locale:${LOCALE}`,
         ].sort(),
       );
@@ -192,7 +194,7 @@ describe.concurrent("CDN cache", () => {
       ]);
       expect(results.map(tagOf)).toEqual([
         `org:${org}:categories,org:${org}:locale:${LOCALE},${served}`,
-        `org:${org}:categories`,
+        `org:${org}:categories,${store}`,
         `category:${category.id},org:${org}:locale:${LOCALE},${served}`,
         null,
         null,
@@ -429,7 +431,7 @@ describe.concurrent("CDN cache", () => {
           categoryId: category.id,
           ...ownStock([
             {
-              price: 1000,
+              prices: priced(1000),
               inventory: { quantity: 1 },
               attributeValueIds: [attribute.values[0]?.id ?? ""],
             },
@@ -468,7 +470,7 @@ describe.concurrent("CDN cache", () => {
           categoryId: category.id,
           ...ownStock([
             {
-              price: 1000,
+              prices: priced(1000),
               inventory: { quantity: 1 },
               attributeValueIds: [attribute.values[0]?.id ?? ""],
             },
@@ -540,7 +542,7 @@ describe.concurrent("CDN cache", () => {
           images: [{ position: 0, file: image }],
           variants: [
             {
-              price: 1200,
+              prices: priced(1200),
               names: named("duo box"),
               slots: [
                 { quantity: 1, options: [{ variantId: a.id }] },
@@ -590,6 +592,7 @@ describe.concurrent("CDN cache", () => {
           `org:${org}:categories`,
           offered,
           `org:${org}:locale:${LOCALE}`,
+          store,
           `store:${spiceWorldStoreId}:locale:${LOCALE}`,
         ].sort(),
       );
@@ -609,7 +612,11 @@ describe.concurrent("CDN cache", () => {
       expectDefined(owner.data);
       const repriced = await recordPurges(() =>
         products({ id: member.productId }).patch(
-          { variants: { update: [{ id: member.id, price: 999 }] } },
+          {
+            variants: {
+              update: [{ id: member.id, prices: { update: priced(999) } }],
+            },
+          },
           at(owner.data.version),
         ),
       );

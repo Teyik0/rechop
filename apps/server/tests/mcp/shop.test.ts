@@ -22,7 +22,7 @@ import {
   oauthConsentTable,
   oauthResourceTable,
 } from "../../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "../setup";
+import { spiceWorldPriceListId, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSession,
   createSessionCookie,
@@ -379,6 +379,7 @@ describe.concurrent("shop MCP", () => {
       headers: { cookie: await createSessionCookie(testDb) },
     }).stores.post({
       name: "English shop",
+      priceListId: spiceWorldPriceListId,
       handle: "english-shop",
       locales: [ENGLISH],
       defaultLocale: ENGLISH,

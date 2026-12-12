@@ -11,7 +11,7 @@ import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 
-import { spiceWorldStoreId, testDb } from "./setup";
+import { priced, spiceWorldStoreId, testDb } from "./setup";
 import {
   createSessionCookie,
   createShopper,
@@ -44,7 +44,7 @@ const postPack = async (slots: ProductModel.bundleVariantCreate["slots"]) => {
     translations: translated(`pack ${randomLowerString(8)}`),
     status: "PUBLISHED",
     images: [{ position: 0, file: file(cumin) }],
-    variants: [{ price: 2000, names: named("gift box"), slots }],
+    variants: [{ prices: priced(2000), names: named("gift box"), slots }],
   });
   expect(error).toBeNull();
   expectDefined(data);
@@ -88,7 +88,7 @@ const inventory = async (id: string) => {
 };
 
 const soloBox = (variantId: string) => ({
-  price: 900,
+  prices: priced(900),
   names: named("solo box"),
   slots: [{ quantity: 1, options: [{ variantId }] }],
 });
@@ -277,7 +277,7 @@ describe.concurrent("Pack assembly", () => {
         update: [
           {
             id: box.variantId,
-            price: 2100,
+            prices: { update: priced(2100) },
             slots: { update: [{ id: slot.id, quantity: slot.quantity }] },
           },
         ],
@@ -369,7 +369,7 @@ describe.concurrent("Pack assembly", () => {
       images: [{ position: 0, file: file(cumin) }],
       variants: [
         {
-          price: 3000,
+          prices: priced(3000),
           names: named("double box"),
           slots: [{ quantity: 2, options: [{ inventoryId: ready.id }] }],
         },
@@ -410,7 +410,7 @@ describe.concurrent("Pack assembly", () => {
       images: [{ position: 0, file: file(cumin) }],
       variants: [
         {
-          price: 900,
+          prices: priced(900),
           names: named(long),
           slots: [{ quantity: 1, options: [{ variantId: spice.id }] }],
         },

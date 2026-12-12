@@ -40,6 +40,7 @@ import {
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
+import { usePriceLists } from "../../../../lib/prices";
 import { DetailsCard } from "./details-card";
 import type { PackForm } from "./pack-chat-form";
 import { filledFrom, packFormTool, packRecap } from "./pack-chat-form";
@@ -100,6 +101,15 @@ const textsOf = (pack?: Pack): Translations => {
 
 function PackHeader({ pack }: { pack: PackDetails }) {
   const [cover] = pack.images;
+  const lists = usePriceLists();
+  const from = lists.flatMap((list) => {
+    const prices = pack.variants.flatMap(({ fromPrice }) =>
+      fromPrice[list.id] === undefined ? [] : [fromPrice[list.id] as number],
+    );
+    return prices.length
+      ? [`From ${formatPrice(Math.min(...prices), list.currency)}`]
+      : [];
+  });
   const counts = pack.variants.map(({ available, choice }) =>
     choice ? null : available,
   );
@@ -107,7 +117,7 @@ function PackHeader({ pack }: { pack: PackDetails }) {
     ? null
     : Math.max(...(counts as number[]));
   const facts = [
-    pack.priceMin === null ? null : `From ${formatPrice(pack.priceMin)}`,
+    ...from,
     `${pack.variants.length} variant${pack.variants.length === 1 ? "" : "s"}`,
     assemblable === null
       ? null
@@ -199,10 +209,12 @@ function Readiness({
     },
     {
       label: "Price",
-      ok: values.variants.every((variant) => {
-        const value = apartValue(variant);
-        return value === null || variant.price < value;
-      }),
+      ok: values.variants.every((variant) =>
+        Object.entries(variant.prices).every(([priceListId, price]) => {
+          const value = apartValue(variant, priceListId);
+          return value === null || price < value;
+        }),
+      ),
       detail: "Below what the items cost bought apart",
     },
     {

@@ -43,12 +43,7 @@ import {
 import { LoadMore } from "../../../../components/load-more";
 import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
-import {
-  formatAgo,
-  formatPrice,
-  formatTotalStock,
-  label,
-} from "../../../../lib/format";
+import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import { BulkActions } from "./bulk-actions";
 import { useQuickEditContext } from "./product-quick-edit";
@@ -68,26 +63,6 @@ export const STATUS_BADGE = {
   DRAFT: "bg-warning/10 text-warning dark:bg-warning/20",
   ARCHIVED: "bg-muted text-muted-foreground",
 } as const;
-
-export function Price({
-  priceMin,
-  priceMax,
-}: Pick<ProductModel.productListItem, "priceMin" | "priceMax">) {
-  if (priceMin === null || priceMax === null) {
-    return <span className="text-muted-foreground">—</span>;
-  }
-  return (
-    <>
-      {formatPrice(priceMin)}
-      {priceMin === priceMax ? null : (
-        <span className="text-muted-foreground text-xs">
-          {" "}
-          – {formatPrice(priceMax)}
-        </span>
-      )}
-    </>
-  );
-}
 
 const STOCK_ALERT = {
   out: ["text-destructive", "Out"],
@@ -208,10 +183,6 @@ type ProductSort = SortOption<NonNullable<ProductsQuery["sortBy"]>>;
 const NAME_SORTS: ProductSort[] = [
   ["name", "asc", "A → Z"],
   ["name", "desc", "Z → A"],
-];
-const PRICE_SORTS: ProductSort[] = [
-  ["priceMin", "asc", "Lowest First"],
-  ["priceMax", "desc", "Highest First"],
 ];
 const UPDATED_SORTS: ProductSort[] = [
   ["updatedAt", "desc", "Newest First"],
@@ -336,14 +307,6 @@ export function ProductsTable({
               <TableHead className="text-right">
                 <ColumnHeader
                   align="end"
-                  {...sorting}
-                  sorts={PRICE_SORTS}
-                  title="Price"
-                />
-              </TableHead>
-              <TableHead className="text-right">
-                <ColumnHeader
-                  align="end"
                   filtered={Boolean(current.stock)}
                   {...sorting}
                   sorts={STOCK_SORTS}
@@ -395,7 +358,7 @@ export function ProductsTable({
           <TableBody>
             {products.length === 0 && !infinite.error ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={8}>
+                <TableCell colSpan={7}>
                   <Empty>
                     <EmptyHeader>
                       <EmptyTitle>No products found</EmptyTitle>
@@ -479,9 +442,6 @@ export function ProductsTable({
                       categoryName.get(product.categoryId)) ??
                     "—")
                   )}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  <Price {...product} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   <Stock {...product} />

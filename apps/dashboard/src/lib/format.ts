@@ -1,11 +1,15 @@
 import { STOCK_UNITS } from "@rechop/server/modules/inventories/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 
-const eur = new Intl.NumberFormat("fr-FR", {
-  currency: "EUR",
-  style: "currency",
-});
-export const formatPrice = (cents: number) => eur.format(cents / 100);
+const money = new Map<string, Intl.NumberFormat>();
+export const formatPrice = (cents: number, currency = "EUR") => {
+  let format = money.get(currency);
+  if (!format) {
+    format = new Intl.NumberFormat("fr-FR", { currency, style: "currency" });
+    money.set(currency, format);
+  }
+  return format.format(cents / 100);
+};
 const eurShort = new Intl.NumberFormat("fr-FR", {
   currency: "EUR",
   maximumFractionDigits: 1,

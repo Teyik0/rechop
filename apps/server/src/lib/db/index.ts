@@ -6,6 +6,7 @@ import type { HTTPError } from "elysia";
 
 import { relations } from "../../../drizzle/relations";
 import type { languageCode } from "../../modules/locales/model";
+import type { currency } from "../../modules/price-lists/model";
 import { env } from "../env";
 import { instrument } from "./instrumentation";
 import { setTenant } from "./tenant";
@@ -36,6 +37,8 @@ export async function storeShop(storeId: string) {
   const [store] = await db.execute<{
     organizationId: string;
     name: string;
+    priceListId: string;
+    currency: currency;
     locales: { code: languageCode; isDefault: boolean }[];
   }>(sql`select * from store_shop(${storeId})`);
   return store;

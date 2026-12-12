@@ -1,0 +1,120 @@
+import type { Tx } from "@rechop/server/lib/db";
+import { and, asc, eq, inArray } from "drizzle-orm";
+
+import {
+  priceListTable,
+  priceTable,
+  productVariantTable,
+  storeTable,
+} from "../../../../drizzle/schema";
+import { StoreNotFound } from "../../stores/errors";
+import { PriceListUnknown } from "../errors";
+import type * as PriceListModel from "../model";
+
+export async function lockPriceLists(
+  tx: Pick<Tx, "select">,
+  ids: readonly string[],
+  field?: string,
+) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) {
+    return;
+  }
+  const found = await tx
+    .select({ id: priceListTable.id })
+    .from(priceListTable)
+    .where(inArray(priceListTable.id, unique))
+    .orderBy(asc(priceListTable.id))
+    .for("key share");
+  const known = new Set(found.map(({ id }) => id));
+  const missing = unique.filter((id) => !known.has(id));
+  return missing.length ? new PriceListUnknown(missing, field) : undefined;
+}
+
+export async function missingPriceLists(
+  tx: Pick<Tx, "select">,
+  ids: readonly string[],
+  field?: string,
+) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) {
+    return [];
+  }
+  const found = await tx
+    .select({ id: priceListTable.id })
+    .from(priceListTable)
+    .where(inArray(priceListTable.id, unique));
+  const known = new Set(found.map(({ id }) => id));
+  const missing = unique.filter((id) => !known.has(id));
+  return missing.length ? [new PriceListUnknown(missing, field)] : [];
+}
+
+export async function readPriceLists(
+  tx: Pick<Tx, "select">,
+  id?: string,
+): Promise<PriceListModel.priceListResult[]> {
+  const lists = await tx
+    .select({
+      id: priceListTable.id,
+      name: priceListTable.name,
+      currency: priceListTable.currency,
+      createdAt: priceListTable.createdAt,
+      updatedAt: priceListTable.updatedAt,
+    })
+    .from(priceListTable)
+    .where(id ? eq(priceListTable.id, id) : undefined)
+    .orderBy(asc(priceListTable.createdAt), asc(priceListTable.id));
+  const stores = lists.length
+    ? await tx
+        .select({ id: storeTable.id, priceListId: storeTable.priceListId })
+        .from(storeTable)
+        .where(
+          inArray(
+            storeTable.priceListId,
+            lists.map((list) => list.id),
+          ),
+        )
+        .orderBy(asc(storeTable.id))
+    : [];
+  return lists.map((list) => ({
+    ...list,
+    stores: stores.flatMap(({ id: storeId, priceListId }) =>
+      priceListId === list.id ? [storeId] : [],
+    ),
+  }));
+}
+
+export async function storePricing(
+  tx: Pick<Tx, "select">,
+  storeId: string,
+): Promise<PriceListModel.ListPricing> {
+  const [store] = await tx
+    .select({
+      priceListId: storeTable.priceListId,
+      currency: storeTable.currency,
+    })
+    .from(storeTable)
+    .where(eq(storeTable.id, storeId));
+  if (!store) {
+    throw new StoreNotFound();
+  }
+  return store;
+}
+
+export async function lockPricedVariants(
+  tx: Pick<Tx, "select">,
+  priceListId: string,
+) {
+  await tx
+    .select({ id: productVariantTable.id })
+    .from(productVariantTable)
+    .innerJoin(
+      priceTable,
+      and(
+        eq(priceTable.variantId, productVariantTable.id),
+        eq(priceTable.priceListId, priceListId),
+      ),
+    )
+    .orderBy(asc(productVariantTable.id))
+    .for("key share", { of: productVariantTable });
+}

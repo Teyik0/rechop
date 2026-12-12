@@ -7,7 +7,7 @@ import * as stripeCheckoutModule from "@rechop/server/modules/orders/stripe";
 import { productsRouter } from "@rechop/server/modules/products";
 import { auth } from "@rechop/server/plugins/auth.plugin";
 
-import { testDb } from "../setup";
+import { priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createSetupProduct,
@@ -85,7 +85,7 @@ describe("Stripe Checkout", () => {
         attributeValueCount: 2,
         variants: [
           {
-            price: 1000,
+            prices: priced(1000),
             sku: "NO-SYNC-NEEDED-001",
             inventory: { quantity: 5 },
             attributeValueIds: [],
@@ -144,7 +144,7 @@ describe("Stripe Checkout", () => {
         attributeValueCount: 2,
         variants: [
           {
-            price: 1000,
+            prices: priced(1000),
             sku: "STRIPE-TEST-001",
             inventory: { quantity: 5 },
             attributeValueIds: [],

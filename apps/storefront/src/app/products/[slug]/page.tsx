@@ -262,7 +262,7 @@ function ProductView({
           {variant ? (
             <p className="flex items-baseline gap-3">
               <b className="text-3xl/none font-light tracking-[-0.02em] tabular-nums">
-                {formatPrice(variant.price)}
+                {formatPrice(variant.price, variant.currency)}
               </b>
               <span className="text-label uppercase opacity-80">
                 {m.catalog_tax_included()}

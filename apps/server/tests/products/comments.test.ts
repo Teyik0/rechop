@@ -4,7 +4,7 @@ import { treaty } from "@elysia/eden";
 import { productsRouter } from "@rechop/server/modules/products";
 
 import { commentTable, userTable } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createSetupProduct,
@@ -31,7 +31,7 @@ describe.concurrent("GET /products/:id/comments", () => {
       attributeValueCount: 1,
       variants: [
         {
-          price: 1000,
+          prices: priced(1000),
           sku: crypto.randomUUID(),
           inventory: { quantity: 1 },
           attributeValueIds: [],
