@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
+import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
-import { discountService } from "@rechop/server/modules/discounts/service";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { MAX_PRICE } from "@rechop/server/modules/products/model";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -21,6 +22,7 @@ import { testDb } from "../setup";
 import type { Shopper } from "../utils/helper";
 import {
   createLinkedVariant,
+  createSessionCookie,
   createShopper,
   createTestStock,
   createTestVariant,
@@ -33,6 +35,10 @@ import {
   runBlocked,
   shippingAddress,
 } from "../utils/helper";
+
+const admin = treaty(discountRouter, {
+  headers: { cookie: await createSessionCookie(testDb) },
+});
 
 describe.concurrent("Checkout with a discount code", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -51,18 +57,16 @@ describe.concurrent("Checkout with a discount code", () => {
     rule: Omit<DiscountModel.postBody, "translations" | "codes"> &
       Partial<Pick<DiscountModel.postBody, "codes">>,
   ) => {
-    const created = await discountService.post({
-      organizationId: testDb.shopOrganizationId,
+    const { data, error } = await admin.discounts.post({
       translations: named("test discount"),
       codes: { code: code() },
       ...rule,
     });
-    if (created instanceof Error) {
-      throw created;
-    }
-    const [first] = created.response.codes;
+    expect(error).toBeNull();
+    expectDefined(data);
+    const [first] = data.codes;
     expectDefined(first);
-    return { ...created.response, code: first.code };
+    return { ...data, code: first.code };
   };
 
   const checkout = (
@@ -503,14 +507,9 @@ describe.concurrent("Checkout with a discount code", () => {
     const [codeRow] = discount.codes;
     expectDefined(codeRow);
     expect(await usedOf(codeRow.id)).toBe(1);
-    expect(
-      (await discountService.getById({
-        organizationId: testDb.shopOrganizationId,
-        id: discount.id,
-      })) as {
-        state: string;
-      },
-    ).toMatchObject({ state: "used_up" });
+    const read = await admin.discounts({ id: discount.id }).get();
+    expect(read.error).toBeNull();
+    expect(read.data).toMatchObject({ state: "used_up" });
     await expectNoDrift(testDb);
   });
 
@@ -564,16 +563,11 @@ describe.concurrent("Checkout with a discount code", () => {
       appliesTo: "ORDER",
       oncePerCustomer: true,
     });
-    const added = await discountService.addCodes({
-      organizationId: testDb.shopOrganizationId,
-      id: discount.id,
-      count: 3,
-      prefix: "ONCE-",
-      length: 8,
-    });
-    if (added instanceof Error) {
-      throw added;
-    }
+    const { data: added, error: addError } = await admin
+      .discounts({ id: discount.id })
+      .codes.post({ count: 3, prefix: "ONCE-", length: 8 });
+    expect(addError).toBeNull();
+    expectDefined(added);
     expect(added.codes).toHaveLength(4);
     const outcomes = await Promise.all(
       added.codes.map(({ code: discountCode }, i) =>
@@ -654,15 +648,11 @@ describe.concurrent("Checkout with a discount code", () => {
         oncePerCustomer,
         codes: { code: code(), usageLimit: 1 },
       });
-      const added = await discountService.addCodes({
-        organizationId: testDb.shopOrganizationId,
-        id: discount.id,
-        code: code(),
-        usageLimit: 1,
-      });
-      if (added instanceof Error) {
-        throw added;
-      }
+      const { data: added, error } = await admin
+        .discounts({ id: discount.id })
+        .codes.post({ code: code(), usageLimit: 1 });
+      expect(error).toBeNull();
+      expectDefined(added);
       const other = added.codes.find(({ code: one }) => one !== discount.code);
       expectDefined(other);
       const held = await placed(shopper, discount.code, item);

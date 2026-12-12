@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { MAX_STOCK } from "@rechop/server/modules/inventories/model";
+import { ordersRouter } from "@rechop/server/modules/orders";
 import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -47,9 +48,9 @@ import {
 } from "../utils/helper";
 
 await mockUtapi();
-const api = treaty(productsRouter, {
-  headers: { cookie: await createSessionCookie(testDb) },
-});
+const headers = { cookie: await createSessionCookie(testDb) };
+const api = treaty(productsRouter, { headers });
+const ordersApi = treaty(ordersRouter, { headers });
 
 const g = 1000;
 const image = `${import.meta.dir}/../public/cumin.webp`;
@@ -1229,20 +1230,17 @@ describe.concurrent("Product stock", () => {
       expect(refused.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
       expect(await read(product)).toEqual(before);
 
-      await orderService.updateStatus({
-        organizationId: testDb.shopOrganizationId,
-        id: orderId,
-        status: "FULFILLED",
-      });
+      const fulfilled = await ordersApi
+        .orders({ id: orderId })
+        .status.patch({ status: "FULFILLED" });
+      expect(fulfilled.error).toBeNull();
       const unshipped = await patch(product, replaced(product));
       expect(unshipped.error?.value).toMatchObject({ code: "STOCK_RESERVED" });
 
-      await orderService.updateShipping({
-        organizationId: testDb.shopOrganizationId,
-        id: orderId,
-        shippingStatus: "SHIPPED",
-        trackingNumber: "6A123",
-      });
+      const shipped = await ordersApi
+        .orders({ id: orderId })
+        .shipping.patch({ shippingStatus: "SHIPPED", trackingNumber: "6A123" });
+      expect(shipped.error).toBeNull();
       const { status } = await patch(product, replaced(product));
       expect(status).toBe(200);
       expect(
