@@ -2,10 +2,10 @@ import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { collectionRouter } from "@rechop/server/modules/collections";
+import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
 import { productsRouter } from "@rechop/server/modules/products";
-import { MAX_PRICE } from "@rechop/server/modules/products/model";
 
-import { testDb } from "../setup";
+import { inList, priced, testDb } from "../setup";
 import type { OwnStockVariant } from "../utils/helper";
 import {
   createSessionCookie,
@@ -47,7 +47,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 1099,
+            prices: priced(1099),
             sku: `sku${testId}one`,
             inventory: { quantity: 100 },
             attributeValueIds: [category.attributes[0].values[0].id],
@@ -104,7 +104,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         status: "DRAFT",
         categoryId: category.id,
         images: [],
-        variants: [{ price: 500, attributeValueIds: [], stock: null }],
+        variants: [{ prices: priced(500), attributeValueIds: [], stock: null }],
       });
       expect(error).toMatchObject({
         status: 422,
@@ -130,7 +130,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 1099,
+            prices: priced(1099),
             sku: `sku${testId}one`,
             inventory: { quantity: 100 },
             attributeValueIds: [],
@@ -165,7 +165,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
           status: "PUBLISHED",
           ...ownStock([
             {
-              price: 1099,
+              prices: priced(1099),
               sku: `first${testId}`,
               inventory: { quantity: 100 },
               attributeValueIds: [],
@@ -184,7 +184,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         status: "PUBLISHED",
         ...ownStock([
           {
-            price: 1099,
+            prices: priced(1099),
             sku: `second${testId}`,
             inventory: { quantity: 100 },
             attributeValueIds: [],
@@ -208,7 +208,11 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
-          { price: 100, inventory: { quantity: 1 }, attributeValueIds: [] },
+          {
+            prices: priced(100),
+            inventory: { quantity: 1 },
+            attributeValueIds: [],
+          },
         ]),
         images: [{ position: 0, file: file(filePath1) }],
       });
@@ -229,7 +233,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         status: "DRAFT",
         inventories: [],
-        variants: [{ price: 100, attributeValueIds: [], stock: null }],
+        variants: [{ prices: priced(100), attributeValueIds: [], stock: null }],
         images: [{ position: 0, file: file(filePath1) }],
       });
       expect(error).toMatchObject({
@@ -249,7 +253,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         status: "DRAFT",
         ...ownStock([
           {
-            price: MAX_PRICE + 1,
+            prices: priced(MAX_PRICE + 1),
             inventory: { quantity: 1 },
             attributeValueIds: [],
           },
@@ -275,7 +279,11 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
-          { price: 100, inventory: { quantity: 1 }, attributeValueIds: [] },
+          {
+            prices: priced(100),
+            inventory: { quantity: 1 },
+            attributeValueIds: [],
+          },
         ]),
         images: [{ position: 0, file: file(filePath1) }],
         collectionIds: [collection.data.id],
@@ -309,7 +317,11 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         status: "DRAFT",
         ...ownStock([
-          { price: 100, inventory: { quantity: 1 }, attributeValueIds: [] },
+          {
+            prices: priced(100),
+            inventory: { quantity: 1 },
+            attributeValueIds: [],
+          },
         ]),
         images: [{ position: 0, file: file(filePath1) }],
         collectionIds: ["00000000-0000-4000-8000-000000000000"],
@@ -342,7 +354,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         status: "PUBLISHED",
         ...ownStock([
           {
-            price: 899,
+            prices: priced(899),
             sku: `invalid${testId}`,
             inventory: { quantity: 20 },
             attributeValueIds: [],
@@ -375,7 +387,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         status: "PUBLISHED",
         ...ownStock([
           {
-            price: 599,
+            prices: priced(599),
             sku: "MULTI-VAR-001",
             inventory: { quantity: 50 },
             attributeValueIds: [
@@ -384,7 +396,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             ],
           },
           {
-            price: 999,
+            prices: priced(999),
             sku: "MULTI-VAR-002",
             inventory: { quantity: 30 },
             attributeValueIds: [
@@ -393,7 +405,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
             ],
           },
           {
-            price: 1499,
+            prices: priced(1499),
             sku: "MULTI-VAR-003",
             inventory: { quantity: 20 },
             attributeValueIds: [
@@ -411,9 +423,9 @@ describe.concurrent("POST /products - Integration Tests", () => {
       expect(status).toBe(201);
       expectDefined(data);
       expect(data.variants.length).toBe(3);
-      expect(data.variants[0]?.price).toBe(599);
-      expect(data.variants[1]?.price).toBe(999);
-      expect(data.variants[2]?.price).toBe(1499);
+      expect(data.variants[0]?.prices).toEqual(inList(599));
+      expect(data.variants[1]?.prices).toEqual(inList(999));
+      expect(data.variants[2]?.prices).toEqual(inList(1499));
     });
   });
 
@@ -434,7 +446,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 1999,
+            prices: priced(1999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [
@@ -477,21 +489,21 @@ describe.concurrent("POST /products - Integration Tests", () => {
         ...ownStock([
           // Valid variant
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `valid-${testId}`,
             attributeValueIds: [category.attributes[0].values[0].id],
           },
           // Duplicate combination (DUPLICATE_VARIANT_COMBINATION)
           {
-            price: 1499,
+            prices: priced(1499),
             inventory: { quantity: 0 },
             sku: `dup-${testId}`,
             attributeValueIds: [category.attributes[0].values[0].id],
           },
           // Exceeds capacity (VARIANT_COUNT_OUT_OF_RANGE)
           {
-            price: 1999,
+            prices: priced(1999),
             inventory: { quantity: 0 },
             sku: `extra-${testId}`,
             attributeValueIds: [category.attributes[0].values[1].id],
@@ -542,7 +554,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         for (const attr1 of category.attributes[1].values) {
           for (const attr2 of category.attributes[2].values) {
             variants.push({
-              price: 999 + variants.length,
+              prices: priced(999 + variants.length),
               inventory: { quantity: 0 },
               sku: `max-${testId}-${variants.length}`,
               attributeValueIds: [attr0.id, attr1.id, attr2.id],
@@ -594,7 +606,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [crypto.randomUUID()], // does not exist in db
@@ -641,7 +653,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             // Use attribute value from OTHER category
@@ -684,7 +696,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [
@@ -729,7 +741,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock(
           weight.values.map(({ id }, index) => ({
-            price: 500 + index,
+            prices: priced(500 + index),
             inventory: { quantity: 5 },
             attributeValueIds: [id],
           })),
@@ -763,12 +775,12 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 500,
+            prices: priced(500),
             inventory: { quantity: 5 },
             attributeValueIds: [weight.values[0].id],
           },
           {
-            price: 600,
+            prices: priced(600),
             inventory: { quantity: 5 },
             attributeValueIds: [weight.values[0].id, origin.values[0].id],
           },
@@ -803,7 +815,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
 
       const variants = category.attributes[0].values.map(
         (value: { id: string }, idx: number) => ({
-          price: 999 + idx,
+          prices: priced(999 + idx),
           inventory: { quantity: 0 },
           sku: `sku${testId}${idx}`,
           attributeValueIds: [value.id],
@@ -812,7 +824,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
 
       // Add one more variant with empty attributeValueIds to exceed capacity
       variants.push({
-        price: 9999,
+        prices: priced(9999),
         inventory: { quantity: 0 },
         sku: `sku${testId}extra`,
         attributeValueIds: [],
@@ -858,13 +870,13 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [category.attributes[0].values[0].id],
           },
           {
-            price: 1499,
+            prices: priced(1499),
             inventory: { quantity: 0 },
             sku: `sku${testId}two`,
             attributeValueIds: [category.attributes[0].values[0].id],
@@ -911,13 +923,13 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [attr1ValueId, attr2ValueId],
           },
           {
-            price: 1499,
+            prices: priced(1499),
             inventory: { quantity: 0 },
             sku: `sku${testId}two`,
             attributeValueIds: [attr2ValueId, attr1ValueId],
@@ -956,13 +968,13 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [],
           },
           {
-            price: 1499,
+            prices: priced(1499),
             inventory: { quantity: 0 },
             sku: `sku${testId}two`,
             attributeValueIds: [], // Both empty = duplicate combination
@@ -1008,7 +1020,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       for (const attr1Val of attr1Values) {
         for (const attr2Val of attr2Values) {
           variants.push({
-            price: 999 + variants.length,
+            prices: priced(999 + variants.length),
             inventory: { quantity: 0 },
             sku: `sku${testId}${variants.length}`,
             attributeValueIds: [attr1Val.id, attr2Val.id],
@@ -1046,7 +1058,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
       // Create variants using all values
       const variants = category.attributes[0].values.map(
         (value: { id: string }, idx: number) => ({
-          price: 999 + idx,
+          prices: priced(999 + idx),
           inventory: { quantity: 0 },
           sku: `sku${testId}${idx}`,
           attributeValueIds: [value.id],
@@ -1055,7 +1067,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
 
       // Add variant with empty attributeValueIds to exceed capacity
       variants.push({
-        price: 9999,
+        prices: priced(9999),
         inventory: { quantity: 0 },
         sku: `sku${testId}extra`,
         attributeValueIds: [],
@@ -1099,13 +1111,13 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [],
           },
           {
-            price: 1499,
+            prices: priced(1499),
             inventory: { quantity: 0 },
             sku: `sku${testId}two`,
             attributeValueIds: [],
@@ -1143,13 +1155,13 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [], // Empty when category requires attributes
           },
           {
-            price: 1499,
+            prices: priced(1499),
             inventory: { quantity: 0 },
             sku: `sku${testId}two`,
             attributeValueIds: [],
@@ -1188,7 +1200,7 @@ describe.concurrent("POST /products - Integration Tests", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 999,
+            prices: priced(999),
             inventory: { quantity: 0 },
             sku: `sku${testId}one`,
             attributeValueIds: [valueId, valueId], // Same ID twice

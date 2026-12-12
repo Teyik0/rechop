@@ -236,14 +236,17 @@ export function PackView({
 }
 
 function PackPrice({ variant }: { variant: Variant }) {
-  const saving = variant.value - variant.fromPrice;
+  const value = variant.value ?? 0;
+  const saving = value - variant.fromPrice;
   return (
     <div className="grid gap-1.5">
       <p className="flex items-baseline gap-3">
         <b className="text-3xl/none font-light tracking-[-0.02em] tabular-nums">
           {variant.choice
-            ? m.catalog_price_from({ price: formatPrice(variant.fromPrice) })
-            : formatPrice(variant.fromPrice)}
+            ? m.catalog_price_from({
+                price: formatPrice(variant.fromPrice, variant.currency),
+              })
+            : formatPrice(variant.fromPrice, variant.currency)}
         </b>
         <span className="text-label uppercase opacity-80">
           {m.catalog_tax_included()}
@@ -253,8 +256,8 @@ function PackPrice({ variant }: { variant: Variant }) {
         <p className="text-mute text-sm">
           <ParaglideMessage
             inputs={{
-              saving: formatPrice(saving),
-              value: formatPrice(variant.value),
+              saving: formatPrice(saving, variant.currency),
+              value: formatPrice(value, variant.currency),
             }}
             markup={{
               b: ({ children }) => (
@@ -490,7 +493,7 @@ function Composer({
         </ul>
         <p className="border-line flex items-baseline justify-between border-t pt-3.5">
           <b className="text-3xl/none font-light tracking-[-0.02em] tabular-nums">
-            {formatPrice(total)}
+            {formatPrice(total, variant.currency)}
           </b>
           <span className="text-label uppercase opacity-80">
             {m.catalog_tax_included()}

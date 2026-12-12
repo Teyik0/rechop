@@ -5,6 +5,7 @@ import type { orderItemTable } from "../../../../drizzle/schema";
 import {
   imageTable,
   inventoryTable,
+  priceTable,
   productTable,
   productTranslationTable,
   productVariantTable,
@@ -15,11 +16,12 @@ import type { Applied, Offer } from "../../discounts/helpers/engine";
 import { applyOffers, giftItems, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
+import { MAX_PRICE } from "../../price-lists/constants";
+import type { currency, ListPricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
 import { available } from "../../products/helpers/listing";
 import { readyStocksOf } from "../../products/helpers/ready";
 import { variantLabel } from "../../products/helpers/variants";
-import { MAX_PRICE } from "../../products/model";
 import { CARD_MINIMUM } from "../constants";
 import {
   ChoiceIncomplete,
@@ -48,7 +50,7 @@ export type CartLine = Omit<
   key: string;
   productId: string;
   variantId: string;
-  currency: (typeof productVariantTable.$inferSelect)["currency"];
+  currency: currency;
   stock: { inventoryId: string; quantityPerUnit: number }[];
   ready: { inventoryId: string; quantity: number } | null;
 };
@@ -60,14 +62,18 @@ export interface CartItem {
   variantId: string;
 }
 
-export const readCart = (tx: Tx, variantIds: string[], locale: languageCode) =>
+export const readCart = (
+  tx: Tx,
+  variantIds: string[],
+  locale: languageCode,
+  priceListId: string,
+) =>
   tx
     .select({
       id: productVariantTable.id,
       sku: productVariantTable.sku,
       label: variantLabel(locale),
-      price: productVariantTable.price,
-      currency: productVariantTable.currency,
+      price: priceTable.amount,
       productId: productTable.id,
       productName: productTranslationTable.name,
       productStatus: productTable.status,
@@ -80,6 +86,13 @@ export const readCart = (tx: Tx, variantIds: string[], locale: languageCode) =>
       and(
         eq(productTranslationTable.productId, productTable.id),
         eq(productTranslationTable.locale, locale),
+      ),
+    )
+    .leftJoin(
+      priceTable,
+      and(
+        eq(priceTable.variantId, productVariantTable.id),
+        eq(priceTable.priceListId, priceListId),
       ),
     )
     .where(inArray(productVariantTable.id, variantIds));
@@ -115,10 +128,12 @@ export async function readLines(
   tx: Tx,
   items: CartItem[],
   locale: languageCode,
+  { priceListId, currency: sold }: ListPricing,
 ) {
   const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
   if (!variantIds.length) {
     return {
+      currency: sold,
       rows: [],
       links: [],
       linksOf: new Map<string, StockLink[]>(),
@@ -127,7 +142,7 @@ export async function readLines(
       plans: new Map() as Plans,
     };
   }
-  const plans = await readPlans(tx, items, locale);
+  const plans = await readPlans(tx, items, locale, { priceListId });
   const direct = [
     ...new Set(
       [...plans.values()].flatMap(({ children }) =>
@@ -145,7 +160,8 @@ export async function readLines(
   ];
   const ready = await readyStocksOf(tx, packs);
   return {
-    rows: await readCart(tx, variantIds, locale),
+    currency: sold,
+    rows: await readCart(tx, variantIds, locale, priceListId),
     links,
     linksOf: Map.groupBy(links, (link) => link.variantId),
     levels: direct.length
@@ -195,6 +211,11 @@ function lineIssue(variant: ReadLines["rows"][number], plan: Plan | undefined) {
   }
   if (variant.bundleOnly) {
     return new VariantBundleOnly(variant.id);
+  }
+  if (variant.price === null) {
+    return new VariantNotAvailable(
+      `Variant ${variant.id} has no price in this store's price list`,
+    );
   }
   if (plan?.problem === "incomplete") {
     return new ChoiceIncomplete(variant.id);
@@ -291,8 +312,9 @@ function lineOf(
   quantity: number,
   stock: Stock,
   share: ReadyShare,
+  sold: currency,
 ): CartLine {
-  const unitPrice = variant.price + (plan?.surcharge ?? 0);
+  const unitPrice = (variant.price ?? 0) + (plan?.surcharge ?? 0);
   return {
     key,
     configKey: chosenKey(plan),
@@ -301,7 +323,7 @@ function lineOf(
     variantId: variant.id,
     variantName: variant.label,
     variantSku: variant.sku,
-    currency: variant.currency,
+    currency: sold,
     stock: stock.map(({ inventoryId, quantityPerUnit }) => ({
       inventoryId,
       quantityPerUnit,
@@ -318,7 +340,7 @@ function lineOf(
 
 export function checkLines(
   items: CartItem[],
-  { rows, links, linksOf, levels, plans, ready }: ReadLines,
+  { rows, links, linksOf, levels, plans, ready, currency: sold }: ReadLines,
 ) {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const demand = new Map<string, number>();
@@ -351,7 +373,7 @@ export function checkLines(
         }))
       : (linksOf.get(variantId) ?? []);
     const share = readyShare(ready.get(variantId), quantity, leftOf, demand);
-    const line = lineOf(key, variant, plan, quantity, stock, share);
+    const line = lineOf(key, variant, plan, quantity, stock, share, sold);
     lines.push(line);
     const issue = lineIssue(variant, plan);
     if (issue) {
@@ -459,7 +481,8 @@ export const readOffered = (
   items: CartItem[],
   offers: Offers,
   locale: languageCode,
-) => readLines(tx, [...items, ...giftItems(offers.list)], locale);
+  pricing: ListPricing,
+) => readLines(tx, [...items, ...giftItems(offers.list)], locale, pricing);
 
 export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {
   const { lines, issues } = checkGifted(items, read, offers.list);

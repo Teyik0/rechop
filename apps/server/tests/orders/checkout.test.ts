@@ -3,13 +3,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { orderService } from "@rechop/server/modules/orders/service";
+import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
 import { productsRouter } from "@rechop/server/modules/products";
 import {
   refreshListing,
   refreshPerUnit,
 } from "@rechop/server/modules/products/helpers/listing";
-import { MAX_PRICE } from "@rechop/server/modules/products/model";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import {
@@ -18,11 +18,14 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  priceTable,
+  productListingTable,
   productTable,
   productVariantTable,
+  storeListingTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { priced, spiceWorldStoreId, testDb } from "../setup";
 import { listingDrift, reservedDrift } from "../utils/drift";
 import {
   createLinkedVariant,
@@ -35,6 +38,7 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  insertPrices,
   insertProducts,
   insertVariant,
   LOCALE,
@@ -785,7 +789,6 @@ describe.concurrent("Order checkout amounts and stock", () => {
       expect(read).toMatchObject({
         stockState: "out",
         totalStock: null,
-        priceMin: 1000,
       });
       expect(purges.stale).toContain(`product:${bundle.productId}`);
       expect(purges.stale).toContain(`product:${component.productId}`);
@@ -821,16 +824,25 @@ describe.concurrent("Order checkout amounts and stock", () => {
   });
 
   describe("listing columns under concurrency", () => {
-    const listing = async (productId: string) =>
-      await testDb.db.query.productListing.findFirst({
-        where: { productId },
-        columns: {
-          stockState: true,
-          totalStock: true,
-          priceMin: true,
-          priceMax: true,
-        },
-      });
+    const listing = async (productId: string) => {
+      const [row] = await testDb.db
+        .select({
+          stockState: productListingTable.stockState,
+          totalStock: productListingTable.totalStock,
+          priceMin: storeListingTable.priceMin,
+          priceMax: storeListingTable.priceMax,
+        })
+        .from(productListingTable)
+        .innerJoin(
+          storeListingTable,
+          and(
+            eq(storeListingTable.productId, productListingTable.productId),
+            eq(storeListingTable.storeId, spiceWorldStoreId),
+          ),
+        )
+        .where(eq(productListingTable.productId, productId));
+      return row;
+    };
     const variantsOf = async (prices: number[], stocks: number[]) => {
       const category = await createTestCategory({
         testDb,
@@ -947,7 +959,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
             variants: {
               update: variants.map(({ id, price }) => ({
                 id,
-                price: price * 10,
+                prices: { update: priced(price * 10) },
               })),
             },
           },
@@ -1086,7 +1098,8 @@ describe.concurrent("Order checkout amounts and stock", () => {
         ]);
         await tx
           .insert(productVariantTable)
-          .values({ id: variantId, productId, price: 1000 });
+          .values({ id: variantId, productId });
+        await insertPrices(tx, [{ variantId, amount: 1000 }]);
         await tx
           .insert(attributeValueToProductVariantTable)
           .values({ a: values[0]?.id ?? "", b: variantId });
@@ -1296,9 +1309,9 @@ describe.concurrent("Order checkout amounts and stock", () => {
         () => tryCheckout([{ variantId: variant.id, quantity: 1 }]),
         async (tx) => {
           await tx
-            .update(productVariantTable)
-            .set({ price: 2000 })
-            .where(eq(productVariantTable.id, variant.id));
+            .update(priceTable)
+            .set({ amount: 2000 })
+            .where(eq(priceTable.variantId, variant.id));
           await refreshListing(tx, [variant.productId]);
         },
       );

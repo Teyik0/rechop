@@ -2,7 +2,7 @@ import type { UnwrapSchema } from "elysia";
 
 import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
-import { MAX_PRICE } from "../products/model";
+import { MAX_PRICE } from "../price-lists/constants";
 import { skip, t, take, TAKE_MAX, uuid } from "../shared";
 import { MAX_CHOICE_QUANTITY, MAX_CHOICES, MAX_QUANTITY } from "./constants";
 

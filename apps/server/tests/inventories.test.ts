@@ -15,7 +15,7 @@ import {
   orderItemInventoryTable,
   orderItemTable,
 } from "../drizzle/schema";
-import { testDb } from "./setup";
+import { priced, testDb } from "./setup";
 import { listingDrift } from "./utils/drift";
 import {
   createLinkedVariant,
@@ -78,7 +78,7 @@ describe.concurrent("Inventory routes", () => {
       status: "PUBLISHED",
       categoryId: category.id,
       variants: perUnit.map((quantityPerUnit, i) => ({
-        price: 500,
+        prices: priced(500),
         attributeValueIds: values[i] ? [values[i].id] : [],
         stock: [{ inventoryId, quantityPerUnit }],
       })),
@@ -300,7 +300,6 @@ describe.concurrent("Inventory routes", () => {
     });
     expect(await read(second.id)).toMatchObject({
       stockState: "out",
-      priceMin: 500,
       variants: [{ available: 0 }],
     });
     const lowered = await recordPurges(() =>
@@ -310,7 +309,6 @@ describe.concurrent("Inventory routes", () => {
     expect(await read(first.id)).toMatchObject({
       version: first.version,
       stockState: "in",
-      priceMin: 500,
     });
     const drift = await listingDrift(testDb);
     expect(drift).not.toContain(first.id);

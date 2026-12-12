@@ -8,7 +8,7 @@ import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 
-import { spiceWorldStoreId, testDb } from "../setup";
+import { priced, priceOf, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createShopper,
@@ -53,7 +53,9 @@ const read = async (id: string) => {
   return product;
 };
 
-const spice = async (variants: { price: number; bundleOnly?: boolean }[]) => {
+const spice = async (
+  variants: { prices: ReturnType<typeof priced>; bundleOnly?: boolean }[],
+) => {
   const category = await createTestCategory({
     testDb,
     attributeCount: 1,
@@ -105,7 +107,7 @@ const pack = async (
     images: [{ position: 0, file: file(cumin) }],
     variants: [
       {
-        price: 1500,
+        prices: priced(1500),
         names: named("gift box"),
         slots: variantIds.map((variantId) => ({
           quantity: 1,
@@ -141,7 +143,7 @@ const adminRow = async (categoryId: string) => {
 
 const variantsOf = (product: ProductModel.singleResult) => {
   const [first, second] = product.variants.toSorted(
-    (a, b) => a.price - b.price,
+    (a, b) => priceOf(a) - priceOf(b),
   );
   expectDefined(first);
   expectDefined(second);
@@ -161,17 +163,13 @@ describe.concurrent("Variants sold only inside packs", () => {
 
   it("leaves a pack-only variant out of the shop's price and list", async () => {
     const { category, product } = await spice([
-      { price: 300, bundleOnly: true },
-      { price: 900 },
+      { prices: priced(300), bundleOnly: true },
+      { prices: priced(900) },
     ]);
     const [small, large] = variantsOf(product);
     expect(small).toMatchObject({ bundleOnly: true, bundles: [] });
     expect(large).toMatchObject({ bundleOnly: false });
-    expect(product).toMatchObject({
-      variantCount: 1,
-      priceMin: 900,
-      priceMax: 900,
-    });
+    expect(product).toMatchObject({ variantCount: 1 });
 
     const [listed] = await shopList(category.id);
     expect(listed).toMatchObject({ id: product.id, priceMin: 900 });
@@ -193,7 +191,6 @@ describe.concurrent("Variants sold only inside packs", () => {
     ]);
     expect(packOnly).toMatchObject({
       variantCount: 0,
-      priceMin: null,
       stockState: "in",
     });
     expect(await shopList(category.id)).toEqual([]);
@@ -219,7 +216,7 @@ describe.concurrent("Variants sold only inside packs", () => {
       { id: small.id, bundleOnly: false },
       { id: large.id, bundleOnly: false },
     ]);
-    expect(back).toMatchObject({ variantCount: 2, priceMin: 300 });
+    expect(back).toMatchObject({ variantCount: 2 });
     const [relisted] = await shopList(category.id);
     expect(relisted).toMatchObject({ id: product.id, priceMin: 300 });
     await expectNoDrift(testDb);
@@ -227,8 +224,8 @@ describe.concurrent("Variants sold only inside packs", () => {
 
   it("shows the published packs that sell a pack-only product", async () => {
     const { category, product } = await spice([
-      { price: 300, bundleOnly: true },
-      { price: 900, bundleOnly: true },
+      { prices: priced(300), bundleOnly: true },
+      { prices: priced(900), bundleOnly: true },
     ]);
     const [small, large] = variantsOf(product);
     const [published, draft] = await Promise.all([
@@ -297,7 +294,10 @@ describe.concurrent("Variants sold only inside packs", () => {
   });
 
   it("refuses a pack-only variant alone in the cart and at checkout", async () => {
-    const { product } = await spice([{ price: 300 }, { price: 900 }]);
+    const { product } = await spice([
+      { prices: priced(300) },
+      { prices: priced(900) },
+    ]);
     const [small, large] = variantsOf(product);
     const cart = await shopper();
     const { error: kept } = await cart
@@ -355,7 +355,10 @@ describe.concurrent("Variants sold only inside packs", () => {
   });
 
   it("takes bundleOnly only on a single product's variant", async () => {
-    const { product } = await spice([{ price: 300 }, { price: 900 }]);
+    const { product } = await spice([
+      { prices: priced(300) },
+      { prices: priced(900) },
+    ]);
     const [small] = variantsOf(product);
     const box = await pack([small.id], "DRAFT");
     const { error } = await api
@@ -375,7 +378,7 @@ describe.concurrent("Variants sold only inside packs", () => {
       images: [{ position: 0, file: file(cumin) }],
       variants: [
         {
-          price: 1500,
+          prices: priced(1500),
           names: named("gift box"),
           slots: [{ quantity: 1, options: [{ variantId: small.id }] }],
           bundleOnly: true,
@@ -386,7 +389,9 @@ describe.concurrent("Variants sold only inside packs", () => {
   });
 
   it("keeps the version when bundleOnly is sent unchanged", async () => {
-    const { product } = await spice([{ price: 300, bundleOnly: true }]);
+    const { product } = await spice([
+      { prices: priced(300), bundleOnly: true },
+    ]);
     const [variant] = product.variants;
     expectDefined(variant);
     const { data } = await api
@@ -408,8 +413,8 @@ describe.concurrent("Variants sold only inside packs", () => {
 
   it("refuses a pack-only variant as the gift of a promotion", async () => {
     const { product } = await spice([
-      { price: 300, bundleOnly: true },
-      { price: 900 },
+      { prices: priced(300), bundleOnly: true },
+      { prices: priced(900) },
     ]);
     const [packOnly, sold] = variantsOf(product);
     expectDefined(packOnly);

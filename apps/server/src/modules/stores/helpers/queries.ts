@@ -13,6 +13,8 @@ const storeColumns = {
   id: storeTable.id,
   handle: storeTable.handle,
   name: storeTable.name,
+  priceListId: storeTable.priceListId,
+  currency: storeTable.currency,
   createdAt: storeTable.createdAt,
   updatedAt: storeTable.updatedAt,
 };

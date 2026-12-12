@@ -18,10 +18,11 @@ pattern written_only_by($table, $columns, $writer, $message) {
 }
 
 or {
-  `$db.$write(productListingTable)` as $call where {
+  `$db.$write($table)` as $call where {
+    $table <: or { `productListingTable`, `storeListingTable` },
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within JsFunctionDeclaration(id = `refreshListing`),
-    register_diagnostic(span=$call, message="ProductListing is derived: only refreshListing writes it")
+    register_diagnostic(span=$call, message="ProductListing and StoreListing are derived: only refreshListing writes them")
   },
   `$db.$write(variantInventoryTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },

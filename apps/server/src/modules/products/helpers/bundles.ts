@@ -10,6 +10,7 @@ import {
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { patchProblem } from "../../errors";
+import { lockPriceLists } from "../../price-lists/helpers/queries";
 import { RELINKED } from "../constants";
 import { ProductInBundle } from "../errors";
 import type * as ProductModel from "../model";
@@ -224,11 +225,13 @@ export async function lockSinglePatch(
     updated = [],
     packs,
     collectionIds,
+    priceListIds,
     ...refs
   }: Parameters<typeof stockConflict>[1] & {
     blocking: ProductModel.productStatus[];
     collectionIds: string[];
     packs: string[] | false;
+    priceListIds: string[];
     productId: string;
     restocked: string[];
     stockUpdates: Parameters<typeof adjustedConsumers>[1];
@@ -236,6 +239,10 @@ export async function lockSinglePatch(
     variantIds: string[];
   },
 ) {
+  const unpriced = await lockPriceLists(tx, priceListIds);
+  if (unpriced) {
+    return unpriced;
+  }
   const bundles = await bundlesOf(tx, restocked);
   const bundleVariants = bundles.map((bundle) => bundle.variantId);
   const drawn = await drawnBy(tx, bundleVariants);

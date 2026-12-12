@@ -9,6 +9,7 @@ import { localeRouter } from "@rechop/server/modules/locales";
 import { aiRouter } from "@rechop/server/modules/mcp";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { organizationRouter } from "@rechop/server/modules/organizations";
+import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import { accountRouter, userRouter } from "@rechop/server/modules/users";
@@ -33,6 +34,7 @@ const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(userRouter)
   .use(accountRouter)
   .use(organizationRouter)
+  .use(priceListRouter)
   .use(storeRouter)
   .use(cartRouter);
 

@@ -108,6 +108,7 @@ const storeCartRouter = new Elysia({
         ...body,
         ...query,
         organizationId: shop.organizationId,
+        storeId: shop.id,
       }),
   );
 

@@ -6,6 +6,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
 import type * as LocaleModel from "../locales/model";
 import { orderService } from "../orders/service";
+import { storePricing } from "../price-lists/helpers/queries";
 import { CartEmpty, CartFull } from "./errors";
 import { lockChoices, reviewChoices } from "./helpers/choices";
 import { patchedItems } from "./helpers/patch";
@@ -38,10 +39,11 @@ export const cartService = {
 
   async quote({
     organizationId,
+    storeId,
     items,
     locale,
   }: CartModel.itemsBody &
-    LocaleModel.localeQuery & { organizationId: string }) {
+    LocaleModel.localeQuery & { organizationId: string; storeId: string }) {
     return await withTenant(
       organizationId,
       async (tx) => {
@@ -59,6 +61,7 @@ export const cartService = {
             .filter(({ variantId }) => live.has(variantId))
             .map((item) => ({ ...item, id: null, addedBy: null })),
           locale,
+          await storePricing(tx, storeId),
         );
       },
       SNAPSHOT,

@@ -5,7 +5,7 @@ import { collectionRouter } from "@rechop/server/modules/collections";
 import { productsRouter } from "@rechop/server/modules/products";
 
 import { localeTable } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -103,7 +103,7 @@ describe.concurrent("PATCH /products/bulk - Integration Tests", () => {
       status: "DRAFT",
       ...ownStock([
         {
-          price: 1000,
+          prices: priced(1000),
           sku: `BULK-STATUS-${randomLowerString(6)}`,
           inventory: { quantity: 10 },
           attributeValueIds: [category.attributes[0]?.values[0]?.id as string],

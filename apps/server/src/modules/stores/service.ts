@@ -1,10 +1,17 @@
 import { purge, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, withTenant } from "@rechop/server/lib/db";
 import { storeOfHost } from "@rechop/server/lib/hosts";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { status } from "elysia";
 
-import { storeLocaleTable, storeTable } from "../../../drizzle/schema";
+import {
+  priceListTable,
+  storeLocaleTable,
+  storeTable,
+} from "../../../drizzle/schema";
+import { PriceListUnknown, StoreCurrencyMismatch } from "../price-lists/errors";
+import { lockPriceLists } from "../price-lists/helpers/queries";
+import { refreshListing } from "../products/helpers/listing";
 import {
   StoreHandleReserved,
   StoreHandleTaken,
@@ -39,17 +46,33 @@ export const storeService = {
     handle,
     locales,
     defaultLocale,
+    priceListId,
   }: StoreModel.postBody & { organizationId: string }) {
     const store = await catchConstraints(
-      [StoreHandleTaken, StoreHandleReserved],
+      [StoreHandleTaken, StoreHandleReserved, PriceListUnknown],
       withTenant(organizationId, async (tx) => {
         const live = await lockLiveLocales(tx);
         const offline = locales.filter((code) => !live.has(code));
         if (offline.length > 0) {
           return new StoreLocaleOffline("locales", offline);
         }
+        const unknown = await lockPriceLists(tx, [priceListId], "priceListId");
+        if (unknown) {
+          return unknown;
+        }
         const id = Bun.randomUUIDv7();
-        await tx.insert(storeTable).values({ id, name, handle });
+        await tx.insert(storeTable).select(
+          tx
+            .select({
+              id: sql`${id}::uuid`.as("id"),
+              name: sql`${name}`.as("name"),
+              handle: sql`${handle}`.as("handle"),
+              priceListId: priceListTable.id,
+              currency: priceListTable.currency,
+            })
+            .from(priceListTable)
+            .where(eq(priceListTable.id, priceListId)),
+        );
         await tx.insert(storeLocaleTable).values(
           locales.map((locale) => ({
             storeId: id,
@@ -57,6 +80,7 @@ export const storeService = {
             isDefault: locale === defaultLocale,
           })),
         );
+        await refreshListing(tx, undefined, [id]);
         const [created] = await readStores(tx, organizationId, id);
         return created as StoreModel.storeResult;
       }),
@@ -70,48 +94,75 @@ export const storeService = {
     name,
     defaultLocale,
     locales = {},
+    priceListId,
+    currency,
   }: StoreModel.storeParams &
     StoreModel.patchBody & { organizationId: string }) {
-    const outcome = await withTenant(organizationId, async (tx) => {
-      const live = await lockLiveLocales(tx);
-      const [store] = await tx
-        .select({ name: storeTable.name })
-        .from(storeTable)
-        .where(
-          and(
-            eq(storeTable.id, storeId),
-            eq(storeTable.organizationId, organizationId),
-          ),
-        )
-        .for("update");
-      if (!store) {
-        return new StoreNotFound();
-      }
-      const { problem, ...plan } = planLocales({
-        current: await servedLocales(tx, storeId),
-        live,
-        ...locales,
-        defaultLocale,
-      });
-      if (problem) {
-        return problem;
-      }
-      const localesChanged = await writeLocales(tx, storeId, plan);
-      const changed =
-        (name !== undefined && name !== store.name) || localesChanged;
-      if (changed) {
-        await tx
-          .update(storeTable)
-          .set({ name: name ?? store.name })
-          .where(eq(storeTable.id, storeId));
-      }
-      const [result] = await readStores(tx, organizationId, storeId);
-      return {
-        changed,
-        removed: plan.removed,
-        store: result as StoreModel.storeResult,
-      };
-    });
+    const outcome = await catchConstraints(
+      [StoreCurrencyMismatch, PriceListUnknown],
+      withTenant(organizationId, async (tx) => {
+        const live = await lockLiveLocales(tx);
+        const [store] = await tx
+          .select({
+            name: storeTable.name,
+            priceListId: storeTable.priceListId,
+            currency: storeTable.currency,
+          })
+          .from(storeTable)
+          .where(
+            and(
+              eq(storeTable.id, storeId),
+              eq(storeTable.organizationId, organizationId),
+            ),
+          )
+          .for("no key update");
+        if (!store) {
+          return new StoreNotFound();
+        }
+        const unknown =
+          priceListId &&
+          (await lockPriceLists(tx, [priceListId], "priceListId"));
+        if (unknown) {
+          return unknown;
+        }
+        const { problem, ...plan } = planLocales({
+          current: await servedLocales(tx, storeId),
+          live,
+          ...locales,
+          defaultLocale,
+        });
+        if (problem) {
+          return problem;
+        }
+        const localesChanged = await writeLocales(tx, storeId, plan);
+        const repriced =
+          (priceListId ?? store.priceListId) !== store.priceListId;
+        const changed =
+          (name !== undefined && name !== store.name) ||
+          localesChanged ||
+          repriced ||
+          (currency ?? store.currency) !== store.currency;
+        if (changed) {
+          await tx
+            .update(storeTable)
+            .set({
+              name: name ?? store.name,
+              priceListId: priceListId ?? store.priceListId,
+              currency: currency ?? store.currency,
+            })
+            .where(eq(storeTable.id, storeId));
+        }
+        if (repriced) {
+          await refreshListing(tx, undefined, [storeId]);
+        }
+        const [result] = await readStores(tx, organizationId, storeId);
+        return {
+          changed,
+          removed: plan.removed,
+          store: result as StoreModel.storeResult,
+        };
+      }),
+    );
     if (outcome instanceof Error) {
       return outcome;
     }

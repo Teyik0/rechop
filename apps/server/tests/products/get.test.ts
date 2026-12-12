@@ -13,7 +13,7 @@ import {
   collectionTranslationTable,
   productTranslationTable,
 } from "../../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "../setup";
+import { priced, spiceWorldStoreId, testDb } from "../setup";
 import { createDummyProducts } from "../utils/dummy-products";
 import {
   createSessionCookie,
@@ -114,8 +114,8 @@ describe.concurrent("GET /products - Integration Tests", () => {
       }
     });
 
-    it("should return a list of products sorted by price", async () => {
-      const { data, status } = await api.products.get({
+    it("should return the shop's products sorted by their price in its list", async () => {
+      const { data, status } = await shop.products.get({
         query: {
           locale: LOCALE,
           sortBy: "priceMin",
@@ -126,21 +126,11 @@ describe.concurrent("GET /products - Integration Tests", () => {
 
       expect(status).toBe(200);
       expectDefined(data);
-      expect(Array.isArray(data)).toBe(true);
-      expect(data.length).toBeGreaterThanOrEqual(testProducts.length);
-
-      const returnedProductNames = data.map((p) => p.name);
-      for (const testProduct of testProducts) {
-        expect(returnedProductNames).toContain(testProduct.name);
-      }
-
-      for (let i = 0; i < data.length - 1; i += 1) {
-        const current = data[i] as ProductModel.productListItem;
-        const next = data[i + 1] as ProductModel.productListItem;
-        if (current.priceMin !== null && next.priceMin !== null) {
-          expect(current.priceMin).toBeLessThanOrEqual(next.priceMin);
-        }
-      }
+      expect(data.length).toBeGreaterThan(0);
+      const prices = data.flatMap(({ priceMin }) =>
+        priceMin === null ? [] : [priceMin],
+      );
+      expect(prices).toEqual(prices.toSorted((a, b) => a - b));
     });
 
     it("should return a list of products filtered by category", async () => {
@@ -247,6 +237,15 @@ describe.concurrent("GET /products - Integration Tests", () => {
       expectDefined(published);
       expectDefined(draft);
       expectDefined(archived);
+      await Promise.all(
+        [published, draft, archived].map(({ id }) =>
+          insertVariant(testDb.db, {
+            productId: id,
+            price: 500,
+            sku: crypto.randomUUID(),
+          }),
+        ),
+      );
       const categories = await testDb.db.query.category.findMany({
         where: {
           products: { id: { in: [published.id, draft.id, archived.id] } },
@@ -370,14 +369,13 @@ describe.concurrent("GET /products - Integration Tests", () => {
       where: { id: first.categoryId },
     });
     expectDefined(category);
-    // No variant: every priceMin is null, so all of them tie.
     const pages = await Promise.all(
       [0, 2, 4].map((skip) =>
         api.products.get({
           query: {
             locale: LOCALE,
             categories: [category.id],
-            sortBy: "priceMin",
+            sortBy: "stock",
             skip,
             take: 2,
           },
@@ -676,7 +674,7 @@ describe.concurrent("GET /products - Integration Tests", () => {
         status: "PUBLISHED",
         categoryId: category.id,
         images: [{ position: 0, file: file(cumin) }],
-        variants: [{ price: 500, attributeValueIds: [], stock: null }],
+        variants: [{ prices: priced(500), attributeValueIds: [], stock: null }],
       });
       expect(error).toBeNull();
       expectDefined(untracked);

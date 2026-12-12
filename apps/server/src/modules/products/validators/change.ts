@@ -1,3 +1,4 @@
+import type { priceMap } from "../../price-lists/model";
 import type * as ProductModel from "../model";
 import { validatePublish } from "./publish";
 import type { VariantCategory } from "./variants";
@@ -18,7 +19,7 @@ export function validateChange({
     status: ProductModel.productStatus;
     variants: {
       id: string;
-      price: number;
+      prices: priceMap;
       attributeValues: { id: string }[];
     }[];
   };
@@ -26,9 +27,9 @@ export function validateChange({
   vOps?: ProductModel.singleVariantOperations;
 }) {
   const variants = applyVariantOperations(
-    product.variants.map(({ id, price, attributeValues }) => ({
+    product.variants.map(({ id, prices, attributeValues }) => ({
       id,
-      price,
+      prices,
       attributeValueIds: categoryChanged
         ? []
         : attributeValues.map((value) => value.id),

@@ -1,5 +1,6 @@
 import * as InventoryModel from "@rechop/server/modules/inventories/model";
-import * as ProductModel from "@rechop/server/modules/products/model";
+import * as PriceListModel from "@rechop/server/modules/price-lists/model";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import { Button } from "@rechop/ui/components/button";
 import {
   DropdownMenu,
@@ -18,6 +19,8 @@ import { useState } from "react";
 import { Value } from "typebox/value";
 
 import { unitsOf } from "../../../../lib/format";
+import type { Prices } from "../../../../lib/prices";
+import { changedPrices, priceEntries } from "../../../../lib/prices";
 import type { Product } from "./product-view";
 
 export const STOCK_STATE = {
@@ -71,7 +74,9 @@ export const stockDraft = t.Object({
       key: t.Optional(t.String()),
       deleted: t.Boolean(),
       attributeValueIds: t.Array(t.String()),
-      price: ProductModel.variantCreate.properties.price,
+      prices: t.Record(t.String(), PriceListModel.amount, {
+        minProperties: 1,
+      }),
       bundleOnly: t.Boolean(),
       links: t.Array(
         t.Object({
@@ -199,11 +204,11 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     return { layout: "VARIANT", dimension: "COUNT", stocks: [], variants: [] };
   }
   const variants = product.variants.map(
-    ({ id, price, stock, attributeValues, bundleOnly }) => ({
+    ({ id, prices, stock, attributeValues, bundleOnly }) => ({
       id,
       deleted: false,
       attributeValueIds: attributeValues.map((value) => value.id),
-      price,
+      prices,
       bundleOnly,
       links: (stock ?? []).map(({ inventoryId, quantityPerUnit }) => ({
         stock: inventoryId,
@@ -245,7 +250,7 @@ export const newRow = (): Row => ({
   key: crypto.randomUUID(),
   deleted: false,
   attributeValueIds: [],
-  price: Number.NaN,
+  prices: {},
   bundleOnly: false,
   links: [],
 });
@@ -600,6 +605,11 @@ function stockPayload(draft: StockDraft) {
   };
 }
 
+const withEdits = (before: Prices, after: Prices) => {
+  const prices = changedPrices(before, after);
+  return prices ? { prices } : {};
+};
+
 export function stockOperations(product: Product, draft: StockDraft) {
   const saved = stockDraftOf(product);
   const savedRows = new Map(saved.variants.map((row) => [row.id, row]));
@@ -613,7 +623,7 @@ export function stockOperations(product: Product, draft: StockDraft) {
       return [];
     }
     const fields = {
-      ...(row.price !== was.price && { price: row.price }),
+      ...withEdits(was.prices, row.prices),
       ...(row.bundleOnly !== was.bundleOnly && { bundleOnly: row.bundleOnly }),
       ...(row.attributeValueIds.toSorted().join() !==
         was.attributeValueIds.toSorted().join() && {
@@ -646,7 +656,7 @@ export function stockOperations(product: Product, draft: StockDraft) {
         .filter((row) => !row.id)
         .map((row) => ({
           attributeValueIds: row.attributeValueIds,
-          price: row.price,
+          prices: priceEntries(row.prices),
           stock: linksOf(row),
           ...(row.bundleOnly && { bundleOnly: true }),
         })),
@@ -667,7 +677,7 @@ export const postBodyOf = (
     ...(create.length && { inventories: create }),
     variants: activeOf(draft).map((row) => ({
       attributeValueIds: row.attributeValueIds,
-      price: row.price,
+      prices: priceEntries(row.prices),
       stock: linksOf(row),
       ...(row.bundleOnly && { bundleOnly: true }),
     })),

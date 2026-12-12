@@ -1,6 +1,8 @@
 import type * as InventoryModel from "../../inventories/model";
 import { textByLocale } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
+import type { priceEntry, priceMap } from "../../price-lists/model";
+import { priceMapOf } from "../../price-lists/model";
 import type * as ProductModel from "../model";
 import { INLINE_PICKS } from "../model";
 import type { ChoiceFill } from "./fill";
@@ -25,7 +27,7 @@ interface Drawn {
 interface LoadedVariant {
   attributeValues: { translations: (Translated & { value: string })[] }[];
   id: string;
-  price: number;
+  prices: priceEntry[];
   productId: string;
   sku: string | null;
   stock: Drawn[];
@@ -129,7 +131,7 @@ export const pickView = (
   productImage: product?.images[0]?.urlThumb ?? null,
   label: labelsOf(variant.attributeValues),
   sku: variant.sku,
-  price: variant.price,
+  prices: priceMapOf(variant.prices),
   stockState: stockStateOf(unitsOf(variant.stock)),
 });
 
@@ -140,15 +142,30 @@ const eligible = (option: LoadedOption) =>
       : [],
   );
 
-const optionPrice = (option: LoadedOption) => {
+const priceIn = ({ prices }: { prices: priceEntry[] }, priceListId: string) =>
+  prices.find((price) => price.priceListId === priceListId)?.amount;
+
+const optionPrice = (option: LoadedOption, priceListId: string) => {
   if (option.variant) {
-    return option.variant.price;
+    return priceIn(option.variant, priceListId);
   }
   if (option.inventory) {
     return 0;
   }
-  const prices = eligible(option).map(({ variant }) => variant.price);
+  const prices = eligible(option).flatMap(
+    ({ variant }) => priceIn(variant, priceListId) ?? [],
+  );
   return prices.length ? Math.min(...prices) : undefined;
+};
+
+const cheapest = (option: LoadedOption): priceMap => {
+  const lowest: priceMap = {};
+  for (const { variant } of eligible(option)) {
+    for (const { priceListId, amount } of variant.prices) {
+      lowest[priceListId] = Math.min(lowest[priceListId] ?? amount, amount);
+    }
+  }
+  return lowest;
 };
 
 function optionView(option: LoadedOption): BundleOption {
@@ -171,7 +188,7 @@ function optionView(option: LoadedOption): BundleOption {
     collectionId: picked.id,
     collectionName: textByLocale(picked.translations, "name"),
     priceDelta,
-    cheapestPrice: optionPrice(option) ?? null,
+    cheapestPrice: cheapest(option),
     variants: eligible(option)
       .map(({ variant: one, product }) => pickView(one, product))
       .toSorted(
@@ -194,34 +211,51 @@ const leastDelta = (options: LoadedOption[]) => {
 export function bundleVariantView(
   slots: LoadedSlot[],
   {
-    price,
+    prices,
     available,
     stockState,
     fill = { sellable: true, low: false },
   }: {
     available: number | null;
     fill?: ChoiceFill;
-    price: number;
+    prices: priceEntry[];
     stockState: InventoryModel.stockState;
   },
 ) {
   const choice = slots.some(({ options }) => isChoiceSlot(options));
+  const surcharge = slots.reduce(
+    (sum, { quantity, options }) => sum + quantity * leastDelta(options),
+    0,
+  );
+  const valueIn = (priceListId: string) => {
+    let sum = 0;
+    for (const { quantity, options } of slots) {
+      const costs = options.flatMap(
+        (option) => optionPrice(option, priceListId) ?? [],
+      );
+      if (!costs.length) {
+        return;
+      }
+      sum += quantity * Math.min(...costs);
+    }
+    return sum;
+  };
+  const byList = (of: (price: priceEntry) => number | undefined): priceMap =>
+    Object.fromEntries(
+      prices.flatMap((price) => {
+        const amount = of(price);
+        return amount === undefined ? [] : [[price.priceListId, amount]];
+      }),
+    );
   return {
+    prices: priceMapOf(prices),
     available: choice ? null : available,
     stockState: choice
       ? stateOf(fill.sellable ? null : 0, fill.low)
       : stockState,
     choice,
-    fromPrice:
-      price +
-      slots.reduce(
-        (sum, { quantity, options }) => sum + quantity * leastDelta(options),
-        0,
-      ),
-    value: slots.reduce((sum, { quantity, options }) => {
-      const prices = options.flatMap((option) => optionPrice(option) ?? []);
-      return sum + quantity * (prices.length ? Math.min(...prices) : 0);
-    }, 0),
+    fromPrice: byList(({ amount }) => amount + surcharge),
+    value: byList(({ priceListId }) => valueIn(priceListId)),
     slots: slots.map(({ options, ...slot }) => ({
       ...slot,
       options: options.map(optionView),

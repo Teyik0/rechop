@@ -134,7 +134,7 @@ export async function reviewChoices(
     tx,
     items.map((item, index) => ({ ...item, key: String(index) })),
     locale,
-    { held },
+    { held, priceListId: null },
   );
   return items.map((item, index) =>
     reviewItem(item, plans.get(String(index)), held),

@@ -20,6 +20,9 @@ import {
   editedTexts,
   translationProblems,
 } from "../../locales/helpers/translations";
+import { PriceListUnknown } from "../../price-lists/errors";
+import { pricedLists } from "../../price-lists/helpers/prices";
+import { lockPriceLists } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
 import { RELINKED } from "../constants";
@@ -90,6 +93,7 @@ const BUNDLE_FAILURES = [
   BundleStockTooLarge,
   BundleCollectionNotFound,
   BundleOptionTwice,
+  PriceListUnknown,
 ] as const;
 
 const nameProblems = (
@@ -251,6 +255,7 @@ export async function postBundle(
         collectionsField: "collectionIds",
         inventoryIds,
         offeredCollectionIds: offered,
+        priceListIds: pricedLists(vOps),
       }),
       nameTaken(tx, texts),
     ]),
@@ -295,6 +300,10 @@ export async function postBundle(
         ];
         if (untranslated) {
           return untranslated;
+        }
+        const unknownList = await lockPriceLists(tx, pricedLists(vOps));
+        if (unknownList) {
+          return unknownList;
         }
         const locked = await lockBundleWrite(tx, {
           bundleVariantIds: [],
@@ -417,6 +426,7 @@ async function reviewBundlePatch(
           collectionIds: referenced(collections),
           inventoryIds,
           offeredCollectionIds: offered,
+          priceListIds: pricedLists(vOps),
           texts: edited,
         }),
         readLocales(tx, namesEdited(vOps)),
@@ -502,6 +512,10 @@ async function lockBundlePatch(
   ]);
   if (untranslated) {
     return untranslated;
+  }
+  const unknownList = await lockPriceLists(tx, pricedLists(vOps));
+  if (unknownList) {
+    return unknownList;
   }
   const checked = [
     ...new Set([...kept.map((option) => option.variantId), ...sent]),

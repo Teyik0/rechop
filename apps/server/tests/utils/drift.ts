@@ -26,10 +26,13 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  priceTable,
   productListingTable,
   productTable,
   productVariantTable,
+  storeListingTable,
   storeOrderCounterTable,
+  storeTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
 import { FIRST_ORDER_NUMBER } from "../../src/modules/orders/constants";
@@ -138,20 +141,17 @@ export const listingDrift = async ({
     accessMode: "read only",
   });
 
-const listingRows = async ({ db }: Reader) => {
+const variantRows = ({ db }: Reader, packs: ReturnType<typeof packTerms>) => {
   const available = sql`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
-  const own = (aggregate: SQL) =>
-    sql`${aggregate} filter (where ${eq(inventoryTable.productId, productTable.id)})`;
-  const packs = packTerms({ db }, await choiceDraws({ db }));
   const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
   const readyStock = alias(inventoryTable, "readyStock");
   const readyLeft = sql`${readyStock.onHand} - ${readyStock.reserved}`;
-  const variants = db
+  return db
     .select({
-      price:
-        sql<number>`${productVariantTable.price} + coalesce(max(${packs.surcharge}), 0)`.as(
-          "variantPrice",
-        ),
+      id: productVariantTable.id,
+      surcharge: sql<number>`coalesce(max(${packs.surcharge}), 0)`.as(
+        "variantSurcharge",
+      ),
       bundleOnly: productVariantTable.bundleOnly,
       sellable:
         sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${available} >= ${variantInventoryTable.quantityPerUnit}), true) or coalesce(max(${readyLeft}) > 0, false) end`.as(
@@ -175,33 +175,46 @@ const listingRows = async ({ db }: Reader) => {
     .where(eq(productVariantTable.productId, productTable.id))
     .groupBy(productVariantTable.id)
     .as("v");
+};
+
+const stateOf = (rows: {
+  sellable: SQLWrapper;
+  low: SQLWrapper;
+  shown: SQLWrapper;
+}) =>
+  sql<string>`case when not coalesce(bool_or(${rows.sellable}) filter (where ${rows.shown}), false) then 'out'
+    when bool_or(not ${rows.sellable} or ${rows.low}) filter (where ${rows.shown}) then 'low'
+    else 'in' end`;
+
+const listingRows = async ({ db }: Reader) => {
+  const available = sql`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
+  const own = (aggregate: SQL) =>
+    sql`${aggregate} filter (where ${eq(inventoryTable.productId, productTable.id)})`;
+  const variants = variantRows(
+    { db },
+    packTerms({ db }, await choiceDraws({ db })),
+  );
   const shown = db
     .select({
       sellable: variants.sellable,
       low: variants.low,
-      price: sql<
-        number | null
-      >`case when not ${variants.bundleOnly} then ${variants.price} end`.as(
-        "shownPrice",
+      alone: sql<boolean>`not ${variants.bundleOnly}`.as("alone"),
+      anyAlone: sql<boolean>`bool_or(not ${variants.bundleOnly}) over ()`.as(
+        "anyAlone",
       ),
     })
     .from(variants)
-    .where(
-      or(
-        eq(variants.bundleOnly, false),
-        sql`not exists (select 1 from ${productVariantTable} where ${productVariantTable.productId} = ${productTable.id} and not ${productVariantTable.bundleOnly})`,
-      ),
-    )
     .as("shown");
   const sales = db
     .select({
-      state:
-        sql<string>`case when not coalesce(bool_or(${shown.sellable}), false) then 'out'
-        when bool_or(not ${shown.sellable} or ${shown.low}) then 'low'
-        else 'in' end`.as("state"),
-      priceMin: min(shown.price).as("priceMin"),
-      priceMax: max(shown.price).as("priceMax"),
-      variants: count(shown.price).as("variants"),
+      state: stateOf({
+        sellable: shown.sellable,
+        low: shown.low,
+        shown: sql`${shown.alone} or not ${shown.anyAlone}`,
+      }).as("state"),
+      variants: sql<number>`count(*) filter (where ${shown.alone})`.as(
+        "variants",
+      ),
     })
     .from(shown)
     .as("s");
@@ -240,8 +253,6 @@ const listingRows = async ({ db }: Reader) => {
       or(
         isNull(listing.productId),
         ne(sql`${listing.stockState}::text`, sales.state),
-        differs(listing.priceMin, sales.priceMin),
-        differs(listing.priceMax, sales.priceMax),
         ne(listing.variantCount, sales.variants),
         ne(listing.stockCount, stocks.stocks),
         differs(sql`${listing.stockDimension}::text`, stocks.dimension),
@@ -250,6 +261,87 @@ const listingRows = async ({ db }: Reader) => {
       ),
     );
   return rows.map(({ id }) => id);
+};
+
+export const storeListingDrift = async ({
+  db: client,
+}: {
+  db: Pick<TestDatabase["db"], "transaction">;
+}) =>
+  await client.transaction((db) => storeListingRows({ db }), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
+
+const storeListingRows = async ({ db }: Reader) => {
+  const variants = variantRows(
+    { db },
+    packTerms({ db }, await choiceDraws({ db })),
+  );
+  const priced = db
+    .select({
+      sellable: variants.sellable,
+      low: variants.low,
+      alone: sql<boolean>`not ${variants.bundleOnly}`.as("alone"),
+      anyAlone: sql<boolean>`bool_or(not ${variants.bundleOnly}) over ()`.as(
+        "anyAlone",
+      ),
+      price: sql<number>`${priceTable.amount} + ${variants.surcharge}`.as(
+        "pricedAmount",
+      ),
+    })
+    .from(variants)
+    .innerJoin(
+      priceTable,
+      and(
+        eq(priceTable.variantId, variants.id),
+        eq(priceTable.priceListId, storeTable.priceListId),
+      ),
+    )
+    .as("p");
+  const alone = sql`filter (where ${priced.alone})`;
+  const offer = db
+    .select({
+      state: stateOf({
+        sellable: priced.sellable,
+        low: priced.low,
+        shown: sql`${priced.alone} or not ${priced.anyAlone}`,
+      }).as("state"),
+      priceMin: sql<number | null>`min(${priced.price}) ${alone}`.as(
+        "priceMin",
+      ),
+      priceMax: sql<number | null>`max(${priced.price}) ${alone}`.as(
+        "priceMax",
+      ),
+      variants: sql<number>`count(*) ${alone}`.as("variants"),
+    })
+    .from(priced)
+    .as("o");
+  const listing = storeListingTable;
+  return await db
+    .select({ storeId: storeTable.id, productId: productTable.id })
+    .from(storeTable)
+    .innerJoin(
+      productTable,
+      eq(productTable.organizationId, storeTable.organizationId),
+    )
+    .leftJoin(
+      listing,
+      and(
+        eq(listing.storeId, storeTable.id),
+        eq(listing.productId, productTable.id),
+      ),
+    )
+    .crossJoinLateral(offer)
+    .where(
+      or(
+        isNull(listing.productId),
+        ne(sql`${listing.stockState}::text`, offer.state),
+        differs(listing.priceMin, offer.priceMin),
+        differs(listing.priceMax, offer.priceMax),
+        ne(listing.variantCount, offer.variants),
+      ),
+    );
 };
 
 export const usageDrift = async ({ db }: Reader) => {

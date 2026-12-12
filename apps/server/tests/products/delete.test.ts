@@ -4,7 +4,7 @@ import { treaty } from "@elysia/eden";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 
-import { testDb } from "../setup";
+import { priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -44,7 +44,7 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
         status: "DRAFT",
         ...ownStock([
           {
-            price: 1000,
+            prices: priced(1000),
             sku: "DELETE-TEST-1",
             inventory: { quantity: 10 },
             attributeValueIds: [categoryAttributes[0]?.values[0]?.id as string],

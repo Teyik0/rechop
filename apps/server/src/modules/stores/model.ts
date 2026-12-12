@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { localeCode, MAX_LOCALES } from "../locales/model";
+import { currency } from "../price-lists/model";
 import { t, uuid } from "../shared";
 import {
   MAX_HOST_LENGTH,
@@ -52,6 +53,8 @@ export const storeResult = t.ObjectClosed({
   id: uuid,
   handle,
   name: storeName,
+  priceListId: uuid,
+  currency,
   locales,
   domains: t.ArrayUnbounded(host),
   createdAt: t.Date(),
@@ -73,6 +76,7 @@ export const postBody = t.Refine(
     handle,
     locales: servedLocales,
     defaultLocale: localeCode,
+    priceListId: uuid,
   }),
   ({ locales: served, defaultLocale }) => served.includes(defaultLocale),
   () => "defaultLocale must be one of locales.",
@@ -81,6 +85,8 @@ export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.ObjectClosed({
   name: t.Optional(storeName),
+  priceListId: t.Optional(uuid),
+  currency: t.Optional(currency),
   defaultLocale: t.Optional(localeCode),
   locales: t.Optional(t.References("Language", MAX_LOCALES, localeCode)),
 });

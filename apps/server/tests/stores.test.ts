@@ -12,7 +12,7 @@ import { DrizzleQueryError, eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 
 import { localeTable, storeLocaleTable, storeTable } from "../drizzle/schema";
-import { testDb } from "./setup";
+import { spiceWorldPriceListId, testDb } from "./setup";
 import {
   createMember,
   createSessionCookie,
@@ -55,6 +55,7 @@ const createStore = async ({
     handle,
     locales: served,
     defaultLocale,
+    priceListId: spiceWorldPriceListId,
   });
   expect(error).toBeNull();
   expectDefined(data);
@@ -378,12 +379,14 @@ describe.concurrent("Stores", () => {
         handle: store.handle,
         locales: [LOCALE],
         defaultLocale: LOCALE,
+        priceListId: spiceWorldPriceListId,
       }),
       stores.post({
         name: "Api",
         handle: "api",
         locales: [LOCALE],
         defaultLocale: LOCALE,
+        priceListId: spiceWorldPriceListId,
       }),
     ]);
     expect(taken.error).toMatchObject({

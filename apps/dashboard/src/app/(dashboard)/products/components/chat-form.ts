@@ -2,6 +2,7 @@ import * as ProductModel from "@rechop/server/modules/products/model";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
+import { priceEntries } from "../../../../lib/prices";
 import type { Product } from "./product-view";
 import type { Stock, StockDraft } from "./stock";
 import { newRow, newStock, rowLabel, settle, shaped } from "./stock";
@@ -15,7 +16,7 @@ const stockPlan = t.Refine(
       variants: t.Array(
         t.Pick(
           ProductModel.variantCreate,
-          ["attributeValueIds", "price", "stock", "bundleOnly"],
+          ["attributeValueIds", "prices", "stock", "bundleOnly"],
           { additionalProperties: false },
         ),
         { minItems: 1 },
@@ -55,7 +56,7 @@ export const productFormTool = {
     prompt: "Fill the product form: ",
   },
   description:
-    "Fill the product form open in the dashboard. It does not save: the user reviews and saves it, and the product, its variants and their stocks are created together. Take categoryId, collectionIds and attributeValueIds from list_categories and list_collections, and the inventoryId of an existing stock from list_inventories. stock replaces every variant of the form. The result shows what the form now holds: check each variant's values, price and stock against the request, and call again only if one differs.",
+    "Fill the product form open in the dashboard. It does not save: the user reviews and saves it, and the product, its variants and their stocks are created together. Take categoryId, collectionIds and attributeValueIds from list_categories and list_collections, and the inventoryId of an existing stock from list_inventories. Price each variant in the price lists that sell it, with priceListId from list_price_lists and the amount in the smallest unit of that list's currency. stock replaces every variant of the form. The result shows what the form now holds: check each variant's values, prices and stock against the request, and call again only if one differs.",
   schema: productForm,
 };
 
@@ -85,10 +86,12 @@ export const filledDraft = (
         ...linked,
       ],
       variants: variants.map(
-        ({ attributeValueIds, price, stock, bundleOnly = false }) => ({
+        ({ attributeValueIds, prices, stock, bundleOnly = false }) => ({
           ...newRow(),
           attributeValueIds,
-          price,
+          prices: Object.fromEntries(
+            prices.map(({ priceListId, amount }) => [priceListId, amount]),
+          ),
           bundleOnly,
           links: (stock ?? []).map((link) => ({
             stock: ProductModel.stockKey(link),
@@ -136,7 +139,7 @@ export const formRecap = (
       .map(({ name, dimension, quantity }) => ({ name, dimension, quantity })),
     variants: active.map((row) => ({
       values: rowLabel(row, attributes),
-      price: row.price,
+      prices: priceEntries(row.prices),
       ...(row.bundleOnly && { bundleOnly: true }),
       stock: row.links.map(({ stock, quantityPerUnit }) => ({
         name: names.get(stock),

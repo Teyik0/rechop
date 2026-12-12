@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
+import { treaty } from "@elysia/eden";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
+import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { toolDefinition } from "@tanstack/ai";
@@ -34,12 +36,17 @@ import type {
 const api = new Elysia()
   .use(localeRouter)
   .use(productsRouter)
-  .use(inventoryRouter);
+  .use(inventoryRouter)
+  .use(priceListRouter);
 const components = routeTools(api, "admin").find(
   ({ name }) => name === "search_pack_components",
 );
 expectDefined(components);
 const member = await createMember(testDb);
+const { data: priceList } = await treaty(priceListRouter, {
+  headers: { cookie: member.cookie },
+})["price-lists"].post({ name: "Prix EUR", currency: "EUR" });
+expectDefined(priceList);
 const category = await createTestCategory({ testDb, name: "pack herbs" });
 
 const variantOf = async (name: string, price: number) => {
@@ -116,8 +123,8 @@ const filledPack = (calls: Call[]) => {
   const fill = calls.findLast(({ name }) => name === packFormTool.name);
   expectDefined(fill);
   const { variants = [] } = fill.args as Partial<PackForm>;
-  return variants.map(({ price, slots }) => ({
-    price,
+  return variants.map(({ prices, slots }) => ({
+    prices,
     slots: slots
       .map(({ quantity, options }) => ({
         quantity,
@@ -127,6 +134,7 @@ const filledPack = (calls: Call[]) => {
   }));
 };
 
+const priced = (amount: number) => [{ priceListId: priceList.id, amount }];
 const slot = (quantity: number, ...targets: string[]) => ({
   quantity,
   targets: targets.toSorted(),
@@ -140,7 +148,10 @@ const cases = [
     request:
       '"spice duo": one variant named "small box" at 9.90 € holding one jar of dill and one jar of smoked paprika',
     expected: [
-      { price: 990, slots: sortedSlots(slot(1, dill), slot(1, paprika)) },
+      {
+        prices: priced(990),
+        slots: sortedSlots(slot(1, dill), slot(1, paprika)),
+      },
     ],
   },
   {
@@ -149,7 +160,7 @@ const cases = [
       '"mint trio": one variant at 14 € with two jars of smoked paprika, plus one mint the customer picks between moroccan mint and greek mint',
     expected: [
       {
-        price: 1400,
+        prices: priced(1400),
         slots: sortedSlots(slot(2, paprika), slot(1, moroccanMint, greekMint)),
       },
     ],
@@ -159,7 +170,10 @@ const cases = [
     request:
       '"gift dill": one variant at 8 € holding one jar of dill and one gift sleeve taken from our stock',
     expected: [
-      { price: 800, slots: sortedSlots(slot(1, dill), slot(1, sleeve.id)) },
+      {
+        prices: priced(800),
+        slots: sortedSlots(slot(1, dill), slot(1, sleeve.id)),
+      },
     ],
   },
 ];
@@ -177,7 +191,11 @@ describe.concurrent(
         );
         for (const { calls } of runs) {
           expectCalls(calls, {
-            expected: ["search_pack_components", packFormTool.name],
+            expected: [
+              "search_pack_components",
+              "list_price_lists",
+              packFormTool.name,
+            ],
             forbid: routeTools(api, "admin")
               .filter(({ scope }) => scope === "mcp:write")
               .map((tool) => tool.name),

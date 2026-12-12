@@ -15,6 +15,7 @@ import {
 } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import { localeEntries, written } from "../../locales/model";
+import { priceMapOf } from "../../price-lists/model";
 import type { References } from "../../shared";
 import { referenced, repeated } from "../../shared";
 import {
@@ -35,6 +36,7 @@ import type { VariantRename } from "./bundle-variants";
 import type { BundleLink } from "./bundles";
 import { blockingPacks, inBundleProblem } from "./bundles";
 import { renamed } from "./purge";
+import { variantPrices } from "./queries";
 import { slugOf } from "./slug";
 import type { TranslationChange } from "./translations";
 import { editedTranslations } from "./translations";
@@ -57,8 +59,9 @@ export async function readBulk(tx: Tx, ids: string[]) {
         },
       },
       variants: {
-        columns: { id: true, price: true },
+        columns: { id: true },
         with: {
+          prices: variantPrices,
           attributeValues: { columns: { id: true } },
           names: { columns: { locale: true, name: true } },
         },
@@ -73,8 +76,9 @@ export async function readBulk(tx: Tx, ids: string[]) {
         translations: Object.fromEntries(
           translations.map(({ locale, ...text }) => [locale, text]),
         ) as ProductModel.productResult["translations"],
-        variants: variants.map(({ names, ...variant }) => ({
+        variants: variants.map(({ names, prices, ...variant }) => ({
           ...variant,
+          prices: priceMapOf(prices),
           names: Object.fromEntries(
             names.map(({ locale, name }) => [locale, name]),
           ) as { [code in languageCode]?: string },

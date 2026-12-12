@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
@@ -9,6 +9,7 @@ import {
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
+  priceTable,
   productTable,
   productTranslationTable,
   productVariantTable,
@@ -23,7 +24,20 @@ const componentTranslation = alias(
   "componentTranslation",
 );
 
-const readSlots = (tx: Tx, bundleVariantIds: string[], locale: languageCode) =>
+const listPrice = (priceListId: string | null) =>
+  priceListId
+    ? and(
+        eq(priceTable.variantId, productVariantTable.id),
+        eq(priceTable.priceListId, priceListId),
+      )
+    : sql`false`;
+
+const readSlots = (
+  tx: Tx,
+  bundleVariantIds: string[],
+  locale: languageCode,
+  priceListId: string | null,
+) =>
   tx
     .select({
       bundleVariantId: bundleSlotTable.bundleVariantId,
@@ -37,7 +51,7 @@ const readSlots = (tx: Tx, bundleVariantIds: string[], locale: languageCode) =>
       productId: bundleSlotOptionTable.componentProductId,
       inventoryId: bundleSlotOptionTable.inventoryId,
       inventoryName: inventoryTable.name,
-      price: productVariantTable.price,
+      price: priceTable.amount,
       sku: productVariantTable.sku,
       label: variantLabel(locale),
       productName: componentTranslation.name,
@@ -51,6 +65,7 @@ const readSlots = (tx: Tx, bundleVariantIds: string[], locale: languageCode) =>
       productVariantTable,
       eq(productVariantTable.id, bundleSlotOptionTable.componentVariantId),
     )
+    .leftJoin(priceTable, listPrice(priceListId))
     .leftJoin(
       componentTranslation,
       and(
@@ -72,20 +87,26 @@ const readSlots = (tx: Tx, bundleVariantIds: string[], locale: languageCode) =>
       asc(bundleSlotOptionTable.id),
     );
 
-const readPicks = (tx: Tx, variantIds: string[], locale: languageCode) =>
+const readPicks = (
+  tx: Tx,
+  variantIds: string[],
+  locale: languageCode,
+  priceListId: string | null,
+) =>
   tx
     .select({
       variantId: productVariantTable.id,
       productId: productVariantTable.productId,
       kind: productTable.kind,
       status: productTable.status,
-      price: productVariantTable.price,
+      price: priceTable.amount,
       sku: productVariantTable.sku,
       label: variantLabel(locale),
       productName: productTranslationTable.name,
     })
     .from(productVariantTable)
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
+    .leftJoin(priceTable, listPrice(priceListId))
     .leftJoin(
       productTranslationTable,
       and(
@@ -265,18 +286,27 @@ export async function readPlans(
   tx: Tx,
   items: { key: string; selections?: Chosen[]; variantId: string }[],
   locale: languageCode,
-  { held = true }: { held?: boolean } = {},
+  {
+    held = true,
+    priceListId,
+  }: {
+    held?: boolean;
+    priceListId: string | null;
+  },
 ) {
   const slots = items.length
     ? await readSlots(
         tx,
         [...new Set(items.map(({ variantId }) => variantId))],
         locale,
+        priceListId,
       )
     : [];
   const packs = Map.groupBy(slots, (row) => row.bundleVariantId);
   const pickedIds = pickedVariants(items);
-  const picked = pickedIds.length ? await readPicks(tx, pickedIds, locale) : [];
+  const picked = pickedIds.length
+    ? await readPicks(tx, pickedIds, locale, priceListId)
+    : [];
   const memberships = picked.length
     ? await readMemberships(
         tx,

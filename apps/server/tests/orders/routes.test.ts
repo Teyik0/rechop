@@ -552,7 +552,7 @@ describe.concurrent("orders routes", () => {
     ]);
     const [byNumber, byEmail, byEmailAndStatus, byName, beyondInt] =
       await Promise.all([
-        admin.orders.get({ query: { take: 10, q: `${paid.number}` } }),
+        admin.orders.get({ query: { take: 100, q: `${paid.number}` } }),
         admin.orders.get({
           query: { take: 10, q: userId.slice(0, 13).toUpperCase() },
         }),
@@ -562,9 +562,16 @@ describe.concurrent("orders routes", () => {
         admin.orders.get({ query: { take: 2, q: "test user" } }),
         admin.orders.get({ query: { take: 10, q: "2147483648" } }),
       ]);
+    const typed = `${paid.number}`;
+    expect(byNumber.data?.map(({ id }) => id)).toContain(paid.id);
     expect(
-      byNumber.data?.filter(({ number }) => number === paid.number),
-    ).toMatchObject([{ id: paid.id }]);
+      byNumber.data?.filter(
+        ({ number, user: { email, name } }) =>
+          number !== paid.number &&
+          !email.includes(typed) &&
+          !name.toLowerCase().includes(typed),
+      ),
+    ).toEqual([]);
     expect(beyondInt.data).toEqual([]);
     expect(byEmail.data?.map(({ id }) => id).sort()).toEqual(
       [paid.id, refunded.id].sort(),

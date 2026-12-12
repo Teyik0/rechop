@@ -1,3 +1,5 @@
+import type { priceMap } from "../../price-lists/model";
+import { pricesChange } from "../../price-lists/model";
 import type { References } from "../../shared";
 import type * as ProductModel from "../model";
 import { hasBundleVariantChanges } from "./bundles";
@@ -90,10 +92,9 @@ function hasVariantChanges({
   vOps?: ProductModel.singleVariantOperations;
   currentVariants: Array<{
     id: string;
-    price: number;
+    prices: priceMap;
     sku: string | null;
     stock: { inventoryId: string; quantityPerUnit: number }[] | null;
-    currency: string;
     bundleOnly: boolean;
     attributeValues: Array<{ id: string }>;
   }>;
@@ -114,11 +115,10 @@ function hasVariantChanges({
         return false;
       }
       return (
-        (op.price !== undefined && op.price !== current.price) ||
+        pricesChange(current.prices, op.prices) ||
         (op.sku !== undefined && op.sku !== current.sku) ||
         (op.stock !== undefined &&
           !arraysEqual(linkKeys(op.stock), linkKeys(current.stock))) ||
-        (op.currency !== undefined && op.currency !== current.currency) ||
         (op.bundleOnly !== undefined && op.bundleOnly !== current.bundleOnly) ||
         (op.attributeValueIds !== undefined &&
           !arraysEqual(

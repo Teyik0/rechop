@@ -5,7 +5,7 @@ import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { validateImages } from "@rechop/server/modules/products/validators/images";
 
-import { testDb } from "../setup";
+import { priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createSetupProduct,
@@ -32,7 +32,11 @@ async function setup() {
     attributeCount: 2,
     attributeValueCount: 2,
     variants: [
-      { price: 1000, inventory: { quantity: 10 }, attributeValueIds: [] },
+      {
+        prices: priced(1000),
+        inventory: { quantity: 10 },
+        attributeValueIds: [],
+      },
     ],
     imagesCreate: [
       { position: 0, file: file(filePath1) },
@@ -87,7 +91,11 @@ describe.concurrent("Image positions", () => {
         status: "DRAFT",
         categoryId: category.id,
         ...ownStock([
-          { price: 1000, inventory: { quantity: 1 }, attributeValueIds: [] },
+          {
+            prices: priced(1000),
+            inventory: { quantity: 1 },
+            attributeValueIds: [],
+          },
         ]),
         images: positions.map((position) => ({
           position,
@@ -117,7 +125,11 @@ describe.concurrent("Image positions", () => {
       status: "DRAFT",
       categoryId: category.id,
       ...ownStock([
-        { price: 1000, inventory: { quantity: 1 }, attributeValueIds: [] },
+        {
+          prices: priced(1000),
+          inventory: { quantity: 1 },
+          attributeValueIds: [],
+        },
       ]),
       images: [image],
     });

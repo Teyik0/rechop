@@ -10,9 +10,14 @@ export const LISTED = [
   "totalStock",
   "stockCount",
   "variantCount",
+  "stockRatio",
+] as const;
+
+export const STORE_LISTED = [
+  "stockState",
+  "variantCount",
   "priceMin",
   "priceMax",
-  "stockRatio",
 ] as const;
 export const SEARCH_WORDS = /\s+/u;
 

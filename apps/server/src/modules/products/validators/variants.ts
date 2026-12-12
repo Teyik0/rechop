@@ -1,3 +1,5 @@
+import type { priceMap } from "../../price-lists/model";
+import { applyPriceEdits, priceMapOf } from "../../price-lists/model";
 import { VariantsValidationFailed } from "../errors";
 import type * as ProductModel from "../model";
 
@@ -8,7 +10,7 @@ export interface VariantCategory {
 export interface VariantState {
   attributeValueIds: string[];
   id?: string;
-  price: number;
+  prices: priceMap;
 }
 
 /** The variants as the operations would leave them. */
@@ -21,13 +23,16 @@ export function applyVariantOperations(
   return [
     ...current
       .filter(({ id }) => !deletedIds.has(id))
-      .map(({ id, price, attributeValueIds }) => ({
+      .map(({ id, prices, attributeValueIds }) => ({
         id,
-        price: updates.get(id)?.price ?? price,
+        prices: applyPriceEdits(prices, updates.get(id)?.prices),
         attributeValueIds:
           updates.get(id)?.attributeValueIds ?? attributeValueIds,
       })),
-    ...(vOps.create ?? []),
+    ...(vOps.create ?? []).map(({ attributeValueIds, prices }) => ({
+      attributeValueIds,
+      prices: priceMapOf(prices),
+    })),
   ];
 }
 

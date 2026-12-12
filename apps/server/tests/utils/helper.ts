@@ -34,6 +34,8 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  priceListTable,
+  priceTable,
   productTable,
   productTranslationTable,
   productVariantTable,
@@ -52,6 +54,7 @@ import {
   orderDiscountDrift,
   orderNumberDrift,
   reservedDrift,
+  storeListingDrift,
   usageDrift,
 } from "./drift";
 
@@ -693,14 +696,49 @@ export const inventoryOf = (
   return inventory;
 };
 
+type TenantTx = Pick<TestTx, "select" | "insert">;
+
+export const tenantPriceList = async (tx: TenantTx) => {
+  const [list] = await tx
+    .select({ id: priceListTable.id, currency: priceListTable.currency })
+    .from(priceListTable)
+    .where(eq(priceListTable.organizationId, currentTenant))
+    .orderBy(asc(priceListTable.createdAt), asc(priceListTable.id))
+    .limit(1);
+  if (list) {
+    return list;
+  }
+  const [created] = await tx
+    .insert(priceListTable)
+    .values({ id: Bun.randomUUIDv7(), name: "Prix EUR", currency: "EUR" })
+    .returning({ id: priceListTable.id, currency: priceListTable.currency });
+  expectDefined(created);
+  return created;
+};
+
+export const insertPrices = async (
+  tx: TenantTx,
+  prices: { variantId: string; amount: number }[],
+) => {
+  if (!prices.length) {
+    return;
+  }
+  const list = await tenantPriceList(tx);
+  await tx
+    .insert(priceTable)
+    .values(prices.map((price) => ({ ...price, priceListId: list.id })));
+};
+
 export const insertVariant = async (
   db: Db,
   {
     stock = 10,
     lowStockAt = 0,
+    price,
     ...variant
   }: Omit<typeof productVariantTable.$inferInsert, "id"> & {
     lowStockAt?: number;
+    price: number;
     stock?: number;
   },
 ) => {
@@ -718,6 +756,7 @@ export const insertVariant = async (
       .values({ ...variant, id: Bun.randomUUIDv7() })
       .returning();
     expectDefined(inserted);
+    await insertPrices(tx, [{ variantId: inserted.id, amount: price }]);
     await tx.insert(variantInventoryTable).values({
       variantId: inserted.id,
       productId: variant.productId,
@@ -726,7 +765,7 @@ export const insertVariant = async (
     });
     await refreshPerUnit(tx, [inventoryId]);
     await refreshListing(tx, [variant.productId]);
-    return { ...inserted, inventoryId };
+    return { ...inserted, price, inventoryId };
   });
 };
 
@@ -829,13 +868,19 @@ export const createSharedVariants = async (
     const variants = await tx
       .insert(productVariantTable)
       .values(
-        usages.map((quantityPerUnit) => ({
+        usages.map(() => ({
           id: Bun.randomUUIDv7(),
           productId: product.id,
-          price: quantityPerUnit / 100,
         })),
       )
       .returning();
+    await insertPrices(
+      tx,
+      variants.map(({ id }, index) => ({
+        variantId: id,
+        amount: (usages[index] as number) / 100,
+      })),
+    );
     await tx.insert(variantInventoryTable).values(
       variants.map(({ id }, index) => ({
         variantId: id,
@@ -846,7 +891,11 @@ export const createSharedVariants = async (
     );
     await refreshPerUnit(tx, [inventoryId]);
     await refreshListing(tx, [product.id]);
-    return variants.map((variant) => ({ ...variant, inventoryId }));
+    return variants.map((variant, index) => ({
+      ...variant,
+      price: (usages[index] as number) / 100,
+      inventoryId,
+    }));
   });
 };
 
@@ -888,9 +937,10 @@ export const createLinkedVariant = async (
       .for("update");
     const [variant] = await tx
       .insert(productVariantTable)
-      .values({ id: Bun.randomUUIDv7(), productId: product.id, price })
+      .values({ id: Bun.randomUUIDv7(), productId: product.id })
       .returning();
     expectDefined(variant);
+    await insertPrices(tx, [{ variantId: variant.id, amount: price }]);
     if (links.length) {
       await tx.insert(variantInventoryTable).values(
         links.map((link) => ({
@@ -905,12 +955,13 @@ export const createLinkedVariant = async (
       links.map((link) => link.inventoryId),
     );
     await refreshListing(tx, [product.id]);
-    return variant;
+    return { ...variant, price };
   });
 };
 
 export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await listingDrift(testDb)).toEqual([]);
+  expect(await storeListingDrift(testDb)).toEqual([]);
   expect(await usageDrift(testDb)).toEqual([]);
   expect(await reservedDrift(testDb)).toEqual([]);
   expect(await discountUsedDrift(testDb)).toEqual([]);
@@ -953,9 +1004,16 @@ export const merchantStoreId = async (tx: Tx) => {
     return store.id;
   }
   const handle = `shop-${randomLowerString(12)}`;
+  const list = await tenantPriceList(tx);
   const [created] = await tx
     .insert(storeTable)
-    .values({ id: Bun.randomUUIDv7(), handle, name: `Shop ${handle}` })
+    .values({
+      id: Bun.randomUUIDv7(),
+      handle,
+      name: `Shop ${handle}`,
+      priceListId: list.id,
+      currency: list.currency,
+    })
     .returning({ id: storeTable.id });
   expectDefined(created);
   await tx
@@ -1138,7 +1196,7 @@ export const createMerchantOrder = async (
       .select({
         productId: productVariantTable.productId,
         sku: productVariantTable.sku,
-        price: productVariantTable.price,
+        price: priceTable.amount,
         inventoryId: variantInventoryTable.inventoryId,
       })
       .from(productVariantTable)
@@ -1146,6 +1204,7 @@ export const createMerchantOrder = async (
         variantInventoryTable,
         eq(variantInventoryTable.variantId, productVariantTable.id),
       )
+      .innerJoin(priceTable, eq(priceTable.variantId, productVariantTable.id))
       .where(eq(productVariantTable.id, variantId));
     expectDefined(variant);
     const storeId = await merchantStoreId(tx);

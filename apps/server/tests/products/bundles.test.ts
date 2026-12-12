@@ -7,7 +7,7 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import { MAX_BUNDLE_SLOTS } from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 
-import { spiceWorldStoreId, testDb } from "../setup";
+import { inList, priced, priceOf, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -51,7 +51,7 @@ const duo = (
   second: { id: string },
   price = 1200,
 ): BundleVariant => ({
-  price,
+  prices: priced(price),
   names: named("duo box"),
   slots: [
     { quantity: 2, options: [{ variantId: first.id }] },
@@ -100,8 +100,11 @@ const listing = async (productId: string) => {
   const row = await testDb.db.query.productListing.findFirst({
     where: { productId },
   });
+  const shelf = await testDb.db.query.storeListing.findFirst({
+    where: { productId, storeId: spiceWorldStoreId },
+  });
   expectDefined(row);
-  return row;
+  return { ...row, priceMin: shelf?.priceMin ?? null };
 };
 
 describe.concurrent("Packs", () => {
@@ -116,8 +119,8 @@ describe.concurrent("Packs", () => {
       category: null,
       variants: [
         {
-          price: 1200,
-          value: 2 * 400 + 700,
+          prices: inList(1200),
+          value: inList(2 * 400 + 700),
           names: { [LOCALE]: "duo box" },
           available: 5,
           slots: [
@@ -125,14 +128,22 @@ describe.concurrent("Packs", () => {
               quantity: 2,
               position: 0,
               options: [
-                { variantId: a.id, productId: a.productId, price: 400 },
+                {
+                  variantId: a.id,
+                  productId: a.productId,
+                  prices: inList(400),
+                },
               ],
             },
             {
               quantity: 1,
               position: 1,
               options: [
-                { variantId: b.id, productId: b.productId, price: 700 },
+                {
+                  variantId: b.id,
+                  productId: b.productId,
+                  prices: inList(700),
+                },
               ],
             },
           ],
@@ -178,7 +189,7 @@ describe.concurrent("Packs", () => {
             ...duo(item, item),
             names: named(`box ${"abcdefghijk"[index]}`),
           })),
-          { ...duo(item, item), price: -1 },
+          { ...duo(item, item), prices: priced(-1) },
         ],
         "DRAFT",
       ),
@@ -194,7 +205,7 @@ describe.concurrent("Packs", () => {
     expect(badPrice.error?.status).toBe(422);
     expect(badPrice.error?.value).toMatchObject({
       type: "validation",
-      property: "/variants/11/price",
+      property: "/variants/11/prices/0/amount",
     });
   });
 
@@ -408,7 +419,7 @@ describe.concurrent("Packs", () => {
     const pack = await created([
       duo(a, b),
       {
-        price: 300,
+        prices: priced(300),
         names: named("solo box"),
         slots: [{ quantity: 1, options: [{ variantId: a.id }] }],
       },
@@ -473,7 +484,7 @@ describe.concurrent("Packs", () => {
     expect(data.version).toBe(pack.version + 1);
     expect(data.variants).toMatchObject([
       {
-        value: 2 * 300,
+        value: inList(2 * 300),
         available: 3,
         slots: [
           { id: first.id, quantity: 2, options: [{ variantId: c.id }] },
@@ -749,7 +760,13 @@ describe.concurrent("Packs", () => {
     for (const body of [
       {},
       { variants: {} },
-      { variants: { update: [{ id: variant.id, price: variant.price }] } },
+      {
+        variants: {
+          update: [
+            { id: variant.id, prices: { update: priced(priceOf(variant)) } },
+          ],
+        },
+      },
       {
         variants: {
           update: [{ id: variant.id, slots: { create: [], delete: [] } }],
@@ -786,7 +803,7 @@ describe.concurrent("Packs", () => {
               ],
             },
           },
-          { id: missing, price: 10 },
+          { id: missing, prices: { update: priced(10) } },
         ],
       },
     });
@@ -881,7 +898,7 @@ describe.concurrent("Packs", () => {
         variants: {
           create: [
             {
-              price: 100,
+              prices: priced(100),
               attributeValueIds: [],
               stock: [{ ref: "box", quantityPerUnit: 1 }],
             },

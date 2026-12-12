@@ -9,6 +9,7 @@ import {
 import { localeColumns } from "../../locales/helpers/queries";
 import { translationProblems } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
+import { missingPriceLists } from "../../price-lists/helpers/queries";
 import {
   BundleCollectionNotFound,
   ProductCategoryNotFound,
@@ -58,6 +59,7 @@ export async function missingReferences(
     collectionsField,
     inventoryIds = [],
     offeredCollectionIds = [],
+    priceListIds = [],
     texts,
   }: {
     category?: unknown;
@@ -66,18 +68,19 @@ export async function missingReferences(
     collectionsField?: string;
     inventoryIds?: string[];
     offeredCollectionIds?: string[];
+    priceListIds?: string[];
     texts?: { [code in languageCode]?: unknown };
   },
 ) {
-  const [locales, collections, inventories, offered, ready] = await Promise.all(
-    [
+  const [locales, collections, inventories, offered, ready, priceLists] =
+    await Promise.all([
       texts ? tx.select(localeColumns).from(localeTable) : [],
       missingFrom(tx, collectionTable, collectionIds),
       missingFrom(tx, inventoryTable, inventoryIds),
       missingFrom(tx, collectionTable, offeredCollectionIds),
       readyStocks(tx, inventoryIds),
-    ],
-  );
+      missingPriceLists(tx, priceListIds),
+    ]);
   return [
     ...(texts
       ? translationProblems(locales, {
@@ -93,5 +96,6 @@ export async function missingReferences(
     ...(inventories.length ? [new StockNotFound(inventories)] : []),
     ...(offered.length ? [new BundleCollectionNotFound(offered)] : []),
     ...(ready.length ? [new ReadyStockInBundle(ready)] : []),
+    ...priceLists,
   ];
 }
