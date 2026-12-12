@@ -29,6 +29,32 @@ A PATCH edits a nested collection with `{ create?, update?, delete? }`, built by
 - 404 is for the resource in the URL, 422 for a body reference that does not resolve, with its ids or locales, and 409 for a state conflict (stale version, language already there).
 - A single PATCH lists every unresolved reference at once in `PATCH_REJECTED` (`details.problems`), through `patchProblem()`.
 
+## Working environment
+
+- One thread, one worktree from `origin/main`, one PR. Never commit from a checkout another session uses.
+- `bun scripts/thread-env.ts up` gives the worktree its own Postgres and points its `apps/server/.env` at it (`--copy-dev` fills it with a copy of the dev database, for browser checks and queries at real size). The pre-push hook runs against it. Never migrate or seed the shared dev database, and never push with `--no-verify`.
+- `bun scripts/worktree-clean.ts` lists the worktrees and branches whose PR is merged; `--apply` removes them.
+
+## New features
+
+Before any code, write a spec artifact: the data model, the phases, how two market products solve it (Shopify, Medusa, Katana...), and the open decisions numbered Q1..Qn. Code starts once the user has validated it. Each phase is one PR from `origin/main`, under 100 files so the review bot still reads it. A design change found mid-PR goes back to the spec first.
+
+## Before saying "ready"
+
+Run the `ready-check` skill. "Ready", "done" or "tested" means all of these hold:
+
+1. The effect is proven, not a signal: for each promised behaviour, the request and response, the database row, or a screenshot of the real flow. "Tests pass" and "CI green" prove nothing on their own; check that CI ran the test job.
+2. Every surface the change touches is covered, and the reply names the ones it does not touch: server routes, MCP tools, OpenAPI (no open `additionalProperties`), dashboard, storefront, translations (text and `alt`), seed, migrations on a copy of real data.
+3. UI is checked in a production build (`bun run build`, then the app), not only in dev.
+4. A list, search or query change is timed on the copied dev data (`thread-env up --copy-dev`), not only on test fixtures.
+5. The `reviewer` agent has read the diff and the spec, without your conclusions, and every blocker it found is fixed. Report how many it found.
+6. A defect found inside the scope is fixed, not offered ("tell me if you want me to fix it"). Do the setup yourself (secrets in env files, remotes, deploy config); ask only before destructive or outward-facing actions.
+7. A breaking API change states its deploy order (server first or clients first) in the PR description.
+
+## Delegating
+
+Brief a subagent or child thread with the `brief` skill. Models: Opus 5.5 at high effort by default, for design, implementation and review. Fable 5.2 only for very hard architecture work or reviews (a multi-PR plan, cross-store isolation, auth, concurrency), as a second opinion from another model.
+
 ## Infrastructure
 
 `sst.config.ts` keeps the names that key its state, even where they still say `spice-world`: the app name, and the first argument of every resource (its Pulumi name). Renaming one deletes and recreates the resource, and for `spice-world-db` that is the production database. Rename a resource's own `name` property instead, or move it with `aliases`, and check that `sst diff --stage production` replaces and deletes nothing.
