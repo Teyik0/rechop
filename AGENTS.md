@@ -37,23 +37,23 @@ A PATCH edits a nested collection with `{ create?, update?, delete? }`, built by
 
 ## New features
 
-Before any code, write a spec artifact: the data model, the phases, how two market products solve it (Shopify, Medusa, Katana...), and the open decisions numbered Q1..Qn. Code starts once the user has validated it. Each phase is one PR from `origin/main`, under 100 files so the review bot still reads it. A design change found mid-PR goes back to the spec first.
+Before any code, write a spec artifact: the data model, the phases, how two market products solve it (Shopify, Medusa, Katana...), and the open decisions numbered Q1..Qn. Code starts once the user has validated it: features coded before a validated spec were redone (#38). Each phase is one PR from `origin/main`, under 100 files so the review bot still reads it.
 
 ## Before saying "ready"
 
-Run the `ready-check` skill. "Ready", "done" or "tested" means all of these hold:
+These are the completion criteria; how you meet them is up to you. Past threads said "done" on a signal (a 200, green CI, a dev page) while the effect was missing, and the user found the gaps.
 
-1. The effect is proven, not a signal: for each promised behaviour, the request and response, the database row, or a screenshot of the real flow. "Tests pass" and "CI green" prove nothing on their own; check that CI ran the test job.
-2. Every surface the change touches is covered, and the reply names the ones it does not touch: server routes, MCP tools, OpenAPI (no open `additionalProperties`), dashboard, storefront, translations (text and `alt`), seed, migrations on a copy of real data.
-3. UI is checked in the browser, with a screenshot. A change to SSR, hydration, translations or routing is also checked in a production build (`bun run build`, then the app), not only in dev.
-4. A list, search or query change is timed on the copied dev data (`thread-env up --copy-dev`), not only on test fixtures.
-5. The `reviewer` agent has read the diff and the spec, without your conclusions, and every blocker it found is fixed. Report how many it found.
-6. A defect found inside the scope is fixed, not offered ("tell me if you want me to fix it"). Do the setup yourself (secrets in env files, remotes, deploy config); ask only before destructive or outward-facing actions.
-7. A breaking API change states its deploy order (server first or clients first) in the PR description.
+- The effect is shown: the response and the row it wrote, the refused call after a revoke, a screenshot after the click. Green CI counts once you checked the test job ran.
+- Each surface the change could touch is done or named as untouched: routes and OpenAPI, MCP tools, dashboard, storefront, translations (text, `alt`), seed, migrations on real data. Each of these was once found missing by the user.
+- A change to SSR, hydration, translations or routing is also checked in a production build: Paraglide and hydration bugs showed only there.
+- A list, search or query change is timed on real-size data (`thread-env up --copy-dev`): a search over 490K variants timed out only in preview.
+- A change to auth, store isolation, locks or derived data, or a feature spanning many files, gets one final review by the `reviewer` agent, given the spec and not your conclusions. Authors never found those blockers; a fresh reviewer did. Skip it for small, local changes.
+- A defect found inside the scope is fixed, not offered. Setup steps (env secrets, remotes) are yours, except destructive or outward-facing ones.
+- A breaking API change states its deploy order in the PR: `locale` turning required caused a 500 in production.
 
 ## Delegating
 
-Brief a subagent or child thread with the `brief` skill. Use Opus 5.5 at high effort by default, for design, implementation and review. Use Fable 5.2 instead only for very hard architecture or review work: a multi-PR plan, cross-store isolation, auth, concurrency.
+Delegate when parts are independent (one spec phase each, in parallel) or when reading many files would only bring back a conclusion; otherwise work yourself. A child knows only its brief: give it the goal and why, the spec, the decisions already made, and what "ready" means. Each child works in its own worktree with its own `thread-env`. Use Opus 5.5 at high effort by default. Use Fable 5.2 instead only for very hard architecture or review work: a multi-PR plan, cross-store isolation, auth, concurrency.
 
 ## Infrastructure
 
