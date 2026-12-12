@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { orderService } from "@rechop/server/modules/orders/service";
+import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 
 import { testDb } from "../setup";
@@ -20,9 +20,9 @@ import {
 } from "../utils/helper";
 
 await mockUtapi();
-const api = treaty(productsRouter, {
-  headers: { cookie: await createSessionCookie(testDb) },
-});
+const headers = { cookie: await createSessionCookie(testDb) };
+const api = treaty(productsRouter, { headers });
+const ordersApi = treaty(ordersRouter, { headers });
 
 describe.concurrent("DELETE /products/:id - Integration Tests", () => {
   const filePath1 = `${import.meta.dir}/../public/cumin.webp`;
@@ -94,24 +94,19 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
       "FULFILLED",
       { shippingStatus: "SHIPPED" },
     );
-    const placed = await orderService.getById({
-      organizationId: testDb.shopOrganizationId,
-      id: order.id,
-    });
-    if (placed instanceof Error) {
-      throw placed;
-    }
+    const { data: placed, error } = await ordersApi
+      .orders({ id: order.id })
+      .get();
+    expect(error).toBeNull();
+    expectDefined(placed);
     const [line] = placed.items;
     expectDefined(line?.productId);
 
     const { status } = await api.products({ id: line.productId }).delete();
     expect(status).toBe(200);
-    expect(
-      await orderService.getById({
-        organizationId: testDb.shopOrganizationId,
-        id: order.id,
-      }),
-    ).toMatchObject({
+    const kept = await ordersApi.orders({ id: order.id }).get();
+    expect(kept.error).toBeNull();
+    expect(kept.data).toMatchObject({
       items: [
         {
           id: line.id,

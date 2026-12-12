@@ -12,7 +12,9 @@
     "cache:clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules && bun pm cache rm",
     "iup": "bun update --interactive --recursive",
     "knip": "knip",
-    "lint:comments": "bun lint/no-new-comments.ts"
+    "lint:comments": "bun lint/no-new-comments.ts",
+    "thread-env": "bun scripts/thread-env.ts",
+    "worktree:clean": "bun scripts/worktree-clean.ts"
   },
   "workspaces": [
     "apps/*",

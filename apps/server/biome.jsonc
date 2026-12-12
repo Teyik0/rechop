@@ -35,7 +35,14 @@
     },
     {
       "includes": ["tests/**"],
-      "plugins": ["../../lint/api-error-assertions.grit"],
+      "plugins": [
+        "../../lint/api-error-assertions.grit",
+        "../../lint/tests-through-api.grit",
+      ],
+    },
+    {
+      "includes": ["src/modules/*/model.ts"],
+      "plugins": ["../../lint/browser-safe-models.grit"],
     },
     {
       "includes": ["src/modules/**/errors.ts"],

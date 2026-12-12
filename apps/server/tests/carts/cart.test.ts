@@ -3,10 +3,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { cartRouter } from "@rechop/server/modules/carts";
+import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
-import { discountService } from "@rechop/server/modules/discounts/service";
 import { orderService } from "@rechop/server/modules/orders/service";
-import { productService } from "@rechop/server/modules/products/service";
+import { productsRouter } from "@rechop/server/modules/products";
 import { eq, sql } from "drizzle-orm";
 
 import { orderTable, productTable } from "../../drizzle/schema";
@@ -28,6 +28,10 @@ import {
 } from "../utils/helper";
 import { serveDomains } from "../utils/stores";
 
+const adminHeaders = { cookie: await createSessionCookie(testDb) };
+const admin = treaty(discountRouter, { headers: adminHeaders });
+const catalog = treaty(productsRouter, { headers: adminHeaders });
+
 const shopper = async () =>
   treaty(cartRouter, {
     headers: {
@@ -48,16 +52,14 @@ const versionOf = async (productId: string) => {
 const createDiscount = async (
   rule: Omit<DiscountModel.postBody, "translations" | "codes">,
 ) => {
-  const created = await discountService.post({
-    organizationId: testDb.shopOrganizationId,
+  const { data, error } = await admin.discounts.post({
     translations: named("cart discount"),
     codes: { code: `C${randomLowerString(12).toUpperCase()}` },
     ...rule,
   });
-  if (created instanceof Error) {
-    throw created;
-  }
-  const [first] = created.response.codes;
+  expect(error).toBeNull();
+  expectDefined(data);
+  const [first] = data.codes;
   expectDefined(first);
   return first.code;
 };
@@ -335,13 +337,13 @@ describe.concurrent("cart", () => {
       { query: { locale: LOCALE } },
     );
 
-    const repriced = await productService.patch({
-      organizationId: testDb.shopOrganizationId,
-      id: variant.productId,
-      expectedVersion: await versionOf(variant.productId),
-      variants: { update: [{ id: variant.id, price: 1500 }] },
-    });
-    expect(repriced).not.toBeInstanceOf(Error);
+    const repriced = await catalog
+      .products({ id: variant.productId })
+      .patch(
+        { variants: { update: [{ id: variant.id, price: 1500 }] } },
+        { headers: { "x-version": await versionOf(variant.productId) } },
+      );
+    expect(repriced.error).toBeNull();
     const afterPrice = await api
       .stores({ storeId: spiceWorldStoreId })
       .cart.get({
@@ -352,13 +354,13 @@ describe.concurrent("cart", () => {
       subtotalAmount: 1500,
     });
 
-    const archived = await productService.patch({
-      organizationId: testDb.shopOrganizationId,
-      id: variant.productId,
-      expectedVersion: await versionOf(variant.productId),
-      status: "ARCHIVED",
-    });
-    expect(archived).not.toBeInstanceOf(Error);
+    const archived = await catalog
+      .products({ id: variant.productId })
+      .patch(
+        { status: "ARCHIVED" },
+        { headers: { "x-version": await versionOf(variant.productId) } },
+      );
+    expect(archived.error).toBeNull();
     const afterArchive = await api
       .stores({ storeId: spiceWorldStoreId })
       .cart.get({
@@ -370,10 +372,8 @@ describe.concurrent("cart", () => {
       blockedBy: `Variant ${variant.id} is not available for purchase`,
     });
 
-    await productService.delete({
-      organizationId: testDb.shopOrganizationId,
-      id: variant.productId,
-    });
+    const deleted = await catalog.products({ id: variant.productId }).delete();
+    expect(deleted.error).toBeNull();
     const afterDelete = await api
       .stores({ storeId: spiceWorldStoreId })
       .cart.get({

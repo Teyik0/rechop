@@ -1,0 +1,12 @@
+language js
+
+or {
+  JsModuleSource(),
+  `import($source)` where { $source <: JsStringLiteralExpression() }
+} as $module where {
+  $module <: not within `import type $_ from $_`,
+  $module <: not within `export type { $_ } from $_`,
+  $module <: not within `export type * from $_`,
+  $module <: not r"(?:import\()?[\"'](?:elysia|typebox|\./constants|\.\./shared|\.\./[a-z-]+/(?:model|constants))[\"']\)?",
+  register_diagnostic(span=$module, message="The dashboard bundles model.ts for the browser: import only elysia, typebox, ../shared, and other modules' model.ts or constants.ts")
+}

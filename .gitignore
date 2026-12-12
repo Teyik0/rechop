@@ -69,3 +69,6 @@ yarn.lock
 
 # Agent worktrees
 .claude/worktrees/
+
+# Per-worktree Postgres (scripts/thread-env.ts)
+.thread-env/

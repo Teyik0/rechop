@@ -78,17 +78,14 @@ describe.concurrent("order refunds", () => {
 
   test("keeps the stock of a shipped order out of sale", async () => {
     const { order, variant } = await paidOrder();
-    await orderService.updateStatus({
-      organizationId: testDb.shopOrganizationId,
-      id: order.id,
-      status: "FULFILLED",
-    });
-    await orderService.updateShipping({
-      organizationId: testDb.shopOrganizationId,
-      id: order.id,
-      shippingStatus: "SHIPPED",
-      trackingNumber: "6A123",
-    });
+    const fulfilled = await admin
+      .orders({ id: order.id })
+      .status.patch({ status: "FULFILLED" });
+    expect(fulfilled.error).toBeNull();
+    const shipped = await admin
+      .orders({ id: order.id })
+      .shipping.patch({ shippingStatus: "SHIPPED", trackingNumber: "6A123" });
+    expect(shipped.error).toBeNull();
     expect((await refund(order.id)).data).toMatchObject({
       status: "REFUNDED",
     });

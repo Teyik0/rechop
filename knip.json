@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["bombardier", "stripe"],
+  "ignoreBinaries": ["bombardier", "brew", "stripe"],
   "workspaces": {
     "apps/server": {
       "entry": ["tests/**/*.test.ts", "load/*.ts"],
