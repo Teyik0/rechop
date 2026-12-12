@@ -17,6 +17,7 @@ import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import {
   changeOf,
+  formatAmounts,
   formatCount,
   formatDate,
   formatDay,
@@ -27,10 +28,11 @@ import {
 export type Period = OrderModel.revenueQuery["period"];
 export type revenueByPeriod = Record<Period, OrderModel.revenue>;
 export const PERIODS = Object.keys(OrderModel.REVENUE_DAYS) as Period[];
+type Series = OrderModel.revenue["currencies"][number];
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-const signed = (cents: number) =>
-  `${cents < 0 ? "−" : "+"}${formatPrice(Math.abs(cents))}`;
+const signed = (cents: number, currency: Series["currency"]) =>
+  `${cents < 0 ? "−" : "+"}${formatPrice(Math.abs(cents), currency)}`;
 
 function useLiveRevenue(period: Period, fallback: OrderModel.revenue) {
   const { data } = useQuery(api.orders.revenue.get.live({ query: { period } }));
@@ -50,26 +52,35 @@ export function Kpis({
       `kpis: facets payload without counts: ${JSON.stringify(users)}`,
     );
   }
-  const month = useLiveRevenue("30d", revenue);
-  const total = sum(month.days.map((day) => day.revenue));
-  const orders = sum(month.days.map((day) => day.orders));
-  const recent = month.days.slice(-14);
+  const month = useLiveRevenue("30d", revenue).currencies;
+  const totals = month.map(({ currency, days, previousRevenue }) => ({
+    currency,
+    amount: sum(days.map((day) => day.revenue)),
+    orders: sum(days.map((day) => day.orders)),
+    previousRevenue,
+    recent: days.slice(-14),
+  }));
+  const [only, ...others] = totals;
+  const single = only && !others.length ? only : undefined;
+  const orders = sum(totals.map((total) => total.orders));
   return (
     <Stats
       items={[
         {
           label: "Revenue · 30 Days",
-          value: formatPrice(total),
-          ...changeOf(total, month.previousRevenue),
-          trend: recent.map((day) => day.revenue),
+          value: formatAmounts(totals.filter(({ amount }) => amount)),
+          ...(single && changeOf(single.amount, single.previousRevenue)),
+          trend: single?.recent.map((day) => day.revenue),
         },
         {
           label: "Paid Orders · 30 Days",
           value: formatCount(orders),
-          hint: orders
-            ? `${formatPrice(Math.round(total / orders))} avg`
+          hint: single?.orders
+            ? `${formatPrice(Math.round(single.amount / single.orders), single.currency)} avg`
             : undefined,
-          trend: recent.map((day) => day.orders),
+          trend: (only?.recent ?? []).map((_, i) =>
+            sum(totals.map(({ recent }) => recent[i]?.orders ?? 0)),
+          ),
         },
         {
           label: "New Customers · 30 Days",
@@ -90,7 +101,10 @@ export function Kpis({
 
 export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
   const [period, setPeriod] = useState<Period>("30d");
-  const shown = useLiveRevenue(period, revenue[period]);
+  const [currency, setCurrency] = useState<Series["currency"]>();
+  const { currencies } = useLiveRevenue(period, revenue[period]);
+  const shown =
+    currencies.find((series) => series.currency === currency) ?? currencies[0];
   return (
     <Panel
       action={
@@ -98,6 +112,32 @@ export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
           <span className="text-muted-foreground hidden text-xs sm:inline">
             Paid &amp; fulfilled orders
           </span>
+          {currencies.length > 1 ? (
+            <ToggleGroup
+              aria-label="Currency"
+              className="bg-muted p-0.5"
+              onValueChange={([value]) => {
+                const next = currencies.find(
+                  (series) => series.currency === value,
+                );
+                if (next) {
+                  setCurrency(next.currency);
+                }
+              }}
+              spacing={0.5}
+              value={shown ? [shown.currency] : []}
+            >
+              {currencies.map((series) => (
+                <ToggleGroupItem
+                  className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground h-6 px-2 text-xs aria-pressed:shadow-xs"
+                  key={series.currency}
+                  value={series.currency}
+                >
+                  {series.currency}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          ) : null}
           <ToggleGroup
             aria-label="Period"
             className="bg-muted ml-auto p-0.5"
@@ -124,7 +164,11 @@ export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
       }
       title="Revenue"
     >
-      <RevenueChart {...shown} />
+      {shown ? (
+        <RevenueChart {...shown} />
+      ) : (
+        <p className="text-muted-foreground p-4 text-sm">No store sells yet.</p>
+      )}
     </Panel>
   );
 }
@@ -134,7 +178,7 @@ const niceCeil = (value: number) => {
   return Math.ceil(value / unit) * unit || unit;
 };
 
-function RevenueChart({ days, previousRevenue }: OrderModel.revenue) {
+function RevenueChart({ currency, days, previousRevenue }: Series) {
   const total = sum(days.map((day) => day.revenue));
   const top = niceCeil(Math.max(...days.map((day) => day.revenue)));
   const every = days.length <= 7 ? 1 : Math.round(days.length / 4);
@@ -157,13 +201,14 @@ function RevenueChart({ days, previousRevenue }: OrderModel.revenue) {
     <div className="flex flex-col gap-4 p-4">
       <p className="flex flex-wrap items-baseline gap-x-2">
         <span className="text-3xl font-semibold tracking-tight tabular-nums">
-          {formatPrice(total)}
+          {formatPrice(total, currency)}
         </span>
         {previousRevenue ? (
           <span
             className={`text-xs ${total < previousRevenue ? "text-destructive" : "text-success"}`}
           >
-            {signed(total - previousRevenue)} vs previous {days.length} days
+            {signed(total - previousRevenue, currency)} vs previous{" "}
+            {days.length} days
           </span>
         ) : null}
       </p>
@@ -172,17 +217,19 @@ function RevenueChart({ days, previousRevenue }: OrderModel.revenue) {
           aria-hidden="true"
           className="text-muted-foreground relative h-56 text-right text-[11px] tabular-nums"
         >
-          <span className="invisible block">{formatPriceShort(top)}</span>
+          <span className="invisible block">
+            {formatPriceShort(top, currency)}
+          </span>
           <span className="absolute top-0 right-0 -translate-y-1/2">
-            {formatPriceShort(top)}
+            {formatPriceShort(top, currency)}
           </span>
           <span className="absolute top-1/2 right-0 -translate-y-1/2">
-            {formatPriceShort(top / 2)}
+            {formatPriceShort(top / 2, currency)}
           </span>
           <span className="absolute right-0 bottom-0 translate-y-1/2">0</span>
         </div>
         <div
-          aria-label={`Daily revenue over the last ${days.length} days, ${formatPrice(total)} in total`}
+          aria-label={`Daily revenue over the last ${days.length} days, ${formatPrice(total, currency)} in total`}
           className={`flex h-56 items-end border-b bg-[linear-gradient(var(--color-border)_1px,transparent_1px)] bg-size-[100%_50%] [&:hover>*>*]:opacity-40 [&>*:hover>*]:opacity-100! ${days.length > 30 ? "gap-px" : "gap-1"}`}
           role="img"
         >
@@ -200,7 +247,7 @@ function RevenueChart({ days, previousRevenue }: OrderModel.revenue) {
               <TooltipContent className="flex-col items-start gap-0">
                 <span className="opacity-70">{formatDate(date)}</span>
                 <span className="font-semibold tabular-nums">
-                  {formatPrice(revenue)} ·{" "}
+                  {formatPrice(revenue, currency)} ·{" "}
                   {orders === 1 ? "1 order" : `${formatCount(orders)} orders`}
                 </span>
               </TooltipContent>
@@ -214,7 +261,7 @@ function RevenueChart({ days, previousRevenue }: OrderModel.revenue) {
               {days.map(({ date, revenue, orders }) => (
                 <tr key={formatDate(date)}>
                   <th scope="row">{formatDate(date)}</th>
-                  <td>{formatPrice(revenue)}</td>
+                  <td>{formatPrice(revenue, currency)}</td>
                   <td>
                     {orders === 1 ? "1 order" : `${formatCount(orders)} orders`}
                   </td>

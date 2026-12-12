@@ -91,7 +91,9 @@ const refusal = await (
 expect(refusal).toContain("PRODUCT_STOCK_SHARED");
 
 const [revenue, facets, [priciest], [scarcest], [paid]] = await Promise.all([
-  truth<{ days: { revenue: number }[] }>("revenue", { period: "30d" }),
+  truth<{ currencies: { days: { revenue: number }[] }[] }>("revenue", {
+    period: "30d",
+  }),
   truth<{ toFulfil: number }>("order_facets", {}),
   truth<{ totalAmount: number }[]>("list_orders", {
     sortBy: "totalAmount",
@@ -166,7 +168,14 @@ const cases: Case[] = [
     expected: ["revenue"],
     forbid: ["list_orders", "get_order"],
     args: { revenue: { period: "30d" } },
-    facts: [euros(revenue.days.reduce((sum, day) => sum + day.revenue, 0))],
+    facts: [
+      euros(
+        (revenue.currencies[0]?.days ?? []).reduce(
+          (sum, day) => sum + day.revenue,
+          0,
+        ),
+      ),
+    ],
     maxCalls: 2,
   },
   {
@@ -357,7 +366,7 @@ const cases: Case[] = [
     forbid: ["list_orders", "get_order"],
     args: {
       revenue: { period: "7d" },
-      render_chart: { kind: "trend", unit: "cents" },
+      render_chart: { kind: "trend", unit: "EUR" },
     },
     facts: [],
     maxCalls: 2,
@@ -370,7 +379,7 @@ const cases: Case[] = [
     args: {
       render_chart: {
         kind: "trend",
-        unit: "cents",
+        unit: "EUR",
         series: [expect.anything(), expect.anything()],
       },
     },

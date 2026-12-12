@@ -32,6 +32,7 @@ export const usersQuery = t.Omit(UserModel.getQuery, ["skip", "take"], {
   additionalProperties: false,
 });
 export type UsersQuery = UnwrapSchema<typeof usersQuery>;
+type Currency = NonNullable<UsersQuery["currency"]>;
 
 const FILTERS = [
   ["all", "All"],
@@ -130,7 +131,50 @@ export function JoinedFilter({ facets, state: [current, update] }: UsersState) {
   );
 }
 
-export function UsersToolbar({ facets, state }: UsersState) {
+function CurrencyPicker({
+  currencies,
+  currency,
+  update,
+}: {
+  currencies: Currency[];
+  currency: Currency;
+  update: QueryState<UsersQuery>[1];
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" />}>
+        Spent in {currency}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className={MENU_CONTENT}>
+        <FilterGroup>
+          <DropdownMenuRadioGroup
+            onValueChange={(value) =>
+              update({ currency: currencies.find((code) => code === value) })
+            }
+            value={currency}
+          >
+            {currencies.map((code) => (
+              <DropdownMenuRadioItem
+                className={MENU_ITEM}
+                key={code}
+                value={code}
+              >
+                {code}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </FilterGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export function UsersToolbar({
+  currencies,
+  currency,
+  facets,
+  state,
+}: UsersState & { currencies: Currency[]; currency?: Currency }) {
   const [current, update] = state;
 
   return (
@@ -186,6 +230,13 @@ export function UsersToolbar({ facets, state }: UsersState) {
           sortDir={current.sortDir ?? "desc"}
           sorts={SORTS}
         />
+        {currency && currencies.length > 1 ? (
+          <CurrencyPicker
+            currencies={currencies}
+            currency={currency}
+            update={update}
+          />
+        ) : null}
       </div>
       <ActiveFilters
         chips={[

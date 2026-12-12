@@ -5,7 +5,7 @@ import { t } from "elysia";
 import { Page } from "../../../../components/page";
 import { Stats } from "../../../../components/stats";
 import { api, authClient } from "../../../../lib/api";
-import { formatAgo, formatCount, formatPrice } from "../../../../lib/format";
+import { formatAgo, formatAmounts, formatCount } from "../../../../lib/format";
 import { countAll } from "../../orders/components/order-status";
 import {
   UserDanger,
@@ -83,14 +83,15 @@ export const route = defineRoute("/(dashboard)/users/$id/")
         <Stats
           items={[
             { label: "Paid Orders", value: formatCount(profile.ordersCount) },
-            { label: "Total Spent", value: formatPrice(profile.totalSpent) },
+            { label: "Total Spent", value: formatAmounts(profile.totalSpent) },
             {
               label: "Average Order",
-              value: profile.ordersCount
-                ? formatPrice(
-                    Math.round(profile.totalSpent / profile.ordersCount),
-                  )
-                : "—",
+              value: formatAmounts(
+                profile.totalSpent.map(({ amount, currency, orders }) => ({
+                  amount: Math.round(amount / orders),
+                  currency,
+                })),
+              ),
             },
             {
               label: "Last Order",

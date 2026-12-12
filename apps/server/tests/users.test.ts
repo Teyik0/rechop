@@ -95,7 +95,13 @@ describe.concurrent("users routes", () => {
       id: user.id,
       banned: false,
       ordersCount: 2,
-      totalSpent: paid.totalAmount + fulfilled.totalAmount,
+      totalSpent: [
+        {
+          currency: "EUR",
+          amount: paid.totalAmount + fulfilled.totalAmount,
+          orders: 2,
+        },
+      ],
       lastOrderAt: fulfilled.createdAt,
       lastActiveAt: session.updatedAt,
       providers: [],
@@ -210,6 +216,11 @@ describe.concurrent("users routes", () => {
         totalAmount: 1000,
         createdAt: new Date(2026, 0, 2),
       }),
+      createTestOrder(testDb, small.id, "PAID", {
+        currency: "USD",
+        totalAmount: 50_000,
+        createdAt: new Date(2025, 0, 1),
+      }),
     ]);
     const sorted = async (query: Partial<UserModel.getQuery>) =>
       (await api.users.get({ query: { search: tag, ...query } })).data?.map(
@@ -217,8 +228,9 @@ describe.concurrent("users routes", () => {
       );
     expect(
       await Promise.all([
-        sorted({ sortBy: "totalSpent", sortDir: "desc" }),
-        sorted({ sortBy: "totalSpent", sortDir: "asc" }),
+        sorted({ sortBy: "totalSpent", sortDir: "desc", currency: "EUR" }),
+        sorted({ sortBy: "totalSpent", sortDir: "asc", currency: "EUR" }),
+        sorted({ sortBy: "totalSpent", sortDir: "desc", currency: "USD" }),
         sorted({ sortBy: "lastOrderAt", sortDir: "desc" }),
         sorted({ sortBy: "lastOrderAt", sortDir: "asc" }),
         sorted({ sortBy: "name", sortDir: "desc" }),
@@ -226,10 +238,18 @@ describe.concurrent("users routes", () => {
     ).toEqual([
       [big.id, small.id, none.id],
       [none.id, small.id, big.id],
+      [small.id, ...[big.id, none.id].toSorted().toReversed()],
       [small.id, big.id, none.id],
       [big.id, small.id, none.id],
       [none.id, small.id, big.id],
     ]);
+    const { error } = await api.users.get({
+      query: { search: tag, sortBy: "totalSpent" },
+    });
+    expect(error).toMatchObject({
+      status: 422,
+      value: { code: "SPENT_SORT_WITHOUT_CURRENCY" },
+    });
   });
 
   test("pages newest first", async () => {

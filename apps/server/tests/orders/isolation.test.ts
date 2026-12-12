@@ -456,12 +456,17 @@ describe.concurrent("Sales isolation", () => {
     ]);
     expect(revenue.error).toBeNull();
     expect(
-      revenue.data?.days.filter((day) => day.revenue > 0 || day.orders > 0),
+      revenue.data?.currencies
+        .flatMap(({ days, previousRevenue }) => [
+          previousRevenue,
+          ...days.map((day) => day.revenue + day.orders),
+        ])
+        .filter((sum) => sum !== 0),
     ).toEqual([]);
-    expect(revenue.data?.previousRevenue).toBe(0);
     expect(facets.data).toMatchObject({
       status: { PAID: 0 },
-      revenue: 0,
+      revenue: [],
+      previousRevenue: [],
       paidOrders: 0,
       toFulfil: 0,
     });

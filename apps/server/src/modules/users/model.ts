@@ -1,5 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
+import { CURRENCIES } from "../price-lists/constants";
+import { sales } from "../price-lists/model";
 import { skip, t, take } from "../shared";
 
 export const role = t.Union([t.Literal("user"), t.Literal("admin")]);
@@ -21,6 +23,12 @@ export const getQuery = t.ObjectClosed({
     ]),
   ),
   sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
+  currency: t.Optional(
+    t.UnionEnum(CURRENCIES, {
+      description:
+        "Needed to sort by totalSpent: sorts by what each person spent in this currency.",
+    }),
+  ),
   skip,
   take: take(25),
 });
@@ -62,7 +70,7 @@ export const userListItem = t.ObjectClosed({
   banReason: t.Nullable(t.String()),
   banExpires: t.Nullable(t.Date()),
   ordersCount: t.Integer(),
-  totalSpent: t.Integer(),
+  totalSpent: sales,
   lastOrderAt: t.Nullable(t.Date()),
   lastActiveAt: t.Nullable(t.Date()),
   createdAt: t.Date(),

@@ -1,16 +1,6 @@
 import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
-import {
-  and,
-  count,
-  desc,
-  eq,
-  exists,
-  gt,
-  inArray,
-  sql,
-  sum,
-} from "drizzle-orm";
+import { and, count, desc, eq, exists, gt, inArray, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 import { status } from "elysia";
 
@@ -28,6 +18,7 @@ import {
   translationProblems,
 } from "../locales/helpers/translations";
 import { PAID_STATUSES } from "../orders/constants";
+import { perCurrencyTotals } from "../orders/helpers/sales";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { writeFailures } from "./constants";
 import {
@@ -135,7 +126,7 @@ export const discountService = {
       inArray(orderTable.status, PAID_STATUSES),
       gt(orderTable.createdAt, sql`now() - interval '30 days'`),
     );
-    const [[counts], [orders]] = await withTenant(
+    const [[counts], [orders], byCurrency] = await withTenant(
       organizationId,
       (tx) =>
         Promise.all([
@@ -166,17 +157,18 @@ export const discountService = {
                     .where(eq(orderDiscountTable.orderId, orderTable.id)),
                 ),
               ),
-              discountGiven:
-                sql<number>`coalesce(${sum(orderTable.discountAmount)}, 0)`.mapWith(
-                  Number,
-                ),
-              revenue:
-                sql<number>`coalesce(${sum(orderTable.totalAmount)}, 0)`.mapWith(
-                  Number,
-                ),
             })
             .from(orderTable)
             .where(recent),
+          tx
+            .select({
+              currency: orderTable.currency,
+              discountGiven: sql<number>`sum(${orderTable.discountAmount})::int`,
+              revenue: sql<number>`sum(${orderTable.totalAmount})::int`,
+            })
+            .from(orderTable)
+            .where(recent)
+            .groupBy(orderTable.currency),
         ]),
       SNAPSHOT,
     );
@@ -192,8 +184,7 @@ export const discountService = {
         ...stateCounts,
       },
       redemptions: orders?.redemptions ?? 0,
-      discountGiven: orders?.discountGiven ?? 0,
-      revenue: orders?.revenue ?? 0,
+      ...perCurrencyTotals(byCurrency),
       endingSoon,
     };
   },

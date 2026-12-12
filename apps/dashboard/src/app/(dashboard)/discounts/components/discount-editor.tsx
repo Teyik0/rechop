@@ -80,6 +80,7 @@ import { ConfirmDelete } from "../../../../components/confirm-delete";
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import {
+  formatAmounts,
   formatCount,
   formatDateTime,
   formatPrice,
@@ -389,7 +390,7 @@ function summaryOf(value: Fields) {
       ? `from ${formatCount(value.minQuantity)} eligible items`
       : undefined,
     value.minSubtotal
-      ? `from ${formatPrice(value.minSubtotal)} of eligible items`
+      ? `from ${formatPrice(value.minSubtotal, "EUR")} of eligible items`
       : "no minimum",
     value.combinable ? "combines with other combinable promotions" : undefined,
     value.type === "BUY_GET" && value.gift ? "added as a gift" : undefined,
@@ -1212,9 +1213,9 @@ function PerformanceCard({ discount }: { discount: Discount }) {
           <dt className="text-muted-foreground">Pending checkouts</dt>
           <dd className="text-right">{formatCount(stats.pending)}</dd>
           <dt className="text-muted-foreground">Discount given</dt>
-          <dd className="text-right">{formatPrice(stats.discountGiven)}</dd>
+          <dd className="text-right">{formatAmounts(stats.discountGiven)}</dd>
           <dt className="text-muted-foreground">Revenue</dt>
-          <dd className="text-right">{formatPrice(stats.revenue)}</dd>
+          <dd className="text-right">{formatAmounts(stats.revenue)}</dd>
         </dl>
         <Link
           className="text-sm font-medium underline-offset-2 hover:underline"
@@ -1385,7 +1386,7 @@ function ValueFields({ form, label }: { form: DiscountForm; label: Label }) {
                 onSubmit: ({ value }) =>
                   value >= 0 && value <= MAX_PRICE
                     ? undefined
-                    : `Enter 0 to ${formatPrice(MAX_PRICE)}`,
+                    : `Enter 0 to ${formatPrice(MAX_PRICE, "EUR")}`,
               }}
             >
               {(field) => (

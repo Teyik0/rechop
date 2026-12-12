@@ -615,8 +615,8 @@ describe.concurrent("orders routes", () => {
     const { data } = await admin.orders.facets.get({ query: { q: userId } });
     expect(data).toMatchObject({
       status: { PENDING: 1, PAID: 3, FULFILLED: 2, CANCELLED: 1, REFUNDED: 1 },
-      revenue: 6000,
-      previousRevenue: 4000,
+      revenue: [{ currency: "EUR", amount: 6000, orders: 3 }],
+      previousRevenue: [{ currency: "EUR", amount: 4000, orders: 1 }],
       paidOrders: 3,
       toFulfil: 3,
       toShip: 1,
@@ -736,8 +736,8 @@ describe.concurrent("orders routes", () => {
     expect(data).toMatchObject({
       status: { PENDING: 0, PAID: 1, FULFILLED: 1, CANCELLED: 0, REFUNDED: 0 },
       shipping: { PENDING: 1, SHIPPED: 1, DELIVERED: 0 },
-      revenue: 9000,
-      previousRevenue: 2000,
+      revenue: [{ currency: "EUR", amount: 9000, orders: 3 }],
+      previousRevenue: [{ currency: "EUR", amount: 2000 }],
       paidOrders: 3,
       toFulfil: 1,
       toShip: 1,

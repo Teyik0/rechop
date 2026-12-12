@@ -8,6 +8,8 @@ import {
   userTable,
 } from "../../../../drizzle/schema";
 import { PAID_STATUSES } from "../../orders/constants";
+import { perCurrency } from "../../orders/helpers/sales";
+import type { currency, sales } from "../../price-lists/model";
 import { banned } from "./queries";
 
 const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
@@ -32,7 +34,13 @@ export const listColumns = {
   banReason: userTable.banReason,
   banExpires: userTable.banExpires,
   ordersCount: sql`${paidOrders({ value: count() })}`.mapWith(Number),
-  totalSpent: sql<number>`coalesce(${paidOrders({ value: sum(orderTable.totalAmount) })}, 0)::int`,
+  totalSpent: perCurrency<sales>(
+    paidOrders({
+      currency: orderTable.currency,
+      amount: sql<number>`sum(${orderTable.totalAmount})::int`.as("amount"),
+      orders: sql<number>`count(*)::int`.as("orders"),
+    }).groupBy(orderTable.currency),
+  ),
   lastOrderAt: sql<Date | null>`${paidOrders({
     value: max(orderTable.createdAt),
   })}`.mapWith(orderTable.createdAt),
@@ -49,7 +57,6 @@ export const paidStats = new QueryBuilder()
   .select({
     userId: orderTable.userId,
     ordersCount: count().as("ordersCount"),
-    totalSpent: sum(orderTable.totalAmount).as("totalSpent"),
     lastOrderAt: max(orderTable.createdAt).as("lastOrderAt"),
   })
   .from(orderTable)
@@ -66,11 +73,38 @@ export const activity = new QueryBuilder()
   .groupBy(sessionTable.userId)
   .as("activity");
 
+export const spentIn = (spent: currency) =>
+  new QueryBuilder()
+    .select({
+      userId: orderTable.userId,
+      amount: sum(orderTable.totalAmount).as("amount"),
+    })
+    .from(orderTable)
+    .where(
+      and(
+        inArray(orderTable.status, PAID_STATUSES),
+        eq(orderTable.currency, spent),
+      ),
+    )
+    .groupBy(orderTable.userId)
+    .as("spent");
+
+export const spentBy = (spent: currency) =>
+  sql`coalesce((${new QueryBuilder()
+    .select({ amount: sum(orderTable.totalAmount) })
+    .from(orderTable)
+    .where(
+      and(
+        eq(orderTable.userId, userTable.id),
+        inArray(orderTable.status, PAID_STATUSES),
+        eq(orderTable.currency, spent),
+      ),
+    )}), 0)`;
+
 export const sortKeys = {
   createdAt: userTable.createdAt,
   name: userTable.name,
   ordersCount: sql`coalesce(${paidStats.ordersCount}, 0)`,
-  totalSpent: sql`coalesce(${paidStats.totalSpent}, 0)`,
   lastOrderAt: paidStats.lastOrderAt,
   lastActiveAt: activity.lastActiveAt,
 };
