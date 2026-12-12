@@ -1,0 +1,23 @@
+apps/server/tests/products/stock.test.ts
+  s_345daba5e2e00e::t_0d8186132b6cea 1412-1415,1417-1419
+apps/server/tests/carts/cart.test.ts
+  s_345daba5e2e00e::t_0d8186132b6cea 340-343,345-347
+apps/server/tests/products/consistency.test.ts
+  s_345daba5e2e00e::t_0d8186132b6cea 610-613,615-617
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3c2ccf48ce6d352cc51e855d54157d789c587861",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
