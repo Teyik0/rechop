@@ -69,7 +69,7 @@ import {
   setCollections,
 } from "./collections";
 import { uploadImages, writeImages } from "./images";
-import { refreshListing, refreshPerUnit } from "./listing";
+import { lockShelves, refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
 import { emptyReadyStocks } from "./ready";
@@ -301,6 +301,7 @@ export async function postBundle(
         if (untranslated) {
           return untranslated;
         }
+        await lockShelves(tx, organizationId, "share");
         const unknownList = await lockPriceLists(tx, pricedLists(vOps));
         if (unknownList) {
           return unknownList;

@@ -11,7 +11,7 @@ import {
 } from "../../../drizzle/schema";
 import { PriceListUnknown, StoreCurrencyMismatch } from "../price-lists/errors";
 import { lockPriceLists } from "../price-lists/helpers/queries";
-import { refreshListing } from "../products/helpers/listing";
+import { lockShelves, refreshListing } from "../products/helpers/listing";
 import {
   StoreHandleReserved,
   StoreHandleTaken,
@@ -56,6 +56,7 @@ export const storeService = {
         if (offline.length > 0) {
           return new StoreLocaleOffline("locales", offline);
         }
+        await lockShelves(tx, organizationId, "no key update");
         const unknown = await lockPriceLists(tx, [priceListId], "priceListId");
         if (unknown) {
           return unknown;
@@ -102,6 +103,9 @@ export const storeService = {
       [StoreCurrencyMismatch, PriceListUnknown],
       withTenant(organizationId, async (tx) => {
         const live = await lockLiveLocales(tx);
+        if (priceListId) {
+          await lockShelves(tx, organizationId, "no key update");
+        }
         const [store] = await tx
           .select({
             name: storeTable.name,

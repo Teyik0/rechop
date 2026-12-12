@@ -34,6 +34,7 @@ import type * as OrderModel from "../../orders/model";
 import { storePricing } from "../../price-lists/helpers/queries";
 import type { ListPricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
+import type { StoreNotFound } from "../../stores/errors";
 import type * as CartModel from "../model";
 
 export const liveVariants = (tx: Tx, variantIds: string[]) =>
@@ -216,15 +217,16 @@ export async function readPricedCart(
   tx: Tx,
   cart: CartKey,
   locale: languageCode,
-): Promise<CartModel.cart> {
+): Promise<CartModel.cart | StoreNotFound> {
+  const pricing = await storePricing(tx, cart.storeId);
+  if (pricing instanceof Error) {
+    return pricing;
+  }
   const code = await readCode(tx, cart);
-  return await priceItems(
-    tx,
-    await readItems(tx, cart),
-    locale,
-    await storePricing(tx, cart.storeId),
-    { code, userId: cart.userId },
-  );
+  return await priceItems(tx, await readItems(tx, cart), locale, pricing, {
+    code,
+    userId: cart.userId,
+  });
 }
 
 async function readCartOffers(

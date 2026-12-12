@@ -178,19 +178,17 @@ export const orderService = {
       const quoted = await withTenant(
         organizationId,
         async (tx) => {
+          const pricing = await storePricing(tx, storeId);
+          if (pricing instanceof Error) {
+            return pricing;
+          }
           const offers = await readCode(tx);
           if (offers instanceof Error) {
             return offers;
           }
           return priceCart(
             lineItems,
-            await readOffered(
-              tx,
-              lineItems,
-              offers,
-              locale,
-              await storePricing(tx, storeId),
-            ),
+            await readOffered(tx, lineItems, offers, locale, pricing),
             offers,
           );
         },
@@ -272,7 +270,10 @@ export const orderService = {
         catchConstraints(
           [DiscountExhausted, DiscountHeld],
           withTenant(organizationId, async (tx) => {
-            const pricing = await storePricing(tx, storeId);
+            const pricing = await storePricing(tx, storeId, true);
+            if (pricing instanceof Error) {
+              return pricing;
+            }
             const seen = await readLines(tx, quoteItems, locale, pricing);
             const locked = await lockStock(tx, lineInventories(seen));
             await tx

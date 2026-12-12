@@ -14,6 +14,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import type { PgSelect } from "drizzle-orm/pg-core";
 import { alias, QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
@@ -26,6 +27,7 @@ import {
   productTranslationTable,
   productVariantTable,
   storeListingTable,
+  storeTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import {
@@ -40,7 +42,11 @@ import {
 import type { languageCode } from "../../locales/model";
 import { LANGUAGES } from "../../locales/model";
 import { priceMapOf } from "../../price-lists/model";
-import { ProductNotFound } from "../errors";
+import {
+  ListingStoreNotFound,
+  PriceSortWithoutStore,
+  ProductNotFound,
+} from "../errors";
 import type * as ProductModel from "../model";
 import { bundleVariantView, stateOf } from "./bundle-view";
 import { choiceDraws, collectionPacks } from "./choice";
@@ -182,14 +188,67 @@ const sortKeys = {
   position: [collectionProductTable.position],
 } satisfies Record<SortKey, unknown[]>;
 
-export const listingOrder = (sort: SortKey, sortDir?: "asc" | "desc") => {
+const PRICE_SORTS = new Set<SortKey>(["priceMin", "priceMax"]);
+
+export const listingOrder = (
+  sort: SortKey,
+  sortDir?: "asc" | "desc",
+  unpriced = false,
+) => {
   const direction = sortDir === "desc" ? desc : asc;
+  const nullable = sort === "level" || (unpriced && PRICE_SORTS.has(sort));
   return sortKeys[sort].map((key, index) =>
-    sort === "level" && index === 0
+    nullable && index === 0
       ? sql`${direction(key)} nulls last`
       : direction(key),
   );
 };
+
+export const sortsByPrice = (sort?: SortKey) =>
+  sort !== undefined && PRICE_SORTS.has(sort);
+
+export async function storeProblem(
+  tx: Pick<Tx, "select">,
+  {
+    shelf,
+    storeId,
+    sortBy,
+  }: { shelf?: string; storeId?: string; sortBy?: SortKey },
+) {
+  if (!(shelf || storeId)) {
+    return sortsByPrice(sortBy) ? new PriceSortWithoutStore() : undefined;
+  }
+  if (!storeId) {
+    return;
+  }
+  const [store] = await tx
+    .select({ id: storeTable.id })
+    .from(storeTable)
+    .where(eq(storeTable.id, storeId));
+  return store ? undefined : new ListingStoreNotFound(storeId);
+}
+
+export function joinStore<T extends PgSelect>(
+  select: T,
+  { shelf, storeId }: { shelf?: string; storeId?: string },
+) {
+  if (shelf) {
+    select.innerJoin(storeListingTable, shelved(shelf));
+  } else if (storeId) {
+    select.leftJoin(storeListingTable, shelved(storeId));
+  }
+}
+
+export const storePrices = (storeId: string | undefined) =>
+  storeId
+    ? {
+        priceMin: storeListingTable.priceMin,
+        priceMax: storeListingTable.priceMax,
+      }
+    : {
+        priceMin: sql<number | null>`null`,
+        priceMax: sql<number | null>`null`,
+      };
 
 export const shelved = (storeId: string) =>
   and(
@@ -222,7 +281,7 @@ export const listingFilters = ({
   stock,
   untranslated,
   bundleOnly,
-  storeId,
+  shelf,
 }: Pick<
   ProductModel.getQuery,
   | "locale"
@@ -233,10 +292,10 @@ export const listingFilters = ({
   | "stock"
   | "untranslated"
   | "bundleOnly"
-> & { kind?: ProductModel.productKind; storeId?: string }) =>
+> & { kind?: ProductModel.productKind; shelf?: string }) =>
   and(
     productStatus && eq(productTable.status, productStatus),
-    storeId ? gt(storeListingTable.variantCount, 0) : undefined,
+    shelf ? gt(storeListingTable.variantCount, 0) : undefined,
     bundleOnly
       ? exists(bundleOnlyVariants(bundleOnly === "unsold" ? unsold : undefined))
       : undefined,

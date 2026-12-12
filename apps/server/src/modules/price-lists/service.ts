@@ -5,6 +5,7 @@ import { status } from "elysia";
 import { priceListTable } from "../../../drizzle/schema";
 import {
   PriceListInUse,
+  PriceListLimit,
   PriceListNameTaken,
   PriceListNotFound,
 } from "./errors";
@@ -32,7 +33,7 @@ export const priceListService = {
     currency,
   }: PriceListModel.postBody & { organizationId: string }) {
     const list = await catchConstraints(
-      [PriceListNameTaken],
+      [PriceListNameTaken, PriceListLimit],
       withTenant(organizationId, async (tx) => {
         const id = Bun.randomUUIDv7();
         await tx.insert(priceListTable).values({ id, name, currency });

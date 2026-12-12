@@ -34,7 +34,7 @@ export const productsRouter = new Elysia({
       mcp: {
         name: "list_products",
         description:
-          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are per store: read them with get_product. untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
+          'List products. Use for product search, ranking and stock questions; use get_product only with an id from it. Prices are per store: send storeId for the price range each product sells at in that store, and to sort by priceMin or priceMax. untranslated: "<code>" keeps only products not yet translated into that language. Example: { locale: "fr", take: 5 }.',
       },
     },
     async ({ query, organizationId }) =>

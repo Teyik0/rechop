@@ -194,6 +194,13 @@ export const getQuery = t.ObjectClosed({
         "Admins only. some: products with a variant sold only inside packs. unsold: products with such a variant that no published pack holds.",
     }),
   ),
+  storeId: t.Optional(
+    t.String({
+      format: "uuid",
+      description:
+        "Admins only. Prices each product as this store sells it, in the store's currency: priceMin and priceMax stay null without it. Needed to sort by priceMin or priceMax.",
+    }),
+  ),
   sortBy: t.Optional(
     t.Union([
       t.Literal("name"),
@@ -201,6 +208,8 @@ export const getQuery = t.ObjectClosed({
       t.Literal("updatedAt"),
       t.Literal("stock"),
       t.Literal("level"),
+      t.Literal("priceMin"),
+      t.Literal("priceMax"),
     ]),
   ),
   sortDir: t.Optional(t.Union([t.Literal("asc"), t.Literal("desc")])),
@@ -623,6 +632,18 @@ export const productListItem = t.ObjectClosed({
     t.Integer({
       description:
         "Items in the smallest variant of a pack, all its slots' quantities added up; null for a single product.",
+    }),
+  ),
+  priceMin: t.Nullable(
+    t.Integer({
+      description:
+        "Lowest price the store in storeId sells this product at; null without storeId, or when the store sells none of its variants.",
+    }),
+  ),
+  priceMax: t.Nullable(
+    t.Integer({
+      description:
+        "Highest price the store in storeId sells this product at; null without storeId, or when the store sells none of its variants.",
     }),
   ),
   bundleOnlyCount: t.Integer({

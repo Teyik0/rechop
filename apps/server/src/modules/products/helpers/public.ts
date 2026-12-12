@@ -48,6 +48,7 @@ const publicSingle = (
   }: ProductModel.singleResult,
   locale: languageCode,
   { priceListId, currency }: ShopPrices,
+  sold: ReadonlySet<string>,
 ) => {
   const {
     translations: _translations,
@@ -58,7 +59,7 @@ const publicSingle = (
     variants.flatMap(({ bundles }) =>
       bundles.flatMap(({ id, status, translations }) => {
         const text = translations[locale];
-        return status === "PUBLISHED" && text
+        return status === "PUBLISHED" && text && sold.has(id)
           ? [[id, { id, ...text }] as const]
           : [];
       }),
@@ -174,15 +175,27 @@ const publicBundle = (
   ),
 });
 
+export const heldBy = (product: ProductModel.productResult) =>
+  product.kind === "BUNDLE"
+    ? []
+    : [
+        ...new Set(
+          product.variants.flatMap(({ bundles }) =>
+            bundles.map(({ id }) => id),
+          ),
+        ),
+      ];
+
 export const publicProduct = (
   product: ProductModel.productResult,
   locale: languageCode,
   store: ShopPrices,
   { stockState, variantCount, priceMin, priceMax }: Shelf,
+  sold: ReadonlySet<string>,
 ): ProductModel.publicProductResult => ({
   ...(product.kind === "BUNDLE"
     ? publicBundle(product, locale, store)
-    : publicSingle(product, locale, store)),
+    : publicSingle(product, locale, store, sold)),
   stockState,
   variantCount,
   priceMin,

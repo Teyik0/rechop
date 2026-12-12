@@ -87,16 +87,21 @@ export async function readPriceLists(
 export async function storePricing(
   tx: Pick<Tx, "select">,
   storeId: string,
-): Promise<PriceListModel.ListPricing> {
-  const [store] = await tx
+  locked = false,
+): Promise<PriceListModel.ListPricing | StoreNotFound> {
+  const read = tx
     .select({
       priceListId: storeTable.priceListId,
       currency: storeTable.currency,
     })
     .from(storeTable)
     .where(eq(storeTable.id, storeId));
+  const [store] = locked ? await read.for("share") : await read;
   if (!store) {
-    throw new StoreNotFound();
+    return new StoreNotFound();
+  }
+  if (locked) {
+    await lockPriceLists(tx, [store.priceListId]);
   }
   return store;
 }

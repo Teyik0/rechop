@@ -27,6 +27,7 @@ export const listQuery = ({
   sortDir,
   status,
   stock,
+  storeId,
 }: ProductsQuery) => ({
   bundleOnly,
   categories,
@@ -36,6 +37,7 @@ export const listQuery = ({
   sortDir,
   status,
   stock,
+  storeId,
 });
 
 export const STATUSES = ProductModel.productStatus.anyOf.map((s) => s.const);

@@ -47,6 +47,10 @@ export const cartService = {
     return await withTenant(
       organizationId,
       async (tx) => {
+        const pricing = await storePricing(tx, storeId);
+        if (pricing instanceof Error) {
+          return pricing;
+        }
         const live = new Set(
           (
             await liveVariants(
@@ -61,7 +65,7 @@ export const cartService = {
             .filter(({ variantId }) => live.has(variantId))
             .map((item) => ({ ...item, id: null, addedBy: null })),
           locale,
-          await storePricing(tx, storeId),
+          pricing,
         );
       },
       SNAPSHOT,
@@ -188,8 +192,12 @@ export const cartService = {
         await writeCartSelections(tx, {
           set: { cart, combine: "max", lines: kept },
         });
+        const merged = await readPricedCart(tx, cart, locale);
+        if (merged instanceof Error) {
+          return merged;
+        }
         return {
-          cart: await readPricedCart(tx, cart, locale),
+          cart: merged,
           skipped: [
             ...new Set(
               items.flatMap(({ variantId }, index) =>

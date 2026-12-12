@@ -1,6 +1,7 @@
 import { HTTPError } from "elysia";
 
 import { unresolved } from "../errors";
+import { MAX_PRICE_LISTS } from "./constants";
 
 export class PriceListNotFound extends HTTPError.id(
   "PRICE_LIST_NOT_FOUND",
@@ -15,6 +16,14 @@ export class PriceListNameTaken extends HTTPError.id(
 ) {
   static readonly constraints = ["23505:PriceList_organizationId_name_key"];
   override readonly detail = "Another price list already has this name";
+}
+
+export class PriceListLimit extends HTTPError.id(
+  "PRICE_LIST_LIMIT",
+  "Conflict",
+) {
+  static readonly constraints = ["23514:PriceList_limit_check"];
+  override readonly detail = `An organization has at most ${MAX_PRICE_LISTS} price lists: delete one it no longer needs first.`;
 }
 
 export class PriceListInUse extends HTTPError.id(

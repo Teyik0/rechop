@@ -83,13 +83,12 @@ export async function patchedItems(
   if (!touched.size) {
     return result;
   }
+  const pricing = await storePricing(tx, cart.storeId);
+  if (pricing instanceof Error) {
+    return pricing;
+  }
   const priced = keyed(next);
-  const { lines, issues } = await checkItems(
-    tx,
-    priced,
-    locale,
-    await storePricing(tx, cart.storeId),
-  );
+  const { lines, issues } = await checkItems(tx, priced, locale, pricing);
   const issue = priced
     .filter((_, index) => touched.has(next[index] as (typeof next)[number]))
     .map(({ key }) => issues.get(key))

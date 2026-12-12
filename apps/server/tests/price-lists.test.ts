@@ -6,6 +6,7 @@ import { cartRouter } from "@rechop/server/modules/carts";
 import { priceListRouter } from "@rechop/server/modules/price-lists";
 import type * as PriceListModel from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 
 import {
@@ -430,6 +431,96 @@ describe.concurrent("Price lists", () => {
     await expectNoDrift(testDb);
   });
 
+  test("prices the admin product list as a chosen store sells it", async () => {
+    const [list, pro, other] = await Promise.all([
+      createList(),
+      createList(),
+      createMember(testDb),
+    ]);
+    const [cheap, dear, unsold, store] = await Promise.all([
+      createProduct([{ priceListId: list.id, amount: 300 }]),
+      createProduct([{ priceListId: list.id, amount: 900 }]),
+      createProduct([{ priceListId: pro.id, amount: 100 }]),
+      createStore(list.id),
+    ]);
+    const ids = [cheap, dear, unsold].map(({ product }) => product.id);
+    const listed = async (
+      extra: Pick<ProductModel.getQuery, "storeId" | "sortBy" | "sortDir">,
+    ) => {
+      const { data, error } = await products.get({
+        query: { locale: LOCALE, ids, ...extra },
+      });
+      expect(error).toBeNull();
+      return data?.map(({ id, priceMin, priceMax }) => ({
+        id,
+        priceMin,
+        priceMax,
+      }));
+    };
+
+    expect(
+      await listed({ storeId: store.id, sortBy: "priceMin", sortDir: "asc" }),
+    ).toEqual([
+      { id: cheap.product.id, priceMin: 300, priceMax: 300 },
+      { id: dear.product.id, priceMin: 900, priceMax: 900 },
+      { id: unsold.product.id, priceMin: null, priceMax: null },
+    ]);
+    expect(
+      (
+        await listed({
+          storeId: store.id,
+          sortBy: "priceMax",
+          sortDir: "desc",
+        })
+      )?.map(({ id }) => id),
+    ).toEqual([dear.product.id, cheap.product.id, unsold.product.id]);
+    expect(
+      (await listed({ sortBy: "updatedAt" }))?.map(({ priceMin, priceMax }) => [
+        priceMin,
+        priceMax,
+      ]),
+    ).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+
+    const { error: unsorted } = await products.get({
+      query: { locale: LOCALE, sortBy: "priceMin" },
+    });
+    expect(unsorted?.status).toBe(422);
+    expect(unsorted?.value).toMatchObject({ code: "PRICE_SORT_WITHOUT_STORE" });
+
+    const theirs = treaty(priceListRouter, {
+      headers: { cookie: other.cookie },
+    })["price-lists"];
+    const { data: theirList } = await theirs.post({
+      name: `Prix ${randomLowerString(8)}`,
+      currency: "EUR",
+    });
+    expectDefined(theirList);
+    const handle = `shop-${randomLowerString(10)}`;
+    const { data: theirStore } = await treaty(storeRouter, {
+      headers: { cookie: other.cookie },
+    }).stores.post({
+      name: `Shop ${handle}`,
+      handle,
+      locales: [LOCALE],
+      defaultLocale: LOCALE,
+      priceListId: theirList.id,
+    });
+    expectDefined(theirStore);
+    const { error: foreign } = await products.get({
+      query: { locale: LOCALE, storeId: theirStore.id },
+    });
+    expect(foreign?.status).toBe(422);
+    expect(foreign?.value).toMatchObject({
+      code: "STORE_NOT_FOUND",
+      field: "storeId",
+      ids: [theirStore.id],
+    });
+  });
+
   test("knows what a pack's contents cost apart only in the lists that price every slot", async () => {
     const pro = await createList();
     const [{ variant: priced }, { variant: unpriced }, store] =
@@ -483,6 +574,102 @@ describe.concurrent("Price lists", () => {
     });
     expect(trade).toMatchObject({
       variants: [{ price: 900, fromPrice: 900, value: null }],
+    });
+  });
+
+  test("lists every new product in every new store, whichever commits first", async () => {
+    const list = await createList();
+    const created = await Promise.all(
+      Array.from({ length: 16 }, (_, index) =>
+        index % 4 === 0
+          ? createStore(list.id)
+          : createProduct([{ priceListId: list.id, amount: 100 + index }]),
+      ),
+    );
+    const shops = created.flatMap((made) => ("handle" in made ? [made] : []));
+    const items = created.flatMap((made) =>
+      "product" in made ? [made.product] : [],
+    );
+    const amounts = Array.from({ length: 16 }, (_, index) => index)
+      .filter((index) => index % 4)
+      .map((index) => 100 + index);
+    const shelves = await Promise.all(
+      shops.map((shop) =>
+        products.get({
+          query: {
+            locale: LOCALE,
+            storeId: shop.id,
+            ids: items.map(({ id }) => id),
+            take: items.length,
+            sortBy: "priceMin",
+          },
+        }),
+      ),
+    );
+    for (const { data } of shelves) {
+      expect(data?.map(({ priceMin }) => priceMin)).toEqual(amounts);
+    }
+    await expectNoDrift(testDb);
+  });
+
+  test("caps an organization at fifty price lists", async () => {
+    const outsider = await createMember(testDb);
+    const theirs = treaty(priceListRouter, {
+      headers: { cookie: outsider.cookie },
+    })["price-lists"];
+    const results = await Promise.all(
+      Array.from({ length: 52 }, (_, index) =>
+        theirs.post({ name: `Liste ${index}`, currency: "EUR" }),
+      ),
+    );
+    expect(results.filter(({ error }) => !error)).toHaveLength(50);
+    expect(
+      results.flatMap(({ error }) => (error ? [error.value] : [])),
+    ).toMatchObject([
+      { code: "PRICE_LIST_LIMIT" },
+      { code: "PRICE_LIST_LIMIT" },
+    ]);
+  });
+
+  test("links a product's page only to the packs its store sells", async () => {
+    const pro = await createList();
+    const [{ product, variant }, store] = await Promise.all([
+      createProduct([
+        { priceListId: spiceWorldPriceListId, amount: 400 },
+        { priceListId: pro.id, amount: 300 },
+      ]),
+      createStore(pro.id),
+    ]);
+    const { data: pack, error } = await products.post({
+      kind: "BUNDLE",
+      translations: translated(`coffret ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      images: [{ position: 0, file: file(image) }],
+      variants: [
+        {
+          prices: [{ priceListId: spiceWorldPriceListId, amount: 700 }],
+          names: named("duo"),
+          slots: [{ quantity: 2, options: [{ variantId: variant.id }] }],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    expectDefined(pack);
+
+    const [{ data: retail }, { data: trade }] = await Promise.all([
+      anyone
+        .stores({ storeId: spiceWorldStoreId })
+        .products({ id: product.id })
+        .get(query),
+      anyone
+        .stores({ storeId: store.id })
+        .products({ id: product.id })
+        .get(query),
+    ]);
+    expect(retail).toMatchObject({ bundles: [{ id: pack.id }] });
+    expect(trade).toMatchObject({
+      bundles: [],
+      variants: [{ id: variant.id, price: 300 }],
     });
   });
 
