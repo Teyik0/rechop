@@ -62,7 +62,7 @@ for (const { branch, verdict } of branchRows) {
 
 if (!apply) {
   console.log(
-    "\nDry run. `bun scripts/worktree-clean.ts --apply` removes the merged and missing rows. A manual row is merged but lives outside .claude/worktrees and .t3/worktrees: remove it by hand.",
+    "\nDry run. `bun scripts/worktree-clean.ts --apply` removes the merged and missing rows, with each worktree's own database in .thread-env (back up what you want to keep). A manual row is merged but lives outside .claude/worktrees and .t3/worktrees: remove it by hand.",
   );
   process.exit(0);
 }
@@ -73,7 +73,13 @@ for (const { branch, path, verdict } of worktreeRows) {
     continue;
   }
   // biome-ignore lint/performance/noAwaitInLoops: git holds a repository lock, so removals run one at a time
-  await $`bun ${import.meta.dir}/thread-env.ts stop`.cwd(path).nothrow();
+  const stopped = await $`bun ${import.meta.dir}/thread-env.ts stop`
+    .cwd(path)
+    .nothrow();
+  if (stopped.exitCode !== 0) {
+    console.error(`Kept ${path}: its Postgres did not stop.`);
+    continue;
+  }
   const removed =
     await $`git -C ${mainCheckout} worktree remove ${path}`.nothrow();
   if (removed.exitCode !== 0) {
@@ -84,7 +90,15 @@ for (const { branch, path, verdict } of worktreeRows) {
     await $`git -C ${mainCheckout} branch -D ${branch}`.nothrow();
   }
 }
-for (const { branch, verdict } of branchRows) {
+const missingBranches = await Promise.all(
+  worktreeRows
+    .filter(({ verdict, branch }) => verdict === "missing" && branch)
+    .map(async ({ branch }) => ({
+      branch: branch ?? "",
+      verdict: (await isMerged(branch ?? "")) ? "merged" : "open",
+    })),
+);
+for (const { branch, verdict } of [...branchRows, ...missingBranches]) {
   if (verdict === "merged") {
     // biome-ignore lint/performance/noAwaitInLoops: git holds a repository lock, so deletions run one at a time
     await $`git -C ${mainCheckout} branch -D ${branch}`.nothrow();
