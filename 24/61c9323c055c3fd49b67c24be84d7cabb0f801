@@ -1,0 +1,91 @@
+apps/server/src/modules/products/service.ts
+  s_345daba5e2e00e::t_3f557e1b635978 685
+  s_345daba5e2e00e::t_c8851605d8f36f 117,119,162,176,188,222,280-281
+  s_345daba5e2e00e::t_74ff608134c23e 105,444-463
+  s_345daba5e2e00e::t_ab03805ec6a3fc 120,185-187,195-198,289
+  s_345daba5e2e00e::t_53c06c6920d82e 98
+  s_345daba5e2e00e::t_914656c13c797c 111
+apps/server/src/modules/price-lists/helpers/queries.ts
+  s_345daba5e2e00e::t_a7df8849a61487 90-92,99,101-104
+apps/server/src/modules/products/helpers/public.ts
+  s_345daba5e2e00e::t_74ff608134c23e 51,62,178-186
+  s_345daba5e2e00e::t_4ce8b90b118579 187-188,194,198
+apps/server/drizzle/20261212082602_price_lists/migration.sql
+  s_345daba5e2e00e::t_1b0a7479c43fff 89-107
+apps/server/src/modules/products/index.ts
+  s_345daba5e2e00e::t_a0c28c0c96b6fe 37
+apps/server/src/modules/carts/helpers/queries.ts
+  s_345daba5e2e00e::t_e66b4dcb71e2a8 37
+  s_345daba5e2e00e::t_2017774ef82753 220-224,226-229
+apps/server/src/modules/price-lists/service.ts
+  s_345daba5e2e00e::t_34ed57214be791 8
+  s_345daba5e2e00e::t_1b0a7479c43fff 36
+apps/server/src/modules/products/model.ts
+  s_345daba5e2e00e::t_c8851605d8f36f 197-203,211-212,637-648
+apps/server/src/modules/products/errors.ts
+  s_345daba5e2e00e::t_c8851605d8f36f 14-29
+apps/dashboard/src/app/(dashboard)/products/components/products-query.tsx
+  s_345daba5e2e00e::t_e87fd2f3aa9730 30,40
+apps/server/src/modules/carts/helpers/patch.ts
+  s_345daba5e2e00e::t_a7df8849a61487 86-89,91
+apps/dashboard/src/app/(dashboard)/products/components/products-toolbar.tsx
+  s_345daba5e2e00e::t_c2fdab382090d5 18-23,51-82,86-87,91-92,173-175
+apps/server/src/modules/carts/service.ts
+  s_345daba5e2e00e::t_2017774ef82753 195-198,200
+  s_345daba5e2e00e::t_a7df8849a61487 50-53,68
+apps/server/tests/price-lists.test.ts
+  s_345daba5e2e00e::t_9a33557b4e6cdd 582
+  s_345daba5e2e00e::t_d07c9cf7e2c31e 668-672
+  s_345daba5e2e00e::t_f1d75bd696cfa6 592-609,615,617
+  s_345daba5e2e00e::t_a44e49196991ad 521,633-667,673-674
+  s_345daba5e2e00e::t_1cdda53a399d11 9,434-520
+  s_345daba5e2e00e::t_9e7288c820e0b9 580,586,588-591,610-614,616,618-632
+  s_345daba5e2e00e::t_07b908ed1db916 581,583-585,587
+  s_345daba5e2e00e::t_cfa6ced176b7ad 522-523,675
+apps/server/src/modules/stores/index.ts
+  s_345daba5e2e00e::t_c8851605d8f36f 138
+apps/server/src/modules/stores/service.ts
+  s_345daba5e2e00e::t_3f557e1b635978 14,59,106-108
+apps/server/src/modules/price-lists/errors.ts
+  s_345daba5e2e00e::t_1b0a7479c43fff 4,21-26
+  s_345daba5e2e00e::t_24526436606ced 27-28
+AGENTS.md
+  s_345daba5e2e00e::t_846f4f52ac39d6 15
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_345daba5e2e00e::t_9e8474d1fdd0f9 72
+  s_345daba5e2e00e::t_3f557e1b635978 304
+apps/server/src/modules/orders/service.ts
+  s_345daba5e2e00e::t_a7df8849a61487 181-184,191,273-276
+apps/server/src/modules/products/helpers/queries.ts
+  s_345daba5e2e00e::t_ab03805ec6a3fc 17,45-49,207-238
+  s_345daba5e2e00e::t_c8851605d8f36f 191-197,199,201,239-249
+  s_345daba5e2e00e::t_ce46de04d74ccd 30
+  s_345daba5e2e00e::t_cdfc76c5e0da52 250-252,284,295,298
+apps/dashboard/src/app/(dashboard)/products/components/products-table.tsx
+  s_345daba5e2e00e::t_e87fd2f3aa9730 46-51,72-94,215-218,235,341-346,348-350,405,490-494
+  s_345daba5e2e00e::t_c2fdab382090d5 241,347
+apps/server/src/modules/products/helpers/listing.ts
+  s_345daba5e2e00e::t_9a33557b4e6cdd 50-51
+  s_345daba5e2e00e::t_3f557e1b635978 22,42-49
+  s_345daba5e2e00e::t_a1e0d3ea0af6d5 52
+apps/dashboard/src/app/(dashboard)/products/page.tsx
+  s_345daba5e2e00e::t_c2fdab382090d5 29,31-39,95,98-100
+  s_345daba5e2e00e::t_a5edacadbcce9c 40-44
+  s_345daba5e2e00e::t_62632ecf625f75 45-47,83-84,101-103,109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2461c9323c055c3fd49b67c24be84d7cabb0f801",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
