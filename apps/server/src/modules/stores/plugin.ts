@@ -36,6 +36,11 @@ export const storePlugin = new Elysia({
         : new StoreLocaleNotServed();
     },
   },
+  shopperStore: {
+    async derive({ request }) {
+      return { shopper: await storeOfOrigin(await requestOrigin(request)) };
+    },
+  },
   originStore: {
     async derive({ request }) {
       const origin = await requestOrigin(request);

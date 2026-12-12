@@ -243,27 +243,52 @@ describe.concurrent("Sales isolation", () => {
     );
   });
 
-  test("lists a customer's orders from every merchant they bought from", async () => {
-    const [shopper, { variantId, organizationId }] = await Promise.all([
-      createShopper(testDb),
-      foreignProduct(),
-    ]);
-    const ours = await createTestOrder(testDb, shopper.userId, "PAID");
-    const theirs = await createMerchantOrder(testDb, {
-      organizationId,
-      userId: shopper.userId,
-      variantId,
+  test("shows a customer only the orders of the store they shop in", async () => {
+    const [shopper, { variantId, organizationId }, member, cookie] =
+      await Promise.all([
+        createShopper(testDb),
+        foreignProduct(),
+        createSessionCookie(testDb),
+        createSessionCookie(testDb, "customer"),
+      ]);
+    const handle = `shop-${randomLowerString(10)}`;
+    const { data: store, error: refused } = await treaty(storeRouter, {
+      headers: { cookie: member },
+    }).stores.post({
+      name: `Shop ${handle}`,
+      handle,
+      locales: [LOCALE],
+      defaultLocale: LOCALE,
     });
-    const [{ data: list }, { data: one }] = await Promise.all([
-      shopper.orders.get({ query: { sortBy: "createdAt", sortDir: "asc" } }),
+    expect(refused).toBeNull();
+    expectDefined(store);
+    const [ours, sister, theirs] = await Promise.all([
+      createTestOrder(testDb, shopper.userId, "PAID"),
+      createTestOrder(testDb, shopper.userId, "PAID", { storeId: store.id }),
+      createMerchantOrder(testDb, {
+        organizationId,
+        userId: shopper.userId,
+        variantId,
+      }),
+    ]);
+    const [list, one, otherStore, otherMerchant, nowhere] = await Promise.all([
+      shopper.orders.get({ query: {} }),
+      shopper.orders({ id: ours.id }).get(),
+      shopper.orders({ id: sister.id }).get(),
       shopper.orders({ id: theirs.id }).get(),
+      treaty(ordersRouter, { headers: { cookie } }).orders.get({ query: {} }),
     ]);
-    expect(list?.map(({ id, storeId }) => ({ id, storeId }))).toEqual([
+    expect(list.data?.map(({ id, storeId }) => ({ id, storeId }))).toEqual([
       { id: ours.id, storeId: spiceWorldStoreId },
-      { id: theirs.id, storeId: theirs.storeId },
     ]);
-    expect(theirs.storeId).not.toBe(spiceWorldStoreId);
-    expect(one).toMatchObject({ id: theirs.id, number: theirs.number });
+    expect(one.data).toMatchObject({ id: ours.id, number: ours.number });
+    const notFound = { status: 404, value: { code: "ORDER_NOT_FOUND" } };
+    expect(otherStore.error).toMatchObject(notFound);
+    expect(otherMerchant.error).toMatchObject(notFound);
+    expect(nowhere.error).toMatchObject({
+      status: 403,
+      value: { code: "SHOP_ORIGIN_REQUIRED" },
+    });
   });
 
   test("lets two merchants hand out the same discount code, once each", async () => {

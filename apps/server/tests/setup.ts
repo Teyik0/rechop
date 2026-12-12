@@ -15,6 +15,7 @@ import {
   discountUsedDrift,
   listingDrift,
   orderDiscountDrift,
+  orderNumberDrift,
   reservedDrift,
   usageDrift,
 } from "./utils/drift";
@@ -33,7 +34,7 @@ export const testDb = await createTestDatabase(
 export const spiceWorldStoreId = await serveShopHosts(testDb);
 
 afterAll(async () => {
-  const { platformDb } = await import("@rechop/server/lib/db"); // Must stay dynamic: lib/db reads DATABASE_URL when it is loaded.
+  const { db } = await import("@rechop/server/lib/db"); // Must stay dynamic: lib/db reads DATABASE_URL when it is loaded.
   try {
     expect({
       listing: await listingDrift(testDb),
@@ -44,6 +45,7 @@ afterAll(async () => {
       allocation: await allocationDrift(testDb),
       cartKey: await cartKeyDrift(testDb),
       orderDiscount: await orderDiscountDrift(testDb),
+      orderNumber: await orderNumberDrift(testDb),
     }).toEqual({
       listing: [],
       usage: [],
@@ -53,9 +55,10 @@ afterAll(async () => {
       allocation: [],
       cartKey: [],
       orderDiscount: [],
+      orderNumber: [],
     });
   } finally {
-    await platformDb.$client.close();
+    await db.$client.close();
     await testDb.destroy();
   }
 });

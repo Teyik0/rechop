@@ -1,4 +1,4 @@
-import { platformDb } from "@rechop/server/lib/db";
+import { db } from "@rechop/server/lib/db";
 import { lte, sql } from "drizzle-orm";
 
 import { discountAttemptTable } from "../../../../drizzle/schema";
@@ -8,7 +8,7 @@ import { DiscountAttemptsExceeded } from "../errors";
 async function countAttempt(by: keyof typeof ATTEMPTS_PER_MINUTE, id: string) {
   const fresh = sql`${discountAttemptTable.resetAt} <= now()`;
   const nextReset = sql`now() + interval '1 minute'`;
-  const [attempt] = await platformDb
+  const [attempt] = await db
     .insert(discountAttemptTable)
     .values({ key: `${by}:${id}`, count: 1, resetAt: nextReset })
     .onConflictDoUpdate({
@@ -25,7 +25,7 @@ async function countAttempt(by: keyof typeof ATTEMPTS_PER_MINUTE, id: string) {
 }
 
 export async function limitAttempts(userId: string, ip?: string | null) {
-  await platformDb
+  await db
     .delete(discountAttemptTable)
     .where(lte(discountAttemptTable.resetAt, sql`now()`));
   return (

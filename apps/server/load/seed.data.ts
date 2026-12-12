@@ -94,6 +94,7 @@ import {
   bundleStockDrift,
   cartKeyDrift,
   listingDrift,
+  orderNumberDrift,
   reservedDrift,
   usageDrift,
 } from "../tests/utils/drift";
@@ -2074,6 +2075,10 @@ async function main() {
       bundleStock: await step("pack stock drift", bundleStockDrift({ db: tx })),
       allocation: await step("allocation drift", allocationDrift({ db: tx })),
       cartKey: await step("cart key drift", cartKeyDrift({ db: tx })),
+      orderNumber: await step(
+        "order number drift",
+        orderNumberDrift({ db: tx }),
+      ),
     };
     if (Object.values(drift).some((ids) => ids.length)) {
       throw new Error(`Seed drift: ${JSON.stringify(drift)}`);

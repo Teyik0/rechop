@@ -32,16 +32,28 @@ pattern table_step($table) {
 or {
   `$query.$step($args)` as $call where {
     $call <: table_step($table),
-    $query <: or { `platformDb`, contains `platformDb` },
+    $query <: or { `db`, contains `db` },
     $table <: not platform_table(),
-    $call <: not within `withTenant($_, $_)`,
-    $call <: not within `withTenant($_, $_, $_)`,
-    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: platformDb only reaches platform tables")
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
   },
-  `platformDb.transaction($run)` as $call where {
+  `db.query.$relation` as $call where {
+    $relation <: not or { `account`, `apikey`, `member`, `organization`, `passkey`, `session`, `user` },
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
+  },
+  `db.$counter($table)` as $call where {
+    $counter <: r"\$count",
+    $table <: not platform_table(),
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
+  },
+  `db.$counter($table, $_)` as $call where {
+    $counter <: r"\$count",
+    $table <: not platform_table(),
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
+  },
+  `db.transaction($run)` as $call where {
     $run <: contains table_step($table) where {
       $table <: not platform_table()
     },
-    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: platformDb only reaches platform tables")
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
   }
 }

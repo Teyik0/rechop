@@ -1,12 +1,13 @@
 import { addressValidation } from "@rechop/server/lib/address-validation";
 import type { Purge } from "@rechop/server/lib/cdn";
-import { purge, purgeOnSuccess } from "@rechop/server/lib/cdn";
+import { purge } from "@rechop/server/lib/cdn";
 import type { Tx } from "@rechop/server/lib/db";
 import {
   catchConstraints,
+  orderTenant,
+  paymentTenant,
   rowColumn,
   SNAPSHOT,
-  userOrderTenants,
   withTenant,
 } from "@rechop/server/lib/db";
 import type { SQL } from "drizzle-orm";
@@ -87,7 +88,6 @@ import { resend } from "./helpers/email";
 import { nextOrderNumber } from "./helpers/number";
 import type { OrderScope } from "./helpers/queries";
 import {
-  find,
   findOptions,
   listConditions,
   listFilter,
@@ -100,11 +100,7 @@ import {
   zone,
 } from "./helpers/queries";
 import { lockOrderStock, moveStock, refundStockChange } from "./helpers/stock";
-import {
-  findOrder,
-  withOrderTenant,
-  withPaymentTenant,
-} from "./helpers/tenants";
+import { findOwnOrder } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
 import { paidAmount, refundedOrders } from "./metrics";
 import * as OrderModel from "./model";
@@ -337,18 +333,21 @@ export const orderService = {
             );
             restocked = await moveStock(tx, orderId, "reserve", organizationId);
             await moveUses(tx, orderId, 1);
-            return status("Created", {
-              order: (await find(
-                { id: orderId },
-                tx,
-              )) as OrderModel.orderResult,
-              checkoutUrl: checkout.url,
-            });
+            return orderId;
           }),
         ),
       );
       placed = !(result instanceof Error);
-      return await purgeOnSuccess(result, restocked);
+      if (result instanceof Error) {
+        return result;
+      }
+      await purge(restocked);
+      return status("Created", {
+        order: (await findOwnOrder(organizationId, {
+          id: orderId,
+        })) as OrderModel.orderResult,
+        checkoutUrl: checkout.url,
+      });
     } finally {
       if (!placed) {
         await expireUnused(checkout.id);
@@ -436,7 +435,7 @@ export const orderService = {
       held.map(async ({ id, sessionId }) => {
         try {
           if (await closeStripeCheckout(sessionId)) {
-            await this.cancelPending(sessionId, id);
+            await this.cancelPending(sessionId, id, organizationId);
           }
         } catch (error) {
           log.warn({ message: "Held order not released", id, error });
@@ -483,10 +482,11 @@ export const orderService = {
                 ? session.payment_intent
                 : null,
               session.amount_total,
+              organizationId,
             );
           }
           if (session.status === "expired") {
-            await this.cancelPending(sessionId, id);
+            await this.cancelPending(sessionId, id, organizationId);
           }
         } catch (error) {
           log.warn({ message: "Expired order not settled", id, error });
@@ -500,11 +500,16 @@ export const orderService = {
     id: string,
     stripePaymentIntentId: string | null,
     amountTotal: number | null,
+    known?: string,
   ) {
     if (amountTotal === null) {
       return new PaymentAmountMissing();
     }
-    const paid = await withOrderTenant(id, async (tx) => {
+    const organizationId = known ?? (await orderTenant(id));
+    if (!organizationId) {
+      return new OrderNotFound();
+    }
+    const paid = await withTenant(organizationId, async (tx) => {
       const [order] = await tx
         .update(orderTable)
         .set({ status: "PAID", stripePaymentIntentId, paidAt: now })
@@ -533,7 +538,7 @@ export const orderService = {
     if (paid?.couponId) {
       await deleteStripeCoupon(paid.couponId);
     }
-    const order = await findOrder({ id, stripeSessionId });
+    const order = await findOwnOrder(organizationId, { id, stripeSessionId });
     if (!order) {
       return new OrderNotFound();
     }
@@ -543,17 +548,21 @@ export const orderService = {
         !stripePaymentIntentId ||
         (await refundStripePayment(stripePaymentIntentId)) === "succeeded"
       ) {
-        await this.cancelPending(stripeSessionId, id);
+        await this.cancelPending(stripeSessionId, id, organizationId);
       }
       return new PaymentAmountMismatch();
     }
     return order;
   },
 
-  async cancelPending(stripeSessionId: string, id: string) {
-    const { restocked, couponId } = (await withOrderTenant(
-      id,
-      async (tx, organizationId) => {
+  async cancelPending(stripeSessionId: string, id: string, known?: string) {
+    const organizationId = known ?? (await orderTenant(id));
+    if (!organizationId) {
+      return;
+    }
+    const { restocked, couponId } = await withTenant(
+      organizationId,
+      async (tx) => {
         const [cancelled] = await tx
           .update(orderTable)
           .set({ status: "CANCELLED", closedAt: now })
@@ -573,7 +582,7 @@ export const orderService = {
         await moveUses(tx, id, -1);
         return { restocked: released, couponId: cancelled.couponId };
       },
-    )) ?? { restocked: {}, couponId: null };
+    );
     await purge(restocked);
     if (couponId) {
       await deleteStripeCoupon(couponId);
@@ -585,49 +594,29 @@ export const orderService = {
     take = 25,
     sortBy = "createdAt",
     sortDir = "desc",
+    organizationId,
     ...filters
   }: OrderModel.getQuery & OrderScope) {
     const direction = sortDir === "asc" ? asc : desc;
-    const page = (organizationId: string, limit: number, offset: number) =>
-      withTenant(
-        organizationId,
-        async (tx) => {
-          const ids = await tx
-            .select({ id: orderTable.id })
-            .from(orderTable)
-            .where(listFilter(filters))
-            .orderBy(direction(orderTable[sortBy]), direction(orderTable.id))
-            .offset(offset)
-            .limit(limit);
-          const found = await tx.query.order.findMany({
-            where: { id: { in: ids.map(({ id }) => id) } },
-            ...findOptions,
-          });
-          const byId = new Map(found.map((order) => [order.id, order]));
-          return ids.flatMap(({ id }) => byId.get(id) ?? []);
-        },
-        SNAPSHOT,
-      );
-    if (filters.organizationId) {
-      return await page(filters.organizationId, take, skip);
-    }
-    const merchants = filters.userId
-      ? await userOrderTenants(filters.userId)
-      : [];
-    const pages = await Promise.all(
-      merchants.map((organizationId) => page(organizationId, skip + take, 0)),
+    return await withTenant(
+      organizationId,
+      async (tx) => {
+        const ids = await tx
+          .select({ id: orderTable.id })
+          .from(orderTable)
+          .where(listFilter(filters))
+          .orderBy(direction(orderTable[sortBy]), direction(orderTable.id))
+          .offset(skip)
+          .limit(take);
+        const found = await tx.query.order.findMany({
+          where: { id: { in: ids.map(({ id }) => id) } },
+          ...findOptions,
+        });
+        const byId = new Map(found.map((order) => [order.id, order]));
+        return ids.flatMap(({ id }) => byId.get(id) ?? []);
+      },
+      SNAPSHOT,
     );
-    const sign = sortDir === "asc" ? 1 : -1;
-    const key = (order: (typeof pages)[number][number]) =>
-      sortBy === "createdAt" ? order.createdAt.getTime() : order.totalAmount;
-    return pages
-      .flat()
-      .sort(
-        (a, b) =>
-          sign * (key(a) - key(b)) ||
-          sign * (a.id < b.id ? -1 : Number(a.id > b.id)),
-      )
-      .slice(skip, skip + take);
   },
 
   async facets({
@@ -732,12 +721,19 @@ export const orderService = {
     };
   },
 
-  async getById({ id, organizationId, userId }: uuidGuard & OrderScope) {
-    const where = { id, ...(userId && { userId }) };
-    const order = organizationId
-      ? await withTenant(organizationId, (tx) => find(where, tx), SNAPSHOT)
-      : await findOrder(where);
-    return order ?? new OrderNotFound();
+  async getById({
+    id,
+    organizationId,
+    storeId,
+    userId,
+  }: uuidGuard & OrderScope) {
+    return (
+      (await findOwnOrder(organizationId, {
+        id,
+        ...(storeId && { storeId }),
+        ...(userId && { userId }),
+      })) ?? new OrderNotFound()
+    );
   },
 
   async updateStatus({
@@ -745,11 +741,7 @@ export const orderService = {
     organizationId,
     status: orderStatus,
   }: OrderModel.updateStatusBody & uuidGuard & { organizationId: string }) {
-    const current = await withTenant(
-      organizationId,
-      (tx) => find({ id }, tx),
-      SNAPSHOT,
-    );
+    const current = await findOwnOrder(organizationId, { id });
     if (!current) {
       return new OrderNotFound();
     }
@@ -761,8 +753,10 @@ export const orderService = {
       if (!(await closeStripeCheckout(current.stripeSessionId))) {
         return new OrderAlreadyPaid();
       }
-      await this.cancelPending(current.stripeSessionId, id);
-      return (await findOrder({ id })) ?? new OrderNotFound();
+      await this.cancelPending(current.stripeSessionId, id, organizationId);
+      return (
+        (await findOwnOrder(organizationId, { id })) ?? new OrderNotFound()
+      );
     }
     if (orderStatus === "REFUNDED") {
       const { stripePaymentIntentId } = current;
@@ -771,7 +765,10 @@ export const orderService = {
       }
       const refund = await refundStripePayment(stripePaymentIntentId);
       if (refund === "succeeded") {
-        return await this.handleOrderRefunded(stripePaymentIntentId);
+        return await this.handleOrderRefunded(
+          stripePaymentIntentId,
+          organizationId,
+        );
       }
       return refund === "pending" || refund === "requires_action"
         ? new RefundPending()
@@ -794,13 +791,18 @@ export const orderService = {
     if (fulfilled instanceof Error) {
       return fulfilled;
     }
-    return (await findOrder({ id })) ?? new OrderNotFound();
+    return (await findOwnOrder(organizationId, { id })) ?? new OrderNotFound();
   },
 
-  async handleOrderRefunded(stripePaymentIntentId: string) {
-    const { moved, ...restocked } = (await withPaymentTenant(
-      stripePaymentIntentId,
-      async (tx, organizationId) => {
+  async handleOrderRefunded(stripePaymentIntentId: string, known?: string) {
+    const organizationId =
+      known ?? (await paymentTenant(stripePaymentIntentId));
+    if (!organizationId) {
+      return new OrderNotFound();
+    }
+    const { moved, ...restocked } = await withTenant(
+      organizationId,
+      async (tx) => {
         const [refunded] = await tx
           .update(orderTable)
           .set({ status: "REFUNDED", closedAt: now })
@@ -826,14 +828,14 @@ export const orderService = {
           ...(await moveStock(tx, refunded.id, change, organizationId)),
         };
       },
-    )) ?? { moved: false };
+    );
     if (moved) {
       refundedOrders.add(1);
     }
     await purge(restocked);
     return (
-      (await withPaymentTenant(
-        stripePaymentIntentId,
+      (await withTenant(
+        organizationId,
         async (tx) =>
           await tx.query.order.findFirst({
             where: { stripePaymentIntentId },
@@ -867,11 +869,7 @@ export const orderService = {
         )
         .returning({ id: orderTable.id }),
     );
-    const order = await withTenant(
-      organizationId,
-      (tx) => find({ id }, tx),
-      SNAPSHOT,
-    );
+    const order = await findOwnOrder(organizationId, { id });
     if (!order) {
       return new OrderNotFound();
     }

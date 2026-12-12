@@ -1,4 +1,4 @@
-import { platformDb, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
+import { db, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import {
   and,
   asc,
@@ -31,6 +31,7 @@ import {
   counted,
   hasOrders,
   joinedRecently,
+  knownToMerchant,
   listConditions,
 } from "./helpers/queries";
 import type * as UserModel from "./model";
@@ -63,7 +64,12 @@ export const userService = {
                 .from(userTable)
                 .leftJoin(paidStats, eq(paidStats.userId, userTable.id))
                 .leftJoin(activity, eq(activity.userId, userTable.id))
-                .where(and(...Object.values(listConditions(filters))))
+                .where(
+                  and(
+                    knownToMerchant,
+                    ...Object.values(listConditions(filters)),
+                  ),
+                )
                 .orderBy(...order(sortKeys[sortBy]))
                 .offset(skip ?? 0)
                 .limit(take ?? 25),
@@ -105,7 +111,7 @@ export const userService = {
             joined: counted(joinedRecently, filter, orders),
           })
           .from(userTable)
-          .where(listConditions({ search }).search),
+          .where(and(knownToMerchant, listConditions({ search }).search)),
       SNAPSHOT,
     );
     return counts as NonNullable<typeof counts>;
@@ -139,14 +145,14 @@ export const userService = {
             updatedAt: userTable.updatedAt,
           })
           .from(userTable)
-          .where(eq(userTable.id, id)),
+          .where(and(eq(userTable.id, id), knownToMerchant)),
       SNAPSHOT,
     );
     return user ?? new UserNotFound();
   },
 
   async sessions(userId: string) {
-    return await platformDb
+    return await db
       .select({
         id: sessionTable.id,
         ipAddress: sessionTable.ipAddress,
@@ -164,7 +170,7 @@ export const userService = {
   },
 
   async revokeSession(userId: string, id: string) {
-    const [session] = await platformDb
+    const [session] = await db
       .delete(sessionTable)
       .where(and(eq(sessionTable.id, id), eq(sessionTable.userId, userId)))
       .returning({ id: sessionTable.id });
@@ -172,7 +178,7 @@ export const userService = {
   },
 
   async apps(userId: string) {
-    return await platformDb
+    return await db
       .select({
         clientId: oauthConsentTable.clientId,
         name: oauthClientTable.name,
@@ -189,7 +195,7 @@ export const userService = {
   },
 
   async revokeApp(userId: string, clientId: string) {
-    return await platformDb.transaction(async (tx) => {
+    return await db.transaction(async (tx) => {
       const [app] = await tx
         .delete(oauthConsentTable)
         .where(

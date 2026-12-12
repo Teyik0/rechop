@@ -16,7 +16,7 @@ import {
   randomLowerString,
 } from "./utils/helper";
 
-const appDb = async () => (await import("@rechop/server/lib/db")).platformDb;
+const appDb = async () => (await import("@rechop/server/lib/db")).db;
 
 const merchant = async () => {
   const { cookie, organizationId } = await createMember(testDb);

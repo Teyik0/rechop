@@ -196,9 +196,4 @@ CREATE FUNCTION payment_tenant(intent text) RETURNS text
   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
   AS $$ SELECT "organizationId" FROM "Order" WHERE "stripePaymentIntentId" = intent $$;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION payment_tenant(text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION payment_tenant(text) TO rechop_app;--> statement-breakpoint
-CREATE FUNCTION user_order_tenants(buyer text) RETURNS SETOF text
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
-  AS $$ SELECT DISTINCT "organizationId" FROM "Order" WHERE "userId" = buyer $$;--> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION user_order_tenants(text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION user_order_tenants(text) TO rechop_app;
+GRANT EXECUTE ON FUNCTION payment_tenant(text) TO rechop_app;

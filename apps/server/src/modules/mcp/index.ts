@@ -1,6 +1,6 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { platformDb } from "@rechop/server/lib/db";
+import { db } from "@rechop/server/lib/db";
 import { authIssuer, env, mcpResourceUrl } from "@rechop/server/lib/env";
 import { storeOfShopMcp } from "@rechop/server/lib/hosts";
 import { SHOP_MCP_PATH } from "@rechop/server/lib/hosts/origins";
@@ -188,7 +188,7 @@ const protectedMcp = (api: AnyElysia, audience: Audience) => {
       async (request, claims) => {
         const clientId = String(claims.azp);
         const organizationId = organizationOf(claims);
-        const [user] = await platformDb
+        const [user] = await db
           .select(getTableColumns(userTable))
           .from(userTable)
           .innerJoin(

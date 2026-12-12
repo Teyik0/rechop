@@ -1,8 +1,14 @@
+import { currentTenant } from "@rechop/server/lib/db/tenant";
 import { and, eq, gt, ilike, inArray, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
-import { orderTable, userTable } from "../../../../drizzle/schema";
+import {
+  cartTable,
+  memberTable,
+  orderTable,
+  userTable,
+} from "../../../../drizzle/schema";
 import { PAID_STATUSES } from "../../orders/constants";
 import { likePattern } from "../../shared";
 import type * as UserModel from "../model";
@@ -15,6 +21,24 @@ export const hasOrders = inArray(
     .select({ id: orderTable.userId })
     .from(orderTable)
     .where(inArray(orderTable.status, PAID_STATUSES)),
+);
+
+export const knownToMerchant = or(
+  inArray(
+    userTable.id,
+    new QueryBuilder().select({ id: orderTable.userId }).from(orderTable),
+  ),
+  inArray(
+    userTable.id,
+    new QueryBuilder().select({ id: cartTable.userId }).from(cartTable),
+  ),
+  inArray(
+    userTable.id,
+    new QueryBuilder()
+      .select({ id: memberTable.userId })
+      .from(memberTable)
+      .where(eq(memberTable.organizationId, currentTenant)),
+  ),
 );
 
 export const joinedRecently = gt(

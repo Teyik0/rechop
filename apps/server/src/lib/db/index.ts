@@ -10,7 +10,7 @@ import { env } from "../env";
 import { instrument } from "./instrumentation";
 import { setTenant } from "./tenant";
 
-export const platformDb = drizzle({
+export const db = drizzle({
   client: instrument(
     new SQL({
       url: env.DATABASE_URL,
@@ -20,20 +20,20 @@ export const platformDb = drizzle({
   relations,
 });
 
-export type Tx = Parameters<Parameters<typeof platformDb.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export const withTenant = <T>(
   organizationId: string,
   run: (tx: Tx) => Promise<T>,
-  config?: Parameters<typeof platformDb.transaction>[1],
+  config?: Parameters<typeof db.transaction>[1],
 ) =>
-  platformDb.transaction(async (tx) => {
+  db.transaction(async (tx) => {
     await setTenant(tx, organizationId);
     return await run(tx);
   }, config);
 
 export async function storeShop(storeId: string) {
-  const [store] = await platformDb.execute<{
+  const [store] = await db.execute<{
     organizationId: string;
     name: string;
     locales: { code: languageCode; isDefault: boolean }[];
@@ -42,35 +42,28 @@ export async function storeShop(storeId: string) {
 }
 
 export async function referencedImageKeys(keys: string[]) {
-  const rows = await platformDb.execute<{ key: string }>(
+  const rows = await db.execute<{ key: string }>(
     sql`select referenced_image_keys as key from referenced_image_keys(${pgArray(keys)}::text[])`,
   );
   return new Set(rows.map(({ key }) => key));
 }
 
 export async function orderTenant(orderId: string) {
-  const [order] = await platformDb.execute<{ tenant: string | null }>(
+  const [order] = await db.execute<{ tenant: string | null }>(
     sql`select order_tenant(${orderId}) as tenant`,
   );
   return order?.tenant ?? undefined;
 }
 
 export async function paymentTenant(paymentIntentId: string) {
-  const [order] = await platformDb.execute<{ tenant: string | null }>(
+  const [order] = await db.execute<{ tenant: string | null }>(
     sql`select payment_tenant(${paymentIntentId}) as tenant`,
   );
   return order?.tenant ?? undefined;
 }
 
-export async function userOrderTenants(userId: string) {
-  const rows = await platformDb.execute<{ tenant: string }>(
-    sql`select user_order_tenants as tenant from user_order_tenants(${userId})`,
-  );
-  return rows.map(({ tenant }) => tenant);
-}
-
 export async function hostStore(host: string) {
-  const [store] = await platformDb.execute<{
+  const [store] = await db.execute<{
     id: string;
     organizationId: string;
   }>(sql`select * from host_store(${host})`);
