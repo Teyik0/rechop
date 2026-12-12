@@ -1,0 +1,81 @@
+lint/tenant-db.grit
+  s_a71b80c5681157::t_768621758bdd17 44,49
+  s_a71b80c5681157::t_905fd443bef9b9 35,37,39,41,43,46,48,51-53,57
+  s_a71b80c5681157::t_14210df0ec1480 40,42,45,47,50
+apps/server/tests/orders/isolation.test.ts
+  s_a71b80c5681157::t_11603383dfd6c5 246-261,263-277,279,281,284-291
+apps/server/src/modules/users/helpers/queries.ts
+  s_a71b80c5681157::t_2d70e935852a22 6-11,26-42
+  s_a71b80c5681157::t_d3ff9a392bb5ef 1,43
+apps/server/src/modules/orders/helpers/queries.ts
+  s_a71b80c5681157::t_43f6b676e0b9fe 99-103,106-109
+  s_a71b80c5681157::t_ed900c9bf08658 123,131,156
+apps/server/src/modules/orders/index.ts
+  s_a71b80c5681157::t_ed900c9bf08658 11,19,23-35,78,87-92,129,136-141
+apps/server/src/modules/users/service.ts
+  s_a71b80c5681157::t_905fd443bef9b9 1
+  s_a71b80c5681157::t_2d70e935852a22 34,67-69
+  s_a71b80c5681157::t_52df6ec94a5622 70-72,114,148,155,173,181,198
+apps/server/tests/utils/helper.ts
+  s_a71b80c5681157::t_4385b5f9f13e62 53,921
+apps/server/tests/isolation.test.ts
+  s_a71b80c5681157::t_905fd443bef9b9 19
+apps/server/src/modules/stores/plugin.ts
+  s_a71b80c5681157::t_ed900c9bf08658 39-43
+apps/server/tests/auth.test.ts
+  s_a71b80c5681157::t_31cff65cc7b34e 4,16,404
+apps/server/src/modules/orders/helpers/tenants.ts
+  s_a71b80c5681157::t_43f6b676e0b9fe 1,5-8
+apps/server/load/seed.data.ts
+  s_a71b80c5681157::t_816016f147354b 97,2078
+  s_a71b80c5681157::t_c5586b82c39a66 2079-2081
+apps/server/tests/auth-methods.test.ts
+  s_a71b80c5681157::t_31cff65cc7b34e 21,480-482
+apps/server/src/modules/organizations/service.ts
+  s_a71b80c5681157::t_905fd443bef9b9 2,25,29,88,113
+apps/server/src/plugins/image.plugin.ts
+  s_a71b80c5681157::t_905fd443bef9b9 14,49,57,81,86
+AGENTS.md
+  s_a71b80c5681157::t_24136b509788e9 17
+apps/server/src/lib/images.ts
+  s_a71b80c5681157::t_905fd443bef9b9 7,13,40,159
+apps/server/tests/setup.ts
+  s_a71b80c5681157::t_816016f147354b 18,48,58
+  s_a71b80c5681157::t_905fd443bef9b9 37,61
+apps/server/src/modules/mcp/index.ts
+  s_a71b80c5681157::t_905fd443bef9b9 3,191
+apps/server/src/modules/orders/service.ts
+  s_a71b80c5681157::t_fd4fac600e4ddb 3,7-8,103
+  s_a71b80c5681157::t_43f6b676e0b9fe 336,341-350,438,485,489,503,508-512,541,551,558-565,585,597,601-618,724-736,744,756-759,768-771,794,797-802,831,872
+  s_a71b80c5681157::t_708f169b39611e 803-805,837-838
+apps/server/src/lib/db/index.ts
+  s_a71b80c5681157::t_905fd443bef9b9 13,23,28,30,36,45,52,59,66
+apps/server/tests/users.test.ts
+  s_a71b80c5681157::t_48e87fdef19526 9-10,25,44-58,289-303
+  s_a71b80c5681157::t_09d443c3ba8c0f 304-305
+apps/server/src/plugins/auth.plugin.tsx
+  s_a71b80c5681157::t_905fd443bef9b9 16,115,131,148,198,489,536,646
+apps/server/drizzle/20261211234550_sales_isolation/migration.sql
+  s_a71b80c5681157::t_44b131f531dfc7 199
+apps/server/src/modules/discounts/helpers/attempts.ts
+  s_a71b80c5681157::t_905fd443bef9b9 1,11,28
+apps/server/tests/utils/drift.ts
+  s_a71b80c5681157::t_816016f147354b 32,35,450-477
+  s_a71b80c5681157::t_481d7d1f9d9fd0 478-479
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "822615c1e481fd8e79fb4b76a158ab20483736b3",
+  "prompts": {},
+  "sessions": {
+    "s_a71b80c5681157": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a8f0295-87a6-4823-88c3-737570f73a8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
