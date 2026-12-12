@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { auth, betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
 import Elysia from "elysia";
@@ -12,6 +13,7 @@ import {
   enableTwoFactor,
   expectDefined,
   mockStripe,
+  shopOrigin,
   verifyEmail,
 } from "./utils/helper";
 
@@ -399,6 +401,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
           query: { take: 10 },
           headers: {
             cookie: normalUserCookie,
+            [PUBLIC_ORIGIN_HEADER]: shopOrigin,
           },
         });
 

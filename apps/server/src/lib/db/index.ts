@@ -8,7 +8,7 @@ import { relations } from "../../../drizzle/relations";
 import type { languageCode } from "../../modules/locales/model";
 import { env } from "../env";
 import { instrument } from "./instrumentation";
-import { NO_TENANT, setTenant } from "./tenant";
+import { setTenant } from "./tenant";
 
 export const db = drizzle({
   client: instrument(
@@ -32,11 +32,6 @@ export const withTenant = <T>(
     return await run(tx);
   }, config);
 
-export const withSales = <T>(
-  run: (tx: Tx) => Promise<T>,
-  config?: Parameters<typeof db.transaction>[1],
-) => withTenant(NO_TENANT, run, config);
-
 export async function storeShop(storeId: string) {
   const [store] = await db.execute<{
     organizationId: string;
@@ -53,10 +48,25 @@ export async function referencedImageKeys(keys: string[]) {
   return new Set(rows.map(({ key }) => key));
 }
 
-export async function hostStore(host: string) {
-  const [store] = await db.execute<{ id: string; organizationId: string }>(
-    sql`select * from host_store(${host})`,
+export async function orderTenant(orderId: string) {
+  const [order] = await db.execute<{ tenant: string | null }>(
+    sql`select order_tenant(${orderId}) as tenant`,
   );
+  return order?.tenant ?? undefined;
+}
+
+export async function paymentTenant(paymentIntentId: string) {
+  const [order] = await db.execute<{ tenant: string | null }>(
+    sql`select payment_tenant(${paymentIntentId}) as tenant`,
+  );
+  return order?.tenant ?? undefined;
+}
+
+export async function hostStore(host: string) {
+  const [store] = await db.execute<{
+    id: string;
+    organizationId: string;
+  }>(sql`select * from host_store(${host})`);
   return store;
 }
 

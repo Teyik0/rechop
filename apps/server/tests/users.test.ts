@@ -6,8 +6,8 @@ import { accountRouter, userRouter } from "@rechop/server/modules/users";
 import type * as UserModel from "@rechop/server/modules/users/model";
 import { eq } from "drizzle-orm";
 
-import { sessionTable, userTable } from "../drizzle/schema";
-import { testDb } from "./setup";
+import { cartTable, sessionTable, userTable } from "../drizzle/schema";
+import { spiceWorldStoreId, testDb } from "./setup";
 import {
   createSessionCookie,
   createTestOrder,
@@ -22,7 +22,7 @@ const api = treaty(userRouter, {
   headers: { cookie: await createSessionCookie(testDb) },
 });
 
-const insertUsers = async (
+const insertStrangers = async (
   tag: string,
   users: Partial<typeof userTable.$inferInsert>[],
 ) =>
@@ -40,6 +40,21 @@ const insertUsers = async (
       }),
     )
     .returning();
+
+const insertUsers = async (
+  tag: string,
+  users: Partial<typeof userTable.$inferInsert>[],
+) => {
+  const inserted = await insertStrangers(tag, users);
+  await testDb.db.insert(cartTable).values(
+    inserted.map(({ id }) => ({
+      storeId: spiceWorldStoreId,
+      userId: id,
+      organizationId: testDb.shopOrganizationId,
+    })),
+  );
+  return inserted;
+};
 
 describe.concurrent("users routes", () => {
   test("returns the same user from the list and getById, with its order totals", async () => {
@@ -269,6 +284,23 @@ describe.concurrent("users routes", () => {
     expect(results.map(({ status }) => status)).toEqual(
       new Array(11).fill(422),
     );
+  });
+
+  test("hides users who never shopped at nor joined the merchant", async () => {
+    const tag = randomLowerString();
+    const [stranger] = await insertStrangers(tag, [{}]);
+    expectDefined(stranger);
+    const [list, facets, byId] = await Promise.all([
+      api.users.get({ query: { search: tag } }),
+      api.users.facets.get({ query: { search: tag } }),
+      api.users({ id: stranger.id }).get(),
+    ]);
+    expect(list.data).toEqual([]);
+    expect(facets.data?.all).toBe(0);
+    expect(byId.error).toMatchObject({
+      status: 404,
+      value: { code: "USER_NOT_FOUND" },
+    });
   });
 
   test("returns USER_NOT_FOUND for a missing user", async () => {

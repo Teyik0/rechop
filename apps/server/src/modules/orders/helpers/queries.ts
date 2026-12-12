@@ -55,7 +55,7 @@ export const findOptions = {
   columns: { organizationId: false as const, stripeCouponId: false as const },
   with: {
     discounts: {
-      columns: { orderId: false as const },
+      columns: { orderId: false as const, organizationId: false as const },
       orderBy: { name: "asc" as const },
     },
     user: {
@@ -68,6 +68,7 @@ export const findOptions = {
     items: {
       where: { parentId: { isNull: true as const } },
       columns: {
+        organizationId: false as const,
         parentId: false as const,
         allocatedAmount: false as const,
         configKey: false as const,
@@ -77,6 +78,7 @@ export const findOptions = {
       with: {
         children: {
           columns: {
+            organizationId: false as const,
             parentId: false as const,
             allocatedAmount: false as const,
             configKey: false as const,
@@ -94,12 +96,17 @@ export const findOptions = {
   },
 };
 
-export type OrderScope =
-  | { organizationId: string; userId?: string }
-  | { organizationId?: undefined; userId: string };
+export interface OrderScope {
+  organizationId: string;
+  storeId?: string;
+  userId?: string;
+}
 
 export async function find(
-  where: { id: string; stripeSessionId?: string } & Partial<OrderScope>,
+  where: { id: string; stripeSessionId?: string } & Omit<
+    Partial<OrderScope>,
+    "organizationId"
+  >,
   tx: Tx,
 ) {
   return await tx.query.order.findFirst({
@@ -113,7 +120,7 @@ export const shippable = (order = orderTable) =>
 
 export const listConditions = (
   {
-    organizationId,
+    storeId,
     userId,
     status: orderStatus,
     shipping,
@@ -121,12 +128,9 @@ export const listConditions = (
     inventoryId,
     discountId,
     q,
-  }: OrderModel.facetsQuery & Partial<OrderScope>,
+  }: OrderModel.facetsQuery & Omit<Partial<OrderScope>, "organizationId">,
   order = orderTable,
 ) => ({
-  organizationId: organizationId
-    ? eq(order.organizationId, organizationId)
-    : undefined,
   inventoryId: inventoryId
     ? inArray(
         order.id,
@@ -149,6 +153,7 @@ export const listConditions = (
           .where(eq(orderDiscountTable.discountId, discountId)),
       )
     : undefined,
+  storeId: storeId ? eq(order.storeId, storeId) : undefined,
   userId: userId ? eq(order.userId, userId) : undefined,
   status: orderStatus && inArray(order.status, orderStatus),
   shipping:

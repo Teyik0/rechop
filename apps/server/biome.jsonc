@@ -22,12 +22,7 @@
       ],
     },
     {
-      "includes": [
-        "src/modules/**",
-        "!src/modules/mcp/index.ts",
-        "!src/modules/organizations/**",
-        "!src/modules/users/**",
-      ],
+      "includes": ["src/modules/**"],
       "plugins": ["../../lint/tenant-db.grit"],
     },
     {

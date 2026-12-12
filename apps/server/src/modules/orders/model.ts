@@ -227,7 +227,13 @@ const orderLine = {
 
 export const orderResult = t.ObjectClosed({
   id: uuid,
-  number: t.Integer(),
+  storeId: t.String({
+    format: "uuid",
+    description: "The store the order was placed in.",
+  }),
+  number: t.Integer({
+    description: "The order's number, counted per store from 1001.",
+  }),
   status: OrderStatus,
   userId: t.String(),
   locale: localeCode,

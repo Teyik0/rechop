@@ -34,7 +34,9 @@ export async function addCodes(
           row(randomCode(codes.prefix, codes.length)),
         ),
       )
-      .onConflictDoNothing({ target: discountCodeTable.code })
+      .onConflictDoNothing({
+        target: [discountCodeTable.organizationId, discountCodeTable.code],
+      })
       .returning({ id: discountCodeTable.id });
     if (added.length < left) {
       await generate(left - added.length);

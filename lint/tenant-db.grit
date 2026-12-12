@@ -1,7 +1,59 @@
 language js
 
-`import { $names } from $source` as $import where {
-  $source <: or { `"@rechop/server/lib/db"`, r"\"(?:\.\./)+lib/db(?:/index)?\"" },
-  $names <: contains `db`,
-  register_diagnostic(span=$import, message="Merchant data is read and written inside withTenant: import withTenant, not db")
+pattern platform_table() {
+  or {
+    `accountTable`,
+    `apikeyTable`,
+    `discountAttemptTable`,
+    `memberTable`,
+    `oauthAccessTokenTable`,
+    `oauthClientTable`,
+    `oauthConsentTable`,
+    `oauthRefreshTokenTable`,
+    `organizationTable`,
+    `passkeyTable`,
+    `sessionTable`,
+    `userTable`
+  }
+}
+
+pattern table_step($table) {
+  or {
+    `$_.$step($table, $_)` where {
+      $step <: or { `innerJoin`, `leftJoin`, `rightJoin`, `fullJoin` }
+    },
+    `$_.$step($table)` where {
+      $step <: or { `from`, `insert`, `update`, `delete` },
+      $table <: not r".*,.*"
+    }
+  }
+}
+
+or {
+  `$query.$step($args)` as $call where {
+    $call <: table_step($table),
+    $query <: or { `db`, contains `db` },
+    $table <: not platform_table(),
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
+  },
+  `db.query.$relation` as $call where {
+    $relation <: not or { `account`, `apikey`, `member`, `organization`, `passkey`, `session`, `user` },
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
+  },
+  `db.$counter($table)` as $call where {
+    $counter <: r"\$count",
+    $table <: not platform_table(),
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
+  },
+  `db.$counter($table, $_)` as $call where {
+    $counter <: r"\$count",
+    $table <: not platform_table(),
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
+  },
+  `db.transaction($run)` as $call where {
+    $run <: contains table_step($table) where {
+      $table <: not platform_table()
+    },
+    register_diagnostic(span=$call, message="Merchant data is read and written inside withTenant: db only reaches platform tables")
+  }
 }

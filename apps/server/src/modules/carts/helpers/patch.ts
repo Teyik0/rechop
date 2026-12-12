@@ -13,13 +13,13 @@ import {
 } from "../errors";
 import type * as CartModel from "../model";
 import { lockChoices, reviewChoices } from "./choices";
-import type { PricedItem } from "./queries";
+import type { CartKey, PricedItem } from "./queries";
 import { checkItems, keyed, lockCart, readItems } from "./queries";
 import type { CartLineWrite } from "./selections";
 
 export async function patchedItems(
   tx: Tx,
-  userId: string,
+  cart: CartKey,
   items: CartModel.patchBody["items"],
   locale: languageCode,
 ) {
@@ -28,8 +28,8 @@ export async function patchedItems(
   const removed = new Set(items?.remove);
   const locked = await lockChoices(tx, added);
   const reviewed = await reviewChoices(tx, added, locale);
-  await lockCart(tx, userId);
-  const current = await readItems(tx, userId);
+  await lockCart(tx, cart);
+  const current = await readItems(tx, cart);
   const unknown = [...set.map(({ id }) => id), ...removed].filter(
     (id) => !current.some((line) => line.id === id),
   );

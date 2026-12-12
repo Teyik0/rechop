@@ -29,8 +29,10 @@ import {
   productListingTable,
   productTable,
   productVariantTable,
+  storeOrderCounterTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
+import { FIRST_ORDER_NUMBER } from "../../src/modules/orders/constants";
 import type { ChoiceFill } from "../../src/modules/products/helpers/fill";
 import { fillChoices } from "../../src/modules/products/helpers/fill";
 import type { TestDatabase } from "./db-manager";
@@ -443,6 +445,36 @@ export const allocationDrift = async ({ db }: Reader) => {
       ),
     );
   return rows.map(({ id }) => id);
+};
+
+export const orderNumberDrift = async ({ db }: Reader) => {
+  const placed = db
+    .select({
+      storeId: orderTable.storeId,
+      first: min(orderTable.number).as("first"),
+      last: max(orderTable.number).as("last"),
+      placed: count().as("placed"),
+    })
+    .from(orderTable)
+    .groupBy(orderTable.storeId)
+    .as("placed");
+  const rows = await db
+    .select({
+      storeId: sql<string>`coalesce(${placed.storeId}, ${storeOrderCounterTable.storeId})`,
+    })
+    .from(placed)
+    .fullJoin(
+      storeOrderCounterTable,
+      eq(storeOrderCounterTable.storeId, placed.storeId),
+    )
+    .where(
+      or(
+        differs(placed.last, storeOrderCounterTable.last),
+        differs(placed.first, sql`${FIRST_ORDER_NUMBER}::int`),
+        differs(placed.placed, sql`${placed.last} - ${placed.first} + 1`),
+      ),
+    );
+  return rows.map(({ storeId }) => storeId);
 };
 
 export const cartKeyDrift = async ({ db }: Reader) => {

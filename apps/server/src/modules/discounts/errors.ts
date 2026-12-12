@@ -65,7 +65,7 @@ export class DiscountCodeTaken extends HTTPError.id(
   "DISCOUNT_CODE_ALREADY_EXISTS",
   "Conflict",
 ) {
-  static readonly constraints = ["23505:DiscountCode_code_key"];
+  static readonly constraints = ["23505:DiscountCode_organizationId_code_key"];
   override readonly detail = "A discount code with this value already exists";
 }
 
@@ -83,11 +83,11 @@ export class DiscountTargetNotFound extends HTTPError.id(
   "Bad Request",
 ) {
   static readonly constraints = [
-    "23503:DiscountTarget_productId_Product_id_fkey",
-    "23503:DiscountTarget_variantId_ProductVariant_id_fkey",
-    "23503:DiscountTarget_categoryId_Category_id_fkey",
-    "23503:DiscountTarget_collectionId_Collection_id_fkey",
-    "23503:DiscountTarget_inventoryId_Inventory_id_fkey",
+    "23503:DiscountTarget_productId_fkey",
+    "23503:DiscountTarget_variantId_fkey",
+    "23503:DiscountTarget_categoryId_fkey",
+    "23503:DiscountTarget_collectionId_fkey",
+    "23503:DiscountTarget_inventoryId_fkey",
   ];
   override readonly detail = "A target does not exist";
 }

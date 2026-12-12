@@ -9,9 +9,11 @@ import { orderService } from "../orders/service";
 import { CartEmpty, CartFull } from "./errors";
 import { lockChoices, reviewChoices } from "./helpers/choices";
 import { patchedItems } from "./helpers/patch";
+import type { CartKey } from "./helpers/queries";
 import {
   liveVariants,
   lockCart,
+  ofCart,
   priceItems,
   readCode,
   readItems,
@@ -23,12 +25,13 @@ import type * as CartModel from "./model";
 export const cartService = {
   async get({
     organizationId,
+    storeId,
     userId,
     locale,
-  }: LocaleModel.localeQuery & { organizationId: string; userId: string }) {
+  }: LocaleModel.localeQuery & CartKey & { organizationId: string }) {
     return await withTenant(
       organizationId,
-      async (tx) => await readPricedCart(tx, userId, locale),
+      async (tx) => await readPricedCart(tx, { storeId, userId }, locale),
       SNAPSHOT,
     );
   },
@@ -64,6 +67,7 @@ export const cartService = {
 
   async patch({
     organizationId,
+    storeId,
     userId,
     ip,
     addedBy,
@@ -71,9 +75,9 @@ export const cartService = {
     discountCode,
     locale,
   }: CartModel.patchBody &
-    LocaleModel.localeQuery & {
+    LocaleModel.localeQuery &
+    CartKey & {
       organizationId: string;
-      userId: string;
       ip?: string | null;
       addedBy: string | null;
     }) {
@@ -86,7 +90,8 @@ export const cartService = {
     return await catchConstraints(
       [CartFull],
       withTenant(organizationId, async (tx) => {
-        const patched = await patchedItems(tx, userId, items, locale);
+        const cart = { storeId, userId };
+        const patched = await patchedItems(tx, cart, items, locale);
         if (patched instanceof Error) {
           return patched;
         }
@@ -108,7 +113,7 @@ export const cartService = {
             .delete(cartItemTable)
             .where(
               and(
-                eq(cartItemTable.userId, userId),
+                ofCart(cartItemTable, cart),
                 inArray(cartItemTable.id, items.remove),
               ),
             );
@@ -118,31 +123,31 @@ export const cartService = {
           await tx
             .update(cartItemTable)
             .set({ quantity, addedBy })
-            .where(
-              and(eq(cartItemTable.userId, userId), eq(cartItemTable.id, id)),
-            );
+            .where(and(ofCart(cartItemTable, cart), eq(cartItemTable.id, id)));
         }
         await writeCartSelections(tx, {
-          set: { userId, addedBy, combine: "add", lines: writes },
+          set: { cart, addedBy, combine: "add", lines: writes },
         });
         if (discountCode !== undefined) {
           await tx
             .update(cartTable)
             .set({ discountCodeId: discount?.code?.codeId ?? null })
-            .where(eq(cartTable.userId, userId));
+            .where(ofCart(cartTable, cart));
         }
-        return await readPricedCart(tx, userId, locale);
+        return await readPricedCart(tx, cart, locale);
       }),
     );
   },
 
   async merge({
     organizationId,
+    storeId,
     userId,
     items,
     locale,
   }: CartModel.itemsBody &
-    LocaleModel.localeQuery & { organizationId: string; userId: string }) {
+    LocaleModel.localeQuery &
+    CartKey & { organizationId: string }) {
     return await catchConstraints(
       [CartFull],
       withTenant(organizationId, async (tx) => {
@@ -175,12 +180,13 @@ export const cartService = {
               ]
             : [],
         );
-        await lockCart(tx, userId);
+        const cart = { storeId, userId };
+        await lockCart(tx, cart);
         await writeCartSelections(tx, {
-          set: { userId, combine: "max", lines: kept },
+          set: { cart, combine: "max", lines: kept },
         });
         return {
-          cart: await readPricedCart(tx, userId, locale),
+          cart: await readPricedCart(tx, cart, locale),
           skipped: [
             ...new Set(
               items.flatMap(({ variantId }, index) =>
@@ -195,6 +201,7 @@ export const cartService = {
 
   async checkout({
     organizationId,
+    storeId,
     userId,
     ip,
     shippingAddress,
@@ -202,17 +209,17 @@ export const cartService = {
     origin,
     locale,
     expectedTotal,
-  }: CartModel.checkoutBody & {
-    organizationId: string;
-    userId: string;
-    ip?: string | null;
-    origin: string;
-  }) {
+  }: CartModel.checkoutBody &
+    CartKey & {
+      organizationId: string;
+      ip?: string | null;
+      origin: string;
+    }) {
     const { items, discountCode } = await withTenant(
       organizationId,
       async (tx) => ({
-        items: await readItems(tx, userId),
-        discountCode: await readCode(tx, userId),
+        items: await readItems(tx, { storeId, userId }),
+        discountCode: await readCode(tx, { storeId, userId }),
       }),
       SNAPSHOT,
     );
@@ -221,6 +228,7 @@ export const cartService = {
     }
     return await orderService.createCheckout({
       organizationId,
+      storeId,
       userId,
       ip,
       shippingAddress,

@@ -3,7 +3,9 @@ import { basename } from "node:path";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
-import { setTenant } from "@rechop/server/lib/db/tenant";
+import type { Tx } from "@rechop/server/lib/db";
+import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
+import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
 import type { productsRouter } from "@rechop/server/modules/products";
 import {
@@ -11,7 +13,7 @@ import {
   refreshPerUnit,
 } from "@rechop/server/modules/products/helpers/listing";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import { eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
@@ -35,6 +37,8 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
+  storeLocaleTable,
+  storeTable,
   userTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
@@ -46,6 +50,7 @@ import {
   discountUsedDrift,
   listingDrift,
   orderDiscountDrift,
+  orderNumberDrift,
   reservedDrift,
   usageDrift,
 } from "./drift";
@@ -913,6 +918,7 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await allocationDrift(testDb)).toEqual([]);
   expect(await cartKeyDrift(testDb)).toEqual([]);
   expect(await orderDiscountDrift(testDb)).toEqual([]);
+  expect(await orderNumberDrift(testDb)).toEqual([]);
 };
 
 /** The quantity left in the inventory a variant draws from. */
@@ -936,6 +942,28 @@ export const shippingAddress = {
   country: "FR" as const,
 };
 
+export const merchantStoreId = async (tx: Tx) => {
+  const [store] = await tx
+    .select({ id: storeTable.id })
+    .from(storeTable)
+    .where(eq(storeTable.organizationId, currentTenant))
+    .orderBy(asc(storeTable.createdAt), asc(storeTable.id))
+    .limit(1);
+  if (store) {
+    return store.id;
+  }
+  const handle = `shop-${randomLowerString(12)}`;
+  const [created] = await tx
+    .insert(storeTable)
+    .values({ id: Bun.randomUUIDv7(), handle, name: `Shop ${handle}` })
+    .returning({ id: storeTable.id });
+  expectDefined(created);
+  await tx
+    .insert(storeLocaleTable)
+    .values({ storeId: created.id, locale: LOCALE, isDefault: true });
+  return created.id;
+};
+
 /** Inserts an order of one variant, without Stripe. */
 export const createTestOrder = async (
   testDb: TestDatabase,
@@ -946,10 +974,13 @@ export const createTestOrder = async (
 ) => {
   const variant = await createTestVariant(testDb, { stock });
   return await testDb.db.transaction(async (tx) => {
+    const storeId = values.storeId ?? (await merchantStoreId(tx));
     const [order] = await tx
       .insert(orderTable)
       .values({
         id: Bun.randomUUIDv7(),
+        storeId,
+        number: await nextOrderNumber(tx, storeId),
         userId,
         status,
         locale: LOCALE,
@@ -1117,10 +1148,13 @@ export const createMerchantOrder = async (
       )
       .where(eq(productVariantTable.id, variantId));
     expectDefined(variant);
+    const storeId = await merchantStoreId(tx);
     const [order] = await tx
       .insert(orderTable)
       .values({
         id: Bun.randomUUIDv7(),
+        storeId,
+        number: await nextOrderNumber(tx, storeId),
         userId,
         locale: LOCALE,
         expiresAt: new Date(Date.now() + 35 * 60 * 1000),

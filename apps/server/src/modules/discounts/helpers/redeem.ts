@@ -30,7 +30,7 @@ import {
   DiscountExhausted,
 } from "../errors";
 import type { Offer } from "./engine";
-import { liveAt, ownDiscount, untargeted, usedBy } from "./queries";
+import { liveAt, untargeted, usedBy } from "./queries";
 import { targetedVariants } from "./targets";
 
 export interface Offers {
@@ -108,7 +108,6 @@ async function lockOffers(tx: Tx, { code, userId }: OfferQuery) {
     .from(discountTable)
     .where(
       and(
-        ownDiscount,
         or(
           and(
             eq(discountTable.automatic, true),
@@ -179,7 +178,6 @@ async function readCode(
     .where(
       and(
         eq(discountCodeTable.code, query.code),
-        ownDiscount,
         locked ? inArray(discountTable.id, locked) : undefined,
       ),
     );
@@ -266,7 +264,6 @@ export async function readOffers(
     .from(discountTable)
     .where(
       and(
-        ownDiscount,
         eq(discountTable.automatic, true),
         liveAt(sql`clock_timestamp()`),
         not(untargeted),

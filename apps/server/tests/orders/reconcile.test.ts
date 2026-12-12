@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { STALE_BATCH } from "@rechop/server/modules/orders/constants";
-import { orderService } from "@rechop/server/modules/orders/service";
 import { eq, inArray } from "drizzle-orm";
 
 import { orderTable } from "../../drizzle/schema";
@@ -68,17 +67,21 @@ describe("Expired checkout reconciliation", () => {
       .where(eq(orderTable.id, expired.id));
     stripe.statuses.set(expired.stripeSessionId, "expired");
     const settle = async (passes: number): Promise<string | undefined> => {
+      const { data } = await shopper.orders.checkout.post({
+        items: [{ variantId: variant.id, quantity: 1 }],
+        shippingAddress,
+        locale: LOCALE,
+      });
       const order = await testDb.db.query.order.findFirst({
         where: { id: expired.id },
       });
-      if (order?.status !== "PENDING" || passes === 0) {
+      if (data || passes === 0) {
         return order?.status;
       }
-      await orderService.reconcileExpired();
       return await settle(passes - 1);
     };
     expect(await settle(10)).toBe("CANCELLED");
-    expect(await stockOf(testDb, variant.id)).toBe(1);
+    expect(await stockOf(testDb, variant.id)).toBe(0);
     await expectNoDrift(testDb);
   });
 });

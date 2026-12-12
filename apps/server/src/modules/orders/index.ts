@@ -8,6 +8,7 @@ import { Elysia } from "elysia";
 
 import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
+import { ShopOriginRequired } from "../stores/errors";
 import { storePlugin } from "../stores/plugin";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
@@ -15,10 +16,23 @@ import { orderService } from "./service";
 const visibility = ({
   organizationId,
   user,
+  shopper,
 }: {
   organizationId: string | null;
   user: { id: string };
-}) => (organizationId ? { organizationId } : { userId: user.id });
+  shopper: { id: string; organizationId: string } | undefined;
+}) => {
+  if (organizationId) {
+    return { organizationId };
+  }
+  return shopper
+    ? {
+        organizationId: shopper.organizationId,
+        storeId: shopper.id,
+        userId: user.id,
+      }
+    : new ShopOriginRequired();
+};
 
 export const ordersRouter = new Elysia({
   normalize: false,
@@ -46,6 +60,7 @@ export const ordersRouter = new Elysia({
       await orderService.createCheckout({
         ...body,
         organizationId: shop.organizationId,
+        storeId: shop.id,
         userId: user.id,
         ip: shopperIp(
           request,
@@ -60,6 +75,7 @@ export const ordersRouter = new Elysia({
     "/",
     {
       access: "login",
+      shopperStore: true,
       query: OrderModel.getQuery,
       response: { 200: OrderModel.listResult },
       mcp: {
@@ -68,11 +84,12 @@ export const ordersRouter = new Elysia({
           'List orders. Use for order questions; use get_order only with an id from it. Amounts are in euro cents. Example: { status: ["PAID"], period: "30d" }.',
       },
     },
-    async ({ query, organizationId, user }) =>
-      await orderService.get({
-        ...query,
-        ...visibility({ organizationId, user }),
-      }),
+    async ({ query, organizationId, user, shopper }) => {
+      const scope = visibility({ organizationId, user, shopper });
+      return scope instanceof Error
+        ? scope
+        : await orderService.get({ ...query, ...scope });
+    },
   )
   .get(
     "/facets",
@@ -109,17 +126,19 @@ export const ordersRouter = new Elysia({
     "/:id",
     {
       access: "login",
+      shopperStore: true,
       response: { 200: OrderModel.orderResult },
       mcp: {
         name: "get_order",
         description: "Return one order by id. Use after list_orders.",
       },
     },
-    async ({ params, organizationId, user }) =>
-      await orderService.getById({
-        ...params,
-        ...visibility({ organizationId, user }),
-      }),
+    async ({ params, organizationId, user, shopper }) => {
+      const scope = visibility({ organizationId, user, shopper });
+      return scope instanceof Error
+        ? scope
+        : await orderService.getById({ ...params, ...scope });
+    },
   )
   .patch(
     "/:id/status",

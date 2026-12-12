@@ -32,7 +32,8 @@ export const userRouter = new Elysia({
           "List customers and admins. Search by name or email, filter by role, ban or orders, sort by spend or activity.",
       },
     },
-    async ({ query }) => await userService.get(query),
+    async ({ query, organizationId }) =>
+      await userService.get({ ...query, organizationId }),
   )
   .get(
     "/facets",
@@ -45,7 +46,8 @@ export const userRouter = new Elysia({
         description: "Count users by role, ban and orders for the filters.",
       },
     },
-    async ({ query }) => await userService.facets(query),
+    async ({ query, organizationId }) =>
+      await userService.facets({ ...query, organizationId }),
   )
   .get(
     "/:id",
@@ -59,7 +61,8 @@ export const userRouter = new Elysia({
           "Return one user with their activity. Use an id from list_users.",
       },
     },
-    async ({ params }) => await userService.getById(params),
+    async ({ params, organizationId }) =>
+      await userService.getById({ ...params, organizationId }),
   );
 
 export const accountRouter = new Elysia({

@@ -1,4 +1,4 @@
-import { db } from "@rechop/server/lib/db";
+import { db, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import {
   and,
   asc,
@@ -12,6 +12,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { SQLWrapper } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   accountTable,
@@ -30,91 +31,123 @@ import {
   counted,
   hasOrders,
   joinedRecently,
+  knownToMerchant,
   listConditions,
 } from "./helpers/queries";
 import type * as UserModel from "./model";
 
 export const userService = {
   async get({
+    organizationId,
     skip,
     take,
     sortBy = "createdAt",
     sortDir = "desc",
     ...filters
-  }: UserModel.getQuery) {
+  }: UserModel.getQuery & { organizationId: string }) {
     const direction = sortDir === "asc" ? asc : desc;
     const order = (key: SQLWrapper) => [
       sql`${direction(key)} nulls last`,
       direction(userTable.id),
     ];
-    return await db
-      .select(listColumns)
-      .from(userTable)
-      .where(
-        inArray(
-          userTable.id,
-          db
-            .select({ id: userTable.id })
-            .from(userTable)
-            .leftJoin(paidStats, eq(paidStats.userId, userTable.id))
-            .leftJoin(activity, eq(activity.userId, userTable.id))
-            .where(and(...Object.values(listConditions(filters))))
-            .orderBy(...order(sortKeys[sortBy]))
-            .offset(skip ?? 0)
-            .limit(take ?? 25),
-        ),
-      )
-      .orderBy(...order(listColumns[sortBy]));
+    return await withTenant(
+      organizationId,
+      async (tx) =>
+        await tx
+          .select(listColumns)
+          .from(userTable)
+          .where(
+            inArray(
+              userTable.id,
+              new QueryBuilder()
+                .select({ id: userTable.id })
+                .from(userTable)
+                .leftJoin(paidStats, eq(paidStats.userId, userTable.id))
+                .leftJoin(activity, eq(activity.userId, userTable.id))
+                .where(
+                  and(
+                    knownToMerchant,
+                    ...Object.values(listConditions(filters)),
+                  ),
+                )
+                .orderBy(...order(sortKeys[sortBy]))
+                .offset(skip ?? 0)
+                .limit(take ?? 25),
+            ),
+          )
+          .orderBy(...order(listColumns[sortBy])),
+      SNAPSHOT,
+    );
   },
 
-  async facets({ search, ...filters }: UserModel.facetsQuery) {
+  async facets({
+    organizationId,
+    search,
+    ...filters
+  }: UserModel.facetsQuery & { organizationId: string }) {
     const { filter, orders, joined } = listConditions(filters);
     const role = (value: UserModel.role) => eq(userTable.role, value);
-    const [counts] = await db
-      .select({
-        all: counted(),
-        user: counted(role("user")),
-        admin: counted(role("admin")),
-        banned: counted(banned),
-        withOrders: counted(hasOrders),
-        joinedLast30Days: counted(joinedRecently),
-        filter: {
-          all: counted(orders, joined),
-          user: counted(role("user"), orders, joined),
-          admin: counted(role("admin"), orders, joined),
-          banned: counted(banned, orders, joined),
-        },
-        orders: {
-          with: counted(hasOrders, filter, joined),
-          without: counted(not(hasOrders), filter, joined),
-        },
-        joined: counted(joinedRecently, filter, orders),
-      })
-      .from(userTable)
-      .where(listConditions({ search }).search);
+    const [counts] = await withTenant(
+      organizationId,
+      async (tx) =>
+        await tx
+          .select({
+            all: counted(),
+            user: counted(role("user")),
+            admin: counted(role("admin")),
+            banned: counted(banned),
+            withOrders: counted(hasOrders),
+            joinedLast30Days: counted(joinedRecently),
+            filter: {
+              all: counted(orders, joined),
+              user: counted(role("user"), orders, joined),
+              admin: counted(role("admin"), orders, joined),
+              banned: counted(banned, orders, joined),
+            },
+            orders: {
+              with: counted(hasOrders, filter, joined),
+              without: counted(not(hasOrders), filter, joined),
+            },
+            joined: counted(joinedRecently, filter, orders),
+          })
+          .from(userTable)
+          .where(and(knownToMerchant, listConditions({ search }).search)),
+      SNAPSHOT,
+    );
     return counts as NonNullable<typeof counts>;
   },
 
-  async getById({ id }: { id: string }) {
-    const [user] = await db
-      .select({
-        ...listColumns,
-        stripeCustomerId: userTable.stripeCustomerId,
-        providers: sql<string[]>`array(${db
-          .select({ providerId: accountTable.providerId })
-          .from(accountTable)
-          .where(eq(accountTable.userId, userTable.id))
-          .orderBy(accountTable.providerId)})`,
-        lastLoginMethod: userTable.lastLoginMethod,
-        twoFactorEnabled: userTable.twoFactorEnabled,
-        passkeys: sql`${db
-          .select({ value: count() })
-          .from(passkeyTable)
-          .where(eq(passkeyTable.userId, userTable.id))}`.mapWith(Number),
-        updatedAt: userTable.updatedAt,
-      })
-      .from(userTable)
-      .where(eq(userTable.id, id));
+  async getById({
+    id,
+    organizationId,
+  }: {
+    id: string;
+    organizationId: string;
+  }) {
+    const [user] = await withTenant(
+      organizationId,
+      async (tx) =>
+        await tx
+          .select({
+            ...listColumns,
+            stripeCustomerId: userTable.stripeCustomerId,
+            providers: sql<string[]>`array(${new QueryBuilder()
+              .select({ providerId: accountTable.providerId })
+              .from(accountTable)
+              .where(eq(accountTable.userId, userTable.id))
+              .orderBy(accountTable.providerId)})`,
+            lastLoginMethod: userTable.lastLoginMethod,
+            twoFactorEnabled: userTable.twoFactorEnabled,
+            passkeys: sql`${new QueryBuilder()
+              .select({ value: count() })
+              .from(passkeyTable)
+              .where(eq(passkeyTable.userId, userTable.id))}`.mapWith(Number),
+            updatedAt: userTable.updatedAt,
+          })
+          .from(userTable)
+          .where(and(eq(userTable.id, id), knownToMerchant)),
+      SNAPSHOT,
+    );
     return user ?? new UserNotFound();
   },
 
@@ -176,20 +209,26 @@ export const userService = {
         return new AppNotFound();
       }
       const revoked = new Date();
-      await Promise.all(
-        [oauthRefreshTokenTable, oauthAccessTokenTable].map((table) =>
-          tx
-            .update(table)
-            .set({ revoked })
-            .where(
-              and(
-                eq(table.userId, userId),
-                eq(table.clientId, clientId),
-                isNull(table.revoked),
-              ),
-            ),
-        ),
-      );
+      await tx
+        .update(oauthRefreshTokenTable)
+        .set({ revoked })
+        .where(
+          and(
+            eq(oauthRefreshTokenTable.userId, userId),
+            eq(oauthRefreshTokenTable.clientId, clientId),
+            isNull(oauthRefreshTokenTable.revoked),
+          ),
+        );
+      await tx
+        .update(oauthAccessTokenTable)
+        .set({ revoked })
+        .where(
+          and(
+            eq(oauthAccessTokenTable.userId, userId),
+            eq(oauthAccessTokenTable.clientId, clientId),
+            isNull(oauthAccessTokenTable.revoked),
+          ),
+        );
       return app;
     });
   },

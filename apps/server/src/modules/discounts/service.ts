@@ -42,7 +42,6 @@ import {
   codesOf,
   discountColumns,
   find,
-  ownDiscount,
   searched,
   state,
 } from "./helpers/queries";
@@ -95,7 +94,7 @@ export const discountService = {
           })
           .from(discountTable)
           .crossJoinLateral(codes)
-          .where(and(ownDiscount, searched(q), wanted && eq(state, wanted)))
+          .where(and(searched(q), wanted && eq(state, wanted)))
           .orderBy(desc(discountTable.createdAt), desc(discountTable.id))
           .limit(take ?? 25)
           .offset(skip ?? 0);
@@ -156,7 +155,7 @@ export const discountService = {
               ),
             })
             .from(discountTable)
-            .where(and(ownDiscount, searched(q))),
+            .where(searched(q)),
           tx
             .select({
               redemptions: tally(
@@ -177,7 +176,7 @@ export const discountService = {
                 ),
             })
             .from(orderTable)
-            .where(and(eq(orderTable.organizationId, organizationId), recent)),
+            .where(recent),
         ]),
       SNAPSHOT,
     );
@@ -234,7 +233,7 @@ export const discountService = {
           tx
             .select({ id: discountTable.id })
             .from(discountTable)
-            .where(and(eq(discountTable.id, query.id), ownDiscount)),
+            .where(eq(discountTable.id, query.id)),
         ]),
       SNAPSHOT,
     );
@@ -317,7 +316,6 @@ export const discountService = {
           .where(
             and(
               eq(discountTable.id, id),
-              ownDiscount,
               eq(discountTable.version, expectedVersion),
             ),
           )
@@ -343,7 +341,7 @@ export const discountService = {
       withTenant(organizationId, async (tx) => {
         const [deleted] = await tx
           .delete(discountTable)
-          .where(and(eq(discountTable.id, id), ownDiscount))
+          .where(eq(discountTable.id, id))
           .returning({ id: discountTable.id });
         return deleted ? status("OK") : new DiscountNotFound();
       }),
@@ -361,7 +359,7 @@ export const discountService = {
         const [discount] = await tx
           .select({ id: discountTable.id })
           .from(discountTable)
-          .where(and(eq(discountTable.id, id), ownDiscount))
+          .where(eq(discountTable.id, id))
           .for("key share");
         if (!discount) {
           return new DiscountNotFound();
@@ -391,7 +389,7 @@ export const discountService = {
                 new QueryBuilder()
                   .select({ id: discountTable.id })
                   .from(discountTable)
-                  .where(and(eq(discountTable.id, id), ownDiscount)),
+                  .where(eq(discountTable.id, id)),
               ),
             ),
           )

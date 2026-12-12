@@ -6,14 +6,16 @@ import {
   cartTable,
   orderItemTable,
 } from "../../../../drizzle/schema";
+import type { CartKey } from "./queries";
+import { ofCart } from "./queries";
 
 export async function removeOrdered(
   tx: Tx,
   {
     orderId,
-    userId,
     discountCodeId,
-  }: { orderId: string; userId: string; discountCodeId: string | null },
+    ...cart
+  }: CartKey & { orderId: string; discountCodeId: string | null },
 ) {
   const ordered = tx
     .select({
@@ -33,11 +35,11 @@ export async function removeOrdered(
   await tx
     .select({ userId: cartTable.userId })
     .from(cartTable)
-    .where(eq(cartTable.userId, userId))
+    .where(ofCart(cartTable, cart))
     .for("no key update");
   await tx.delete(cartItemTable).where(
     and(
-      eq(cartItemTable.userId, userId),
+      ofCart(cartItemTable, cart),
       exists(
         tx
           .select({ id: orderItemTable.id })
@@ -61,7 +63,7 @@ export async function removeOrdered(
     .from(ordered)
     .where(
       and(
-        eq(cartItemTable.userId, userId),
+        ofCart(cartItemTable, cart),
         eq(cartItemTable.variantId, ordered.variantId),
         eq(cartItemTable.configKey, ordered.configKey),
         gt(cartItemTable.quantity, ordered.quantity),
@@ -73,7 +75,7 @@ export async function removeOrdered(
       .set({ discountCodeId: null })
       .where(
         and(
-          eq(cartTable.userId, userId),
+          ofCart(cartTable, cart),
           eq(cartTable.discountCodeId, discountCodeId),
         ),
       );

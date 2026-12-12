@@ -18,6 +18,7 @@ import {
   expectDefined,
   mockStripe,
   randomLowerString,
+  shopOrigin,
   verifyEmail,
 } from "./utils/helper";
 
@@ -476,7 +477,9 @@ describe.concurrent("session freshness", () => {
 
   test("a banned customer loses access at once", async () => {
     const cookie = await createSessionCookie(testDb, "customer");
-    const api = treaty(ordersRouter, { headers: { cookie } });
+    const api = treaty(ordersRouter, {
+      headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+    });
     const query = { take: 1 };
     expect((await api.orders.get({ query })).status).toBe(200);
     const session = await auth.api.getSession({ headers: { cookie } });
