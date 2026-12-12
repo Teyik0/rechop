@@ -174,6 +174,7 @@ apps/server/src/modules/discounts/model.ts
 apps/server/tests/orders/checkout.test.ts
   s_345daba5e2e00e::t_557640de26a24d 12,21-22,25,28,41,811-828
   s_345daba5e2e00e::t_03ace40a1d53f8 6,829,1085-1086,1296-1298
+  s_345daba5e2e00e::t_5dff444e3e1f77 946
 apps/server/load/load.test.ts
   s_345daba5e2e00e::t_76becca93a7118 193
   s_345daba5e2e00e::t_46164cfd59e463 183
@@ -208,6 +209,7 @@ apps/server/src/modules/price-lists/constants.ts
 apps/server/tests/carts/cart.test.ts
   s_345daba5e2e00e::t_abfebfb7696cec 13
   s_345daba5e2e00e::t_6d865099146692 968,980
+  s_345daba5e2e00e::t_5dff444e3e1f77 343-347
 apps/server/src/modules/products/constants.ts
   s_345daba5e2e00e::t_065fa807e19487 13-18
 apps/server/tests/products/stock.test.ts
