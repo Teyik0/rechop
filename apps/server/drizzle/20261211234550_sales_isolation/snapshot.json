@@ -1,0 +1,3776 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "61119ff8-2eff-41a1-815c-2943feef4060",
+  "prevIds": [
+    "85599fa3-14da-4e9b-b5fb-ea2ece1aa5ba"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreOrderCounter"
+      ],
+      "writes": [
+        "s|tbl|public.StoreOrderCounter",
+        "n|tbl|public.StoreOrderCounter",
+        "e|tbl|public.StoreOrderCounter",
+        "n|rel|public.StoreOrderCounter",
+        "n|type|public.StoreOrderCounter",
+        "n|rel|public.StoreOrderCounter_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItem"
+      ],
+      "writes": [
+        "s|fk|public.CartItem.CartItem_userId_fkey",
+        "n|fk|public.CartItem.CartItem_userId_fkey",
+        "e|fk|public.CartItem.CartItem_userId_fkey",
+        "n|con|public.CartItem.CartItem_userId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public",
+        "e|col|public.CartItem.userId"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_discountId_Discount_id_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_discountId_Discount_id_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_discountId_Discount_id_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_discountId_Discount_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "e|col|public.DiscountTarget.discountId"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_productId_Product_id_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_productId_Product_id_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_productId_Product_id_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_productId_Product_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "e|col|public.DiscountTarget.productId"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_variantId_ProductVariant_id_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_variantId_ProductVariant_id_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_variantId_ProductVariant_id_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_variantId_ProductVariant_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "e|col|public.DiscountTarget.variantId"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_categoryId_Category_id_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_categoryId_Category_id_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_categoryId_Category_id_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_categoryId_Category_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "e|col|public.DiscountTarget.categoryId"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_collectionId_Collection_id_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_collectionId_Collection_id_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_collectionId_Collection_id_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_collectionId_Collection_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "e|col|public.DiscountTarget.collectionId"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_inventoryId_Inventory_id_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_inventoryId_Inventory_id_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_inventoryId_Inventory_id_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_inventoryId_Inventory_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "e|col|public.DiscountTarget.inventoryId"
+      ]
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItem"
+      ],
+      "writes": [
+        "s|rls|public.OrderItem"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public"
+      ],
+      "sqlHash": "79957752e275f1d6"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|rls|public.Order"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ],
+      "sqlHash": "d9973a458693d23e"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|rls|public.OrderItemInventory"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public"
+      ],
+      "sqlHash": "8e90b64eb8b0c396"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountCode"
+      ],
+      "writes": [
+        "s|rls|public.DiscountCode"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public"
+      ],
+      "sqlHash": "0fdda69aabd6940c"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|rls|public.Discount"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public"
+      ],
+      "sqlHash": "2cde591858db5e39"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|rls|public.DiscountTarget"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public"
+      ],
+      "sqlHash": "eb3258290564ab29"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItem"
+      ],
+      "writes": [
+        "s|rls|public.CartItem"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public"
+      ],
+      "sqlHash": "5015b9b0180a2c4b"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "Cart"
+      ],
+      "writes": [
+        "s|rls|public.Cart"
+      ],
+      "reads": [
+        "n|tbl|public.Cart",
+        "n|sch|public"
+      ],
+      "sqlHash": "2f4d9914e746a19b"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItemSelection"
+      ],
+      "writes": [
+        "s|rls|public.CartItemSelection"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public"
+      ],
+      "sqlHash": "df36e105225ed731"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTranslation"
+      ],
+      "writes": [
+        "s|rls|public.DiscountTranslation"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTranslation",
+        "n|sch|public"
+      ],
+      "sqlHash": "e108c4ca762202b5"
+    },
+    {
+      "statementType": "alter_rls",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderDiscount"
+      ],
+      "writes": [
+        "s|rls|public.OrderDiscount"
+      ],
+      "reads": [
+        "n|tbl|public.OrderDiscount",
+        "n|sch|public"
+      ],
+      "sqlHash": "0fc965b65befef96"
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "BundleSlotOption"
+      ],
+      "writes": [
+        "s|uq|public.BundleSlotOption.BundleSlotOption_id_slotId_picks_key",
+        "n|uq|public.BundleSlotOption.BundleSlotOption_id_slotId_picks_key",
+        "e|uq|public.BundleSlotOption.BundleSlotOption_id_slotId_picks_key",
+        "n|con|public.BundleSlotOption.BundleSlotOption_id_slotId_picks_key",
+        "n|rel|public.BundleSlotOption_id_slotId_picks_key"
+      ],
+      "reads": [
+        "n|tbl|public.BundleSlotOption",
+        "n|sch|public",
+        "e|col|public.BundleSlotOption.id",
+        "e|col|public.BundleSlotOption.slotId",
+        "e|col|public.BundleSlotOption.picks"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.BundleSlotOption.id.picks.slotId"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "BundleSlotOption"
+      ],
+      "writes": [
+        "s|uq|public.BundleSlotOption.BundleSlotOption_id_collectionId_key",
+        "n|uq|public.BundleSlotOption.BundleSlotOption_id_collectionId_key",
+        "e|uq|public.BundleSlotOption.BundleSlotOption_id_collectionId_key",
+        "n|con|public.BundleSlotOption.BundleSlotOption_id_collectionId_key",
+        "n|rel|public.BundleSlotOption_id_collectionId_key"
+      ],
+      "reads": [
+        "n|tbl|public.BundleSlotOption",
+        "n|sch|public",
+        "e|col|public.BundleSlotOption.id",
+        "e|col|public.BundleSlotOption.collectionId"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.BundleSlotOption.collectionId.id"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "BundleSlot"
+      ],
+      "writes": [
+        "s|uq|public.BundleSlot.BundleSlot_id_bundleVariantId_key",
+        "n|uq|public.BundleSlot.BundleSlot_id_bundleVariantId_key",
+        "e|uq|public.BundleSlot.BundleSlot_id_bundleVariantId_key",
+        "n|con|public.BundleSlot.BundleSlot_id_bundleVariantId_key",
+        "n|rel|public.BundleSlot_id_bundleVariantId_key"
+      ],
+      "reads": [
+        "n|tbl|public.BundleSlot",
+        "n|sch|public",
+        "e|col|public.BundleSlot.id",
+        "e|col|public.BundleSlot.bundleVariantId"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.BundleSlot.bundleVariantId.id"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItem"
+      ],
+      "writes": [
+        "s|uq|public.CartItem.CartItem_userId_variantId_configKey_key",
+        "n|uq|public.CartItem.CartItem_userId_variantId_configKey_key",
+        "e|uq|public.CartItem.CartItem_userId_variantId_configKey_key",
+        "n|con|public.CartItem.CartItem_userId_variantId_configKey_key",
+        "n|rel|public.CartItem_userId_variantId_configKey_key"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public",
+        "e|col|public.CartItem.userId",
+        "e|col|public.CartItem.variantId",
+        "e|col|public.CartItem.c_configKey"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.CartItem.c_configKey.userId.variantId"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItem"
+      ],
+      "writes": [
+        "s|uq|public.CartItem.CartItem_id_variantId_key",
+        "n|uq|public.CartItem.CartItem_id_variantId_key",
+        "e|uq|public.CartItem.CartItem_id_variantId_key",
+        "n|con|public.CartItem.CartItem_id_variantId_key",
+        "n|rel|public.CartItem_id_variantId_key"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public",
+        "e|col|public.CartItem.id",
+        "e|col|public.CartItem.variantId"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.CartItem.id.variantId"
+      ]
+    },
+    {
+      "statementType": "drop_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|uq|public.Discount.Discount_id_automatic_key",
+        "n|uq|public.Discount.Discount_id_automatic_key",
+        "e|uq|public.Discount.Discount_id_automatic_key",
+        "n|con|public.Discount.Discount_id_automatic_key",
+        "n|rel|public.Discount_id_automatic_key"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "e|col|public.Discount.id",
+        "e|col|public.Discount.automatic"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Discount.automatic.id"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "DiscountCode",
+        "DiscountCode_code_key"
+      ],
+      "writes": [
+        "s|idx|public.DiscountCode_code_key",
+        "n|idx|public.DiscountCode_code_key",
+        "e|idx|public.DiscountCode_code_key",
+        "n|rel|public.DiscountCode_code_key"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "e|col|public.DiscountCode.code"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.DiscountCode.code"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Discount",
+        "Discount_createdAt_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.Discount_createdAt_id_idx",
+        "n|idx|public.Discount_createdAt_id_idx",
+        "e|idx|public.Discount_createdAt_id_idx",
+        "n|rel|public.Discount_createdAt_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.Discount",
+        "n|sch|public",
+        "e|col|public.Discount.createdAt",
+        "e|col|public.Discount.id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_createdAt_idx"
+      ],
+      "writes": [
+        "s|idx|public.Order_createdAt_idx",
+        "n|idx|public.Order_createdAt_idx",
+        "e|idx|public.Order_createdAt_idx",
+        "n|rel|public.Order_createdAt_idx"
+      ],
+      "reads": [
+        "e|tbl|public.Order",
+        "n|sch|public",
+        "e|col|public.Order.createdAt"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.Order_status_idx",
+        "n|idx|public.Order_status_idx",
+        "e|idx|public.Order_status_idx",
+        "n|rel|public.Order_status_idx"
+      ],
+      "reads": [
+        "e|tbl|public.Order",
+        "n|sch|public",
+        "e|col|public.Order.status"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_number_key"
+      ],
+      "writes": [
+        "s|idx|public.Order_number_key",
+        "n|idx|public.Order_number_key",
+        "e|idx|public.Order_number_key",
+        "n|rel|public.Order_number_key"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "e|col|public.Order.number"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Order.number"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "CartItemSelection",
+        "organizationId"
+      ],
+      "writes": [
+        "s|col|public.CartItemSelection.organizationId",
+        "n|col|public.CartItemSelection.organizationId",
+        "e|col|public.CartItemSelection.organizationId"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "CartItem",
+        "storeId"
+      ],
+      "writes": [
+        "s|col|public.CartItem.storeId",
+        "n|col|public.CartItem.storeId",
+        "e|col|public.CartItem.storeId"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "CartItem",
+        "organizationId"
+      ],
+      "writes": [
+        "s|col|public.CartItem.organizationId",
+        "n|col|public.CartItem.organizationId",
+        "e|col|public.CartItem.organizationId"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Cart",
+        "storeId"
+      ],
+      "writes": [
+        "s|col|public.Cart.storeId",
+        "n|col|public.Cart.storeId",
+        "e|col|public.Cart.storeId"
+      ],
+      "reads": [
+        "n|tbl|public.Cart",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Cart",
+        "organizationId"
+      ],
+      "writes": [
+        "s|col|public.Cart.organizationId",
+        "n|col|public.Cart.organizationId",
+        "e|col|public.Cart.organizationId"
+      ],
+      "reads": [
+        "n|tbl|public.Cart",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "DiscountCode",
+        "organizationId"
+      ],
+      "writes": [
+        "s|col|public.DiscountCode.organizationId",
+        "n|col|public.DiscountCode.organizationId",
+        "e|col|public.DiscountCode.organizationId"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "DiscountTarget",
+        "organizationId"
+      ],
+      "writes": [
+        "s|col|public.DiscountTarget.organizationId",
+        "n|col|public.DiscountTarget.organizationId",
+        "e|col|public.DiscountTarget.organizationId"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderDiscount",
+        "organizationId"
+      ],
+      "writes": [
+        "s|col|public.OrderDiscount.organizationId",
+        "n|col|public.OrderDiscount.organizationId",
+        "e|col|public.OrderDiscount.organizationId"
+      ],
+      "reads": [
+        "n|tbl|public.OrderDiscount",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderItemInventory",
+        "organizationId"
+      ],
+      "writes": [
+        "s|col|public.OrderItemInventory.organizationId",
+        "n|col|public.OrderItemInventory.organizationId",
+        "e|col|public.OrderItemInventory.organizationId"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "OrderItem",
+        "organizationId"
+      ],
+      "writes": [
+        "s|col|public.OrderItem.organizationId",
+        "n|col|public.OrderItem.organizationId",
+        "e|col|public.OrderItem.organizationId"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "storeId"
+      ],
+      "writes": [
+        "s|col|public.Order.storeId",
+        "n|col|public.Order.storeId",
+        "e|col|public.Order.storeId"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Cart"
+      ],
+      "writes": [
+        "s|pk|public.Cart"
+      ],
+      "reads": [
+        "n|tbl|public.Cart",
+        "n|sch|public",
+        "n|col|public.Cart.storeId",
+        "n|col|public.Cart.userId"
+      ],
+      "sharedWrites": [
+        "e|uniqueness|public.Cart.userId"
+      ],
+      "sqlHash": "39d7ef7f122fd288"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "number"
+      ],
+      "writes": [
+        "s|colprop|public.Order.number.identity",
+        "s|colprop|public.Order.number.default",
+        "s|colprop|public.Order.number.notNull"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.number"
+      ]
+    },
+    {
+      "statementType": "recreate_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Discount",
+        "Discount_automatic_idx"
+      ],
+      "writes": [
+        "s|idx|public.Discount_automatic_idx",
+        "n|idx|public.Discount_automatic_idx",
+        "e|idx|public.Discount_automatic_idx",
+        "n|rel|public.Discount_automatic_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.organizationId",
+        "n|col|public.Discount.id"
+      ],
+      "sharedWrites": [],
+      "sqlHash": "1e0982ef2004b650"
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "BundleSlotOption"
+      ],
+      "writes": [
+        "s|uq|public.BundleSlotOption.BundleSlotOption_id_slotId_picks_organizationId_key",
+        "n|uq|public.BundleSlotOption.BundleSlotOption_id_slotId_picks_organizationId_key",
+        "e|uq|public.BundleSlotOption.BundleSlotOption_id_slotId_picks_organizationId_key",
+        "n|con|public.BundleSlotOption.BundleSlotOption_id_slotId_picks_organizationId_key",
+        "n|rel|public.BundleSlotOption_id_slotId_picks_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.BundleSlotOption",
+        "n|sch|public",
+        "n|col|public.BundleSlotOption.id",
+        "n|col|public.BundleSlotOption.slotId",
+        "n|col|public.BundleSlotOption.picks",
+        "n|col|public.BundleSlotOption.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "BundleSlotOption"
+      ],
+      "writes": [
+        "s|uq|public.BundleSlotOption.BundleSlotOption_id_collectionId_organizationId_key",
+        "n|uq|public.BundleSlotOption.BundleSlotOption_id_collectionId_organizationId_key",
+        "e|uq|public.BundleSlotOption.BundleSlotOption_id_collectionId_organizationId_key",
+        "n|con|public.BundleSlotOption.BundleSlotOption_id_collectionId_organizationId_key",
+        "n|rel|public.BundleSlotOption_id_collectionId_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.BundleSlotOption",
+        "n|sch|public",
+        "n|col|public.BundleSlotOption.id",
+        "n|col|public.BundleSlotOption.collectionId",
+        "n|col|public.BundleSlotOption.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "BundleSlot"
+      ],
+      "writes": [
+        "s|uq|public.BundleSlot.BundleSlot_id_bundleVariantId_organizationId_key",
+        "n|uq|public.BundleSlot.BundleSlot_id_bundleVariantId_organizationId_key",
+        "e|uq|public.BundleSlot.BundleSlot_id_bundleVariantId_organizationId_key",
+        "n|con|public.BundleSlot.BundleSlot_id_bundleVariantId_organizationId_key",
+        "n|rel|public.BundleSlot_id_bundleVariantId_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.BundleSlot",
+        "n|sch|public",
+        "n|col|public.BundleSlot.id",
+        "n|col|public.BundleSlot.bundleVariantId",
+        "n|col|public.BundleSlot.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItem"
+      ],
+      "writes": [
+        "s|uq|public.CartItem.CartItem_storeId_userId_variantId_configKey_key",
+        "n|uq|public.CartItem.CartItem_storeId_userId_variantId_configKey_key",
+        "e|uq|public.CartItem.CartItem_storeId_userId_variantId_configKey_key",
+        "n|con|public.CartItem.CartItem_storeId_userId_variantId_configKey_key",
+        "n|rel|public.CartItem_storeId_userId_variantId_configKey_key"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public",
+        "n|col|public.CartItem.storeId",
+        "n|col|public.CartItem.userId",
+        "n|col|public.CartItem.variantId",
+        "n|col|public.CartItem.c_configKey"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItem"
+      ],
+      "writes": [
+        "s|uq|public.CartItem.CartItem_id_variantId_organizationId_key",
+        "n|uq|public.CartItem.CartItem_id_variantId_organizationId_key",
+        "e|uq|public.CartItem.CartItem_id_variantId_organizationId_key",
+        "n|con|public.CartItem.CartItem_id_variantId_organizationId_key",
+        "n|rel|public.CartItem_id_variantId_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public",
+        "n|col|public.CartItem.id",
+        "n|col|public.CartItem.variantId",
+        "n|col|public.CartItem.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "Cart"
+      ],
+      "writes": [
+        "s|uq|public.Cart.Cart_storeId_userId_organizationId_key",
+        "n|uq|public.Cart.Cart_storeId_userId_organizationId_key",
+        "e|uq|public.Cart.Cart_storeId_userId_organizationId_key",
+        "n|con|public.Cart.Cart_storeId_userId_organizationId_key",
+        "n|rel|public.Cart_storeId_userId_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Cart",
+        "n|sch|public",
+        "n|col|public.Cart.storeId",
+        "n|col|public.Cart.userId",
+        "n|col|public.Cart.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|uq|public.Discount.Discount_id_automatic_organizationId_key",
+        "n|uq|public.Discount.Discount_id_automatic_organizationId_key",
+        "e|uq|public.Discount.Discount_id_automatic_organizationId_key",
+        "n|con|public.Discount.Discount_id_automatic_organizationId_key",
+        "n|rel|public.Discount_id_automatic_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.id",
+        "n|col|public.Discount.automatic",
+        "n|col|public.Discount.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Cart",
+        "Cart_userId_idx"
+      ],
+      "writes": [
+        "s|idx|public.Cart_userId_idx",
+        "n|idx|public.Cart_userId_idx",
+        "e|idx|public.Cart_userId_idx",
+        "n|rel|public.Cart_userId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Cart",
+        "n|sch|public",
+        "n|col|public.Cart.userId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "CollectionProduct",
+        "CollectionProduct_collectionId_productId_organizationId_key"
+      ],
+      "writes": [
+        "s|idx|public.CollectionProduct_collectionId_productId_organizationId_key",
+        "n|idx|public.CollectionProduct_collectionId_productId_organizationId_key",
+        "e|idx|public.CollectionProduct_collectionId_productId_organizationId_key",
+        "n|rel|public.CollectionProduct_collectionId_productId_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.CollectionProduct",
+        "n|sch|public",
+        "n|col|public.CollectionProduct.collectionId",
+        "n|col|public.CollectionProduct.productId",
+        "n|col|public.CollectionProduct.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "DiscountCode",
+        "DiscountCode_organizationId_code_key"
+      ],
+      "writes": [
+        "s|idx|public.DiscountCode_organizationId_code_key",
+        "n|idx|public.DiscountCode_organizationId_code_key",
+        "e|idx|public.DiscountCode_organizationId_code_key",
+        "n|rel|public.DiscountCode_organizationId_code_key"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "n|col|public.DiscountCode.organizationId",
+        "n|col|public.DiscountCode.code"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "DiscountCode",
+        "DiscountCode_id_organizationId_key"
+      ],
+      "writes": [
+        "s|idx|public.DiscountCode_id_organizationId_key",
+        "n|idx|public.DiscountCode_id_organizationId_key",
+        "e|idx|public.DiscountCode_id_organizationId_key",
+        "n|rel|public.DiscountCode_id_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "n|col|public.DiscountCode.id",
+        "n|col|public.DiscountCode.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Discount",
+        "Discount_organizationId_createdAt_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.Discount_organizationId_createdAt_id_idx",
+        "n|idx|public.Discount_organizationId_createdAt_id_idx",
+        "e|idx|public.Discount_organizationId_createdAt_id_idx",
+        "n|rel|public.Discount_organizationId_createdAt_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.organizationId",
+        "n|col|public.Discount.createdAt",
+        "n|col|public.Discount.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "OrderItem",
+        "OrderItem_id_organizationId_key"
+      ],
+      "writes": [
+        "s|idx|public.OrderItem_id_organizationId_key",
+        "n|idx|public.OrderItem_id_organizationId_key",
+        "e|idx|public.OrderItem_id_organizationId_key",
+        "n|rel|public.OrderItem_id_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "n|col|public.OrderItem.id",
+        "n|col|public.OrderItem.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_id_organizationId_key"
+      ],
+      "writes": [
+        "s|idx|public.Order_id_organizationId_key",
+        "n|idx|public.Order_id_organizationId_key",
+        "e|idx|public.Order_id_organizationId_key",
+        "n|rel|public.Order_id_organizationId_key"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.id",
+        "n|col|public.Order.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_organizationId_createdAt_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.Order_organizationId_createdAt_id_idx",
+        "n|idx|public.Order_organizationId_createdAt_id_idx",
+        "e|idx|public.Order_organizationId_createdAt_id_idx",
+        "n|rel|public.Order_organizationId_createdAt_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.organizationId",
+        "n|col|public.Order.createdAt",
+        "n|col|public.Order.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_organizationId_status_idx"
+      ],
+      "writes": [
+        "s|idx|public.Order_organizationId_status_idx",
+        "n|idx|public.Order_organizationId_status_idx",
+        "e|idx|public.Order_organizationId_status_idx",
+        "n|rel|public.Order_organizationId_status_idx"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.organizationId",
+        "n|col|public.Order.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "Order",
+        "Order_storeId_number_key"
+      ],
+      "writes": [
+        "s|idx|public.Order_storeId_number_key",
+        "n|idx|public.Order_storeId_number_key",
+        "e|idx|public.Order_storeId_number_key",
+        "n|rel|public.Order_storeId_number_key"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.storeId",
+        "n|col|public.Order.number"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItem"
+      ],
+      "writes": [
+        "s|fk|public.CartItem.CartItem_cart_fkey",
+        "n|fk|public.CartItem.CartItem_cart_fkey",
+        "e|fk|public.CartItem.CartItem_cart_fkey",
+        "n|con|public.CartItem.CartItem_cart_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public",
+        "n|tbl|public.Cart",
+        "n|sch|public",
+        "n|col|public.CartItem.storeId",
+        "n|col|public.CartItem.userId",
+        "n|col|public.CartItem.organizationId",
+        "n|col|public.Cart.storeId",
+        "n|col|public.Cart.userId",
+        "n|col|public.Cart.organizationId",
+        "e|uniqueness|public.Cart.organizationId.storeId.userId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Cart"
+      ],
+      "writes": [
+        "s|fk|public.Cart.Cart_storeId_fkey",
+        "n|fk|public.Cart.Cart_storeId_fkey",
+        "e|fk|public.Cart.Cart_storeId_fkey",
+        "n|con|public.Cart.Cart_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Cart",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.Cart.storeId",
+        "n|col|public.Cart.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_discountId_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_discountId_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_discountId_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_discountId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.DiscountTarget.discountId",
+        "n|col|public.DiscountTarget.organizationId",
+        "n|col|public.Discount.id",
+        "n|col|public.Discount.organizationId",
+        "e|uniqueness|public.Discount.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_productId_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_productId_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_productId_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_productId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.DiscountTarget.productId",
+        "n|col|public.DiscountTarget.organizationId",
+        "n|col|public.Product.id",
+        "n|col|public.Product.organizationId",
+        "e|uniqueness|public.Product.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_variantId_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_variantId_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_variantId_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_variantId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "n|tbl|public.ProductVariant",
+        "n|sch|public",
+        "n|col|public.DiscountTarget.variantId",
+        "n|col|public.DiscountTarget.organizationId",
+        "n|col|public.ProductVariant.id",
+        "n|col|public.ProductVariant.organizationId",
+        "e|uniqueness|public.ProductVariant.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_categoryId_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_categoryId_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_categoryId_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_categoryId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "n|tbl|public.Category",
+        "n|sch|public",
+        "n|col|public.DiscountTarget.categoryId",
+        "n|col|public.DiscountTarget.organizationId",
+        "n|col|public.Category.id",
+        "n|col|public.Category.organizationId",
+        "e|uniqueness|public.Category.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_collectionId_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_collectionId_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_collectionId_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_collectionId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "n|tbl|public.Collection",
+        "n|sch|public",
+        "n|col|public.DiscountTarget.collectionId",
+        "n|col|public.DiscountTarget.organizationId",
+        "n|col|public.Collection.id",
+        "n|col|public.Collection.organizationId",
+        "e|uniqueness|public.Collection.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|fk|public.DiscountTarget.DiscountTarget_inventoryId_fkey",
+        "n|fk|public.DiscountTarget.DiscountTarget_inventoryId_fkey",
+        "e|fk|public.DiscountTarget.DiscountTarget_inventoryId_fkey",
+        "n|con|public.DiscountTarget.DiscountTarget_inventoryId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "n|tbl|public.Inventory",
+        "n|sch|public",
+        "n|col|public.DiscountTarget.inventoryId",
+        "n|col|public.DiscountTarget.organizationId",
+        "n|col|public.Inventory.id",
+        "n|col|public.Inventory.organizationId",
+        "e|uniqueness|public.Inventory.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|fk|public.Order.Order_storeId_fkey",
+        "n|fk|public.Order.Order_storeId_fkey",
+        "e|fk|public.Order.Order_storeId_fkey",
+        "n|con|public.Order.Order_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.Order.storeId",
+        "n|col|public.Order.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreOrderCounter"
+      ],
+      "writes": [
+        "s|fk|public.StoreOrderCounter.StoreOrderCounter_storeId_fkey",
+        "n|fk|public.StoreOrderCounter.StoreOrderCounter_storeId_fkey",
+        "e|fk|public.StoreOrderCounter.StoreOrderCounter_storeId_fkey",
+        "n|con|public.StoreOrderCounter.StoreOrderCounter_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.StoreOrderCounter",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.StoreOrderCounter.storeId",
+        "n|col|public.StoreOrderCounter.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItem"
+      ],
+      "writes": [
+        "s|fk|public.OrderItem.OrderItem_orderId_fkey",
+        "n|fk|public.OrderItem.OrderItem_orderId_fkey",
+        "e|fk|public.OrderItem.OrderItem_orderId_fkey",
+        "n|con|public.OrderItem.OrderItem_orderId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.OrderItem.orderId",
+        "n|col|public.OrderItem.organizationId",
+        "n|col|public.Order.id",
+        "n|col|public.Order.organizationId",
+        "e|uniqueness|public.Order.id.organizationId"
+      ],
+      "sqlHash": "af59768f2a0ba0ce"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItem"
+      ],
+      "writes": [
+        "s|fk|public.OrderItem.OrderItem_variantId_fkey",
+        "n|fk|public.OrderItem.OrderItem_variantId_fkey",
+        "e|fk|public.OrderItem.OrderItem_variantId_fkey",
+        "n|con|public.OrderItem.OrderItem_variantId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "n|tbl|public.ProductVariant",
+        "n|sch|public",
+        "n|col|public.OrderItem.variantId",
+        "n|col|public.OrderItem.organizationId",
+        "n|col|public.ProductVariant.id",
+        "n|col|public.ProductVariant.organizationId",
+        "e|uniqueness|public.ProductVariant.id.organizationId"
+      ],
+      "sqlHash": "dc8759c4c7206342"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|fk|public.OrderItemInventory.OrderItemInventory_orderItemId_fkey",
+        "n|fk|public.OrderItemInventory.OrderItemInventory_orderItemId_fkey",
+        "e|fk|public.OrderItemInventory.OrderItemInventory_orderItemId_fkey",
+        "n|con|public.OrderItemInventory.OrderItemInventory_orderItemId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "n|col|public.OrderItemInventory.orderItemId",
+        "n|col|public.OrderItemInventory.organizationId",
+        "n|col|public.OrderItem.id",
+        "n|col|public.OrderItem.organizationId",
+        "e|uniqueness|public.OrderItem.id.organizationId"
+      ],
+      "sqlHash": "29fd46a01f05ecab"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|fk|public.OrderItemInventory.OrderItemInventory_inventoryId_fkey",
+        "n|fk|public.OrderItemInventory.OrderItemInventory_inventoryId_fkey",
+        "e|fk|public.OrderItemInventory.OrderItemInventory_inventoryId_fkey",
+        "n|con|public.OrderItemInventory.OrderItemInventory_inventoryId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "n|tbl|public.Inventory",
+        "n|sch|public",
+        "n|col|public.OrderItemInventory.inventoryId",
+        "n|col|public.OrderItemInventory.organizationId",
+        "n|col|public.Inventory.id",
+        "n|col|public.Inventory.organizationId",
+        "e|uniqueness|public.Inventory.id.organizationId"
+      ],
+      "sqlHash": "41230ec31cb4ac45"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItem"
+      ],
+      "writes": [
+        "s|fk|public.OrderItem.OrderItem_productId_fkey",
+        "n|fk|public.OrderItem.OrderItem_productId_fkey",
+        "e|fk|public.OrderItem.OrderItem_productId_fkey",
+        "n|con|public.OrderItem.OrderItem_productId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.OrderItem.productId",
+        "n|col|public.OrderItem.organizationId",
+        "n|col|public.Product.id",
+        "n|col|public.Product.organizationId",
+        "e|uniqueness|public.Product.id.organizationId"
+      ],
+      "sqlHash": "31930524640075e0"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|fk|public.Order.Order_discountCodeId_fkey",
+        "n|fk|public.Order.Order_discountCodeId_fkey",
+        "e|fk|public.Order.Order_discountCodeId_fkey",
+        "n|con|public.Order.Order_discountCodeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "n|col|public.Order.discountCodeId",
+        "n|col|public.Order.organizationId",
+        "n|col|public.DiscountCode.id",
+        "n|col|public.DiscountCode.organizationId",
+        "e|uniqueness|public.DiscountCode.id.organizationId"
+      ],
+      "sqlHash": "a780e77dafe42a0b"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItem"
+      ],
+      "writes": [
+        "s|fk|public.CartItem.CartItem_variantId_fkey",
+        "n|fk|public.CartItem.CartItem_variantId_fkey",
+        "e|fk|public.CartItem.CartItem_variantId_fkey",
+        "n|con|public.CartItem.CartItem_variantId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public",
+        "n|tbl|public.ProductVariant",
+        "n|sch|public",
+        "n|col|public.CartItem.variantId",
+        "n|col|public.CartItem.organizationId",
+        "n|col|public.ProductVariant.id",
+        "n|col|public.ProductVariant.organizationId",
+        "e|uniqueness|public.ProductVariant.id.organizationId"
+      ],
+      "sqlHash": "ecf6afecd8fed542"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "Cart"
+      ],
+      "writes": [
+        "s|fk|public.Cart.Cart_discountCodeId_fkey",
+        "n|fk|public.Cart.Cart_discountCodeId_fkey",
+        "e|fk|public.Cart.Cart_discountCodeId_fkey",
+        "n|con|public.Cart.Cart_discountCodeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.Cart",
+        "n|sch|public",
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "n|col|public.Cart.discountCodeId",
+        "n|col|public.Cart.organizationId",
+        "n|col|public.DiscountCode.id",
+        "n|col|public.DiscountCode.organizationId",
+        "e|uniqueness|public.DiscountCode.id.organizationId"
+      ],
+      "sqlHash": "13bc4adcc7018ff6"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItemSelection"
+      ],
+      "writes": [
+        "s|fk|public.CartItemSelection.CartItemSelection_cartItemId_fkey",
+        "n|fk|public.CartItemSelection.CartItemSelection_cartItemId_fkey",
+        "e|fk|public.CartItemSelection.CartItemSelection_cartItemId_fkey",
+        "n|con|public.CartItemSelection.CartItemSelection_cartItemId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public",
+        "n|tbl|public.CartItem",
+        "n|sch|public",
+        "n|col|public.CartItemSelection.cartItemId",
+        "n|col|public.CartItemSelection.bundleVariantId",
+        "n|col|public.CartItemSelection.organizationId",
+        "n|col|public.CartItem.id",
+        "n|col|public.CartItem.variantId",
+        "n|col|public.CartItem.organizationId",
+        "e|uniqueness|public.CartItem.id.organizationId.variantId"
+      ],
+      "sqlHash": "2b6cd3845432fbed"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItemSelection"
+      ],
+      "writes": [
+        "s|fk|public.CartItemSelection.CartItemSelection_slotId_fkey",
+        "n|fk|public.CartItemSelection.CartItemSelection_slotId_fkey",
+        "e|fk|public.CartItemSelection.CartItemSelection_slotId_fkey",
+        "n|con|public.CartItemSelection.CartItemSelection_slotId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public",
+        "n|tbl|public.BundleSlot",
+        "n|sch|public",
+        "n|col|public.CartItemSelection.slotId",
+        "n|col|public.CartItemSelection.bundleVariantId",
+        "n|col|public.CartItemSelection.organizationId",
+        "n|col|public.BundleSlot.id",
+        "n|col|public.BundleSlot.bundleVariantId",
+        "n|col|public.BundleSlot.organizationId",
+        "e|uniqueness|public.BundleSlot.bundleVariantId.id.organizationId"
+      ],
+      "sqlHash": "c63d64f71bd882c9"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItemSelection"
+      ],
+      "writes": [
+        "s|fk|public.CartItemSelection.CartItemSelection_optionId_fkey",
+        "n|fk|public.CartItemSelection.CartItemSelection_optionId_fkey",
+        "e|fk|public.CartItemSelection.CartItemSelection_optionId_fkey",
+        "n|con|public.CartItemSelection.CartItemSelection_optionId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public",
+        "n|tbl|public.BundleSlotOption",
+        "n|sch|public",
+        "n|col|public.CartItemSelection.optionId",
+        "n|col|public.CartItemSelection.slotId",
+        "n|col|public.CartItemSelection.picks",
+        "n|col|public.CartItemSelection.organizationId",
+        "n|col|public.BundleSlotOption.id",
+        "n|col|public.BundleSlotOption.slotId",
+        "n|col|public.BundleSlotOption.picks",
+        "n|col|public.BundleSlotOption.organizationId",
+        "e|uniqueness|public.BundleSlotOption.id.organizationId.picks.slotId"
+      ],
+      "sqlHash": "37916aa0fa99dcfd"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItemSelection"
+      ],
+      "writes": [
+        "s|fk|public.CartItemSelection.CartItemSelection_collectionId_fkey",
+        "n|fk|public.CartItemSelection.CartItemSelection_collectionId_fkey",
+        "e|fk|public.CartItemSelection.CartItemSelection_collectionId_fkey",
+        "n|con|public.CartItemSelection.CartItemSelection_collectionId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public",
+        "n|tbl|public.BundleSlotOption",
+        "n|sch|public",
+        "n|col|public.CartItemSelection.optionId",
+        "n|col|public.CartItemSelection.collectionId",
+        "n|col|public.CartItemSelection.organizationId",
+        "n|col|public.BundleSlotOption.id",
+        "n|col|public.BundleSlotOption.collectionId",
+        "n|col|public.BundleSlotOption.organizationId",
+        "e|uniqueness|public.BundleSlotOption.collectionId.id.organizationId"
+      ],
+      "sqlHash": "8d9094731e7ca51c"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItemSelection"
+      ],
+      "writes": [
+        "s|fk|public.CartItemSelection.CartItemSelection_variantId_fkey",
+        "n|fk|public.CartItemSelection.CartItemSelection_variantId_fkey",
+        "e|fk|public.CartItemSelection.CartItemSelection_variantId_fkey",
+        "n|con|public.CartItemSelection.CartItemSelection_variantId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public",
+        "n|tbl|public.ProductVariant",
+        "n|sch|public",
+        "n|col|public.CartItemSelection.variantId",
+        "n|col|public.CartItemSelection.productId",
+        "n|col|public.CartItemSelection.organizationId",
+        "n|col|public.ProductVariant.id",
+        "n|col|public.ProductVariant.productId",
+        "n|col|public.ProductVariant.organizationId",
+        "e|uniqueness|public.ProductVariant.id.organizationId.productId"
+      ],
+      "sqlHash": "b14f9807428c1e76"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItemSelection"
+      ],
+      "writes": [
+        "s|fk|public.CartItemSelection.CartItemSelection_productId_fkey",
+        "n|fk|public.CartItemSelection.CartItemSelection_productId_fkey",
+        "e|fk|public.CartItemSelection.CartItemSelection_productId_fkey",
+        "n|con|public.CartItemSelection.CartItemSelection_productId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public",
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.CartItemSelection.productId",
+        "n|col|public.CartItemSelection.productKind",
+        "n|col|public.CartItemSelection.organizationId",
+        "n|col|public.Product.id",
+        "n|col|public.Product.kind",
+        "n|col|public.Product.organizationId",
+        "e|uniqueness|public.Product.id.kind.organizationId"
+      ],
+      "sqlHash": "ffa01534ea774cc9"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItemSelection"
+      ],
+      "writes": [
+        "s|fk|public.CartItemSelection.CartItemSelection_membership_fkey",
+        "n|fk|public.CartItemSelection.CartItemSelection_membership_fkey",
+        "e|fk|public.CartItemSelection.CartItemSelection_membership_fkey",
+        "n|con|public.CartItemSelection.CartItemSelection_membership_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public",
+        "n|tbl|public.CollectionProduct",
+        "n|sch|public",
+        "n|col|public.CartItemSelection.collectionId",
+        "n|col|public.CartItemSelection.productId",
+        "n|col|public.CartItemSelection.organizationId",
+        "n|col|public.CollectionProduct.collectionId",
+        "n|col|public.CollectionProduct.productId",
+        "n|col|public.CollectionProduct.organizationId",
+        "e|uniqueness|public.CollectionProduct.collectionId.organizationId.productId"
+      ],
+      "sqlHash": "7b669bbb6a1786d3"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountCode"
+      ],
+      "writes": [
+        "s|fk|public.DiscountCode.DiscountCode_discountId_fkey",
+        "n|fk|public.DiscountCode.DiscountCode_discountId_fkey",
+        "e|fk|public.DiscountCode.DiscountCode_discountId_fkey",
+        "n|con|public.DiscountCode.DiscountCode_discountId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.DiscountCode.discountId",
+        "n|col|public.DiscountCode.discountAutomatic",
+        "n|col|public.DiscountCode.organizationId",
+        "n|col|public.Discount.id",
+        "n|col|public.Discount.automatic",
+        "n|col|public.Discount.organizationId",
+        "e|uniqueness|public.Discount.automatic.id.organizationId"
+      ],
+      "sqlHash": "1c328481290e3051"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderDiscount"
+      ],
+      "writes": [
+        "s|fk|public.OrderDiscount.OrderDiscount_orderId_fkey",
+        "n|fk|public.OrderDiscount.OrderDiscount_orderId_fkey",
+        "e|fk|public.OrderDiscount.OrderDiscount_orderId_fkey",
+        "n|con|public.OrderDiscount.OrderDiscount_orderId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.OrderDiscount",
+        "n|sch|public",
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.OrderDiscount.orderId",
+        "n|col|public.OrderDiscount.organizationId",
+        "n|col|public.Order.id",
+        "n|col|public.Order.organizationId",
+        "e|uniqueness|public.Order.id.organizationId"
+      ],
+      "sqlHash": "32ac0432ab498e14"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderDiscount"
+      ],
+      "writes": [
+        "s|fk|public.OrderDiscount.OrderDiscount_discountId_fkey",
+        "n|fk|public.OrderDiscount.OrderDiscount_discountId_fkey",
+        "e|fk|public.OrderDiscount.OrderDiscount_discountId_fkey",
+        "n|con|public.OrderDiscount.OrderDiscount_discountId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.OrderDiscount",
+        "n|sch|public",
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.OrderDiscount.discountId",
+        "n|col|public.OrderDiscount.organizationId",
+        "n|col|public.Discount.id",
+        "n|col|public.Discount.organizationId",
+        "e|uniqueness|public.Discount.id.organizationId"
+      ],
+      "sqlHash": "2d372e05e82988db"
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|ck|public.Order.Order_number_check",
+        "n|ck|public.Order.Order_number_check",
+        "e|ck|public.Order.Order_number_check",
+        "n|con|public.Order.Order_number_check"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|col|public.Order.number"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItemSelection"
+      ],
+      "writes": [
+        "s|pol|public.CartItemSelection.tenant",
+        "n|pol|public.CartItemSelection.tenant",
+        "e|pol|public.CartItemSelection.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.CartItemSelection",
+        "n|sch|public",
+        "e|rls|public.CartItemSelection"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "CartItem"
+      ],
+      "writes": [
+        "s|pol|public.CartItem.tenant",
+        "n|pol|public.CartItem.tenant",
+        "e|pol|public.CartItem.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.CartItem",
+        "n|sch|public",
+        "e|rls|public.CartItem"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "Cart"
+      ],
+      "writes": [
+        "s|pol|public.Cart.tenant",
+        "n|pol|public.Cart.tenant",
+        "e|pol|public.Cart.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.Cart",
+        "n|sch|public",
+        "e|rls|public.Cart"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountCode"
+      ],
+      "writes": [
+        "s|pol|public.DiscountCode.tenant",
+        "n|pol|public.DiscountCode.tenant",
+        "e|pol|public.DiscountCode.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountCode",
+        "n|sch|public",
+        "e|rls|public.DiscountCode"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|pol|public.Discount.tenant",
+        "n|pol|public.Discount.tenant",
+        "e|pol|public.Discount.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "e|rls|public.Discount"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTarget"
+      ],
+      "writes": [
+        "s|pol|public.DiscountTarget.tenant",
+        "n|pol|public.DiscountTarget.tenant",
+        "e|pol|public.DiscountTarget.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTarget",
+        "n|sch|public",
+        "e|rls|public.DiscountTarget"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountTranslation"
+      ],
+      "writes": [
+        "s|pol|public.DiscountTranslation.tenant",
+        "n|pol|public.DiscountTranslation.tenant",
+        "e|pol|public.DiscountTranslation.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountTranslation",
+        "n|sch|public",
+        "e|rls|public.DiscountTranslation"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderDiscount"
+      ],
+      "writes": [
+        "s|pol|public.OrderDiscount.tenant",
+        "n|pol|public.OrderDiscount.tenant",
+        "e|pol|public.OrderDiscount.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.OrderDiscount",
+        "n|sch|public",
+        "e|rls|public.OrderDiscount"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItemInventory"
+      ],
+      "writes": [
+        "s|pol|public.OrderItemInventory.tenant",
+        "n|pol|public.OrderItemInventory.tenant",
+        "e|pol|public.OrderItemInventory.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItemInventory",
+        "n|sch|public",
+        "e|rls|public.OrderItemInventory"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "OrderItem"
+      ],
+      "writes": [
+        "s|pol|public.OrderItem.tenant",
+        "n|pol|public.OrderItem.tenant",
+        "e|pol|public.OrderItem.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.OrderItem",
+        "n|sch|public",
+        "e|rls|public.OrderItem"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "Order"
+      ],
+      "writes": [
+        "s|pol|public.Order.tenant",
+        "n|pol|public.Order.tenant",
+        "e|pol|public.Order.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "e|rls|public.Order"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreOrderCounter"
+      ],
+      "writes": [
+        "s|pol|public.StoreOrderCounter.tenant",
+        "n|pol|public.StoreOrderCounter.tenant",
+        "e|pol|public.StoreOrderCounter.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.StoreOrderCounter",
+        "n|sch|public",
+        "e|rls|public.StoreOrderCounter"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "StoreOrderCounter",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CartItemSelection",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CartItem",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CartItem",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Cart",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Cart",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountCode",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTarget",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderDiscount",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItemInventory",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItem",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreOrderCounter",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreOrderCounter",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreOrderCounter",
+        "name": "last",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Cart",
+        "name": "Cart_userId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "userId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CollectionProduct",
+        "name": "CollectionProduct_collectionId_productId_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "collectionId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "productId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountCode",
+        "name": "DiscountCode_organizationId_code_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "code",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountCode",
+        "name": "DiscountCode_id_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Discount",
+        "name": "Discount_organizationId_createdAt_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "createdAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItem",
+        "name": "OrderItem_id_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_id_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_organizationId_createdAt_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "createdAt",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_organizationId_status_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "status",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_storeId_number_key",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "storeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "number",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CartItem",
+        "name": "CartItem_cart_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "userId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Cart",
+        "columnsTo": [
+          "storeId",
+          "userId",
+          "organizationId"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Cart",
+        "name": "Cart_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTarget",
+        "name": "DiscountTarget_discountId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "discountId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Discount",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTarget",
+        "name": "DiscountTarget_productId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "productId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Product",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTarget",
+        "name": "DiscountTarget_variantId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "variantId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "ProductVariant",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTarget",
+        "name": "DiscountTarget_categoryId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "categoryId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Category",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTarget",
+        "name": "DiscountTarget_collectionId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "collectionId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Collection",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTarget",
+        "name": "DiscountTarget_inventoryId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "inventoryId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Inventory",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreOrderCounter",
+        "name": "StoreOrderCounter_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "CASCADE",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreOrderCounter",
+        "name": "StoreOrderCounter_pkey",
+        "columns": [
+          "storeId"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "BundleSlotOption",
+        "name": "BundleSlotOption_id_slotId_picks_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "slotId",
+          "picks",
+          "organizationId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "BundleSlotOption",
+        "name": "BundleSlotOption_id_collectionId_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "collectionId",
+          "organizationId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "BundleSlot",
+        "name": "BundleSlot_id_bundleVariantId_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "bundleVariantId",
+          "organizationId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CartItem",
+        "name": "CartItem_storeId_userId_variantId_configKey_key",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "userId",
+          "variantId",
+          "c_configKey"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CartItem",
+        "name": "CartItem_id_variantId_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "variantId",
+          "organizationId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Cart",
+        "name": "Cart_storeId_userId_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "userId",
+          "organizationId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Discount",
+        "name": "Discount_id_automatic_organizationId_key",
+        "nameExplicit": true,
+        "columns": [
+          "id",
+          "automatic",
+          "organizationId"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "Order_number_check",
+        "value": "\"number\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreOrderCounter",
+        "name": "StoreOrderCounter_last_check",
+        "value": "\"last\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CartItemSelection",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"CartItemSelection\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "CartItem",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"CartItem\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Cart",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"Cart\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountCode",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"DiscountCode\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Discount",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"Discount\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTarget",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"DiscountTarget\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountTranslation",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"DiscountTranslation\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderDiscount",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"OrderDiscount\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItemInventory",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"OrderItemInventory\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "OrderItem",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"OrderItem\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"Order\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreOrderCounter",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"StoreOrderCounter\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Order_createdAt_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Order_status_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Order_number_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"DiscountCode_code_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"Discount_createdAt_id_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"DiscountTarget\",\"DiscountTarget_discountId_Discount_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"DiscountTarget\",\"DiscountTarget_productId_Product_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"DiscountTarget\",\"DiscountTarget_variantId_ProductVariant_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"DiscountTarget\",\"DiscountTarget_categoryId_Category_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"DiscountTarget\",\"DiscountTarget_collectionId_Collection_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"DiscountTarget\",\"DiscountTarget_inventoryId_Inventory_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"CartItem\",\"CartItem_userId_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"BundleSlotOption\",\"BundleSlotOption_id_slotId_picks_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"BundleSlotOption\",\"BundleSlotOption_id_collectionId_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"BundleSlot\",\"BundleSlot_id_bundleVariantId_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"CartItem\",\"CartItem_userId_variantId_configKey_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"CartItem\",\"CartItem_id_variantId_key\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"public\",\"Discount\",\"Discount_id_automatic_key\"]"
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"OrderItem\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"Order\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"OrderItemInventory\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"DiscountCode\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"Discount\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"DiscountTarget\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"CartItem\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"Cart\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"CartItemSelection\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"DiscountTranslation\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "tables\u0000[\"public\",\"OrderDiscount\"]",
+      "set": {
+        "isRlsEnabled": true
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"Order\",\"number\"]",
+      "set": {
+        "identity": null
+      }
+    },
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"Discount_automatic_idx\"]",
+      "set": {
+        "columns": [
+          {
+            "value": "organizationId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"OrderItem\",\"OrderItem_orderId_fkey\"]",
+      "set": {
+        "columns": [
+          "orderId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"OrderItem\",\"OrderItem_variantId_fkey\"]",
+      "set": {
+        "columns": [
+          "variantId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"OrderItemInventory\",\"OrderItemInventory_orderItemId_fkey\"]",
+      "set": {
+        "columns": [
+          "orderItemId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"OrderItemInventory\",\"OrderItemInventory_inventoryId_fkey\"]",
+      "set": {
+        "columns": [
+          "inventoryId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"OrderItem\",\"OrderItem_productId_fkey\"]",
+      "set": {
+        "columns": [
+          "productId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"Order\",\"Order_discountCodeId_fkey\"]",
+      "set": {
+        "columns": [
+          "discountCodeId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"CartItem\",\"CartItem_variantId_fkey\"]",
+      "set": {
+        "columns": [
+          "variantId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"Cart\",\"Cart_discountCodeId_fkey\"]",
+      "set": {
+        "columns": [
+          "discountCodeId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"CartItemSelection\",\"CartItemSelection_cartItemId_fkey\"]",
+      "set": {
+        "columns": [
+          "cartItemId",
+          "bundleVariantId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "variantId",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"CartItemSelection\",\"CartItemSelection_slotId_fkey\"]",
+      "set": {
+        "columns": [
+          "slotId",
+          "bundleVariantId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "bundleVariantId",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"CartItemSelection\",\"CartItemSelection_optionId_fkey\"]",
+      "set": {
+        "columns": [
+          "optionId",
+          "slotId",
+          "picks",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "slotId",
+          "picks",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"CartItemSelection\",\"CartItemSelection_collectionId_fkey\"]",
+      "set": {
+        "columns": [
+          "optionId",
+          "collectionId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "collectionId",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"CartItemSelection\",\"CartItemSelection_variantId_fkey\"]",
+      "set": {
+        "columns": [
+          "variantId",
+          "productId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "productId",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"CartItemSelection\",\"CartItemSelection_productId_fkey\"]",
+      "set": {
+        "columns": [
+          "productId",
+          "productKind",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "kind",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"CartItemSelection\",\"CartItemSelection_membership_fkey\"]",
+      "set": {
+        "columns": [
+          "collectionId",
+          "productId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "collectionId",
+          "productId",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"DiscountCode\",\"DiscountCode_discountId_fkey\"]",
+      "set": {
+        "columns": [
+          "discountId",
+          "discountAutomatic",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "automatic",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"OrderDiscount\",\"OrderDiscount_orderId_fkey\"]",
+      "set": {
+        "columns": [
+          "orderId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"OrderDiscount\",\"OrderDiscount_discountId_fkey\"]",
+      "set": {
+        "columns": [
+          "discountId",
+          "organizationId"
+        ],
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"Cart\",\"Cart_pkey\"]",
+      "set": {
+        "columns": [
+          "storeId",
+          "userId"
+        ],
+        "nameExplicit": true
+      }
+    }
+  ]
+}

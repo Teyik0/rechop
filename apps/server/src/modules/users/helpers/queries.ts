@@ -1,6 +1,6 @@
-import { db } from "@rechop/server/lib/db";
 import { and, eq, gt, ilike, inArray, not, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import { orderTable, userTable } from "../../../../drizzle/schema";
 import { PAID_STATUSES } from "../../orders/constants";
@@ -11,7 +11,7 @@ export const banned = sql<boolean>`(coalesce(${userTable.banned}, false) and (${
 
 export const hasOrders = inArray(
   userTable.id,
-  db
+  new QueryBuilder()
     .select({ id: orderTable.userId })
     .from(orderTable)
     .where(inArray(orderTable.status, PAID_STATUSES)),

@@ -431,9 +431,10 @@ export const orderTable = pgTable(
   "Order",
   {
     id: uuid().primaryKey(),
-    number: integer().generatedAlwaysAsIdentity({ startWith: 1001 }),
-    status: orderStatus().default("PENDING").notNull(),
     organizationId: tenant(),
+    storeId: uuid().notNull(),
+    number: integer().notNull(),
+    status: orderStatus().default("PENDING").notNull(),
     userId: text().notNull(),
     locale: text().$type<languageCode>().notNull(),
     createdAt: createdAt(),
@@ -469,13 +470,24 @@ export const orderTable = pgTable(
       .onUpdate("cascade")
       .onDelete("restrict"),
     foreignKey({
-      columns: [table.discountCodeId],
-      foreignColumns: [discountCodeTable.id],
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "Order_storeId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("restrict"),
+    foreignKey({
+      columns: [table.discountCodeId, table.organizationId],
+      foreignColumns: [discountCodeTable.id, discountCodeTable.organizationId],
       name: "Order_discountCodeId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("restrict"),
     index("Order_discountCodeId_idx").on(table.discountCodeId),
+    uniqueIndex("Order_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
     uniqueIndex("Order_userId_discountCodeId_pending_key")
       .on(table.userId, table.discountCodeId)
       .where(sql`${table.status} = 'PENDING'`),
@@ -488,15 +500,17 @@ export const orderTable = pgTable(
       table.organizationId,
       table.locale,
     ),
-    index("Order_createdAt_idx").using(
-      "btree",
-      table.createdAt.asc().nullsLast(),
+    index("Order_organizationId_createdAt_id_idx").on(
+      table.organizationId,
+      table.createdAt,
+      table.id,
     ),
-    index("Order_status_idx").using("btree", table.status.asc().nullsLast()),
-    uniqueIndex("Order_number_key").using(
-      "btree",
-      table.number.asc().nullsLast(),
+    index("Order_organizationId_status_idx").on(
+      table.organizationId,
+      table.status,
     ),
+    uniqueIndex("Order_storeId_number_key").on(table.storeId, table.number),
+    check("Order_number_check", sql`${table.number} > 0`),
     uniqueIndex("Order_stripePaymentIntentId_key").using(
       "btree",
       table.stripePaymentIntentId.asc().nullsLast(),
@@ -509,6 +523,27 @@ export const orderTable = pgTable(
     index("Order_expiresAt_pending_idx")
       .on(table.expiresAt)
       .where(sql`${table.status} = 'PENDING'`),
+    tenantRows(table),
+  ],
+);
+
+export const storeOrderCounterTable = pgTable(
+  "StoreOrderCounter",
+  {
+    storeId: uuid().primaryKey(),
+    organizationId: tenant(),
+    last: integer().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "StoreOrderCounter_storeId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    check("StoreOrderCounter_last_check", sql`${table.last} > 0`),
+    tenantRows(table),
   ],
 );
 
@@ -517,6 +552,7 @@ export const orderItemTable = pgTable(
   {
     id: uuid().primaryKey(),
     orderId: uuid().notNull(),
+    organizationId: tenant(),
     productId: uuid(),
     productName: text().notNull(),
     variantId: uuid(),
@@ -543,6 +579,10 @@ export const orderItemTable = pgTable(
       sql`(${table.parentId} is null) = (${table.allocatedAmount} is null) and ${table.allocatedAmount} >= 0`,
     ),
     uniqueIndex("OrderItem_id_orderId_key").on(table.id, table.orderId),
+    uniqueIndex("OrderItem_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
     foreignKey({
       columns: [table.parentId, table.orderId],
       foreignColumns: [table.id, table.orderId],
@@ -568,22 +608,25 @@ export const orderItemTable = pgTable(
       sql`${table.giftOf} is null or (${table.parentId} is null and ${table.discountAmount} > 0)`,
     ),
     foreignKey({
-      columns: [table.orderId],
-      foreignColumns: [orderTable.id],
+      columns: [table.orderId, table.organizationId],
+      foreignColumns: [orderTable.id, orderTable.organizationId],
       name: "OrderItem_orderId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.productId],
-      foreignColumns: [productTable.id],
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
       name: "OrderItem_productId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("set null"),
     foreignKey({
-      columns: [table.variantId],
-      foreignColumns: [productVariantTable.id],
+      columns: [table.variantId, table.organizationId],
+      foreignColumns: [
+        productVariantTable.id,
+        productVariantTable.organizationId,
+      ],
       name: "OrderItem_variantId_fkey",
     })
       .onUpdate("cascade")
@@ -600,6 +643,7 @@ export const orderItemTable = pgTable(
       "btree",
       table.variantId.asc().nullsLast(),
     ),
+    tenantRows(table),
   ],
 );
 
@@ -968,9 +1012,10 @@ export const bundleSlotTable = pgTable(
       table.bundleVariantId,
       table.position,
     ),
-    unique("BundleSlot_id_bundleVariantId_key").on(
+    unique("BundleSlot_id_bundleVariantId_organizationId_key").on(
       table.id,
       table.bundleVariantId,
+      table.organizationId,
     ),
     unique("BundleSlot_id_organizationId_key").on(
       table.id,
@@ -1074,14 +1119,16 @@ export const bundleSlotOptionTable = pgTable(
         table.collectionId,
       )
       .nullsNotDistinct(),
-    unique("BundleSlotOption_id_slotId_picks_key").on(
+    unique("BundleSlotOption_id_slotId_picks_organizationId_key").on(
       table.id,
       table.slotId,
       table.picks,
+      table.organizationId,
     ),
-    unique("BundleSlotOption_id_collectionId_key").on(
+    unique("BundleSlotOption_id_collectionId_organizationId_key").on(
       table.id,
       table.collectionId,
+      table.organizationId,
     ),
     index("BundleSlotOption_collectionId_idx")
       .on(table.collectionId)
@@ -1104,20 +1151,21 @@ export const orderItemInventoryTable = pgTable(
   {
     id: uuid().primaryKey(),
     orderItemId: uuid().notNull(),
+    organizationId: tenant(),
     inventoryId: uuid(),
     quantity: bigint({ mode: "number" }).notNull(),
   },
   (table) => [
     foreignKey({
-      columns: [table.orderItemId],
-      foreignColumns: [orderItemTable.id],
+      columns: [table.orderItemId, table.organizationId],
+      foreignColumns: [orderItemTable.id, orderItemTable.organizationId],
       name: "OrderItemInventory_orderItemId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.inventoryId],
-      foreignColumns: [inventoryTable.id],
+      columns: [table.inventoryId, table.organizationId],
+      foreignColumns: [inventoryTable.id, inventoryTable.organizationId],
       name: "OrderItemInventory_inventoryId_fkey",
     })
       .onUpdate("cascade")
@@ -1131,6 +1179,7 @@ export const orderItemInventoryTable = pgTable(
       "btree",
       table.inventoryId.asc().nullsLast(),
     ),
+    tenantRows(table),
   ],
 );
 
@@ -1523,6 +1572,9 @@ export const collectionProductTable = pgTable(
       table.collectionId,
       table.position,
     ),
+    uniqueIndex(
+      "CollectionProduct_collectionId_productId_organizationId_key",
+    ).on(table.collectionId, table.productId, table.organizationId),
     index("CollectionProduct_productId_idx").on(table.productId),
     tenantRows(table),
   ],
@@ -1575,42 +1627,58 @@ export const discountTable = pgTable(
       sql`${table.minQuantity} between 1 and 100`,
     ),
     organizationReference(table, "Discount"),
-    unique("Discount_id_automatic_key").on(table.id, table.automatic),
+    unique("Discount_id_automatic_organizationId_key").on(
+      table.id,
+      table.automatic,
+      table.organizationId,
+    ),
     unique("Discount_id_organizationId_key").on(table.id, table.organizationId),
     index("Discount_automatic_idx")
-      .on(table.id)
+      .on(table.organizationId, table.id)
       .where(sql`${table.automatic} and ${table.active}`),
     check("Discount_minSubtotal_check", sql`${table.minSubtotal} >= 0`),
     check("Discount_period_check", sql`${table.endsAt} > ${table.startsAt}`),
-    index("Discount_createdAt_id_idx").on(table.createdAt, table.id),
+    index("Discount_organizationId_createdAt_id_idx").on(
+      table.organizationId,
+      table.createdAt,
+      table.id,
+    ),
+    tenantRows(table),
   ],
 );
+
+const discountTargetReference = (
+  table: { organizationId: AnyPgColumn },
+  column: AnyPgColumn,
+  target: { id: AnyPgColumn; organizationId: AnyPgColumn },
+) =>
+  foreignKey({
+    columns: [column, table.organizationId],
+    foreignColumns: [target.id, target.organizationId],
+    name: `DiscountTarget_${column.name}_fkey`,
+  }).onDelete("cascade");
 
 export const discountTargetTable = pgTable(
   "DiscountTarget",
   {
     id: uuid().primaryKey(),
-    discountId: uuid()
-      .notNull()
-      .references(() => discountTable.id, { onDelete: "cascade" }),
+    organizationId: tenant(),
+    discountId: uuid().notNull(),
     role: discountTargetRole().default("BUY").notNull(),
-    productId: uuid().references(() => productTable.id, {
-      onDelete: "cascade",
-    }),
-    variantId: uuid().references(() => productVariantTable.id, {
-      onDelete: "cascade",
-    }),
-    categoryId: uuid().references(() => categoryTable.id, {
-      onDelete: "cascade",
-    }),
-    collectionId: uuid().references(() => collectionTable.id, {
-      onDelete: "cascade",
-    }),
-    inventoryId: uuid().references(() => inventoryTable.id, {
-      onDelete: "cascade",
-    }),
+    productId: uuid(),
+    variantId: uuid(),
+    categoryId: uuid(),
+    collectionId: uuid(),
+    inventoryId: uuid(),
   },
   (table) => [
+    discountTargetReference(table, table.discountId, discountTable),
+    discountTargetReference(table, table.productId, productTable),
+    discountTargetReference(table, table.variantId, productVariantTable),
+    discountTargetReference(table, table.categoryId, categoryTable),
+    discountTargetReference(table, table.collectionId, collectionTable),
+    discountTargetReference(table, table.inventoryId, inventoryTable),
+    tenantRows(table),
     check(
       "DiscountTarget_one_check",
       sql`num_nonnulls(${table.productId}, ${table.variantId}, ${table.categoryId}, ${table.collectionId}, ${table.inventoryId}) = 1`,
@@ -1646,6 +1714,7 @@ export const discountCodeTable = pgTable(
   "DiscountCode",
   {
     id: uuid().primaryKey(),
+    organizationId: tenant(),
     code: text().notNull(),
     discountId: uuid().notNull(),
     discountAutomatic: boolean().default(false).notNull(),
@@ -1655,8 +1724,16 @@ export const discountCodeTable = pgTable(
   },
   (table) => [
     foreignKey({
-      columns: [table.discountId, table.discountAutomatic],
-      foreignColumns: [discountTable.id, discountTable.automatic],
+      columns: [
+        table.discountId,
+        table.discountAutomatic,
+        table.organizationId,
+      ],
+      foreignColumns: [
+        discountTable.id,
+        discountTable.automatic,
+        discountTable.organizationId,
+      ],
       name: "DiscountCode_discountId_fkey",
     })
       .onUpdate("cascade")
@@ -1665,7 +1742,14 @@ export const discountCodeTable = pgTable(
       "DiscountCode_discountAutomatic_check",
       sql`not ${table.discountAutomatic}`,
     ),
-    uniqueIndex("DiscountCode_code_key").on(table.code),
+    uniqueIndex("DiscountCode_organizationId_code_key").on(
+      table.organizationId,
+      table.code,
+    ),
+    uniqueIndex("DiscountCode_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
     index("DiscountCode_discountId_idx").on(table.discountId, table.code),
     index("DiscountCode_discountId_id_idx").on(table.discountId, table.id),
     index("DiscountCode_code_trgm_idx").using(
@@ -1677,6 +1761,7 @@ export const discountCodeTable = pgTable(
       "DiscountCode_used_check",
       sql`${table.used} between 0 and coalesce(${table.usageLimit}, ${table.used})`,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -2176,6 +2261,7 @@ export const orderDiscountTable = pgTable(
   {
     orderId: uuid().notNull(),
     discountId: uuid().notNull(),
+    organizationId: tenant(),
     name: text().notNull(),
     amount: integer().notNull(),
     shippingAmount: integer().default(0).notNull(),
@@ -2186,15 +2272,15 @@ export const orderDiscountTable = pgTable(
       name: "OrderDiscount_pkey",
     }),
     foreignKey({
-      columns: [table.orderId],
-      foreignColumns: [orderTable.id],
+      columns: [table.orderId, table.organizationId],
+      foreignColumns: [orderTable.id, orderTable.organizationId],
       name: "OrderDiscount_orderId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.discountId],
-      foreignColumns: [discountTable.id],
+      columns: [table.discountId, table.organizationId],
+      foreignColumns: [discountTable.id, discountTable.organizationId],
       name: "OrderDiscount_discountId_fkey",
     })
       .onUpdate("cascade")
@@ -2207,6 +2293,7 @@ export const orderDiscountTable = pgTable(
       "OrderDiscount_amount_check",
       sql`${table.amount} >= 0 and ${table.shippingAmount} >= 0`,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -2260,18 +2347,37 @@ export const discountTranslationTable = pgTable(
       "gin",
       table.name.op("gin_trgm_ops"),
     ),
+    tenantRows(table),
   ],
 );
 
 export const cartTable = pgTable(
   "Cart",
   {
-    userId: text().primaryKey(),
+    storeId: uuid().notNull(),
+    userId: text().notNull(),
+    organizationId: tenant(),
     discountCodeId: uuid(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
+    primaryKey({
+      columns: [table.storeId, table.userId],
+      name: "Cart_pkey",
+    }),
+    unique("Cart_storeId_userId_organizationId_key").on(
+      table.storeId,
+      table.userId,
+      table.organizationId,
+    ),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "Cart_storeId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
     foreignKey({
       columns: [table.userId],
       foreignColumns: [userTable.id],
@@ -2280,13 +2386,15 @@ export const cartTable = pgTable(
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.discountCodeId],
-      foreignColumns: [discountCodeTable.id],
+      columns: [table.discountCodeId, table.organizationId],
+      foreignColumns: [discountCodeTable.id, discountCodeTable.organizationId],
       name: "Cart_discountCodeId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("set null"),
+    index("Cart_userId_idx").on(table.userId),
     index("Cart_discountCodeId_idx").on(table.discountCodeId),
+    tenantRows(table),
   ],
 );
 
@@ -2294,7 +2402,9 @@ export const cartItemTable = pgTable(
   "CartItem",
   {
     id: uuid().primaryKey(),
+    storeId: uuid().notNull(),
     userId: text().notNull(),
+    organizationId: tenant(),
     variantId: uuid().notNull(),
     configKey: text("c_configKey").notNull().default(""),
     quantity: integer().notNull(),
@@ -2303,22 +2413,34 @@ export const cartItemTable = pgTable(
     updatedAt: updatedAt(),
   },
   (table) => [
-    unique("CartItem_userId_variantId_configKey_key").on(
+    unique("CartItem_storeId_userId_variantId_configKey_key").on(
+      table.storeId,
       table.userId,
       table.variantId,
       table.configKey,
     ),
-    unique("CartItem_id_variantId_key").on(table.id, table.variantId),
+    unique("CartItem_id_variantId_organizationId_key").on(
+      table.id,
+      table.variantId,
+      table.organizationId,
+    ),
     foreignKey({
-      columns: [table.userId],
-      foreignColumns: [cartTable.userId],
-      name: "CartItem_userId_fkey",
+      columns: [table.storeId, table.userId, table.organizationId],
+      foreignColumns: [
+        cartTable.storeId,
+        cartTable.userId,
+        cartTable.organizationId,
+      ],
+      name: "CartItem_cart_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.variantId],
-      foreignColumns: [productVariantTable.id],
+      columns: [table.variantId, table.organizationId],
+      foreignColumns: [
+        productVariantTable.id,
+        productVariantTable.organizationId,
+      ],
       name: "CartItem_variantId_fkey",
     })
       .onUpdate("cascade")
@@ -2328,6 +2450,7 @@ export const cartItemTable = pgTable(
       "CartItem_quantity_check",
       sql`${table.quantity} between 1 and 10000`,
     ),
+    tenantRows(table),
   ],
 );
 
@@ -2335,6 +2458,7 @@ export const cartItemSelectionTable = pgTable(
   "CartItemSelection",
   {
     cartItemId: uuid().notNull(),
+    organizationId: tenant(),
     bundleVariantId: uuid().notNull(),
     slotId: uuid().notNull(),
     optionId: uuid().notNull(),
@@ -2347,52 +2471,77 @@ export const cartItemSelectionTable = pgTable(
   },
   (table) => [
     foreignKey({
-      columns: [table.cartItemId, table.bundleVariantId],
-      foreignColumns: [cartItemTable.id, cartItemTable.variantId],
+      columns: [table.cartItemId, table.bundleVariantId, table.organizationId],
+      foreignColumns: [
+        cartItemTable.id,
+        cartItemTable.variantId,
+        cartItemTable.organizationId,
+      ],
       name: "CartItemSelection_cartItemId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.slotId, table.bundleVariantId],
-      foreignColumns: [bundleSlotTable.id, bundleSlotTable.bundleVariantId],
+      columns: [table.slotId, table.bundleVariantId, table.organizationId],
+      foreignColumns: [
+        bundleSlotTable.id,
+        bundleSlotTable.bundleVariantId,
+        bundleSlotTable.organizationId,
+      ],
       name: "CartItemSelection_slotId_fkey",
     }),
     foreignKey({
-      columns: [table.optionId, table.slotId, table.picks],
+      columns: [
+        table.optionId,
+        table.slotId,
+        table.picks,
+        table.organizationId,
+      ],
       foreignColumns: [
         bundleSlotOptionTable.id,
         bundleSlotOptionTable.slotId,
         bundleSlotOptionTable.picks,
+        bundleSlotOptionTable.organizationId,
       ],
       name: "CartItemSelection_optionId_fkey",
     }),
     foreignKey({
-      columns: [table.optionId, table.collectionId],
+      columns: [table.optionId, table.collectionId, table.organizationId],
       foreignColumns: [
         bundleSlotOptionTable.id,
         bundleSlotOptionTable.collectionId,
+        bundleSlotOptionTable.organizationId,
       ],
       name: "CartItemSelection_collectionId_fkey",
     }),
     foreignKey({
-      columns: [table.variantId, table.productId],
-      foreignColumns: [productVariantTable.id, productVariantTable.productId],
+      columns: [table.variantId, table.productId, table.organizationId],
+      foreignColumns: [
+        productVariantTable.id,
+        productVariantTable.productId,
+        productVariantTable.organizationId,
+      ],
       name: "CartItemSelection_variantId_fkey",
     }),
     foreignKey({
-      columns: [table.productId, table.productKind],
-      foreignColumns: [productTable.id, productTable.kind],
+      columns: [table.productId, table.productKind, table.organizationId],
+      foreignColumns: [
+        productTable.id,
+        productTable.kind,
+        productTable.organizationId,
+      ],
       name: "CartItemSelection_productId_fkey",
     }),
     foreignKey({
-      columns: [table.collectionId, table.productId],
+      columns: [table.collectionId, table.productId, table.organizationId],
       foreignColumns: [
         collectionProductTable.collectionId,
         collectionProductTable.productId,
+        collectionProductTable.organizationId,
       ],
       name: "CartItemSelection_membership_fkey",
     }),
+    tenantRows(table),
     check(
       "CartItemSelection_productKind_check",
       sql`${table.productKind} = 'SINGLE'`,

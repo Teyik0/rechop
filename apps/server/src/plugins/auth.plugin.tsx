@@ -13,7 +13,7 @@ import PasswordReset from "@rechop/emails/src/password-reset";
 import ResetPassword from "@rechop/emails/src/reset-password";
 import VerifyEmail from "@rechop/emails/src/verify-email";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
-import { db } from "@rechop/server/lib/db";
+import { platformDb } from "@rechop/server/lib/db";
 import { env, mcpResourceUrl } from "@rechop/server/lib/env";
 import {
   allowedHosts,
@@ -112,7 +112,7 @@ const grantsShopOnly = async (body?: {
 };
 
 const lastActiveOrganization = async (userId: string) => {
-  const [last] = await db
+  const [last] = await platformDb
     .select({ id: memberTable.organizationId })
     .from(memberTable)
     .where(eq(memberTable.userId, userId))
@@ -128,7 +128,7 @@ const lastActiveOrganization = async (userId: string) => {
 const markOrganizationUsed = async (session: object & { userId: string }) => {
   const organizationId = activeOrganizationOf(session);
   if (organizationId) {
-    await db
+    await platformDb
       .update(memberTable)
       .set({ lastActiveAt: sql`now()` })
       .where(
@@ -145,7 +145,7 @@ export const auth = betterAuth({
     allowedHosts,
     fallback: env.BETTER_AUTH_URL,
   },
-  database: drizzleAdapter(db, { provider: "pg" }),
+  database: drizzleAdapter(platformDb, { provider: "pg" }),
   disabledPaths: [
     "/token",
     "/api-key/create",
@@ -195,7 +195,7 @@ export const auth = betterAuth({
       }
       const email = String(ctx.body?.email ?? "").toLowerCase();
       if (
-        await db.$count(
+        await platformDb.$count(
           userTable,
           and(eq(userTable.email, email), eq(userTable.twoFactorEnabled, true)),
         )
@@ -486,7 +486,7 @@ const membership = async (userId: string, organizationId: string | null) => {
   if (!organizationId) {
     return null;
   }
-  const [account] = await db
+  const [account] = await platformDb
     .select({
       banExpires: userTable.banExpires,
       banned: userTable.banned,
@@ -533,7 +533,7 @@ const apiKeyDelegation = async (
   if (!(verified && typeof creatorId === "string")) {
     return null;
   }
-  const [user] = await db
+  const [user] = await platformDb
     .select()
     .from(userTable)
     .where(eq(userTable.id, creatorId));
@@ -643,7 +643,10 @@ export const betterAuthPlugin = new Elysia({
 
         if (
           !organizationId &&
-          (await db.$count(memberTable, eq(memberTable.userId, user.id))) > 0
+          (await platformDb.$count(
+            memberTable,
+            eq(memberTable.userId, user.id),
+          )) > 0
         ) {
           return problem("Forbidden", {
             code: "ACTIVE_ORGANIZATION_REQUIRED",

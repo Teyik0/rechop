@@ -87,5 +87,10 @@ or {
       JsFunctionDeclaration(id = `removeDomains`)
     },
     register_diagnostic(span=$call, message="A store domain and its shop MCP resource (oauth_resource) are written together: only addDomains and removeDomains write them")
+  },
+  `$db.$write(storeOrderCounterTable)` as $call where {
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within JsFunctionDeclaration(id = `nextOrderNumber`),
+    register_diagnostic(span=$call, message="StoreOrderCounter hands out each store's order numbers: only nextOrderNumber writes it")
   }
 }

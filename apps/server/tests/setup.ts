@@ -33,7 +33,7 @@ export const testDb = await createTestDatabase(
 export const spiceWorldStoreId = await serveShopHosts(testDb);
 
 afterAll(async () => {
-  const { db } = await import("@rechop/server/lib/db"); // Must stay dynamic: lib/db reads DATABASE_URL when it is loaded.
+  const { platformDb } = await import("@rechop/server/lib/db"); // Must stay dynamic: lib/db reads DATABASE_URL when it is loaded.
   try {
     expect({
       listing: await listingDrift(testDb),
@@ -55,7 +55,7 @@ afterAll(async () => {
       orderDiscount: [],
     });
   } finally {
-    await db.$client.close();
+    await platformDb.$client.close();
     await testDb.destroy();
   }
 });

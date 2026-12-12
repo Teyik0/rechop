@@ -11,7 +11,7 @@ import {
 import { Elysia } from "elysia";
 
 import { imageDeletionTable } from "../../drizzle/schema";
-import { db, referencedImageKeys } from "../lib/db";
+import { platformDb, referencedImageKeys } from "../lib/db";
 import { CLEANUP_LEASE_MINUTES, utapi } from "../lib/images";
 import { loggerPlugin } from "./logger.plugin";
 
@@ -46,7 +46,7 @@ export const imageCleanupPlugin = new Elysia({
             isNull(imageDeletionTable.leasedUntil),
             lte(imageDeletionTable.leasedUntil, sql`statement_timestamp()`),
           );
-          const tasks = await db
+          const tasks = await platformDb
             .update(imageDeletionTable)
             .set({
               leasedUntil: sql`statement_timestamp() + ${CLEANUP_LEASE_MINUTES}::int * interval '1 minute'`,
@@ -54,7 +54,7 @@ export const imageCleanupPlugin = new Elysia({
             .where(
               inArray(
                 imageDeletionTable.fileKey,
-                db
+                platformDb
                   .select({ fileKey: imageDeletionTable.fileKey })
                   .from(imageDeletionTable)
                   .where(and(due, free))
@@ -78,12 +78,12 @@ export const imageCleanupPlugin = new Elysia({
             deletable.length === 0 || (await deleteFiles(deletable));
           const done = keys.filter((key) => referenced.has(key) || deleted);
           if (done.length > 0) {
-            await db
+            await platformDb
               .delete(imageDeletionTable)
               .where(and(inArray(imageDeletionTable.fileKey, done), due));
           }
           if (!deleted) {
-            await db
+            await platformDb
               .update(imageDeletionTable)
               .set({
                 attempts: sql`${imageDeletionTable.attempts} + 1`,

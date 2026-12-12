@@ -1,5 +1,5 @@
 import { defaultKeyHasher } from "@better-auth/api-key";
-import { db } from "@rechop/server/lib/db";
+import { platformDb } from "@rechop/server/lib/db";
 import { API_KEY_PREFIX, auth } from "@rechop/server/plugins/auth.plugin";
 import { generateRandomString } from "better-auth/crypto";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
@@ -22,11 +22,11 @@ import type * as OrganizationModel from "./model";
 
 export const organizationService = {
   async apiKeys({ organizationId, role }: MemberRole) {
-    const organization = db
+    const organization = platformDb
       .select({ id: organizationTable.id, name: organizationTable.name })
       .from(organizationTable)
       .where(eq(organizationTable.id, organizationId));
-    const keys = db
+    const keys = platformDb
       .select({
         id: apikeyTable.id,
         name: apikeyTable.name,
@@ -85,7 +85,7 @@ export const organizationService = {
       return new ApiKeyRoleRequired();
     }
     const key = `${API_KEY_PREFIX}${generateRandomString(64, "a-z", "A-Z")}`;
-    const [rolled] = await db
+    const [rolled] = await platformDb
       .update(apikeyTable)
       .set({
         key: await defaultKeyHasher(key),
@@ -110,7 +110,7 @@ export const organizationService = {
     if (!canManageKeys(role, "delete")) {
       return new ApiKeyRoleRequired();
     }
-    const [deleted] = await db
+    const [deleted] = await platformDb
       .delete(apikeyTable)
       .where(
         and(

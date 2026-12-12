@@ -4,13 +4,13 @@ import { UTApi, UTFile } from "uploadthing/server";
 import type { UploadedFileData } from "uploadthing/types";
 
 import { imageDeletionTable } from "../../drizzle/schema";
-import { db, rowColumn } from "./db";
+import { platformDb, rowColumn } from "./db";
 
 export const CLEANUP_LEASE_MINUTES = 5;
 
 /** Queue keys to be checked after the delay: deleted from UploadThing unless still referenced by "Image". */
 export const enqueueImageCheck = (
-  exec: Pick<typeof db, "insert">,
+  exec: Pick<typeof platformDb, "insert">,
   keys: string[],
   delayMinutes = 0,
 ) =>
@@ -37,7 +37,7 @@ export const enqueueImageCheck = (
  * that references the keys: an early return commits the transaction, and the claim with it.
  */
 export async function claimUploads(
-  tx: Pick<typeof db, "delete">,
+  tx: Pick<typeof platformDb, "delete">,
   uploads: MultiSizeUploadData[],
 ) {
   const keys = uploads.flatMap((u) => [u.thumb.key, u.medium.key, u.large.key]);
@@ -156,7 +156,7 @@ const uploadBatch = async (
   const filesToUpload = allVariants.map((variant) => variant.file);
   // Orphan by default, queued before upload: only a claim by a committed transaction keeps a file.
   await enqueueImageCheck(
-    db,
+    platformDb,
     filesToUpload.map((f) => f.customId),
     15, // longer than any upload, so the cleanup cannot delete files before their claim
   );

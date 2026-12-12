@@ -10,6 +10,7 @@ import {
 import { MAX_QUANTITY } from "../../orders/constants";
 import { configKey } from "../../orders/helpers/bundles";
 import type { Selection } from "./choices";
+import type { CartKey } from "./queries";
 
 export interface CartLineWrite {
   quantity: number;
@@ -65,13 +66,13 @@ export async function writeCartSelections(
     set?: {
       addedBy?: string | null;
       combine: "add" | "max";
+      cart: CartKey;
       lines: CartLineWrite[];
-      userId: string;
     };
   },
 ) {
   if (set?.lines.length) {
-    const { userId, addedBy, combine } = set;
+    const { cart, addedBy, combine } = set;
     const grouped = new Map<string, CartLineWrite & { configKey: string }>();
     for (const line of set.lines) {
       const key = configKey(line.selections);
@@ -93,7 +94,7 @@ export async function writeCartSelections(
       .values(
         rows.map((row) => ({
           id: row.id,
-          userId,
+          ...cart,
           variantId: row.variantId,
           configKey: row.configKey,
           quantity: row.quantity,
@@ -102,6 +103,7 @@ export async function writeCartSelections(
       )
       .onConflictDoUpdate({
         target: [
+          cartItemTable.storeId,
           cartItemTable.userId,
           cartItemTable.variantId,
           cartItemTable.configKey,
@@ -132,7 +134,10 @@ export async function writeCartSelections(
     return;
   }
   const holders = await tx
-    .selectDistinct({ userId: cartItemTable.userId })
+    .selectDistinct({
+      storeId: cartItemTable.storeId,
+      userId: cartItemTable.userId,
+    })
     .from(cartItemSelectionTable)
     .innerJoin(
       cartItemTable,
@@ -146,13 +151,9 @@ export async function writeCartSelections(
     .select({ userId: cartTable.userId })
     .from(cartTable)
     .where(
-      anyOf(
-        cartTable.userId,
-        holders.map(({ userId }) => userId),
-        "text",
-      ),
+      sql`(${cartTable.storeId}, ${cartTable.userId}) in (select * from unnest(${pgArray(holders.map(({ storeId }) => storeId))}::uuid[], ${pgArray(holders.map(({ userId }) => userId))}::text[]))`,
     )
-    .orderBy(asc(cartTable.userId))
+    .orderBy(asc(cartTable.storeId), asc(cartTable.userId))
     .for("no key update");
   const removed = await tx
     .delete(cartItemSelectionTable)
@@ -160,6 +161,7 @@ export async function writeCartSelections(
     .returning({ cartItemId: cartItemSelectionTable.cartItemId });
   const touched = await tx
     .selectDistinct({
+      storeId: cartItemTable.storeId,
       userId: cartItemTable.userId,
       variantId: cartItemTable.variantId,
     })
@@ -172,6 +174,7 @@ export async function writeCartSelections(
   const lines = await tx
     .select({
       id: cartItemTable.id,
+      storeId: cartItemTable.storeId,
       userId: cartItemTable.userId,
       variantId: cartItemTable.variantId,
       configKey: cartItemTable.configKey,
@@ -179,7 +182,7 @@ export async function writeCartSelections(
     })
     .from(cartItemTable)
     .where(
-      sql`(${cartItemTable.userId}, ${cartItemTable.variantId}) in (select * from unnest(${pgArray(touched.map(({ userId }) => userId))}::text[], ${pgArray(touched.map(({ variantId }) => variantId))}::uuid[]))`,
+      sql`(${cartItemTable.storeId}, ${cartItemTable.userId}, ${cartItemTable.variantId}) in (select * from unnest(${pgArray(touched.map(({ storeId }) => storeId))}::uuid[], ${pgArray(touched.map(({ userId }) => userId))}::text[], ${pgArray(touched.map(({ variantId }) => variantId))}::uuid[]))`,
     )
     .orderBy(asc(cartItemTable.createdAt), asc(cartItemTable.id));
   const kept = await tx
@@ -203,7 +206,8 @@ export async function writeCartSelections(
       ...line,
       next: configKey(selectionsOf.get(line.id) ?? []),
     })),
-    ({ userId, variantId, next }) => `${userId}/${variantId}/${next}`,
+    ({ storeId, userId, variantId, next }) =>
+      `${storeId}/${userId}/${variantId}/${next}`,
   );
   const losers = [...groups.values()].flatMap(([, ...rest]) =>
     rest.map(({ id }) => id),

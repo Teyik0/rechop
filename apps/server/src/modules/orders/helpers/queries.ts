@@ -55,7 +55,7 @@ export const findOptions = {
   columns: { organizationId: false as const, stripeCouponId: false as const },
   with: {
     discounts: {
-      columns: { orderId: false as const },
+      columns: { orderId: false as const, organizationId: false as const },
       orderBy: { name: "asc" as const },
     },
     user: {
@@ -68,6 +68,7 @@ export const findOptions = {
     items: {
       where: { parentId: { isNull: true as const } },
       columns: {
+        organizationId: false as const,
         parentId: false as const,
         allocatedAmount: false as const,
         configKey: false as const,
@@ -77,6 +78,7 @@ export const findOptions = {
       with: {
         children: {
           columns: {
+            organizationId: false as const,
             parentId: false as const,
             allocatedAmount: false as const,
             configKey: false as const,
@@ -99,7 +101,7 @@ export type OrderScope =
   | { organizationId?: undefined; userId: string };
 
 export async function find(
-  where: { id: string; stripeSessionId?: string } & Partial<OrderScope>,
+  where: { id: string; stripeSessionId?: string; userId?: string },
   tx: Tx,
 ) {
   return await tx.query.order.findFirst({
@@ -113,7 +115,6 @@ export const shippable = (order = orderTable) =>
 
 export const listConditions = (
   {
-    organizationId,
     userId,
     status: orderStatus,
     shipping,
@@ -121,12 +122,9 @@ export const listConditions = (
     inventoryId,
     discountId,
     q,
-  }: OrderModel.facetsQuery & Partial<OrderScope>,
+  }: OrderModel.facetsQuery & { userId?: string },
   order = orderTable,
 ) => ({
-  organizationId: organizationId
-    ? eq(order.organizationId, organizationId)
-    : undefined,
   inventoryId: inventoryId
     ? inArray(
         order.id,

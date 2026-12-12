@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import {
   discountTable,
@@ -15,7 +15,6 @@ import {
 } from "../../locales/helpers/translations";
 import type { textEdits } from "../../locales/model";
 import { DiscountNotFound } from "../errors";
-import { ownDiscount } from "./queries";
 
 export async function reviewNames(
   tx: Tx,
@@ -36,9 +35,7 @@ export async function reviewNames(
       discountTable,
       eq(discountTable.id, discountTranslationTable.discountId),
     )
-    .where(
-      and(eq(discountTranslationTable.discountId, discountId), ownDiscount),
-    );
+    .where(eq(discountTranslationTable.discountId, discountId));
   if (!names.length) {
     return new DiscountNotFound();
   }

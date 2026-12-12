@@ -47,7 +47,19 @@ export const liveVariants = (tx: Tx, variantIds: string[]) =>
     )
     .orderBy(asc(productVariantTable.id));
 
-export async function readItems(tx: Tx, userId: string) {
+export interface CartKey {
+  storeId: string;
+  userId: string;
+}
+
+export const ofCart = (
+  table:
+    | { storeId: typeof cartTable.storeId; userId: typeof cartTable.userId }
+    | typeof cartItemTable,
+  { storeId, userId }: CartKey,
+) => and(eq(table.storeId, storeId), eq(table.userId, userId));
+
+export async function readItems(tx: Tx, cart: CartKey) {
   const lines = await tx
     .select({
       id: cartItemTable.id,
@@ -57,7 +69,7 @@ export async function readItems(tx: Tx, userId: string) {
       addedBy: cartItemTable.addedBy,
     })
     .from(cartItemTable)
-    .where(eq(cartItemTable.userId, userId))
+    .where(ofCart(cartItemTable, cart))
     .orderBy(asc(cartItemTable.createdAt), asc(cartItemTable.id));
   const chosen = lines.some(({ configKey }) => configKey)
     ? await tx
@@ -104,16 +116,16 @@ export interface PricedItem {
 export const keyed = (items: PricedItem[]) =>
   items.map((item, index) => ({ ...item, key: item.id ?? String(index) }));
 
-export async function lockCart(tx: Tx, userId: string) {
-  await tx.insert(cartTable).values({ userId }).onConflictDoNothing();
+export async function lockCart(tx: Tx, cart: CartKey) {
+  await tx.insert(cartTable).values(cart).onConflictDoNothing();
   await tx
     .select({ userId: cartTable.userId })
     .from(cartTable)
-    .where(eq(cartTable.userId, userId))
+    .where(ofCart(cartTable, cart))
     .for("no key update");
 }
 
-export const readCode = async (tx: Tx, userId: string) => {
+export const readCode = async (tx: Tx, key: CartKey) => {
   const [cart] = await tx
     .select({ code: discountCodeTable.code })
     .from(cartTable)
@@ -121,7 +133,7 @@ export const readCode = async (tx: Tx, userId: string) => {
       discountCodeTable,
       eq(discountCodeTable.id, cartTable.discountCodeId),
     )
-    .where(eq(cartTable.userId, userId));
+    .where(ofCart(cartTable, key));
   return cart?.code;
 };
 
@@ -199,13 +211,13 @@ const contentsView = (plan: Plan | undefined) =>
 
 export async function readPricedCart(
   tx: Tx,
-  userId: string,
+  cart: CartKey,
   locale: languageCode,
 ): Promise<CartModel.cart> {
-  const code = await readCode(tx, userId);
-  return await priceItems(tx, await readItems(tx, userId), locale, {
+  const code = await readCode(tx, cart);
+  return await priceItems(tx, await readItems(tx, cart), locale, {
     code,
-    userId,
+    userId: cart.userId,
   });
 }
 

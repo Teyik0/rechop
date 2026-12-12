@@ -43,6 +43,7 @@ const storeCartRouter = new Elysia({
       return await cartService.get({
         ...query,
         organizationId: shop.organizationId,
+        storeId: shop.id,
         userId: user.id,
       });
     },
@@ -66,6 +67,7 @@ const storeCartRouter = new Elysia({
         ...body,
         ...query,
         organizationId: shop.organizationId,
+        storeId: shop.id,
         userId: user.id,
         addedBy: delegatedUsers.get(request)?.agent.id ?? null,
         ip: shopperIp(
@@ -89,6 +91,7 @@ const storeCartRouter = new Elysia({
         ...body,
         ...query,
         organizationId: shop.organizationId,
+        storeId: shop.id,
         userId: user.id,
       }),
   )
@@ -130,6 +133,7 @@ const accountCartRouter = new Elysia({
       await cartService.checkout({
         ...body,
         organizationId: shop.organizationId,
+        storeId: shop.id,
         userId: user.id,
         ip: shopperIp(
           request,

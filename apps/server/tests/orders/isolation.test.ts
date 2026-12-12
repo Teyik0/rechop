@@ -7,13 +7,17 @@ import { categoryRouter } from "@rechop/server/modules/categories";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
+import { storeRouter } from "@rechop/server/modules/stores";
 import * as authPlugin from "@rechop/server/plugins/auth.plugin";
+import { asc, eq } from "drizzle-orm";
 
+import { orderTable } from "../../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createMember,
   createMerchantOrder,
   createSessionCookie,
+  createShopper,
   createTestOrder,
   createTestUser,
   createTestVariant,
@@ -26,6 +30,7 @@ import {
   named,
   ownStock,
   randomLowerString,
+  shippingAddress,
   stockOf,
   translated,
 } from "../utils/helper";
@@ -186,6 +191,161 @@ describe.concurrent("Sales isolation", () => {
       { id: paying.id, status: "PAID" },
     ]);
     expect(await stockOf(testDb, variantId)).toBe(0);
+    expect(
+      await send("refund.created", {
+        object: "refund",
+        charge: `ch_${paying.id}`,
+        payment_intent: `pi_${paying.id}`,
+        status: "succeeded",
+      }),
+    ).toBe(200);
+    const refunded = await testDb.db.query.order.findFirst({
+      where: { id: paying.id },
+      columns: { status: true },
+    });
+    expect(refunded).toEqual({ status: "REFUNDED" });
+  });
+
+  test("numbers each store's orders on its own, without a gap under concurrent checkouts", async () => {
+    const [shopper, variant, { variantId, organizationId }, userId] =
+      await Promise.all([
+        createShopper(testDb),
+        createTestVariant(testDb, { stock: 10 }),
+        foreignProduct(),
+        createTestUser(testDb),
+      ]);
+    const placed = await Promise.all(
+      Array.from({ length: 6 }, () =>
+        shopper.orders.checkout.post({
+          items: [{ variantId: variant.id, quantity: 1 }],
+          shippingAddress,
+          locale: LOCALE,
+        }),
+      ),
+    );
+    expect(placed.map(({ error }) => error)).toEqual(new Array(6).fill(null));
+    const theirs = await createMerchantOrder(testDb, {
+      organizationId,
+      userId,
+      variantId,
+    });
+    expect(theirs.number).toBe(1001);
+    const numbers = await testDb.db
+      .select({ number: orderTable.number })
+      .from(orderTable)
+      .where(eq(orderTable.storeId, spiceWorldStoreId))
+      .orderBy(asc(orderTable.number));
+    expect(numbers.map(({ number }) => number)).toEqual(
+      numbers.map((_, index) => 1001 + index),
+    );
+    expect(placed.map(({ data }) => data?.order.storeId)).toEqual(
+      new Array(6).fill(spiceWorldStoreId),
+    );
+  });
+
+  test("lists a customer's orders from every merchant they bought from", async () => {
+    const [shopper, { variantId, organizationId }] = await Promise.all([
+      createShopper(testDb),
+      foreignProduct(),
+    ]);
+    const ours = await createTestOrder(testDb, shopper.userId, "PAID");
+    const theirs = await createMerchantOrder(testDb, {
+      organizationId,
+      userId: shopper.userId,
+      variantId,
+    });
+    const [{ data: list }, { data: one }] = await Promise.all([
+      shopper.orders.get({ query: { sortBy: "createdAt", sortDir: "asc" } }),
+      shopper.orders({ id: theirs.id }).get(),
+    ]);
+    expect(list?.map(({ id, storeId }) => ({ id, storeId }))).toEqual([
+      { id: ours.id, storeId: spiceWorldStoreId },
+      { id: theirs.id, storeId: theirs.storeId },
+    ]);
+    expect(theirs.storeId).not.toBe(spiceWorldStoreId);
+    expect(one).toMatchObject({ id: theirs.id, number: theirs.number });
+  });
+
+  test("lets two merchants hand out the same discount code, once each", async () => {
+    const [mine, theirs] = await Promise.all([
+      createMember(testDb),
+      createMember(testDb),
+    ]);
+    const code = `SAME-${randomLowerString(8).toUpperCase()}`;
+    const create = (cookie: string) =>
+      treaty(discountRouter, { headers: { cookie } }).discounts.post({
+        translations: named(`code ${randomLowerString(8)}`),
+        kind: "PERCENT",
+        value: 10,
+        appliesTo: "ORDER",
+        codes: { code },
+      });
+    const [first, second] = await Promise.all([
+      create(mine.cookie),
+      create(theirs.cookie),
+    ]);
+    expect([first.status, second.status]).toEqual([201, 201]);
+    const again = await create(mine.cookie);
+    expect(again.error).toMatchObject({
+      status: 409,
+      value: { code: "DISCOUNT_CODE_ALREADY_EXISTS" },
+    });
+  });
+
+  test("keeps one cart per store for the same customer", async () => {
+    const [cookie, member, first, second] = await Promise.all([
+      createSessionCookie(testDb, "customer"),
+      createSessionCookie(testDb),
+      createTestVariant(testDb),
+      createTestVariant(testDb),
+    ]);
+    const handle = `shop-${randomLowerString(10)}`;
+    const { data: store, error: refused } = await treaty(storeRouter, {
+      headers: { cookie: member },
+    }).stores.post({
+      name: `Shop ${handle}`,
+      handle,
+      locales: [LOCALE],
+      defaultLocale: LOCALE,
+    });
+    expect(refused).toBeNull();
+    expectDefined(store);
+    const shop = treaty(cartRouter, { headers: { cookie } });
+    const here = shop.stores({ storeId: spiceWorldStoreId }).cart;
+    const there = shop.stores({ storeId: store.id }).cart;
+    const [added, alsoAdded] = await Promise.all([
+      here.patch(
+        { items: { add: [{ variantId: first.id, quantity: 1 }] } },
+        query,
+      ),
+      there.patch(
+        { items: { add: [{ variantId: second.id, quantity: 2 }] } },
+        query,
+      ),
+    ]);
+    expect([added.error, alsoAdded.error]).toEqual([null, null]);
+    const lineId = added.data?.lines[0]?.id;
+    expectDefined(lineId);
+    const [{ data: mine }, { data: other }, crossed] = await Promise.all([
+      here.get(query),
+      there.get(query),
+      there.patch({ items: { set: [{ id: lineId, quantity: 3 }] } }, query),
+    ]);
+    expect(
+      mine?.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
+    ).toEqual([{ variantId: first.id, quantity: 1 }]);
+    expect(
+      other?.lines.map(({ variantId, quantity }) => ({ variantId, quantity })),
+    ).toEqual([{ variantId: second.id, quantity: 2 }]);
+    expect(crossed.error).toMatchObject({
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [{ code: "CART_LINE_NOT_FOUND", ids: [lineId] }],
+        },
+      },
+    });
   });
 
   test("refuses a discount that targets another merchant's product, and never offers it", async () => {

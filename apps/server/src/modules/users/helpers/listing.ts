@@ -1,6 +1,6 @@
-import { db } from "@rechop/server/lib/db";
 import { and, count, eq, inArray, max, sql, sum } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
+import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   orderTable,
@@ -11,7 +11,7 @@ import { PAID_STATUSES } from "../../orders/constants";
 import { banned } from "./queries";
 
 const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
-  db
+  new QueryBuilder()
     .select(selection)
     .from(orderTable)
     .where(
@@ -36,7 +36,7 @@ export const listColumns = {
   lastOrderAt: sql<Date | null>`${paidOrders({
     value: max(orderTable.createdAt),
   })}`.mapWith(orderTable.createdAt),
-  lastActiveAt: sql<Date | null>`${db
+  lastActiveAt: sql<Date | null>`${new QueryBuilder()
     .select({ value: max(sessionTable.updatedAt) })
     .from(sessionTable)
     .where(eq(sessionTable.userId, userTable.id))}`.mapWith(
@@ -45,7 +45,7 @@ export const listColumns = {
   createdAt: userTable.createdAt,
 };
 
-export const paidStats = db
+export const paidStats = new QueryBuilder()
   .select({
     userId: orderTable.userId,
     ordersCount: count().as("ordersCount"),
@@ -57,7 +57,7 @@ export const paidStats = db
   .groupBy(orderTable.userId)
   .as("paidStats");
 
-export const activity = db
+export const activity = new QueryBuilder()
   .select({
     userId: sessionTable.userId,
     lastActiveAt: max(sessionTable.updatedAt).as("lastActiveAt"),

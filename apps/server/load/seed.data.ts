@@ -52,6 +52,7 @@ import {
   productVariantTable,
   sessionTable,
   storeLocaleTable,
+  storeOrderCounterTable,
   storeTable,
   twoFactorTable,
   userTable,
@@ -65,6 +66,7 @@ import type { Selection } from "../src/modules/carts/helpers/choices";
 import type { CartLineWrite } from "../src/modules/carts/helpers/selections";
 import { writeCartSelections } from "../src/modules/carts/helpers/selections";
 import { LANGUAGES } from "../src/modules/locales/model";
+import { FIRST_ORDER_NUMBER } from "../src/modules/orders/constants";
 import type { Plans } from "../src/modules/orders/helpers/bundles";
 import {
   orderRows,
@@ -834,12 +836,21 @@ async function readSellable(tx: Tx) {
 
 type Sellable = Awaited<ReturnType<typeof readSellable>>;
 
+const readStoreId = async (tx: Tx) => {
+  const [store] = await tx.select({ id: storeTable.id }).from(storeTable);
+  if (!store) {
+    throw new Error("The Spice World store is missing.");
+  }
+  return store.id;
+};
+
 async function seedOrders(
   tx: Tx,
   customers: Awaited<ReturnType<typeof seedUsers>>,
   { variantIds, packIds }: Sellable,
   packed: Packed,
 ) {
+  const storeId = await readStoreId(tx);
   const packs = new Set(packIds);
   const buyers = customers.filter((_, i) => i % BUYER_EVERY === 0);
   const cartRows = new Map(
@@ -855,7 +866,9 @@ async function seedOrders(
     ({ variantId }) => variantId,
   );
   const orders: {
-    order: typeof orderTable.$inferInsert & { createdAt: Date };
+    order: Omit<typeof orderTable.$inferInsert, "number" | "storeId"> & {
+      createdAt: Date;
+    };
     items: (typeof orderItemTable.$inferInsert)[];
     children: (typeof orderItemTable.$inferInsert)[];
     stock: (typeof orderItemInventoryTable.$inferInsert)[];
@@ -917,7 +930,11 @@ async function seedOrders(
   orders.sort(
     (a, b) => a.order.createdAt.getTime() - b.order.createdAt.getTime(),
   );
-  await insertAll(orders, async (chunk) => {
+  const numbered = orders.map((placed, index) => ({
+    ...placed,
+    order: { ...placed.order, storeId, number: FIRST_ORDER_NUMBER + index },
+  }));
+  await insertAll(numbered, async (chunk) => {
     await tx.insert(orderTable).values(chunk.map(({ order }) => order));
     await tx.insert(orderItemTable).values(chunk.flatMap(({ items }) => items));
     const children = chunk.flatMap((placed) => placed.children);
@@ -929,6 +946,12 @@ async function seedOrders(
       await tx.insert(orderItemInventoryTable).values(links);
     }
   });
+  if (numbered.length) {
+    await tx.insert(storeOrderCounterTable).values({
+      storeId,
+      last: FIRST_ORDER_NUMBER + numbered.length - 1,
+    });
+  }
   return {
     placed: orders.length,
     withPacks: orders.filter((placed) => placed.children.length).length,
@@ -940,12 +963,13 @@ async function seedOrders(
 
 async function writeCarts(
   tx: Tx,
+  storeId: string,
   carts: { lines: CartLineWrite[]; userId: string }[],
 ) {
   for (const { userId, lines } of carts) {
     // biome-ignore lint/performance/noAwaitInLoops: writeCartSelections writes one cart per call.
     await writeCartSelections(tx, {
-      set: { userId, combine: "add", lines },
+      set: { cart: { storeId, userId }, combine: "add", lines },
     });
   }
 }
@@ -960,8 +984,11 @@ async function seedCarts(
   if (!(shoppers.length && variantIds.length)) {
     return { carts: 0, withChoices: 0 };
   }
+  const storeId = await readStoreId(tx);
   await insertAll(shoppers, (chunk) =>
-    tx.insert(cartTable).values(chunk.map(({ id }) => ({ userId: id }))),
+    tx
+      .insert(cartTable)
+      .values(chunk.map(({ id }) => ({ storeId, userId: id }))),
   );
   const choicePacks = packIds.filter((id) => packed.choices.has(id));
   const carts = shoppers.map(({ id: userId }) => ({
@@ -987,7 +1014,7 @@ async function seedCarts(
     userId,
     lines: fitStock(keyedLines(userId, lines), read),
   }));
-  await writeCarts(tx, stocked);
+  await writeCarts(tx, storeId, stocked);
   return {
     carts: stocked.length,
     withChoices: stocked.filter(({ lines }) =>

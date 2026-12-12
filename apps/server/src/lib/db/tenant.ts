@@ -1,8 +1,6 @@
 import type { SQLWrapper } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
-export const NO_TENANT = "";
-
 export const setTenant = async (
   tx: { execute: (query: SQLWrapper) => PromiseLike<unknown> },
   organizationId: string,

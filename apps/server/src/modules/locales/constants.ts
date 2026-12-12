@@ -1,5 +1,4 @@
 import { tag } from "@rechop/server/lib/cdn";
-import { currentTenant } from "@rechop/server/lib/db/tenant";
 import type { SQL } from "drizzle-orm";
 import { eq, inArray } from "drizzle-orm";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -72,7 +71,6 @@ export const TRANSLATED: [
     discountTable.id,
     discountTranslationTable,
     discountTranslationTable.discountId,
-    eq(discountTable.organizationId, currentTenant),
   ],
   [
     "pack variants",

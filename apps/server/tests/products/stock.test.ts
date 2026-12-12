@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { MAX_STOCK } from "@rechop/server/modules/inventories/model";
+import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
 import {
@@ -36,6 +37,7 @@ import {
   file,
   inLocale,
   LOCALE,
+  merchantStoreId,
   mockUtapi,
   ownStock,
   randomLowerString,
@@ -153,8 +155,11 @@ const orderOf = async (
   const orderItemId = Bun.randomUUIDv7();
   const userId = await createTestUser(testDb);
   await testDb.db.transaction(async (tx) => {
+    const storeId = await merchantStoreId(tx);
     await tx.insert(orderTable).values({
       id: orderId,
+      storeId,
+      number: await nextOrderNumber(tx, storeId),
       userId,
       status,
       locale: LOCALE,
