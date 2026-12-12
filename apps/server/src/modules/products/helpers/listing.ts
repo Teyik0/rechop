@@ -19,6 +19,7 @@ import { alias } from "drizzle-orm/pg-core";
 
 import {
   inventoryTable,
+  organizationTable,
   priceTable,
   productListingTable,
   productTable,
@@ -37,6 +38,17 @@ import {
   stockUses,
 } from "./choice";
 import { fillChoices } from "./fill";
+
+export const lockShelves = (
+  tx: Pick<Tx, "select">,
+  organizationId: string,
+  mode: "share" | "no key update",
+) =>
+  tx
+    .select({ id: organizationTable.id })
+    .from(organizationTable)
+    .where(eq(organizationTable.id, organizationId))
+    .for(mode);
 
 export const available = sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
 export const stockRatio = sql`(${available})::float8 / greatest(${inventoryTable.lowStockAt}, 1)`;

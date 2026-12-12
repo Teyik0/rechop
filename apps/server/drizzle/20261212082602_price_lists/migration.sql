@@ -86,3 +86,22 @@ CREATE FUNCTION store_shop(store uuid) RETURNS TABLE ("organizationId" text, "na
         GROUP BY "Store"."id" $$;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION store_shop(uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION store_shop(uuid) TO rechop_app;
+--> statement-breakpoint
+CREATE FUNCTION "PriceList_limit"() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM 1 FROM "organization"
+    WHERE id IN (SELECT "organizationId" FROM added)
+    ORDER BY id FOR NO KEY UPDATE;
+  IF EXISTS (
+    SELECT 1 FROM "PriceList"
+    WHERE "organizationId" IN (SELECT "organizationId" FROM added)
+    GROUP BY "organizationId"
+    HAVING count(*) > 50
+  ) THEN
+    RAISE EXCEPTION 'An organization has at most 50 price lists'
+      USING ERRCODE = 'check_violation', TABLE = 'PriceList', CONSTRAINT = 'PriceList_limit_check';
+  END IF;
+  RETURN NULL;
+END $$;--> statement-breakpoint
+CREATE TRIGGER "PriceList_limit_check" AFTER INSERT ON "PriceList"
+  REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION "PriceList_limit"();

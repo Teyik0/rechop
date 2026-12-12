@@ -15,7 +15,12 @@ import {
   ToggleGroupItem,
 } from "@rechop/ui/components/toggle-group";
 import { Link } from "@teyik0/furin/link";
-import { ChevronDownIcon, PackageIcon, PlusIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  PackageIcon,
+  PlusIcon,
+  StoreIcon,
+} from "lucide-react";
 
 import {
   ActiveFilters,
@@ -43,12 +48,48 @@ const PACK_ONLY_LABELS = {
   unsold: "Not for Sale",
 } as const satisfies Record<NonNullable<ProductsQuery["bundleOnly"]>, string>;
 
+function StorePicker({
+  store,
+  stores,
+}: {
+  store: { id: string; name: string };
+  stores: { id: string; name: string }[];
+}) {
+  const [, update] = useProductsQuery();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="outline" />}>
+        <StoreIcon data-icon="inline-start" />
+        Prices in {store.name}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className={MENU_CONTENT}>
+        <FilterGroup>
+          <DropdownMenuRadioGroup
+            onValueChange={(storeId) => update({ storeId })}
+            value={store.id}
+          >
+            {stores.map(({ id, name }) => (
+              <DropdownMenuRadioItem className={MENU_ITEM} key={id} value={id}>
+                {name}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </FilterGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function ProductsToolbar({
   categories,
   facets,
+  store,
+  stores,
 }: {
   categories: { id: string; name: string }[];
   facets: ProductModel.facets;
+  store?: { id: string; name: string };
+  stores: { id: string; name: string }[];
 }) {
   const [query, update] = useProductsQuery();
   const alerts = [
@@ -129,6 +170,9 @@ export function ProductsToolbar({
             </FilterGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        {store && stores.length > 1 ? (
+          <StorePicker store={store} stores={stores} />
+        ) : null}
         <div className="ml-auto flex">
           <Button
             className="rounded-r-none"

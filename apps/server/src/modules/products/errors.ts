@@ -11,6 +11,22 @@ export class ProductNotFound extends HTTPError.id(
   override readonly detail = "Product not found";
 }
 
+export class ListingStoreNotFound extends unresolved("STORE_NOT_FOUND") {
+  constructor(id: string) {
+    super("storeId", "No store of this organization has this id.", {
+      ids: [id],
+    });
+  }
+}
+
+export class PriceSortWithoutStore extends HTTPError.id(
+  "PRICE_SORT_WITHOUT_STORE",
+  "Unprocessable Content",
+) {
+  override readonly detail =
+    "Prices depend on the store: send storeId to sort by priceMin or priceMax.";
+}
+
 export class PickOptionNotFound extends HTTPError.id(
   "OPTION_NOT_FOUND",
   "Not Found",

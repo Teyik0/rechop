@@ -43,7 +43,12 @@ import {
 import { LoadMore } from "../../../../components/load-more";
 import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
-import { formatAgo, formatTotalStock, label } from "../../../../lib/format";
+import {
+  formatAgo,
+  formatPrice,
+  formatTotalStock,
+  label,
+} from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import { BulkActions } from "./bulk-actions";
 import { useQuickEditContext } from "./product-quick-edit";
@@ -63,6 +68,29 @@ export const STATUS_BADGE = {
   DRAFT: "bg-warning/10 text-warning dark:bg-warning/20",
   ARCHIVED: "bg-muted text-muted-foreground",
 } as const;
+
+function Price({
+  priceMin,
+  priceMax,
+  currency,
+}: Pick<ProductModel.productListItem, "priceMin" | "priceMax"> & {
+  currency: string;
+}) {
+  if (priceMin === null || priceMax === null) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <>
+      {formatPrice(priceMin, currency)}
+      {priceMin === priceMax ? null : (
+        <span className="text-muted-foreground text-xs">
+          {" "}
+          – {formatPrice(priceMax, currency)}
+        </span>
+      )}
+    </>
+  );
+}
 
 const STOCK_ALERT = {
   out: ["text-destructive", "Out"],
@@ -184,6 +212,10 @@ const NAME_SORTS: ProductSort[] = [
   ["name", "asc", "A → Z"],
   ["name", "desc", "Z → A"],
 ];
+const PRICE_SORTS: ProductSort[] = [
+  ["priceMin", "asc", "Lowest First"],
+  ["priceMax", "desc", "Highest First"],
+];
 const UPDATED_SORTS: ProductSort[] = [
   ["updatedAt", "desc", "Newest First"],
   ["updatedAt", "asc", "Oldest First"],
@@ -200,11 +232,13 @@ export function ProductsTable({
   facets,
   query,
   stale,
+  store,
 }: {
   categories: { id: string; name: string }[];
   facets: ProductModel.facets;
   query: ProductsQuery;
   stale: boolean;
+  store?: { currency: string };
 }) {
   const total = facets.status[query.status ?? "ALL"];
   const [current, update] = useProductsQuery();
@@ -304,6 +338,16 @@ export function ProductsTable({
                   />
                 </ColumnHeader>
               </TableHead>
+              {store ? (
+                <TableHead className="text-right">
+                  <ColumnHeader
+                    align="end"
+                    {...sorting}
+                    sorts={PRICE_SORTS}
+                    title="Price"
+                  />
+                </TableHead>
+              ) : null}
               <TableHead className="text-right">
                 <ColumnHeader
                   align="end"
@@ -358,7 +402,7 @@ export function ProductsTable({
           <TableBody>
             {products.length === 0 && !infinite.error ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={7}>
+                <TableCell colSpan={store ? 8 : 7}>
                   <Empty>
                     <EmptyHeader>
                       <EmptyTitle>No products found</EmptyTitle>
@@ -443,6 +487,11 @@ export function ProductsTable({
                     "—")
                   )}
                 </TableCell>
+                {store ? (
+                  <TableCell className="text-right tabular-nums">
+                    <Price {...product} currency={store.currency} />
+                  </TableCell>
+                ) : null}
                 <TableCell className="text-right tabular-nums">
                   <Stock {...product} />
                 </TableCell>
