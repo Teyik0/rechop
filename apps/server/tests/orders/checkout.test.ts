@@ -1108,6 +1108,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
       const races = await Promise.all(
         Array.from({ length: RACES }, async () => {
           const { productId, variantId, values } = await labelled();
+          const version = await versionOf(productId);
           const [bought, relabeled] = await Promise.all([
             tryCheckout([{ variantId, quantity: 1 }]),
             catalog.products({ id: productId }).patch(
@@ -1118,7 +1119,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
                   ],
                 },
               },
-              { headers: { "x-version": await versionOf(productId) } },
+              { headers: { "x-version": version } },
             ),
           ]);
           return (
@@ -1169,6 +1170,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
           ]),
         ),
       );
+      const version = await versionOf(component.productId);
       const [bought, patched] = await Promise.all([
         Promise.all(
           bundles.map((bundle) =>
@@ -1181,7 +1183,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
               update: [{ id: component.inventoryId, adjust: -13 }],
             },
           },
-          { headers: { "x-version": await versionOf(component.productId) } },
+          { headers: { "x-version": version } },
         ),
       ]);
       expect(bought.map(({ status }) => status)).toEqual([201, 201, 201]);

@@ -8,7 +8,9 @@ interface Worktree {
   path: string;
 }
 
-type Verdict = "merged" | "open" | "dirty" | "current" | "missing";
+type Verdict = "merged" | "manual" | "open" | "dirty" | "current" | "missing";
+
+const AGENT_FOLDERS = ["/.claude/worktrees/", "/.t3/worktrees/"];
 
 const apply = Bun.argv.includes("--apply");
 const mainCheckout = dirname(
@@ -60,7 +62,7 @@ for (const { branch, verdict } of branchRows) {
 
 if (!apply) {
   console.log(
-    "\nDry run. `bun scripts/worktree-clean.ts --apply` removes the merged and missing rows.",
+    "\nDry run. `bun scripts/worktree-clean.ts --apply` removes the merged and missing rows. A manual row is merged but lives outside .claude/worktrees and .t3/worktrees: remove it by hand.",
   );
   process.exit(0);
 }
@@ -71,16 +73,21 @@ for (const { branch, path, verdict } of worktreeRows) {
     continue;
   }
   // biome-ignore lint/performance/noAwaitInLoops: git holds a repository lock, so removals run one at a time
-  await stopThreadEnv(path);
-  await $`git -C ${mainCheckout} worktree remove ${path}`;
+  await $`bun ${import.meta.dir}/thread-env.ts stop`.cwd(path).nothrow();
+  const removed =
+    await $`git -C ${mainCheckout} worktree remove ${path}`.nothrow();
+  if (removed.exitCode !== 0) {
+    console.error(`Kept ${path}: git could not remove it.`);
+    continue;
+  }
   if (branch) {
-    await $`git -C ${mainCheckout} branch -D ${branch}`;
+    await $`git -C ${mainCheckout} branch -D ${branch}`.nothrow();
   }
 }
 for (const { branch, verdict } of branchRows) {
   if (verdict === "merged") {
     // biome-ignore lint/performance/noAwaitInLoops: git holds a repository lock, so deletions run one at a time
-    await $`git -C ${mainCheckout} branch -D ${branch}`;
+    await $`git -C ${mainCheckout} branch -D ${branch}`.nothrow();
   }
 }
 
@@ -95,7 +102,12 @@ async function worktreeVerdict({ branch, path }: Worktree): Promise<Verdict> {
   if (changes.trim()) {
     return "dirty";
   }
-  return branch && (await isMerged(branch)) ? "merged" : "open";
+  if (!(branch && (await isMerged(branch)))) {
+    return "open";
+  }
+  return AGENT_FOLDERS.some((folder) => path.includes(folder))
+    ? "merged"
+    : "manual";
 }
 
 async function isMerged(branch: string) {
@@ -133,11 +145,4 @@ async function listWorktrees() {
         branch: ref ? ref.replace("refs/heads/", "") : null,
       };
     });
-}
-
-async function stopThreadEnv(path: string) {
-  const dataDir = `${path}/.thread-env/pg`;
-  if (existsSync(dataDir)) {
-    await $`bun ${import.meta.dir}/thread-env.ts down`.cwd(path).nothrow();
-  }
 }

@@ -13,7 +13,7 @@ For each behaviour the task promises, show the proof that it happens, not a sign
 
 - an API change: the real request and response, then the database row it wrote (query the worktree's own database: `bun scripts/thread-env.ts status`);
 - a revoke, delete or permission change: the follow-up call that is now refused;
-- UI: a screenshot of the real flow after the click, in a production build (`bun run build`, then start the app);
+- UI: a screenshot of the real flow after the click; for a change to SSR, hydration, translations or routing, also in a production build (`bun run build`, then start the app);
 - CI: open the run and check the test job ran, not only that the checks are green.
 
 ## 2. Check every surface
@@ -33,7 +33,7 @@ Fix every "missing" inside the scope. Do not offer to fix it.
 
 ## 3. Independent review
 
-Start the `reviewer` agent in the foreground. Give it the branch, the task or spec text, and the list of surfaces; give it none of your conclusions. Use `model: "fable"` instead of the default only when the change is very hard architecture or review work (a multi-PR plan, cross-store isolation, auth, concurrency).
+Start the `reviewer` agent in the foreground. Give it the branch, the task or spec text, and the list of surfaces; give it none of your conclusions. It runs on Opus 5.5 at high effort; pass `model: "fable"` instead only for very hard architecture or review work: a multi-PR plan, cross-store isolation, auth, concurrency.
 
 Fix every blocker it returns, re-run the affected checks, and run the reviewer again when a fix changed the design.
 

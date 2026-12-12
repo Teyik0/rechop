@@ -2,6 +2,8 @@ language js
 
 `$service.$method($args)` as $call where {
   $service <: r"[a-z]\w*Service",
-  $method <: not or { `handleOrderPaid`, `handleOrderRefunded`, `cancelPending` },
-  register_diagnostic(span=$call, message="Call the route through treaty: a test calls a service directly only to stand in for a Stripe webhook")
+  $call <: not `orderService.$webhook($_)` where {
+    $webhook <: or { `handleOrderPaid`, `handleOrderRefunded`, `cancelPending` }
+  },
+  register_diagnostic(span=$call, message="Call the route through treaty: a test calls a service directly only for the Stripe webhook handlers of orderService")
 }

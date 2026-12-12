@@ -51,5 +51,5 @@ You work in <worktree path> on branch <branch>, created from origin/main. Stay i
 ## Choosing the child
 
 - Opus 5.5 at high effort by default.
-- Fable 5.2 only for very hard architecture or review work, as a second model.
+- Fable 5.2 instead, only for very hard architecture or review work: a multi-PR plan, cross-store isolation, auth, concurrency.
 - One child per independent phase. Two children never share a worktree or a database: each runs `bun scripts/thread-env.ts up` in its own worktree.

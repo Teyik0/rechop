@@ -1,20 +1,22 @@
 import { existsSync } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { lstat, mkdir, rm, unlink } from "node:fs/promises";
 import { createServer } from "node:net";
 import { dirname } from "node:path";
 
 import { $ } from "bun";
 
-const USAGE = `bun scripts/thread-env.ts <up|down|status> [--copy-dev]
+const USAGE = `bun scripts/thread-env.ts <up|stop|down|status> [--copy-dev]
 
-  up          start this worktree's own Postgres, point apps/server/.env at it, apply the migrations
+  up              start this worktree's own Postgres, point apps/server/.env at it, apply the migrations
   up --copy-dev   same, filled with a copy of the shared dev database instead of an empty schema
-  down        stop it and delete its data
-  status      print its URL, or nothing when it is not running`;
+  stop            stop it and keep its data
+  down            stop it and delete its data
+  status          print its URL, or nothing when it is not running`;
 
 const FIRST_PORT = 5440;
 const DATABASE = "rechop";
 const SUPERUSER = "rechop";
+const APP_ROLE = "rechop_app";
 const SERVER_OPTIONS = [
   "-c max_connections=300",
   "-c fsync=off",
@@ -44,8 +46,15 @@ switch (command) {
   case "up":
     await up(flags.includes("--copy-dev"));
     break;
+  case "stop":
+    await stop();
+    break;
   case "down":
-    await down();
+    await stop();
+    await rm(stateDir, { recursive: true, force: true });
+    console.log(
+      "Deleted. apps/server/.env still points at it: run `up` again before the next test run.",
+    );
     break;
   case "status":
     await status();
@@ -94,14 +103,10 @@ async function start() {
   return url;
 }
 
-async function down() {
+async function stop() {
   if (await runningUrl()) {
     await $`${bin}/pg_ctl -D ${dataDir} -m fast -w stop`.quiet();
   }
-  await rm(stateDir, { recursive: true, force: true });
-  console.log(
-    "Stopped. apps/server/.env still points at it: run `up` again before the next test run.",
-  );
 }
 
 async function status() {
@@ -130,6 +135,9 @@ async function writeEnvFiles(url: string) {
     : `${mainCheckout}/apps/server/.env`;
   const text = existsSync(source) ? await Bun.file(source).text() : "";
   const line = `DATABASE_URL="${url}"`;
+  if (existsSync(serverEnv) && (await lstat(serverEnv)).isSymbolicLink()) {
+    await unlink(serverEnv);
+  }
   await Bun.write(
     serverEnv,
     DATABASE_URL_LINE.test(text)
@@ -158,8 +166,11 @@ async function copyDevDatabase(url: string) {
   if (!devUrl) {
     throw new Error("No DATABASE_URL in the main checkout's apps/server/.env");
   }
-  await $`${bin}/psql ${url} -qc ${"drop schema if exists public cascade; drop schema if exists drizzle cascade; create schema public"}`.quiet();
-  await $`${bin}/pg_dump --no-owner --no-privileges ${devUrl} | ${bin}/psql -q ${url}`.quiet();
+  const dump = `${stateDir}/dev.sql`;
+  await $`${bin}/pg_dump --no-owner --file=${dump} ${devUrl}`;
+  await $`${bin}/psql ${url} -v ON_ERROR_STOP=1 -qc ${`drop schema if exists public cascade; drop schema if exists drizzle cascade; create schema public; do $$ begin create role ${APP_ROLE} nologin; exception when duplicate_object then null; end $$`}`.quiet();
+  await $`${bin}/psql ${url} -v ON_ERROR_STOP=1 --single-transaction -q --file=${dump}`.quiet();
+  await rm(dump);
   await $`${bin}/psql ${url} -qc analyze`.quiet();
 }
 
