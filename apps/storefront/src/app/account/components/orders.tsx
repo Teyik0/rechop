@@ -149,7 +149,7 @@ function Order({ order }: { order: orderResult }) {
             {m.account_order_items({ count })}
           </span>
           <span className="text-right text-[17px] tabular-nums [grid-area:p]">
-            {formatPrice(order.totalAmount)}
+            {formatPrice(order.totalAmount, order.currency)}
           </span>
           <span
             aria-hidden="true"
@@ -253,7 +253,7 @@ function OrderDetail({ order }: { order: orderResult }) {
                 ) : null}
               </span>
               <span className="tabular-nums">
-                {formatPrice(item.totalPrice)}
+                {formatPrice(item.totalPrice, order.currency)}
               </span>
             </li>
           ))}
@@ -284,18 +284,18 @@ function OrderDetail({ order }: { order: orderResult }) {
           ) : null}
           <dl className="text-mute grid grid-cols-[1fr_auto] gap-y-1.5 text-sm tabular-nums *:[dd]:text-right">
             <dt>{m.account_order_subtotal()}</dt>
-            <dd>{formatPrice(order.subtotalAmount)}</dd>
+            <dd>{formatPrice(order.subtotalAmount, order.currency)}</dd>
             <dt>{m.account_order_shipping()}</dt>
             <dd>
               {order.shippingAmount
-                ? formatPrice(order.shippingAmount)
+                ? formatPrice(order.shippingAmount, order.currency)
                 : m.account_order_shipping_free()}
             </dd>
             <dt className="border-line text-ink mt-1 border-t pt-2.5 text-[17px]">
               {m.account_order_total()}
             </dt>
             <dd className="border-line text-ink mt-1 border-t pt-2.5 text-[17px]">
-              {formatPrice(order.totalAmount)}
+              {formatPrice(order.totalAmount, order.currency)}
             </dd>
           </dl>
         </div>

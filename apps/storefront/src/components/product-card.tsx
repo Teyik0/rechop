@@ -1,4 +1,5 @@
 import type { publicListItem } from "@rechop/server/modules/products/model";
+import type { hostResult } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 
 import { formatPrice } from "../lib/format";
@@ -6,10 +7,12 @@ import { shot } from "../lib/styles";
 import { m } from "../paraglide/messages";
 
 export function ProductCard({
+  currency,
   family,
   fresh = false,
   product,
 }: {
+  currency: hostResult["currency"];
   family?: string;
   fresh?: boolean;
   product: Pick<
@@ -65,7 +68,11 @@ export function ProductCard({
           <h3 className="min-w-0 text-[17px]/[1.2] tracking-[-0.01em]">
             {product.name}
           </h3>
-          <Price max={product.priceMax} min={product.priceMin} />
+          <Price
+            currency={currency}
+            max={product.priceMax}
+            min={product.priceMin}
+          />
         </div>
         {family ? (
           <p className="text-label mt-1 uppercase opacity-80">{family}</p>
@@ -107,15 +114,23 @@ function Badge({
   );
 }
 
-function Price({ max, min }: { max: number | null; min: number | null }) {
+function Price({
+  currency,
+  max,
+  min,
+}: {
+  currency: hostResult["currency"];
+  max: number | null;
+  min: number | null;
+}) {
   if (min === null) {
     return null;
   }
   return (
     <span className="text-label whitespace-nowrap uppercase">
       {min === max
-        ? formatPrice(min)
-        : m.catalog_price_from({ price: formatPrice(min) })}
+        ? formatPrice(min, currency)
+        : m.catalog_price_from({ price: formatPrice(min, currency) })}
     </span>
   );
 }

@@ -119,7 +119,7 @@ export function OrderView({ initial }: { initial: Order }) {
             </time>{" "}
             ·{" "}
             <span className="tabular-nums">
-              {formatPrice(order.totalAmount)}
+              {formatPrice(order.totalAmount, order.currency)}
             </span>
           </p>
         </div>
@@ -138,7 +138,7 @@ export function OrderView({ initial }: { initial: Order }) {
           {next.includes("REFUNDED") ? (
             <Confirm
               action="Refund"
-              description={`Stripe refunds ${formatPrice(order.totalAmount)} to ${order.user.name || "the customer"}. Items not shipped yet go back on sale. This can’t be undone.`}
+              description={`Stripe refunds ${formatPrice(order.totalAmount, order.currency)} to ${order.user.name || "the customer"}. Items not shipped yet go back on sale. This can’t be undone.`}
               disabled={pending}
               onConfirm={() =>
                 updateStatus("REFUNDED", `Order #${order.number} refunded.`)
@@ -445,7 +445,13 @@ function Progress({ order }: { order: Order }) {
   );
 }
 
-function PackContents({ item }: { item: Order["items"][number] }) {
+function PackContents({
+  currency,
+  item,
+}: {
+  currency: Order["currency"];
+  item: Order["items"][number];
+}) {
   return (
     <table className="mt-2 ml-15 w-[calc(100%-3.75rem)] text-xs tabular-nums">
       <caption className="text-muted-foreground mb-1 text-left font-medium">
@@ -486,14 +492,14 @@ function PackContents({ item }: { item: Order["items"][number] }) {
             <td className="px-2 text-right">× {child.quantity}</td>
             <td className="px-2 text-right">
               {child.unitPrice || child.variantId !== null
-                ? formatPrice(child.unitPrice)
+                ? formatPrice(child.unitPrice, currency)
                 : "—"}
             </td>
             <td
               className="text-foreground pl-2 text-right"
               title="Share of the pack line’s total: refunds and VAT per item read it"
             >
-              {formatPrice(child.allocatedAmount)}
+              {formatPrice(child.allocatedAmount, currency)}
             </td>
           </tr>
         ))}
@@ -505,19 +511,19 @@ function PackContents({ item }: { item: Order["items"][number] }) {
 function Items({ order }: { order: Order }) {
   const units = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   const totals = [
-    ["Subtotal", formatPrice(order.subtotalAmount)],
+    ["Subtotal", formatPrice(order.subtotalAmount, order.currency)],
     ...(order.discountAmount || order.discounts.length
       ? [
           [
             `Discount · ${[...order.discounts.map(({ name }) => name), order.discountCode].filter(Boolean).join(" · ")}`,
             order.discountAmount
-              ? `−${formatPrice(order.discountAmount)}`
+              ? `−${formatPrice(order.discountAmount, order.currency)}`
               : "Free shipping",
           ] as const,
         ]
       : []),
-    ["Shipping", formatPrice(order.shippingAmount)],
-    ["Tax", formatPrice(order.taxAmount)],
+    ["Shipping", formatPrice(order.shippingAmount, order.currency)],
+    ["Tax", formatPrice(order.taxAmount, order.currency)],
   ] as const;
   return (
     <Card className="gap-0 py-0">
@@ -583,19 +589,22 @@ function Items({ order }: { order: Order }) {
               </div>
               <div className="flex shrink-0 flex-col items-end tabular-nums">
                 <span className="font-medium">
-                  {formatPrice(item.totalPrice)}
+                  {formatPrice(item.totalPrice, order.currency)}
                 </span>
                 <span className="text-muted-foreground text-xs">
-                  {item.quantity} × {formatPrice(item.unitPrice)}
+                  {item.quantity} ×{" "}
+                  {formatPrice(item.unitPrice, order.currency)}
                 </span>
                 {item.discountAmount ? (
                   <span className="text-success text-xs">
-                    −{formatPrice(item.discountAmount)}
+                    −{formatPrice(item.discountAmount, order.currency)}
                   </span>
                 ) : null}
               </div>
             </div>
-            {item.children.length ? <PackContents item={item} /> : null}
+            {item.children.length ? (
+              <PackContents currency={order.currency} item={item} />
+            ) : null}
           </li>
         ))}
       </ul>
@@ -610,7 +619,7 @@ function Items({ order }: { order: Order }) {
           Total
         </dt>
         <dd className="mt-1.5 border-t border-dashed pt-2.5 text-right text-base font-semibold">
-          {formatPrice(order.totalAmount)}
+          {formatPrice(order.totalAmount, order.currency)}
         </dd>
       </dl>
     </Card>

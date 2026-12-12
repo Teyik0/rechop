@@ -55,19 +55,21 @@ export const route = defineRoute("/cart/")
       }
       return { apps: apps.data, cart: cart.data };
     })();
-    return defer({ account, storeId: store.id });
+    return defer({ account, currency: store.currency, storeId: store.id });
   })
-  .head(() => ({
+  .head(({ currency }) => ({
     meta: [
       { title: m.cart_meta_title() },
       {
         name: "description",
-        content: m.cart_meta_description({ amount: freeShippingAbove() }),
+        content: m.cart_meta_description({
+          amount: freeShippingAbove(currency),
+        }),
       },
       { name: "robots", content: "noindex" },
     ],
   }))
-  .page(({ account, locale, storeId }) => (
+  .page(({ account, currency, locale, storeId }) => (
     <div className="min-h-svh">
       <Await
         errorElement={
@@ -81,29 +83,37 @@ export const route = defineRoute("/cart/")
         resolve={account}
       >
         {(resolved) => (
-          <Basket account={resolved} locale={locale} storeId={storeId} />
+          <Basket
+            account={resolved}
+            currency={currency}
+            locale={locale}
+            storeId={storeId}
+          />
         )}
       </Await>
     </div>
   ));
 
-const EMPTY: Cart = {
+const empty = (currency: Cart["currency"]): Cart => ({
   lines: [],
   discount: null,
   promotions: [],
+  currency,
   subtotalAmount: 0,
   discountAmount: 0,
   shippingAmount: 0,
   totalAmount: 0,
   blockedBy: null,
-};
+});
 
 function Basket({
   account,
+  currency,
   locale,
   storeId,
 }: {
   account: { apps: appItem[]; cart: Cart } | null;
+  currency: Cart["currency"];
   locale: languageCode;
   storeId: string;
 }) {
@@ -140,7 +150,7 @@ function Basket({
             return;
           }
           if (!items.length) {
-            setCart(EMPTY);
+            setCart(empty(currency));
             return;
           }
           const { data, error: failure } = await shop.cart.quote.post(
@@ -167,7 +177,7 @@ function Basket({
     sync();
     window.addEventListener(CART_CHANGE, sync);
     return () => window.removeEventListener(CART_CHANGE, sync);
-  }, [locale, signedIn, storeId]);
+  }, [currency, locale, signedIn, storeId]);
 
   const update = (line: Cart["lines"][number], quantity: number) =>
     start(async () => {
@@ -251,6 +261,7 @@ function Basket({
                   )?.name ??
                     m.cart_assistant_fallback())
                 }
+                currency={cart.currency}
                 gift={
                   line.giftOf &&
                   (cart.promotions.find(
@@ -283,7 +294,7 @@ function Basket({
             {m.cart_total()}
           </span>
           <b className="text-[22px]/none font-light tabular-nums">
-            {formatPrice(cart.totalAmount)}
+            {formatPrice(cart.totalAmount, cart.currency)}
           </b>
         </p>
         <CheckoutLink cart={cart} pending={pending} signedIn={signedIn}>

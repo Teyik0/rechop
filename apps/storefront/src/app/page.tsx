@@ -35,7 +35,11 @@ export const route = defineRoute("/")
     if (categories.error) {
       throw categories.error;
     }
-    return { categories: categories.data, products: products.data };
+    return {
+      categories: categories.data,
+      currency: store.currency,
+      products: products.data,
+    };
   })
   .head(() => ({
     meta: [
@@ -43,7 +47,7 @@ export const route = defineRoute("/")
       { name: "description", content: m.home_meta_description() },
     ],
   }))
-  .page(({ categories, products }) => (
+  .page(({ categories, currency, products }) => (
     <>
       <section className="fog px-gutter text-soft bg-(image:--spot-hero) pt-[130px] pb-10 text-center sm:pt-[150px]">
         <p className="text-label uppercase opacity-80">
@@ -97,7 +101,11 @@ export const route = defineRoute("/")
           </h2>
           <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
             {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard
+                currency={currency}
+                key={product.id}
+                product={product}
+              />
             ))}
           </ul>
         </section>
@@ -177,7 +185,7 @@ export const route = defineRoute("/")
               key={label}
             >
               <span className="text-ink text-label uppercase">{label}</span>
-              <span>{detail({ amount: freeShippingAbove() })}</span>
+              <span>{detail({ amount: freeShippingAbove(currency) })}</span>
             </li>
           );
         })}

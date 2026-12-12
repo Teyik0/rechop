@@ -93,9 +93,10 @@ export function Summary({
         {m.cart_summary_title()}
       </h2>
       <Shipping cart={cart} />
-      <Promotions promotions={cart.promotions} />
+      <Promotions currency={cart.currency} promotions={cart.promotions} />
       {signedIn ? (
         <Discount
+          currency={cart.currency}
           discount={cart.discount}
           key={cart.discount?.code}
           locale={locale}
@@ -143,7 +144,9 @@ export function Totals({ cart }: { cart: Cart }) {
   return (
     <dl className="border-soft/18 grid grid-cols-[1fr_auto] gap-y-2.5 border-t pt-5 text-[15px] tabular-nums">
       <dt>{m.cart_subtotal()}</dt>
-      <dd className="text-right">{formatPrice(cart.subtotalAmount)}</dd>
+      <dd className="text-right">
+        {formatPrice(cart.subtotalAmount, cart.currency)}
+      </dd>
       {cart.discountAmount ? (
         <>
           <dt>
@@ -155,20 +158,22 @@ export function Totals({ cart }: { cart: Cart }) {
                 .join(" + ")}
             </span>
           </dt>
-          <dd className="text-right">−{formatPrice(cart.discountAmount)}</dd>
+          <dd className="text-right">
+            −{formatPrice(cart.discountAmount, cart.currency)}
+          </dd>
         </>
       ) : null}
       <dt>{m.cart_shipping()}</dt>
       <dd className="text-right">
         {cart.shippingAmount
-          ? formatPrice(cart.shippingAmount)
+          ? formatPrice(cart.shippingAmount, cart.currency)
           : m.cart_shipping_free()}
       </dd>
       <dt className="text-label text-pebble mt-3 self-end uppercase">
         {m.cart_total_incl_tax()}
       </dt>
       <dd className="text-[40px]/none mt-3 text-right font-light tracking-[-0.03em]">
-        {formatPrice(cart.totalAmount)}
+        {formatPrice(cart.totalAmount, cart.currency)}
       </dd>
     </dl>
   );
@@ -185,8 +190,11 @@ function Shipping({ cart }: { cart: Cart }) {
         {cart.shippingAmount ? (
           <ParaglideMessage
             inputs={{
-              remaining: formatPrice(FREE_SHIPPING_ABOVE - amount + 1),
-              threshold: freeShippingAbove(),
+              remaining: formatPrice(
+                FREE_SHIPPING_ABOVE - amount + 1,
+                cart.currency,
+              ),
+              threshold: freeShippingAbove(cart.currency),
             }}
             markup={{
               b: ({ children }) => (
@@ -213,9 +221,15 @@ function Shipping({ cart }: { cart: Cart }) {
   );
 }
 
-function Promotions({ promotions }: { promotions: Cart["promotions"] }) {
+function Promotions({
+  currency,
+  promotions,
+}: {
+  currency: Cart["currency"];
+  promotions: Cart["promotions"];
+}) {
   const hints = promotions.flatMap((promotion) => {
-    const hint = hintOf(promotion);
+    const hint = hintOf(promotion, currency);
     return promotion.code === null && hint
       ? [{ id: promotion.discountId, hint }]
       : [];
@@ -234,12 +248,10 @@ function Promotions({ promotions }: { promotions: Cart["promotions"] }) {
   );
 }
 
-function hintOf({
-  missingAmount,
-  missingQuantity,
-  name,
-  status,
-}: Cart["promotions"][number]) {
+function hintOf(
+  { missingAmount, missingQuantity, name, status }: Cart["promotions"][number],
+  currency: Cart["currency"],
+) {
   if (status === "unavailable") {
     return m.cart_promotion_unavailable({ promotion: name });
   }
@@ -254,18 +266,20 @@ function hintOf({
   }
   return missingAmount
     ? m.cart_promotion_missing_amount({
-        amount: formatPrice(missingAmount),
+        amount: formatPrice(missingAmount, currency),
         promotion: name,
       })
     : null;
 }
 
 function Discount({
+  currency,
   discount,
   locale,
   outranked,
   storeId,
 }: {
+  currency: Cart["currency"];
   discount: Cart["discount"];
   locale: languageCode;
   outranked: boolean;
@@ -320,7 +334,11 @@ function Discount({
             />
           </button>
         </div>
-        <CodeProblem discount={discount} outranked={outranked} />
+        <CodeProblem
+          currency={currency}
+          discount={discount}
+          outranked={outranked}
+        />
         {failure}
       </form>
     );
@@ -360,9 +378,11 @@ function Discount({
 }
 
 function CodeProblem({
+  currency,
   discount,
   outranked,
 }: {
+  currency: Cart["currency"];
   discount: NonNullable<Cart["discount"]>;
   outranked: boolean;
 }) {
@@ -375,18 +395,25 @@ function CodeProblem({
         m.cart_discount_outranked()
       ) : (
         <>
-          {m.cart_discount_kept()} <Unlock missing={discount.missing} />
+          {m.cart_discount_kept()}{" "}
+          <Unlock currency={currency} missing={discount.missing} />
         </>
       )}
     </p>
   );
 }
 
-function Unlock({ missing }: { missing: number | null }) {
+function Unlock({
+  currency,
+  missing,
+}: {
+  currency: Cart["currency"];
+  missing: number | null;
+}) {
   if (missing === null) {
     return m.cart_discount_not_applicable();
   }
   return missing
-    ? m.cart_discount_missing_amount({ amount: formatPrice(missing) })
+    ? m.cart_discount_missing_amount({ amount: formatPrice(missing, currency) })
     : m.cart_discount_missing_item();
 }

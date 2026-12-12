@@ -8,6 +8,7 @@ import {
   checkoutItems,
   distinctChoices,
 } from "../orders/model";
+import { CURRENCIES } from "../price-lists/constants";
 import { t, uuid } from "../shared";
 
 const quantity = t.Integer({ minimum: 1, maximum: MAX_QUANTITY });
@@ -168,6 +169,10 @@ export const cart = t.ObjectClosed({
     }),
   ),
   promotions: t.ArrayUnbounded(promotion),
+  currency: t.UnionEnum(CURRENCIES, {
+    description:
+      "The store's currency: every amount of the cart is in its smallest unit, such as cents.",
+  }),
   subtotalAmount: t.Integer(),
   discountAmount: t.Integer(),
   shippingAmount: t.Integer(),

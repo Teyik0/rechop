@@ -41,7 +41,7 @@ export function OrderRow({
       <TableCell
         className={`pr-4 text-right font-medium tabular-nums ${order.status === "REFUNDED" || order.status === "CANCELLED" ? "text-muted-foreground line-through" : ""}`}
       >
-        {formatPrice(order.totalAmount)}
+        {formatPrice(order.totalAmount, order.currency)}
       </TableCell>
     </TableRow>
   );

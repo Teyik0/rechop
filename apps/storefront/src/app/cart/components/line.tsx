@@ -21,12 +21,14 @@ const dot =
 
 export function Line({
   by,
+  currency,
   gift,
   line,
   onQuantity,
   pending,
 }: {
   by: string | null;
+  currency: cart["currency"];
   gift: string | null;
   line: cart["lines"][number];
   onQuantity: (quantity: number) => void;
@@ -63,7 +65,9 @@ export function Line({
         </h2>
         <p className="text-label uppercase opacity-80">
           {line.variantName ? `${line.variantName} · ` : null}
-          {m.cart_line_unit_price({ price: formatPrice(line.unitPrice) })}
+          {m.cart_line_unit_price({
+            price: formatPrice(line.unitPrice, currency),
+          })}
         </p>
         <Contents contents={line.contents} />
         {by ? (
@@ -80,7 +84,12 @@ export function Line({
         )}
         <Issue line={line} onQuantity={onQuantity} pending={pending} />
       </div>
-      <Price className="max-sm:hidden sm:text-right" gift={gift} line={line} />
+      <Price
+        className="max-sm:hidden sm:text-right"
+        currency={currency}
+        gift={gift}
+        line={line}
+      />
       {gift === null ? (
         <div className="col-span-2 flex items-center justify-between gap-4 sm:col-start-2">
           {gone ? (
@@ -111,14 +120,24 @@ export function Line({
               message={m.cart_line_remove}
             />
           </button>
-          <Price className="sm:hidden" gift={gift} line={line} />
+          <Price
+            className="sm:hidden"
+            currency={currency}
+            gift={gift}
+            line={line}
+          />
         </div>
       ) : (
         <div className="col-span-2 flex items-center justify-between gap-4 sm:col-start-2">
           <span className="text-label uppercase opacity-80">
             × {line.quantity}
           </span>
-          <Price className="sm:hidden" gift={gift} line={line} />
+          <Price
+            className="sm:hidden"
+            currency={currency}
+            gift={gift}
+            line={line}
+          />
         </div>
       )}
     </li>
@@ -127,10 +146,12 @@ export function Line({
 
 function Price({
   className,
+  currency,
   gift,
   line,
 }: {
   className: string;
+  currency: cart["currency"];
   gift: string | null;
   line: cart["lines"][number];
 }) {
@@ -140,7 +161,7 @@ function Price({
     return (
       <p className={`${total} ${className}`}>
         <s className="text-mute mr-2 text-[15px]">
-          {formatPrice(line.totalPrice)}
+          {formatPrice(line.totalPrice, currency)}
         </s>
         {m.cart_line_gift()}
       </p>
@@ -150,7 +171,7 @@ function Price({
     <p
       className={`${total} ${gone ? "text-mute line-through" : ""} ${className}`}
     >
-      {formatPrice(line.totalPrice)}
+      {formatPrice(line.totalPrice, currency)}
     </p>
   );
 }

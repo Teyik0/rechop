@@ -324,6 +324,7 @@ export const orderService = {
               number: await nextOrderNumber(tx, storeId),
               userId,
               locale,
+              currency: pricing.currency,
               stripeSessionId: checkout.id,
               expiresAt,
               subtotalAmount: cart.subtotalAmount,

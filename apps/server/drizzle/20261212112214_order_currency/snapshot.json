@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a9e41c1c-43ac-4d02-8c62-8544e961a5a8",
+  "prevIds": [
+    "737f31e6-7867-42c3-a217-426c89d7e75d"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Order",
+        "currency"
+      ],
+      "writes": [
+        "s|col|public.Order.currency",
+        "n|col|public.Order.currency",
+        "e|col|public.Order.currency"
+      ],
+      "reads": [
+        "n|tbl|public.Order",
+        "n|sch|public",
+        "n|enum|public.Currency"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Order",
+        "name": "currency",
+        "type": "Currency",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

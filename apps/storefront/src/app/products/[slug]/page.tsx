@@ -4,6 +4,7 @@ import type {
   publicProductResult,
   publicSingleResult,
 } from "@rechop/server/modules/products/model";
+import type { hostResult } from "@rechop/server/modules/stores/model";
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 import { t } from "elysia";
@@ -58,6 +59,7 @@ export const route = defineRoute("/products/$slug/")
         kind: "BUNDLE" as const,
         parts,
         product,
+        currency: store.currency,
         storeId: store.id,
         storeName: store.name,
       };
@@ -84,6 +86,7 @@ export const route = defineRoute("/products/$slug/")
       kind: "SINGLE" as const,
       product,
       related: related.data.filter(({ id }) => id !== product.id).slice(0, 4),
+      currency: store.currency,
       storeId: store.id,
       storeName: store.name,
     };
@@ -125,6 +128,7 @@ export const route = defineRoute("/products/$slug/")
   .page((data) =>
     data.kind === "BUNDLE" ? (
       <PackView
+        currency={data.currency}
         key={data.product.id}
         locale={data.locale}
         pack={data.product}
@@ -135,6 +139,7 @@ export const route = defineRoute("/products/$slug/")
       <>
         <ProductView
           comments={data.comments}
+          currency={data.currency}
           key={data.product.id}
           locale={data.locale}
           product={data.product}
@@ -147,7 +152,11 @@ export const route = defineRoute("/products/$slug/")
             </h2>
             <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
               {data.related.map((item) => (
-                <ProductCard key={item.id} product={item} />
+                <ProductCard
+                  currency={data.currency}
+                  key={item.id}
+                  product={item}
+                />
               ))}
             </ul>
           </section>
@@ -198,11 +207,13 @@ const has =
 
 function ProductView({
   comments,
+  currency,
   locale,
   product,
   storeId,
 }: {
   comments: commentsResult;
+  currency: hostResult["currency"];
   locale: languageCode;
   product: publicSingleResult;
   storeId: string;
@@ -262,7 +273,7 @@ function ProductView({
           {variant ? (
             <p className="flex items-baseline gap-3">
               <b className="text-3xl/none font-light tracking-[-0.02em] tabular-nums">
-                {formatPrice(variant.price, variant.currency)}
+                {formatPrice(variant.price, currency)}
               </b>
               <span className="text-label uppercase opacity-80">
                 {m.catalog_tax_included()}
@@ -318,6 +329,7 @@ function ProductView({
           ) : null}
           {variant ? (
             <AddToCart
+              currency={currency}
               locale={locale}
               name={product.name}
               storeId={storeId}
@@ -344,7 +356,7 @@ function ProductView({
             </p>
           ) : null}
           {variant ? <StockLine state={variant.stockState} /> : null}
-          <Reassurance />
+          <Reassurance currency={currency} />
         </div>
       </section>
 

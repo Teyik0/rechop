@@ -936,6 +936,7 @@ async function seedOrders(
         id,
         userId: customer.id,
         locale: LOCALE,
+        currency: PRICING.currency,
         stripeSessionId: `cs_seed_${id}`,
         stripePaymentIntentId: order.paidAt && `pi_seed_${id}`,
         trackingNumber: order.shippedAt && `LP${id.slice(-10).toUpperCase()}FR`,

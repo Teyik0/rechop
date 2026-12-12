@@ -21,12 +21,13 @@ export const route = defineRootRoute()
       throw error;
     }
     return {
+      currency: store.currency,
       languages: shopLocales(store.locales).locales.map(languageOf),
       storeId: store.id,
       storeName: store.name,
     };
   })
-  .layout(({ children, languages, locale, storeId, storeName }) => (
+  .layout(({ children, currency, languages, locale, storeId, storeName }) => (
     <html
       className="scroll-smooth scheme-light motion-reduce:scroll-auto"
       lang={locale}
@@ -65,7 +66,7 @@ export const route = defineRootRoute()
         </a>
         <header className="text-soft group-has-[[data-header=ink]]/body:text-ink absolute inset-x-0 top-0 z-1">
           <p className="bg-night px-gutter text-label text-pebble py-2 text-center uppercase">
-            {m.common_shipping_banner({ amount: freeShippingAbove() })}
+            {m.common_shipping_banner({ amount: freeShippingAbove(currency) })}
           </p>
           <nav
             aria-label={m.common_main_nav()}
