@@ -2,7 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
+import { ordersRouter } from "@rechop/server/modules/orders";
 import type * as PriceListModel from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
@@ -30,6 +32,7 @@ import {
   shopOrigin,
   translated,
 } from "./utils/helper";
+import { serveDomains } from "./utils/stores";
 
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
@@ -750,6 +753,43 @@ describe.concurrent("Store prices", () => {
     expect(trade).toMatchObject({
       bundles: [],
       variants: [{ id: variant.id, price: 300 }],
+    });
+  });
+
+  test("quotes, checks out and records an order in its store's currency", async () => {
+    const store = await createStore({ currency: "USD" });
+    const { variant } = await createProduct([
+      { storeId: spiceWorldStoreId, amount: 500 },
+      { storeId: store.id, amount: 700 },
+    ]);
+    const host = `shop-${randomLowerString(10)}.example.com`;
+    await serveDomains(testDb, store.id, { add: [host] });
+    const { data: hosted } = await anyone.stores.host({ host }).get();
+    expect(hosted).toMatchObject({ id: store.id, currency: "USD" });
+
+    const headers = {
+      cookie: await createSessionCookie(testDb, "customer"),
+      [PUBLIC_ORIGIN_HEADER]: originOf(host),
+    };
+    const items = [{ variantId: variant.id, quantity: 1 }];
+    const { data: cart, error } = await treaty(cartRouter, { headers })
+      .stores({ storeId: store.id })
+      .cart.patch({ items: { add: items } }, query);
+    expect(error).toBeNull();
+    expect(cart).toMatchObject({
+      currency: "USD",
+      lines: [{ variantId: variant.id, unitPrice: 700 }],
+      subtotalAmount: 700,
+    });
+
+    const { data: placed, error: refused } = await treaty(ordersRouter, {
+      headers,
+    }).orders.checkout.post({ items, shippingAddress, locale: LOCALE });
+    expect(refused).toBeNull();
+    expect(placed?.order).toMatchObject({
+      storeId: store.id,
+      currency: "USD",
+      subtotalAmount: 700,
     });
   });
 

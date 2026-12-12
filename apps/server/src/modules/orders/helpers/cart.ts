@@ -514,5 +514,6 @@ export const quoteChanged = (cart: Totals<CartLine>, quote: Totals<CartLine>) =>
       line.key !== quote.lines[i]?.key ||
       line.variantId !== quote.lines[i]?.variantId ||
       line.unitPrice !== quote.lines[i]?.unitPrice ||
+      line.currency !== quote.lines[i]?.currency ||
       line.discountAmount !== quote.lines[i]?.discountAmount,
   );

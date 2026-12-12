@@ -328,6 +328,7 @@ export async function priceItems(
     })),
     discount: applied?.code ? { code: applied.code, problem, missing } : null,
     promotions: totals.promotions,
+    currency: pricing.currency,
     subtotalAmount: totals.subtotalAmount,
     discountAmount: totals.discountAmount,
     shippingAmount: totals.shippingAmount,

@@ -438,6 +438,7 @@ export const orderTable = pgTable(
     status: orderStatus().default("PENDING").notNull(),
     userId: text().notNull(),
     locale: text().$type<languageCode>().notNull(),
+    currency: currency().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     paidAt: timestamp({ precision: 3, withTimezone: true }),

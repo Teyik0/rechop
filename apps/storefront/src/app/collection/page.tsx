@@ -1,6 +1,7 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { publicQuery } from "@rechop/server/modules/products/model";
+import type { hostResult } from "@rechop/server/modules/stores/model";
 import { defineRoute, notFound, useLocale } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
@@ -62,6 +63,7 @@ export const route = defineRoute("/collection/")
     if (products.length) {
       return {
         categories: categories.data,
+        currency: store.currency,
         products,
         since,
         storeId: store.id,
@@ -76,6 +78,7 @@ export const route = defineRoute("/collection/")
     }
     return {
       categories: categories.data,
+      currency: store.currency,
       products,
       since,
       storeId: store.id,
@@ -92,7 +95,16 @@ export const route = defineRoute("/collection/")
     ],
   }))
   .page(
-    ({ categories, locale, products, query, since, storeId, suggestions }) => {
+    ({
+      categories,
+      currency,
+      locale,
+      products,
+      query,
+      since,
+      storeId,
+      suggestions,
+    }) => {
       const family = query.categories?.[0];
       const packs = query.kind === "BUNDLE";
       const sort = sortOf(query);
@@ -233,6 +245,7 @@ export const route = defineRoute("/collection/")
             ) : (
               <Results
                 categoryIds={familyIds(categories, query.categories)}
+                currency={currency}
                 families={families}
                 key={JSON.stringify([locale, query])}
                 locale={locale}
@@ -291,6 +304,7 @@ const listQuery = (
 
 function Results({
   categoryIds,
+  currency,
   families,
   locale,
   query,
@@ -298,6 +312,7 @@ function Results({
   storeId,
 }: {
   categoryIds: string[] | undefined;
+  currency: hostResult["currency"];
   families: Map<string, string>;
   locale: languageCode;
   query: CatalogQuery;
@@ -335,6 +350,7 @@ function Results({
       <ul className="grid grid-cols-2 gap-x-3.5 gap-y-7 md:grid-cols-4">
         {products.map((product) => (
           <ProductCard
+            currency={currency}
             family={
               product.categoryId ? families.get(product.categoryId) : undefined
             }

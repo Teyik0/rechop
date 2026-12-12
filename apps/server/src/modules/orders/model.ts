@@ -2,7 +2,7 @@ import type { UnwrapSchema } from "elysia";
 
 import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
-import { MAX_PRICE } from "../price-lists/constants";
+import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { skip, t, take, TAKE_MAX, uuid } from "../shared";
 import { MAX_CHOICE_QUANTITY, MAX_CHOICES, MAX_QUANTITY } from "./constants";
 
@@ -108,7 +108,7 @@ export const checkoutBody = t.ObjectClosed({
       minimum: 0,
       maximum: MAX_PRICE,
       description:
-        "The total in euro cents the customer saw. A different total returns PRICE_CHANGED.",
+        "The total the customer saw, in the smallest unit of the store's currency. A different total returns PRICE_CHANGED.",
     }),
   ),
 });
@@ -237,6 +237,10 @@ export const orderResult = t.ObjectClosed({
   status: OrderStatus,
   userId: t.String(),
   locale: localeCode,
+  currency: t.UnionEnum(CURRENCIES, {
+    description:
+      "The currency the order was paid in, its store's at checkout: every amount of the order is in its smallest unit, such as cents.",
+  }),
   user: t.ObjectClosed({
     id: t.String(),
     name: t.String(),

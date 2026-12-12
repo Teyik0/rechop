@@ -1,5 +1,6 @@
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import type { publicProductResult } from "@rechop/server/modules/products/model";
+import type { hostResult } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 import { useActionState, useState } from "react";
 
@@ -113,6 +114,7 @@ async function addAsGuest(
 }
 
 export function AddToCart({
+  currency,
   locale,
   missing,
   name,
@@ -121,6 +123,7 @@ export function AddToCart({
   storeId,
   variant,
 }: {
+  currency: hostResult["currency"];
   locale: languageCode;
   missing?: string;
   name: string;
@@ -173,7 +176,7 @@ export function AddToCart({
             (price === undefined
               ? m.catalog_add_to_cart()
               : m.catalog_add_to_cart_price({
-                  price: formatPrice(price * quantity),
+                  price: formatPrice(price * quantity, currency),
                 }))}
         </button>
       </div>

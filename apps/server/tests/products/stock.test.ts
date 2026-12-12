@@ -164,6 +164,7 @@ const orderOf = async (
       userId,
       status,
       locale: LOCALE,
+      currency: "EUR",
       expiresAt: new Date(Date.now() + 35 * 60 * 1000),
       stripeSessionId: `cs_test_${crypto.randomUUID()}`,
       subtotalAmount: priceOf(variant),

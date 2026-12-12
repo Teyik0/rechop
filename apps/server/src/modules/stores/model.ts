@@ -45,6 +45,7 @@ export const locales = t.Array(servedLocale, {
 export const hostResult = t.ObjectClosed({
   id: uuid,
   name: storeName,
+  currency,
   locales,
 });
 export type hostResult = UnwrapSchema<typeof hostResult>;

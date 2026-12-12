@@ -35,7 +35,7 @@ const storeCartRouter = new Elysia({
         name: "get_cart",
         audience: ["shop"],
         description:
-          "Return the user's cart priced now: lines with their id, the choices of a pack with choices (selections, each priceDelta included in unitPrice) and their issue (UNAVAILABLE, INSUFFICIENT_STOCK, BUNDLE_ONLY, CHOICE_INCOMPLETE when the pack changed and the line must be chosen again, CHOICE_UNAVAILABLE when a chosen item is no longer for sale or out of stock) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the euro cents of eligible items still missing (0: add any eligible item), totals in euro cents, and blockedBy, the reason checkout would refuse (null when ready).",
+          "Return the user's cart priced now: lines with their id, the choices of a pack with choices (selections, each priceDelta included in unitPrice) and their issue (UNAVAILABLE, INSUFFICIENT_STOCK, BUNDLE_ONLY, CHOICE_INCOMPLETE when the pack changed and the line must be chosen again, CHOICE_UNAVAILABLE when a chosen item is no longer for sale or out of stock) and, on INSUFFICIENT_STOCK, the quantity still available, the discount code, why it does not apply and the amount of eligible items still missing (0: add any eligible item), totals, all in the smallest unit of the cart's currency, and blockedBy, the reason checkout would refuse (null when ready).",
       },
     },
     async ({ query, set, shop, user }) => {

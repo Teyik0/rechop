@@ -81,7 +81,7 @@ export const ordersRouter = new Elysia({
       mcp: {
         name: "list_orders",
         description:
-          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in euro cents. Example: { status: ["PAID"], period: "30d" }.',
+          'List orders. Use for order questions; use get_order only with an id from it. Amounts are in the smallest unit of the currency of each order, such as cents. Example: { status: ["PAID"], period: "30d" }.',
       },
     },
     async ({ query, organizationId, user, shopper }) => {
