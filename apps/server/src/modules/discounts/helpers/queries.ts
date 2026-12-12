@@ -30,6 +30,7 @@ import {
 } from "../../../../drizzle/schema";
 import type { Texts } from "../../locales/helpers/translations";
 import { PAID_STATUSES } from "../../orders/constants";
+import { perCurrencyTotals } from "../../orders/helpers/sales";
 import type { uuidGuard } from "../../shared";
 import { likePattern } from "../../shared";
 import type * as DiscountModel from "../model";
@@ -187,43 +188,50 @@ export async function find(id: string, tx: Tx) {
     .limit(REACH_CAP + 1)
     .as("reached");
   const paid = inArray(orderTable.status, PAID_STATUSES);
-  const [targets, codes, codeCount, [reach], [stats]] = await Promise.all([
-    labeledTargets(tx, [id]),
-    codesOf(tx, { id }),
-    tx.$count(discountCodeTable, eq(discountCodeTable.discountId, id)),
-    discount.appliesTo === "ITEMS"
-      ? tx
-          .select({
-            products: sql<
-              number | null
-            >`(case when ${count()} > ${REACH_CAP} then null else ${countDistinct(reached.productId)} end)::int`,
-            variants: count(),
-          })
-          .from(reached)
-      : [{ products: 0, variants: 0 }],
-    tx
-      .select({
-        orders: sql<number>`(count(*) filter (where ${ne(orderTable.status, "CANCELLED")}))::int`,
-        pending: sql<number>`(count(*) filter (where ${eq(orderTable.status, "PENDING")}))::int`,
-        discountGiven:
-          sql<number>`coalesce(sum(${orderDiscountTable.amount} + ${orderDiscountTable.shippingAmount}) filter (where ${paid}), 0)`.mapWith(
-            Number,
-          ),
-        revenue:
-          sql<number>`coalesce(sum(${orderTable.totalAmount}) filter (where ${paid}), 0)`.mapWith(
-            Number,
-          ),
-      })
-      .from(orderDiscountTable)
-      .innerJoin(orderTable, eq(orderTable.id, orderDiscountTable.orderId))
-      .where(eq(orderDiscountTable.discountId, id)),
-  ]);
+  const [targets, codes, codeCount, [reach], [stats], byCurrency] =
+    await Promise.all([
+      labeledTargets(tx, [id]),
+      codesOf(tx, { id }),
+      tx.$count(discountCodeTable, eq(discountCodeTable.discountId, id)),
+      discount.appliesTo === "ITEMS"
+        ? tx
+            .select({
+              products: sql<
+                number | null
+              >`(case when ${count()} > ${REACH_CAP} then null else ${countDistinct(reached.productId)} end)::int`,
+              variants: count(),
+            })
+            .from(reached)
+        : [{ products: 0, variants: 0 }],
+      tx
+        .select({
+          orders: sql<number>`(count(*) filter (where ${ne(orderTable.status, "CANCELLED")}))::int`,
+          pending: sql<number>`(count(*) filter (where ${eq(orderTable.status, "PENDING")}))::int`,
+        })
+        .from(orderDiscountTable)
+        .innerJoin(orderTable, eq(orderTable.id, orderDiscountTable.orderId))
+        .where(eq(orderDiscountTable.discountId, id)),
+      tx
+        .select({
+          currency: orderTable.currency,
+          discountGiven: sql<number>`sum(${orderDiscountTable.amount} + ${orderDiscountTable.shippingAmount})::int`,
+          revenue: sql<number>`sum(${orderTable.totalAmount})::int`,
+        })
+        .from(orderDiscountTable)
+        .innerJoin(orderTable, eq(orderTable.id, orderDiscountTable.orderId))
+        .where(and(eq(orderDiscountTable.discountId, id), paid))
+        .groupBy(orderTable.currency),
+    ]);
   return {
     ...discount,
     targets: targets.map(({ discountId, ...target }) => target),
     codes,
     codeCount,
     reach: reach ?? { products: 0, variants: 0 },
-    stats: stats ?? { orders: 0, pending: 0, discountGiven: 0, revenue: 0 },
+    stats: {
+      orders: stats?.orders ?? 0,
+      pending: stats?.pending ?? 0,
+      ...perCurrencyTotals(byCurrency),
+    },
   } as DiscountModel.discountResult;
 }

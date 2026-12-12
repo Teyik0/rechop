@@ -109,3 +109,20 @@ export const createdPriceMap = (entries: priceEntry[]): priceMap =>
   Object.fromEntries(
     entries.map(({ storeId, amount: value }) => [storeId, value]),
   );
+
+const perCurrency = {
+  description:
+    "One entry per currency, largest first, in its smallest unit and never converted: amounts in different currencies do not add up. A currency without any order is left out.",
+};
+
+export const amounts = t.ArrayUnbounded(
+  t.ObjectClosed({ currency, amount: t.Integer() }),
+  perCurrency,
+);
+export type amounts = UnwrapSchema<typeof amounts>;
+
+export const sales = t.ArrayUnbounded(
+  t.ObjectClosed({ currency, amount: t.Integer(), orders: t.Integer() }),
+  perCurrency,
+);
+export type sales = UnwrapSchema<typeof sales>;

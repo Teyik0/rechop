@@ -33,6 +33,7 @@ import {
   orderDiscountTable,
   orderTable,
   productVariantTable,
+  storeTable,
 } from "../../../drizzle/schema";
 import { removeOrdered } from "../carts/helpers/ordered";
 import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
@@ -100,6 +101,7 @@ import {
   sinceShopDay,
   zone,
 } from "./helpers/queries";
+import { largestFirst } from "./helpers/sales";
 import {
   lockOrderStock,
   moveStock,
@@ -667,46 +669,89 @@ export const orderService = {
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
       sql<number>`coalesce(sum(${totalAmount}) filter (where ${where}), 0)::int`;
+    const searched = listFilter({ q, userId, inventoryId, discountId });
     const days = OrderModel.REVENUE_DAYS["30d"];
     const recent = gte(createdAt, sinceShopDay(days - 1));
     const previous = and(
       gte(createdAt, sinceShopDay(2 * days - 1)),
       lt(createdAt, sinceShopDay(days - 1)),
     );
-    const [row] = await withTenant(
+    const [[row], byCurrency] = await withTenant(
       organizationId,
       (tx) =>
-        tx
-          .select({
-            status: {
-              PENDING: counted(is("PENDING"), byShipping, period),
-              PAID: counted(is("PAID"), byShipping, period),
-              FULFILLED: counted(is("FULFILLED"), byShipping, period),
-              CANCELLED: counted(is("CANCELLED"), byShipping, period),
-              REFUNDED: counted(is("REFUNDED"), byShipping, period),
-            },
-            shipping: {
-              PENDING: counted(ships("PENDING"), byStatus, period),
-              SHIPPED: counted(ships("SHIPPED"), byStatus, period),
-              DELIVERED: counted(ships("DELIVERED"), byStatus, period),
-            },
-            revenue: summed(and(paidStatus, recent)),
-            previousRevenue: summed(and(paidStatus, previous)),
-            paidOrders: counted(and(paidStatus, recent)),
-            toFulfil: counted(is("PAID")),
-            oldestToFulfil:
-              sql<Date | null>`min(${createdAt}) filter (where ${is("PAID")})`.mapWith(
-                createdAt,
+        Promise.all([
+          tx
+            .select({
+              status: {
+                PENDING: counted(is("PENDING"), byShipping, period),
+                PAID: counted(is("PAID"), byShipping, period),
+                FULFILLED: counted(is("FULFILLED"), byShipping, period),
+                CANCELLED: counted(is("CANCELLED"), byShipping, period),
+                REFUNDED: counted(is("REFUNDED"), byShipping, period),
+              },
+              shipping: {
+                PENDING: counted(ships("PENDING"), byStatus, period),
+                SHIPPED: counted(ships("SHIPPED"), byStatus, period),
+                DELIVERED: counted(ships("DELIVERED"), byStatus, period),
+              },
+              paidOrders: counted(and(paidStatus, recent)),
+              toFulfil: counted(is("PAID")),
+              oldestToFulfil:
+                sql<Date | null>`min(${createdAt}) filter (where ${is("PAID")})`.mapWith(
+                  createdAt,
+                ),
+              toShip: counted(is("FULFILLED"), ships("PENDING")),
+              toShipInPeriod: counted(
+                is("FULFILLED"),
+                ships("PENDING"),
+                period,
               ),
-            toShip: counted(is("FULFILLED"), ships("PENDING")),
-            toShipInPeriod: counted(is("FULFILLED"), ships("PENDING"), period),
-            inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
-          })
-          .from(orderTable)
-          .where(listFilter({ q, userId, inventoryId, discountId })),
+              inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
+            })
+            .from(orderTable)
+            .where(searched),
+          tx
+            .select({
+              currency: orderTable.currency,
+              recent: summed(recent),
+              recentOrders: counted(recent),
+              previous: summed(previous),
+              previousOrders: counted(previous),
+            })
+            .from(orderTable)
+            .where(
+              and(
+                searched,
+                paidStatus,
+                gte(createdAt, sinceShopDay(2 * days - 1)),
+              ),
+            )
+            .groupBy(orderTable.currency),
+        ]),
       SNAPSHOT,
     );
-    return row as NonNullable<typeof row>;
+    const sold = (
+      amount: "recent" | "previous",
+      orders: "recentOrders" | "previousOrders",
+    ) =>
+      largestFirst(
+        byCurrency.flatMap((sums) =>
+          sums[orders]
+            ? [
+                {
+                  currency: sums.currency,
+                  amount: sums[amount],
+                  orders: sums[orders],
+                },
+              ]
+            : [],
+        ),
+      );
+    return {
+      ...(row as NonNullable<typeof row>),
+      revenue: sold("recent", "recentOrders"),
+      previousRevenue: sold("previous", "previousOrders"),
+    };
   },
 
   async revenue({
@@ -715,35 +760,58 @@ export const orderService = {
   }: OrderModel.revenueQuery & { organizationId: string }) {
     const { createdAt, id, totalAmount } = orderTable;
     const days = OrderModel.REVENUE_DAYS[period];
+    const since = and(paidStatus, gte(createdAt, sinceShopDay(2 * days - 1)));
     const rows = await withTenant(
       organizationId,
       (tx) =>
         tx
           .select({
+            currency: sql<OrderModel.orderResult["currency"]>`sold.currency`,
             date: sql`day::date::text`.mapWith((day) => new Date(String(day))),
             revenue: sql<number>`coalesce(sum(${totalAmount}), 0)::int`,
             orders: count(id),
           })
           .from(
-            sql`generate_series(${shopDay(2 * days - 1)}::timestamp, ${shopToday}::timestamp, interval '1 day') as day`,
+            sql`generate_series(${shopDay(2 * days - 1)}::timestamp, ${shopToday}::timestamp, interval '1 day') as day
+              cross join (${tx
+                .select({ currency: storeTable.currency })
+                .from(storeTable)
+                .union(
+                  tx
+                    .select({ currency: orderTable.currency })
+                    .from(orderTable)
+                    .where(since),
+                )}) as sold`,
           )
           .leftJoin(
             orderTable,
             and(
-              paidStatus,
-              gte(createdAt, sinceShopDay(2 * days - 1)),
+              since,
+              sql`${orderTable.currency} = sold.currency`,
               sql`(${createdAt} at time zone ${zone})::date = day::date`,
             ),
           )
-          .groupBy(sql`day`)
-          .orderBy(sql`day`),
+          .groupBy(sql`sold.currency`, sql`day`)
+          .orderBy(sql`sold.currency`, sql`day`),
       SNAPSHOT,
     );
+    const byCurrency = Map.groupBy(rows, ({ currency }) => currency);
     return {
-      days: rows.slice(days),
-      previousRevenue: rows
-        .slice(0, days)
-        .reduce((sum, { revenue }) => sum + revenue, 0),
+      currencies: largestFirst(
+        [...byCurrency].map(([currency, daily]) => {
+          const shown = daily
+            .slice(days)
+            .map(({ date, revenue, orders }) => ({ date, revenue, orders }));
+          return {
+            currency,
+            amount: shown.reduce((sum, { revenue }) => sum + revenue, 0),
+            days: shown,
+            previousRevenue: daily
+              .slice(0, days)
+              .reduce((sum, { revenue }) => sum + revenue, 0),
+          };
+        }),
+      ).map(({ amount, ...series }) => series),
     };
   },
 

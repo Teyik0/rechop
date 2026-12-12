@@ -22,9 +22,9 @@ import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
 import {
   formatAgo,
+  formatAmounts,
   formatCount,
   formatDate,
-  formatPrice,
 } from "../../../../lib/format";
 import { BannedBadge, RoleBadge, UserAvatar } from "./user-ui";
 import type { UsersQuery, UsersState } from "./users-toolbar";
@@ -179,7 +179,11 @@ export function UsersTable({
                   {user.ordersCount ? formatCount(user.ordersCount) : <Muted />}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {user.totalSpent ? formatPrice(user.totalSpent) : <Muted />}
+                  {user.totalSpent.length ? (
+                    formatAmounts(user.totalSpent)
+                  ) : (
+                    <Muted />
+                  )}
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden text-sm md:table-cell">
                   {user.lastActiveAt ? (

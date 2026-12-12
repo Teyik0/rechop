@@ -1,22 +1,32 @@
 import { STOCK_UNITS } from "@rechop/server/modules/inventories/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
+import type { amounts } from "@rechop/server/modules/price-lists/model";
 
-const money = new Map<string, Intl.NumberFormat>();
-export const formatPrice = (cents: number, currency = "EUR") => {
-  let format = money.get(currency);
-  if (!format) {
-    format = new Intl.NumberFormat("fr-FR", { currency, style: "currency" });
-    money.set(currency, format);
-  }
-  return format.format(cents / 100);
+type Currency = amounts[number]["currency"];
+const cached = (options: Intl.NumberFormatOptions) => {
+  const formats = new Map<Currency, Intl.NumberFormat>();
+  return (cents: number, currency: Currency) => {
+    let format = formats.get(currency);
+    if (!format) {
+      format = new Intl.NumberFormat("fr-FR", {
+        ...options,
+        currency,
+        style: "currency",
+      });
+      formats.set(currency, format);
+    }
+    return format.format(cents / 100);
+  };
 };
-const eurShort = new Intl.NumberFormat("fr-FR", {
-  currency: "EUR",
+export const formatPrice = cached({});
+export const formatPriceShort = cached({
   maximumFractionDigits: 1,
   notation: "compact",
-  style: "currency",
 });
-export const formatPriceShort = (cents: number) => eurShort.format(cents / 100);
+export const formatAmounts = (totals: amounts) =>
+  totals
+    .map((total) => formatPrice(total.amount, total.currency))
+    .join(" · ") || "—";
 const share = new Intl.NumberFormat("fr-FR", {
   style: "percent",
   maximumFractionDigits: 1,

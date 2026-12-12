@@ -1,5 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
+import { CURRENCIES } from "../price-lists/constants";
 import { t } from "../shared";
 
 export const chart = t.ObjectClosed({
@@ -8,8 +9,9 @@ export const chart = t.ObjectClosed({
     description:
       "trend: one value per consecutive date, oldest first. ranking: named items, in the order to show",
   }),
-  unit: t.Union([t.Literal("cents"), t.Literal("count")], {
-    description: "cents for money exactly as the API returns it",
+  unit: t.Union([t.Literal("count"), t.UnionEnum(CURRENCIES)], {
+    description:
+      "count, or the currency of money exactly as the API returns it, in its smallest unit: one chart never mixes currencies.",
   }),
   series: t.Array(
     t.ObjectClosed({

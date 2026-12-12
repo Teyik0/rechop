@@ -1,4 +1,5 @@
 import type * as ProductModel from "@rechop/server/modules/products/model";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { Badge } from "@rechop/ui/components/badge";
 import { Button } from "@rechop/ui/components/button";
 import { Checkbox } from "@rechop/ui/components/checkbox";
@@ -74,7 +75,7 @@ function Price({
   priceMax,
   currency,
 }: Pick<ProductModel.productListItem, "priceMin" | "priceMax"> & {
-  currency: string;
+  currency: StoreModel.storeResult["currency"];
 }) {
   if (priceMin === null || priceMax === null) {
     return <span className="text-muted-foreground">—</span>;
@@ -238,7 +239,7 @@ export function ProductsTable({
   facets: ProductModel.facets;
   query: ProductsQuery;
   stale: boolean;
-  store?: { currency: string };
+  store?: Pick<StoreModel.storeResult, "currency">;
 }) {
   const total = facets.status[query.status ?? "ALL"];
   const [current, update] = useProductsQuery();

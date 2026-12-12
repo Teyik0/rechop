@@ -46,7 +46,7 @@ export const discountRouter = new Elysia({
       mcp: {
         name: "discount_facets",
         description:
-          "Count discounts by state, plus the paid orders of the last 30 days: redemptions (orders given any promotion, code or automatic), discount given, and revenue of all paid orders, in euro cents.",
+          "Count discounts by state, plus the paid orders of the last 30 days: redemptions (orders given any promotion, code or automatic), discount given, and revenue of all paid orders, per currency.",
       },
     },
     async ({ query, organizationId }) =>

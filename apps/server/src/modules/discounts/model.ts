@@ -2,6 +2,7 @@ import type { UnwrapSchema } from "elysia";
 
 import { textEdits, textTranslations, translated } from "../locales/model";
 import { MAX_PRICE } from "../price-lists/constants";
+import { amounts } from "../price-lists/model";
 import { skip, t, take, uuid } from "../shared";
 
 export const discountKind = t.Union([
@@ -346,8 +347,8 @@ export const discountResult = t.ObjectClosed({
   stats: t.ObjectClosed({
     orders: t.Integer(),
     pending: t.Integer(),
-    discountGiven: t.Integer(),
-    revenue: t.Integer(),
+    discountGiven: amounts,
+    revenue: amounts,
   }),
 });
 export type discountResult = UnwrapSchema<typeof discountResult>;
@@ -358,8 +359,8 @@ export const facets = t.ObjectClosed({
     t.Integer(),
   ),
   redemptions: t.Integer(),
-  discountGiven: t.Integer(),
-  revenue: t.Integer(),
+  discountGiven: amounts,
+  revenue: amounts,
   endingSoon: t.Integer(),
 });
 export type facets = UnwrapSchema<typeof facets>;

@@ -3,6 +3,7 @@ import type { UnwrapSchema } from "elysia";
 import { discountCode } from "../discounts/model";
 import { localeCode } from "../locales/model";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
+import { currency, sales } from "../price-lists/model";
 import { skip, t, take, TAKE_MAX, uuid } from "../shared";
 import { MAX_CHOICE_QUANTITY, MAX_CHOICES, MAX_QUANTITY } from "./constants";
 
@@ -153,8 +154,8 @@ export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
 export const facets = t.ObjectClosed({
   status: t.Record(OrderStatus, t.Integer()),
   shipping: t.Record(ShippingStatus, t.Integer()),
-  revenue: t.Integer(),
-  previousRevenue: t.Integer(),
+  revenue: sales,
+  previousRevenue: sales,
   paidOrders: t.Integer(),
   toFulfil: t.Integer(),
   oldestToFulfil: t.Nullable(t.Date()),
@@ -178,14 +179,23 @@ export const REVENUE_DAYS: Record<revenueQuery["period"], number> = {
 };
 
 export const revenue = t.ObjectClosed({
-  days: t.ArrayUnbounded(
+  currencies: t.ArrayUnbounded(
     t.ObjectClosed({
-      date: t.Date(),
-      revenue: t.Integer(),
-      orders: t.Integer(),
+      currency,
+      days: t.ArrayUnbounded(
+        t.ObjectClosed({
+          date: t.Date(),
+          revenue: t.Integer(),
+          orders: t.Integer(),
+        }),
+      ),
+      previousRevenue: t.Integer(),
     }),
+    {
+      description:
+        "One series per currency a store sells in or an order was paid in, largest first: amounts are in its smallest unit and never converted.",
+    },
   ),
-  previousRevenue: t.Integer(),
 });
 export type revenue = UnwrapSchema<typeof revenue>;
 

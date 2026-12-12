@@ -696,7 +696,10 @@ describe.concurrent("Promotions", () => {
         return data?.stats.discountGiven;
       }),
     );
-    expect(stats).toEqual([100, 500]);
+    expect(stats).toEqual([
+      [{ currency: "EUR", amount: 100 }],
+      [{ currency: "EUR", amount: 500 }],
+    ]);
     await expectNoDrift(testDb);
   });
 
