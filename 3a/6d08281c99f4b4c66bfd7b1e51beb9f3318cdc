@@ -1,0 +1,19 @@
+.github/workflows/deploy-fronts.yaml
+  s_a71b80c5681157::t_0fe242e80727bd 15-33,42,46-49,52,89-92,101-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3a6d08281c99f4b4c66bfd7b1e51beb9f3318cdc",
+  "prompts": {},
+  "sessions": {
+    "s_a71b80c5681157": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a8f0295-87a6-4823-88c3-737570f73a8b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
