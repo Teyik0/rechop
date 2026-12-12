@@ -1,0 +1,37 @@
+apps/server/tests/orders/discounts.test.ts
+  s_bed7e9423ec6f1::t_fd01c1abecc51c 3-4,25,39-42,60,65-67,69,510-512,567-568,570,651-655
+  s_bed7e9423ec6f1::t_349e733a8b7fe5 566,569
+apps/server/tests/products/stock.test.ts
+  s_bed7e9423ec6f1::t_17ef88178ceb26 5,51-53,1233-1236,1240-1243
+apps/server/tests/orders/refund.test.ts
+  s_bed7e9423ec6f1::t_125ea842d39e6f 81-88
+apps/server/biome.jsonc
+  s_bed7e9423ec6f1::t_b7c6c0529c50dd 38-45
+apps/server/tests/inventories.test.ts
+  s_bed7e9423ec6f1::t_d5914eb7423e40 6,47,840-843,851-854
+lint/tests-through-api.grit
+  s_bed7e9423ec6f1::t_b7c6c0529c50dd 1-7
+apps/server/tests/carts/cart.test.ts
+  s_bed7e9423ec6f1::t_c26c5170b47801 6,9,31-34,55,60-62,340-346,357-363,375-376
+apps/server/tests/orders/checkout.test.ts
+  s_bed7e9423ec6f1::t_af431e19b79e01 3-4,6,29,50-53,149-153,163-164,166,177-181,191-197,211-217,227-231,249-252,255-257,260,287-289,320-322,448-449,451,456-467,765-773,920-924,929-936,938-939,944,1082-1087,1096,1113-1119,1121-1122,1126,1141-1153,1155-1156,1178-1182,1184-1185,1188,1332-1346,1348-1349,1355-1359,1364,1375
+  s_bed7e9423ec6f1::t_a18d35691792f3 1391
+apps/server/tests/products/delete.test.ts
+  s_bed7e9423ec6f1::t_1f6f188f2ac41c 4,23-25,97-101,107-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "36e4d87988da91a3e37e564484bafa345d7dd4be",
+  "prompts": {},
+  "sessions": {
+    "s_bed7e9423ec6f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16395e3b-e651-4af8-b26d-2094bb6aeecc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
