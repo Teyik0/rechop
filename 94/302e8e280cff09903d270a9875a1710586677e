@@ -1,0 +1,28 @@
+scripts/worktree-clean.ts
+  s_bed7e9423ec6f1::t_78e41c01ca811c 65,76-82,93-101
+AGENTS.md
+  s_bed7e9423ec6f1::t_9d3e495547e705 36
+lint/browser-safe-models.grit
+  s_bed7e9423ec6f1::t_a71ac1d6c9c858 3-11
+.claude/agents/reviewer.md
+  s_bed7e9423ec6f1::t_9d3e495547e705 9
+scripts/thread-env.ts
+  s_bed7e9423ec6f1::t_14136eedeab5ba 101,213
+  s_bed7e9423ec6f1::t_9ce7a13a23af54 20,74-79,98-100,102-116,125,131-133,137-139,144-151,192-193,195-201,209-212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "94302e8e280cff09903d270a9875a1710586677e",
+  "prompts": {},
+  "sessions": {
+    "s_bed7e9423ec6f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "16395e3b-e651-4af8-b26d-2094bb6aeecc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
