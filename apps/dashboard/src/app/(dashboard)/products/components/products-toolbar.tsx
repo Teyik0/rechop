@@ -92,6 +92,7 @@ export function ProductsToolbar({
   stores: { id: string; name: string }[];
 }) {
   const [query, update] = useProductsQuery();
+  const assorted = store && query.assortment;
   const alerts = [
     ["low", `${formatCount(facets.stock.low)} low on stock`, "text-warning"],
     [
@@ -255,6 +256,15 @@ export function ProductsToolbar({
                 },
               ]
             : []),
+          ...(assorted
+            ? [
+                {
+                  key: "assortment",
+                  text: `${assorted === "in" ? "In" : "Not in"} ${store.name}`,
+                  onRemove: () => update({ assortment: undefined }),
+                },
+              ]
+            : []),
         ]}
         onClear={() =>
           update({
@@ -264,6 +274,7 @@ export function ProductsToolbar({
             categories: undefined,
             stock: undefined,
             bundleOnly: undefined,
+            assortment: undefined,
           })
         }
       >

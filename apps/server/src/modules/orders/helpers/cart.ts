@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import type { orderItemTable } from "../../../../drizzle/schema";
 import {
@@ -17,11 +17,12 @@ import { applyOffers, giftItems, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
 import { MAX_PRICE } from "../../price-lists/constants";
-import type { currency, ListPricing } from "../../price-lists/model";
+import type { currency, StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
 import { available } from "../../products/helpers/listing";
 import { readyStocksOf } from "../../products/helpers/ready";
 import { variantLabel } from "../../products/helpers/variants";
+import { carries } from "../../stores/helpers/assortment";
 import { CARD_MINIMUM } from "../constants";
 import {
   ChoiceIncomplete,
@@ -66,7 +67,7 @@ export const readCart = (
   tx: Tx,
   variantIds: string[],
   locale: languageCode,
-  priceListId: string,
+  store: StorePricing,
 ) =>
   tx
     .select({
@@ -78,6 +79,7 @@ export const readCart = (
       productName: productTranslationTable.name,
       productStatus: productTable.status,
       bundleOnly: productVariantTable.bundleOnly,
+      carried: sql<boolean>`${carries(store, productTable.id)}`,
     })
     .from(productVariantTable)
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
@@ -92,7 +94,7 @@ export const readCart = (
       priceTable,
       and(
         eq(priceTable.variantId, productVariantTable.id),
-        eq(priceTable.priceListId, priceListId),
+        eq(priceTable.priceListId, store.priceListId),
       ),
     )
     .where(inArray(productVariantTable.id, variantIds));
@@ -128,8 +130,9 @@ export async function readLines(
   tx: Tx,
   items: CartItem[],
   locale: languageCode,
-  { priceListId, currency: sold }: ListPricing,
+  store: StorePricing,
 ) {
+  const { priceListId, currency: sold } = store;
   const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
   if (!variantIds.length) {
     return {
@@ -161,7 +164,7 @@ export async function readLines(
   const ready = await readyStocksOf(tx, packs);
   return {
     currency: sold,
-    rows: await readCart(tx, variantIds, locale, priceListId),
+    rows: await readCart(tx, variantIds, locale, store),
     links,
     linksOf: Map.groupBy(links, (link) => link.variantId),
     levels: direct.length
@@ -211,6 +214,11 @@ function lineIssue(variant: ReadLines["rows"][number], plan: Plan | undefined) {
   }
   if (variant.bundleOnly) {
     return new VariantBundleOnly(variant.id);
+  }
+  if (!variant.carried) {
+    return new VariantNotAvailable(
+      `Variant ${variant.id} is a product this store does not carry`,
+    );
   }
   if (variant.price === null) {
     return new VariantNotAvailable(
@@ -482,7 +490,7 @@ export const readOffered = (
   items: CartItem[],
   offers: Offers,
   locale: languageCode,
-  pricing: ListPricing,
+  pricing: StorePricing,
 ) => readLines(tx, [...items, ...giftItems(offers.list)], locale, pricing);
 
 export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {

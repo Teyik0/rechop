@@ -871,12 +871,11 @@ async function seedOrders(
   const buyers = customers.filter((_, i) => i % BUYER_EVERY === 0);
   const cartRows = new Map(
     (
-      await readCart(
-        tx,
-        [...variantIds, ...packIds],
-        LOCALE,
-        PRICING.priceListId,
-      )
+      await readCart(tx, [...variantIds, ...packIds], LOCALE, {
+        ...PRICING,
+        id: storeId,
+        assortment: "ALL",
+      })
     ).map((row) => [row.id, row]),
   );
   const stockRows = Map.groupBy(
@@ -1030,7 +1029,7 @@ async function seedCarts(
     tx,
     carts.flatMap(({ userId, lines }) => keyedLines(userId, lines)),
     LOCALE,
-    PRICING,
+    { ...PRICING, id: storeId, assortment: "ALL" },
   );
   const stocked = carts.map(({ userId, lines }) => ({
     userId,

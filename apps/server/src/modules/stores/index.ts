@@ -2,6 +2,7 @@ import { betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
 import { cdnPlugin } from "@rechop/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
+import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import * as CategoryModel from "../categories/model";
@@ -29,6 +30,7 @@ const adminRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
+  .use(furinInvalidate())
   .use(mcpPlugin)
   .get(
     "/",
@@ -73,11 +75,15 @@ const adminRouter = new Elysia({
       mcp: {
         name: "update_store",
         description:
-          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), and the price list it sells at (priceListId, from list_price_lists: the store sells only the variants that list prices, in its currency; a list in another currency needs currency set to it too). The default language cannot be removed: make another one the default in the same call. Example: { locales: { add: ["en"] }, defaultLocale: "en" }.',
+          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), and the price list it sells at (priceListId, from list_price_lists: the store sells only the variants that list prices, in its currency; a list in another currency needs currency set to it too), and what it sells among the products that list prices: products: { add: [productId], remove: [productId] } adds products to the store or removes them from it, up to 1000 ids a call, and assortment says what happens to the others: ALL sells every product, new ones included, except the removed ones; SELECTED sells only the added ones. Changing assortment starts over, ALL from every product and SELECTED from none, before the same call adds or removes. The default language cannot be removed: make another one the default in the same call. Example: { locales: { add: ["en"] }, defaultLocale: "en" }.',
       },
     },
-    async ({ params, body, organizationId }) =>
-      await storeService.patch({ ...params, ...body, organizationId }),
+    async ({ params, body, invalidate, organizationId }) => {
+      invalidate("/products");
+      invalidate("/products/facets");
+      invalidate("/stores/:storeId/products");
+      return await storeService.patch({ ...params, ...body, organizationId });
+    },
   );
 
 const storefrontRouter = new Elysia({

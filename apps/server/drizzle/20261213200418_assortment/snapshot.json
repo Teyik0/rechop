@@ -1,0 +1,339 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "7477d9bb-e6c3-4778-9a35-865f241afc7c",
+  "prevIds": [
+    "1723be86-a6b0-4c0b-bd4e-131acb3db1a7"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "Assortment"
+      ],
+      "writes": [
+        "s|enum|public.Assortment",
+        "n|enum|public.Assortment",
+        "e|enum|public.Assortment",
+        "n|type|public.Assortment"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreProduct"
+      ],
+      "writes": [
+        "s|tbl|public.StoreProduct",
+        "n|tbl|public.StoreProduct",
+        "e|tbl|public.StoreProduct",
+        "n|rel|public.StoreProduct",
+        "n|type|public.StoreProduct",
+        "n|rel|public.StoreProduct_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Store",
+        "assortment"
+      ],
+      "writes": [
+        "s|col|public.Store.assortment",
+        "n|col|public.Store.assortment",
+        "e|col|public.Store.assortment"
+      ],
+      "reads": [
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|enum|public.Assortment"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "StoreProduct",
+        "StoreProduct_productId_idx"
+      ],
+      "writes": [
+        "s|idx|public.StoreProduct_productId_idx",
+        "n|idx|public.StoreProduct_productId_idx",
+        "e|idx|public.StoreProduct_productId_idx",
+        "n|rel|public.StoreProduct_productId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.StoreProduct",
+        "n|sch|public",
+        "n|col|public.StoreProduct.productId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreProduct"
+      ],
+      "writes": [
+        "s|fk|public.StoreProduct.StoreProduct_storeId_fkey",
+        "n|fk|public.StoreProduct.StoreProduct_storeId_fkey",
+        "e|fk|public.StoreProduct.StoreProduct_storeId_fkey",
+        "n|con|public.StoreProduct.StoreProduct_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.StoreProduct",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.StoreProduct.storeId",
+        "n|col|public.StoreProduct.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreProduct"
+      ],
+      "writes": [
+        "s|fk|public.StoreProduct.StoreProduct_productId_fkey",
+        "n|fk|public.StoreProduct.StoreProduct_productId_fkey",
+        "e|fk|public.StoreProduct.StoreProduct_productId_fkey",
+        "n|con|public.StoreProduct.StoreProduct_productId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.StoreProduct",
+        "n|sch|public",
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.StoreProduct.productId",
+        "n|col|public.StoreProduct.organizationId",
+        "n|col|public.Product.id",
+        "n|col|public.Product.organizationId",
+        "e|uniqueness|public.Product.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreProduct"
+      ],
+      "writes": [
+        "s|pol|public.StoreProduct.tenant",
+        "n|pol|public.StoreProduct.tenant",
+        "e|pol|public.StoreProduct.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.StoreProduct",
+        "n|sch|public",
+        "e|rls|public.StoreProduct"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "StoreProduct",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "Assortment",
+        "values": [
+          "ALL",
+          "SELECTED"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreProduct",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreProduct",
+        "name": "productId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreProduct",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "assortment",
+        "type": "Assortment",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'ALL'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreProduct",
+        "name": "StoreProduct_productId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "productId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreProduct",
+        "name": "StoreProduct_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreProduct",
+        "name": "StoreProduct_productId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "productId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Product",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreProduct",
+        "name": "StoreProduct_pkey",
+        "columns": [
+          "storeId",
+          "productId"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreProduct",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"StoreProduct\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}

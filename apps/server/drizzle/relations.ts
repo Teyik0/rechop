@@ -15,6 +15,7 @@ const tables = {
   product: schema.productTable,
   productListing: schema.productListingTable,
   priceListListing: schema.priceListListingTable,
+  storeProduct: schema.storeProductTable,
   productVariant: schema.productVariantTable,
   price: schema.priceTable,
   inventory: schema.inventoryTable,

@@ -50,8 +50,10 @@ import type * as LocaleModel from "../locales/model";
 import { PriceListUnknown } from "../price-lists/errors";
 import { pricedLists } from "../price-lists/helpers/prices";
 import { lockPriceLists } from "../price-lists/helpers/queries";
+import type { StorePricing } from "../price-lists/model";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { referenced, uploadFileErrStatus } from "../shared";
+import { carries } from "../stores/helpers/assortment";
 import { RELINKED } from "./constants";
 import {
   BundleStockTooLarge,
@@ -99,7 +101,6 @@ import {
   stockRatio,
 } from "./helpers/listing";
 import { pagePicks, pickOption } from "./helpers/picks";
-import type { ShopPrices } from "./helpers/public";
 import { EMPTY_SHELF, heldBy, publicProduct } from "./helpers/public";
 import { productPurge, renamed } from "./helpers/purge";
 import type { StoreShelf } from "./helpers/queries";
@@ -173,6 +174,7 @@ export const productService = {
       stock,
       storeId,
       shelf,
+      assortment,
     } = query;
     return await withTenant(
       organizationId,
@@ -181,7 +183,12 @@ export const productService = {
         if (unavailable) {
           return unavailable;
         }
-        const store = await pricedStore(tx, { shelf, storeId, sortBy });
+        const store = await pricedStore(tx, {
+          shelf,
+          storeId,
+          sortBy,
+          assortment,
+        });
         if (store instanceof Error) {
           return store;
         }
@@ -189,7 +196,7 @@ export const productService = {
           .select({ id: productTable.id })
           .from(productTable)
           .innerJoin(productTranslationTable, translatedIn(locale))
-          .where(listingFilters(query))
+          .where(listingFilters({ ...query, store }))
           .$dynamic();
         joinStore(page, {
           shelf,
@@ -277,7 +284,9 @@ export const productService = {
               number | null
             >`(select min(${pieces.total}) from ${pieces})`,
             ...bundleOnlyCounts(!shelf),
-            ...(shelf ? shelfColumns : storePrices(store)),
+            ...(shelf
+              ? { ...shelfColumns, carried: sql<boolean | null>`null` }
+              : storePrices(store)),
           })
           .from(productTable)
           .innerJoin(productTranslationTable, translatedIn(locale))
@@ -414,7 +423,7 @@ export const productService = {
     key: { id: string } | { slug: string };
     locale: LocaleModel.languageCode;
     organizationId: string;
-    store: ShopPrices & { id: string };
+    store: StorePricing;
   }) {
     return await withTenant(
       organizationId,
@@ -438,6 +447,7 @@ export const productService = {
             and(
               eq(priceListListingTable.priceListId, store.priceListId),
               eq(priceListListingTable.productId, product.id),
+              carries(store, priceListListingTable.productId),
             ),
           );
         const packs = heldBy(product);
@@ -449,6 +459,7 @@ export const productService = {
                 and(
                   eq(priceListListingTable.priceListId, store.priceListId),
                   inArray(priceListListingTable.productId, packs),
+                  carries(store, priceListListingTable.productId),
                 ),
               )
           : [];
@@ -481,7 +492,12 @@ export const productService = {
             .select({ count: count() })
             .from(productTable)
             .innerJoin(priceListListingTable, shelved(shelf))
-            .where(productStatus && eq(productTable.status, productStatus))
+            .where(
+              and(
+                productStatus && eq(productTable.status, productStatus),
+                carries(shelf, productTable.id),
+              ),
+            )
         : tx
             .select({ count: count() })
             .from(productTable)
@@ -501,6 +517,11 @@ export const productService = {
         if (unavailable) {
           return unavailable;
         }
+        const store = await pricedStore(tx, query);
+        if (store instanceof Error) {
+          return store;
+        }
+        const filters = { ...query, store };
         const translated = translatedIn(query.locale);
         const state = productListingTable.stockState;
         const counted = (where: SQL) =>
@@ -539,7 +560,7 @@ export const productService = {
         const [statuses, [byStock], categories, [stats], [kinds]] =
           await Promise.all([
             byStatus
-              .where(listingFilters({ ...query, status: undefined }))
+              .where(listingFilters({ ...filters, status: undefined }))
               .groupBy(productTable.status),
             tx
               .select({
@@ -550,11 +571,11 @@ export const productService = {
               .from(productTable)
               .innerJoin(productTranslationTable, translated)
               .innerJoin(productListingTable, listedProduct)
-              .where(listingFilters({ ...query, stock: undefined })),
+              .where(listingFilters({ ...filters, stock: undefined })),
             byCategory
               .where(
                 and(
-                  listingFilters({ ...query, categories: undefined }),
+                  listingFilters({ ...filters, categories: undefined }),
                   isNotNull(productTable.categoryId),
                 ),
               )
@@ -573,7 +594,7 @@ export const productService = {
               .where(
                 listingFilters({ locale: query.locale, name: query.name }),
               ),
-            byKind.where(listingFilters({ ...query, kind: undefined })),
+            byKind.where(listingFilters({ ...filters, kind: undefined })),
           ]);
         const counts: ProductModel.facets["status"] = {
           ALL: 0,

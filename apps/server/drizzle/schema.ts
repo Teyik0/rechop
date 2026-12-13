@@ -32,6 +32,7 @@ import {
   MAX_PRICE_LIST_NAME,
 } from "../src/modules/price-lists/constants";
 import {
+  ASSORTMENTS,
   LOOPBACK_IP,
   LOOPBACK_NAME,
   MAX_HOST_LENGTH,
@@ -164,6 +165,7 @@ export const stockDimension = pgEnum("StockDimension", [
 /** In this order, so that sorting by it lists sold out products first. */
 export const stockState = pgEnum("StockState", ["out", "low", "in"]);
 export const currency = pgEnum("Currency", CURRENCIES);
+export const assortment = pgEnum("Assortment", ASSORTMENTS);
 export const orderStatus = pgEnum("OrderStatus", [
   "PENDING",
   "PAID",
@@ -1416,6 +1418,7 @@ export const storeTable = pgTable(
     name: text().notNull(),
     priceListId: uuid().notNull(),
     currency: currency().notNull(),
+    assortment: assortment().default("ALL").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1452,6 +1455,33 @@ export const storeTable = pgTable(
       "Store_name_check",
       sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_STORE_NAME))}`,
     ),
+    tenantRows(table),
+  ],
+);
+
+export const storeProductTable = pgTable(
+  "StoreProduct",
+  {
+    storeId: uuid().notNull(),
+    productId: uuid().notNull(),
+    organizationId: tenant(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.storeId, table.productId],
+      name: "StoreProduct_pkey",
+    }),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "StoreProduct_storeId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
+      name: "StoreProduct_productId_fkey",
+    }).onDelete("cascade"),
+    index("StoreProduct_productId_idx").on(table.productId),
     tenantRows(table),
   ],
 );

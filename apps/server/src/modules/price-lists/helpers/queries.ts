@@ -98,11 +98,13 @@ export async function storePricing(
   tx: Pick<Tx, "select">,
   storeId: string,
   locked = false,
-): Promise<PriceListModel.ListPricing | StoreNotFound> {
+): Promise<PriceListModel.StorePricing | StoreNotFound> {
   const read = tx
     .select({
+      id: storeTable.id,
       priceListId: storeTable.priceListId,
       currency: storeTable.currency,
+      assortment: storeTable.assortment,
     })
     .from(storeTable)
     .where(eq(storeTable.id, storeId));

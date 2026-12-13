@@ -16,7 +16,9 @@ import {
   StoreHandleTaken,
   StoreLocaleOffline,
   StoreNotFound,
+  StoreProductUnknown,
 } from "./errors";
+import { lockAssorted, writeAssortment } from "./helpers/assortment-writes";
 import { lockLiveLocales, planLocales, writeLocales } from "./helpers/locales";
 import type { Shop } from "./helpers/queries";
 import { liveShop, readStores, servedLocales } from "./helpers/queries";
@@ -46,6 +48,7 @@ export const storeService = {
     locales,
     defaultLocale,
     priceListId,
+    assortment,
   }: StoreModel.postBody & { organizationId: string }) {
     const store = await catchConstraints(
       [StoreHandleTaken, StoreHandleReserved, PriceListUnknown],
@@ -68,6 +71,9 @@ export const storeService = {
               handle: sql`${handle}`.as("handle"),
               priceListId: priceListTable.id,
               currency: priceListTable.currency,
+              assortment: sql`${assortment ?? "ALL"}::"Assortment"`.as(
+                "assortment",
+              ),
             })
             .from(priceListTable)
             .where(eq(priceListTable.id, priceListId)),
@@ -94,10 +100,12 @@ export const storeService = {
     locales = {},
     priceListId,
     currency,
+    assortment,
+    products = {},
   }: StoreModel.storeParams &
     StoreModel.patchBody & { organizationId: string }) {
     const outcome = await catchConstraints(
-      [StoreCurrencyMismatch, PriceListUnknown],
+      [StoreCurrencyMismatch, PriceListUnknown, StoreProductUnknown],
       withTenant(organizationId, async (tx) => {
         const live = await lockLiveLocales(tx);
         const [store] = await tx
@@ -105,6 +113,7 @@ export const storeService = {
             name: storeTable.name,
             priceListId: storeTable.priceListId,
             currency: storeTable.currency,
+            assortment: storeTable.assortment,
           })
           .from(storeTable)
           .where(
@@ -132,13 +141,26 @@ export const storeService = {
         if (problem) {
           return problem;
         }
+        const unknownProduct = await lockAssorted(tx, products);
+        if (unknownProduct) {
+          return unknownProduct;
+        }
         const localesChanged = await writeLocales(tx, storeId, plan);
         const repriced =
           (priceListId ?? store.priceListId) !== store.priceListId;
+        const mode = assortment ?? store.assortment;
+        const reset = mode !== store.assortment;
+        const assorted = await writeAssortment(tx, storeId, {
+          ...products,
+          assortment: mode,
+          reset,
+        });
         const changed =
           (name !== undefined && name !== store.name) ||
           localesChanged ||
           repriced ||
+          reset ||
+          assorted ||
           (currency ?? store.currency) !== store.currency;
         if (changed) {
           await tx
@@ -147,6 +169,7 @@ export const storeService = {
               name: name ?? store.name,
               priceListId: priceListId ?? store.priceListId,
               currency: currency ?? store.currency,
+              assortment: mode,
             })
             .where(eq(storeTable.id, storeId));
         }

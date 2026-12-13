@@ -1,10 +1,11 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { storeShop } from "@rechop/server/lib/db";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import {
   storeDomainTable,
   storeLocaleTable,
+  storeProductTable,
   storeTable,
 } from "../../../../drizzle/schema";
 import type * as StoreModel from "../model";
@@ -15,6 +16,8 @@ const storeColumns = {
   name: storeTable.name,
   priceListId: storeTable.priceListId,
   currency: storeTable.currency,
+  assortment: storeTable.assortment,
+  exceptions: sql<number>`(select count(*)::int from ${storeProductTable} where ${storeProductTable.storeId} = ${storeTable.id})`,
   createdAt: storeTable.createdAt,
   updatedAt: storeTable.updatedAt,
 };
