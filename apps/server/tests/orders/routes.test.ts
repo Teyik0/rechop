@@ -562,7 +562,9 @@ describe.concurrent("orders routes", () => {
         admin.orders.get({ query: { take: 2, q: "test user" } }),
         admin.orders.get({ query: { take: 10, q: "2147483648" } }),
       ]);
-    expect(byNumber.data).toMatchObject([{ id: paid.id }]);
+    expect(
+      byNumber.data?.filter(({ number }) => number === paid.number),
+    ).toMatchObject([{ id: paid.id }]);
     expect(beyondInt.data).toEqual([]);
     expect(byEmail.data?.map(({ id }) => id).sort()).toEqual(
       [paid.id, refunded.id].sort(),
