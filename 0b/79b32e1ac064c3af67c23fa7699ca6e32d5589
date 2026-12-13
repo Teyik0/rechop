@@ -1,0 +1,19 @@
+apps/dashboard/tests/faq-cases.ts
+  s_69bff25fe4466b::t_4d4ce40c29a0cf 12,26,28,40,54,67,82,94,108,123,127,138,153,168,181,195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0b79b32e1ac064c3af67c23fa7699ca6e32d5589",
+  "prompts": {},
+  "sessions": {
+    "s_69bff25fe4466b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5455b71e-c495-4215-b004-10e76baaccdb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
