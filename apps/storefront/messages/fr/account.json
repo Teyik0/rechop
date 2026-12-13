@@ -98,5 +98,8 @@
   "account_connect_copy": "Copier",
   "account_connect_copied": "Copié",
   "account_connect_copy_failed": "Copie impossible. Sélectionnez l’adresse pour la copier.",
-  "account_order_contents": "Contient : {items}"
+  "account_order_contents": "Contient : {items}",
+  "account_connect_prompt": "Vous utilisez Claude Code ou Codex ? Copiez ce prompt et collez-le : l’assistant se configure tout seul.",
+  "account_connect_prompt_copy": "Copier le prompt",
+  "account_connect_prompt_text": "Connecte-toi à mon compte sur cette boutique via son serveur MCP : {url}\n\n1. Ajoute-le comme serveur MCP HTTP distant nommé « {name} », avec la commande de l’outil dans lequel tu tournes :\n   - Claude Code : claude mcp add --transport http {name} {url}\n   - Codex : codex mcp add {name} --url {url}\n   - Autre client MCP : ajoute cette URL à sa configuration MCP.\n2. Connecte-toi en OAuth (pas de clé d’API, j’autorise l’accès dans mon navigateur) :\n   - Codex : lance codex mcp login {name} et attends que j’aie validé.\n   - Claude Code : dis-moi de lancer /mcp, de choisir « {name} » puis Authenticate (redémarre d’abord Claude Code s’il n’apparaît pas).\n3. Une fois connecté, liste les outils disponibles et attends mes instructions. Tu peux parcourir le catalogue et préparer mon panier, jamais payer."
 }
