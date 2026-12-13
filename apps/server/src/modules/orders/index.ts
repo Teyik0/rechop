@@ -164,6 +164,9 @@ export const ordersRouter = new Elysia({
       invalidate("/products/facets");
       invalidate("/inventories");
       invalidate("/inventories/facets");
+      invalidate("/inventories/:id");
+      invalidate("/inventories/:id/levels");
+      invalidate("/inventories/assembly/:variantId");
       return await orderService.updateStatus({
         ...params,
         ...body,
