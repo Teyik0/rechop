@@ -26,6 +26,7 @@ export const route = defineRoute("/(dashboard)/products/")
       stock,
       bundleOnly,
       kind,
+      assortment,
     } = listQuery(query);
     const list = (async () => {
       const [locale, stores] = await Promise.all([
@@ -40,6 +41,7 @@ export const route = defineRoute("/(dashboard)/products/")
       const listed = listQuery({
         ...query,
         storeId: store?.id,
+        assortment: store ? assortment : undefined,
         sortBy:
           store || !query.sortBy?.startsWith("price")
             ? query.sortBy
@@ -63,6 +65,8 @@ export const route = defineRoute("/(dashboard)/products/")
             kind,
             stock,
             bundleOnly,
+            storeId: listed.storeId,
+            assortment: listed.assortment,
           },
           headers: { cookie },
         }),

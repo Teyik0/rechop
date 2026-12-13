@@ -9,6 +9,7 @@ import {
   inArray,
   ne,
   not,
+  or,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -148,11 +149,13 @@ export async function storePricing(
   tx: Pick<Tx, "select">,
   storeId: string,
   locked = false,
-): Promise<PriceListModel.ListPricing | StoreNotFound> {
+): Promise<PriceListModel.StorePricing | StoreNotFound> {
   const read = tx
     .select({
+      id: storeTable.id,
       priceListId: storeTable.priceListId,
       currency: storeTable.currency,
+      assortment: storeTable.assortment,
     })
     .from(storeTable)
     .where(eq(storeTable.id, storeId));
@@ -211,17 +214,21 @@ const pricedProducts = (
 export async function lockPricedProducts(
   tx: Pick<Tx, "select">,
   priceListIds: readonly string[],
+  also: readonly string[] = [],
 ) {
-  if (!priceListIds.length) {
+  const priced = priceListIds.length
+    ? inArray(productTable.id, pricedProducts(tx, priceListIds))
+    : undefined;
+  if (!(priced || also.length)) {
     return new Set<string>();
   }
-  const locked = await tx
+  const found = await tx
     .select({ id: productTable.id })
     .from(productTable)
-    .where(inArray(productTable.id, pricedProducts(tx, priceListIds)))
+    .where(or(priced, also.length ? inArray(productTable.id, also) : undefined))
     .orderBy(asc(productTable.id))
-    .for("no key update");
-  return new Set(locked.map(({ id }) => id));
+    .for(priced ? "no key update" : "key share");
+  return new Set(found.map(({ id }) => id));
 }
 
 export async function pricedProductIds(

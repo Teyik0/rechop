@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { repeated, t, uuid } from "../shared";
+import type { ASSORTMENTS } from "../stores/constants";
 import { CURRENCIES, MAX_PRICE, MAX_PRICED_STORES } from "./constants";
 
 export const currency = t.UnionEnum(CURRENCIES);
@@ -9,6 +10,11 @@ export type currency = UnwrapSchema<typeof currency>;
 export interface ListPricing {
   currency: currency;
   priceListId: string;
+}
+
+export interface StorePricing extends ListPricing {
+  assortment: (typeof ASSORTMENTS)[number];
+  id: string;
 }
 
 export const amount = t.Integer({

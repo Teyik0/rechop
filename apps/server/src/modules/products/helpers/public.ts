@@ -30,6 +30,7 @@ export const publicItem = ({
   lowestStock: _lowest,
   bundleOnlyCount: _bundleOnly,
   unsoldCount: _unsold,
+  carried: _carried,
   priceMin = null,
   priceMax = null,
   ...item
@@ -52,6 +53,7 @@ const publicSingle = (
   locale: languageCode,
   { id: storeId, currency }: ShopPrices,
   sold: ReadonlySet<string>,
+  alone: boolean,
 ) => {
   const {
     translations: _translations,
@@ -80,7 +82,7 @@ const publicSingle = (
         ...variant
       }) => {
         const price = prices[storeId];
-        return bundleOnly || price === undefined
+        return bundleOnly || price === undefined || !alone
           ? []
           : [{ ...variant, price, currency }];
       },
@@ -196,7 +198,7 @@ export const publicProduct = (
 ): ProductModel.publicProductResult => ({
   ...(product.kind === "BUNDLE"
     ? publicBundle(product, locale, store)
-    : publicSingle(product, locale, store, sold)),
+    : publicSingle(product, locale, store, sold, variantCount > 0)),
   stockState,
   variantCount,
   priceMin,

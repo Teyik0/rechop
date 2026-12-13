@@ -63,6 +63,20 @@ export class StoreLocaleOffline extends unresolved("STORE_LOCALE_OFFLINE") {
   }
 }
 
+export class StoreProductUnknown extends unresolved("PRODUCT_NOT_FOUND") {
+  static readonly constraints = ["23503:StoreProduct_productId_fkey"];
+
+  constructor(ids?: string[]) {
+    super(
+      "products",
+      ids
+        ? `There is no product ${ids.join(", ")}. Use product ids from list_products.`
+        : "One or more products do not exist. Use product ids from list_products.",
+      { ids },
+    );
+  }
+}
+
 export class DefaultLocaleNotServed extends unresolved(
   "DEFAULT_LOCALE_NOT_SERVED",
 ) {

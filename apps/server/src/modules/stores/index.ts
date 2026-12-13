@@ -2,6 +2,7 @@ import { betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
 import { cdnPlugin } from "@rechop/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
+import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import * as CategoryModel from "../categories/model";
@@ -29,6 +30,7 @@ const adminRouter = new Elysia({
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
   .use(betterAuthPlugin)
+  .use(furinInvalidate())
   .use(mcpPlugin)
   .get(
     "/",
@@ -73,11 +75,15 @@ const adminRouter = new Elysia({
       mcp: {
         name: "update_store",
         description:
-          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices). prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store\'s (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. The default language cannot be removed: make another one the default in the same call. Example: { prices: { copyFrom: "<this store id>" } }.',
+          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices), and what it sells among the products its prices cover. prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store\'s (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. products: { add: [productId], remove: [productId] } adds products to the store or removes them from it, up to 1000 ids a call, and assortment says what happens to the others: ALL sells every product, new ones included, except the removed ones; SELECTED sells only the added ones. Changing assortment starts over, ALL from every product and SELECTED from none, before the same call adds or removes. The default language cannot be removed: make another one the default in the same call. Example: { prices: { copyFrom: "<this store id>" } }.',
       },
     },
-    async ({ params, body, organizationId }) =>
-      await storeService.patch({ ...params, ...body, organizationId }),
+    async ({ params, body, invalidate, organizationId }) => {
+      invalidate("/products");
+      invalidate("/products/facets");
+      invalidate("/stores/:storeId/products");
+      return await storeService.patch({ ...params, ...body, organizationId });
+    },
   );
 
 const storefrontRouter = new Elysia({

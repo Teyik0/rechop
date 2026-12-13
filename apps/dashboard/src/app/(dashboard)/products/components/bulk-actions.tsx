@@ -29,22 +29,48 @@ import { STATUSES } from "./products-query";
 export const ON_DARK =
   "text-background hover:bg-background/15 hover:text-background dark:hover:bg-background/15 aria-expanded:bg-background/15 aria-expanded:text-background";
 
+type Change = { label: string } & (
+  { status: NonNullable<ProductsQuery["status"]> } | { carried: boolean }
+);
+
 export function BulkActions({
   products,
   onDone,
+  store,
 }: {
   products: { id: string; version: number }[];
   onDone: () => void;
+  store?: { id: string; name: string };
 }) {
-  const [change, setChange] = useState<{
-    label: string;
-    status: NonNullable<ProductsQuery["status"]>;
-  } | null>(null);
+  const [change, setChange] = useState<Change | null>(null);
   const [pending, startTransition] = useTransition();
+
+  const assort = (storeId: string, carried: boolean) =>
+    startTransition(async () => {
+      const ids = products.map(({ id }) => id);
+      const { error } = await api.stores({ storeId }).patch({
+        products: carried ? { add: ids } : { remove: ids },
+      });
+      setChange(null);
+      if (error) {
+        toastProblem(error.value);
+        return;
+      }
+      toast.success(
+        `${ids.length} products ${carried ? "added to" : "removed from"} the store.`,
+      );
+      onDone();
+    });
 
   const apply = () =>
     startTransition(async () => {
       if (!change) {
+        return;
+      }
+      if ("carried" in change) {
+        if (store) {
+          assort(store.id, change.carried);
+        }
         return;
       }
       const { data, error } = await api.products.bulk.patch({
@@ -119,6 +145,37 @@ export function BulkActions({
           </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
+      {store ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<Button className={ON_DARK} size="sm" variant="ghost" />}
+          >
+            Store
+            <ChevronDownIcon data-icon="inline-end" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-max max-w-72">
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                onClick={() =>
+                  setChange({ label: `Add to ${store.name}`, carried: true })
+                }
+              >
+                Add to {store.name}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() =>
+                  setChange({
+                    label: `Remove from ${store.name}`,
+                    carried: false,
+                  })
+                }
+              >
+                Remove from {store.name}
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
       <span className="bg-background/25 mx-1 h-5 w-px" />
       <Button
         aria-label="Clear selection"
