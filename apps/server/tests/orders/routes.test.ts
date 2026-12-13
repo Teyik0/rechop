@@ -28,6 +28,7 @@ import {
   expectNoDrift,
   LOCALE,
   mockStripe,
+  seenByStaff,
   shippingAddress,
   shopOrigin,
 } from "../utils/helper";
@@ -82,7 +83,7 @@ describe.concurrent("orders routes", () => {
     });
     expectDefined(patched.data);
     expect(patched.data).toEqual({
-      ...order,
+      ...seenByStaff(order),
       status: "FULFILLED",
       updatedAt: patched.data.updatedAt,
       paidAt: expect.any(Date),

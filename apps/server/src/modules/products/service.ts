@@ -46,7 +46,7 @@ import {
   translationProblems,
 } from "../locales/helpers/translations";
 import type * as LocaleModel from "../locales/model";
-import { firstLocation } from "../locations/helpers/queries";
+import { stockLocation } from "../locations/helpers/queries";
 import { PriceListUnknown } from "../price-lists/errors";
 import { pricedLists } from "../price-lists/helpers/prices";
 import { lockPriceLists, storePricing } from "../price-lists/helpers/queries";
@@ -647,6 +647,7 @@ export const productService = {
       images,
       collectionIds,
       inventories = [],
+      locationId: namedLocation,
     } = body;
     const texts = createdTranslations(translations);
     const rejected = await withTenant(organizationId, async (tx) => {
@@ -658,6 +659,7 @@ export const productService = {
         collectionIds,
         collectionsField: "collectionIds",
         inventoryIds: linkedIds(variants),
+        locationId: namedLocation,
         priceListIds: pricedLists({ create: variants }),
       });
       const invalid =
@@ -717,7 +719,10 @@ export const productService = {
           if (unpriced) {
             return unpriced;
           }
-          const locationId = await firstLocation(tx);
+          const locationId = await stockLocation(tx, namedLocation);
+          if (locationId instanceof Error) {
+            return locationId;
+          }
           const conflict = await stockConflict(tx, {
             linked: linkedIds(variants),
           });
@@ -775,6 +780,7 @@ export const productService = {
     translations,
     status: requestedStatus,
     categoryId,
+    locationId: namedLocation,
     inventories: stockOps,
     images: iOps,
     variants,
@@ -799,6 +805,7 @@ export const productService = {
         translations,
         status: requestedStatus,
         categoryId,
+        locationId: namedLocation,
         inventories: stockOps,
         images: iOps,
         variants,
@@ -829,6 +836,7 @@ export const productService = {
             categoryId,
             collectionIds: referenced(collections),
             inventoryIds: linked,
+            locationId: namedLocation,
             priceListIds: pricedLists(vOps),
             texts: edited,
           }),
@@ -947,7 +955,7 @@ export const productService = {
             return locales;
           }
           choicePacks = await offeringPacks(tx);
-          const bundleVariants = await lockSinglePatch(tx, {
+          const locked = await lockSinglePatch(tx, {
             productId: id,
             variantIds: current.variants.map((variant) => variant.id),
             restocked,
@@ -969,11 +977,12 @@ export const productService = {
             relabeled: unlinked.map((variant) => variant.id),
             updated: changed,
             deletedStocks: stockOps?.delete,
+            locationId: namedLocation,
           });
-          if (bundleVariants === RELINKED || bundleVariants instanceof Error) {
-            return bundleVariants;
+          if (locked === RELINKED || locked instanceof Error) {
+            return locked;
           }
-          const locationId = await firstLocation(tx);
+          const { bundleVariants, locationId } = locked;
           const [updated] = await tx
             .update(productTable)
             .set({

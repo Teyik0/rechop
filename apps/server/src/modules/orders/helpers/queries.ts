@@ -108,6 +108,23 @@ export const findOptions = {
   },
 };
 
+interface Shipped {
+  shipsFrom: OrderModel.shipsFrom;
+}
+
+export const forShopper = <
+  Order extends { items: (Shipped & { children: Shipped[] })[] },
+>(
+  order: Order,
+): Order => ({
+  ...order,
+  items: order.items.map((item) => ({
+    ...item,
+    shipsFrom: [],
+    children: item.children.map((child) => ({ ...child, shipsFrom: [] })),
+  })),
+});
+
 export interface OrderScope {
   organizationId: string;
   storeId?: string;

@@ -3,16 +3,26 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
+import { stripeClient } from "@rechop/server/lib/stripe";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import {
   locationRouter,
   stockPoolRouter,
 } from "@rechop/server/modules/locations";
+import { MAX_LOCATIONS } from "@rechop/server/modules/locations/constants";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
+import * as authPlugin from "@rechop/server/plugins/auth.plugin";
+import { eq, sql } from "drizzle-orm";
 
+import {
+  inventoryTable,
+  locationTable,
+  stockPoolTable,
+  storeTable,
+} from "../drizzle/schema";
 import { priced, spiceWorldPriceListId, testDb } from "./setup";
 import {
   createMember,
@@ -28,10 +38,13 @@ import {
   named,
   ownStock,
   randomLowerString,
+  runBlocked,
   shippingAddress,
   translated,
+  waitFor,
 } from "./utils/helper";
 import { serveDomains } from "./utils/stores";
+import { recordPurges } from "./utils/vercel";
 
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
@@ -81,12 +94,17 @@ const createPool = async (locationIds: string[]) => {
   return data;
 };
 
-const createProduct = async (quantity = 10, lowStockAt = 0) => {
+const createProduct = async (
+  quantity = 10,
+  lowStockAt = 0,
+  locationId?: string,
+) => {
   const category = await createTestCategory({ testDb });
   const { data, error } = await products.post({
     translations: translated(`poivre ${randomLowerString(8)}`),
     status: "PUBLISHED",
     categoryId: category.id,
+    ...(locationId && { locationId }),
     images: [{ position: 0, file: file(image) }],
     ...ownStock([
       {
@@ -172,11 +190,96 @@ const buy = ({ orders }: Shop, variantId: string, quantity: number) =>
     locale: LOCALE,
   });
 
-const shipsFrom = (order: {
-  items: { shipsFrom: { locationId: string; quantity: number }[] }[];
-}) =>
-  order.items.flatMap((item) =>
-    item.shipsFrom.map(({ locationId, quantity }) => [locationId, quantity]),
+const shipsFrom = async (orderId: string) => {
+  const { data, error } = await admin.orders({ id: orderId }).get();
+  expect(error).toBeNull();
+  expectDefined(data);
+  return data.items
+    .flatMap((item) =>
+      item.shipsFrom.map(({ locationId, quantity }) => [locationId, quantity]),
+    )
+    .toSorted();
+};
+
+const setStatus = (
+  orderId: string,
+  status: "CANCELLED" | "FULFILLED" | "REFUNDED",
+) => admin.orders({ id: orderId }).status.patch({ status });
+
+const pay = async (order: {
+  id: string;
+  stripeSessionId: string | null;
+  totalAmount: number;
+}) => {
+  const payload = JSON.stringify({
+    id: `evt_${crypto.randomUUID()}`,
+    object: "event",
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        mode: "payment",
+        id: order.stripeSessionId,
+        metadata: { orderId: order.id },
+        payment_status: "paid",
+        payment_intent: `pi_${order.id}`,
+        amount_total: order.totalAmount,
+      },
+    },
+  });
+  const response = await authPlugin.auth.handler(
+    new Request("http://localhost:3000/api/auth/stripe/webhook", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature":
+          await stripeClient.webhooks.generateTestHeaderStringAsync({
+            payload,
+            secret: Bun.env.STRIPE_WEBHOOK_SECRET as string,
+          }),
+      },
+      body: payload,
+    }),
+  );
+  expect(response.status).toBe(200);
+};
+
+type Lockable =
+  | typeof inventoryTable
+  | typeof locationTable
+  | typeof stockPoolTable
+  | typeof storeTable;
+
+const race = async <A, B>(
+  table: Lockable,
+  id: string,
+  first: () => PromiseLike<A>,
+  second: () => PromiseLike<B>,
+) =>
+  await runBlocked(
+    testDb,
+    (tx) =>
+      tx
+        .select({ id: table.id })
+        .from(table)
+        .where(eq(table.id, id))
+        .for("update"),
+    () => Promise.all([first(), second()]),
+    async (tx) => {
+      const [session] = await tx.execute<{ pid: number }>(
+        sql`select pg_backend_pid() as pid`,
+      );
+      await waitFor(async () => {
+        const waiting = await testDb.db.execute(
+          sql`with recursive waiting as (
+            select pid from pg_stat_activity where ${session?.pid}::int = any(pg_blocking_pids(pid))
+            union
+            select blocked.pid from pg_stat_activity blocked
+              join waiting on waiting.pid = any(pg_blocking_pids(blocked.pid))
+          ) select pid from waiting`,
+        );
+        expect(waiting.length).toBeGreaterThanOrEqual(2);
+      });
+    },
   );
 
 describe.concurrent("Stock locations", () => {
@@ -445,11 +548,19 @@ describe.concurrent("Stock locations", () => {
     const { data: bought, error } = await buy(local, product.variantId, 3);
     expect(error).toBeNull();
     expectDefined(bought);
-    expect(shipsFrom(bought.order)).toEqual([[place.id, 3]]);
-    expect(bought.order.items[0]?.shipsFrom[0]).toMatchObject({
+    expect(await shipsFrom(bought.order.id)).toEqual([[place.id, 3]]);
+    const { data: seen } = await admin.orders({ id: bought.order.id }).get();
+    expect(seen?.items[0]?.shipsFrom[0]).toMatchObject({
       name: place.name,
       inventoryId: product.inventoryId,
     });
+    const { data: own } = await local.orders({ id: bought.order.id }).get();
+    const { data: all } = await local.orders.get();
+    expect(
+      [bought.order, own, ...(all ?? [])].map(
+        (order) => order?.items[0]?.shipsFrom,
+      ),
+    ).toEqual([[], [], []]);
     expect(await levelsOf(product.inventoryId)).toMatchObject({
       [main.id]: { onHand: 7, reserved: 0 },
       [place.id]: { onHand: 3, reserved: 3 },
@@ -497,7 +608,7 @@ describe.concurrent("Stock locations", () => {
     const { data: whole, error } = await buy(store, product.variantId, 4);
     expect(error).toBeNull();
     expectDefined(whole);
-    expect(shipsFrom(whole.order)).toEqual([[second.id, 4]]);
+    expect(await shipsFrom(whole.order.id)).toEqual([[second.id, 4]]);
 
     const { data: split, error: splitError } = await buy(
       store,
@@ -506,7 +617,7 @@ describe.concurrent("Stock locations", () => {
     );
     expect(splitError).toBeNull();
     expectDefined(split);
-    expect(shipsFrom(split.order).toSorted()).toEqual(
+    expect(await shipsFrom(split.order.id)).toEqual(
       [
         [first.id, 2],
         [second.id, 1],
@@ -521,13 +632,7 @@ describe.concurrent("Stock locations", () => {
       value: { code: "INSUFFICIENT_STOCK" },
     });
 
-    const { data: read } = await admin.orders({ id: split.order.id }).get();
-    expect(read && shipsFrom(read).toSorted()).toEqual(
-      shipsFrom(split.order).toSorted(),
-    );
-    await admin
-      .orders({ id: split.order.id })
-      .status.patch({ status: "CANCELLED" });
+    await setStatus(split.order.id, "CANCELLED");
     expect(await levelsOf(product.inventoryId)).toMatchObject({
       [first.id]: { onHand: 2, reserved: 0 },
       [second.id]: { onHand: 5, reserved: 4 },
@@ -644,7 +749,9 @@ describe.concurrent("Stock locations", () => {
       2,
     );
     expect(sold).toBeNull();
-    expect(bought && shipsFrom(bought.order)).toEqual([[stocked.id, 2]]);
+    expect(bought && (await shipsFrom(bought.order.id))).toEqual([
+      [stocked.id, 2],
+    ]);
     await expectNoDrift(testDb);
   });
 
@@ -702,17 +809,20 @@ describe.concurrent("Stock locations", () => {
       createProduct(3),
       openShop(),
     ]);
-    const [bought, moved] = await Promise.all([
-      buy(store, product.variantId, 3),
-      transfer(product.inventoryId, main.id, place.id, 3),
-    ]);
-    expect([bought.status, moved.status].toSorted()).toEqual([200, 409]);
-    expect([201, 409]).toContain(bought.status);
-    const levels = await levelsOf(product.inventoryId);
-    expect(levels).toMatchObject(
-      bought.error
-        ? { [place.id]: { onHand: 3, reserved: 0 } }
-        : { [main.id]: { onHand: 3, reserved: 3 } },
+    const [bought, moved] = await race(
+      inventoryTable,
+      product.inventoryId,
+      () => buy(store, product.variantId, 3),
+      () => transfer(product.inventoryId, main.id, place.id, 3),
+    );
+    const sold = bought.status === 201;
+    expect([bought.status, moved.status]).toEqual(
+      sold ? [201, 409] : [409, 200],
+    );
+    expect(await levelsOf(product.inventoryId)).toMatchObject(
+      sold
+        ? { [main.id]: { onHand: 3, reserved: 3 } }
+        : { [place.id]: { onHand: 3, reserved: 0 } },
     );
     await expectNoDrift(testDb);
   });
@@ -727,10 +837,12 @@ describe.concurrent("Stock locations", () => {
     const store = await openShop(pool.id);
     await transfer(product.inventoryId, main.id, stocked.id, 4);
 
-    const [bought, changed] = await Promise.all([
-      buy(store, product.variantId, 2),
-      pools({ stockPoolId: pool.id }).patch({ locations: [other.id] }),
-    ]);
+    const [bought, changed] = await race(
+      stockPoolTable,
+      pool.id,
+      () => buy(store, product.variantId, 2),
+      () => pools({ stockPoolId: pool.id }).patch({ locations: [other.id] }),
+    );
     expect(changed.error).toBeNull();
     expect([201, 409]).toContain(bought.status);
     expect(await levelsOf(product.inventoryId)).toMatchObject({
@@ -738,5 +850,278 @@ describe.concurrent("Stock locations", () => {
     });
     expect(await stateIn(store, product.id)).toBe("out");
     await expectNoDrift(testDb);
+  });
+
+  test("a checkout and a move of its store to another pool leave the stock exact", async () => {
+    const [place, product, store] = await Promise.all([
+      createLocation(),
+      createProduct(4),
+      openShop(),
+    ]);
+    const empty = await createPool([place.id]);
+
+    const [bought, moved] = await race(
+      storeTable,
+      store.id,
+      () => buy(store, product.variantId, 2),
+      () => stores({ storeId: store.id }).patch({ stockPoolId: empty.id }),
+    );
+    expect(moved.error).toBeNull();
+    expect([201, 409]).toContain(bought.status);
+    expect(await levelsOf(product.inventoryId)).toMatchObject({
+      [main.id]: { onHand: 4, reserved: bought.error ? 0 : 2 },
+      [place.id]: { onHand: 0, reserved: 0 },
+    });
+    expect(await stateIn(store, product.id)).toBe("out");
+    await expectNoDrift(testDb);
+  });
+
+  test("a location's delete and a transfer into it never leave stock without a location", async () => {
+    const [spare, product] = await Promise.all([
+      createLocation(),
+      createProduct(5),
+    ]);
+    const [moved, deleted] = await race(
+      locationTable,
+      spare.id,
+      () => transfer(product.inventoryId, main.id, spare.id, 2),
+      () => locations({ locationId: spare.id }).delete(),
+    );
+    if (moved.error) {
+      expect(deleted.error).toBeNull();
+      expect(moved.error).toMatchObject({
+        status: 422,
+        value: { code: "LOCATION_NOT_FOUND", ids: [spare.id] },
+      });
+    } else {
+      expect(deleted.error).toMatchObject({
+        status: 409,
+        value: { code: "LOCATION_HOLDS_STOCK" },
+      });
+    }
+    const levels = await levelsOf(product.inventoryId);
+    expect(levels[main.id]).toEqual({
+      onHand: moved.error ? 5 : 3,
+      reserved: 0,
+    });
+    expect(levels[spare.id]).toEqual(
+      moved.error ? undefined : { onHand: 2, reserved: 0 },
+    );
+    await expectNoDrift(testDb);
+  });
+
+  test("a location's delete and a pool that takes it never leave a pool pointing nowhere", async () => {
+    const [kept, spare] = await Promise.all([
+      createLocation(),
+      createLocation(),
+    ]);
+    const pool = await createPool([kept.id]);
+    const [deleted, edited] = await race(
+      locationTable,
+      spare.id,
+      () => locations({ locationId: spare.id }).delete(),
+      () =>
+        pools({ stockPoolId: pool.id }).patch({
+          locations: [kept.id, spare.id],
+        }),
+    );
+    expect(deleted.error).toBeNull();
+    if (edited.error) {
+      expect(edited.error).toMatchObject({
+        status: 422,
+        value: { code: "LOCATION_NOT_FOUND", ids: [spare.id] },
+      });
+    }
+    expect(
+      (await pools({ stockPoolId: pool.id }).get()).data?.locations,
+    ).toEqual([kept.id]);
+    await expectNoDrift(testDb);
+  });
+
+  test("ships and refunds a split line at the locations that reserved it", async () => {
+    const [first, second, product] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createProduct(8),
+    ]);
+    const pool = await createPool([first.id, second.id]);
+    const store = await openShop(pool.id);
+    await transfer(product.inventoryId, main.id, first.id, 4);
+    await transfer(product.inventoryId, main.id, second.id, 4);
+    const paid = async (quantity: number) => {
+      const { data, error } = await buy(store, product.variantId, quantity);
+      expect(error).toBeNull();
+      expectDefined(data);
+      await pay(data.order);
+      return data.order.id;
+    };
+    const held = async () => {
+      const levels = await levelsOf(product.inventoryId);
+      return [levels[first.id], levels[second.id]];
+    };
+
+    const split = await paid(5);
+    expect(await shipsFrom(split)).toEqual(
+      [
+        [first.id, 4],
+        [second.id, 1],
+      ].toSorted(),
+    );
+    expect(await held()).toEqual([
+      { onHand: 4, reserved: 4 },
+      { onHand: 4, reserved: 1 },
+    ]);
+    expect((await setStatus(split, "FULFILLED")).error).toBeNull();
+    expect(await held()).toEqual([
+      { onHand: 0, reserved: 0 },
+      { onHand: 3, reserved: 0 },
+    ]);
+    expect(
+      (await locations({ locationId: first.id }).delete()).error,
+    ).toMatchObject({ status: 409, value: { code: "LOCATION_IN_USE" } });
+    expect((await setStatus(split, "REFUNDED")).error).toBeNull();
+    expect(await held()).toEqual([
+      { onHand: 4, reserved: 0 },
+      { onHand: 4, reserved: 0 },
+    ]);
+
+    const whole = await paid(3);
+    expect(await shipsFrom(whole)).toEqual([[first.id, 3]]);
+    expect(await held()).toEqual([
+      { onHand: 4, reserved: 3 },
+      { onHand: 4, reserved: 0 },
+    ]);
+    expect((await setStatus(whole, "REFUNDED")).error).toBeNull();
+    expect(await held()).toEqual([
+      { onHand: 4, reserved: 0 },
+      { onHand: 4, reserved: 0 },
+    ]);
+    await expectNoDrift(testDb);
+  });
+
+  test("a product's quantities go to the location its request names", async () => {
+    const place = await createLocation();
+    const product = await createProduct(10, 0, place.id);
+    expect(await levelsOf(product.inventoryId)).toMatchObject({
+      [main.id]: { onHand: 0, reserved: 0 },
+      [place.id]: { onHand: 10, reserved: 0 },
+    });
+    const adjust = async (by: number, locationId?: string) => {
+      const { data: current } = await products({ id: product.id }).get(query);
+      expectDefined(current);
+      return await products({ id: product.id }).patch(
+        {
+          inventories: { update: [{ id: product.inventoryId, adjust: by }] },
+          ...(locationId && { locationId }),
+        },
+        { headers: { "x-version": current.version } },
+      );
+    };
+    expect((await adjust(-4)).error).toMatchObject({
+      status: 409,
+      value: { code: "INSUFFICIENT_STOCK" },
+    });
+    expect((await adjust(-4, place.id)).error).toBeNull();
+    expect((await adjust(2)).error).toBeNull();
+    expect(await levelsOf(product.inventoryId)).toMatchObject({
+      [main.id]: { onHand: 2, reserved: 0 },
+      [place.id]: { onHand: 6, reserved: 0 },
+    });
+
+    const missing = crypto.randomUUID();
+    expect((await adjust(1, missing)).error).toMatchObject({
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            { field: "locationId", code: "LOCATION_NOT_FOUND", ids: [missing] },
+          ],
+        },
+      },
+    });
+    const category = await createTestCategory({ testDb });
+    const { error } = await products.post({
+      translations: translated(`poivre ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      categoryId: category.id,
+      locationId: missing,
+      images: [{ position: 0, file: file(image) }],
+      ...ownStock([
+        {
+          prices: priced(500),
+          inventory: { quantity: 1, lowStockAt: 0 },
+          attributeValueIds: [],
+        },
+      ]),
+    });
+    expect(error).toMatchObject({
+      status: 422,
+      value: { code: "LOCATION_NOT_FOUND", ids: [missing] },
+    });
+    await expectNoDrift(testDb);
+  });
+
+  test("purges the shop lists when a pool's stock turns low while the total does not", async () => {
+    const [place, product] = await Promise.all([
+      createLocation(),
+      createProduct(10, 3),
+    ]);
+    const pool = await createPool([place.id]);
+    const local = await openShop(pool.id);
+    await transfer(product.inventoryId, main.id, place.id, 5);
+    expect(await stateIn(local, product.id)).toBe("in");
+
+    const { stale } = await recordPurges(() =>
+      transfer(product.inventoryId, place.id, main.id, 2),
+    );
+    expect(await stateIn(local, product.id)).toBe("low");
+    expect(stale).toEqual(
+      [
+        `org:${testDb.shopOrganizationId}:products`,
+        `product:${product.id}`,
+      ].toSorted(),
+    );
+    const quiet = await recordPurges(() =>
+      transfer(product.inventoryId, place.id, main.id, 1),
+    );
+    expect(quiet.stale).toEqual([]);
+  });
+
+  test("caps an organization at its location and pool limits", async () => {
+    const { cookie } = await createMember(testDb);
+    const own = { headers: { cookie } };
+    const theirs = treaty(locationRouter, own).locations;
+    const theirPools = treaty(stockPoolRouter, own)["stock-pools"];
+    const { data: listed } = await theirs.get();
+    const [first] = listed ?? [];
+    expectDefined(first);
+
+    const places = await Promise.all(
+      Array.from({ length: MAX_LOCATIONS + 1 }, (_, index) =>
+        theirs.post({ name: `Dépôt ${index}` }),
+      ),
+    );
+    expect(places.filter(({ error }) => !error)).toHaveLength(
+      MAX_LOCATIONS - 1,
+    );
+    expect(
+      places.flatMap(({ error }) => (error ? [error.value] : [])),
+    ).toMatchObject([{ code: "LOCATION_LIMIT" }, { code: "LOCATION_LIMIT" }]);
+
+    const groups = await Promise.all(
+      Array.from({ length: MAX_LOCATIONS + 1 }, (_, index) =>
+        theirPools.post({ name: `Groupe ${index}`, locations: [first.id] }),
+      ),
+    );
+    expect(groups.filter(({ error }) => !error)).toHaveLength(
+      MAX_LOCATIONS - 1,
+    );
+    expect(
+      groups.flatMap(({ error }) => (error ? [error.value] : [])),
+    ).toMatchObject([
+      { code: "STOCK_POOL_LIMIT" },
+      { code: "STOCK_POOL_LIMIT" },
+    ]);
   });
 });

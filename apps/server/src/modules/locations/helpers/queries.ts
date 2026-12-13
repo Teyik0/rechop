@@ -114,6 +114,10 @@ export async function firstPool(tx: Pick<Tx, "select">) {
     .select({ id: stockPoolTable.id })
     .from(stockPoolTable)
     .orderBy(asc(stockPoolTable.createdAt), asc(stockPoolTable.id))
-    .limit(1);
-  return first?.id;
+    .limit(1)
+    .for("share");
+  if (!first) {
+    throw new Error("An organization always keeps one stock pool");
+  }
+  return first.id;
 }

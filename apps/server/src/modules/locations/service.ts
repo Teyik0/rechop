@@ -193,10 +193,10 @@ export const stockPoolService = {
         if (moved instanceof Error) {
           return moved;
         }
-        if (name !== undefined && name !== pool.name) {
+        if (moved || (name !== undefined && name !== pool.name)) {
           await tx
             .update(stockPoolTable)
-            .set({ name })
+            .set({ name: name ?? pool.name })
             .where(eq(stockPoolTable.id, stockPoolId));
         }
         const [read] = await readPools(tx, stockPoolId);

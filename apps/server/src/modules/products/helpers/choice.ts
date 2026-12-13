@@ -487,7 +487,7 @@ export async function crossedChoicePacks(
   if (!changed.length) {
     return { refresh: [], purge: [] };
   }
-  const ids = changed.map(({ id }) => id);
+  const ids = [...new Set(changed.map(({ id }) => id))];
   const { slotId, componentVariantId, inventoryId, collectionId } =
     bundleSlotOptionTable;
   const slotOf = eq(bundleSlotTable.id, slotId);
@@ -560,23 +560,25 @@ export async function crossedChoicePacks(
     const key = `${row.bundleVariantId}/${row.stockId}`;
     demand.set(key, (demand.get(key) ?? 0) + row.quantity * row.perUnit);
   }
-  const moveOf = new Map(changed.map((move) => [move.id, move]));
+  const movesOf = Map.groupBy(changed, (move) => move.id);
   const refresh = new Set<string>();
   const purge = new Set<string>();
   for (const row of rows) {
-    const move = moveOf.get(row.stockId);
-    if (!move) {
-      continue;
-    }
-    const least = Math.min(move.before, move.after);
-    const most = Math.max(move.before, move.after);
-    const tight =
-      least < (demand.get(`${row.bundleVariantId}/${row.stockId}`) ?? 0);
-    if (move.flipped || tight) {
-      refresh.add(row.packId);
-    }
-    if (move.flipped || tight || (row.perUnit > least && row.perUnit <= most)) {
-      purge.add(row.packId);
+    const needed = demand.get(`${row.bundleVariantId}/${row.stockId}`) ?? 0;
+    for (const move of movesOf.get(row.stockId) ?? []) {
+      const least = Math.min(move.before, move.after);
+      const most = Math.max(move.before, move.after);
+      const tight = least < needed;
+      if (move.flipped || tight) {
+        refresh.add(row.packId);
+      }
+      if (
+        move.flipped ||
+        tight ||
+        (row.perUnit > least && row.perUnit <= most)
+      ) {
+        purge.add(row.packId);
+      }
     }
   }
   return { refresh: [...refresh], purge: [...purge] };

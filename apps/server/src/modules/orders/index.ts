@@ -10,6 +10,7 @@ import { mcpPlugin } from "../mcp/tools";
 import { uuidGuard } from "../shared";
 import { ShopOriginRequired } from "../stores/errors";
 import { storePlugin } from "../stores/plugin";
+import { forShopper } from "./helpers/queries";
 import * as OrderModel from "./model";
 import { orderService } from "./service";
 
@@ -86,9 +87,11 @@ export const ordersRouter = new Elysia({
     },
     async ({ query, organizationId, user, shopper }) => {
       const scope = visibility({ organizationId, user, shopper });
-      return scope instanceof Error
-        ? scope
-        : await orderService.get({ ...query, ...scope });
+      if (scope instanceof Error) {
+        return scope;
+      }
+      const orders = await orderService.get({ ...query, ...scope });
+      return organizationId ? orders : orders.map(forShopper);
     },
   )
   .get(
@@ -135,9 +138,13 @@ export const ordersRouter = new Elysia({
     },
     async ({ params, organizationId, user, shopper }) => {
       const scope = visibility({ organizationId, user, shopper });
-      return scope instanceof Error
-        ? scope
-        : await orderService.getById({ ...params, ...scope });
+      if (scope instanceof Error) {
+        return scope;
+      }
+      const order = await orderService.getById({ ...params, ...scope });
+      return organizationId || order instanceof Error
+        ? order
+        : forShopper(order);
     },
   )
   .patch(

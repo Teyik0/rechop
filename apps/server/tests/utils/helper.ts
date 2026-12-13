@@ -967,6 +967,26 @@ export const createSharedVariants = async (
   });
 };
 
+interface Line {
+  shipsFrom: unknown[];
+}
+
+export const seenByStaff = <
+  Order extends { items: (Line & { children: Line[] })[] },
+>(
+  order: Order,
+): Order => ({
+  ...order,
+  items: order.items.map((item) => ({
+    ...item,
+    shipsFrom: expect.any(Array),
+    children: item.children.map((child) => ({
+      ...child,
+      shipsFrom: expect.any(Array),
+    })),
+  })),
+});
+
 export const createTestStock = async (
   { db }: TestDatabase,
   stock: Partial<typeof inventoryTable.$inferInsert> = {},

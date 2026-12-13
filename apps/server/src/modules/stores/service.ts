@@ -65,14 +65,11 @@ export const storeService = {
         if (offline.length > 0) {
           return new StoreLocaleOffline("locales", offline);
         }
-        const pool = stockPoolId ?? (await firstPool(tx));
-        const unknown = await lockSources(tx, {
-          priceListId,
-          stockPoolId: pool,
-        });
+        const unknown = await lockSources(tx, { priceListId, stockPoolId });
         if (unknown) {
           return unknown;
         }
+        const pool = stockPoolId ?? (await firstPool(tx));
         const id = Bun.randomUUIDv7();
         await tx.insert(storeTable).select(
           tx
@@ -85,7 +82,7 @@ export const storeService = {
               assortment: sql`${assortment ?? "ALL"}::"Assortment"`.as(
                 "assortment",
               ),
-              stockPoolId: sql`${pool ?? null}::uuid`.as("stockPoolId"),
+              stockPoolId: sql`${pool}::uuid`.as("stockPoolId"),
             })
             .from(priceListTable)
             .where(eq(priceListTable.id, priceListId)),

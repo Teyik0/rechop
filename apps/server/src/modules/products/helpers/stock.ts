@@ -23,12 +23,10 @@ import {
   orderTable,
   productTable,
   productVariantTable,
-  stockPoolLocationTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { CatalogBusy } from "../../errors";
 import { moveLevels } from "../../locations/helpers/levels";
-import { leftIn } from "../../locations/helpers/queries";
 import { MAX_RELINKS, RELINKED } from "../constants";
 import { StockNotFound, StockReserved } from "../errors";
 import type * as ProductModel from "../model";
@@ -36,6 +34,7 @@ import { refreshBundleStock } from "./bundle-stock";
 import type { StockMove } from "./listing";
 import {
   available,
+  crossedConsumers,
   crossedLayers,
   refreshListing,
   refreshPerUnit,
@@ -376,7 +375,6 @@ export async function lockProducts(
 export async function adjustedConsumers(
   tx: Tx,
   updates: NonNullable<ProductModel.inventoryOperations["update"]>,
-  locationId: string,
 ) {
   const adjustments = new Map(
     updates.flatMap((update) =>
@@ -388,7 +386,6 @@ export async function adjustedConsumers(
   if (!adjustments.size) {
     return [];
   }
-  const ids = [...adjustments.keys()];
   const current = await tx
     .select({
       id: inventoryTable.id,
@@ -396,42 +393,16 @@ export async function adjustedConsumers(
       lowStockBefore: inventoryTable.lowStockAt,
     })
     .from(inventoryTable)
-    .where(inArray(inventoryTable.id, ids));
-  const pooled = await tx
-    .select({
-      id: inventoryTable.id,
-      scope: stockPoolLocationTable.stockPoolId,
-      before:
-        sql<number>`min(${leftIn(stockPoolLocationTable.stockPoolId, inventoryTable.id)})`.mapWith(
-          Number,
-        ),
-      holds: sql<boolean>`bool_or(${eq(stockPoolLocationTable.locationId, locationId)})`,
-    })
-    .from(inventoryTable)
-    .innerJoin(
-      stockPoolLocationTable,
-      eq(stockPoolLocationTable.organizationId, inventoryTable.organizationId),
-    )
-    .where(inArray(inventoryTable.id, ids))
-    .groupBy(inventoryTable.id, stockPoolLocationTable.stockPoolId);
-  const lowOf = new Map(current.map((stock) => [stock.id, stock]));
-  const planned = [
-    ...current.map((stock) => ({ ...stock, scope: undefined, holds: true })),
-    ...pooled.map((layer) => ({
-      ...layer,
-      lowStockBefore: lowOf.get(layer.id)?.lowStockBefore ?? 0,
-    })),
-  ];
-  const { refresh } = await crossedLayers(
+    .where(inArray(inventoryTable.id, [...adjustments.keys()]));
+  const { refresh } = await crossedConsumers(
     tx,
-    planned.map(({ id, before, lowStockBefore, scope, holds }) => {
+    current.map(({ id, before, lowStockBefore }) => {
       const { adjust = 0, lowStockAt = lowStockBefore } =
         adjustments.get(id) ?? {};
       return {
         id,
-        scope,
         before,
-        after: before + (holds ? adjust : 0),
+        after: before + adjust,
         lowStockAt,
         lowStockBefore,
       };

@@ -93,6 +93,7 @@ import { nextOrderNumber } from "./helpers/number";
 import type { OrderScope } from "./helpers/queries";
 import {
   findOptions,
+  forShopper,
   listConditions,
   listFilter,
   now,
@@ -370,9 +371,11 @@ export const orderService = {
       }
       await purge(restocked);
       return status("Created", {
-        order: (await findOwnOrder(organizationId, {
-          id: orderId,
-        })) as OrderModel.orderResult,
+        order: forShopper(
+          (await findOwnOrder(organizationId, {
+            id: orderId,
+          })) as OrderModel.orderResult,
+        ),
         checkoutUrl: checkout.url,
       });
     } finally {

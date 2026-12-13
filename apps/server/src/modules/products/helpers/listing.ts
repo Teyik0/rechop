@@ -414,24 +414,16 @@ export async function crossedLayers(
   moves: (Parameters<typeof crossedConsumers>[1][number] &
     Pick<StockMove, "scope">)[],
 ) {
-  const crossed = {
-    refresh: [] as string[],
-    purge: [] as string[],
-    pooled: [] as string[],
-  };
-  for (const [scope, layer] of Map.groupBy(moves, (move) => move.scope)) {
-    // biome-ignore lint/performance/noAwaitInLoops: one transaction runs one statement at a time
-    const { refresh, purge } = await crossedConsumers(tx, layer);
-    crossed.refresh.push(...refresh);
-    crossed.purge.push(...purge);
-    if (scope) {
-      crossed.pooled.push(...purge);
-    }
-  }
+  const pools = moves.filter(({ scope }) => scope);
+  const total = await crossedConsumers(
+    tx,
+    moves.filter(({ scope }) => !scope),
+  );
+  const pooled = pools.length ? (await crossedConsumers(tx, pools)).purge : [];
   return {
-    refresh: [...new Set(crossed.refresh)],
-    purge: [...new Set(crossed.purge)],
-    pooled: crossed.pooled.length > 0,
+    refresh: total.refresh,
+    purge: [...new Set([...total.purge, ...pooled])],
+    pooled: pooled.length > 0,
   };
 }
 
@@ -454,13 +446,21 @@ export async function refreshMoved(
   const shown = await refreshListing(tx, [
     ...new Set([...owners, ...crossed.refresh]),
   ]);
-  const lowered = moves.flatMap((move) =>
-    move.productId && lowFlipped(move) ? [move.productId] : [],
+  const lowered = moves.flatMap(({ productId, ...move }) =>
+    productId && lowFlipped(move) ? [{ productId, scope: move.scope }] : [],
   );
+  const listed =
+    shown.length || crossed.pooled || lowered.some(({ scope }) => scope);
   return {
     stale: [
-      ...(shown.length || crossed.pooled ? [tag.products(organizationId)] : []),
-      ...new Set([...crossed.purge, ...lowered, ...shown].map(tag.product)),
+      ...(listed ? [tag.products(organizationId)] : []),
+      ...new Set(
+        [
+          ...crossed.purge,
+          ...lowered.map(({ productId }) => productId),
+          ...shown,
+        ].map(tag.product),
+      ),
     ],
   };
 }

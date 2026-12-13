@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import {
+  locationId,
   quantityPerUnit,
   stockAmount,
   stockDimension,
@@ -484,6 +485,7 @@ export const singlePostBody = t.Refine(
       kind: t.Optional(t.Literal("SINGLE")),
       ...productCreate,
       categoryId: uuid,
+      locationId,
       inventories: t.Optional(
         t.Array(inventoryCreate, { minItems: 1, maxItems: MAX_OPERATIONS }),
       ),
@@ -543,6 +545,7 @@ export const patchBody = t.Refine(
       translations: t.Optional(productTranslationEdits),
       status: t.Optional(productStatus),
       categoryId: t.Optional(uuid),
+      locationId,
       inventories: t.Optional(inventoryOperations),
       images: t.Optional(imageOperations),
       variants: t.Optional(variantOperations),

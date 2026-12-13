@@ -5,10 +5,12 @@ import {
   collectionTable,
   inventoryTable,
   localeTable,
+  locationTable,
 } from "../../../../drizzle/schema";
 import { localeColumns } from "../../locales/helpers/queries";
 import { translationProblems } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
+import { LocationUnknown } from "../../locations/errors";
 import { missingPriceLists } from "../../price-lists/helpers/queries";
 import {
   BundleCollectionNotFound,
@@ -21,7 +23,7 @@ import { isReadyStock } from "./ready";
 
 const missingFrom = async (
   tx: Pick<Tx, "select">,
-  table: typeof collectionTable | typeof inventoryTable,
+  table: typeof collectionTable | typeof inventoryTable | typeof locationTable,
   ids: string[],
 ) => {
   if (!ids.length) {
@@ -58,6 +60,7 @@ export async function missingReferences(
     collectionIds = [],
     collectionsField,
     inventoryIds = [],
+    locationId,
     offeredCollectionIds = [],
     priceListIds = [],
     texts,
@@ -67,20 +70,29 @@ export async function missingReferences(
     collectionIds?: string[];
     collectionsField?: string;
     inventoryIds?: string[];
+    locationId?: string;
     offeredCollectionIds?: string[];
     priceListIds?: string[];
     texts?: { [code in languageCode]?: unknown };
   },
 ) {
-  const [locales, collections, inventories, offered, ready, priceLists] =
-    await Promise.all([
-      texts ? tx.select(localeColumns).from(localeTable) : [],
-      missingFrom(tx, collectionTable, collectionIds),
-      missingFrom(tx, inventoryTable, inventoryIds),
-      missingFrom(tx, collectionTable, offeredCollectionIds),
-      readyStocks(tx, inventoryIds),
-      missingPriceLists(tx, priceListIds),
-    ]);
+  const [
+    locales,
+    collections,
+    inventories,
+    offered,
+    ready,
+    priceLists,
+    locations,
+  ] = await Promise.all([
+    texts ? tx.select(localeColumns).from(localeTable) : [],
+    missingFrom(tx, collectionTable, collectionIds),
+    missingFrom(tx, inventoryTable, inventoryIds),
+    missingFrom(tx, collectionTable, offeredCollectionIds),
+    readyStocks(tx, inventoryIds),
+    missingPriceLists(tx, priceListIds),
+    missingFrom(tx, locationTable, locationId ? [locationId] : []),
+  ]);
   return [
     ...(texts
       ? translationProblems(locales, {
@@ -97,5 +109,6 @@ export async function missingReferences(
     ...(offered.length ? [new BundleCollectionNotFound(offered)] : []),
     ...(ready.length ? [new ReadyStockInBundle(ready)] : []),
     ...priceLists,
+    ...(locations.length ? [new LocationUnknown("locationId", locations)] : []),
   ];
 }

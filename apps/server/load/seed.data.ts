@@ -56,6 +56,7 @@ import {
   productTranslationTable,
   productVariantTable,
   sessionTable,
+  stockPoolLocationTable,
   stockPoolTable,
   storeLocaleTable,
   storeOrderCounterTable,
@@ -99,8 +100,10 @@ import {
   allocationDrift,
   bundleStockDrift,
   cartKeyDrift,
+  levelDrift,
   listingDrift,
   orderNumberDrift,
+  priceListListingDrift,
   reservedDrift,
   usageDrift,
 } from "../tests/utils/drift";
@@ -632,11 +635,23 @@ async function seedStore(tx: Tx, organizationId: string) {
   const [location] = await tx
     .select({ id: locationTable.id })
     .from(locationTable);
-  if (!(pool && location)) {
-    throw new Error("The organization has no stock pool or location.");
+  STOCK.poolId = pool?.id ?? nextId();
+  STOCK.locationId = location?.id ?? nextId();
+  if (!location) {
+    await tx
+      .insert(locationTable)
+      .values({ id: STOCK.locationId, name: "Principal" });
   }
-  STOCK.poolId = pool.id;
-  STOCK.locationId = location.id;
+  if (!pool) {
+    await tx
+      .insert(stockPoolTable)
+      .values({ id: STOCK.poolId, name: "Principal" });
+    await tx.insert(stockPoolLocationTable).values({
+      stockPoolId: STOCK.poolId,
+      locationId: STOCK.locationId,
+      priority: 0,
+    });
+  }
   const id = nextId();
   await tx.insert(priceListTable).values({
     id: PRICING.priceListId,
@@ -2162,6 +2177,11 @@ async function main() {
     await seedCatalog(tx, combos, customers);
     const drift = {
       listing: await step("listing drift", listingDrift({ db: tx })),
+      priceListListing: await step(
+        "price list listing drift",
+        priceListListingDrift({ db: tx }),
+      ),
+      level: await step("level drift", levelDrift({ db: tx })),
       usage: await step("usage drift", usageDrift({ db: tx })),
       reserved: await step("reserved drift", reservedDrift({ db: tx })),
       bundleStock: await step("pack stock drift", bundleStockDrift({ db: tx })),
