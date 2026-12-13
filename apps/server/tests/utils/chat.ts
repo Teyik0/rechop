@@ -4,6 +4,7 @@ import { env } from "@rechop/server/lib/env";
 import { chatAgent } from "@rechop/server/modules/mcp";
 import type { ModelMessage } from "@tanstack/ai";
 import { chat } from "@tanstack/ai";
+import { openaiCompatibleText } from "@tanstack/ai-openai/compatible";
 import type { AnyElysia } from "elysia";
 
 import type { createMember } from "./helper";
@@ -17,6 +18,13 @@ export const trials = Number(Bun.env.EVAL_TRIALS ?? 3);
 if (!Number.isInteger(trials) || trials < 1) {
   throw new Error("EVAL_TRIALS must be a positive integer");
 }
+
+export const judge = (threadId: string) =>
+  openaiCompatibleText(Bun.env.EVAL_JUDGE_MODEL ?? "glm-5.4", {
+    apiKey,
+    baseURL: "https://opencode.ai/inference/go/openai/v1",
+    defaultHeaders: { "x-opencode-session": threadId },
+  });
 
 type Agent = ReturnType<ReturnType<typeof chatAgent>>;
 
