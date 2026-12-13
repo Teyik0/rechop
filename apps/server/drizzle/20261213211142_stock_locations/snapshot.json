@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "af0ad2d9-36d8-40f4-afff-aab54e3f971f",
+  "id": "a5cbea7d-6488-4367-8bc3-3cbd5bea52de",
   "prevIds": [
     "7477d9bb-e6c3-4778-9a35-865f241afc7c"
   ],
@@ -43,26 +43,6 @@
       ],
       "reads": [
         "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "ShelfStock"
-      ],
-      "writes": [
-        "s|tbl|public.ShelfStock",
-        "n|tbl|public.ShelfStock",
-        "e|tbl|public.ShelfStock",
-        "n|rel|public.ShelfStock",
-        "n|type|public.ShelfStock",
-        "n|rel|public.ShelfStock_pkey"
-      ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.StockState"
       ]
     },
     {
@@ -370,46 +350,6 @@
       "statementTarget": [
         "index",
         "public",
-        "ShelfStock",
-        "ShelfStock_productId_idx"
-      ],
-      "writes": [
-        "s|idx|public.ShelfStock_productId_idx",
-        "n|idx|public.ShelfStock_productId_idx",
-        "e|idx|public.ShelfStock_productId_idx",
-        "n|rel|public.ShelfStock_productId_idx"
-      ],
-      "reads": [
-        "n|tbl|public.ShelfStock",
-        "n|sch|public",
-        "n|col|public.ShelfStock.productId"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "ShelfStock",
-        "ShelfStock_stockPoolId_idx"
-      ],
-      "writes": [
-        "s|idx|public.ShelfStock_stockPoolId_idx",
-        "n|idx|public.ShelfStock_stockPoolId_idx",
-        "e|idx|public.ShelfStock_stockPoolId_idx",
-        "n|rel|public.ShelfStock_stockPoolId_idx"
-      ],
-      "reads": [
-        "n|tbl|public.ShelfStock",
-        "n|sch|public",
-        "n|col|public.ShelfStock.stockPoolId"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
         "StockPoolLocation",
         "StockPoolLocation_locationId_idx"
       ],
@@ -659,81 +599,6 @@
       "statementTarget": [
         "table",
         "public",
-        "ShelfStock"
-      ],
-      "writes": [
-        "s|fk|public.ShelfStock.ShelfStock_priceListId_fkey",
-        "n|fk|public.ShelfStock.ShelfStock_priceListId_fkey",
-        "e|fk|public.ShelfStock.ShelfStock_priceListId_fkey",
-        "n|con|public.ShelfStock.ShelfStock_priceListId_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.ShelfStock",
-        "n|sch|public",
-        "n|tbl|public.PriceList",
-        "n|sch|public",
-        "n|col|public.ShelfStock.priceListId",
-        "n|col|public.ShelfStock.organizationId",
-        "n|col|public.PriceList.id",
-        "n|col|public.PriceList.organizationId",
-        "e|uniqueness|public.PriceList.id.organizationId"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "ShelfStock"
-      ],
-      "writes": [
-        "s|fk|public.ShelfStock.ShelfStock_stockPoolId_fkey",
-        "n|fk|public.ShelfStock.ShelfStock_stockPoolId_fkey",
-        "e|fk|public.ShelfStock.ShelfStock_stockPoolId_fkey",
-        "n|con|public.ShelfStock.ShelfStock_stockPoolId_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.ShelfStock",
-        "n|sch|public",
-        "n|tbl|public.StockPool",
-        "n|sch|public",
-        "n|col|public.ShelfStock.stockPoolId",
-        "n|col|public.ShelfStock.organizationId",
-        "n|col|public.StockPool.id",
-        "n|col|public.StockPool.organizationId",
-        "e|uniqueness|public.StockPool.id.organizationId"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "ShelfStock"
-      ],
-      "writes": [
-        "s|fk|public.ShelfStock.ShelfStock_productId_fkey",
-        "n|fk|public.ShelfStock.ShelfStock_productId_fkey",
-        "e|fk|public.ShelfStock.ShelfStock_productId_fkey",
-        "n|con|public.ShelfStock.ShelfStock_productId_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.ShelfStock",
-        "n|sch|public",
-        "n|tbl|public.Product",
-        "n|sch|public",
-        "n|col|public.ShelfStock.productId",
-        "n|col|public.ShelfStock.organizationId",
-        "n|col|public.Product.id",
-        "n|col|public.Product.organizationId",
-        "e|uniqueness|public.Product.id.organizationId"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
         "StockPoolLocation"
       ],
       "writes": [
@@ -920,24 +785,6 @@
       "statementTarget": [
         "table",
         "public",
-        "ShelfStock"
-      ],
-      "writes": [
-        "s|pol|public.ShelfStock.tenant",
-        "n|pol|public.ShelfStock.tenant",
-        "e|pol|public.ShelfStock.tenant"
-      ],
-      "reads": [
-        "n|tbl|public.ShelfStock",
-        "n|sch|public",
-        "e|rls|public.ShelfStock"
-      ]
-    },
-    {
-      "statementType": "create_policy",
-      "statementTarget": [
-        "table",
-        "public",
         "StockPoolLocation"
       ],
       "writes": [
@@ -999,15 +846,6 @@
       "row": {
         "schema": "public",
         "name": "Location",
-        "isRlsEnabled": true,
-        "entityType": "tables"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "name": "ShelfStock",
         "isRlsEnabled": true,
         "entityType": "tables"
       }
@@ -1198,86 +1036,6 @@
         "name": "locationId",
         "type": "uuid",
         "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "priceListId",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "stockPoolId",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "productId",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "organizationId",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "nullif(current_setting('app.organization_id', true), '')",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "stockState",
-        "type": "StockState",
-        "typeSchema": "public",
         "notNull": true,
         "dimensions": 0,
         "default": null,
@@ -1605,54 +1363,6 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ShelfStock",
-        "name": "ShelfStock_productId_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "productId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "ShelfStock_stockPoolId_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "stockPoolId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
         "table": "StockPoolLocation",
         "name": "StockPoolLocation_locationId_idx",
         "nameExplicit": true,
@@ -1887,72 +1597,6 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ShelfStock",
-        "name": "ShelfStock_priceListId_fkey",
-        "nameExplicit": true,
-        "columns": [
-          "priceListId",
-          "organizationId"
-        ],
-        "schemaTo": "public",
-        "tableTo": "PriceList",
-        "columnsTo": [
-          "id",
-          "organizationId"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "ShelfStock_stockPoolId_fkey",
-        "nameExplicit": true,
-        "columns": [
-          "stockPoolId",
-          "organizationId"
-        ],
-        "schemaTo": "public",
-        "tableTo": "StockPool",
-        "columnsTo": [
-          "id",
-          "organizationId"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "ShelfStock_productId_fkey",
-        "nameExplicit": true,
-        "columns": [
-          "productId",
-          "organizationId"
-        ],
-        "schemaTo": "public",
-        "tableTo": "Product",
-        "columnsTo": [
-          "id",
-          "organizationId"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
         "table": "StockPoolLocation",
         "name": "StockPoolLocation_stockPoolId_fkey",
         "nameExplicit": true,
@@ -2044,21 +1688,6 @@
         "columns": [
           "inventoryId",
           "locationId"
-        ],
-        "nameExplicit": true,
-        "entityType": "pks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "ShelfStock_pkey",
-        "columns": [
-          "priceListId",
-          "stockPoolId",
-          "productId"
         ],
         "nameExplicit": true,
         "entityType": "pks"
@@ -2164,16 +1793,6 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "ShelfStock",
-        "name": "ShelfStock_stockState_check",
-        "value": "\"stockState\" <> 'out'",
-        "entityType": "checks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
         "table": "StockPoolLocation",
         "name": "StockPoolLocation_priority_check",
         "value": "\"priority\" >= 0",
@@ -2218,22 +1837,6 @@
           "public"
         ],
         "using": "\"Location\".\"organizationId\" = (select current_setting('app.organization_id', true))",
-        "withCheck": null,
-        "entityType": "policies"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "ShelfStock",
-        "name": "tenant",
-        "as": "PERMISSIVE",
-        "for": "ALL",
-        "roles": [
-          "public"
-        ],
-        "using": "\"ShelfStock\".\"organizationId\" = (select current_setting('app.organization_id', true))",
         "withCheck": null,
         "entityType": "policies"
       }

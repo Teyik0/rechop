@@ -82,7 +82,6 @@ const pickable = (collectionId: SQLWrapper) => {
 
 export interface DrawPool {
   id: string;
-  organizationId?: string;
 }
 
 function drawsOf(tx: Pick<Tx, "select">, among: Among, pool?: DrawPool) {
@@ -93,9 +92,6 @@ function drawsOf(tx: Pick<Tx, "select">, among: Among, pool?: DrawPool) {
   const inPacks = and(
     eq(bundleSlotOptionTable.slotId, bundleSlotTable.id),
     among(bundleSlotTable.bundleProductId),
-    pool?.organizationId
-      ? eq(bundleSlotTable.organizationId, pool.organizationId)
-      : undefined,
     isChoice(bundleSlotTable.bundleVariantId),
   );
   const slotColumns = {
@@ -210,9 +206,6 @@ export async function choiceDraws(
     .where(
       and(
         among(bundleSlotTable.bundleProductId),
-        pool?.organizationId
-          ? eq(bundleSlotTable.organizationId, pool.organizationId)
-          : undefined,
         isChoice(bundleSlotTable.bundleVariantId),
         sql`${bundleSlotTable.id} not in (${settled})`,
       ),

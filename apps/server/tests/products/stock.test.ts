@@ -26,7 +26,7 @@ import {
   variantInventoryTable,
 } from "../../drizzle/schema";
 import { priced, priceOf, spiceWorldStoreId, testDb } from "../setup";
-import { listingDrift, shelfStockDrift, usageDrift } from "../utils/drift";
+import { listingDrift, usageDrift } from "../utils/drift";
 import {
   createLinkedVariant,
   createSessionCookie,
@@ -1302,10 +1302,8 @@ describe.concurrent("Product stock", () => {
       .set({ onHand: 0 })
       .where(eq(inventoryTable.id, stockIdOf(variant)));
     expect(await listingDrift(testDb)).toContain(product.id);
-    expect(await shelfStockDrift(testDb)).toContain(product.id);
     await refreshListing(testDb.db, [product.id]);
     expect(await listingDrift(testDb)).not.toContain(product.id);
-    expect(await shelfStockDrift(testDb)).not.toContain(product.id);
   });
 
   describe("views", () => {

@@ -26,7 +26,6 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
-  shelfStockTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import {
@@ -56,6 +55,7 @@ import { choiceDraws, collectionPacks } from "./choice";
 import { fillChoices } from "./fill";
 import { pooledStock } from "./pooled";
 import { packsFrom } from "./ready";
+import { shelfStates } from "./shelf";
 
 type ProductKey = { id: string } | { slug: string; locale: languageCode };
 
@@ -243,13 +243,17 @@ export async function pricedStore(
   return store instanceof Error ? new ListingStoreNotFound(storeId) : store;
 }
 
-export const onShelf = (
-  tx: Pick<Tx, "select">,
+export async function onShelf(
+  tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct">,
   store: StoreShelf,
   productIds: string[],
-) =>
-  tx
-    .select({ id: priceListListingTable.productId, ...shelfColumns(store) })
+) {
+  const rows = await tx
+    .select({
+      id: priceListListingTable.productId,
+      kind: productTable.kind,
+      ...shelfColumns,
+    })
     .from(priceListListingTable)
     .innerJoin(
       productTable,
@@ -263,6 +267,12 @@ export const onShelf = (
         carries(store, priceListListingTable.productId),
       ),
     );
+  const states = await shelfStates(tx, store, rows);
+  return rows.map(({ kind: _kind, ...row }) => ({
+    ...row,
+    stockState: states.get(row.id) ?? ("out" as const),
+  }));
+}
 
 export function joinStore<T extends PgSelect>(
   select: T,
@@ -297,23 +307,11 @@ export const shelved = ({ priceListId }: StoreShelf) =>
     eq(priceListListingTable.priceListId, priceListId),
   );
 
-export const shelfColumns = ({ priceListId, stockPoolId }: StoreShelf) => ({
-  stockState: sql<
-    ProductModel.productListItem["stockState"]
-  >`coalesce((${new QueryBuilder()
-    .select({ stockState: shelfStockTable.stockState })
-    .from(shelfStockTable)
-    .where(
-      and(
-        eq(shelfStockTable.priceListId, priceListId),
-        eq(shelfStockTable.stockPoolId, stockPoolId),
-        eq(shelfStockTable.productId, productTable.id),
-      ),
-    )}), 'out')`,
+export const shelfColumns = {
   variantCount: priceListListingTable.variantCount,
   priceMin: priceListListingTable.priceMin,
   priceMax: priceListListingTable.priceMax,
-});
+};
 
 export const bundleOnlyCounts = (counted: boolean) =>
   counted

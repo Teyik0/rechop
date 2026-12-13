@@ -25,6 +25,7 @@ import {
   LOCALE,
   mockStripe,
   mockUtapi,
+  named,
   ownStock,
   randomLowerString,
   shippingAddress,
@@ -534,6 +535,62 @@ describe.concurrent("Stock locations", () => {
     expect(
       (await locations({ locationId: second.id }).delete()).error,
     ).toMatchObject({ status: 409, value: { code: "LOCATION_HOLDS_STOCK" } });
+    await expectNoDrift(testDb);
+  });
+
+  test("a pack is in stock where the pool holds what it takes", async () => {
+    const [place, salt, pepper] = await Promise.all([
+      createLocation(),
+      createProduct(10),
+      createProduct(10),
+    ]);
+    const pool = await createPool([place.id]);
+    const [central, local] = await Promise.all([openShop(), openShop(pool.id)]);
+    const postPack = async (
+      slots: { quantity: number; options: { variantId: string }[] }[],
+    ) => {
+      const { data, error } = await products.post({
+        kind: "BUNDLE",
+        translations: translated(`coffret ${randomLowerString(8)}`),
+        status: "PUBLISHED",
+        images: [{ position: 0, file: file(image) }],
+        variants: [{ prices: priced(2000), names: named("coffret"), slots }],
+      });
+      expect(error).toBeNull();
+      expectDefined(data);
+      return data.id;
+    };
+    const [fixed, choice] = await Promise.all([
+      postPack([
+        { quantity: 1, options: [{ variantId: salt.variantId }] },
+        { quantity: 1, options: [{ variantId: pepper.variantId }] },
+      ]),
+      postPack([
+        {
+          quantity: 1,
+          options: [
+            { variantId: salt.variantId },
+            { variantId: pepper.variantId },
+          ],
+        },
+      ]),
+    ]);
+    expect(await stateIn(central, fixed)).toBe("in");
+    expect(await stateIn(central, choice)).toBe("in");
+    expect(await stateIn(local, fixed)).toBe("out");
+    expect(await stateIn(local, choice)).toBe("out");
+
+    await transfer(salt.inventoryId, main.id, place.id, 2);
+    expect(await stateIn(local, fixed)).toBe("out");
+    expect(await stateIn(local, choice)).toBe("in");
+    await transfer(pepper.inventoryId, main.id, place.id, 1);
+    expect(await stateIn(local, fixed)).toBe("in");
+    expect(await stateIn(central, fixed)).toBe("in");
+
+    await transfer(salt.inventoryId, main.id, place.id, 8);
+    expect(await stateIn(central, fixed)).toBe("out");
+    expect(await stateIn(central, choice)).toBe("in");
+    expect(await stateIn(local, fixed)).toBe("in");
     await expectNoDrift(testDb);
   });
 

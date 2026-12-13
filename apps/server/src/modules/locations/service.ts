@@ -161,7 +161,7 @@ export const stockPoolService = {
         }
         const id = Bun.randomUUIDv7();
         await tx.insert(stockPoolTable).values({ id, name });
-        await poolLocationsSet(tx, id, locations, organizationId);
+        await poolLocationsSet(tx, id, locations);
         const [created] = await readPools(tx, id);
         return created as LocationModel.stockPoolResult;
       }),
@@ -188,7 +188,7 @@ export const stockPoolService = {
           return new StockPoolNotFound();
         }
         const moved = locations
-          ? await poolLocationsSet(tx, stockPoolId, locations, organizationId)
+          ? await poolLocationsSet(tx, stockPoolId, locations)
           : false;
         if (moved instanceof Error) {
           return moved;

@@ -1,21 +1,16 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray, ne, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, notExists } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
-  inventoryLevelTable,
-  inventoryTable,
   locationTable,
   stockPoolLocationTable,
   stockPoolTable,
   storeTable,
 } from "../../../../drizzle/schema";
-import type { StockMove } from "../../products/helpers/listing";
-import { refreshListing, refreshMoved } from "../../products/helpers/listing";
-import { BULK_REFRESH_ABOVE } from "../constants";
 import { LocationUnknown } from "../errors";
 import type * as LocationModel from "../model";
-import { leftIn, lockLocations, poolLocations } from "./queries";
+import { lockLocations, poolLocations } from "./queries";
 
 export async function readLocations(
   tx: Pick<Tx, "select">,
@@ -126,10 +121,9 @@ export async function soleLocation(tx: Pick<Tx, "select">, locationId: string) {
 }
 
 export async function poolLocationsSet(
-  tx: Tx,
+  tx: Pick<Tx, "select" | "insert" | "delete">,
   stockPoolId: string,
   locations: string[],
-  organizationId: string,
 ) {
   const before = await poolLocations(tx, stockPoolId);
   const known = await lockLocations(tx, [...before, ...locations], "update");
@@ -144,40 +138,6 @@ export async function poolLocationsSet(
   ) {
     return false;
   }
-  const added = locations.filter((id) => !current.includes(id));
-  const removed = current.filter((id) => !locations.includes(id));
-  const left = sql<number>`${inventoryLevelTable.onHand} - ${inventoryLevelTable.reserved}`;
-  const shifted =
-    added.length || removed.length
-      ? await tx
-          .select({
-            id: inventoryTable.id,
-            productId: inventoryTable.productId,
-            lowStockAt: inventoryTable.lowStockAt,
-            before:
-              sql<number>`min(${leftIn(stockPoolId, inventoryTable.id)})`.mapWith(
-                Number,
-              ),
-            shift: sql<number>`sum(case when ${
-              added.length
-                ? inArray(inventoryLevelTable.locationId, added)
-                : sql`false`
-            } then ${left} else -(${left}) end)`.mapWith(Number),
-          })
-          .from(inventoryLevelTable)
-          .innerJoin(
-            inventoryTable,
-            eq(inventoryTable.id, inventoryLevelTable.inventoryId),
-          )
-          .where(
-            and(
-              inArray(inventoryLevelTable.locationId, [...added, ...removed]),
-              ne(inventoryLevelTable.onHand, inventoryLevelTable.reserved),
-            ),
-          )
-          .groupBy(inventoryTable.id)
-          .limit(BULK_REFRESH_ABOVE + 1)
-      : [];
   await tx
     .delete(stockPoolLocationTable)
     .where(eq(stockPoolLocationTable.stockPoolId, stockPoolId));
@@ -188,15 +148,5 @@ export async function poolLocationsSet(
       priority,
     })),
   );
-  if (shifted.length > BULK_REFRESH_ABOVE) {
-    await refreshListing(tx);
-  } else {
-    const moves: StockMove[] = shifted.map(({ shift, ...stock }) => ({
-      ...stock,
-      scope: stockPoolId,
-      after: stock.before + shift,
-    }));
-    await refreshMoved(tx, moves, organizationId);
-  }
   return true;
 }

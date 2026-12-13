@@ -32,9 +32,6 @@ import {
   productListingTable,
   productTable,
   productVariantTable,
-  shelfStockTable,
-  stockPoolLocationTable,
-  stockPoolTable,
   storeOrderCounterTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
@@ -63,15 +60,8 @@ const choiceIds = ({ db }: Reader) =>
       sql`count(*) > 1 or count(${bundleSlotOptionTable.collectionId}) > 0`,
     );
 
-const poolLeft = (pool: string, inventory: SQLWrapper) =>
-  sql`coalesce((select sum(l."onHand" - l.reserved) from ${inventoryLevelTable} l
-    join ${stockPoolLocationTable} m on m."locationId" = l."locationId"
-    where m."stockPoolId" = ${pool}::uuid and l."inventoryId" = ${inventory}), 0)`;
-
-const choiceDraws = async ({ db }: Reader, pool?: string) => {
-  const left = pool
-    ? poolLeft(pool, sql`st.id`)
-    : sql`st."c_onHand" - st."c_reserved"`;
+const choiceDraws = async ({ db }: Reader) => {
+  const left = sql`st."c_onHand" - st."c_reserved"`;
   const rows = await db.select({
     bundleVariantId: sql<string>`d.pv`,
     slotId: sql<string>`d.slot`,
@@ -152,19 +142,11 @@ export const listingDrift = async ({
     accessMode: "read only",
   });
 
-const variantRows = (
-  { db }: Reader,
-  packs: ReturnType<typeof packTerms>,
-  pool?: string,
-) => {
+const variantRows = ({ db }: Reader, packs: ReturnType<typeof packTerms>) => {
   const readyStock = alias(inventoryTable, "readyStock");
-  const available = pool
-    ? poolLeft(pool, inventoryTable.id)
-    : sql`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
+  const available = sql`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
   const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
-  const readyLeft = pool
-    ? sql`case when ${readyStock.id} is not null then ${poolLeft(pool, readyStock.id)} end`
-    : sql`${readyStock.onHand} - ${readyStock.reserved}`;
+  const readyLeft = sql`${readyStock.onHand} - ${readyStock.reserved}`;
   return db
     .select({
       id: productVariantTable.id,
@@ -345,85 +327,6 @@ const priceListListingRows = async ({ db }: Reader) => {
         ne(listing.variantCount, offer.variants),
       ),
     );
-};
-
-export const shelfStockDrift = async ({
-  db: client,
-}: {
-  db: Pick<TestDatabase["db"], "transaction">;
-}) =>
-  await client.transaction((db) => shelfStockRows({ db }), {
-    isolationLevel: "repeatable read",
-    accessMode: "read only",
-  });
-
-const shelfStockRows = async ({ db }: Reader) => {
-  const pools = await db
-    .select({
-      id: stockPoolTable.id,
-      organizationId: stockPoolTable.organizationId,
-    })
-    .from(stockPoolTable);
-  const drifting: string[] = [];
-  for (const pool of pools) {
-    const variants = variantRows(
-      { db },
-      // biome-ignore lint/performance/noAwaitInLoops: one transaction runs one statement at a time
-      packTerms({ db }, await choiceDraws({ db }, pool.id)),
-      pool.id,
-    );
-    const offer = db
-      .select({
-        priceListId: sql<string>`${priceTable.priceListId}`.as("priceListId"),
-        productId: sql<string>`${productTable.id}`.as("productId"),
-        state: stateOf({
-          sellable: variants.sellable,
-          low: variants.low,
-          shown: sql`true`,
-        }).as("state"),
-      })
-      .from(productTable)
-      .crossJoinLateral(variants)
-      .innerJoin(priceTable, eq(priceTable.variantId, variants.id))
-      .where(
-        and(
-          sql`not ${variants.bundleOnly}`,
-          eq(productTable.organizationId, pool.organizationId),
-        ),
-      )
-      .groupBy(priceTable.priceListId, productTable.id)
-      .as("o");
-    const shelf = db
-      .select({
-        priceListId: shelfStockTable.priceListId,
-        productId: shelfStockTable.productId,
-        stockState: shelfStockTable.stockState,
-      })
-      .from(shelfStockTable)
-      .where(eq(shelfStockTable.stockPoolId, pool.id))
-      .as("shelf");
-    const rows = await db
-      .select({
-        productId: sql<string>`coalesce(${shelf.productId}, ${offer.productId})`,
-      })
-      .from(shelf)
-      .fullJoin(
-        offer,
-        and(
-          eq(shelf.priceListId, offer.priceListId),
-          eq(shelf.productId, offer.productId),
-        ),
-      )
-      .where(
-        or(
-          and(isNull(shelf.productId), ne(offer.state, "out")),
-          isNull(offer.productId),
-          ne(sql`${shelf.stockState}::text`, offer.state),
-        ),
-      );
-    drifting.push(...rows.map(({ productId }) => productId));
-  }
-  return [...new Set(drifting)];
 };
 
 export const levelDrift = async ({ db }: Reader) => {

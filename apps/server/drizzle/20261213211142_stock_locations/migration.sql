@@ -21,17 +21,6 @@ CREATE TABLE "Location" (
 );
 --> statement-breakpoint
 ALTER TABLE "Location" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE TABLE "ShelfStock" (
-	"priceListId" uuid,
-	"stockPoolId" uuid,
-	"productId" uuid,
-	"organizationId" text DEFAULT nullif(current_setting('app.organization_id', true), '') NOT NULL,
-	"stockState" "StockState" NOT NULL,
-	CONSTRAINT "ShelfStock_pkey" PRIMARY KEY("priceListId","stockPoolId","productId"),
-	CONSTRAINT "ShelfStock_stockState_check" CHECK ("stockState" <> 'out')
-);
---> statement-breakpoint
-ALTER TABLE "ShelfStock" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "StockPoolLocation" (
 	"stockPoolId" uuid,
 	"locationId" uuid,
@@ -63,8 +52,6 @@ CREATE UNIQUE INDEX "Location_organizationId_name_key" ON "Location" ("organizat
 CREATE UNIQUE INDEX "Location_id_organizationId_key" ON "Location" ("id","organizationId");--> statement-breakpoint
 CREATE INDEX "Location_organizationId_createdAt_id_idx" ON "Location" ("organizationId","createdAt","id");--> statement-breakpoint
 CREATE INDEX "OrderItemInventory_locationId_idx" ON "OrderItemInventory" ("locationId");--> statement-breakpoint
-CREATE INDEX "ShelfStock_productId_idx" ON "ShelfStock" ("productId");--> statement-breakpoint
-CREATE INDEX "ShelfStock_stockPoolId_idx" ON "ShelfStock" ("stockPoolId");--> statement-breakpoint
 CREATE INDEX "StockPoolLocation_locationId_idx" ON "StockPoolLocation" ("locationId");--> statement-breakpoint
 CREATE UNIQUE INDEX "StockPool_organizationId_name_key" ON "StockPool" ("organizationId","name");--> statement-breakpoint
 CREATE UNIQUE INDEX "StockPool_id_organizationId_key" ON "StockPool" ("id","organizationId");--> statement-breakpoint
@@ -74,9 +61,6 @@ ALTER TABLE "InventoryLevel" ADD CONSTRAINT "InventoryLevel_inventoryId_fkey" FO
 ALTER TABLE "InventoryLevel" ADD CONSTRAINT "InventoryLevel_locationId_fkey" FOREIGN KEY ("locationId","organizationId") REFERENCES "Location"("id","organizationId") ON DELETE RESTRICT;--> statement-breakpoint
 ALTER TABLE "Location" ADD CONSTRAINT "Location_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE RESTRICT;--> statement-breakpoint
 ALTER TABLE "OrderItemInventory" ADD CONSTRAINT "OrderItemInventory_locationId_fkey" FOREIGN KEY ("locationId","organizationId") REFERENCES "Location"("id","organizationId") ON DELETE RESTRICT;--> statement-breakpoint
-ALTER TABLE "ShelfStock" ADD CONSTRAINT "ShelfStock_priceListId_fkey" FOREIGN KEY ("priceListId","organizationId") REFERENCES "PriceList"("id","organizationId") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "ShelfStock" ADD CONSTRAINT "ShelfStock_stockPoolId_fkey" FOREIGN KEY ("stockPoolId","organizationId") REFERENCES "StockPool"("id","organizationId") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "ShelfStock" ADD CONSTRAINT "ShelfStock_productId_fkey" FOREIGN KEY ("productId","organizationId") REFERENCES "Product"("id","organizationId") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "StockPoolLocation" ADD CONSTRAINT "StockPoolLocation_stockPoolId_fkey" FOREIGN KEY ("stockPoolId","organizationId") REFERENCES "StockPool"("id","organizationId") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "StockPoolLocation" ADD CONSTRAINT "StockPoolLocation_locationId_fkey" FOREIGN KEY ("locationId","organizationId") REFERENCES "Location"("id","organizationId") ON DELETE CASCADE;--> statement-breakpoint
 ALTER TABLE "StockPool" ADD CONSTRAINT "StockPool_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organization"("id") ON DELETE RESTRICT;--> statement-breakpoint
@@ -98,10 +82,6 @@ ALTER TABLE "OrderItemInventory" ALTER COLUMN "locationId" SET NOT NULL;--> stat
 UPDATE "Store" SET "stockPoolId" = "StockPool"."id"
   FROM "StockPool" WHERE "StockPool"."organizationId" = "Store"."organizationId";--> statement-breakpoint
 ALTER TABLE "Store" ALTER COLUMN "stockPoolId" SET NOT NULL;--> statement-breakpoint
-INSERT INTO "ShelfStock" ("priceListId", "stockPoolId", "productId", "organizationId", "stockState")
-  SELECT "PriceListListing"."priceListId", "StockPool"."id", "PriceListListing"."productId", "PriceListListing"."organizationId", "PriceListListing"."stockState"
-  FROM "PriceListListing" JOIN "StockPool" ON "StockPool"."organizationId" = "PriceListListing"."organizationId"
-  WHERE "PriceListListing"."stockState" <> 'out';--> statement-breakpoint
 ALTER TABLE "PriceListListing" DROP COLUMN "stockState";--> statement-breakpoint
 CREATE FUNCTION "Organization_stock"() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
@@ -166,6 +146,5 @@ REVOKE EXECUTE ON FUNCTION store_shop(uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION store_shop(uuid) TO rechop_app;--> statement-breakpoint
 CREATE POLICY "tenant" ON "InventoryLevel" AS PERMISSIVE FOR ALL TO public USING ("InventoryLevel"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
 CREATE POLICY "tenant" ON "Location" AS PERMISSIVE FOR ALL TO public USING ("Location"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
-CREATE POLICY "tenant" ON "ShelfStock" AS PERMISSIVE FOR ALL TO public USING ("ShelfStock"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
 CREATE POLICY "tenant" ON "StockPoolLocation" AS PERMISSIVE FOR ALL TO public USING ("StockPoolLocation"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
 CREATE POLICY "tenant" ON "StockPool" AS PERMISSIVE FOR ALL TO public USING ("StockPool"."organizationId" = (select current_setting('app.organization_id', true)));

@@ -121,6 +121,7 @@ import {
 } from "./helpers/queries";
 import { emptyReadyStocks } from "./helpers/ready";
 import { missingReferences } from "./helpers/references";
+import { shelfStates } from "./helpers/shelf";
 import { shownBy, soldBy } from "./helpers/shop";
 import {
   editedVariants,
@@ -286,7 +287,7 @@ export const productService = {
             >`(select min(${pieces.total}) from ${pieces})`,
             ...bundleOnlyCounts(!shelf),
             ...(live
-              ? { ...shelfColumns(live), carried: sql<boolean | null>`null` }
+              ? { ...shelfColumns, carried: sql<boolean | null>`null` }
               : storePrices(store)),
           })
           .from(productTable)
@@ -296,7 +297,16 @@ export const productService = {
           .where(inArray(productTable.id, ids))
           .$dynamic();
         joinStore(rows, { shelf: live, store });
-        const byId = new Map((await rows).map((row) => [row.id, row]));
+        const found = await rows;
+        const states = live && (await shelfStates(tx, live, found));
+        const byId = new Map(
+          found.map((row) => [
+            row.id,
+            states
+              ? { ...row, stockState: states.get(row.id) ?? ("out" as const) }
+              : row,
+          ]),
+        );
         return ids.flatMap((id) => byId.get(id) ?? []);
       },
       SNAPSHOT,

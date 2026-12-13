@@ -24,11 +24,6 @@ or {
     $call <: not within JsFunctionDeclaration(id = `refreshListing`),
     register_diagnostic(span=$call, message="ProductListing and PriceListListing are derived: only refreshListing writes them")
   },
-  `$db.$write(shelfStockTable)` as $call where {
-    $write <: or { `insert`, `update`, `delete` },
-    $call <: not within JsFunctionDeclaration(id = `refreshShelfStock`),
-    register_diagnostic(span=$call, message="ShelfStock is derived: only refreshShelfStock, the part of refreshListing that states each stock pool, writes it")
-  },
   `$db.$write(inventoryLevelTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {

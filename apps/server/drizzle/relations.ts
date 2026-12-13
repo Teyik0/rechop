@@ -20,7 +20,6 @@ const tables = {
   stockPool: schema.stockPoolTable,
   stockPoolLocation: schema.stockPoolLocationTable,
   inventoryLevel: schema.inventoryLevelTable,
-  shelfStock: schema.shelfStockTable,
   productVariant: schema.productVariantTable,
   price: schema.priceTable,
   inventory: schema.inventoryTable,

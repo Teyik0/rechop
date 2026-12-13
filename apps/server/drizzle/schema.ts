@@ -1680,42 +1680,6 @@ export const priceListListingTable = pgTable(
   ],
 );
 
-export const shelfStockTable = pgTable(
-  "ShelfStock",
-  {
-    priceListId: uuid().notNull(),
-    stockPoolId: uuid().notNull(),
-    productId: uuid().notNull(),
-    organizationId: tenant(),
-    stockState: stockState().notNull(),
-  },
-  (table) => [
-    primaryKey({
-      columns: [table.priceListId, table.stockPoolId, table.productId],
-      name: "ShelfStock_pkey",
-    }),
-    foreignKey({
-      columns: [table.priceListId, table.organizationId],
-      foreignColumns: [priceListTable.id, priceListTable.organizationId],
-      name: "ShelfStock_priceListId_fkey",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [table.stockPoolId, table.organizationId],
-      foreignColumns: [stockPoolTable.id, stockPoolTable.organizationId],
-      name: "ShelfStock_stockPoolId_fkey",
-    }).onDelete("cascade"),
-    foreignKey({
-      columns: [table.productId, table.organizationId],
-      foreignColumns: [productTable.id, productTable.organizationId],
-      name: "ShelfStock_productId_fkey",
-    }).onDelete("cascade"),
-    index("ShelfStock_productId_idx").on(table.productId),
-    index("ShelfStock_stockPoolId_idx").on(table.stockPoolId),
-    check("ShelfStock_stockState_check", sql`${table.stockState} <> 'out'`),
-    tenantRows(table),
-  ],
-);
-
 export const storeLocaleTable = pgTable(
   "StoreLocale",
   {

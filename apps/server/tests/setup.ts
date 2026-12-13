@@ -19,7 +19,6 @@ import {
   orderNumberDrift,
   priceListListingDrift,
   reservedDrift,
-  shelfStockDrift,
   usageDrift,
 } from "./utils/drift";
 import { serveShopHosts, shopPriceListId } from "./utils/stores";
@@ -63,7 +62,6 @@ afterAll(async () => {
     expect({
       listing: await listingDrift(testDb),
       priceListListing: await priceListListingDrift(testDb),
-      shelfStock: await shelfStockDrift(testDb),
       level: await levelDrift(testDb),
       usage: await usageDrift(testDb),
       reserved: await reservedDrift(testDb),
@@ -76,7 +74,6 @@ afterAll(async () => {
     }).toEqual({
       listing: [],
       priceListListing: [],
-      shelfStock: [],
       level: [],
       usage: [],
       reserved: [],

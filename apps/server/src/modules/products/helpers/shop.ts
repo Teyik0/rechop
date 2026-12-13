@@ -6,7 +6,7 @@ import type { StoreShelf } from "./queries";
 import { find, onShelf } from "./queries";
 
 export async function soldBy(
-  tx: Pick<Tx, "select">,
+  tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct">,
   store: StoreShelf,
   product: ProductModel.productResult,
 ) {
