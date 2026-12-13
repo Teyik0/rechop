@@ -1,0 +1,50 @@
+apps/server/src/modules/locations/helpers/pools.ts
+  s_345daba5e2e00e::t_8bd776068188d8 2
+  s_345daba5e2e00e::t_9e78ed0addd063 13,124
+AGENTS.md
+  s_345daba5e2e00e::t_f2f2e5aeb990e1 11,13,16-17
+apps/server/src/modules/mcp/instructions.ts
+  s_345daba5e2e00e::t_888217a8701e53 15
+apps/server/src/modules/locations/service.ts
+  s_345daba5e2e00e::t_9e78ed0addd063 164,191
+apps/server/drizzle/20261213211142_stock_locations/snapshot.json
+  s_345daba5e2e00e::t_b30322b3756b58 5
+apps/server/tests/utils/drift.ts
+  s_345daba5e2e00e::t_93b75fe5183fdf 63-64
+  s_345daba5e2e00e::t_f0092bae03bcd2 145,147,149
+apps/server/src/modules/products/helpers/listing.ts
+  s_345daba5e2e00e::t_524083cb7e256d 52,54-61,64,67-69,78,81,109-115,118-146
+  s_345daba5e2e00e::t_8bd776068188d8 3,53
+  s_345daba5e2e00e::t_9e78ed0addd063 417-422,427-429,434,462
+apps/server/src/modules/products/helpers/queries.ts
+  s_345daba5e2e00e::t_9e78ed0addd063 58
+  s_345daba5e2e00e::t_d2867b43641216 246-247,250-256,270-275,310,314
+apps/server/src/modules/products/helpers/shop.ts
+  s_345daba5e2e00e::t_8bd776068188d8 9
+apps/server/src/modules/products/helpers/shelf.ts
+  s_345daba5e2e00e::t_d2867b43641216 1-53
+  s_345daba5e2e00e::t_77e4c985393fe7 54-58
+apps/server/tests/locations.test.ts
+  s_345daba5e2e00e::t_e1464e17849c74 28,541-596
+apps/server/src/modules/products/service.ts
+  s_345daba5e2e00e::t_9e78ed0addd063 290,300-309
+  s_345daba5e2e00e::t_9f3ffa014b409d 124
+apps/server/tests/products/stock.test.ts
+  s_345daba5e2e00e::t_a52141ed226a14 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "797f8a77dee97c49668b16f856246317a717bb37",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
