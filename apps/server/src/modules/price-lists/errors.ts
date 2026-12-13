@@ -31,8 +31,8 @@ export class PriceListInUse extends HTTPError.id(
   "Conflict",
 ) {
   static readonly constraints = [
-    "23503:Store_priceListId_fkey",
-    "23503:Store_currency_fkey",
+    "23001:Store_priceListId_fkey",
+    "23001:Store_currency_fkey",
   ];
   override readonly detail =
     "A store sells at this list's prices: give the store another list first.";

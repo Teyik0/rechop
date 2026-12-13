@@ -129,16 +129,26 @@ export const stockProduct = t.ObjectClosed({
 });
 export type stockProduct = UnwrapSchema<typeof stockProduct>;
 
-export const postBody = t.ObjectClosed(stockFields);
+export const locationId = t.Optional(
+  t.String({
+    format: "uuid",
+    description:
+      "The stock location the quantity is at. Defaults to the organization's first location (list_locations).",
+  }),
+);
+
+export const postBody = t.ObjectClosed({ ...stockFields, locationId });
 export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.Union([
-  t.ObjectClosed(stockEdit),
-  t.ObjectClosed({ count: stockAmount }),
+  t.ObjectClosed({ ...stockEdit, locationId }),
+  t.ObjectClosed({ count: stockAmount, locationId }),
 ]);
 export type patchBody = UnwrapSchema<typeof patchBody>;
 
 export const assemblyParams = t.Object({ variantId: uuid });
+export const assemblyQuery = t.ObjectClosed({ locationId });
+export type assemblyQuery = UnwrapSchema<typeof assemblyQuery>;
 export type assemblyParams = UnwrapSchema<typeof assemblyParams>;
 
 export const assemblyStock = t.ObjectClosed({
@@ -159,6 +169,11 @@ export type assemblyStock = UnwrapSchema<typeof assemblyStock>;
 export const assemblyResult = t.ObjectClosed({
   variantId: uuid,
   productId: uuid,
+  locationId: t.String({
+    format: "uuid",
+    description:
+      "The location these quantities are at: packs are assembled from the stock of one location, into that location.",
+  }),
   readyStockId: t.Nullable(uuid, {
     description:
       "The pack's own stock of ready-made packs, created by the first assembly.",
@@ -180,5 +195,25 @@ export type assemblyResult = UnwrapSchema<typeof assemblyResult>;
 
 export const assembleBody = t.ObjectClosed({
   quantity: t.Integer({ minimum: 1, maximum: MAX_ASSEMBLY }),
+  locationId,
 });
 export type assembleBody = UnwrapSchema<typeof assembleBody>;
+
+export const stockLevel = t.ObjectClosed({
+  locationId: uuid,
+  locationName: t.String(),
+  onHand: stockAmount,
+  reserved: stockAmount,
+  quantity: t.Integer({
+    minimum: 0,
+    description: "What this location can still sell: on hand minus reserved.",
+  }),
+});
+export type stockLevel = UnwrapSchema<typeof stockLevel>;
+
+export const transferBody = t.ObjectClosed({
+  from: uuid,
+  to: uuid,
+  quantity: t.Integer({ minimum: 1, maximum: MAX_STOCK }),
+});
+export type transferBody = UnwrapSchema<typeof transferBody>;

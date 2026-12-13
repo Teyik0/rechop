@@ -26,6 +26,7 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
+  shelfStockTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import {
@@ -53,6 +54,7 @@ import type * as ProductModel from "../model";
 import { bundleVariantView, stateOf } from "./bundle-view";
 import { choiceDraws, collectionPacks } from "./choice";
 import { fillChoices } from "./fill";
+import { pooledStock } from "./pooled";
 import { packsFrom } from "./ready";
 
 type ProductKey = { id: string } | { slug: string; locale: languageCode };
@@ -211,7 +213,7 @@ export const sortsByPrice = (sort?: SortKey) =>
 
 export type StoreShelf = Pick<
   StorePricing,
-  "id" | "priceListId" | "assortment"
+  "id" | "priceListId" | "assortment" | "stockPoolId"
 >;
 
 export async function pricedStore(
@@ -247,7 +249,7 @@ export const onShelf = (
   productIds: string[],
 ) =>
   tx
-    .select({ id: priceListListingTable.productId, ...shelfColumns })
+    .select({ id: priceListListingTable.productId, ...shelfColumns(store) })
     .from(priceListListingTable)
     .innerJoin(
       productTable,
@@ -295,12 +297,23 @@ export const shelved = ({ priceListId }: StoreShelf) =>
     eq(priceListListingTable.priceListId, priceListId),
   );
 
-export const shelfColumns = {
-  stockState: priceListListingTable.stockState,
+export const shelfColumns = ({ priceListId, stockPoolId }: StoreShelf) => ({
+  stockState: sql<
+    ProductModel.productListItem["stockState"]
+  >`coalesce((${new QueryBuilder()
+    .select({ stockState: shelfStockTable.stockState })
+    .from(shelfStockTable)
+    .where(
+      and(
+        eq(shelfStockTable.priceListId, priceListId),
+        eq(shelfStockTable.stockPoolId, stockPoolId),
+        eq(shelfStockTable.productId, productTable.id),
+      ),
+    )}), 'out')`,
   variantCount: priceListListingTable.variantCount,
   priceMin: priceListListingTable.priceMin,
   priceMax: priceListListingTable.priceMax,
-};
+});
 
 export const bundleOnlyCounts = (counted: boolean) =>
   counted
@@ -373,14 +386,12 @@ export const listingFilters = ({
       : undefined,
   );
 
-export async function find(
-  {
-    status: productStatus,
-    ...key
-  }: ProductKey & { status?: ProductModel.productStatus },
+const load = (
   tx: Tx,
-): Promise<ProductModel.productResult | undefined> {
-  const product = await tx.query.product.findFirst({
+  key: ProductKey,
+  productStatus: ProductModel.productStatus | undefined,
+) =>
+  tx.query.product.findFirst({
     columns: { organizationId: false },
     where: {
       ...("id" in key
@@ -535,6 +546,20 @@ export async function find(
       },
     },
   });
+
+export async function find(
+  {
+    status: productStatus,
+    pool,
+    ...key
+  }: ProductKey & { status?: ProductModel.productStatus; pool?: string },
+  tx: Tx,
+): Promise<ProductModel.productResult | undefined> {
+  const product = await pooledStock(
+    tx,
+    await load(tx, key, productStatus),
+    pool,
+  );
   if (!product) {
     return;
   }
@@ -587,7 +612,11 @@ export async function find(
   });
   if (shared.kind === "BUNDLE" || !category) {
     const fills = fillChoices(
-      await choiceDraws(tx, (column) => eq(column, product.id)),
+      await choiceDraws(
+        tx,
+        (column) => eq(column, product.id),
+        pool ? { id: pool } : undefined,
+      ),
     );
     return {
       ...shared,
@@ -737,9 +766,11 @@ export async function bySlug(
     slug,
     locale,
     status: productStatus,
+    pool,
   }: {
     slug: string;
     locale: languageCode;
+    pool?: string;
     status?: ProductModel.productStatus;
   },
 ) {
@@ -747,7 +778,7 @@ export async function bySlug(
   if (unavailable) {
     return unavailable;
   }
-  const product = await find({ slug, locale, status: productStatus }, tx);
+  const product = await find({ slug, locale, status: productStatus, pool }, tx);
   if (product) {
     return product;
   }
@@ -762,7 +793,7 @@ export async function bySlug(
     );
   if (moved) {
     return (
-      (await find({ id: moved.id, status: productStatus }, tx)) ??
+      (await find({ id: moved.id, status: productStatus, pool }, tx)) ??
       new ProductNotFound()
     );
   }
@@ -783,7 +814,7 @@ export async function bySlug(
     .limit(1);
   return (
     (translated &&
-      (await find({ id: translated.id, status: productStatus }, tx))) ??
+      (await find({ id: translated.id, status: productStatus, pool }, tx))) ??
     new ProductNotFound()
   );
 }

@@ -3,12 +3,46 @@ import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
 import { IDENTITY_SCOPES, SHOP_SCOPES } from "@rechop/server/lib/scopes";
 import { and, eq, inArray, not } from "drizzle-orm";
 
+import type { storeTable } from "../../../../drizzle/schema";
 import {
   oauthResourceTable,
   storeDomainTable,
   storeLocaleTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
+import { lockPool } from "../../locations/helpers/queries";
+import { lockPriceLists } from "../../price-lists/helpers/queries";
+
+type Sold = Pick<
+  typeof storeTable.$inferSelect,
+  "assortment" | "currency" | "name" | "priceListId" | "stockPoolId"
+>;
+
+export async function lockSources(
+  tx: Tx,
+  { priceListId, stockPoolId }: Partial<Sold>,
+) {
+  const unknown =
+    priceListId &&
+    (await lockPriceLists(tx, [priceListId], { field: "priceListId" }));
+  if (unknown) {
+    return unknown;
+  }
+  const pool = stockPoolId && (await lockPool(tx, stockPoolId));
+  return pool instanceof Error ? pool : undefined;
+}
+
+export function editedStore(store: Sold, edits: Partial<Sold>) {
+  const next: Sold = {
+    name: edits.name ?? store.name,
+    priceListId: edits.priceListId ?? store.priceListId,
+    currency: edits.currency ?? store.currency,
+    assortment: edits.assortment ?? store.assortment,
+    stockPoolId: edits.stockPoolId ?? store.stockPoolId,
+  };
+  const keys = Object.keys(next) as (keyof Sold)[];
+  return { next, moved: keys.some((key) => next[key] !== store[key]) };
+}
 
 export async function addDomains(
   tx: Tx,

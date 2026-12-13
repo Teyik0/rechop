@@ -12,10 +12,11 @@ import {
 } from "@rechop/server/modules/products/helpers/listing";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 
 import {
+  inventoryLevelTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -25,7 +26,7 @@ import {
   variantInventoryTable,
 } from "../../drizzle/schema";
 import { priced, priceOf, spiceWorldStoreId, testDb } from "../setup";
-import { listingDrift, usageDrift } from "../utils/drift";
+import { listingDrift, shelfStockDrift, usageDrift } from "../utils/drift";
 import {
   createLinkedVariant,
   createSessionCookie,
@@ -36,6 +37,7 @@ import {
   expectNoDrift,
   expectSingle,
   file,
+  holdStock,
   inLocale,
   LOCALE,
   merchantStoreId,
@@ -44,6 +46,7 @@ import {
   randomLowerString,
   runBlocked,
   shippingAddress,
+  tenantLocation,
   translated,
 } from "../utils/helper";
 
@@ -188,15 +191,11 @@ const orderOf = async (
         id: Bun.randomUUIDv7(),
         orderItemId,
         inventoryId,
+        locationId: await tenantLocation(tx),
         quantity: quantityPerUnit,
       });
       if (status !== "CANCELLED") {
-        await tx
-          .update(inventoryTable)
-          .set({
-            reserved: sql`${inventoryTable.reserved} + ${quantityPerUnit}`,
-          })
-          .where(eq(inventoryTable.id, inventoryId));
+        await holdStock(tx, inventoryId, quantityPerUnit);
       }
     }
     await refreshListing(tx, [product.id]);
@@ -1295,12 +1294,18 @@ describe.concurrent("Product stock", () => {
     const [variant] = product.variants;
     expectDefined(variant);
     await testDb.db
+      .update(inventoryLevelTable)
+      .set({ onHand: 0 })
+      .where(eq(inventoryLevelTable.inventoryId, stockIdOf(variant)));
+    await testDb.db
       .update(inventoryTable)
       .set({ onHand: 0 })
       .where(eq(inventoryTable.id, stockIdOf(variant)));
     expect(await listingDrift(testDb)).toContain(product.id);
+    expect(await shelfStockDrift(testDb)).toContain(product.id);
     await refreshListing(testDb.db, [product.id]);
     expect(await listingDrift(testDb)).not.toContain(product.id);
+    expect(await shelfStockDrift(testDb)).not.toContain(product.id);
   });
 
   describe("views", () => {

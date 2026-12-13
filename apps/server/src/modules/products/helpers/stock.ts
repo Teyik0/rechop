@@ -23,9 +23,12 @@ import {
   orderTable,
   productTable,
   productVariantTable,
+  stockPoolLocationTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { CatalogBusy } from "../../errors";
+import { moveLevels } from "../../locations/helpers/levels";
+import { leftIn } from "../../locations/helpers/queries";
 import { MAX_RELINKS, RELINKED } from "../constants";
 import { StockNotFound, StockReserved } from "../errors";
 import type * as ProductModel from "../model";
@@ -33,7 +36,7 @@ import { refreshBundleStock } from "./bundle-stock";
 import type { StockMove } from "./listing";
 import {
   available,
-  crossedConsumers,
+  crossedLayers,
   refreshListing,
   refreshPerUnit,
 } from "./listing";
@@ -63,37 +66,34 @@ export async function settle<T>(
 }
 
 export async function updateStock(
-  tx: Pick<Tx, "update">,
+  tx: Pick<Tx, "select" | "insert" | "update">,
   {
     id,
     name,
     adjust = 0,
     lowStockAt,
   }: NonNullable<ProductModel.inventoryOperations["update"]>[number],
-): Promise<StockMove> {
-  const [moved] = await tx
-    .update(inventoryTable)
-    .set({
-      onHand: sql`${inventoryTable.onHand} + ${adjust}`,
-      name,
-      lowStockAt,
-    })
-    .where(eq(inventoryTable.id, id))
-    .returning({
-      after: available.mapWith(Number),
-      lowStockAt: inventoryTable.lowStockAt,
-      lowStockBefore: rowColumn("old", inventoryTable.lowStockAt),
-      productId: inventoryTable.productId,
-    });
-  const after = moved?.after ?? 0;
-  return {
-    id,
-    before: after - adjust,
-    after,
-    lowStockAt: moved?.lowStockAt ?? 0,
-    lowStockBefore: moved?.lowStockBefore ?? 0,
-    productId: moved?.productId ?? null,
-  };
+  locationId: string,
+): Promise<StockMove[]> {
+  const [edited] =
+    name === undefined && lowStockAt === undefined
+      ? []
+      : await tx
+          .update(inventoryTable)
+          .set({ name, lowStockAt })
+          .where(eq(inventoryTable.id, id))
+          .returning({
+            lowStockBefore: rowColumn("old", inventoryTable.lowStockAt),
+          });
+  const moves = await moveLevels(
+    tx,
+    [{ inventoryId: id, locationId, onHand: adjust, reserved: 0 }],
+    [id],
+  );
+  return moves.map((move) => ({
+    ...move,
+    lowStockBefore: edited?.lowStockBefore ?? move.lowStockAt,
+  }));
 }
 
 export async function stockReserved(
@@ -134,16 +134,28 @@ export async function insertInventories(
   tx: Tx,
   productId: string,
   inventories: NonNullable<ProductModel.inventoryOperations["create"]>,
+  locationId: string,
 ): Promise<StockRefs> {
   const rows = inventories.map(({ ref, quantity, ...inventory }) => ({
     ...inventory,
-    onHand: quantity,
+    quantity,
     ref,
     id: Bun.randomUUIDv7(),
     productId,
   }));
   if (rows.length) {
-    await tx.insert(inventoryTable).values(rows.map(({ ref, ...row }) => row));
+    await tx
+      .insert(inventoryTable)
+      .values(rows.map(({ ref, quantity, ...row }) => row));
+    await moveLevels(
+      tx,
+      rows.map(({ id, quantity }) => ({
+        inventoryId: id,
+        locationId,
+        onHand: quantity,
+        reserved: 0,
+      })),
+    );
   }
   return new Map(rows.map(({ ref, id }) => [ref, id]));
 }
@@ -158,6 +170,7 @@ async function writeInventories(
     release = [],
   }: ProductModel.inventoryOperations,
   bundleVariants: string[],
+  locationId: string,
 ) {
   if (deleted.length) {
     await refreshBundleStock(tx, bundleVariants);
@@ -172,9 +185,12 @@ async function writeInventories(
   const moves: StockMove[] = [];
   for (const stock of update) {
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
-    moves.push(await updateStock(tx, stock));
+    moves.push(...(await updateStock(tx, stock, locationId)));
   }
-  return { moves, refs: await insertInventories(tx, productId, create) };
+  return {
+    moves,
+    refs: await insertInventories(tx, productId, create, locationId),
+  };
 }
 
 export const linkedIds = (
@@ -360,6 +376,7 @@ export async function lockProducts(
 export async function adjustedConsumers(
   tx: Tx,
   updates: NonNullable<ProductModel.inventoryOperations["update"]>,
+  locationId: string,
 ) {
   const adjustments = new Map(
     updates.flatMap((update) =>
@@ -368,25 +385,53 @@ export async function adjustedConsumers(
         : [],
     ),
   );
-  const current = adjustments.size
-    ? await tx
-        .select({
-          id: inventoryTable.id,
-          before: available.mapWith(Number),
-          lowStockBefore: inventoryTable.lowStockAt,
-        })
-        .from(inventoryTable)
-        .where(inArray(inventoryTable.id, [...adjustments.keys()]))
-    : [];
-  const { refresh } = await crossedConsumers(
+  if (!adjustments.size) {
+    return [];
+  }
+  const ids = [...adjustments.keys()];
+  const current = await tx
+    .select({
+      id: inventoryTable.id,
+      before: available.mapWith(Number),
+      lowStockBefore: inventoryTable.lowStockAt,
+    })
+    .from(inventoryTable)
+    .where(inArray(inventoryTable.id, ids));
+  const pooled = await tx
+    .select({
+      id: inventoryTable.id,
+      scope: stockPoolLocationTable.stockPoolId,
+      before:
+        sql<number>`min(${leftIn(stockPoolLocationTable.stockPoolId, inventoryTable.id)})`.mapWith(
+          Number,
+        ),
+      holds: sql<boolean>`bool_or(${eq(stockPoolLocationTable.locationId, locationId)})`,
+    })
+    .from(inventoryTable)
+    .innerJoin(
+      stockPoolLocationTable,
+      eq(stockPoolLocationTable.organizationId, inventoryTable.organizationId),
+    )
+    .where(inArray(inventoryTable.id, ids))
+    .groupBy(inventoryTable.id, stockPoolLocationTable.stockPoolId);
+  const lowOf = new Map(current.map((stock) => [stock.id, stock]));
+  const planned = [
+    ...current.map((stock) => ({ ...stock, scope: undefined, holds: true })),
+    ...pooled.map((layer) => ({
+      ...layer,
+      lowStockBefore: lowOf.get(layer.id)?.lowStockBefore ?? 0,
+    })),
+  ];
+  const { refresh } = await crossedLayers(
     tx,
-    current.map(({ id, before, lowStockBefore }) => {
+    planned.map(({ id, before, lowStockBefore, scope, holds }) => {
       const { adjust = 0, lowStockAt = lowStockBefore } =
         adjustments.get(id) ?? {};
       return {
         id,
+        scope,
         before,
-        after: before + adjust,
+        after: before + (holds ? adjust : 0),
         lowStockAt,
         lowStockBefore,
       };
@@ -442,9 +487,11 @@ export async function writeStock(
     unlinked,
     relinked,
     touched,
+    locationId,
     bundleVariants = [],
   }: {
     bundleVariants?: string[];
+    locationId: string;
     relinked: { id: string; attributeValueIds?: string[] }[];
     stockOps?: ProductModel.inventoryOperations;
     touched: string[];
@@ -463,6 +510,7 @@ export async function writeStock(
     productId,
     stockOps,
     bundleVariants,
+    locationId,
   );
   if (unlinked.length) {
     await unlinkAttributeValues(
@@ -475,7 +523,7 @@ export async function writeStock(
   await insertVariants(tx, productId, vOps.create ?? [], refs);
   const shown = await refreshBundleStock(tx, bundleVariants);
   await refreshPerUnit(tx, [...touched, ...refs.values()]);
-  const crossed = await crossedConsumers(tx, moves);
+  const crossed = await crossedLayers(tx, moves);
   const listed = await refreshListing(tx, [
     ...new Set([productId, ...crossed.refresh]),
   ]);

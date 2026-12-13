@@ -13,7 +13,7 @@ import {
   refreshPerUnit,
 } from "@rechop/server/modules/products/helpers/listing";
 import type * as ProductModel from "@rechop/server/modules/products/model";
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
@@ -28,8 +28,10 @@ import {
   categoryTranslationTable,
   imageDeletionTable,
   imageTable,
+  inventoryLevelTable,
   inventoryTable,
   localeTable,
+  locationTable,
   memberTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -39,6 +41,7 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
+  stockPoolTable,
   storeLocaleTable,
   storeTable,
   userTable,
@@ -50,11 +53,13 @@ import {
   bundleStockDrift,
   cartKeyDrift,
   discountUsedDrift,
+  levelDrift,
   listingDrift,
   orderDiscountDrift,
   orderNumberDrift,
   priceListListingDrift,
   reservedDrift,
+  shelfStockDrift,
   usageDrift,
 } from "./drift";
 
@@ -716,6 +721,68 @@ export const tenantPriceList = async (tx: TenantTx) => {
   return created;
 };
 
+export const tenantLocation = async (tx: Pick<TestTx, "select">) => {
+  const [location] = await tx
+    .select({ id: locationTable.id })
+    .from(locationTable)
+    .where(eq(locationTable.organizationId, currentTenant))
+    .orderBy(asc(locationTable.createdAt), asc(locationTable.id))
+    .limit(1);
+  expectDefined(location);
+  return location.id;
+};
+
+export const tenantPool = async (tx: Pick<TestTx, "select">) => {
+  const [pool] = await tx
+    .select({ id: stockPoolTable.id })
+    .from(stockPoolTable)
+    .where(eq(stockPoolTable.organizationId, currentTenant))
+    .orderBy(asc(stockPoolTable.createdAt), asc(stockPoolTable.id))
+    .limit(1);
+  expectDefined(pool);
+  return pool.id;
+};
+
+export const placeStock = async (
+  tx: Pick<TestTx, "select" | "insert">,
+  inventoryIds: string[],
+) => {
+  const locationId = await tenantLocation(tx);
+  await tx.insert(inventoryLevelTable).select(
+    tx
+      .select({
+        inventoryId: inventoryTable.id,
+        locationId: sql<string>`${locationId}::uuid`.as("locationId"),
+        organizationId: inventoryTable.organizationId,
+        onHand: inventoryTable.onHand,
+        reserved: inventoryTable.reserved,
+      })
+      .from(inventoryTable)
+      .where(inArray(inventoryTable.id, inventoryIds)),
+  );
+};
+
+export const holdStock = async (
+  tx: Pick<TestTx, "select" | "update">,
+  inventoryId: string,
+  quantity: number,
+) => {
+  const locationId = await tenantLocation(tx);
+  await tx
+    .update(inventoryLevelTable)
+    .set({ reserved: sql`${inventoryLevelTable.reserved} + ${quantity}` })
+    .where(
+      and(
+        eq(inventoryLevelTable.inventoryId, inventoryId),
+        eq(inventoryLevelTable.locationId, locationId),
+      ),
+    );
+  await tx
+    .update(inventoryTable)
+    .set({ reserved: sql`${inventoryTable.reserved} + ${quantity}` })
+    .where(eq(inventoryTable.id, inventoryId));
+};
+
 export const insertPrices = async (
   tx: TenantTx,
   prices: { variantId: string; amount: number }[],
@@ -751,6 +818,7 @@ export const insertVariant = async (
       onHand: stock,
       lowStockAt,
     });
+    await placeStock(tx, [inventoryId]);
     const [inserted] = await tx
       .insert(productVariantTable)
       .values({ ...variant, id: Bun.randomUUIDv7() })
@@ -865,6 +933,7 @@ export const createSharedVariants = async (
       dimension: "MASS",
       onHand: quantity,
     });
+    await placeStock(tx, [inventoryId]);
     const variants = await tx
       .insert(productVariantTable)
       .values(
@@ -913,6 +982,7 @@ export const createTestStock = async (
     })
     .returning();
   expectDefined(inserted);
+  await placeStock(db, [inserted.id]);
   return inserted;
 };
 
@@ -962,6 +1032,8 @@ export const createLinkedVariant = async (
 export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await listingDrift(testDb)).toEqual([]);
   expect(await priceListListingDrift(testDb)).toEqual([]);
+  expect(await shelfStockDrift(testDb)).toEqual([]);
+  expect(await levelDrift(testDb)).toEqual([]);
   expect(await usageDrift(testDb)).toEqual([]);
   expect(await reservedDrift(testDb)).toEqual([]);
   expect(await discountUsedDrift(testDb)).toEqual([]);
@@ -1013,6 +1085,7 @@ export const merchantStoreId = async (tx: Tx) => {
       name: `Shop ${handle}`,
       priceListId: list.id,
       currency: list.currency,
+      stockPoolId: await tenantPool(tx),
     })
     .returning({ id: storeTable.id });
   expectDefined(created);
@@ -1069,13 +1142,11 @@ export const createTestOrder = async (
       id: Bun.randomUUIDv7(),
       orderItemId,
       inventoryId: variant.inventoryId,
+      locationId: await tenantLocation(tx),
       quantity: 1,
     });
     if (status === "PENDING" || status === "PAID") {
-      await tx
-        .update(inventoryTable)
-        .set({ reserved: 1 })
-        .where(eq(inventoryTable.id, variant.inventoryId));
+      await holdStock(tx, variant.inventoryId, 1);
       await refreshListing(tx, [variant.productId]);
     }
     return order;
@@ -1243,12 +1314,10 @@ export const createMerchantOrder = async (
       id: Bun.randomUUIDv7(),
       orderItemId,
       inventoryId: variant.inventoryId,
+      locationId: await tenantLocation(tx),
       quantity: 1,
     });
-    await tx
-      .update(inventoryTable)
-      .set({ reserved: sql`${inventoryTable.reserved} + 1` })
-      .where(eq(inventoryTable.id, variant.inventoryId));
+    await holdStock(tx, variant.inventoryId, 1);
     await refreshListing(tx, [variant.productId]);
     return order;
   });

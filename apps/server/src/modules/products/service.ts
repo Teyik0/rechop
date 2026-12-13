@@ -46,6 +46,7 @@ import {
   translationProblems,
 } from "../locales/helpers/translations";
 import type * as LocaleModel from "../locales/model";
+import { firstLocation } from "../locations/helpers/queries";
 import { PriceListUnknown } from "../price-lists/errors";
 import { pricedLists } from "../price-lists/helpers/prices";
 import { lockPriceLists, storePricing } from "../price-lists/helpers/queries";
@@ -284,8 +285,8 @@ export const productService = {
               number | null
             >`(select min(${pieces.total}) from ${pieces})`,
             ...bundleOnlyCounts(!shelf),
-            ...(shelf
-              ? { ...shelfColumns, carried: sql<boolean | null>`null` }
+            ...(live
+              ? { ...shelfColumns(live), carried: sql<boolean | null>`null` }
               : storePrices(store)),
           })
           .from(productTable)
@@ -418,7 +419,10 @@ export const productService = {
         });
         return collectionId instanceof Error
           ? collectionId
-          : await pagePicks(tx, collectionId, page);
+          : await pagePicks(tx, collectionId, {
+              ...page,
+              pool: store?.stockPoolId,
+            });
       },
       SNAPSHOT,
     );
@@ -450,21 +454,18 @@ export const productService = {
     return await withTenant(
       organizationId,
       async (tx) => {
-        const product =
-          "id" in key
-            ? ((await find({ id: key.id, status: "PUBLISHED" }, tx)) ??
-              new ProductNotFound())
-            : await bySlug(tx, {
-                slug: key.slug,
-                locale,
-                status: "PUBLISHED",
-              });
-        if (product instanceof Error) {
-          return product;
-        }
         const live = await storePricing(tx, store.id);
         if (live instanceof Error) {
           return live;
+        }
+        const shown = { status: "PUBLISHED", pool: live.stockPoolId } as const;
+        const product =
+          "id" in key
+            ? ((await find({ id: key.id, ...shown }, tx)) ??
+              new ProductNotFound())
+            : await bySlug(tx, { slug: key.slug, locale, ...shown });
+        if (product instanceof Error) {
+          return product;
         }
         const view = await soldBy(tx, live, product);
         return view
@@ -706,6 +707,7 @@ export const productService = {
           if (unpriced) {
             return unpriced;
           }
+          const locationId = await firstLocation(tx);
           const conflict = await stockConflict(tx, {
             linked: linkedIds(variants),
           });
@@ -728,7 +730,7 @@ export const productService = {
             [{ productId: id, texts }],
             locales,
           );
-          const refs = await insertInventories(tx, id, inventories);
+          const refs = await insertInventories(tx, id, inventories, locationId);
           await insertImages(tx, id, images, uploads);
           await insertVariants(tx, id, variants, refs);
           await refreshPerUnit(tx, [...refs.values(), ...linkedIds(variants)]);
@@ -961,6 +963,7 @@ export const productService = {
           if (bundleVariants === RELINKED || bundleVariants instanceof Error) {
             return bundleVariants;
           }
+          const locationId = await firstLocation(tx);
           const [updated] = await tx
             .update(productTable)
             .set({
@@ -1004,6 +1007,7 @@ export const productService = {
             relinked,
             touched: [...held, ...linked],
             bundleVariants,
+            locationId,
           });
           packaged = await packsHoldingStock(
             tx,

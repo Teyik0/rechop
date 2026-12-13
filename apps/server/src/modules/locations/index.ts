@@ -1,0 +1,223 @@
+import { betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
+import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
+import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
+import { furinInvalidate } from "@teyik0/furin";
+import { Elysia } from "elysia";
+
+import { mcpPlugin } from "../mcp/tools";
+import * as LocationModel from "./model";
+import { locationService, stockPoolService } from "./service";
+
+export const locationRouter = new Elysia({
+  normalize: false,
+  name: "locations",
+  prefix: "/locations",
+  tags: ["Stock locations"],
+})
+  .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
+  .use(betterAuthPlugin)
+  .use(furinInvalidate())
+  .use(mcpPlugin)
+  .get(
+    "/",
+    {
+      member: true,
+      response: { 200: LocationModel.locationList },
+      mcp: {
+        name: "list_locations",
+        description:
+          "List the organization's stock locations, oldest first: a warehouse or a shop that holds stock. Each inventory holds a quantity at each location (list_inventory_levels), and pools lists the stock pools that sell what the location holds. The first location is where a quantity goes when no locationId is sent.",
+      },
+    },
+    async ({ organizationId }) =>
+      await locationService.list({ organizationId }),
+  )
+  .post(
+    "/",
+    {
+      member: true,
+      body: LocationModel.postBody,
+      response: { 201: LocationModel.locationResult },
+      mcp: {
+        name: "create_location",
+        description:
+          'Create a stock location. It holds nothing and no store sells from it until stock is moved there (transfer_stock, update_inventory) and a stock pool lists it (update_stock_pool). Example: { name: "Entrepôt Lyon" }.',
+      },
+    },
+    async ({ body, invalidate, organizationId }) => {
+      const outcome = await locationService.post({ ...body, organizationId });
+      if (!(outcome instanceof Error)) {
+        invalidate("/locations");
+      }
+      return outcome;
+    },
+  )
+  .get(
+    "/:locationId",
+    {
+      member: true,
+      params: LocationModel.locationParams,
+      response: { 200: LocationModel.locationResult },
+    },
+    async ({ params, organizationId }) =>
+      await locationService.get({ ...params, organizationId }),
+  )
+  .patch(
+    "/:locationId",
+    {
+      member: true,
+      params: LocationModel.locationParams,
+      body: LocationModel.patchBody,
+      response: { 200: LocationModel.locationResult },
+      mcp: {
+        name: "update_location",
+        description: "Rename a stock location.",
+      },
+    },
+    async ({ params, body, invalidate, organizationId }) => {
+      const outcome = await locationService.patch({
+        ...params,
+        ...body,
+        organizationId,
+      });
+      if (!(outcome instanceof Error)) {
+        invalidate("/locations");
+        invalidate("/inventories/:id/levels");
+        invalidate("/orders/:id");
+      }
+      return outcome;
+    },
+  )
+  .delete(
+    "/:locationId",
+    {
+      member: true,
+      params: LocationModel.locationParams,
+      mcp: {
+        name: "delete_location",
+        description:
+          "Delete a stock location that holds no stock and shipped no order. Transfer its stock first (transfer_stock). The organization keeps at least one location.",
+      },
+    },
+    async ({ params, invalidate, organizationId }) => {
+      const outcome = await locationService.delete({
+        ...params,
+        organizationId,
+      });
+      if (!(outcome instanceof Error)) {
+        invalidate("/locations");
+        invalidate("/stock-pools");
+        invalidate("/inventories/:id/levels");
+      }
+      return outcome;
+    },
+  );
+
+export const stockPoolRouter = new Elysia({
+  normalize: false,
+  name: "stock-pools",
+  prefix: "/stock-pools",
+  tags: ["Stock pools"],
+})
+  .use(drizzleErrorPlugin)
+  .use(validationErrorPlugin)
+  .use(betterAuthPlugin)
+  .use(furinInvalidate())
+  .use(mcpPlugin)
+  .get(
+    "/",
+    {
+      member: true,
+      response: { 200: LocationModel.stockPoolList },
+      mcp: {
+        name: "list_stock_pools",
+        description:
+          "List the organization's stock pools: the ordered locations each one sells from and the stores that sell from it. What a store can sell of a stock is the sum of what its pool's locations hold, and its orders take from them in order.",
+      },
+    },
+    async ({ organizationId }) =>
+      await stockPoolService.list({ organizationId }),
+  )
+  .post(
+    "/",
+    {
+      member: true,
+      body: LocationModel.poolPostBody,
+      response: { 201: LocationModel.stockPoolResult },
+      mcp: {
+        name: "create_stock_pool",
+        description:
+          'Create a stock pool from an ordered list of locations, then point stores at it with update_store (stockPoolId). Example: { name: "Europe", locations: ["<location id>"] }.',
+      },
+    },
+    async ({ body, invalidate, organizationId }) => {
+      const outcome = await stockPoolService.post({ ...body, organizationId });
+      if (!(outcome instanceof Error)) {
+        invalidate("/stock-pools");
+        invalidate("/locations");
+      }
+      return outcome;
+    },
+  )
+  .get(
+    "/:stockPoolId",
+    {
+      member: true,
+      params: LocationModel.stockPoolParams,
+      response: { 200: LocationModel.stockPoolResult },
+    },
+    async ({ params, organizationId }) =>
+      await stockPoolService.get({ ...params, organizationId }),
+  )
+  .patch(
+    "/:stockPoolId",
+    {
+      member: true,
+      params: LocationModel.stockPoolParams,
+      body: LocationModel.poolPatchBody,
+      response: { 200: LocationModel.stockPoolResult },
+      mcp: {
+        name: "update_stock_pool",
+        description:
+          "Rename a stock pool or replace its ordered list of locations: locations is sent whole, in the order orders take from them. The stores of the pool sell at once what the new list holds.",
+      },
+    },
+    async ({ params, body, invalidate, organizationId }) => {
+      const outcome = await stockPoolService.patch({
+        ...params,
+        ...body,
+        organizationId,
+      });
+      if (!(outcome instanceof Error)) {
+        invalidate("/stock-pools");
+        invalidate("/locations");
+        invalidate("/products");
+        invalidate("/stores/:storeId/products");
+      }
+      return outcome;
+    },
+  )
+  .delete(
+    "/:stockPoolId",
+    {
+      member: true,
+      params: LocationModel.stockPoolParams,
+      mcp: {
+        name: "delete_stock_pool",
+        description:
+          "Delete a stock pool no store sells from: move its stores to another pool first (update_store). Its locations and their stock stay. The organization keeps at least one pool.",
+      },
+    },
+    async ({ params, invalidate, organizationId }) => {
+      const outcome = await stockPoolService.delete({
+        ...params,
+        organizationId,
+      });
+      if (!(outcome instanceof Error)) {
+        invalidate("/stock-pools");
+        invalidate("/locations");
+      }
+      return outcome;
+    },
+  );

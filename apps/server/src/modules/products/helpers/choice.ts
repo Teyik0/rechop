@@ -25,6 +25,7 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
+import { leftIn } from "../../locations/helpers/queries";
 import type { ChoiceDraw, ChoiceFill } from "./fill";
 import type { StockMove } from "./listing";
 import { drawsReady, readyStockId } from "./ready";
@@ -79,13 +80,22 @@ const pickable = (collectionId: SQLWrapper) => {
   );
 };
 
-function drawsOf(tx: Pick<Tx, "select">, among: Among) {
+export interface DrawPool {
+  id: string;
+  organizationId?: string;
+}
+
+function drawsOf(tx: Pick<Tx, "select">, among: Among, pool?: DrawPool) {
+  const left = pool ? leftIn(pool.id, inventoryTable.id) : available;
   const member = alias(productTable, "member");
   const { componentVariantId, inventoryId, collectionId } =
     bundleSlotOptionTable;
   const inPacks = and(
     eq(bundleSlotOptionTable.slotId, bundleSlotTable.id),
     among(bundleSlotTable.bundleProductId),
+    pool?.organizationId
+      ? eq(bundleSlotTable.organizationId, pool.organizationId)
+      : undefined,
     isChoice(bundleSlotTable.bundleVariantId),
   );
   const slotColumns = {
@@ -147,8 +157,8 @@ function drawsOf(tx: Pick<Tx, "select">, among: Among) {
         sql<number>`coalesce(${variantInventoryTable.quantityPerUnit}, 1)`.as(
           "drawPerUnit",
         ),
-      left: sql<number | null>`${available}`.as("drawLeft"),
-      low: sql<boolean | null>`${available} <= ${inventoryTable.lowStockAt}`.as(
+      left: sql<number | null>`${left}`.as("drawLeft"),
+      low: sql<boolean | null>`${left} <= ${inventoryTable.lowStockAt}`.as(
         "drawLow",
       ),
     })
@@ -163,8 +173,9 @@ function drawsOf(tx: Pick<Tx, "select">, among: Among) {
 export async function choiceDraws(
   tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct">,
   among: Among,
+  pool?: DrawPool,
 ): Promise<ChoiceDraw[]> {
-  const draws = tx.$with("draws").as(drawsOf(tx, among));
+  const draws = tx.$with("draws").as(drawsOf(tx, among, pool));
   const demand = tx.$with("demand").as(
     tx
       .select({
@@ -199,6 +210,9 @@ export async function choiceDraws(
     .where(
       and(
         among(bundleSlotTable.bundleProductId),
+        pool?.organizationId
+          ? eq(bundleSlotTable.organizationId, pool.organizationId)
+          : undefined,
         isChoice(bundleSlotTable.bundleVariantId),
         sql`${bundleSlotTable.id} not in (${settled})`,
       ),

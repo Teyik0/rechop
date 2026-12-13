@@ -13,12 +13,7 @@ export const LISTED = [
   "stockRatio",
 ] as const;
 
-export const PRICE_LISTED = [
-  "stockState",
-  "variantCount",
-  "priceMin",
-  "priceMax",
-] as const;
+export const PRICE_LISTED = ["variantCount", "priceMin", "priceMax"] as const;
 export const SEARCH_WORDS = /\s+/u;
 
 export const PACK_CONFLICTS = {

@@ -16,10 +16,10 @@ import type { Applied, Offer } from "../../discounts/helpers/engine";
 import { applyOffers, giftItems, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
+import { leftIn } from "../../locations/helpers/queries";
 import { MAX_PRICE } from "../../price-lists/constants";
 import type { currency, StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
-import { available } from "../../products/helpers/listing";
 import { readyStocksOf } from "../../products/helpers/ready";
 import { variantLabel } from "../../products/helpers/variants";
 import { carries } from "../../stores/helpers/assortment";
@@ -111,13 +111,13 @@ export const readCovers = (tx: Tx, productIds: string[]) =>
     .where(inArray(imageTable.productId, productIds))
     .orderBy(asc(imageTable.productId), asc(imageTable.position));
 
-export const readStock = (tx: Tx, variantIds: string[]) =>
+export const readStock = (tx: Tx, variantIds: string[], pool: string) =>
   tx
     .select({
       variantId: variantInventoryTable.variantId,
       inventoryId: variantInventoryTable.inventoryId,
       quantityPerUnit: variantInventoryTable.quantityPerUnit,
-      left: available.mapWith(Number),
+      left: leftIn(pool, inventoryTable.id).mapWith(Number),
     })
     .from(variantInventoryTable)
     .innerJoin(
@@ -132,7 +132,7 @@ export async function readLines(
   locale: languageCode,
   store: StorePricing,
 ) {
-  const { priceListId, currency: sold } = store;
+  const { priceListId, currency: sold, stockPoolId: pool } = store;
   const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
   if (!variantIds.length) {
     return {
@@ -153,7 +153,11 @@ export async function readLines(
       ),
     ),
   ];
-  const links = await readStock(tx, [...variantIds, ...planVariants(plans)]);
+  const links = await readStock(
+    tx,
+    [...variantIds, ...planVariants(plans)],
+    pool,
+  );
   const packs = [
     ...new Set(
       items.flatMap(({ key, variantId }) =>
@@ -161,7 +165,7 @@ export async function readLines(
       ),
     ),
   ];
-  const ready = await readyStocksOf(tx, packs);
+  const ready = await readyStocksOf(tx, packs, pool);
   return {
     currency: sold,
     rows: await readCart(tx, variantIds, locale, store),
@@ -171,7 +175,7 @@ export async function readLines(
       ? await tx
           .select({
             inventoryId: inventoryTable.id,
-            left: available.mapWith(Number),
+            left: leftIn(pool, inventoryTable.id).mapWith(Number),
           })
           .from(inventoryTable)
           .where(inArray(inventoryTable.id, direct))

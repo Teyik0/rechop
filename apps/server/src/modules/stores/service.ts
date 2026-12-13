@@ -9,8 +9,8 @@ import {
   storeLocaleTable,
   storeTable,
 } from "../../../drizzle/schema";
+import { firstPool } from "../locations/helpers/queries";
 import { PriceListUnknown, StoreCurrencyMismatch } from "../price-lists/errors";
-import { lockPriceLists } from "../price-lists/helpers/queries";
 import {
   StoreHandleReserved,
   StoreHandleTaken,
@@ -27,6 +27,7 @@ import {
   readStores,
   servedLocales,
 } from "./helpers/queries";
+import { editedStore, lockSources } from "./helpers/writes";
 import type * as StoreModel from "./model";
 
 export const storeService = {
@@ -54,6 +55,7 @@ export const storeService = {
     defaultLocale,
     priceListId,
     assortment,
+    stockPoolId,
   }: StoreModel.postBody & { organizationId: string }) {
     const store = await catchConstraints(
       [StoreHandleTaken, StoreHandleReserved, PriceListUnknown],
@@ -63,8 +65,10 @@ export const storeService = {
         if (offline.length > 0) {
           return new StoreLocaleOffline("locales", offline);
         }
-        const unknown = await lockPriceLists(tx, [priceListId], {
-          field: "priceListId",
+        const pool = stockPoolId ?? (await firstPool(tx));
+        const unknown = await lockSources(tx, {
+          priceListId,
+          stockPoolId: pool,
         });
         if (unknown) {
           return unknown;
@@ -81,6 +85,7 @@ export const storeService = {
               assortment: sql`${assortment ?? "ALL"}::"Assortment"`.as(
                 "assortment",
               ),
+              stockPoolId: sql`${pool ?? null}::uuid`.as("stockPoolId"),
             })
             .from(priceListTable)
             .where(eq(priceListTable.id, priceListId)),
@@ -108,6 +113,7 @@ export const storeService = {
     priceListId,
     currency,
     assortment,
+    stockPoolId,
     products = {},
   }: StoreModel.storeParams &
     StoreModel.patchBody & { organizationId: string }) {
@@ -121,6 +127,7 @@ export const storeService = {
             priceListId: storeTable.priceListId,
             currency: storeTable.currency,
             assortment: storeTable.assortment,
+            stockPoolId: storeTable.stockPoolId,
           })
           .from(storeTable)
           .where(
@@ -133,9 +140,7 @@ export const storeService = {
         if (!store) {
           return new StoreNotFound();
         }
-        const unknown =
-          priceListId &&
-          (await lockPriceLists(tx, [priceListId], { field: "priceListId" }));
+        const unknown = await lockSources(tx, { priceListId, stockPoolId });
         if (unknown) {
           return unknown;
         }
@@ -153,31 +158,23 @@ export const storeService = {
           return unknownProduct;
         }
         const localesChanged = await writeLocales(tx, storeId, plan);
-        const repriced =
-          (priceListId ?? store.priceListId) !== store.priceListId;
-        const mode = assortment ?? store.assortment;
-        const reset = mode !== store.assortment;
+        const { next, moved } = editedStore(store, {
+          name,
+          priceListId,
+          currency,
+          assortment,
+          stockPoolId,
+        });
         const assorted = await writeAssortment(tx, storeId, {
           ...products,
-          assortment: mode,
-          reset,
+          assortment: next.assortment,
+          reset: next.assortment !== store.assortment,
         });
-        const changed =
-          (name !== undefined && name !== store.name) ||
-          localesChanged ||
-          repriced ||
-          reset ||
-          assorted ||
-          (currency ?? store.currency) !== store.currency;
+        const changed = moved || localesChanged || assorted;
         if (changed) {
           await tx
             .update(storeTable)
-            .set({
-              name: name ?? store.name,
-              priceListId: priceListId ?? store.priceListId,
-              currency: currency ?? store.currency,
-              assortment: mode,
-            })
+            .set(next)
             .where(eq(storeTable.id, storeId));
         }
         const result = await readStore(tx, organizationId, storeId);

@@ -7,6 +7,7 @@ import {
   count,
   eq,
   exists,
+  gt,
   inArray,
   is,
   like,
@@ -38,9 +39,11 @@ import {
   collectionTable,
   collectionTranslationTable,
   imageTable,
+  inventoryLevelTable,
   inventoryTable,
   invitationTable,
   localeTable,
+  locationTable,
   memberTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -53,6 +56,7 @@ import {
   productTranslationTable,
   productVariantTable,
   sessionTable,
+  stockPoolTable,
   storeLocaleTable,
   storeOrderCounterTable,
   storeTable,
@@ -618,8 +622,21 @@ function seedProducts(
   );
 }
 
+const STOCK = { poolId: "", locationId: "" };
+
 async function seedStore(tx: Tx, organizationId: string) {
   await setTenant(tx, organizationId);
+  const [pool] = await tx
+    .select({ id: stockPoolTable.id })
+    .from(stockPoolTable);
+  const [location] = await tx
+    .select({ id: locationTable.id })
+    .from(locationTable);
+  if (!(pool && location)) {
+    throw new Error("The organization has no stock pool or location.");
+  }
+  STOCK.poolId = pool.id;
+  STOCK.locationId = location.id;
   const id = nextId();
   await tx.insert(priceListTable).values({
     id: PRICING.priceListId,
@@ -631,6 +648,7 @@ async function seedStore(tx: Tx, organizationId: string) {
     handle: "spice-world",
     name: "Spice World",
     ...PRICING,
+    stockPoolId: STOCK.poolId,
   });
   await tx.insert(storeLocaleTable).values(
     LOCALES.map((locale) => ({
@@ -792,7 +810,7 @@ async function seedLines(
     ? await readPlans(tx, keyed, LOCALE, PRICING)
     : (new Map() as Plans);
   const unread = planVariants(plans).filter((id) => !stockRows.has(id));
-  const read = unread.length ? await readStock(tx, unread) : [];
+  const read = unread.length ? await readStock(tx, unread, STOCK.poolId) : [];
   if (read.length) {
     for (const [variantId, found] of Map.groupBy(
       read,
@@ -875,11 +893,12 @@ async function seedOrders(
         ...PRICING,
         id: storeId,
         assortment: "ALL",
+        stockPoolId: STOCK.poolId,
       })
     ).map((row) => [row.id, row]),
   );
   const stockRows = Map.groupBy(
-    (await readStock(tx, [...variantIds, ...packIds]))
+    (await readStock(tx, [...variantIds, ...packIds], STOCK.poolId))
       .toSorted((a, b) => a.inventoryId.localeCompare(b.inventoryId))
       .map((link) => ({ ...link, left: Number.POSITIVE_INFINITY })),
     ({ variantId }) => variantId,
@@ -945,6 +964,10 @@ async function seedOrders(
         totalAmount: cart.subtotalAmount + cart.shippingAmount,
       },
       ...rows,
+      stock: rows.stock.map((link) => ({
+        ...link,
+        locationId: STOCK.locationId,
+      })),
     });
   }
   orders.sort(
@@ -1029,7 +1052,12 @@ async function seedCarts(
     tx,
     carts.flatMap(({ userId, lines }) => keyedLines(userId, lines)),
     LOCALE,
-    { ...PRICING, id: storeId, assortment: "ALL" },
+    {
+      ...PRICING,
+      id: storeId,
+      assortment: "ALL",
+      stockPoolId: STOCK.poolId,
+    },
   );
   const stocked = carts.map(({ userId, lines }) => ({
     userId,
@@ -1068,6 +1096,24 @@ function fitStock(
   }
   return kept.map(({ key, ...line }) => line);
 }
+
+const placeStock = (tx: Tx) =>
+  tx.insert(inventoryLevelTable).select(
+    tx
+      .select({
+        inventoryId: inventoryTable.id,
+        locationId: sql<string>`${locationTable.id}`.as("locationId"),
+        organizationId: inventoryTable.organizationId,
+        onHand: inventoryTable.onHand,
+        reserved: inventoryTable.reserved,
+      })
+      .from(inventoryTable)
+      .innerJoin(
+        locationTable,
+        eq(locationTable.organizationId, inventoryTable.organizationId),
+      )
+      .where(gt(inventoryTable.onHand, 0)),
+  );
 
 function holdOpenOrders(tx: Tx) {
   const held = tx.$with("held").as(
@@ -2069,11 +2115,12 @@ async function seedCatalog(
   console.log(
     `  · ${placed.toLocaleString()} orders placed, ${withPacks.toLocaleString()} with a pack, ${withChoices.toLocaleString()} with chosen contents`,
   );
+  await step("reserved stock", holdOpenOrders(tx));
+  await step("stock levels", placeStock(tx));
   const carts = await step("carts", seedCarts(tx, customers, sellable, packed));
   console.log(
     `  · ${carts.carts.toLocaleString()} carts, ${carts.withChoices.toLocaleString()} holding a pack with chosen contents`,
   );
-  await step("reserved stock", holdOpenOrders(tx));
   await analyze(tx);
   await step("stock per unit", refreshPerUnit(tx));
   await step("listing columns", refreshListing(tx));

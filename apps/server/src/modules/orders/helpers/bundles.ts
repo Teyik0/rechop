@@ -548,7 +548,13 @@ export function orderRows(
 
 export async function insertOrderRows(
   tx: Tx,
-  { items, children, stock }: ReturnType<typeof orderRows>,
+  {
+    items,
+    children,
+    stock,
+  }: Omit<ReturnType<typeof orderRows>, "stock"> & {
+    stock: (typeof orderItemInventoryTable.$inferInsert)[];
+  },
 ) {
   await tx.insert(orderItemTable).values(items);
   if (children.length) {

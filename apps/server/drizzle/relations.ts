@@ -16,6 +16,11 @@ const tables = {
   productListing: schema.productListingTable,
   priceListListing: schema.priceListListingTable,
   storeProduct: schema.storeProductTable,
+  location: schema.locationTable,
+  stockPool: schema.stockPoolTable,
+  stockPoolLocation: schema.stockPoolLocationTable,
+  inventoryLevel: schema.inventoryLevelTable,
+  shelfStock: schema.shelfStockTable,
   productVariant: schema.productVariantTable,
   price: schema.priceTable,
   inventory: schema.inventoryTable,
@@ -277,6 +282,11 @@ export const relations = defineRelations(tables, (r) => ({
     item: r.one.orderItem({
       from: r.orderItemInventory.orderItemId,
       to: r.orderItem.id,
+      optional: false,
+    }),
+    location: r.one.location({
+      from: r.orderItemInventory.locationId,
+      to: r.location.id,
       optional: false,
     }),
   },

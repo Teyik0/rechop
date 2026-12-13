@@ -4,6 +4,7 @@ import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin"
 import { furinInvalidate } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
+import { MAX_LOCATIONS } from "../locations/constants";
 import { mcpPlugin } from "../mcp/tools";
 import { t, TAKE_MAX, uuidGuard } from "../shared";
 import * as InventoryModel from "./model";
@@ -61,7 +62,7 @@ export const inventoryRouter = new Elysia({
       mcp: {
         name: "create_inventory",
         description:
-          "Create a shared stock. quantity and lowStockAt are in the stock's base unit: piece, mg, ml, mm or mm².",
+          "Create a shared stock. quantity and lowStockAt are in the stock's base unit: piece, mg, ml, mm or mm². quantity goes to locationId, or to the organization's first location.",
       },
     },
     async ({ body, invalidate, organizationId }) => {
@@ -78,15 +79,16 @@ export const inventoryRouter = new Elysia({
     {
       member: true,
       params: InventoryModel.assemblyParams,
+      query: InventoryModel.assemblyQuery,
       response: { 200: InventoryModel.assemblyResult },
       mcp: {
         name: "get_pack_recipe",
         description:
-          "Read what one variant of a fixed pack takes from each stock, how many more packs the stocks can make now and how many ready-made packs are left, before assemble_packs.",
+          "Read what one variant of a fixed pack takes from each stock, how many more packs the stocks of one location can make now and how many ready-made packs that location has left, before assemble_packs. locationId defaults to the organization's first location.",
       },
     },
-    async ({ params, organizationId }) =>
-      await inventoryService.recipe({ ...params, organizationId }),
+    async ({ params, query, organizationId }) =>
+      await inventoryService.recipe({ ...params, ...query, organizationId }),
   )
   .post(
     "/assembly/:variantId",
@@ -98,7 +100,7 @@ export const inventoryRouter = new Elysia({
       mcp: {
         name: "assemble_packs",
         description:
-          "Assemble ready-made packs ahead of orders: take quantity packs' worth of each item out of their stocks and add quantity to the pack variant's own ready-made stock, created on the first assembly. Orders take ready-made packs first. Only a fixed pack variant can be assembled, and its slots cannot change while ready-made packs are left. Undo with disassemble_packs.",
+          "Assemble ready-made packs ahead of orders: take quantity packs' worth of each item out of their stocks and add quantity to the pack variant's own ready-made stock, created on the first assembly. Packs are assembled from the stock of one location, into that location: locationId, or the organization's first location. Orders take ready-made packs first. Only a fixed pack variant can be assembled, and its slots cannot change while ready-made packs are left. Undo with disassemble_packs.",
       },
     },
     async ({ params, body, invalidate, organizationId }) => {
@@ -130,7 +132,7 @@ export const inventoryRouter = new Elysia({
       mcp: {
         name: "disassemble_packs",
         description:
-          "Take ready-made packs apart: remove quantity from the pack variant's ready-made stock and put each item back into its stock, as the pack's recipe reads now. Only ready-made packs no order holds can be taken apart.",
+          "Take ready-made packs apart: remove quantity from the pack variant's ready-made stock and put each item back into its stock, at the same location (locationId, or the organization's first location), as the pack's recipe reads now. Only ready-made packs no order holds can be taken apart.",
       },
     },
     async ({ params, body, invalidate, organizationId }) => {
@@ -190,7 +192,7 @@ export const inventoryRouter = new Elysia({
       mcp: {
         name: "update_inventory",
         description:
-          "Either rename, adjust by a signed delta or change lowStockAt; or set the absolute count after a stock take. Not both.",
+          "Either rename, adjust by a signed delta or change lowStockAt; or set the absolute count after a stock take. Not both. adjust and count apply to one stock location: locationId, or the organization's first location (list_locations). count sets what that location holds; list_inventory_levels reads each location. Move stock between locations with transfer_stock.",
       },
     },
     async ({ params, body, invalidate, organizationId }) => {
@@ -206,6 +208,52 @@ export const inventoryRouter = new Elysia({
         invalidate("/inventories");
         invalidate("/inventories/facets");
         invalidate("/inventories/:id");
+        invalidate("/inventories/assembly/:variantId");
+      }
+      return outcome;
+    },
+  )
+  .get(
+    "/:id/levels",
+    {
+      member: true,
+      response: {
+        200: t.Array(InventoryModel.stockLevel, { maxItems: MAX_LOCATIONS }),
+      },
+      mcp: {
+        name: "list_inventory_levels",
+        description:
+          "List what each stock location holds of an inventory: on hand, reserved by open orders, and quantity still sellable. Every location is listed, with zeros where it holds none.",
+      },
+    },
+    async ({ params, organizationId }) =>
+      await inventoryService.levels({ ...params, organizationId }),
+  )
+  .post(
+    "/:id/transfers",
+    {
+      member: true,
+      body: InventoryModel.transferBody,
+      response: { 200: InventoryModel.inventoryResult },
+      mcp: {
+        name: "transfer_stock",
+        description:
+          'Move quantity of an inventory from one stock location to another, in one step. Only stock no open order holds can move. The total does not change; what each store can sell follows the locations of its stock pool. Example: { id, from: "<location id>", to: "<location id>", quantity: 12 }.',
+      },
+    },
+    async ({ params, body, invalidate, organizationId }) => {
+      const outcome = await inventoryService.transfer({
+        ...params,
+        ...body,
+        organizationId,
+      });
+      if (!(outcome instanceof Error)) {
+        invalidate("/products");
+        invalidate("/stores/:storeId/products");
+        invalidate("/products/facets");
+        invalidate("/inventories");
+        invalidate("/inventories/:id");
+        invalidate("/inventories/:id/levels");
         invalidate("/inventories/assembly/:variantId");
       }
       return outcome;

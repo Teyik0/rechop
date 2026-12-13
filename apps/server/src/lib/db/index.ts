@@ -41,6 +41,7 @@ export async function storeShop(storeId: string) {
     priceListId: string;
     currency: currency;
     assortment: assortment;
+    stockPoolId: string;
     locales: { code: languageCode; isDefault: boolean }[];
   }>(sql`select * from store_shop(${storeId})`);
   return store;

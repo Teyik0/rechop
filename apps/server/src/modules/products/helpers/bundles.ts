@@ -10,6 +10,7 @@ import {
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import { patchProblem } from "../../errors";
+import { firstLocation } from "../../locations/helpers/queries";
 import { lockPriceLists } from "../../price-lists/helpers/queries";
 import { RELINKED } from "../constants";
 import { ProductInBundle } from "../errors";
@@ -245,6 +246,7 @@ export async function lockSinglePatch(
   if (unpriced) {
     return unpriced;
   }
+  const locationId = await firstLocation(tx);
   const bundles = await bundlesOf(tx, restocked);
   const bundleVariants = bundles.map((bundle) => bundle.variantId);
   const drawn = await drawnBy(tx, bundleVariants);
@@ -268,7 +270,7 @@ export async function lockSinglePatch(
   await lockProducts(tx, [
     productId,
     ...(packs || []),
-    ...(await adjustedConsumers(tx, stockUpdates)),
+    ...(await adjustedConsumers(tx, stockUpdates, locationId)),
     ...bundles.map((bundle) => bundle.productId),
   ]);
   if (

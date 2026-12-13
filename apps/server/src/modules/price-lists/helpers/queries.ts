@@ -117,6 +117,7 @@ export async function storePricing(
       priceListId: storeTable.priceListId,
       currency: storeTable.currency,
       assortment: storeTable.assortment,
+      stockPoolId: storeTable.stockPoolId,
     })
     .from(storeTable)
     .where(eq(storeTable.id, storeId));
