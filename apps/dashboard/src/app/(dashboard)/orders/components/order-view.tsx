@@ -26,12 +26,13 @@ import {
   CheckIcon,
   CopyIcon,
   ExternalLinkIcon,
+  MapPinIcon,
   PackageCheckIcon,
   TruckIcon,
   XIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { ROW_LINK } from "../../../../components/row-link";
@@ -445,12 +446,76 @@ function Progress({ order }: { order: Order }) {
   );
 }
 
+type Line = Pick<Order["items"][number], "quantity" | "shipsFrom">;
+
+const shipmentsOf = ({ quantity, shipsFrom }: Line) => {
+  const takenPerStock = new Map<string, number>();
+  for (const { inventoryId, quantity: taken } of shipsFrom) {
+    const stock = inventoryId ?? "";
+    takenPerStock.set(stock, (takenPerStock.get(stock) ?? 0) + taken);
+  }
+  const places = new Map<string, { name: string; units: Set<number> }>();
+  for (const { inventoryId, locationId, name, quantity: taken } of shipsFrom) {
+    const total = takenPerStock.get(inventoryId ?? "") || 1;
+    const place = places.get(locationId) ?? { name, units: new Set() };
+    place.units.add(Math.round((taken * quantity) / total));
+    places.set(locationId, place);
+  }
+  return [...places].map(([locationId, { name, units }]) => ({
+    locationId,
+    name,
+    units: units.size === 1 ? [...units][0] : undefined,
+  }));
+};
+
+const locationsOf = (lines: Line[]) =>
+  new Set(lines.flatMap(({ shipsFrom }) => shipsFrom.map((s) => s.locationId)));
+
+const shipsPerLine = (item: Order["items"][number]) =>
+  item.children.length > 0 && locationsOf([item, ...item.children]).size > 1;
+
+const wholeLine = (item: Order["items"][number]): Line => ({
+  quantity: item.quantity,
+  shipsFrom: [item, ...item.children].flatMap(({ shipsFrom }) => shipsFrom),
+});
+
+function ItemShipsFrom({ item }: { item: Order["items"][number] }) {
+  return <ShipsFrom line={shipsPerLine(item) ? item : wholeLine(item)} />;
+}
+
+function ShipsFrom({ line }: { line: Line }) {
+  const shipments = shipmentsOf(line);
+  if (!shipments.length) {
+    return null;
+  }
+  const split = shipments.length > 1;
+  return (
+    <span className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">
+      <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
+      <span className="truncate">
+        Ships from{" "}
+        {shipments.map(({ locationId, name, units }, index) => (
+          <Fragment key={locationId}>
+            {index ? " · " : null}
+            <span className="text-foreground">{name}</span>
+            {split && units !== undefined ? (
+              <span className="tabular-nums"> × {formatCount(units)}</span>
+            ) : null}
+          </Fragment>
+        ))}
+      </span>
+    </span>
+  );
+}
+
 function PackContents({
   currency,
   item,
+  perLine,
 }: {
   currency: Order["currency"];
   item: Order["items"][number];
+  perLine: boolean;
 }) {
   return (
     <table className="mt-2 ml-15 w-[calc(100%-3.75rem)] text-xs tabular-nums">
@@ -486,6 +551,11 @@ function PackContents({
                 <span className="font-mono text-[11px]">
                   {" "}
                   {child.variantSku}
+                </span>
+              ) : null}
+              {perLine ? (
+                <span className="ml-3.5 block">
+                  <ShipsFrom line={child} />
                 </span>
               ) : null}
             </td>
@@ -586,6 +656,7 @@ function Items({ order }: { order: Order }) {
                     {item.variantSku}
                   </span>
                 ) : null}
+                <ItemShipsFrom item={item} />
               </div>
               <div className="flex shrink-0 flex-col items-end tabular-nums">
                 <span className="font-medium">
@@ -603,7 +674,11 @@ function Items({ order }: { order: Order }) {
               </div>
             </div>
             {item.children.length ? (
-              <PackContents currency={order.currency} item={item} />
+              <PackContents
+                currency={order.currency}
+                item={item}
+                perLine={shipsPerLine(item)}
+              />
             ) : null}
           </li>
         ))}

@@ -23,6 +23,7 @@ import { LoadMore } from "../../../../components/load-more";
 import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
 import { formatCount, formatStock } from "../../../../lib/format";
+import { StockLocations } from "./stock-locations";
 import type { StocksQuery } from "./stocks-table";
 import { Restock, StockDialog } from "./stocks-table";
 
@@ -113,6 +114,8 @@ function Loaded({ id }: { id: string }) {
             </div>
           ))}
         </dl>
+
+        <StockLocations stock={stock} />
 
         {stock.usedBy.variants ? (
           <section aria-label="Products" className="grid gap-2">
