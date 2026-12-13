@@ -26,7 +26,6 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
-  storeTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import {
@@ -40,6 +39,7 @@ import {
 } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import { LANGUAGES } from "../../locales/model";
+import { storePricing } from "../../price-lists/helpers/queries";
 import type { StorePricing } from "../../price-lists/model";
 import { priceMapOf } from "../../price-lists/model";
 import { carries } from "../../stores/helpers/assortment";
@@ -229,7 +229,7 @@ export async function pricedStore(
   },
 ) {
   if (shelf) {
-    return shelf;
+    return await storePricing(tx, shelf.id);
   }
   if (!storeId) {
     if (assortment) {
@@ -237,16 +237,30 @@ export async function pricedStore(
     }
     return sortsByPrice(sortBy) ? new PriceSortWithoutStore() : undefined;
   }
-  const [store] = await tx
-    .select({
-      id: storeTable.id,
-      priceListId: storeTable.priceListId,
-      assortment: storeTable.assortment,
-    })
-    .from(storeTable)
-    .where(eq(storeTable.id, storeId));
-  return store ?? new ListingStoreNotFound(storeId);
+  const store = await storePricing(tx, storeId);
+  return store instanceof Error ? new ListingStoreNotFound(storeId) : store;
 }
+
+export const onShelf = (
+  tx: Pick<Tx, "select">,
+  store: StoreShelf,
+  productIds: string[],
+) =>
+  tx
+    .select({ id: priceListListingTable.productId, ...shelfColumns })
+    .from(priceListListingTable)
+    .innerJoin(
+      productTable,
+      eq(productTable.id, priceListListingTable.productId),
+    )
+    .where(
+      and(
+        eq(priceListListingTable.priceListId, store.priceListId),
+        inArray(priceListListingTable.productId, productIds),
+        eq(productTable.status, "PUBLISHED"),
+        carries(store, priceListListingTable.productId),
+      ),
+    );
 
 export function joinStore<T extends PgSelect>(
   select: T,

@@ -4,6 +4,7 @@ import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
+import { collectionRouter } from "@rechop/server/modules/collections";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
@@ -35,6 +36,7 @@ const query = { query: { locale: LOCALE } };
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
 const { products } = treaty(productsRouter, member);
 const { stores } = treaty(storeRouter, member);
+const { collections } = treaty(collectionRouter, member);
 const anyone = treaty(storeRouter);
 
 let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -325,6 +327,84 @@ describe.concurrent("Store assortment", () => {
     await expectNoDrift(testDb);
   });
 
+  test("hides the comments and the picks of what a store does not sell", async () => {
+    const [store, salt, pepper] = await Promise.all([
+      openShop(),
+      createProduct(),
+      createProduct(),
+    ]);
+    const { data: collection } = await collections.post({
+      handle: `choice-${randomLowerString(10)}`,
+      translations: named("picks"),
+      productIds: [salt.id],
+    });
+    expectDefined(collection);
+    const pack = (status: "PUBLISHED" | "DRAFT") =>
+      products.post({
+        kind: "BUNDLE",
+        translations: translated(`choix ${randomLowerString(8)}`),
+        status,
+        images: [{ position: 0, file: file(image) }],
+        variants: [
+          {
+            prices: priced(900),
+            names: named("choix"),
+            slots: [
+              { quantity: 1, options: [{ collectionId: collection.id }] },
+              { quantity: 1, options: [{ variantId: pepper.variant.id }] },
+            ],
+          },
+        ],
+      });
+    const [{ data: sold, error }, { data: draft }] = await Promise.all([
+      pack("PUBLISHED"),
+      pack("DRAFT"),
+    ]);
+    expect(error).toBeNull();
+    expectDefined(sold);
+    expectDefined(draft);
+    const [option] =
+      sold.kind === "BUNDLE" ? (sold.variants[0]?.slots[0]?.options ?? []) : [];
+    const optionId = option?.id;
+    expectDefined(optionId);
+    const picks = () =>
+      store.shop.products({ id: sold.id }).picks({ optionId }).get(query);
+    const comments = (id: string) =>
+      store.shop.products({ id }).comments.get({ query: {} });
+    expect((await picks()).data?.picks.map((pick) => pick.variantId)).toEqual([
+      salt.variant.id,
+    ]);
+    expect((await comments(pepper.id)).status).toBe(200);
+
+    await stores({ storeId: store.id }).patch({
+      products: { remove: [pepper.id] },
+    });
+    expect(await pageStatus(store, pepper.id)).toBe(200);
+    expect((await comments(pepper.id)).status).toBe(200);
+
+    await stores({ storeId: store.id }).patch({
+      products: { remove: [sold.id] },
+    });
+    expect((await picks()).status).toBe(404);
+    expect((await comments(sold.id)).status).toBe(404);
+    expect(await pageStatus(store, pepper.id)).toBe(404);
+    expect((await comments(pepper.id)).status).toBe(404);
+    expect(await pageStatus(store, salt.id)).toBe(200);
+  });
+
+  test("lists stores without counting their exceptions, and counts them for one store", async () => {
+    const [store, product] = await Promise.all([openShop(), createProduct()]);
+    await stores({ storeId: store.id }).patch({
+      products: { remove: [product.id] },
+    });
+    const { data: listed } = await stores.get();
+    const item = listed?.find(({ id }) => id === store.id);
+    expect(item).toMatchObject({ assortment: "ALL" });
+    expect(item).not.toHaveProperty("exceptions");
+    const { data: one } = await stores({ storeId: store.id }).get();
+    expect(one).toMatchObject({ assortment: "ALL", exceptions: 1 });
+  });
+
   test("refuses a product that does not exist, another merchant's, and a filter without its store", async () => {
     const [store, product] = await Promise.all([openShop(), createProduct()]);
     const ghost = Bun.randomUUIDv7();
@@ -408,7 +488,12 @@ describe.concurrent("Store assortment", () => {
       }),
     ]);
     expect(removal.error).toBeNull();
-    expect([200, 409]).toContain(checkout.status);
+    expect([201, 409]).toContain(checkout.status);
+    if (checkout.error) {
+      expect(checkout.error.value).toMatchObject({
+        code: "VARIANT_NOT_AVAILABLE",
+      });
+    }
     const after = await store.orders.checkout.post({
       items: [{ variantId: product.variant.id, quantity: 1 }],
       shippingAddress,

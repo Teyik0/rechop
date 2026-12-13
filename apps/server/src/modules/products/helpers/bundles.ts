@@ -226,10 +226,12 @@ export async function lockSinglePatch(
     packs,
     collectionIds,
     priceListIds,
+    heldLists,
     ...refs
   }: Parameters<typeof stockConflict>[1] & {
     blocking: ProductModel.productStatus[];
     collectionIds: string[];
+    heldLists: string[];
     packs: string[] | false;
     priceListIds: string[];
     productId: string;
@@ -239,7 +241,7 @@ export async function lockSinglePatch(
     variantIds: string[];
   },
 ) {
-  const unpriced = await lockPriceLists(tx, priceListIds);
+  const unpriced = await lockPriceLists(tx, priceListIds, { held: heldLists });
   if (unpriced) {
     return unpriced;
   }

@@ -21,7 +21,12 @@ import {
 import { lockAssorted, writeAssortment } from "./helpers/assortment-writes";
 import { lockLiveLocales, planLocales, writeLocales } from "./helpers/locales";
 import type { Shop } from "./helpers/queries";
-import { liveShop, readStores, servedLocales } from "./helpers/queries";
+import {
+  liveShop,
+  readStore,
+  readStores,
+  servedLocales,
+} from "./helpers/queries";
 import type * as StoreModel from "./model";
 
 export const storeService = {
@@ -35,8 +40,8 @@ export const storeService = {
     organizationId,
     storeId,
   }: StoreModel.storeParams & { organizationId: string }) {
-    const [store] = await withTenant(organizationId, (tx) =>
-      readStores(tx, organizationId, storeId),
+    const store = await withTenant(organizationId, (tx) =>
+      readStore(tx, organizationId, storeId),
     );
     return store ?? new StoreNotFound();
   },
@@ -58,7 +63,9 @@ export const storeService = {
         if (offline.length > 0) {
           return new StoreLocaleOffline("locales", offline);
         }
-        const unknown = await lockPriceLists(tx, [priceListId], "priceListId");
+        const unknown = await lockPriceLists(tx, [priceListId], {
+          field: "priceListId",
+        });
         if (unknown) {
           return unknown;
         }
@@ -85,7 +92,7 @@ export const storeService = {
             isDefault: locale === defaultLocale,
           })),
         );
-        const [created] = await readStores(tx, organizationId, id);
+        const created = await readStore(tx, organizationId, id);
         return created as StoreModel.storeResult;
       }),
     );
@@ -128,7 +135,7 @@ export const storeService = {
         }
         const unknown =
           priceListId &&
-          (await lockPriceLists(tx, [priceListId], "priceListId"));
+          (await lockPriceLists(tx, [priceListId], { field: "priceListId" }));
         if (unknown) {
           return unknown;
         }
@@ -173,7 +180,7 @@ export const storeService = {
             })
             .where(eq(storeTable.id, storeId));
         }
-        const [result] = await readStores(tx, organizationId, storeId);
+        const result = await readStore(tx, organizationId, storeId);
         return {
           changed,
           removed: plan.removed,

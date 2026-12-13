@@ -1,5 +1,16 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, count, eq, exists, gt, inArray, ne, not } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  gt,
+  inArray,
+  ne,
+  not,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
@@ -17,9 +28,10 @@ import type * as PriceListModel from "../model";
 export async function lockPriceLists(
   tx: Pick<Tx, "select">,
   ids: readonly string[],
-  field?: string,
+  { field, held = [] }: { field?: string; held?: readonly string[] } = {},
 ) {
-  const unique = [...new Set(ids)];
+  const sent = [...new Set(ids)];
+  const unique = [...new Set([...sent, ...held])];
   if (!unique.length) {
     return;
   }
@@ -30,7 +42,7 @@ export async function lockPriceLists(
     .orderBy(asc(priceListTable.id))
     .for("key share");
   const known = new Set(found.map(({ id }) => id));
-  const missing = unique.filter((id) => !known.has(id));
+  const missing = sent.filter((id) => !known.has(id));
   return missing.length ? new PriceListUnknown(missing, field) : undefined;
 }
 
@@ -157,7 +169,17 @@ export async function lockPricedProducts(
     .from(productTable)
     .where(inArray(productTable.id, pricedProducts(tx, priceListId)))
     .orderBy(asc(productTable.id))
-    .for("share");
+    .for("no key update");
+}
+
+export async function bumpPricedProducts(
+  tx: Pick<Tx, "select" | "update">,
+  priceListId: string,
+) {
+  await tx
+    .update(productTable)
+    .set({ version: sql`${productTable.version} + 1` })
+    .where(inArray(productTable.id, pricedProducts(tx, priceListId)));
 }
 
 export async function publishedOnlyIn(

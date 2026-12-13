@@ -11,6 +11,7 @@ import {
   PriceListSellsPublished,
 } from "./errors";
 import {
+  bumpPricedProducts,
   lockPricedProducts,
   lockPricedVariants,
   publishedOnlyIn,
@@ -104,6 +105,7 @@ export const priceListService = {
         if (alone.count) {
           return new PriceListSellsPublished(alone.count, alone.ids);
         }
+        await bumpPricedProducts(tx, priceListId);
         await tx
           .delete(priceListTable)
           .where(eq(priceListTable.id, priceListId));
