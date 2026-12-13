@@ -1293,14 +1293,16 @@ describe.concurrent("Product stock", () => {
     const product = await units();
     const [variant] = product.variants;
     expectDefined(variant);
-    await testDb.db
-      .update(inventoryLevelTable)
-      .set({ onHand: 0 })
-      .where(eq(inventoryLevelTable.inventoryId, stockIdOf(variant)));
-    await testDb.db
-      .update(inventoryTable)
-      .set({ onHand: 0 })
-      .where(eq(inventoryTable.id, stockIdOf(variant)));
+    await testDb.db.transaction(async (tx) => {
+      await tx
+        .update(inventoryLevelTable)
+        .set({ onHand: 0 })
+        .where(eq(inventoryLevelTable.inventoryId, stockIdOf(variant)));
+      await tx
+        .update(inventoryTable)
+        .set({ onHand: 0 })
+        .where(eq(inventoryTable.id, stockIdOf(variant)));
+    });
     expect(await listingDrift(testDb)).toContain(product.id);
     await refreshListing(testDb.db, [product.id]);
     expect(await listingDrift(testDb)).not.toContain(product.id);

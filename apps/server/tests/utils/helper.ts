@@ -971,17 +971,20 @@ export const createTestStock = async (
   { db }: TestDatabase,
   stock: Partial<typeof inventoryTable.$inferInsert> = {},
 ) => {
-  const [inserted] = await db
-    .insert(inventoryTable)
-    .values({
-      id: Bun.randomUUIDv7(),
-      name: `stock ${randomLowerString()}`,
-      onHand: 10,
-      ...stock,
-    })
-    .returning();
-  expectDefined(inserted);
-  await placeStock(db, [inserted.id]);
+  const inserted = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(inventoryTable)
+      .values({
+        id: Bun.randomUUIDv7(),
+        name: `stock ${randomLowerString()}`,
+        onHand: 10,
+        ...stock,
+      })
+      .returning();
+    expectDefined(row);
+    await placeStock(tx, [row.id]);
+    return row;
+  });
   return inserted;
 };
 
