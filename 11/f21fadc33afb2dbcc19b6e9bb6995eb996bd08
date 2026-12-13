@@ -1,0 +1,35 @@
+apps/dashboard/tests/faq-cases.ts
+  s_69bff25fe4466b::t_56ca2d89f0a420 1-28,30-68,72-73,76-115
+  s_69bff25fe4466b::t_00c4fca4dc6368 29
+  s_69bff25fe4466b::t_8d732bf4bf2697 69-71,74-75
+  s_69bff25fe4466b::t_14c2e4bb18be18 116-203
+apps/dashboard/tests/faq.eval.ts
+  s_69bff25fe4466b::t_027f41b988e4e9 1-117,120
+  s_69bff25fe4466b::t_3e78feb61de9c3 118-119,121-125
+apps/dashboard/package.json
+  s_69bff25fe4466b::t_12450f76d34762 10
+apps/server/src/modules/mcp/constants.ts
+  s_69bff25fe4466b::t_5a53288fb56442 1
+apps/server/src/modules/mcp/index.ts
+  s_69bff25fe4466b::t_dbdf879f7dc70b 21,35,91
+apps/server/src/modules/mcp/instructions.ts
+  s_69bff25fe4466b::t_a95483c4c7f48d 2-21,44-49
+apps/server/tests/utils/chat.ts
+  s_69bff25fe4466b::t_c3b9bf041ac523 7,22-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "11f21fadc33afb2dbcc19b6e9bb6995eb996bd08",
+  "prompts": {},
+  "sessions": {
+    "s_69bff25fe4466b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5455b71e-c495-4215-b004-10e76baaccdb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
