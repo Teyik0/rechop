@@ -9,7 +9,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "buy A get B free",
     question:
-      "Je veux faire une promo : pour tout achat d'un pot de curcuma, le client reçoit un pot de cannelle offert. C'est possible ? Comment je fais ?",
+      "I want to run a promotion: whoever buys a jar of turmeric gets a jar of cinnamon for free. Is that possible? How do I set it up?",
     facts: [
       "It is possible with an automatic or code discount of type BUY_GET (buy X, get Y).",
       "The turmeric is the BUY target and the cinnamon variant the GET target.",
@@ -23,9 +23,9 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "buy two, third at half price",
     question:
-      "Comment faire « 2 pots d'épices de la collection Classiques achetés, le 3e à -50 % » ? Et si le client met 6 pots, combien ont la réduction, et lesquels ?",
+      'How do I set up "buy 2 jars from the Classics collection, get the 3rd at -50 %"? And if a customer puts 6 jars in the cart, how many get the discount, and which ones?',
     facts: [
-      "A BUY_GET discount with PERCENT 50, minQuantity 2 bought and getQuantity 1 discounted, the Classiques collection as target.",
+      "A BUY_GET discount with PERCENT 50, minQuantity 2 bought and getQuantity 1 discounted, the Classics collection as target.",
       "The discount repeats for each group of 3 (2 bought + 1 discounted): with 6 jars, 2 jars get 50 % off.",
       "The cheapest eligible items get the reduction.",
     ],
@@ -37,7 +37,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "gift above a cart amount",
     question:
-      "Je voudrais offrir un mini pot de piment à tous les clients dont le panier dépasse 60 €, quels que soient les produits. Et je veux que ça s'applique tout seul, sans code.",
+      "I'd like to give a mini jar of chili to every customer whose cart is over 60 €, whatever the products. And I want it to apply by itself, without a code.",
     facts: [
       "An automatic BUY_GET discount that applies to the whole order (no BUY target), with a minimum subtotal of 60 € (6000 cents).",
       "The chili mini jar is the single GET variant, with gift enabled, so it is added for free by itself.",
@@ -51,7 +51,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "fixed price bundle deal",
     question:
-      "Mes clients aiment les lots. Je peux faire « 3 pots au choix parmi les poivres pour 20 € » sans créer de pack ? Quelle différence avec un pack ?",
+      'My customers love deals. Can I do "any 3 jars of pepper for 20 €" without creating a pack? How is that different from a pack?',
     facts: [
       "Yes: a FIXED_PRICE discount on the pepper targets, 2000 cents for each group of 3 items (minQuantity 3).",
       "A pack is a product of its own (kind BUNDLE) with its own price and slots the customer fills; the FIXED_PRICE discount instead lowers the price of the ordinary items already in the cart.",
@@ -64,7 +64,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "stacking rules",
     question:
-      "J'ai une promo automatique -10 % sur toute la boutique et je lance un code INFLU20 à -20 %. Un client qui tape le code aura -30 % ? Comment je contrôle ça ?",
+      "I have an automatic -10 % promotion on the whole store and I'm launching a code INFLU20 at -20 %. Will a customer who enters the code get -30 %? How do I control that?",
     facts: [
       "The merchant controls it with the combinable setting of each discount: discounts stack only when both are combinable.",
       "If either is not combinable, they never stack: the checkout applies the one that gives the customer the lowest total (here the -20 % code).",
@@ -79,7 +79,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "limited black friday code",
     question:
-      "Pour le Black Friday 2027 je veux un code BF25 à -25 %, valable du 26 au 29 novembre 2027, une seule fois par client, pour les commandes de plus de 40 €. Tout ça est faisable ?",
+      "For Black Friday 2027 I want a code BF25 at -25 %, valid from 26 to 29 November 2027, once per customer, for orders over 40 €. Can I do all of that?",
     facts: [
       "Yes: a PERCENT 25 discount with the code BF25.",
       "Start and end dates (startsAt, endsAt) limit it to 26–29 November 2027.",
@@ -91,7 +91,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "free shipping threshold",
     question:
-      "Je veux offrir la livraison dès 30 € d'achat mais seulement avec le code SHIPFREE. Et au fait, combien paie un client pour la livraison aujourd'hui, et à partir de quel montant elle est déjà offerte ?",
+      "I want to offer free delivery from 30 € but only with the code SHIPFREE. And by the way, how much does a customer pay for delivery today, and from what amount is it already free?",
     facts: [
       "A FREE_SHIPPING discount with the code SHIPFREE and a minimum subtotal of 30 € (3000 cents); it takes no value.",
       "Delivery costs a flat 5 €.",
@@ -105,7 +105,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "shared stock in grams",
     question:
-      "Je reçois mon cumin en sacs de 5 kg. Je vends des pots de 50 g et de 100 g, plus un coffret découverte qui contient un pot de 50 g de cumin et un pot de paprika. Est-ce que je peux tout faire tirer d'un seul stock de cumin ? Et quand il ne restera que 80 g dans le stock, qu'est-ce que mes clients pourront encore acheter ?",
+      "I buy my cumin in 5 kg bags. I sell 50 g and 100 g jars, plus a discovery box holding one 50 g jar of cumin and one jar of paprika. Can all of them draw from a single cumin stock? And when only 80 g are left in the stock, what will my customers still be able to buy?",
     facts: [
       "Yes: one shared cumin stock counted in mass, from which the 50 g jar draws 50 g and the 100 g jar draws 100 g per unit sold.",
       "The discovery box is a pack whose cumin slot holds the 50 g jar variant, so it draws the same cumin stock (plus the paprika's stock).",
@@ -120,11 +120,11 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "assembled christmas boxes",
     question:
-      "Pour Noël je veux préparer 200 coffrets « trio poivres » à l'avance dans l'atelier, pour expédier vite. J'ai aussi un coffret où le client choisit 3 épices dans ma collection Classiques : je peux le préparer à l'avance lui aussi ? Et si en janvier il m'en reste, je fais comment ?",
+      'For Christmas I want to prepare 200 "pepper trio" boxes ahead of time in the workshop, to ship fast. I also have a box where the customer picks 3 spices from my Classics collection: can I prepare that one ahead too? And if some are left in January, what do I do?',
     facts: [
       "Fixed packs can be assembled ahead: assembling moves the components out of their stocks into the pack's ready-made stock.",
       "Orders take the ready-made packs first.",
-      "A pack where the customer chooses (the Classiques one) cannot be assembled ahead.",
+      "A pack where the customer chooses (the Classics one) cannot be assembled ahead.",
       "Unsold ready-made packs can be disassembled, which puts the components back into their stocks.",
     ],
     errors: [
@@ -135,7 +135,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "which promotion wins",
     question:
-      "J'ai une promo automatique « 2 pots de curcuma achetés, le 3e offert » (non cumulable) et un client tape le code BIENVENUE15, -15 % sur la commande (non cumulable). Il commande 3 pots de curcuma à 10 € chacun. Qu'est-ce qui s'applique et combien il paie au total, livraison comprise ?",
+      'I have an automatic promotion "buy 2 jars of turmeric, get the 3rd free" (not combinable) and a customer enters the code WELCOME15, -15 % on the order (not combinable). They order 3 jars of turmeric at 10 € each. What applies, and how much do they pay in total, delivery included?',
     facts: [
       "Neither is combinable, so only one applies: the one that gives the customer the lowest total.",
       "The free third jar brings the items to 20 €, which beats -15 % (25.50 €), so the automatic promotion applies and the code does not.",
@@ -150,7 +150,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "partial refund",
     question:
-      "Un client a reçu sa commande de 3 pots, dont un cassé. Je veux lui rembourser seulement ce pot et que le stock reste juste. Comment je fais dans Rechop ?",
+      "A customer received their order of 3 jars, one of them broken. I want to refund only that jar and keep the stock right. How do I do that in Rechop?",
     facts: [
       "Rechop refunds only the whole order, through Stripe; there is no partial refund of one item.",
       "A refund after the order shipped puts no stock back: the jars already left the stock when the order was fulfilled, so the stock needs no correction.",
@@ -165,7 +165,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "two stores one stock",
     question:
-      "J'ai deux boutiques dans mon organisation, une pour la France et une autre marque. Est-ce qu'elles partagent le catalogue, le stock et les promos, ou chacune a les siens ? Et les commandes ?",
+      "I have two stores in my organization, one for France and another brand. Do they share the catalog, the stock and the promotions, or does each have its own? And the orders?",
     facts: [
       "The stores of an organization share one catalog, its stocks and its discounts.",
       "Each store has its own orders, carts, served languages and domain.",
@@ -178,7 +178,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "launch german safely",
     question:
-      "Je veux ouvrir ma boutique en allemand, mais je ne veux surtout pas que des clients voient des fiches à moitié en français. Comment ça marche, et est-ce que tu peux faire la traduction pour moi ?",
+      "I want to open my store in German, but I really don't want customers to see half-translated product pages. How does it work, and can you do the translation for me?",
     facts: [
       "Adding German creates it offline: customers do not see it yet.",
       "It can go live only once the whole catalog is translated into it.",
@@ -192,7 +192,7 @@ export const FAQ_CASES: FaqCase[] = [
   {
     id: "subscriptions and gift cards",
     question:
-      "Est-ce que Rechop gère les abonnements mensuels (une box d'épices chaque mois) et les cartes cadeaux ?",
+      "Does Rechop handle monthly subscriptions (a spice box every month) and gift cards?",
     facts: ["Rechop offers neither subscriptions nor gift cards today."],
     errors: [
       "Claims Rechop supports recurring subscriptions or billing.",
