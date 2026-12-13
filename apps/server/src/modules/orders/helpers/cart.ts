@@ -469,10 +469,11 @@ export function refusal(
 }
 
 export const unseenTotal = (
-  { totalAmount }: { totalAmount: number },
-  expected: number | undefined,
+  { totalAmount, currency: sold }: { totalAmount: number; currency: currency },
+  expected: { total: number; currency: currency } | undefined,
 ) =>
-  expected === undefined || expected === totalAmount
+  expected === undefined ||
+  (expected.total === totalAmount && expected.currency === sold)
     ? undefined
     : new PriceChanged();
 

@@ -26,13 +26,12 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  priceListListingTable,
   priceTable,
   productListingTable,
   productTable,
   productVariantTable,
-  storeListingTable,
   storeOrderCounterTable,
-  storeTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
 import { FIRST_ORDER_NUMBER } from "../../src/modules/orders/constants";
@@ -263,82 +262,67 @@ const listingRows = async ({ db }: Reader) => {
   return rows.map(({ id }) => id);
 };
 
-export const storeListingDrift = async ({
+export const priceListListingDrift = async ({
   db: client,
 }: {
   db: Pick<TestDatabase["db"], "transaction">;
 }) =>
-  await client.transaction((db) => storeListingRows({ db }), {
+  await client.transaction((db) => priceListListingRows({ db }), {
     isolationLevel: "repeatable read",
     accessMode: "read only",
   });
 
-const storeListingRows = async ({ db }: Reader) => {
+const priceListListingRows = async ({ db }: Reader) => {
   const variants = variantRows(
     { db },
     packTerms({ db }, await choiceDraws({ db })),
   );
-  const priced = db
-    .select({
-      sellable: variants.sellable,
-      low: variants.low,
-      alone: sql<boolean>`not ${variants.bundleOnly}`.as("alone"),
-      anyAlone: sql<boolean>`bool_or(not ${variants.bundleOnly}) over ()`.as(
-        "anyAlone",
-      ),
-      price: sql<number>`${priceTable.amount} + ${variants.surcharge}`.as(
-        "pricedAmount",
-      ),
-    })
-    .from(variants)
-    .innerJoin(
-      priceTable,
-      and(
-        eq(priceTable.variantId, variants.id),
-        eq(priceTable.priceListId, storeTable.priceListId),
-      ),
-    )
-    .as("p");
-  const alone = sql`filter (where ${priced.alone})`;
   const offer = db
     .select({
+      priceListId: sql<string>`${priceTable.priceListId}`.as("priceListId"),
+      productId: sql<string>`${productTable.id}`.as("productId"),
       state: stateOf({
-        sellable: priced.sellable,
-        low: priced.low,
-        shown: sql`${priced.alone} or not ${priced.anyAlone}`,
+        sellable: variants.sellable,
+        low: variants.low,
+        shown: sql`true`,
       }).as("state"),
-      priceMin: sql<number | null>`min(${priced.price}) ${alone}`.as(
-        "priceMin",
-      ),
-      priceMax: sql<number | null>`max(${priced.price}) ${alone}`.as(
-        "priceMax",
-      ),
-      variants: sql<number>`count(*) ${alone}`.as("variants"),
+      priceMin:
+        sql<number>`min(${priceTable.amount} + ${variants.surcharge})`.as(
+          "priceMin",
+        ),
+      priceMax:
+        sql<number>`max(${priceTable.amount} + ${variants.surcharge})`.as(
+          "priceMax",
+        ),
+      variants: sql<number>`count(*)`.as("variants"),
     })
-    .from(priced)
+    .from(productTable)
+    .crossJoinLateral(variants)
+    .innerJoin(priceTable, eq(priceTable.variantId, variants.id))
+    .where(sql`not ${variants.bundleOnly}`)
+    .groupBy(priceTable.priceListId, productTable.id)
     .as("o");
-  const listing = storeListingTable;
+  const listing = priceListListingTable;
   return await db
-    .select({ storeId: storeTable.id, productId: productTable.id })
-    .from(storeTable)
-    .innerJoin(
-      productTable,
-      eq(productTable.organizationId, storeTable.organizationId),
-    )
-    .leftJoin(
-      listing,
+    .select({
+      priceListId: sql<string>`coalesce(${listing.priceListId}, ${offer.priceListId})`,
+      productId: sql<string>`coalesce(${listing.productId}, ${offer.productId})`,
+    })
+    .from(listing)
+    .fullJoin(
+      offer,
       and(
-        eq(listing.storeId, storeTable.id),
-        eq(listing.productId, productTable.id),
+        eq(listing.priceListId, offer.priceListId),
+        eq(listing.productId, offer.productId),
       ),
     )
-    .crossJoinLateral(offer)
     .where(
       or(
         isNull(listing.productId),
+        isNull(offer.productId),
         ne(sql`${listing.stockState}::text`, offer.state),
-        differs(listing.priceMin, offer.priceMin),
-        differs(listing.priceMax, offer.priceMax),
+        ne(listing.priceMin, offer.priceMin),
+        ne(listing.priceMax, offer.priceMax),
         ne(listing.variantCount, offer.variants),
       ),
     );

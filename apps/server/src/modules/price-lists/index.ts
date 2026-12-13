@@ -80,7 +80,7 @@ export const priceListRouter = new Elysia({
       mcp: {
         name: "delete_price_list",
         description:
-          "Delete a price list and every price in it. A list a store sells at cannot be deleted: give the store another list first with update_store.",
+          "Delete a price list and every price in it. A list a store sells at cannot be deleted: give the store another list first with update_store. Neither can the only list that prices a published product above 0: price those products in another list, or unpublish them, first (the error lists them).",
       },
     },
     async ({ params, organizationId }) =>

@@ -705,9 +705,20 @@ describe.concurrent("Price lists", () => {
       subtotalAmount: 700,
     });
 
-    const { data: placed, error: refused } = await treaty(ordersRouter, {
-      headers,
-    }).orders.checkout.post({ items, shippingAddress, locale: LOCALE });
+    const { orders } = treaty(ordersRouter, { headers });
+    const order = { items, shippingAddress, locale: LOCALE };
+    const euros = await orders.checkout.post({
+      ...order,
+      expected: { total: cart?.totalAmount ?? 0, currency: "EUR" },
+    });
+    expect(euros.error).toMatchObject({
+      status: 409,
+      value: { code: "PRICE_CHANGED" },
+    });
+    const { data: placed, error: refused } = await orders.checkout.post({
+      ...order,
+      expected: { total: cart?.totalAmount ?? 0, currency: "USD" },
+    });
     expect(refused).toBeNull();
     expect(placed?.order).toMatchObject({
       storeId: store.id,
@@ -727,11 +738,11 @@ describe.concurrent("Price lists", () => {
     ]);
     const name = unpriced.product.translations[LOCALE]?.name ?? "";
     expect(await shelf(spiceWorldStoreId, name)).toEqual([]);
-    const { data: page } = await anyone
+    const { error: hidden } = await anyone
       .stores({ storeId: spiceWorldStoreId })
       .products({ id: unpriced.product.id })
       .get(query);
-    expect(page).toMatchObject({ priceMin: null, variants: [] });
+    expect(hidden?.status).toBe(404);
 
     const { cart } = treaty(cartRouter, {
       headers: {
@@ -791,5 +802,193 @@ describe.concurrent("Price lists", () => {
         value: { code: "VARIANT_NOT_AVAILABLE" },
       });
     }
+  });
+  test("keeps the only list that prices a published product", async () => {
+    const list = await createList();
+    const { product, variant } = await createProduct([
+      { priceListId: list.id, amount: 400 },
+    ]);
+    const kept = await lists({ priceListId: list.id }).delete();
+    expect(kept.error).toMatchObject({
+      status: 409,
+      value: {
+        code: "PRICE_LIST_SELLS_PUBLISHED",
+        count: 1,
+        ids: [product.id],
+      },
+    });
+
+    const { error: repriced } = await products({ id: product.id }).patch(
+      {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              prices: {
+                create: [{ priceListId: spiceWorldPriceListId, amount: 500 }],
+              },
+            },
+          ],
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expect(repriced).toBeNull();
+    const { status } = await lists({ priceListId: list.id }).delete();
+    expect(status).toBe(200);
+    const { data: left } = await products({ id: product.id }).get(query);
+    expectSingle(left);
+    expect(left.variants[0]?.prices).toEqual(inList(500));
+    await expectNoDrift(testDb);
+  });
+
+  test("creates a variant no list prices: no store sells it and it cannot be published", async () => {
+    const category = await createTestCategory({ testDb });
+    const name = `cumin ${randomLowerString(8)}`;
+    const draft = {
+      translations: translated(name),
+      categoryId: category.id,
+      images: [{ position: 0, file: file(image) }],
+      ...ownStock([
+        { prices: [], inventory: { quantity: 10 }, attributeValueIds: [] },
+      ]),
+    };
+    const published = await products.post({ ...draft, status: "PUBLISHED" });
+    expect(published.error).toMatchObject({
+      status: 400,
+      value: { code: "PUBLISH_PRICE_REQUIRED" },
+    });
+    const { data, error } = await products.post({ ...draft, status: "DRAFT" });
+    expect(error).toBeNull();
+    expectSingle(data);
+    expect(data.variants[0]?.prices).toEqual({});
+    expect(await shelf(spiceWorldStoreId, name)).toEqual([]);
+    const { data: listed } = await products.get({
+      query: { locale: LOCALE, storeId: spiceWorldStoreId, ids: [data.id] },
+    });
+    expect(listed).toMatchObject([{ id: data.id, priceMin: null }]);
+    await expectNoDrift(testDb);
+  });
+
+  test("deletes a list while its products sell and change, and leaves no row for it", async () => {
+    const list = await createList();
+    const made = await Promise.all(
+      Array.from({ length: 6 }, (_, index) =>
+        createProduct([
+          { priceListId: spiceWorldPriceListId, amount: 500 + index },
+          { priceListId: list.id, amount: 400 + index },
+        ]),
+      ),
+    );
+    const shoppers = await Promise.all(made.map(() => createShopper(testDb)));
+    const [removed, ...outcomes] = await Promise.all([
+      lists({ priceListId: list.id }).delete(),
+      ...made.map(({ variant }, index) =>
+        shoppers[index]?.orders.checkout.post({
+          items: [{ variantId: variant.id, quantity: 10 }],
+          shippingAddress,
+          locale: LOCALE,
+        }),
+      ),
+      ...made.map(({ product, variant }) =>
+        products({ id: product.id }).patch(
+          {
+            variants: {
+              update: [
+                {
+                  id: variant.id,
+                  prices: { update: [{ priceListId: list.id, amount: 900 }] },
+                },
+              ],
+            },
+          },
+          { headers: { "x-version": product.version } },
+        ),
+      ),
+    ]);
+    expect(removed.status).toBe(200);
+    expect(
+      outcomes.map((outcome) => outcome?.status).filter((code) => code === 500),
+    ).toEqual([]);
+    const { data: after } = await products.get({
+      query: {
+        locale: LOCALE,
+        storeId: spiceWorldStoreId,
+        ids: made.map(({ product }) => product.id),
+        take: made.length,
+        sortBy: "priceMin",
+      },
+    });
+    expect(after?.map(({ priceMin }) => priceMin)).toEqual(
+      made.map((_, index) => 500 + index),
+    );
+    const { data: gone } = await lists.get();
+    expect(gone?.map(({ id }) => id)).not.toContain(list.id);
+    await expectNoDrift(testDb);
+  });
+  test("refuses a pack surcharge when the pack is priced in two currencies", async () => {
+    const dollars = await createList("USD");
+    const [{ variant: salt }, { variant: pepper }] = await Promise.all([
+      createProduct([{ priceListId: spiceWorldPriceListId, amount: 400 }]),
+      createProduct([{ priceListId: spiceWorldPriceListId, amount: 600 }]),
+    ]);
+    const pack = (prices: PriceListModel.priceEntry[]) =>
+      products.post({
+        kind: "BUNDLE",
+        translations: translated(`duo ${randomLowerString(8)}`),
+        status: "DRAFT",
+        images: [{ position: 0, file: file(image) }],
+        variants: [
+          {
+            prices,
+            names: named("duo"),
+            slots: [
+              {
+                quantity: 1,
+                options: [
+                  { variantId: salt.id },
+                  { variantId: pepper.id, priceDelta: 200 },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+    const mixed = await pack([
+      { priceListId: spiceWorldPriceListId, amount: 1000 },
+      { priceListId: dollars.id, amount: 1200 },
+    ]);
+    expect(mixed.error).toMatchObject({
+      status: 400,
+      value: { code: "INVALID_BUNDLE", field: "variants" },
+    });
+
+    const { data: euros, error } = await pack([
+      { priceListId: spiceWorldPriceListId, amount: 1000 },
+    ]);
+    expect(error).toBeNull();
+    expectDefined(euros);
+    const [variant] = euros.variants;
+    expectDefined(variant);
+    const added = await products({ id: euros.id }).patch(
+      {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              prices: {
+                create: [{ priceListId: dollars.id, amount: 1200 }],
+              },
+            },
+          ],
+        },
+      },
+      { headers: { "x-version": euros.version } },
+    );
+    expect(added.error).toMatchObject({
+      status: 400,
+      value: { code: "INVALID_BUNDLE", field: "variants" },
+    });
+    await expectNoDrift(testDb);
   });
 });

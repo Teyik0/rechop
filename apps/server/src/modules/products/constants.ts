@@ -13,7 +13,7 @@ export const LISTED = [
   "stockRatio",
 ] as const;
 
-export const STORE_LISTED = [
+export const PRICE_LISTED = [
   "stockState",
   "variantCount",
   "priceMin",

@@ -22,7 +22,10 @@ import {
 } from "../../locales/helpers/translations";
 import { PriceListUnknown } from "../../price-lists/errors";
 import { pricedLists } from "../../price-lists/helpers/prices";
-import { lockPriceLists } from "../../price-lists/helpers/queries";
+import {
+  listCurrencies,
+  lockPriceLists,
+} from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
 import { RELINKED } from "../constants";
@@ -69,7 +72,7 @@ import {
   setCollections,
 } from "./collections";
 import { uploadImages, writeImages } from "./images";
-import { lockShelves, refreshListing, refreshPerUnit } from "./listing";
+import { refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
 import { emptyReadyStocks } from "./ready";
@@ -247,18 +250,21 @@ export async function postBundle(
   } = sentComponents(vOps);
   const resulting = resultingVariants([], vOps);
   const texts = createdTranslations(translations);
-  const [components, missing, taken] = await withTenant(organizationId, (tx) =>
-    Promise.all([
-      readComponents(tx, variantIds),
-      missingReferences(tx, {
-        collectionIds,
-        collectionsField: "collectionIds",
-        inventoryIds,
-        offeredCollectionIds: offered,
-        priceListIds: pricedLists(vOps),
-      }),
-      nameTaken(tx, texts),
-    ]),
+  const [currencies, components, missing, taken] = await withTenant(
+    organizationId,
+    (tx) =>
+      Promise.all([
+        listCurrencies(tx),
+        readComponents(tx, variantIds),
+        missingReferences(tx, {
+          collectionIds,
+          collectionsField: "collectionIds",
+          inventoryIds,
+          offeredCollectionIds: offered,
+          priceListIds: pricedLists(vOps),
+        }),
+        nameTaken(tx, texts),
+      ]),
   );
   const [problem] = [
     ...componentProblems(variantIds, components),
@@ -270,7 +276,7 @@ export async function postBundle(
   }
   const publishing = requestedStatus === "PUBLISHED";
   const unpriced =
-    surchargeProblem(resulting) ??
+    surchargeProblem(resulting, currencies) ??
     choiceCountProblem(resulting) ??
     (publishing ? bundlePublishProblem([], vOps) : undefined);
   if (unpriced) {
@@ -301,7 +307,6 @@ export async function postBundle(
         if (untranslated) {
           return untranslated;
         }
-        await lockShelves(tx, organizationId, "share");
         const unknownList = await lockPriceLists(tx, pricedLists(vOps));
         if (unknownList) {
           return unknownList;
@@ -418,10 +423,11 @@ async function reviewBundlePatch(
   const resulting = resultingVariants(current.variants, vOps);
   const texts = editedTranslations(current.translations, translations);
   const edited = translations && texts;
-  const [components, missing, locales] = await withTenant(
+  const [currencies, components, missing, locales] = await withTenant(
     organizationId,
     (tx) =>
       Promise.all([
+        listCurrencies(tx),
         readComponents(tx, variantIds),
         missingReferences(tx, {
           collectionIds: referenced(collections),
@@ -449,7 +455,7 @@ async function reviewBundlePatch(
     validateImages({ imagesOps: iOps, currentImages: current.images }) ??
     bundleShapeProblem(current.variants, vOps) ??
     slotOrderProblem(current.variants, vOps) ??
-    surchargeProblem(resulting) ??
+    surchargeProblem(resulting, currencies) ??
     choiceCountProblem(resulting);
   if (invalid) {
     return invalid;

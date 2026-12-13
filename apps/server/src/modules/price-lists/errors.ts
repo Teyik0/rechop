@@ -38,6 +38,26 @@ export class PriceListInUse extends HTTPError.id(
     "A store sells at this list's prices: give the store another list first.";
 }
 
+export class PriceListSellsPublished extends HTTPError.id(
+  "PRICE_LIST_SELLS_PUBLISHED",
+  "Conflict",
+) {
+  readonly count: number;
+  readonly ids: string[];
+
+  constructor(count: number, ids: string[]) {
+    super(
+      `${count} published product(s) have a price above 0 only in this list: price them in another list or unpublish them first.`,
+    );
+    this.count = count;
+    this.ids = ids;
+  }
+
+  override extension() {
+    return { count: this.count, ids: this.ids };
+  }
+}
+
 export class PriceListUnknown extends unresolved("PRICE_LIST_NOT_FOUND") {
   static readonly constraints = [
     "23503:Price_priceListId_fkey",

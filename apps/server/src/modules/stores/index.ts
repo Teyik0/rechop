@@ -135,7 +135,7 @@ const storefrontRouter = new Elysia({
       const products = await productService.get({
         ...query,
         ...PUBLISHED,
-        shelf: shop.id,
+        shelf: shop,
         organizationId: shop.organizationId,
       });
       return products instanceof Error ? products : products.map(publicItem);
@@ -147,7 +147,7 @@ const storefrontRouter = new Elysia({
     async ({ shop }) =>
       await productService.count({
         ...PUBLISHED,
-        storeId: shop.id,
+        shelf: shop,
         organizationId: shop.organizationId,
       }),
   )

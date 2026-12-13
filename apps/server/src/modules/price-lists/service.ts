@@ -8,8 +8,14 @@ import {
   PriceListLimit,
   PriceListNameTaken,
   PriceListNotFound,
+  PriceListSellsPublished,
 } from "./errors";
-import { lockPricedVariants, readPriceLists } from "./helpers/queries";
+import {
+  lockPricedProducts,
+  lockPricedVariants,
+  publishedOnlyIn,
+  readPriceLists,
+} from "./helpers/queries";
 import type * as PriceListModel from "./model";
 
 export const priceListService = {
@@ -93,6 +99,11 @@ export const priceListService = {
           .where(eq(priceListTable.id, priceListId))
           .for("update");
         await lockPricedVariants(tx, priceListId);
+        await lockPricedProducts(tx, priceListId);
+        const alone = await publishedOnlyIn(tx, priceListId);
+        if (alone.count) {
+          return new PriceListSellsPublished(alone.count, alone.ids);
+        }
         await tx
           .delete(priceListTable)
           .where(eq(priceListTable.id, priceListId));

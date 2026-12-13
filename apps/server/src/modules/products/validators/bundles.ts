@@ -193,7 +193,31 @@ export function optionTwiceProblems(resulting: Resulting) {
   return twice.size ? [new BundleOptionTwice([...twice])] : [];
 }
 
-export function surchargeProblem(resulting: Resulting) {
+export function surchargeProblem(
+  resulting: Resulting,
+  currencies: Map<string, string>,
+) {
+  const mixed = resulting
+    .filter(({ slots }) =>
+      slots.some(({ options }) =>
+        options.some(({ priceDelta = 0 }) => priceDelta > 0),
+      ),
+    )
+    .map(({ id, prices }) => ({
+      id,
+      sold: [
+        ...new Set(
+          Object.keys(prices).flatMap((list) => currencies.get(list) ?? []),
+        ),
+      ].toSorted(),
+    }))
+    .find(({ sold }) => sold.length > 1);
+  if (mixed) {
+    return new InvalidBundle(
+      "variants",
+      `${mixed.id ? `Variant ${mixed.id}` : "A new variant"} carries a priceDelta and is priced in ${mixed.sold.join(" and ")}: a priceDelta is one amount, added in the currency of the pack's lists. Price the pack in lists of a single currency, or set its priceDelta to 0.`,
+    );
+  }
   const priciest = resulting
     .map(({ id, prices, slots }) => ({
       id,

@@ -349,7 +349,7 @@ const priceDelta = t.Integer({
   minimum: 0,
   maximum: MAX_PRICE,
   description:
-    "Added to the pack price for each item of the slot the customer takes from this option. 0 when omitted.",
+    "Added to the pack price for each item of the slot the customer takes from this option, in the smallest unit of the currency of the pack's price lists: a pack that carries one is priced in lists of a single currency. 0 when omitted.",
 });
 
 export const slotOption = t.Union([

@@ -53,8 +53,8 @@ import {
   listingDrift,
   orderDiscountDrift,
   orderNumberDrift,
+  priceListListingDrift,
   reservedDrift,
-  storeListingDrift,
   usageDrift,
 } from "./drift";
 
@@ -961,7 +961,7 @@ export const createLinkedVariant = async (
 
 export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await listingDrift(testDb)).toEqual([]);
-  expect(await storeListingDrift(testDb)).toEqual([]);
+  expect(await priceListListingDrift(testDb)).toEqual([]);
   expect(await usageDrift(testDb)).toEqual([]);
   expect(await reservedDrift(testDb)).toEqual([]);
   expect(await discountUsedDrift(testDb)).toEqual([]);

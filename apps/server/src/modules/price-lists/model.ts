@@ -27,10 +27,9 @@ export type priceEntry = UnwrapSchema<typeof priceEntry>;
 
 export const prices = t.Refine(
   t.Array(priceEntry, {
-    minItems: 1,
     maxItems: MAX_PRICE_LISTS,
     description:
-      "The variant's price in each price list that sells it, each list once. Take priceListId from list_price_lists.",
+      "The variant's price in each price list that sells it, each list once; empty when no list sells it yet, and then no store does. Take priceListId from list_price_lists.",
   }),
   (sent) => !repeated(sent.map(({ priceListId }) => priceListId)),
   (sent) =>
