@@ -1,0 +1,22 @@
+apps/server/src/modules/inventories/index.ts
+  s_ffdb79ebc83902::t_b577dc2510d80c 120
+  s_ffdb79ebc83902::t_031ef140581879 152,213
+apps/server/src/modules/products/index.ts
+  s_ffdb79ebc83902::t_811c30927e13cd 102,129,221,249
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b22be37977d3eaa4a44e21b9c6bbd1d7e6469bc1",
+  "prompts": {},
+  "sessions": {
+    "s_ffdb79ebc83902": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e7fb9921-6110-4f6f-a092-e0b561da2d0d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
