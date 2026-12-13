@@ -109,13 +109,20 @@ function Revoke({ clientId }: { clientId: string }) {
 }
 
 function Connect({ mcpUrl }: { mcpUrl: string }) {
-  const [copied, setCopied] = useState<boolean>();
-  const copy = async () => {
+  const [copied, setCopied] = useState<"prompt" | "url">();
+  const [failed, setFailed] = useState<"prompt" | "url">();
+  const prompt = m.account_connect_prompt_text({
+    name: new URL(mcpUrl).host.replace(":", "__").replaceAll(".", "_"),
+    url: mcpUrl,
+  });
+  const copy = async (what: "prompt" | "url") => {
     try {
-      await navigator.clipboard.writeText(mcpUrl);
-      setCopied(true);
+      await navigator.clipboard.writeText(what === "url" ? mcpUrl : prompt);
+      setCopied(what);
+      setFailed(undefined);
     } catch {
-      setCopied(false);
+      setCopied(undefined);
+      setFailed(what);
     }
   };
   return (
@@ -130,16 +137,48 @@ function Connect({ mcpUrl }: { mcpUrl: string }) {
         >
           {mcpUrl}
         </code>
-        <button className={textLink} onClick={copy} type="button">
+        <button className={textLink} onClick={() => copy("url")} type="button">
           <span aria-live="polite">
-            {copied ? m.account_connect_copied() : m.account_connect_copy()}
+            {copied === "url"
+              ? m.account_connect_copied()
+              : m.account_connect_copy()}
           </span>
         </button>
       </div>
-      {copied === false ? (
+      {failed === "url" ? (
         <Failure>{m.account_connect_copy_failed()}</Failure>
       ) : null}
       <p className="text-mute text-[13px]">{m.account_connect_claude()}</p>
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+        <p className="text-mute max-w-[52ch] min-w-0 flex-1 text-[13px]">
+          {m.account_connect_prompt()}
+        </p>
+        <button
+          className={textLink}
+          onClick={() => copy("prompt")}
+          title={prompt}
+          type="button"
+        >
+          <span aria-live="polite">
+            {copied === "prompt"
+              ? m.account_connect_copied()
+              : m.account_connect_prompt_copy()}
+          </span>
+        </button>
+      </div>
+      {failed === "prompt" ? (
+        <>
+          <Failure>{m.account_connect_prompt_copy_failed()}</Failure>
+          <textarea
+            aria-label={m.account_connect_prompt_label()}
+            className="border-ink/24 h-48 border bg-white px-3 py-2.5 font-mono text-[13px]"
+            onFocus={(event) => event.currentTarget.select()}
+            readOnly
+            translate="no"
+            value={prompt}
+          />
+        </>
+      ) : null}
     </div>
   );
 }
