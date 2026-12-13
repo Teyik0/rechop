@@ -1,0 +1,118 @@
+apps/server/src/modules/products/constants.ts
+  s_345daba5e2e00e::t_4e63b1ebb68480 16
+apps/server/tests/utils/helper.ts
+  s_345daba5e2e00e::t_be1c719bd2214b 964
+  s_345daba5e2e00e::t_f9a6b92cd4bd0b 56
+apps/server/src/modules/orders/service.ts
+  s_345daba5e2e00e::t_2d6840ebe88f3b 139,234
+  s_345daba5e2e00e::t_149967fb73cae6 675-677,777
+  s_345daba5e2e00e::t_4a33760cc1a1c9 191,196-198,549,560
+apps/server/drizzle/20261212082602_price_lists/migration.sql
+  s_345daba5e2e00e::t_811dc888932e40 23-24,29-32,34,50-51,53-54,64-66,72-73,78
+apps/server/src/modules/products/helpers/queries.ts
+  s_345daba5e2e00e::t_09435cbdf71ec5 183-184,209-214,220,222-223,226,229,232,237,240-242,246-247,249-250,257,259-260,264-267,298
+  s_345daba5e2e00e::t_4c851191475b7d 23
+apps/server/tests/price-lists.test.ts
+  s_345daba5e2e00e::t_cf922f8c9c9693 741,745
+  s_345daba5e2e00e::t_35abb335a45899 928-935,938-972,974-993
+  s_345daba5e2e00e::t_a57e5928368c6d 936-937,973
+  s_345daba5e2e00e::t_86dbc46d90cd7c 708-721,806-927
+apps/server/drizzle/relations.ts
+  s_345daba5e2e00e::t_137e0151661aab 17
+apps/server/src/modules/price-lists/helpers/queries.ts
+  s_345daba5e2e00e::t_01087422c4b74f 55-61
+  s_345daba5e2e00e::t_c9b6ca8c6c08b0 2-3,8,13,136-197
+lint/derived-data-writers.grit
+  s_345daba5e2e00e::t_c3bb9b1694632d 22,25
+apps/server/src/modules/products/helpers/listing.ts
+  s_345daba5e2e00e::t_4e63b1ebb68480 9,15,24,32,49-50,53-56,59,125-127,129-131,133,136,148-149,152,156-160,164,167-170,172,175,177,179-208,286
+  s_345daba5e2e00e::t_fa7cc1ed3a9fcf 395-401
+AGENTS.md
+  s_345daba5e2e00e::t_c3bb9b1694632d 11,15
+apps/server/src/modules/orders/metrics.ts
+  s_345daba5e2e00e::t_4a33760cc1a1c9 4-6
+apps/server/src/modules/price-lists/errors.ts
+  s_345daba5e2e00e::t_c9b6ca8c6c08b0 41-60
+apps/server/src/modules/price-lists/service.ts
+  s_345daba5e2e00e::t_c9b6ca8c6c08b0 11,13-18,102-106
+apps/server/src/modules/orders/model.ts
+  s_345daba5e2e00e::t_2d6840ebe88f3b 107-117
+apps/storefront/src/app/checkout/components/address-form.tsx
+  s_345daba5e2e00e::t_4a33760cc1a1c9 46,51,80
+apps/server/tests/setup.ts
+  s_345daba5e2e00e::t_be1c719bd2214b 63,74
+  s_345daba5e2e00e::t_b4a5ec3d6b1d2d 19
+apps/server/tests/cdn.test.ts
+  s_345daba5e2e00e::t_1ec9a6948b2ad3 32,139,391
+apps/server/src/modules/products/validators/bundles.ts
+  s_345daba5e2e00e::t_01087422c4b74f 196-220
+apps/server/drizzle/20261212112214_order_currency/snapshot.json
+  s_345daba5e2e00e::t_2a992be951ee6c 5,7
+apps/server/src/modules/products/service.ts
+  s_345daba5e2e00e::t_87aee0145b6d1e 161,184-186,196,280,288,436,439-440,446-447,450-451,455-457,473-477,479,483-484
+  s_345daba5e2e00e::t_4c851191475b7d 114
+  s_345daba5e2e00e::t_132c3b9e9f7261 34,105
+apps/server/src/modules/price-lists/index.ts
+  s_345daba5e2e00e::t_185e5052764f8d 83
+apps/server/src/modules/stores/index.ts
+  s_345daba5e2e00e::t_87aee0145b6d1e 138,150
+apps/server/tests/orders/promotions.test.ts
+  s_345daba5e2e00e::t_2d6840ebe88f3b 858,864
+apps/server/tests/orders/checkout.test.ts
+  s_345daba5e2e00e::t_fa7cc1ed3a9fcf 816-817,821,823
+  s_345daba5e2e00e::t_b3645be051a02b 21,28,824
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_345daba5e2e00e::t_0dc6209751a825 25-28
+  s_345daba5e2e00e::t_4c851191475b7d 75
+  s_345daba5e2e00e::t_01087422c4b74f 253-267,279,426,430,458
+apps/server/src/modules/discounts/service.ts
+  s_345daba5e2e00e::t_149967fb73cae6 166-169
+apps/server/tests/utils/drift.ts
+  s_345daba5e2e00e::t_9976a0650111c8 283,297,301
+  s_345daba5e2e00e::t_be1c719bd2214b 265,270,275,282,285-287,289-296,299-300,303,305,307-313,315-316,322
+  s_345daba5e2e00e::t_15af58408c9a3c 29,302,324-325
+apps/server/src/modules/discounts/helpers/queries.ts
+  s_345daba5e2e00e::t_149967fb73cae6 217-220
+  s_345daba5e2e00e::t_8825781c8359b4 221
+apps/server/src/modules/price-lists/constants.ts
+  s_345daba5e2e00e::t_c9b6ca8c6c08b0 8-9
+apps/server/src/modules/carts/service.ts
+  s_345daba5e2e00e::t_2d6840ebe88f3b 222,255
+apps/server/src/modules/users/helpers/listing.ts
+  s_345daba5e2e00e::t_149967fb73cae6 40
+apps/server/tests/products/bundles.test.ts
+  s_345daba5e2e00e::t_be1c719bd2214b 10-17
+  s_345daba5e2e00e::t_fa7cc1ed3a9fcf 110-111
+apps/server/src/modules/price-lists/model.ts
+  s_345daba5e2e00e::t_3e8b2f61a7d305 32
+apps/server/src/modules/carts/model.ts
+  s_345daba5e2e00e::t_2d6840ebe88f3b 69
+apps/server/drizzle/schema.ts
+  s_345daba5e2e00e::t_4c7ef6decdd31a 1459-1460,1462,1467-1468,1472-1473,1476-1478,1483,1485-1487,1491-1492,1497-1498
+apps/server/src/modules/orders/helpers/cart.ts
+  s_345daba5e2e00e::t_4a33760cc1a1c9 472
+  s_345daba5e2e00e::t_3c186f41bb331b 473,476
+  s_345daba5e2e00e::t_2d6840ebe88f3b 475
+apps/storefront/src/app/checkout/page.tsx
+  s_345daba5e2e00e::t_bc977e8613f619 79
+apps/server/drizzle/20261212082602_price_lists/snapshot.json
+  s_345daba5e2e00e::t_86da1e2ada315d 5,24-43,278-341,430-431,434-437,440,442,450-451,454-457,460,462-463,467,469,471,474-477,480,482,484-488,492,494,496,499-502,505,507-513,644,647-649,652,654,662,665-667,670,672,680,683-685,688,690,699,708,717,726-727,742-744,748,758-759,764,774-776,790-792,796,806-808,812,822-824,838-839,854,870-872,886-889,902-904,908,918-920,924,934-937,950-952,966-968,970,972,982-983,986,1030-1031,1035,1042,1054-1055,1059,1066-1073,1080,1092-1093,1097,1104-1111,1118,1130-1131,1135-1142,1149,1161-1162,1166-1173,1180,1192-1193,1197,1204,1211,1223-1224,1228,1271-1272,1275,1279,1281-1282,1285,1293-1294,1297,1301,1315-1316,1322,1324,1327,1335-1336,1339,1343,1357-1358,1361,1365,1423-1424,1427,1437-1438,1440-1441,1464-1466,1474-1476,1484-1486,1494,1501,1510,1517,1526,1533
+apps/server/src/modules/products/model.ts
+  s_345daba5e2e00e::t_143e717b4db289 352
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3b77c97184cdb36cd75446061de27795496e68c6",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
