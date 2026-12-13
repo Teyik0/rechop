@@ -18,6 +18,7 @@ import type { User } from "@rechop/server/plugins/auth.plugin";
 import {
   chat,
   chatParamsFromRequestBody,
+  maxIterations,
   mergeAgentTools,
   toolDefinition,
   toServerSentEventsResponse,
@@ -31,6 +32,7 @@ import { log } from "evlog";
 
 import { oauthConsentTable, userTable } from "../../../drizzle/schema";
 import { t } from "../shared";
+import { MAX_CHAT_TURNS } from "./constants";
 import {
   CHAT_INSTRUCTIONS,
   MCP_INSTRUCTIONS,
@@ -86,6 +88,7 @@ export const chatAgent = (api: AnyElysia) => {
       },
     }),
     systemPrompts: [CHAT_INSTRUCTIONS],
+    agentLoopStrategy: maxIterations(MAX_CHAT_TURNS),
     threadId,
     tools: [
       ...tools.map((tool) =>
