@@ -100,6 +100,7 @@
   "account_connect_copy_failed": "Couldn’t copy. Select the address to copy it.",
   "account_order_contents": "Contains: {items}",
   "account_connect_prompt": "Using Claude Code or Codex? Copy this prompt and paste it there: the assistant sets itself up.",
+  "account_connect_prompt_copy_failed": "Couldn’t copy. Select the prompt below to copy it.",
   "account_connect_prompt_copy": "Copy the prompt",
   "account_connect_prompt_text": "Connect yourself to my account on this shop through its MCP server: {url}\n\n1. Add it as a remote HTTP MCP server named \"{name}\", with the command for the tool you run in:\n   - Claude Code: claude mcp add --transport http {name} {url}\n   - Codex: codex mcp add {name} --url {url}\n   - Any other MCP client: add that URL to its MCP configuration.\n2. Sign in with OAuth (no API key needed, I approve access in my browser):\n   - Codex: run codex mcp login {name} and wait until I have approved it.\n   - Claude Code: tell me to run /mcp, pick \"{name}\" and choose Authenticate (restart Claude Code first if it is not listed).\n3. Once connected, list the tools you can use and wait for my instructions. You can browse the catalog and prepare my cart, never pay."
 }

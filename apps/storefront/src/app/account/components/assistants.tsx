@@ -109,17 +109,20 @@ function Revoke({ clientId }: { clientId: string }) {
 }
 
 function Connect({ mcpUrl }: { mcpUrl: string }) {
-  const [copied, setCopied] = useState<"prompt" | "url" | false>();
+  const [copied, setCopied] = useState<"prompt" | "url">();
+  const [failed, setFailed] = useState<"prompt" | "url">();
   const prompt = m.account_connect_prompt_text({
-    name: new URL(mcpUrl).hostname.replaceAll(".", "-"),
+    name: new URL(mcpUrl).hostname.replaceAll(".", "_"),
     url: mcpUrl,
   });
   const copy = async (what: "prompt" | "url") => {
     try {
       await navigator.clipboard.writeText(what === "url" ? mcpUrl : prompt);
       setCopied(what);
+      setFailed(undefined);
     } catch {
-      setCopied(false);
+      setCopied(undefined);
+      setFailed(what);
     }
   };
   return (
@@ -142,7 +145,7 @@ function Connect({ mcpUrl }: { mcpUrl: string }) {
           </span>
         </button>
       </div>
-      {copied === false ? (
+      {failed === "url" ? (
         <Failure>{m.account_connect_copy_failed()}</Failure>
       ) : null}
       <p className="text-mute text-[13px]">{m.account_connect_claude()}</p>
@@ -163,6 +166,18 @@ function Connect({ mcpUrl }: { mcpUrl: string }) {
           </span>
         </button>
       </div>
+      {failed === "prompt" ? (
+        <>
+          <Failure>{m.account_connect_prompt_copy_failed()}</Failure>
+          <textarea
+            className="border-ink/24 h-48 border bg-white px-3 py-2.5 font-mono text-[13px]"
+            onFocus={(event) => event.currentTarget.select()}
+            readOnly
+            translate="no"
+            value={prompt}
+          />
+        </>
+      ) : null}
     </div>
   );
 }
