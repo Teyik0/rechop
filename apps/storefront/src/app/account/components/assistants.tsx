@@ -170,6 +170,7 @@ function Connect({ mcpUrl }: { mcpUrl: string }) {
         <>
           <Failure>{m.account_connect_prompt_copy_failed()}</Failure>
           <textarea
+            aria-label={m.account_connect_prompt_label()}
             className="border-ink/24 h-48 border bg-white px-3 py-2.5 font-mono text-[13px]"
             onFocus={(event) => event.currentTarget.select()}
             readOnly
