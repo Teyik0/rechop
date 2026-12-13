@@ -215,10 +215,10 @@ export async function find(id: string, tx: Tx) {
         .select({
           currency: orderTable.currency,
           discountGiven:
-            sql<number>`sum(${orderDiscountTable.amount} + ${orderDiscountTable.shippingAmount})`.mapWith(
+            sql`sum(${orderDiscountTable.amount} + ${orderDiscountTable.shippingAmount})`.mapWith(
               Number,
             ),
-          revenue: sql<number>`sum(${orderTable.totalAmount})`.mapWith(Number),
+          revenue: sql`sum(${orderTable.totalAmount})`.mapWith(Number),
         })
         .from(orderDiscountTable)
         .innerJoin(orderTable, eq(orderTable.id, orderDiscountTable.orderId))

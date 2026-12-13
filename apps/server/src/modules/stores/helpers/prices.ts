@@ -4,11 +4,21 @@ import { and, asc, eq, ne, sql } from "drizzle-orm";
 import {
   priceListTable,
   priceTable,
+  productVariantTable,
   storeTable,
 } from "../../../../drizzle/schema";
-import { lockPricedVariants } from "../../price-lists/helpers/queries";
+import {
+  lockPricedProducts,
+  lockPricedVariants,
+  publishedOnlyIn,
+} from "../../price-lists/helpers/queries";
 import type { currency } from "../../price-lists/model";
-import { StoreCurrencyMismatch, StoreUnknown } from "../errors";
+import { refreshListing } from "../../products/helpers/listing";
+import {
+  StoreCurrencyMismatch,
+  StorePricesSellPublished,
+  StoreUnknown,
+} from "../errors";
 import type * as StoreModel from "../model";
 
 export interface PricedStore {
@@ -89,6 +99,15 @@ async function newPriceList(
         .where(eq(priceTable.priceListId, copyFrom))
         .orderBy(asc(priceTable.variantId)),
     );
+    const priced = await tx
+      .selectDistinct({ id: productVariantTable.productId })
+      .from(productVariantTable)
+      .innerJoin(priceTable, eq(priceTable.variantId, productVariantTable.id))
+      .where(eq(priceTable.priceListId, id));
+    await refreshListing(
+      tx,
+      priced.map(({ id: productId }) => productId),
+    );
   }
   return id;
 }
@@ -166,6 +185,13 @@ export async function placePrices(
     ...("copyFrom" in plan && plan.copyFrom ? [plan.copyFrom] : []),
     ...(released ? [released] : []),
   ]);
+  if (released) {
+    await lockPricedProducts(tx, released);
+    const alone = await publishedOnlyIn(tx, released);
+    if (alone.count) {
+      return new StorePricesSellPublished(alone.count, alone.ids);
+    }
+  }
   const priceListId =
     "share" in plan
       ? plan.share

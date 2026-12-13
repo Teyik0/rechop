@@ -29,6 +29,7 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  insertVariant,
   LOCALE,
   mockStripe,
   mockUtapi,
@@ -135,6 +136,7 @@ describe.concurrent("CDN cache", () => {
       ]);
       expectDefined(published);
       expectDefined(draft);
+      await insertVariant(testDb.db, { productId: published.id, price: 100 });
       const results = await Promise.all([
         shop.products
           .slug({ slug: published.slug })
@@ -386,6 +388,7 @@ describe.concurrent("CDN cache", () => {
       const [moved, taker] = await createTestProducts(testDb, 2);
       expectDefined(moved);
       expectDefined(taker);
+      await insertVariant(testDb.db, { productId: taker.id, price: 100 });
       const renamed = await products({ id: moved.id }).patch(
         {
           translations: {

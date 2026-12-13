@@ -7,7 +7,14 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import { MAX_BUNDLE_SLOTS } from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 
-import { inList, priced, priceOf, spiceWorldStoreId, testDb } from "../setup";
+import {
+  inList,
+  priced,
+  priceOf,
+  spiceWorldPriceListId,
+  spiceWorldStoreId,
+  testDb,
+} from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -100,8 +107,8 @@ const listing = async (productId: string) => {
   const row = await testDb.db.query.productListing.findFirst({
     where: { productId },
   });
-  const shelf = await testDb.db.query.storeListing.findFirst({
-    where: { productId, storeId: spiceWorldStoreId },
+  const shelf = await testDb.db.query.priceListListing.findFirst({
+    where: { productId, priceListId: spiceWorldPriceListId },
   });
   expectDefined(row);
   return { ...row, priceMin: shelf?.priceMin ?? null };

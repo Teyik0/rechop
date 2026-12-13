@@ -6,7 +6,6 @@ import {
   EmptyFilter,
   eq,
   exists,
-  gt,
   inArray,
   ne,
   notExists,
@@ -21,12 +20,12 @@ import {
   bundleSlotOptionTable,
   bundleSlotTable,
   collectionProductTable,
+  priceListListingTable,
   productListingTable,
   productSlugRedirectTable,
   productTable,
   productTranslationTable,
   productVariantTable,
-  storeListingTable,
   storeTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
@@ -182,8 +181,8 @@ const sortKeys = {
   name: [productTranslationTable.name, productTable.id],
   createdAt: [productTable.createdAt, productTable.id],
   updatedAt: [productTable.updatedAt, productTable.id],
-  priceMin: [storeListingTable.priceMin, productTable.id],
-  priceMax: [storeListingTable.priceMax, productTable.id],
+  priceMin: [priceListListingTable.priceMin, productTable.id],
+  priceMax: [priceListListingTable.priceMax, productTable.id],
   stock: [stockState, stockDimension, totalStock, productTable.id],
   level: [ratio, productTable.id],
   position: [collectionProductTable.position],
@@ -208,60 +207,65 @@ export const listingOrder = (
 export const sortsByPrice = (sort?: SortKey) =>
   sort !== undefined && PRICE_SORTS.has(sort);
 
-export async function storeProblem(
+export interface StoreShelf {
+  id: string;
+  priceListId: string;
+}
+
+export async function pricedStore(
   tx: Pick<Tx, "select">,
   {
     shelf,
     storeId,
     sortBy,
-  }: { shelf?: string; storeId?: string; sortBy?: SortKey },
+  }: { shelf?: StoreShelf; storeId?: string; sortBy?: SortKey },
 ) {
-  if (!(shelf || storeId)) {
-    return sortsByPrice(sortBy) ? new PriceSortWithoutStore() : undefined;
+  if (shelf) {
+    return shelf;
   }
   if (!storeId) {
-    return;
+    return sortsByPrice(sortBy) ? new PriceSortWithoutStore() : undefined;
   }
   const [store] = await tx
-    .select({ id: storeTable.id })
+    .select({ id: storeTable.id, priceListId: storeTable.priceListId })
     .from(storeTable)
     .where(eq(storeTable.id, storeId));
-  return store ? undefined : new ListingStoreNotFound(storeId);
+  return store ?? new ListingStoreNotFound(storeId);
 }
 
 export function joinStore<T extends PgSelect>(
   select: T,
-  { shelf, storeId }: { shelf?: string; storeId?: string },
+  { shelf, store }: { shelf?: StoreShelf; store?: StoreShelf },
 ) {
   if (shelf) {
-    select.innerJoin(storeListingTable, shelved(shelf));
-  } else if (storeId) {
-    select.leftJoin(storeListingTable, shelved(storeId));
+    select.innerJoin(priceListListingTable, shelved(shelf));
+  } else if (store) {
+    select.leftJoin(priceListListingTable, shelved(store));
   }
 }
 
-export const storePrices = (storeId: string | undefined) =>
-  storeId
+export const storePrices = (store: StoreShelf | undefined) =>
+  store
     ? {
-        priceMin: storeListingTable.priceMin,
-        priceMax: storeListingTable.priceMax,
+        priceMin: sql<number | null>`${priceListListingTable.priceMin}`,
+        priceMax: sql<number | null>`${priceListListingTable.priceMax}`,
       }
     : {
         priceMin: sql<number | null>`null`,
         priceMax: sql<number | null>`null`,
       };
 
-export const shelved = (storeId: string) =>
+export const shelved = ({ priceListId }: StoreShelf) =>
   and(
-    eq(storeListingTable.productId, productTable.id),
-    eq(storeListingTable.storeId, storeId),
+    eq(priceListListingTable.productId, productTable.id),
+    eq(priceListListingTable.priceListId, priceListId),
   );
 
 export const shelfColumns = {
-  stockState: storeListingTable.stockState,
-  variantCount: storeListingTable.variantCount,
-  priceMin: storeListingTable.priceMin,
-  priceMax: storeListingTable.priceMax,
+  stockState: priceListListingTable.stockState,
+  variantCount: priceListListingTable.variantCount,
+  priceMin: priceListListingTable.priceMin,
+  priceMax: priceListListingTable.priceMax,
 };
 
 export const bundleOnlyCounts = (counted: boolean) =>
@@ -282,7 +286,6 @@ export const listingFilters = ({
   stock,
   untranslated,
   bundleOnly,
-  shelf,
 }: Pick<
   ProductModel.getQuery,
   | "locale"
@@ -293,10 +296,9 @@ export const listingFilters = ({
   | "stock"
   | "untranslated"
   | "bundleOnly"
-> & { kind?: ProductModel.productKind; shelf?: string }) =>
+> & { kind?: ProductModel.productKind }) =>
   and(
     productStatus && eq(productTable.status, productStatus),
-    shelf ? gt(storeListingTable.variantCount, 0) : undefined,
     bundleOnly
       ? exists(bundleOnlyVariants(bundleOnly === "unsold" ? unsold : undefined))
       : undefined,

@@ -1443,46 +1443,46 @@ export const storeTable = pgTable(
   ],
 );
 
-export const storeListingTable = pgTable(
-  "StoreListing",
+export const priceListListingTable = pgTable(
+  "PriceListListing",
   {
-    storeId: uuid().notNull(),
+    priceListId: uuid().notNull(),
     productId: uuid().notNull(),
     organizationId: tenant(),
     stockState: stockState().notNull(),
     variantCount: integer().notNull(),
-    priceMin: integer(),
-    priceMax: integer(),
+    priceMin: integer().notNull(),
+    priceMax: integer().notNull(),
   },
   (table) => [
     primaryKey({
-      columns: [table.storeId, table.productId],
-      name: "StoreListing_pkey",
+      columns: [table.priceListId, table.productId],
+      name: "PriceListListing_pkey",
     }),
     foreignKey({
-      columns: [table.storeId, table.organizationId],
-      foreignColumns: [storeTable.id, storeTable.organizationId],
-      name: "StoreListing_storeId_fkey",
+      columns: [table.priceListId, table.organizationId],
+      foreignColumns: [priceListTable.id, priceListTable.organizationId],
+      name: "PriceListListing_priceListId_fkey",
     }).onDelete("cascade"),
     foreignKey({
       columns: [table.productId, table.organizationId],
       foreignColumns: [productTable.id, productTable.organizationId],
-      name: "StoreListing_productId_fkey",
+      name: "PriceListListing_productId_fkey",
     }).onDelete("cascade"),
-    index("StoreListing_productId_idx").on(table.productId),
-    index("StoreListing_storeId_priceMin_productId_idx").on(
-      table.storeId,
+    index("PriceListListing_productId_idx").on(table.productId),
+    index("PriceListListing_priceListId_priceMin_productId_idx").on(
+      table.priceListId,
       table.priceMin,
       table.productId,
     ),
-    index("StoreListing_storeId_priceMax_productId_idx").on(
-      table.storeId,
+    index("PriceListListing_priceListId_priceMax_productId_idx").on(
+      table.priceListId,
       table.priceMax,
       table.productId,
     ),
     check(
-      "StoreListing_price_check",
-      sql`(${table.priceMin} is null) = (${table.variantCount} = 0) and (${table.priceMax} is null) = (${table.variantCount} = 0) and (${table.variantCount} = 0 or ${table.priceMin} <= ${table.priceMax})`,
+      "PriceListListing_price_check",
+      sql`${table.variantCount} > 0 and ${table.priceMin} <= ${table.priceMax}`,
     ),
     tenantRows(table),
   ],

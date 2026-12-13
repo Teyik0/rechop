@@ -104,13 +104,17 @@ export const checkoutBody = t.ObjectClosed({
   addressConfirmed: t.Optional(t.Boolean()),
   discountCode: t.Optional(discountCode),
   locale: localeCode,
-  expectedTotal: t.Optional(
-    t.Integer({
-      minimum: 0,
-      maximum: MAX_PRICE,
-      description:
-        "The total the customer saw, in the smallest unit of the store's currency. A different total returns PRICE_CHANGED.",
-    }),
+  expected: t.Optional(
+    t.ObjectClosed(
+      {
+        total: t.Integer({ minimum: 0, maximum: MAX_PRICE }),
+        currency,
+      },
+      {
+        description:
+          "What the customer saw: the total, in the smallest unit of its currency, and that currency, both as the cart returned them. A different total or currency returns PRICE_CHANGED.",
+      },
+    ),
   ),
 });
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;

@@ -136,7 +136,7 @@ export const orderService = {
     addressConfirmed,
     discountCode,
     origin,
-    expectedTotal,
+    expected,
   }: OrderModel.checkoutBody & {
     organizationId: string;
     storeId: string;
@@ -188,11 +188,14 @@ export const orderService = {
           if (offers instanceof Error) {
             return offers;
           }
-          return priceCart(
+          const priced = priceCart(
             lineItems,
             await readOffered(tx, lineItems, offers, locale, pricing),
             offers,
           );
+          return priced instanceof Error
+            ? priced
+            : { ...priced, currency: pricing.currency };
         },
         SNAPSHOT,
       );
@@ -228,7 +231,7 @@ export const orderService = {
     if (quote instanceof Error) {
       return quote;
     }
-    const unseen = unseenTotal(quote, expectedTotal);
+    const unseen = unseenTotal(quote, expected);
     if (unseen) {
       return unseen;
     }
@@ -543,6 +546,7 @@ export const orderService = {
         )
         .returning({
           couponId: orderTable.stripeCouponId,
+          currency: orderTable.currency,
           storeId: orderTable.storeId,
           userId: orderTable.userId,
           discountCodeId: orderTable.discountCodeId,
@@ -553,7 +557,7 @@ export const orderService = {
       return order;
     });
     if (paid) {
-      paidAmount.record(amountTotal);
+      paidAmount.record(amountTotal, { currency: paid.currency });
     }
     if (paid?.couponId) {
       await deleteStripeCoupon(paid.couponId);
@@ -668,7 +672,7 @@ export const orderService = {
     const counted = (...where: (SQL | undefined)[]) =>
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
-      sql<number>`coalesce(sum(${totalAmount}) filter (where ${where}), 0)`.mapWith(
+      sql`coalesce(sum(${totalAmount}) filter (where ${where}), 0)`.mapWith(
         Number,
       );
     const searched = listFilter({ q, userId, inventoryId, discountId });
@@ -770,9 +774,7 @@ export const orderService = {
           .select({
             currency: sql<OrderModel.orderResult["currency"]>`sold.currency`,
             date: sql`day::date::text`.mapWith((day) => new Date(String(day))),
-            revenue: sql<number>`coalesce(sum(${totalAmount}), 0)`.mapWith(
-              Number,
-            ),
+            revenue: sql`coalesce(sum(${totalAmount}), 0)`.mapWith(Number),
             orders: count(id),
           })
           .from(

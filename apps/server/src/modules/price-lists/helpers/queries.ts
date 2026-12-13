@@ -1,15 +1,18 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, exists, inArray } from "drizzle-orm";
+import { and, asc, count, eq, exists, gt, inArray, ne, not } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { HTTPError } from "elysia";
 
 import {
   priceListTable,
   priceTable,
+  productTable,
   productVariantTable,
   storeTable,
 } from "../../../../drizzle/schema";
 import { patchProblem } from "../../errors";
 import { StoreNotFound, StoreUnknown } from "../../stores/errors";
+import { PUBLISHED_SAMPLE } from "../constants";
 import type * as PriceListModel from "../model";
 import type { PricedVariants, StoreLists } from "./prices";
 import { pricedStores, priceEditProblems, sharedPriceProblems } from "./prices";
@@ -103,6 +106,13 @@ async function savedPriceProblems(
   );
 }
 
+export async function storeCurrencies(tx: Pick<Tx, "select">) {
+  const stores = await tx
+    .select({ id: storeTable.id, currency: storeTable.currency })
+    .from(storeTable);
+  return new Map(stores.map(({ id, currency }) => [id, currency]));
+}
+
 export async function missingStores(
   tx: Pick<Tx, "select">,
   variants: PricedVariants = {},
@@ -170,4 +180,66 @@ export async function lockPricedVariants(
     )
     .orderBy(asc(productVariantTable.id))
     .for("key share");
+}
+
+const pricedProducts = (tx: Pick<Tx, "select">, priceListId: string) =>
+  tx
+    .select({ id: productVariantTable.productId })
+    .from(productVariantTable)
+    .innerJoin(
+      priceTable,
+      and(
+        eq(priceTable.variantId, productVariantTable.id),
+        eq(priceTable.priceListId, priceListId),
+      ),
+    );
+
+export async function lockPricedProducts(
+  tx: Pick<Tx, "select">,
+  priceListId: string,
+) {
+  await tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(inArray(productTable.id, pricedProducts(tx, priceListId)))
+    .orderBy(asc(productTable.id))
+    .for("share");
+}
+
+export async function publishedOnlyIn(
+  tx: Pick<Tx, "select">,
+  priceListId: string,
+) {
+  const other = alias(priceTable, "other");
+  const sibling = alias(productVariantTable, "sibling");
+  const alone = and(
+    eq(productTable.status, "PUBLISHED"),
+    inArray(productTable.id, pricedProducts(tx, priceListId)),
+    not(
+      exists(
+        tx
+          .select({ id: other.variantId })
+          .from(other)
+          .innerJoin(sibling, eq(sibling.id, other.variantId))
+          .where(
+            and(
+              eq(sibling.productId, productTable.id),
+              ne(other.priceListId, priceListId),
+              gt(other.amount, 0),
+            ),
+          ),
+      ),
+    ),
+  );
+  const [total] = await tx
+    .select({ count: count() })
+    .from(productTable)
+    .where(alone);
+  const sample = await tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(alone)
+    .orderBy(asc(productTable.id))
+    .limit(PUBLISHED_SAMPLE);
+  return { count: total?.count ?? 0, ids: sample.map(({ id }) => id) };
 }
