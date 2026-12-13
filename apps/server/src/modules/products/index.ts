@@ -99,6 +99,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
+      invalidate("/inventories/:id/levels");
       return await productService.post({ ...body, organizationId });
     },
   )
@@ -125,6 +126,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
+      invalidate("/inventories/:id/levels");
       return await productService.bulkPatch({ ...body, organizationId });
     },
   )
@@ -216,6 +218,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
+      invalidate("/inventories/:id/levels");
       return await productService.patch({
         ...params,
         ...body,
@@ -243,6 +246,7 @@ export const productsRouter = new Elysia({
       invalidate("/inventories/:id");
       invalidate("/inventories/assembly/:variantId");
       invalidate("/inventories/:id/products");
+      invalidate("/inventories/:id/levels");
       return await productService.delete({ ...params, organizationId });
     },
   );

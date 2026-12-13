@@ -117,6 +117,7 @@ export const inventoryRouter = new Elysia({
         invalidate("/inventories/facets");
         invalidate("/inventories/:id");
         invalidate("/inventories/:id/products");
+        invalidate("/inventories/:id/levels");
         invalidate("/inventories/assembly/:variantId");
       }
       return outcome;
@@ -148,6 +149,7 @@ export const inventoryRouter = new Elysia({
         invalidate("/inventories");
         invalidate("/inventories/facets");
         invalidate("/inventories/:id");
+        invalidate("/inventories/:id/levels");
         invalidate("/inventories/assembly/:variantId");
       }
       return outcome;
@@ -208,6 +210,7 @@ export const inventoryRouter = new Elysia({
         invalidate("/inventories");
         invalidate("/inventories/facets");
         invalidate("/inventories/:id");
+        invalidate("/inventories/:id/levels");
         invalidate("/inventories/assembly/:variantId");
       }
       return outcome;
