@@ -47,23 +47,31 @@ export async function lockPriceLists(
 export async function lockPricedStores(
   tx: Pick<Tx, "select">,
   variants: PricedVariants = {},
+  held: readonly string[] = [],
 ): Promise<StoreLists | HTTPError> {
   const ids = pricedStores(variants);
-  if (!ids.length) {
+  const locked = [...new Set([...ids, ...held])];
+  if (!locked.length) {
     return new Map();
   }
   const stores = await tx
     .select({ id: storeTable.id, priceListId: storeTable.priceListId })
     .from(storeTable)
-    .where(inArray(storeTable.id, ids))
+    .where(inArray(storeTable.id, locked))
     .orderBy(asc(storeTable.id))
     .for("share");
-  const lists = new Map(stores.map(({ id, priceListId }) => [id, priceListId]));
-  const missing = ids.filter((id) => !lists.has(id));
+  const found = new Map(stores.map(({ id, priceListId }) => [id, priceListId]));
+  const missing = ids.filter((id) => !found.has(id));
   if (missing.length) {
     return new StoreUnknown(missing);
   }
-  await lockPriceLists(tx, [...lists.values()]);
+  await lockPriceLists(tx, [...found.values()]);
+  const lists: StoreLists = new Map(
+    ids.flatMap((id) => {
+      const priceListId = found.get(id);
+      return priceListId ? [[id, priceListId] as const] : [];
+    }),
+  );
   const [conflict, ...more] = [
     ...sharedPriceProblems(variants, lists),
     ...(await savedPriceProblems(tx, lists, variants.update)),

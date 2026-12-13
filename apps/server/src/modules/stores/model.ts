@@ -79,7 +79,10 @@ export const storeResult = t.ObjectClosed({
 });
 export type storeResult = UnwrapSchema<typeof storeResult>;
 
-export const storeList = t.ArrayUnbounded(storeResult);
+export const storeListItem = t.Omit(storeResult, ["exceptions"]);
+export type storeListItem = UnwrapSchema<typeof storeListItem>;
+
+export const storeList = t.ArrayUnbounded(storeListItem);
 
 const servedLocales = t.Array(localeCode, {
   minItems: 1,

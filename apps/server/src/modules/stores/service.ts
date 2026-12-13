@@ -24,7 +24,12 @@ import {
   settleCopy,
 } from "./helpers/prices";
 import type { Shop } from "./helpers/queries";
-import { liveShop, readStores, servedLocales } from "./helpers/queries";
+import {
+  liveShop,
+  readStore,
+  readStores,
+  servedLocales,
+} from "./helpers/queries";
 import type * as StoreModel from "./model";
 
 export const storeService = {
@@ -38,8 +43,8 @@ export const storeService = {
     organizationId,
     storeId,
   }: StoreModel.storeParams & { organizationId: string }) {
-    const [store] = await withTenant(organizationId, (tx) =>
-      readStores(tx, organizationId, storeId),
+    const store = await withTenant(organizationId, (tx) =>
+      readStore(tx, organizationId, storeId),
     );
     return store ?? new StoreNotFound();
   },
@@ -89,7 +94,7 @@ export const storeService = {
             isDefault: locale === defaultLocale,
           })),
         );
-        const [created] = await readStores(tx, organizationId, id);
+        const created = await readStore(tx, organizationId, id);
         return created as StoreModel.storeResult;
       }),
     ));
@@ -171,7 +176,7 @@ export const storeService = {
         if (released) {
           await dropPriceList(tx, released);
         }
-        const [result] = await readStores(tx, organizationId, storeId);
+        const result = await readStore(tx, organizationId, storeId);
         return {
           changed,
           removed: localePlan.removed,

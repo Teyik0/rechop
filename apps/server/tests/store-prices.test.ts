@@ -963,6 +963,84 @@ describe.concurrent("Store prices", () => {
     await expectNoDrift(testDb);
   });
 
+  test("lets one of two stores drop the last prices of a published product", async () => {
+    const [first, second] = await Promise.all([createStore(), createStore()]);
+    const { product } = await createProduct([
+      { storeId: first.id, amount: 400 },
+      { storeId: second.id, amount: 500 },
+    ]);
+    const outcomes = await Promise.all(
+      [first, second].map(({ id }) =>
+        stores({ storeId: id }).patch({ prices: {} }),
+      ),
+    );
+    expect(outcomes.map(({ status }) => status).toSorted()).toEqual([200, 409]);
+    const { data: left } = await products({ id: product.id }).get(query);
+    expectSingle(left);
+    expect(Object.values(left.variants[0]?.prices ?? {})).toHaveLength(1);
+    expect(left.version).toBe(product.version + 1);
+    const stale = await products({ id: product.id }).patch(
+      { status: "DRAFT" },
+      { headers: { "x-version": product.version } },
+    );
+    expect(stale.error).toMatchObject({
+      status: 409,
+      value: { code: "VERSION_CONFLICT" },
+    });
+    await expectNoDrift(testDb);
+  });
+
+  test("sells a pack-only variant alone while its store drops its prices, without a deadlock", async () => {
+    const category = await createTestCategory({ testDb });
+    const made = await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        const store = await createStore();
+        const { data, error } = await products.post({
+          translations: translated(`cumin ${randomLowerString(8)}`),
+          status: "DRAFT",
+          categoryId: category.id,
+          images: [{ position: 0, file: file(image) }],
+          ...ownStock([
+            {
+              prices: [{ storeId: store.id, amount: 400 }],
+              inventory: { quantity: 10 },
+              attributeValueIds: [],
+              bundleOnly: true,
+            },
+          ]),
+        });
+        expect(error).toBeNull();
+        expectSingle(data);
+        const [variant] = data.variants;
+        expectDefined(variant);
+        return { store, product: data, variant };
+      }),
+    );
+    const outcomes = await Promise.all(
+      made.map(({ store, product, variant }) =>
+        Promise.all([
+          products({ id: product.id }).patch(
+            { variants: { update: [{ id: variant.id, bundleOnly: false }] } },
+            { headers: { "x-version": product.version } },
+          ),
+          stores({ storeId: store.id }).patch({ prices: {} }),
+        ]),
+      ),
+    );
+    for (const [patched, dropped] of outcomes) {
+      expect([200, 409]).toContain(patched.status);
+      expect(dropped.status).toBe(200);
+    }
+    const after = await Promise.all(
+      made.map(({ product }) => products({ id: product.id }).get(query)),
+    );
+    for (const { data } of after) {
+      expectSingle(data);
+      expect(data.variants[0]?.prices).toEqual({});
+    }
+    await expectNoDrift(testDb);
+  });
+
   test("creates a variant no store prices: no store sells it and it cannot be published", async () => {
     const category = await createTestCategory({ testDb });
     const name = `cumin ${randomLowerString(8)}`;

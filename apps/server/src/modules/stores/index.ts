@@ -40,7 +40,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "list_stores",
         description:
-          "List the organization's stores with the languages each one serves (its default first) and the domains the platform serves it on.",
+          "List the organization's stores with the languages each one serves (its default first), its currency and the stores it shares its prices with, its assortment mode and the domains the platform serves it on.",
       },
     },
     async ({ organizationId }) => await storeService.list({ organizationId }),
@@ -218,6 +218,7 @@ const storefrontRouter = new Elysia({
         optionId,
         ...page,
         ...PUBLISHED,
+        shelf: shop,
         organizationId: shop.organizationId,
       });
       return picks instanceof Error
@@ -247,6 +248,7 @@ const storefrontRouter = new Elysia({
         id,
         ...query,
         ...PUBLISHED,
+        shelf: shop,
         organizationId: shop.organizationId,
       }),
   )

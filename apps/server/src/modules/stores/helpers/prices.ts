@@ -166,6 +166,14 @@ async function newPriceList(
   return id;
 }
 
+async function bumpReleased(tx: Tx, priceListId: string) {
+  const ids = await pricedProductIds(tx, priceListId);
+  for (let start = 0; start < ids.length; start += PRODUCT_WRITE_BATCH) {
+    // biome-ignore lint/performance/noAwaitInLoops: each batch bumps its products in one statement kept under the statement timeout
+    await bumpProducts(tx, ids.slice(start, start + PRODUCT_WRITE_BATCH));
+  }
+}
+
 const sharedBy = async (tx: Tx, store: PricedStore) =>
   await tx.$count(
     storeTable,
@@ -263,6 +271,7 @@ export async function placePrices(
     if (alone.count) {
       return new StorePricesSellPublished(alone.count, alone.ids);
     }
+    await bumpReleased(tx, released);
   }
   const priceListId =
     "share" in plan

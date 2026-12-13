@@ -141,13 +141,15 @@ export const stripeItems = (
   {
     lines,
     shippingAmount,
+    currency,
   }: {
+    currency: CartLine["currency"];
     lines: CartLine[];
     shippingAmount: number;
   },
   covers: { productId: string | null; url: string }[],
 ) => [
-  ...lines.map(({ productId, productName, unitPrice, currency, quantity }) => ({
+  ...lines.map(({ productId, productName, unitPrice, quantity }) => ({
     name: productName,
     priceInCents: unitPrice,
     currency,
@@ -161,7 +163,7 @@ export const stripeItems = (
         {
           name: "Livraison",
           priceInCents: shippingAmount,
-          currency: lines[0]?.currency ?? "EUR",
+          currency,
           quantity: 1,
         },
       ]

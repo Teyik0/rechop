@@ -204,7 +204,7 @@ export const getQuery = t.ObjectClosed({
   assortment: t.Optional(
     t.Union([t.Literal("in"), t.Literal("out")], {
       description:
-        "Admins only, with storeId. in keeps the products that store's assortment carries, out the ones it leaves out, whether or not its price list prices them.",
+        "Admins only, with storeId. in keeps the products that store's assortment carries, out the ones it leaves out, whether or not it prices them.",
     }),
   ),
   sortBy: t.Optional(

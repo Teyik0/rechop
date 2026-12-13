@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { storeShop } from "@rechop/server/lib/db";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 
 import {
   storeDomainTable,
@@ -17,7 +17,6 @@ const storeColumns = {
   priceListId: storeTable.priceListId,
   currency: storeTable.currency,
   assortment: storeTable.assortment,
-  exceptions: sql<number>`(select count(*)::int from ${storeProductTable} where ${storeProductTable.storeId} = ${storeTable.id})`,
   createdAt: storeTable.createdAt,
   updatedAt: storeTable.updatedAt,
 };
@@ -32,11 +31,23 @@ export const servedLocales = async (tx: Tx, storeId: string) =>
     .where(eq(storeLocaleTable.storeId, storeId))
     .orderBy(desc(storeLocaleTable.isDefault), asc(storeLocaleTable.locale));
 
+export async function readStore(
+  tx: Tx,
+  organizationId: string,
+  storeId: string,
+): Promise<StoreModel.storeResult | undefined> {
+  const [[store], exceptions] = await Promise.all([
+    readStores(tx, organizationId, storeId),
+    tx.$count(storeProductTable, eq(storeProductTable.storeId, storeId)),
+  ]);
+  return store && { ...store, exceptions };
+}
+
 export async function readStores(
   tx: Tx,
   organizationId: string,
   storeId?: string,
-): Promise<StoreModel.storeResult[]> {
+): Promise<StoreModel.storeListItem[]> {
   const stores = await tx
     .select(storeColumns)
     .from(storeTable)
