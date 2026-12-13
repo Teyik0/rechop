@@ -112,7 +112,7 @@ function Connect({ mcpUrl }: { mcpUrl: string }) {
   const [copied, setCopied] = useState<"prompt" | "url">();
   const [failed, setFailed] = useState<"prompt" | "url">();
   const prompt = m.account_connect_prompt_text({
-    name: new URL(mcpUrl).hostname.replaceAll(".", "_"),
+    name: new URL(mcpUrl).host.replace(":", "__").replaceAll(".", "_"),
     url: mcpUrl,
   });
   const copy = async (what: "prompt" | "url") => {
