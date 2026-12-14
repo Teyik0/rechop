@@ -1,0 +1,23 @@
+apps/server/tests/utils/helper.ts
+  s_345daba5e2e00e::t_268671c7ed2e86 974-987
+apps/server/tests/products/components.test.ts
+  s_345daba5e2e00e::t_f6050dd4c71ff5 62-64
+apps/server/tests/products/stock.test.ts
+  s_345daba5e2e00e::t_d69c5cdc6a19ae 1296-1305
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7243860147bde0795847abe112ddae05d938b37b",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
