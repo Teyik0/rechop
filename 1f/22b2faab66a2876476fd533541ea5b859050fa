@@ -1,0 +1,51 @@
+apps/dashboard/src/app/(dashboard)/locations/components/locations-table.tsx
+  s_ffdb79ebc83902::t_a7360b5b525f91 1-171,175-306
+  s_ffdb79ebc83902::t_25c2a4a5614695 172-174
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_ffdb79ebc83902::t_2c2595af68262b 116-119,195,202,208-212,285-294
+  s_ffdb79ebc83902::t_40d98b5820ed4d 54,376,382-429,433-436,439-440,443-445,483-495,512-515,517-518,527,548,552
+  s_ffdb79ebc83902::t_25c2a4a5614695 40
+  s_ffdb79ebc83902::t_e8fca5985f7e4e 980-984,986
+  s_ffdb79ebc83902::t_2030ddb7736689 295-298
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-locations.tsx
+  s_ffdb79ebc83902::t_32f331d82c5d94 1-35,37-222,224-225,234-266,268-287,302-305
+  s_ffdb79ebc83902::t_3858f04a50e5de 226-233,267
+  s_ffdb79ebc83902::t_b7320bc29f7ed0 223,288-301
+  s_ffdb79ebc83902::t_25c2a4a5614695 36
+apps/dashboard/src/app/(dashboard)/stocks/page.tsx
+  s_ffdb79ebc83902::t_e8fca5985f7e4e 19,28,36-37
+  s_ffdb79ebc83902::t_e419848ee31df7 38
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_ffdb79ebc83902::t_a96aa535814788 29,35,449-473,476,486-495,497-510,514,518,556-558,677-679,681
+  s_ffdb79ebc83902::t_b48980523cddf5 482-485,659
+  s_ffdb79ebc83902::t_31186b9068637b 474-475,477-481,680
+  s_ffdb79ebc83902::t_031ef140581879 496
+  s_ffdb79ebc83902::t_2cc1b6f0c7e1df 559-560
+apps/dashboard/src/lib/format.ts
+  s_ffdb79ebc83902::t_d574a2137371b3 134
+apps/dashboard/src/app/(dashboard)/locations/constants.ts
+  s_ffdb79ebc83902::t_f45391df588abb 1-26
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-products.tsx
+  s_ffdb79ebc83902::t_3858f04a50e5de 26,118
+  s_ffdb79ebc83902::t_dcd85f783e04f7 119
+apps/dashboard/src/components/app-sidebar.tsx
+  s_ffdb79ebc83902::t_40537e3ce9c9dd 32,54
+apps/dashboard/src/app/(dashboard)/locations/page.tsx
+  s_ffdb79ebc83902::t_40537e3ce9c9dd 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1f22b2faab66a2876476fd533541ea5b859050fa",
+  "prompts": {},
+  "sessions": {
+    "s_ffdb79ebc83902": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e7fb9921-6110-4f6f-a092-e0b561da2d0d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}

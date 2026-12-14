@@ -1,0 +1,106 @@
+apps/server/src/modules/users/service.ts
+  s_345daba5e2e00e::t_3b6e45938f24d0 27-37,39-40,58,66-89,91-94,96-98
+  s_345daba5e2e00e::t_0da5a6efd9179f 38,90,95
+apps/server/tests/orders/isolation.test.ts
+  s_345daba5e2e00e::t_9df6178d49c8f9 468-469
+  s_345daba5e2e00e::t_b27fa2467d9b72 459-464
+apps/server/src/modules/users/errors.ts
+  s_345daba5e2e00e::t_123fb247dd16fa 14-21
+apps/dashboard/src/lib/format.ts
+  s_345daba5e2e00e::t_b0b5fde517387d 5-19,21-22,26,28
+  s_345daba5e2e00e::t_2054ab47eb665e 27
+  s_345daba5e2e00e::t_9da96cc3fd2a27 3,29
+apps/server/tests/discounts.test.ts
+  s_345daba5e2e00e::t_39f4119633650f 85
+apps/server/tests/mcp/tools.eval.ts
+  s_345daba5e2e00e::t_012773ba43a3c9 94-96,171-178,369,382
+apps/server/src/modules/orders/index.ts
+  s_345daba5e2e00e::t_c5401f44863b4c 103,118
+apps/dashboard/src/app/(dashboard)/orders/page.tsx
+  s_345daba5e2e00e::t_159dd5de586805 158-161,165-166,170-175
+  s_345daba5e2e00e::t_bcb2b554b94d0d 57
+apps/server/src/modules/discounts/model.ts
+  s_345daba5e2e00e::t_e78986fd9b40ea 350-351,362-363
+  s_345daba5e2e00e::t_1cfb59f03922ae 5
+apps/dashboard/src/app/(dashboard)/components/revenue.tsx
+  s_345daba5e2e00e::t_f98311cca24626 20,31,34-35,55-65,71-73,78-79,81-83,104-107,115-140,167-171,181,204,210-211,220
+  s_345daba5e2e00e::t_5600eaf1ac313f 221-222,224,227,232,250,264
+apps/dashboard/src/components/chat-chart.tsx
+  s_345daba5e2e00e::t_5f478d21976cfe 26-29
+apps/server/src/modules/orders/model.ts
+  s_345daba5e2e00e::t_fb3c52da6c3712 6,157-158,182,184-192,194-197
+apps/server/src/modules/orders/service.ts
+  s_345daba5e2e00e::t_a145dd633048bb 36
+  s_345daba5e2e00e::t_c9b4e9443d439a 672,679,682-707,709-730,733-754,763,769,775-784,789-790,794-795,798,800-808
+  s_345daba5e2e00e::t_035ccac155b2c7 809
+  s_345daba5e2e00e::t_20579bf403b445 104,810-814
+apps/server/tests/users.test.ts
+  s_345daba5e2e00e::t_39f4119633650f 98-104,219-223,231-233,241,246-252
+apps/server/src/modules/users/index.ts
+  s_345daba5e2e00e::t_c5401f44863b4c 32
+apps/server/src/modules/discounts/index.ts
+  s_345daba5e2e00e::t_c5401f44863b4c 49
+apps/dashboard/src/app/(dashboard)/products/components/products-table.tsx
+  s_345daba5e2e00e::t_60cbee09e37bd9 2,78,242
+apps/server/src/modules/price-lists/model.ts
+  s_345daba5e2e00e::t_e0d6b4f9bad43f 133-149
+apps/server/src/modules/mcp/model.ts
+  s_345daba5e2e00e::t_5f478d21976cfe 3,12-14
+apps/server/src/modules/discounts/service.ts
+  s_345daba5e2e00e::t_e78986fd9b40ea 129,163-171,187
+  s_345daba5e2e00e::t_1cfb59f03922ae 3
+  s_345daba5e2e00e::t_41d022f341d70f 21
+apps/server/src/modules/users/model.ts
+  s_345daba5e2e00e::t_123fb247dd16fa 26,28-31,73
+  s_345daba5e2e00e::t_3b6e45938f24d0 3-4,27
+apps/server/tests/orders/routes.test.ts
+  s_345daba5e2e00e::t_39f4119633650f 618-619,739-740
+apps/dashboard/src/app/(dashboard)/users/[id]/page.tsx
+  s_345daba5e2e00e::t_804ba48f4bd77d 8
+  s_345daba5e2e00e::t_b4c027e2ba8fbb 86,89-94
+apps/server/tests/orders/revenue.test.ts
+  s_345daba5e2e00e::t_9df6178d49c8f9 76,83,86-89,115-117,126,129-130,137,140,142
+  s_345daba5e2e00e::t_55b09cff02a0ec 72-73,118-125,127-128,131-136,138-139
+  s_345daba5e2e00e::t_ccdebfb956201e 75,141
+apps/dashboard/src/app/(dashboard)/users/page.tsx
+  s_345daba5e2e00e::t_f0a92d4ee617c1 26
+  s_345daba5e2e00e::t_eaa8e4122ec960 20-25,27-37,59,74-78,87,90-95
+apps/dashboard/src/app/(dashboard)/discounts/components/discounts-table.tsx
+  s_345daba5e2e00e::t_53c8e447d85de5 172-176
+  s_345daba5e2e00e::t_4c909492a619b1 33,83,85-87,177-182,185-187,253-254
+apps/server/src/modules/users/helpers/listing.ts
+  s_345daba5e2e00e::t_0da5a6efd9179f 92-103
+  s_345daba5e2e00e::t_123fb247dd16fa 11-12,37-43,76-90
+  s_345daba5e2e00e::t_bf5ecac647f2c7 91
+apps/server/src/modules/orders/helpers/sales.ts
+  s_345daba5e2e00e::t_e0d6b4f9bad43f 1-3,5-14
+  s_345daba5e2e00e::t_e78986fd9b40ea 4,15-19,21-22,24-25
+  s_345daba5e2e00e::t_9dcddad3d88ed0 20,23
+apps/server/src/modules/discounts/helpers/queries.ts
+  s_345daba5e2e00e::t_e78986fd9b40ea 191-224,231-233
+  s_345daba5e2e00e::t_985421691a5788 33,234-235
+apps/server/tests/orders/promotions.test.ts
+  s_345daba5e2e00e::t_3782902cecb24e 699-702
+apps/dashboard/src/app/(dashboard)/discounts/components/discount-editor.tsx
+  s_345daba5e2e00e::t_e64e79149c54af 83,393,1216,1218,1389
+apps/dashboard/src/app/(dashboard)/users/components/users-table.tsx
+  s_345daba5e2e00e::t_845e1cc08198e9 25,182-186
+apps/dashboard/src/app/(dashboard)/users/components/users-toolbar.tsx
+  s_345daba5e2e00e::t_2817d18065ef4b 35,134-177,233-239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "59729aca6b20e4a9cf87e68fea4e9e31ca20cc07",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
