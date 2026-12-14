@@ -99,7 +99,12 @@ import {
   sinceShopDay,
   zone,
 } from "./helpers/queries";
-import { lockOrderStock, moveStock, refundStockChange } from "./helpers/stock";
+import {
+  lockOrderStock,
+  moveStock,
+  orderStock,
+  refundStockChange,
+} from "./helpers/stock";
 import { findOwnOrder } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
 import { paidAmount, refundedOrders } from "./metrics";
@@ -293,6 +298,17 @@ export const orderService = {
             if (quoteChanged(cart, quote)) {
               return new PriceChanged();
             }
+            const rows = orderRows(cart.lines, read.plans, read.linksOf, {
+              orderId,
+              newId: Bun.randomUUIDv7,
+            });
+            restocked = await moveStock(
+              tx,
+              rows.stock,
+              "reserve",
+              organizationId,
+            );
+            await moveUses(tx, cart.code?.codeId, 1);
             await tx.insert(orderTable).values({
               id: orderId,
               storeId,
@@ -324,15 +340,7 @@ export const orderService = {
                 })),
               );
             }
-            await insertOrderRows(
-              tx,
-              orderRows(cart.lines, read.plans, read.linksOf, {
-                orderId,
-                newId: Bun.randomUUIDv7,
-              }),
-            );
-            restocked = await moveStock(tx, orderId, "reserve", organizationId);
-            await moveUses(tx, orderId, 1);
+            await insertOrderRows(tx, rows);
             return orderId;
           }),
         ),
@@ -573,13 +581,21 @@ export const orderService = {
               eq(orderTable.status, "PENDING"),
             ),
           )
-          .returning({ couponId: orderTable.stripeCouponId });
+          .returning({
+            couponId: orderTable.stripeCouponId,
+            codeId: orderTable.discountCodeId,
+          });
         if (!cancelled) {
           return { restocked: {}, couponId: null };
         }
         await lockOrderStock(tx, id);
-        const released = await moveStock(tx, id, "release", organizationId);
-        await moveUses(tx, id, -1);
+        const released = await moveStock(
+          tx,
+          await orderStock(tx, id),
+          "release",
+          organizationId,
+        );
+        await moveUses(tx, cancelled.codeId, -1);
         return { restocked: released, couponId: cancelled.couponId };
       },
     );
@@ -786,7 +802,12 @@ export const orderService = {
         return new OrderStatusChanged();
       }
       await lockOrderStock(tx, id);
-      return await moveStock(tx, id, "fulfil", organizationId);
+      return await moveStock(
+        tx,
+        await orderStock(tx, id),
+        "fulfil",
+        organizationId,
+      );
     });
     if (fulfilled instanceof Error) {
       return fulfilled;
@@ -825,7 +846,12 @@ export const orderService = {
         await lockOrderStock(tx, refunded.id);
         return {
           moved: true,
-          ...(await moveStock(tx, refunded.id, change, organizationId)),
+          ...(await moveStock(
+            tx,
+            await orderStock(tx, refunded.id),
+            change,
+            organizationId,
+          )),
         };
       },
     );
