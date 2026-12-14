@@ -517,7 +517,11 @@ async function lockBundlePatch(
   if (untranslated) {
     return untranslated;
   }
-  const unknownList = await lockPricedStores(tx, vOps, current.variants.flatMap(({ prices }) => Object.keys(prices)));
+  const unknownList = await lockPricedStores(
+    tx,
+    vOps,
+    current.variants.flatMap(({ prices }) => Object.keys(prices)),
+  );
   if (unknownList instanceof Error) {
     return unknownList;
   }
