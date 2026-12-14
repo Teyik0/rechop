@@ -1,0 +1,21 @@
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_df350771fd7421::t_2826df3325ddc0 520-524
+apps/dashboard/src/lib/prices.ts
+  s_df350771fd7421::t_78ca4d9758f845 24-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "eeef9eb3141eb7d0c8e9ad0a3756145c57cad4ee",
+  "prompts": {},
+  "sessions": {
+    "s_df350771fd7421": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43820a55-3926-46ed-9283-7209389363f1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
