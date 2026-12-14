@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, lte, ne, sql } from "drizzle-orm";
 
 import {
   priceListTable,
@@ -7,7 +7,9 @@ import {
   productVariantTable,
   storeTable,
 } from "../../../../drizzle/schema";
+import { PRICE_COPY_BATCH } from "../../price-lists/constants";
 import {
+  bumpPricedProducts,
   lockPricedProducts,
   lockPricedVariants,
   publishedOnlyIn,
@@ -80,6 +82,46 @@ export function pricesProblems(
     : [];
 }
 
+async function copyPrices(tx: Tx, priceListId: string, copyFrom: string) {
+  const ranked = tx
+    .select({
+      variantId: priceTable.variantId,
+      rank: sql<number>`row_number() over (order by ${priceTable.variantId})`.as(
+        "rank",
+      ),
+    })
+    .from(priceTable)
+    .where(eq(priceTable.priceListId, copyFrom))
+    .as("ranked");
+  const bounds = await tx
+    .select({ variantId: ranked.variantId })
+    .from(ranked)
+    .where(sql`${ranked.rank} % ${PRICE_COPY_BATCH} = 0`)
+    .orderBy(asc(ranked.variantId));
+  const edges = [undefined, ...bounds.map(({ variantId }) => variantId)];
+  for (const [index, after] of edges.entries()) {
+    const upTo = edges[index + 1];
+    // biome-ignore lint/performance/noAwaitInLoops: each batch is one statement, kept under the statement timeout
+    await tx.insert(priceTable).select(
+      tx
+        .select({
+          priceListId: sql`${priceListId}::uuid`.as("priceListId"),
+          variantId: priceTable.variantId,
+          amount: priceTable.amount,
+        })
+        .from(priceTable)
+        .where(
+          and(
+            eq(priceTable.priceListId, copyFrom),
+            after ? gt(priceTable.variantId, after) : undefined,
+            upTo ? lte(priceTable.variantId, upTo) : undefined,
+          ),
+        )
+        .orderBy(asc(priceTable.variantId)),
+    );
+  }
+}
+
 async function newPriceList(
   tx: Tx,
   storeCurrency: currency,
@@ -88,17 +130,7 @@ async function newPriceList(
   const id = Bun.randomUUIDv7();
   await tx.insert(priceListTable).values({ id, currency: storeCurrency });
   if (copyFrom) {
-    await tx.insert(priceTable).select(
-      tx
-        .select({
-          priceListId: sql`${id}::uuid`.as("priceListId"),
-          variantId: priceTable.variantId,
-          amount: priceTable.amount,
-        })
-        .from(priceTable)
-        .where(eq(priceTable.priceListId, copyFrom))
-        .orderBy(asc(priceTable.variantId)),
-    );
+    await copyPrices(tx, id, copyFrom);
     const priced = await tx
       .selectDistinct({ id: productVariantTable.productId })
       .from(productVariantTable)
@@ -108,6 +140,7 @@ async function newPriceList(
       tx,
       priced.map(({ id: productId }) => productId),
     );
+    await bumpPricedProducts(tx, id);
   }
   return id;
 }
@@ -168,6 +201,13 @@ export async function placePrices(
   prices: StoreModel.storePrices,
   source: PricedStore | undefined,
 ) {
+  const read = source?.priceListId;
+  await lockLists(tx, [
+    ...(read && read !== current?.priceListId
+      ? [{ id: read, mode: "key share" as const }]
+      : []),
+    ...(current ? [{ id: current.priceListId, mode: "update" as const }] : []),
+  ]);
   const plan = await planPrices(tx, current, prices, source);
   if ("keep" in plan) {
     return { priceListId: plan.keep, repriced: false };
@@ -176,17 +216,13 @@ export async function placePrices(
     current && (await sharedBy(tx, current)) === 0
       ? current.priceListId
       : undefined;
-  const read = "share" in plan ? plan.share : plan.copyFrom;
-  await lockLists(tx, [
-    ...(read ? [{ id: read, mode: "key share" as const }] : []),
-    ...(released ? [{ id: released, mode: "update" as const }] : []),
-  ]);
-  await lockPricedVariants(tx, [
+  const touched = [
     ...("copyFrom" in plan && plan.copyFrom ? [plan.copyFrom] : []),
     ...(released ? [released] : []),
-  ]);
+  ];
+  await lockPricedVariants(tx, touched);
+  await lockPricedProducts(tx, touched);
   if (released) {
-    await lockPricedProducts(tx, released);
     const alone = await publishedOnlyIn(tx, released);
     if (alone.count) {
       return new StorePricesSellPublished(alone.count, alone.ids);

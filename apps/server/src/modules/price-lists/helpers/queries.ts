@@ -1,5 +1,16 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, count, eq, exists, gt, inArray, ne, not } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  gt,
+  inArray,
+  ne,
+  not,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { HTTPError } from "elysia";
 
@@ -182,7 +193,10 @@ export async function lockPricedVariants(
     .for("key share");
 }
 
-const pricedProducts = (tx: Pick<Tx, "select">, priceListId: string) =>
+const pricedProducts = (
+  tx: Pick<Tx, "select">,
+  priceListIds: readonly string[],
+) =>
   tx
     .select({ id: productVariantTable.productId })
     .from(productVariantTable)
@@ -190,20 +204,33 @@ const pricedProducts = (tx: Pick<Tx, "select">, priceListId: string) =>
       priceTable,
       and(
         eq(priceTable.variantId, productVariantTable.id),
-        eq(priceTable.priceListId, priceListId),
+        inArray(priceTable.priceListId, [...priceListIds]),
       ),
     );
 
 export async function lockPricedProducts(
   tx: Pick<Tx, "select">,
-  priceListId: string,
+  priceListIds: readonly string[],
 ) {
+  if (!priceListIds.length) {
+    return;
+  }
   await tx
     .select({ id: productTable.id })
     .from(productTable)
-    .where(inArray(productTable.id, pricedProducts(tx, priceListId)))
+    .where(inArray(productTable.id, pricedProducts(tx, priceListIds)))
     .orderBy(asc(productTable.id))
-    .for("share");
+    .for("no key update");
+}
+
+export async function bumpPricedProducts(
+  tx: Pick<Tx, "select" | "update">,
+  priceListId: string,
+) {
+  await tx
+    .update(productTable)
+    .set({ version: sql`${productTable.version} + 1` })
+    .where(inArray(productTable.id, pricedProducts(tx, [priceListId])));
 }
 
 export async function publishedOnlyIn(
@@ -214,7 +241,7 @@ export async function publishedOnlyIn(
   const sibling = alias(productVariantTable, "sibling");
   const alone = and(
     eq(productTable.status, "PUBLISHED"),
-    inArray(productTable.id, pricedProducts(tx, priceListId)),
+    inArray(productTable.id, pricedProducts(tx, [priceListId])),
     not(
       exists(
         tx

@@ -214,9 +214,18 @@ describe.concurrent("Store prices", () => {
       { id: product.id, priceMin: 500 },
     ]);
 
-    const { error: unchanged } = await editPrices(product, variant.id, {
+    const stale = await editPrices(product, variant.id, {
       update: [{ storeId: sister.id, amount: 450 }],
     });
+    expect(stale.error).toMatchObject({
+      status: 409,
+      value: { code: "VERSION_CONFLICT", version: product.version + 1 },
+    });
+    const { error: unchanged } = await editPrices(
+      { id: product.id, version: product.version + 1 },
+      variant.id,
+      { update: [{ storeId: sister.id, amount: 450 }] },
+    );
     expect(unchanged).toBeNull();
     expect(await pricesOf(product.id)).toMatchObject({
       [base.id]: 500,
@@ -254,7 +263,7 @@ describe.concurrent("Store prices", () => {
     ]);
   });
 
-  test("writes a price racing a store that stops sharing into the prices the store ends with", async () => {
+  test("copies a price edit into a store that stops sharing, or refuses the edit read before the copy", async () => {
     const base = await createStore();
     const [{ product, variant }, sister] = await Promise.all([
       createProduct([{ storeId: base.id, amount: 500 }]),
@@ -268,11 +277,18 @@ describe.concurrent("Store prices", () => {
         prices: { copyFrom: sister.id },
       }),
     ]);
-    expect(edited.error).toBeNull();
     expect(detached.error).toBeNull();
     const prices = await pricesOf(product.id);
-    expect(prices?.[sister.id]).toBe(600);
-    expect([500, 600]).toContain(prices?.[base.id] ?? 0);
+    if (edited.error) {
+      expect(edited.error).toMatchObject({
+        status: 409,
+        value: { code: "VERSION_CONFLICT" },
+      });
+      expect(prices).toEqual({ [base.id]: 500, [sister.id]: 500 });
+    } else {
+      expect(prices?.[sister.id]).toBe(600);
+      expect(prices?.[base.id]).toBe(600);
+    }
   });
 
   test("refuses an unknown or another merchant's store, and a price edit that does not match", async () => {
@@ -870,6 +886,58 @@ describe.concurrent("Store prices", () => {
       });
     }
   });
+  test("lets one of two stores leaving a shared list drop the only prices of a published product", async () => {
+    for (const _ of [1, 2, 3]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each round races two stores leaving the list they share
+      const first = await createStore();
+      const second = await createStore({ prices: { shareWith: first.id } });
+      const { product } = await createProduct([
+        { storeId: first.id, amount: 400 },
+      ]);
+      const outcomes = await Promise.all(
+        [first, second].map(({ id }) =>
+          stores({ storeId: id }).patch({ prices: {} }),
+        ),
+      );
+      expect(outcomes.map(({ status }) => status).toSorted()).toEqual([
+        200, 409,
+      ]);
+      const left = await pricesOf(product.id);
+      expect(Object.values(left ?? {})).toEqual([400]);
+    }
+    await expectNoDrift(testDb);
+  });
+
+  test("copies prices into two stores that each drop the other's copied products, without a deadlock", async () => {
+    for (const _ of [1, 2, 3]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each round races two crossed copies on fresh stores
+      const [first, second, third, fourth] = await Promise.all([
+        createStore(),
+        createStore(),
+        createStore(),
+        createStore(),
+      ]);
+      await createProduct([
+        { storeId: second.id, amount: 400 },
+        { storeId: third.id, amount: 401 },
+      ]);
+      await createProduct([
+        { storeId: first.id, amount: 500 },
+        { storeId: fourth.id, amount: 501 },
+      ]);
+      const outcomes = await Promise.all([
+        stores({ storeId: first.id }).patch({
+          prices: { copyFrom: third.id },
+        }),
+        stores({ storeId: second.id }).patch({
+          prices: { copyFrom: fourth.id },
+        }),
+      ]);
+      expect(outcomes.map(({ error }) => error)).toEqual([null, null]);
+    }
+    await expectNoDrift(testDb);
+  });
+
   test("keeps the only prices of a published product when its store changes them", async () => {
     const [own, other] = await Promise.all([createStore(), createStore()]);
     const { product, variant } = await createProduct([
