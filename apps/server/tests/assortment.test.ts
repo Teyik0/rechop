@@ -416,9 +416,32 @@ describe.concurrent("Store assortment", () => {
     expect(unknown.error).toMatchObject({
       status: 422,
       value: {
-        code: "PRODUCT_NOT_FOUND",
-        field: "products",
-        ids: [ghost, gone],
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            {
+              code: "PRODUCT_NOT_FOUND",
+              field: "products",
+              ids: [ghost, gone],
+            },
+          ],
+        },
+      },
+    });
+    const both = await stores({ storeId: store.id }).patch({
+      prices: { shareWith: ghost },
+      products: { add: [ghost] },
+    });
+    expect(both.error).toMatchObject({
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            { code: "STORE_NOT_FOUND", field: "prices", ids: [ghost] },
+            { code: "PRODUCT_NOT_FOUND", field: "products", ids: [ghost] },
+          ],
+        },
       },
     });
     const { data: untouched } = await stores({ storeId: store.id }).get();
@@ -452,7 +475,12 @@ describe.concurrent("Store assortment", () => {
     });
     expect(stolen.error).toMatchObject({
       status: 422,
-      value: { code: "PRODUCT_NOT_FOUND", ids: [product.id] },
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [{ code: "PRODUCT_NOT_FOUND", ids: [product.id] }],
+        },
+      },
     });
 
     const filtered = await products.get({

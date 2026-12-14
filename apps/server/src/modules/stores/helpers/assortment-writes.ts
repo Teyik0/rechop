@@ -1,12 +1,29 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { storeProductTable } from "../../../../drizzle/schema";
+import { productTable, storeProductTable } from "../../../../drizzle/schema";
 import { lockPricedProducts } from "../../price-lists/helpers/queries";
 import type { References } from "../../shared";
 import { referenced } from "../../shared";
 import { StoreProductUnknown } from "../errors";
 import type * as StoreModel from "../model";
+
+export async function unknownProducts(
+  tx: Pick<Tx, "select">,
+  references: References,
+) {
+  const ids = referenced(references);
+  if (!ids.length) {
+    return [];
+  }
+  const found = await tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(inArray(productTable.id, ids));
+  const known = new Set(found.map(({ id }) => id));
+  const missing = ids.filter((id) => !known.has(id));
+  return missing.length ? [new StoreProductUnknown(missing)] : [];
+}
 
 export async function lockAssorted(
   tx: Pick<Tx, "select">,

@@ -14,7 +14,7 @@ import {
   StoreNotFound,
   StoreProductUnknown,
 } from "./errors";
-import { writeAssortment } from "./helpers/assortment-writes";
+import { unknownProducts, writeAssortment } from "./helpers/assortment-writes";
 import { lockLiveLocales, planLocales, writeLocales } from "./helpers/locales";
 import {
   dropPriceList,
@@ -131,6 +131,7 @@ export const storeService = {
         const problem = patchProblem([
           ...pricesProblems(sold, store, prices, source),
           ...problems,
+          ...(await unknownProducts(tx, products)),
         ]);
         if (problem) {
           return problem;
