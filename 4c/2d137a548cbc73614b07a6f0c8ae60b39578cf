@@ -42,6 +42,10 @@ apps/server/src/modules/products/helpers/bundle-writes.ts
   s_df350771fd7421::t_9933bb8bb83b69 520
 apps/server/src/modules/stores/helpers/prices.ts
   s_df350771fd7421::t_eafec0f8979b9b 12,243
+AGENTS.md
+  s_df350771fd7421::t_a4626096511dc4 15
+apps/server/src/modules/products/model.ts
+  s_df350771fd7421::t_a4626096511dc4 207
 ---
 {
   "schema_version": "authorship/3.0.0",
