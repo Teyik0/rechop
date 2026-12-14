@@ -1,0 +1,21 @@
+apps/server/src/modules/mcp/instructions.ts
+  s_345daba5e2e00e::t_77ef3dc0e87f82 12-13,15
+apps/dashboard/tests/faq-cases.ts
+  s_345daba5e2e00e::t_f9067ebd935766 171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1f0a96ca2115961480beb45baafd2a15e21d4700",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
