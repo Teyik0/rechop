@@ -1,0 +1,39 @@
+apps/server/tests/orders/revenue.test.ts
+  s_df350771fd7421::t_9e61ded96f4255 154
+  s_df350771fd7421::t_45fe4e90af0dae 143-153,155-186
+apps/server/src/modules/users/helpers/listing.ts
+  s_df350771fd7421::t_82a9e9ae9fe8b0 40
+apps/storefront/src/app/products/[slug]/components/pack.tsx
+  s_df350771fd7421::t_ffed044ec909e9 507,514
+apps/dashboard/src/app/(dashboard)/discounts/components/discounts-table.tsx
+  s_df350771fd7421::t_7b761b669a7d94 178
+apps/server/src/modules/discounts/helpers/queries.ts
+  s_df350771fd7421::t_82a9e9ae9fe8b0 217-220
+  s_df350771fd7421::t_b139a059e2853c 221
+apps/server/src/modules/discounts/service.ts
+  s_df350771fd7421::t_82a9e9ae9fe8b0 166-168
+  s_df350771fd7421::t_651b954363b311 169-170
+apps/storefront/src/app/products/[slug]/page.tsx
+  s_df350771fd7421::t_740163d031620a 276,332
+apps/dashboard/src/app/(dashboard)/users/page.tsx
+  s_df350771fd7421::t_7b761b669a7d94 26-31,34
+apps/server/src/modules/orders/service.ts
+  s_df350771fd7421::t_82a9e9ae9fe8b0 671-673,773
+  s_df350771fd7421::t_b72322ea3303bd 774-775,787
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "40b50ac5f2418bafef52f08418d243dcd20f495f",
+  "prompts": {},
+  "sessions": {
+    "s_df350771fd7421": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43820a55-3926-46ed-9283-7209389363f1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
