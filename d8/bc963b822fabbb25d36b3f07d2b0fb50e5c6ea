@@ -1,0 +1,33 @@
+apps/server/src/modules/price-lists/helpers/queries.ts
+  s_df350771fd7421::t_0861ebfc04d0fe 216,218,224
+  s_df350771fd7421::t_eed2dc2851d59e 227-228,230-242,247
+apps/server/src/modules/stores/service.ts
+  s_df350771fd7421::t_1fbf911b448a9e 22,54-94,109-148,156
+  s_df350771fd7421::t_98d3cac57b2e11 149-151,153-155
+  s_df350771fd7421::t_139bbc051f8ea0 157-159
+  s_df350771fd7421::t_40874151084031 152,160-165
+AGENTS.md
+  s_df350771fd7421::t_e1ae08dd721ab5 15
+apps/server/src/modules/stores/helpers/prices.ts
+  s_df350771fd7421::t_0861ebfc04d0fe 9,11,13-14,129-141,146,153-155,161,197,227-229,239-241,247,257
+  s_df350771fd7421::t_eed2dc2851d59e 12,15,18,152,156-160
+apps/server/src/modules/price-lists/constants.ts
+  s_df350771fd7421::t_0861ebfc04d0fe 10
+  s_df350771fd7421::t_eed2dc2851d59e 11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d8bc963b822fabbb25d36b3f07d2b0fb50e5c6ea",
+  "prompts": {},
+  "sessions": {
+    "s_df350771fd7421": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43820a55-3926-46ed-9283-7209389363f1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
