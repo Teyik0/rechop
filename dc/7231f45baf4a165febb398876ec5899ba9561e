@@ -298,6 +298,7 @@ apps/server/src/modules/price-lists/helpers/queries.ts
   s_345daba5e2e00e::t_ec5ca1517dcb0e 152,155,158
   s_df350771fd7421::t_36af6b6274f3c2 2-12,14,221
   s_df350771fd7421::t_4712fad0474728 217,222-225,228,231
+  s_df350771fd7421::t_1a61b5142562bd 219-220,230
 apps/dashboard/src/app/(dashboard)/products/components/price-inputs.tsx
   s_345daba5e2e00e::t_c0e528ec8ea18e 1-6,13-71,73-84,86-108
 apps/server/src/modules/products/validators/bundles.ts
@@ -497,10 +498,13 @@ apps/server/src/modules/stores/helpers/assortment-writes.ts
   s_345daba5e2e00e::t_74e19e20a8ffc2 7,16
   s_df350771fd7421::t_4712fad0474728 2,5
   s_df350771fd7421::t_c32bcdee878a14 4
+  s_df350771fd7421::t_1a61b5142562bd 14,17
 apps/dashboard/src/app/(dashboard)/products/components/products-toolbar.tsx
   s_345daba5e2e00e::t_4d7d50597e6d00 95,259-267,277
 apps/server/src/modules/stores/helpers/prices.ts
   s_df350771fd7421::t_4712fad0474728 18,25,28,55,163,166-169,207,209,222-223,235-237
+  s_df350771fd7421::t_1a61b5142562bd 234
+  s_df350771fd7421::t_c429e75857e7cc 216-218
 ---
 {
   "schema_version": "authorship/3.0.0",
