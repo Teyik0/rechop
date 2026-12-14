@@ -1,0 +1,62 @@
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_345daba5e2e00e::t_2631d3107c64f6 523-525
+apps/server/src/modules/products/helpers/shop.ts
+  s_345daba5e2e00e::t_d36aaff3f53b64 1-28
+apps/server/src/modules/orders/stripe.ts
+  s_345daba5e2e00e::t_e2307a13bb6ab2 144,146
+  s_345daba5e2e00e::t_4b5f763e06b3b8 166
+  s_345daba5e2e00e::t_5540a49286b13a 152
+apps/server/src/modules/stores/model.ts
+  s_345daba5e2e00e::t_4b5f763e06b3b8 79-82
+apps/server/tests/assortment.test.ts
+  s_345daba5e2e00e::t_3ef81cd8b13f77 366-368
+  s_345daba5e2e00e::t_ea9bda754e02db 7,39,330-365,369-407,491-496
+AGENTS.md
+  s_345daba5e2e00e::t_8cd64b0ba9a5bf 15
+apps/server/src/modules/products/helpers/bundles.ts
+  s_345daba5e2e00e::t_2631d3107c64f6 229,234,244
+apps/server/src/modules/products/service.ts
+  s_345daba5e2e00e::t_b91d86a593798e 194,202,297
+  s_345daba5e2e00e::t_06a7002235c0ef 319,407,465,489
+  s_345daba5e2e00e::t_2631d3107c64f6 952-954
+  s_345daba5e2e00e::t_be104a39eeaa42 51,102,113
+  s_345daba5e2e00e::t_d36aaff3f53b64 312,315-316,318,320-326,343-344,347-350,389,398,408-413,466-467,469-472,486-488,490-502
+  s_345daba5e2e00e::t_8c4a2431dd77e4 123
+apps/server/src/modules/products/helpers/queries.ts
+  s_345daba5e2e00e::t_06a7002235c0ef 42,232,240-241
+  s_345daba5e2e00e::t_b91d86a593798e 244-263
+  s_345daba5e2e00e::t_f2d74a3c959d77 264
+apps/server/src/modules/stores/index.ts
+  s_345daba5e2e00e::t_ff115d9114916d 221,253
+  s_345daba5e2e00e::t_e2307a13bb6ab2 43
+apps/server/tests/price-lists.test.ts
+  s_345daba5e2e00e::t_bc1d8eb38b4b57 911,913-916
+  s_345daba5e2e00e::t_37658a6f60531d 845-910,912,917-920
+apps/server/src/modules/stores/service.ts
+  s_345daba5e2e00e::t_4b5f763e06b3b8 24-29,43-44,95,183
+  s_345daba5e2e00e::t_c10953b92e47b7 66-68,138
+apps/server/src/modules/price-lists/helpers/queries.ts
+  s_345daba5e2e00e::t_c10953b92e47b7 31,33-34,45,172-182
+  s_345daba5e2e00e::t_2631d3107c64f6 2-13
+apps/server/src/modules/price-lists/service.ts
+  s_345daba5e2e00e::t_c10953b92e47b7 108
+  s_345daba5e2e00e::t_2631d3107c64f6 14
+apps/server/src/modules/stores/helpers/queries.ts
+  s_345daba5e2e00e::t_3671b5e3488994 3,34-45,50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9b58ee0937343fd3bdcc7fa35fc0779cb644efbf",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
