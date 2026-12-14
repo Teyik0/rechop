@@ -121,6 +121,7 @@ const { data: shop } = await treaty(storeRouter, {
   headers: { cookie: member.cookie },
 }).stores.post({
   name: "Maison Poivre",
+  currency: "EUR",
   handle: `maison-poivre-${crypto.randomUUID().slice(0, 8)}`,
   locales: [LOCALE],
   defaultLocale: LOCALE,

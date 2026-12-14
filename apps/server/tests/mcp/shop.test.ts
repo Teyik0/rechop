@@ -379,6 +379,8 @@ describe.concurrent("shop MCP", () => {
       headers: { cookie: await createSessionCookie(testDb) },
     }).stores.post({
       name: "English shop",
+      currency: "EUR",
+      prices: { shareWith: spiceWorldStoreId },
       handle: "english-shop",
       locales: [ENGLISH],
       defaultLocale: ENGLISH,

@@ -17,6 +17,7 @@ import {
   createMember,
   createMerchantOrder,
   createSessionCookie,
+  createShop,
   createShopper,
   createTestOrder,
   createTestUser,
@@ -43,6 +44,7 @@ const query = { query: { locale: LOCALE } };
 const foreignProduct = async (name = `cumin ${randomLowerString(8)}`) => {
   const { cookie, organizationId } = await createMember(testDb);
   const headers = { headers: { cookie } };
+  const shop = await createShop(cookie);
   const { data: category, error: refused } = await treaty(
     categoryRouter,
     headers,
@@ -58,7 +60,7 @@ const foreignProduct = async (name = `cumin ${randomLowerString(8)}`) => {
     categoryId: category.id,
     ...ownStock([
       {
-        price: 500,
+        prices: [{ storeId: shop.id, amount: 500 }],
         sku: crypto.randomUUID(),
         inventory: { quantity: 1 },
         attributeValueIds: [],
@@ -256,6 +258,8 @@ describe.concurrent("Sales isolation", () => {
       headers: { cookie: member },
     }).stores.post({
       name: `Shop ${handle}`,
+      currency: "EUR",
+      prices: { shareWith: spiceWorldStoreId },
       handle,
       locales: [LOCALE],
       defaultLocale: LOCALE,
@@ -329,6 +333,8 @@ describe.concurrent("Sales isolation", () => {
       headers: { cookie: member },
     }).stores.post({
       name: `Shop ${handle}`,
+      currency: "EUR",
+      prices: { shareWith: spiceWorldStoreId },
       handle,
       locales: [LOCALE],
       defaultLocale: LOCALE,

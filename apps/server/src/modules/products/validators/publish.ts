@@ -10,9 +10,13 @@ export function validatePublish({
   label?: string;
   variants: VariantState[];
 }) {
-  if (!variants.some(({ price }) => price > 0)) {
+  if (
+    !variants.some(({ prices }) =>
+      Object.values(prices).some((amount) => amount > 0),
+    )
+  ) {
     return new PublishPriceRequired(
-      `${label}Cannot publish: at least one variant must have a price greater than 0`,
+      `${label}Cannot publish: at least one variant must have a price greater than 0 in a store`,
     );
   }
   if (variants.length <= 1) {

@@ -1,7 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { textEdits, textTranslations, translated } from "../locales/model";
-import { MAX_PRICE } from "../products/model";
+import { MAX_PRICE } from "../price-lists/constants";
 import { skip, t, take, uuid } from "../shared";
 
 export const discountKind = t.Union([

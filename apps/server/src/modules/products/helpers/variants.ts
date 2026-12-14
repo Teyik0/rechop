@@ -13,6 +13,7 @@ import {
   variantInventoryTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
+import { insertPrices, writePrices } from "../../price-lists/helpers/prices";
 import { VariantReserved } from "../errors";
 import type * as ProductModel from "../model";
 
@@ -100,7 +101,11 @@ export async function insertVariants(
   }
   await tx
     .insert(productVariantTable)
-    .values(rows.map(({ attributeValueIds, stock, ...row }) => row));
+    .values(rows.map(({ attributeValueIds, stock, prices, ...row }) => row));
+  await insertPrices(
+    tx,
+    rows.map(({ id, prices }) => ({ variantId: id, prices })),
+  );
   await linkAttributeValues(tx, rows);
   await linkStock(tx, productId, rows, refs);
 }
@@ -157,19 +162,19 @@ export async function updateVariants(
   tx: Tx,
   updates: NonNullable<ProductModel.singleVariantOperations["update"]>,
 ) {
-  for (const { id, price, sku, currency, bundleOnly } of updates) {
+  for (const { id, sku, bundleOnly } of updates) {
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await tx
       .update(productVariantTable)
-      .set({
-        price,
-        sku,
-        currency,
-        bundleOnly,
-        updatedAt: sql`CURRENT_TIMESTAMP`,
-      })
+      .set({ sku, bundleOnly, updatedAt: sql`CURRENT_TIMESTAMP` })
       .where(eq(productVariantTable.id, id));
   }
+  await writePrices(
+    tx,
+    updates.flatMap(({ id, prices }) =>
+      prices ? [{ variantId: id, prices }] : [],
+    ),
+  );
   const restocked = updates.filter(({ stock }) => stock !== undefined);
   if (restocked.length) {
     await tx.delete(variantInventoryTable).where(

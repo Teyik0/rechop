@@ -51,6 +51,14 @@ import {
   label,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
+import type { PriceList } from "../../../../lib/prices";
+import {
+  formatPrices,
+  listLabel,
+  priceIn,
+  usePriceLists,
+  withPrice,
+} from "../../../../lib/prices";
 import { AssembleDialog } from "./pack-assembly";
 import type {
   Found,
@@ -67,13 +75,14 @@ import {
   slotPrice,
   targetKey,
 } from "./pack-draft";
-import { PriceInput } from "./product-variants";
+import { PriceInput } from "./price-inputs";
 import { STOCK_STATE } from "./stock";
 
 const FOUND = {
   variant: (
     found: Extract<Found, { kind: "variant" }>,
     locale: languageCode,
+    lists: PriceList[],
   ) => ({
     key: targetKey({ variantId: found.variantId }),
     name: resolveText(found.productName, locale),
@@ -82,7 +91,10 @@ const FOUND = {
       [found.sku, found.productStatus === "DRAFT" ? "Draft" : null]
         .filter(Boolean)
         .join(" · ") || "Variant",
-    end: `${formatPrice(found.price)} · ${found.available === null ? "untracked" : formatCount(found.available)}`,
+    end: [
+      ...formatPrices(found.prices, lists),
+      found.available === null ? "untracked" : formatCount(found.available),
+    ].join(" · "),
   }),
   stock: (found: Extract<Found, { kind: "stock" }>, locale: languageCode) => ({
     key: targetKey({ inventoryId: found.inventoryId }),
@@ -111,11 +123,18 @@ interface Shown {
   name: string;
 }
 
-const shownOf = (found: Found, locale: languageCode): Shown =>
-  (FOUND[found.kind] as (one: Found, code: languageCode) => Shown)(
-    found,
-    locale,
-  );
+const shownOf = (
+  found: Found,
+  locale: languageCode,
+  lists: PriceList[],
+): Shown =>
+  (
+    FOUND[found.kind] as (
+      one: Found,
+      code: languageCode,
+      priced: PriceList[],
+    ) => Shown
+  )(found, locale, lists);
 
 const NOTHING_FOUND = {
   q: "",
@@ -143,6 +162,7 @@ function ComponentPicker({
   taken: Set<string>;
 }) {
   const { locale } = useLocales();
+  const lists = usePriceLists();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{
     q: string;
@@ -192,9 +212,9 @@ function ComponentPicker({
     }));
   };
   const items = found.items.filter(
-    (item) => !taken.has(shownOf(item, locale).key),
+    (item) => !taken.has(shownOf(item, locale, lists).key),
   );
-  const name = (item: Found) => shownOf(item, locale).name;
+  const name = (item: Found) => shownOf(item, locale, lists).name;
   return (
     <Combobox
       filter={null}
@@ -226,7 +246,7 @@ function ComponentPicker({
         </ComboboxEmpty>
         <ComboboxList>
           {(item: Found) => {
-            const shown = shownOf(item, locale);
+            const shown = shownOf(item, locale, lists);
             return (
               <ComboboxItem key={shown.key} value={item}>
                 <span className="grid min-w-0 flex-1">
@@ -420,7 +440,11 @@ function SlotRow({
   const [adding, setAdding] = useState(false);
   const [first] = slot.options;
   const name = choice ? `slot ${index + 1}` : (first?.name ?? "item");
-  const apart = slotPrice(slot);
+  const lists = usePriceLists();
+  const apart = lists.flatMap((list) => {
+    const value = slotPrice(slot, list.id);
+    return value === null ? [] : [formatPrice(value, list.currency)];
+  });
   const line = cn("flex h-9 items-center", choice && "mt-6");
   const setOption = (key: string, patch: Partial<OptionDraft>) =>
     onChange({
@@ -530,10 +554,10 @@ function SlotRow({
       <TableCell className="py-3 align-top">
         <div className={cn(line, "flex-col items-end justify-center")}>
           <span className="tabular-nums">
-            {apart === null ? (
-              <span className="text-muted-foreground">—</span>
+            {apart.length ? (
+              apart.join(" · ")
             ) : (
-              formatPrice(apart)
+              <span className="text-muted-foreground">—</span>
             )}
           </span>
           <StockCell options={slot.options} />
@@ -576,38 +600,68 @@ function SlotRow({
   );
 }
 
-function Summary({ variant }: { variant: VariantDraft }) {
-  const value = apartValue(variant);
-  const saving =
-    value !== null && Number.isInteger(variant.price)
-      ? value - variant.price
-      : null;
+function ListSummary({
+  list,
+  titled,
+  variant,
+}: {
+  list: PriceList;
+  titled: boolean;
+  variant: VariantDraft;
+}) {
+  const money = (cents: number) => formatPrice(cents, list.currency);
+  const value = apartValue(variant, list.id);
+  const price = priceIn(variant.prices, list);
+  const saving = value !== null && price !== undefined ? value - price : null;
   const stats = [
-    ["Bought apart", value === null ? "—" : formatPrice(value), ""],
-    [
-      "Pack price",
-      Number.isInteger(variant.price) ? formatPrice(variant.price) : "—",
-      "",
-    ],
+    ["Bought apart", value === null ? "—" : money(value), ""],
+    ["Pack price", price === undefined ? "Not sold" : money(price), ""],
     [
       "Customer saves",
       saving === null
         ? "—"
-        : `${formatPrice(saving)}${value ? ` · ${formatPercent(saving / value)}` : ""}`,
+        : `${money(saving)}${value ? ` · ${formatPercent(saving / value)}` : ""}`,
       saving !== null && saving > 0 ? "text-success" : "text-warning",
     ],
   ] as const;
   return (
-    <dl className="ring-foreground/10 grid grid-cols-3 gap-px overflow-hidden rounded-lg ring-1">
-      {stats.map(([term, text, tone]) => (
-        <div className="bg-card grid gap-0.5 px-4 py-3" key={term}>
-          <dt className="text-muted-foreground text-xs">{term}</dt>
-          <dd className={`text-base font-semibold tabular-nums ${tone}`}>
-            {text}
-          </dd>
-        </div>
+    <div className="grid gap-1.5">
+      {titled ? (
+        <p className="text-muted-foreground text-xs font-medium">
+          {listLabel(list)}
+        </p>
+      ) : null}
+      <dl className="ring-foreground/10 grid grid-cols-3 gap-px overflow-hidden rounded-lg ring-1">
+        {stats.map(([term, text, tone]) => (
+          <div className="bg-card grid gap-0.5 px-4 py-3" key={term}>
+            <dt className="text-muted-foreground text-xs">{term}</dt>
+            <dd className={`text-base font-semibold tabular-nums ${tone}`}>
+              {text}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
+function Summary({ variant }: { variant: VariantDraft }) {
+  const lists = usePriceLists();
+  const priced = lists.filter(
+    (list) => priceIn(variant.prices, list) !== undefined,
+  );
+  const shown = priced.length ? priced : lists.slice(0, 1);
+  return (
+    <div className="grid gap-3">
+      {shown.map((list) => (
+        <ListSummary
+          key={list.id}
+          list={list}
+          titled={lists.length > 1}
+          variant={variant}
+        />
       ))}
-    </dl>
+    </div>
   );
 }
 
@@ -703,9 +757,10 @@ function VariantFields({
   variant: VariantDraft;
 }) {
   const { locale, withText } = useLocales();
+  const lists = usePriceLists();
   const nameError = errorOf(`name.${shown}`);
   return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Field data-invalid={Boolean(nameError)}>
         <FieldLabel htmlFor={`${variant.key}-name`}>
           Variant name ({shown.toUpperCase()})
@@ -733,17 +788,6 @@ function VariantFields({
         />
         <FieldError>{nameError}</FieldError>
       </Field>
-      <Field data-invalid={Boolean(errorOf("price"))}>
-        <FieldLabel htmlFor={`${variant.key}-price`}>Pack price (€)</FieldLabel>
-        <PriceInput
-          aria-invalid={Boolean(errorOf("price"))}
-          id={`${variant.key}-price`}
-          name={fieldOf("price")}
-          onChange={(price) => onChange({ price })}
-          value={variant.price}
-        />
-        <FieldError>{errorOf("price")}</FieldError>
-      </Field>
       <Field data-invalid={Boolean(errorOf("sku"))}>
         <FieldLabel htmlFor={`${variant.key}-sku`}>SKU</FieldLabel>
         <Input
@@ -757,6 +801,38 @@ function VariantFields({
           value={variant.sku}
         />
         <FieldError>{errorOf("sku")}</FieldError>
+      </Field>
+      <Field
+        className="sm:col-span-2"
+        data-invalid={Boolean(errorOf("prices"))}
+      >
+        <FieldLabel>Pack price</FieldLabel>
+        <div className="flex flex-wrap gap-3">
+          {lists.map((list, index) => (
+            <div className="grid gap-1" key={list.id}>
+              <label
+                className="text-muted-foreground text-xs"
+                htmlFor={`${variant.key}-price-${list.id}`}
+              >
+                {listLabel(list)}
+              </label>
+              <PriceInput
+                aria-invalid={Boolean(errorOf("prices"))}
+                className="w-32"
+                id={`${variant.key}-price-${list.id}`}
+                name={index === 0 ? fieldOf("prices") : undefined}
+                onChange={(cents) =>
+                  onChange({
+                    prices: withPrice(variant.prices, list, cents),
+                  })
+                }
+                placeholder="Not sold"
+                value={priceIn(variant.prices, list) ?? Number.NaN}
+              />
+            </div>
+          ))}
+        </div>
+        <FieldError>{errorOf("prices")}</FieldError>
       </Field>
     </div>
   );
@@ -782,6 +858,7 @@ export function PackVariants({
   value: VariantDraft[];
 }) {
   const { locale } = useLocales();
+  const lists = usePriceLists();
   const selected = value.find(({ key }) => key === selectedKey) ?? value[0];
   const fieldOf = (field: string) =>
     selected ? `variants[${value.indexOf(selected)}].${field}` : field;
@@ -826,9 +903,9 @@ export function PackVariants({
               <span className="inline-block first-letter:uppercase">
                 {nameOf(variant, index)}
               </span>
-              {Number.isInteger(variant.price) ? (
+              {formatPrices(variant.prices, lists).length ? (
                 <span className="text-muted-foreground font-normal">
-                  · {formatPrice(variant.price)}
+                  · {formatPrices(variant.prices, lists)[0]}
                 </span>
               ) : null}
               {failed(index) ? (
@@ -867,7 +944,7 @@ export function PackVariants({
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead>Item</TableHead>
-                    <TableHead>Extra (€)</TableHead>
+                    <TableHead>Extra</TableHead>
                     <TableHead>Qty per pack</TableHead>
                     <TableHead className="text-right">Bought apart</TableHead>
                     <TableHead className="w-28 pr-3">

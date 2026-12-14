@@ -17,6 +17,7 @@ import {
   orderDiscountDrift,
   orderNumberDrift,
   reservedDrift,
+  storeListingDrift,
   usageDrift,
 } from "./utils/drift";
 import { serveShopHosts } from "./utils/stores";
@@ -33,11 +34,28 @@ export const testDb = await createTestDatabase(
 
 export const spiceWorldStoreId = await serveShopHosts(testDb);
 
+export const priced = (amount: number) => [
+  { storeId: spiceWorldStoreId, amount },
+];
+
+export const inList = (amount: number) => ({
+  [spiceWorldStoreId]: amount,
+});
+
+export const priceOf = (variant: { prices: Record<string, number> }) => {
+  const amount = variant.prices[spiceWorldStoreId];
+  if (amount === undefined) {
+    throw new Error("The variant has no price in the Spice World store");
+  }
+  return amount;
+};
+
 afterAll(async () => {
   const { db } = await import("@rechop/server/lib/db"); // Must stay dynamic: lib/db reads DATABASE_URL when it is loaded.
   try {
     expect({
       listing: await listingDrift(testDb),
+      storeListing: await storeListingDrift(testDb),
       usage: await usageDrift(testDb),
       reserved: await reservedDrift(testDb),
       discountUsed: await discountUsedDrift(testDb),
@@ -48,6 +66,7 @@ afterAll(async () => {
       orderNumber: await orderNumberDrift(testDb),
     }).toEqual({
       listing: [],
+      storeListing: [],
       usage: [],
       reserved: [],
       discountUsed: [],

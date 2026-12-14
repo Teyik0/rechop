@@ -3,7 +3,6 @@ import { basename } from "node:path";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
-import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
 import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
@@ -13,6 +12,7 @@ import {
   refreshPerUnit,
 } from "@rechop/server/modules/products/helpers/listing";
 import type * as ProductModel from "@rechop/server/modules/products/model";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
@@ -34,6 +34,8 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  priceListTable,
+  priceTable,
   productTable,
   productTranslationTable,
   productVariantTable,
@@ -52,6 +54,8 @@ import {
   orderDiscountDrift,
   orderNumberDrift,
   reservedDrift,
+  storeListingDrift,
+  unusedPriceListDrift,
   usageDrift,
 } from "./drift";
 
@@ -693,14 +697,41 @@ export const inventoryOf = (
   return inventory;
 };
 
+type TenantTx = Pick<TestTx, "select" | "insert">;
+
+export const tenantPriceList = async (tx: TenantTx) => {
+  const storeId = await merchantStoreId(tx);
+  const [store] = await tx
+    .select({ id: storeTable.priceListId, currency: storeTable.currency })
+    .from(storeTable)
+    .where(eq(storeTable.id, storeId));
+  expectDefined(store);
+  return store;
+};
+
+export const insertPrices = async (
+  tx: TenantTx,
+  prices: { variantId: string; amount: number }[],
+) => {
+  if (!prices.length) {
+    return;
+  }
+  const list = await tenantPriceList(tx);
+  await tx
+    .insert(priceTable)
+    .values(prices.map((price) => ({ ...price, priceListId: list.id })));
+};
+
 export const insertVariant = async (
   db: Db,
   {
     stock = 10,
     lowStockAt = 0,
+    price,
     ...variant
   }: Omit<typeof productVariantTable.$inferInsert, "id"> & {
     lowStockAt?: number;
+    price: number;
     stock?: number;
   },
 ) => {
@@ -718,6 +749,7 @@ export const insertVariant = async (
       .values({ ...variant, id: Bun.randomUUIDv7() })
       .returning();
     expectDefined(inserted);
+    await insertPrices(tx, [{ variantId: inserted.id, amount: price }]);
     await tx.insert(variantInventoryTable).values({
       variantId: inserted.id,
       productId: variant.productId,
@@ -726,7 +758,7 @@ export const insertVariant = async (
     });
     await refreshPerUnit(tx, [inventoryId]);
     await refreshListing(tx, [variant.productId]);
-    return { ...inserted, inventoryId };
+    return { ...inserted, price, inventoryId };
   });
 };
 
@@ -829,13 +861,19 @@ export const createSharedVariants = async (
     const variants = await tx
       .insert(productVariantTable)
       .values(
-        usages.map((quantityPerUnit) => ({
+        usages.map(() => ({
           id: Bun.randomUUIDv7(),
           productId: product.id,
-          price: quantityPerUnit / 100,
         })),
       )
       .returning();
+    await insertPrices(
+      tx,
+      variants.map(({ id }, index) => ({
+        variantId: id,
+        amount: (usages[index] as number) / 100,
+      })),
+    );
     await tx.insert(variantInventoryTable).values(
       variants.map(({ id }, index) => ({
         variantId: id,
@@ -846,7 +884,11 @@ export const createSharedVariants = async (
     );
     await refreshPerUnit(tx, [inventoryId]);
     await refreshListing(tx, [product.id]);
-    return variants.map((variant) => ({ ...variant, inventoryId }));
+    return variants.map((variant, index) => ({
+      ...variant,
+      price: (usages[index] as number) / 100,
+      inventoryId,
+    }));
   });
 };
 
@@ -888,9 +930,10 @@ export const createLinkedVariant = async (
       .for("update");
     const [variant] = await tx
       .insert(productVariantTable)
-      .values({ id: Bun.randomUUIDv7(), productId: product.id, price })
+      .values({ id: Bun.randomUUIDv7(), productId: product.id })
       .returning();
     expectDefined(variant);
+    await insertPrices(tx, [{ variantId: variant.id, amount: price }]);
     if (links.length) {
       await tx.insert(variantInventoryTable).values(
         links.map((link) => ({
@@ -905,12 +948,14 @@ export const createLinkedVariant = async (
       links.map((link) => link.inventoryId),
     );
     await refreshListing(tx, [product.id]);
-    return variant;
+    return { ...variant, price };
   });
 };
 
 export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await listingDrift(testDb)).toEqual([]);
+  expect(await storeListingDrift(testDb)).toEqual([]);
+  expect(await unusedPriceListDrift(testDb)).toEqual([]);
   expect(await usageDrift(testDb)).toEqual([]);
   expect(await reservedDrift(testDb)).toEqual([]);
   expect(await discountUsedDrift(testDb)).toEqual([]);
@@ -942,7 +987,7 @@ export const shippingAddress = {
   country: "FR" as const,
 };
 
-export const merchantStoreId = async (tx: Tx) => {
+export const merchantStoreId = async (tx: TenantTx) => {
   const [store] = await tx
     .select({ id: storeTable.id })
     .from(storeTable)
@@ -953,9 +998,17 @@ export const merchantStoreId = async (tx: Tx) => {
     return store.id;
   }
   const handle = `shop-${randomLowerString(12)}`;
+  const priceListId = Bun.randomUUIDv7();
+  await tx.insert(priceListTable).values({ id: priceListId, currency: "EUR" });
   const [created] = await tx
     .insert(storeTable)
-    .values({ id: Bun.randomUUIDv7(), handle, name: `Shop ${handle}` })
+    .values({
+      id: Bun.randomUUIDv7(),
+      handle,
+      name: `Shop ${handle}`,
+      priceListId,
+      currency: "EUR",
+    })
     .returning({ id: storeTable.id });
   expectDefined(created);
   await tx
@@ -1138,7 +1191,7 @@ export const createMerchantOrder = async (
       .select({
         productId: productVariantTable.productId,
         sku: productVariantTable.sku,
-        price: productVariantTable.price,
+        price: priceTable.amount,
         inventoryId: variantInventoryTable.inventoryId,
       })
       .from(productVariantTable)
@@ -1146,6 +1199,7 @@ export const createMerchantOrder = async (
         variantInventoryTable,
         eq(variantInventoryTable.variantId, productVariantTable.id),
       )
+      .innerJoin(priceTable, eq(priceTable.variantId, productVariantTable.id))
       .where(eq(productVariantTable.id, variantId));
     expectDefined(variant);
     const storeId = await merchantStoreId(tx);
@@ -1191,3 +1245,27 @@ export const createMerchantOrder = async (
     await refreshListing(tx, [variant.productId]);
     return order;
   });
+
+export const createShop = async (
+  cookie: string,
+  {
+    currency = "EUR",
+    prices,
+  }: Pick<Partial<StoreModel.postBody>, "currency" | "prices"> = {},
+) => {
+  const { storeRouter } = await import("@rechop/server/modules/stores");
+  const handle = `shop-${randomLowerString(10)}`;
+  const { data, error } = await treaty(storeRouter, {
+    headers: { cookie },
+  }).stores.post({
+    name: `Shop ${handle}`,
+    handle,
+    locales: [LOCALE],
+    defaultLocale: LOCALE,
+    currency,
+    ...(prices && { prices }),
+  });
+  expect(error).toBeNull();
+  expectDefined(data);
+  return data;
+};

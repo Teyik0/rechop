@@ -180,13 +180,7 @@ function expectHealthyLoad(
   ).toBeLessThan(500);
 }
 
-const SORTS = [
-  "name",
-  "createdAt",
-  "updatedAt",
-  "priceMin",
-  "priceMax",
-] as const;
+const SORTS = ["name", "createdAt", "updatedAt", "stock", "level"] as const;
 const PAGE_SIZE = 25; // default take (product model)
 const PRODUCT_COUNT = 100_000; // seeded database size
 
@@ -196,7 +190,7 @@ describe("Load Testing", () => {
     {
       method: "GET",
       path: "/products",
-      query: ["?sortBy=priceMin"],
+      query: ["?sortBy=level"],
       minRps: 1200,
     },
     { method: "GET", path: "/categories", minRps: 1200 },

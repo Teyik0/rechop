@@ -3,6 +3,7 @@ import * as ProductModel from "@rechop/server/modules/products/model";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
 
+import { priceEntries } from "../../../../lib/prices";
 import type { FoundComponents, OptionDraft, VariantDraft } from "./pack-draft";
 import {
   apartValue,
@@ -25,7 +26,7 @@ export const packFormTool = {
     prompt: "Fill the pack form: ",
   },
   description:
-    "Fill the pack form open in the dashboard. It does not save: the user adds a cover image, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Prices are in euro cents: keep each variant's price below what its items cost bought apart. A slot with several options, or a collection, lets the customer choose. variants replaces every variant of the form. The result shows what the form now holds: check each variant's items and price against the request, and call again only if one differs.",
+    "Fill the pack form open in the dashboard. It does not save: the user adds a cover image, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. Keep each price below what its items cost bought apart in that store. A slot with several options, or a collection, lets the customer choose. variants replaces every variant of the form. The result shows what the form now holds: check each variant's items and prices against the request, and call again only if one differs.",
   schema: packForm,
 };
 
@@ -65,11 +66,13 @@ const filledVariants = (
       `Nothing matches ${missing.map((target) => JSON.stringify(target)).join(", ")}: take each id, and its kind, from search_pack_components.`,
     );
   }
-  return variants.map(({ names, price, sku = "", slots }) => ({
+  return variants.map(({ names, prices, sku = "", slots }) => ({
     ...newVariant(
       Object.fromEntries(names.map(({ locale, name }) => [locale, name])),
     ),
-    price,
+    prices: Object.fromEntries(
+      prices.map(({ storeId, amount }) => [storeId, amount]),
+    ),
     sku,
     slots: slots.map(({ quantity, options }) => ({
       key: crypto.randomUUID(),
@@ -114,8 +117,13 @@ export const filledFrom = async (
 export const packRecap = (variants: VariantDraft[]) => ({
   variants: variants.map((variant) => ({
     names: variant.names,
-    price: variant.price,
-    boughtApart: apartValue(variant),
+    prices: priceEntries(variant.prices),
+    boughtApart: Object.fromEntries(
+      Object.keys(variant.prices).map((storeId) => [
+        storeId,
+        apartValue(variant, storeId),
+      ]),
+    ),
     slots: variant.slots.map(({ quantity, options }) => ({
       quantity,
       options: options.map(({ name, detail, priceDelta }) => ({

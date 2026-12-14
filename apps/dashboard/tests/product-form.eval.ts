@@ -6,6 +6,7 @@ import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
 import { productsRouter } from "@rechop/server/modules/products";
+import { storeRouter } from "@rechop/server/modules/stores";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { toolDefinition } from "@tanstack/ai";
 import { Elysia, t } from "elysia";
@@ -15,6 +16,7 @@ import type { Call } from "../../server/tests/utils/chat";
 import { asker, expectCalls, trials } from "../../server/tests/utils/chat";
 import {
   createMember,
+  createShop,
   createTestCategory,
   createTestStock,
   expectDefined,
@@ -35,12 +37,14 @@ const api = new Elysia()
   .use(localeRouter)
   .use(productsRouter)
   .use(categoryRouter)
-  .use(inventoryRouter);
+  .use(inventoryRouter)
+  .use(storeRouter);
 const getInventory = routeTools(api, "admin").find(
   ({ name }) => name === "get_inventory",
 );
 expectDefined(getInventory);
 const member = await createMember(testDb);
+const shop = await createShop(member.cookie);
 const spices = await createTestCategory({
   testDb,
   name: "ground spices",
@@ -101,11 +105,11 @@ const filledForm = (calls: Call[]) => {
   const { form } = fill.result as { form: ReturnType<typeof formRecap> };
   const stocks = new Map(form.stocks.map((stock) => [stock.name, stock]));
   const variants = form.variants.map(
-    ({ values, price, stock }) =>
+    ({ values, prices, stock }) =>
       [
         values.split(" · ").toSorted().join(" "),
         {
-          price,
+          price: prices.find(({ storeId }) => storeId === shop.id)?.amount,
           stock: stock.map(({ name, quantityPerUnit }) => ({
             ...stocks.get(name ?? ""),
             quantityPerUnit,
@@ -234,7 +238,7 @@ const cases: Case[] = [
       'one 250g variant at 24.90 € that takes one jar from our existing "cumin jars" stock and one from our existing "paprika jars" stock',
     values: ["250g"],
     expected: ["list_inventories"],
-    maxCalls: 5,
+    maxCalls: 6,
     check: ({ layout, stocks, variants }) => {
       expect(layout).toBe("CUSTOM");
       expect(stocks.map(({ name }) => name).toSorted()).toEqual([
@@ -269,7 +273,7 @@ describe.concurrent(
   () => {
     test.each(cases)(
       "$id",
-      async ({ check, expected = [], maxCalls = 4, name, request, values }) => {
+      async ({ check, expected = [], maxCalls = 5, name, request, values }) => {
         const runs = await Promise.all(
           Array.from({ length: trials }, () =>
             ask(
@@ -282,6 +286,7 @@ describe.concurrent(
             expected: [
               "list_languages",
               "list_categories",
+              "list_stores",
               ...expected,
               productFormTool.name,
             ],

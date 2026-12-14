@@ -1,0 +1,822 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+
+import { treaty } from "@elysia/eden";
+import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { cartRouter } from "@rechop/server/modules/carts";
+import type * as PriceListModel from "@rechop/server/modules/price-lists/model";
+import { productsRouter } from "@rechop/server/modules/products";
+import type * as ProductModel from "@rechop/server/modules/products/model";
+import { storeRouter } from "@rechop/server/modules/stores";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
+
+import { spiceWorldStoreId, testDb } from "./setup";
+import {
+  createMember,
+  createSessionCookie,
+  createShop,
+  createShopper,
+  createTestCategory,
+  expectDefined,
+  expectNoDrift,
+  expectSingle,
+  file,
+  LOCALE,
+  mockStripe,
+  mockUtapi,
+  named,
+  ownStock,
+  randomLowerString,
+  shippingAddress,
+  shopOrigin,
+  translated,
+} from "./utils/helper";
+
+await mockUtapi();
+const image = `${import.meta.dir}/public/cumin.webp`;
+const query = { query: { locale: LOCALE } };
+const cookie = await createSessionCookie(testDb);
+const member = { headers: { cookie } };
+const { products } = treaty(productsRouter, member);
+const { stores } = treaty(storeRouter, member);
+const anyone = treaty(storeRouter);
+
+let stripe: Awaited<ReturnType<typeof mockStripe>>;
+
+beforeAll(async () => {
+  stripe = await mockStripe();
+});
+
+afterAll(async () => {
+  stripe.restore();
+  await expectNoDrift(testDb);
+});
+
+const createStore = (
+  options: Pick<Partial<StoreModel.postBody>, "currency" | "prices"> = {},
+) => createShop(cookie, options);
+
+const createProduct = async (prices: PriceListModel.priceEntry[]) => {
+  const category = await createTestCategory({ testDb });
+  const { data, error } = await products.post({
+    translations: translated(`cumin ${randomLowerString(8)}`),
+    status: "PUBLISHED",
+    categoryId: category.id,
+    images: [{ position: 0, file: file(image) }],
+    ...ownStock([
+      { prices, inventory: { quantity: 10 }, attributeValueIds: [] },
+    ]),
+  });
+  expect(error).toBeNull();
+  expectSingle(data);
+  const [variant] = data.variants;
+  expectDefined(variant);
+  return { product: data, variant };
+};
+
+const pricesOf = async (productId: string) => {
+  const { data, error } = await products({ id: productId }).get(query);
+  expect(error).toBeNull();
+  expectSingle(data);
+  return data.variants[0]?.prices;
+};
+
+const editPrices = async (
+  product: { id: string; version: number },
+  variantId: string,
+  prices: PriceListModel.PriceEdits,
+) =>
+  await products({ id: product.id }).patch(
+    { variants: { update: [{ id: variantId, prices }] } },
+    { headers: { "x-version": product.version } },
+  );
+
+const shelf = async (storeId: string, name: string) => {
+  const { data, error } = await anyone
+    .stores({ storeId })
+    .products.get({ query: { locale: LOCALE, name } });
+  expect(error).toBeNull();
+  expectDefined(data);
+  return data;
+};
+
+const problemsOf = (error: unknown) => {
+  const value = (error as { value?: unknown } | null)?.value as
+    { code?: string; details?: { problems?: unknown[] } } | undefined;
+  return value?.code === "PATCH_REJECTED"
+    ? (value.details?.problems ?? [])
+    : [];
+};
+
+describe.concurrent("Store prices", () => {
+  test("prices a variant per store, and edits each one through operations", async () => {
+    const [pro, abroad] = await Promise.all([
+      createStore(),
+      createStore({ currency: "USD" }),
+    ]);
+    expect(pro).toMatchObject({ currency: "EUR", sharesPricesWith: [] });
+    const { product, variant } = await createProduct([
+      { storeId: spiceWorldStoreId, amount: 500 },
+      { storeId: pro.id, amount: 450 },
+    ]);
+    expect(variant.prices).toEqual({
+      [spiceWorldStoreId]: 500,
+      [pro.id]: 450,
+    });
+
+    const { data: edited, error } = await editPrices(product, variant.id, {
+      create: [{ storeId: abroad.id, amount: 700 }],
+      update: [{ storeId: spiceWorldStoreId, amount: 550 }],
+      delete: [pro.id],
+    });
+    expect(error).toBeNull();
+    expectSingle(edited);
+    expect(edited.version).toBe(product.version + 1);
+    expect(edited.variants[0]?.prices).toEqual({
+      [spiceWorldStoreId]: 550,
+      [abroad.id]: 700,
+    });
+
+    const { data: same } = await editPrices(edited, variant.id, {
+      update: [{ storeId: spiceWorldStoreId, amount: 550 }],
+    });
+    expect(same).toMatchObject({ version: edited.version });
+  });
+
+  test("sets one price in every store that shares it, and refuses two amounts for them", async () => {
+    const base = await createStore();
+    const [{ product, variant }, sister] = await Promise.all([
+      createProduct([{ storeId: base.id, amount: 500 }]),
+      createStore({ prices: { shareWith: base.id } }),
+    ]);
+    expect(sister.sharesPricesWith).toContain(base.id);
+    const { data: listed } = await stores.get();
+    expect(
+      listed?.find(({ id }) => id === base.id)?.sharesPricesWith,
+    ).toContain(sister.id);
+    expect(await pricesOf(product.id)).toMatchObject({
+      [base.id]: 500,
+      [sister.id]: 500,
+    });
+
+    const { data: edited, error } = await editPrices(product, variant.id, {
+      update: [{ storeId: sister.id, amount: 650 }],
+    });
+    expect(error).toBeNull();
+    expectSingle(edited);
+    expect(edited.variants[0]?.prices).toMatchObject({
+      [base.id]: 650,
+      [sister.id]: 650,
+    });
+
+    const conflicting = await editPrices(edited, variant.id, {
+      update: [
+        { storeId: sister.id, amount: 700 },
+        { storeId: base.id, amount: 710 },
+      ],
+    });
+    expect(problemsOf(conflicting.error)).toEqual([
+      expect.objectContaining({
+        code: "SHARED_PRICE_CONFLICT",
+        field: "prices",
+        ids: [base.id, sister.id].toSorted(),
+      }),
+    ]);
+    const { error: agreeing } = await editPrices(edited, variant.id, {
+      update: [
+        { storeId: sister.id, amount: 720 },
+        { storeId: base.id, amount: 720 },
+      ],
+    });
+    expect(agreeing).toBeNull();
+    expect(await pricesOf(product.id)).toMatchObject({
+      [base.id]: 720,
+      [sister.id]: 720,
+    });
+  });
+
+  test("stops sharing, keeping a copy of the prices or starting from none", async () => {
+    const base = await createStore();
+    const [{ product, variant }, sister] = await Promise.all([
+      createProduct([{ storeId: base.id, amount: 500 }]),
+      createStore({ prices: { shareWith: base.id } }),
+    ]);
+    const name = product.translations[LOCALE]?.name ?? "";
+
+    const { data: own, error } = await stores({ storeId: sister.id }).patch({
+      prices: { copyFrom: sister.id },
+    });
+    expect(error).toBeNull();
+    expect(own?.sharesPricesWith).toEqual([]);
+    expect(await shelf(sister.id, name)).toMatchObject([
+      { id: product.id, priceMin: 500 },
+    ]);
+
+    const { error: unchanged } = await editPrices(product, variant.id, {
+      update: [{ storeId: sister.id, amount: 450 }],
+    });
+    expect(unchanged).toBeNull();
+    expect(await pricesOf(product.id)).toMatchObject({
+      [base.id]: 500,
+      [sister.id]: 450,
+    });
+
+    const { data: kept } = await stores({ storeId: sister.id }).patch({
+      prices: { copyFrom: sister.id },
+    });
+    expect(kept).toMatchObject({ updatedAt: own?.updatedAt });
+
+    const { error: emptied } = await stores({ storeId: sister.id }).patch({
+      prices: {},
+    });
+    expect(emptied).toBeNull();
+    expect(await shelf(sister.id, name)).toEqual([]);
+    expect(await pricesOf(product.id)).toEqual({ [base.id]: 500 });
+    await expectNoDrift(testDb);
+  });
+
+  test("opens a store with a copy of another store's prices", async () => {
+    const base = await createStore();
+    const { product } = await createProduct([
+      { storeId: base.id, amount: 800 },
+    ]);
+    const copy = await createStore({ prices: { copyFrom: base.id } });
+    expect(copy.sharesPricesWith).toEqual([]);
+    expect(await pricesOf(product.id)).toMatchObject({
+      [base.id]: 800,
+      [copy.id]: 800,
+    });
+    const name = product.translations[LOCALE]?.name ?? "";
+    expect(await shelf(copy.id, name)).toMatchObject([
+      { id: product.id, priceMin: 800 },
+    ]);
+  });
+
+  test("writes a price racing a store that stops sharing into the prices the store ends with", async () => {
+    const base = await createStore();
+    const [{ product, variant }, sister] = await Promise.all([
+      createProduct([{ storeId: base.id, amount: 500 }]),
+      createStore({ prices: { shareWith: base.id } }),
+    ]);
+    const [edited, detached] = await Promise.all([
+      editPrices(product, variant.id, {
+        update: [{ storeId: sister.id, amount: 600 }],
+      }),
+      stores({ storeId: sister.id }).patch({
+        prices: { copyFrom: sister.id },
+      }),
+    ]);
+    expect(edited.error).toBeNull();
+    expect(detached.error).toBeNull();
+    const prices = await pricesOf(product.id);
+    expect(prices?.[sister.id]).toBe(600);
+    expect([500, 600]).toContain(prices?.[base.id] ?? 0);
+  });
+
+  test("refuses an unknown or another merchant's store, and a price edit that does not match", async () => {
+    const [{ product, variant }, other, unpriced] = await Promise.all([
+      createProduct([{ storeId: spiceWorldStoreId, amount: 500 }]),
+      createMember(testDb),
+      createStore(),
+    ]);
+    const foreign = await createShop(other.cookie);
+    const unknown = Bun.randomUUIDv7();
+    const category = await createTestCategory({ testDb });
+
+    const created = await products.post({
+      translations: translated(`cumin ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      categoryId: category.id,
+      images: [{ position: 0, file: file(image) }],
+      ...ownStock([
+        {
+          prices: [
+            { storeId: spiceWorldStoreId, amount: 500 },
+            { storeId: foreign.id, amount: 500 },
+          ],
+          inventory: { quantity: 1 },
+          attributeValueIds: [],
+        },
+      ]),
+    });
+    expect(created.error).toMatchObject({
+      status: 422,
+      value: { code: "STORE_NOT_FOUND", ids: [foreign.id] },
+    });
+
+    const rejected = await products({ id: product.id }).patch(
+      {
+        variants: {
+          update: [
+            {
+              id: variant.id,
+              prices: {
+                create: [
+                  { storeId: foreign.id, amount: 600 },
+                  { storeId: unknown, amount: 600 },
+                ],
+              },
+            },
+          ],
+          create: [
+            {
+              prices: [{ storeId: unknown, amount: 900 }],
+              attributeValueIds: [],
+              stock: null,
+            },
+          ],
+        },
+      },
+      { headers: { "x-version": product.version } },
+    );
+    expect(problemsOf(rejected.error)).toEqual([
+      expect.objectContaining({
+        field: "prices",
+        code: "STORE_NOT_FOUND",
+        ids: expect.arrayContaining([foreign.id, unknown]),
+      }),
+    ]);
+
+    const [missing, twice] = await Promise.all([
+      editPrices(product, variant.id, { delete: [unpriced.id] }),
+      editPrices(product, variant.id, {
+        create: [{ storeId: spiceWorldStoreId, amount: 1 }],
+      }),
+    ]);
+    expect(problemsOf(missing.error)).toEqual([
+      expect.objectContaining({
+        field: "prices",
+        code: "PRICE_NOT_FOUND",
+        ids: [variant.id, unpriced.id],
+      }),
+    ]);
+    expect(twice.error).toMatchObject({
+      status: 409,
+      value: {
+        code: "PRICE_ALREADY_EXISTS",
+        ids: [variant.id, spiceWorldStoreId],
+      },
+    });
+
+    const [shared, copied] = await Promise.all([
+      stores.post({
+        name: `Shop ${randomLowerString(8)}`,
+        handle: `shop-${randomLowerString(10)}`,
+        locales: [LOCALE],
+        defaultLocale: LOCALE,
+        currency: "EUR",
+        prices: { shareWith: foreign.id },
+      }),
+      stores({ storeId: unpriced.id }).patch({
+        prices: { copyFrom: unknown },
+        locales: { add: ["de"] },
+      }),
+    ]);
+    expect(shared.error).toMatchObject({
+      status: 422,
+      value: { code: "STORE_NOT_FOUND", ids: [foreign.id] },
+    });
+    expect(problemsOf(copied.error)).toEqual([
+      expect.objectContaining({
+        field: "prices",
+        code: "STORE_NOT_FOUND",
+        ids: [unknown],
+      }),
+      expect.objectContaining({
+        field: "locales.add",
+        code: "STORE_LOCALE_OFFLINE",
+      }),
+    ]);
+  });
+
+  test("checks a price edit against the prices a store has once it is locked", async () => {
+    for (const _ of [1, 2, 3]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each round races one edit against one change of prices
+      const [base, own] = await Promise.all([createStore(), createStore()]);
+      const { product, variant } = await createProduct([
+        { storeId: base.id, amount: 500 },
+      ]);
+      const [created, joined] = await Promise.all([
+        editPrices(product, variant.id, {
+          create: [{ storeId: own.id, amount: 700 }],
+        }),
+        stores({ storeId: own.id }).patch({ prices: { shareWith: base.id } }),
+      ]);
+      expect(joined.error).toBeNull();
+      if (created.error) {
+        expect(created.error).toMatchObject({
+          status: 409,
+          value: { code: "PRICE_ALREADY_EXISTS", ids: [variant.id, own.id] },
+        });
+      }
+      expect(await pricesOf(product.id)).toMatchObject({
+        [base.id]: 500,
+        [own.id]: 500,
+      });
+    }
+  });
+
+  test("copies a store's prices while products it prices are deleted", async () => {
+    for (const _ of [1, 2, 3]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each round races one copy against the deletes
+      const base = await createStore();
+      const made = await Promise.all(
+        Array.from({ length: 4 }, () =>
+          createProduct([{ storeId: base.id, amount: 300 }]),
+        ),
+      );
+      const [copy, ...deleted] = await Promise.all([
+        stores.post({
+          name: `Shop ${randomLowerString(8)}`,
+          handle: `shop-${randomLowerString(10)}`,
+          locales: [LOCALE],
+          defaultLocale: LOCALE,
+          currency: "EUR",
+          prices: { copyFrom: base.id },
+        }),
+        ...made.map(({ product }) => products({ id: product.id }).delete()),
+      ]);
+      expect(copy.error).toBeNull();
+      for (const { error } of deleted) {
+        expect(error).toBeNull();
+      }
+    }
+    await expectNoDrift(testDb);
+  });
+
+  test("sells a store in the currency of its prices only", async () => {
+    const [dollars, store] = await Promise.all([
+      createStore({ currency: "USD" }),
+      createStore(),
+    ]);
+    expect(store).toMatchObject({ currency: "EUR" });
+    const refused = await Promise.all([
+      stores({ storeId: store.id }).patch({ currency: "USD" }),
+      stores({ storeId: store.id }).patch({
+        prices: { shareWith: dollars.id },
+      }),
+      stores({ storeId: store.id }).patch({
+        currency: "USD",
+        prices: { copyFrom: spiceWorldStoreId },
+      }),
+      stores.post({
+        name: `Shop ${randomLowerString(8)}`,
+        handle: `shop-${randomLowerString(10)}`,
+        locales: [LOCALE],
+        defaultLocale: LOCALE,
+        currency: "GBP",
+        prices: { copyFrom: spiceWorldStoreId },
+      }),
+    ]);
+    for (const { error } of refused) {
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "STORE_CURRENCY_MISMATCH" },
+      });
+    }
+
+    const { data: moved, error } = await stores({ storeId: store.id }).patch({
+      currency: "USD",
+      prices: { shareWith: dollars.id },
+    });
+    expect(error).toBeNull();
+    expect(moved).toMatchObject({
+      currency: "USD",
+      sharesPricesWith: [dollars.id],
+    });
+
+    const { data: alone, error: emptied } = await stores({
+      storeId: dollars.id,
+    }).patch({ currency: "CHF", prices: {} });
+    expect(emptied).toBeNull();
+    expect(alone).toMatchObject({ currency: "CHF", sharesPricesWith: [] });
+    await expectNoDrift(testDb);
+  });
+
+  test("shows each store its own prices, and follows a change of prices", async () => {
+    const base = await createStore();
+    const pro = await createStore();
+    const [{ product, variant }, store] = await Promise.all([
+      createProduct([
+        { storeId: base.id, amount: 500 },
+        { storeId: pro.id, amount: 400 },
+      ]),
+      createStore({ prices: { shareWith: base.id } }),
+    ]);
+    const name = product.translations[LOCALE]?.name ?? "";
+
+    expect(await shelf(store.id, name)).toMatchObject([
+      { id: product.id, priceMin: 500, priceMax: 500 },
+    ]);
+    const { data: retail } = await anyone
+      .stores({ storeId: store.id })
+      .products({ id: product.id })
+      .get(query);
+    expect(retail).toMatchObject({
+      priceMin: 500,
+      variants: [{ id: variant.id, price: 500, currency: "EUR" }],
+    });
+
+    const { error } = await stores({ storeId: store.id }).patch({
+      prices: { shareWith: pro.id },
+    });
+    expect(error).toBeNull();
+    expect(await shelf(store.id, name)).toMatchObject([
+      { id: product.id, priceMin: 400, priceMax: 400 },
+    ]);
+    expect(await shelf(base.id, name)).toMatchObject([
+      { id: product.id, priceMin: 500 },
+    ]);
+
+    const { error: emptied } = await stores({ storeId: store.id }).patch({
+      prices: {},
+    });
+    expect(emptied).toBeNull();
+    expect(await shelf(store.id, name)).toEqual([]);
+    await expectNoDrift(testDb);
+  });
+
+  test("prices the admin product list as a chosen store sells it", async () => {
+    const [store, pro, other] = await Promise.all([
+      createStore(),
+      createStore(),
+      createMember(testDb),
+    ]);
+    const [cheap, dear, unsold] = await Promise.all([
+      createProduct([{ storeId: store.id, amount: 300 }]),
+      createProduct([{ storeId: store.id, amount: 900 }]),
+      createProduct([{ storeId: pro.id, amount: 100 }]),
+    ]);
+    const ids = [cheap, dear, unsold].map(({ product }) => product.id);
+    const listed = async (
+      extra: Pick<ProductModel.getQuery, "storeId" | "sortBy" | "sortDir">,
+    ) => {
+      const { data, error } = await products.get({
+        query: { locale: LOCALE, ids, ...extra },
+      });
+      expect(error).toBeNull();
+      return data?.map(({ id, priceMin, priceMax }) => ({
+        id,
+        priceMin,
+        priceMax,
+      }));
+    };
+
+    expect(
+      await listed({ storeId: store.id, sortBy: "priceMin", sortDir: "asc" }),
+    ).toEqual([
+      { id: cheap.product.id, priceMin: 300, priceMax: 300 },
+      { id: dear.product.id, priceMin: 900, priceMax: 900 },
+      { id: unsold.product.id, priceMin: null, priceMax: null },
+    ]);
+    expect(
+      (
+        await listed({
+          storeId: store.id,
+          sortBy: "priceMax",
+          sortDir: "desc",
+        })
+      )?.map(({ id }) => id),
+    ).toEqual([dear.product.id, cheap.product.id, unsold.product.id]);
+    expect(
+      (await listed({ sortBy: "updatedAt" }))?.map(({ priceMin, priceMax }) => [
+        priceMin,
+        priceMax,
+      ]),
+    ).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+
+    const { error: unsorted } = await products.get({
+      query: { locale: LOCALE, sortBy: "priceMin" },
+    });
+    expect(unsorted?.status).toBe(422);
+    expect(unsorted?.value).toMatchObject({ code: "PRICE_SORT_WITHOUT_STORE" });
+
+    const theirStore = await createShop(other.cookie);
+    const { error: foreign } = await products.get({
+      query: { locale: LOCALE, storeId: theirStore.id },
+    });
+    expect(foreign?.status).toBe(422);
+    expect(foreign?.value).toMatchObject({
+      code: "STORE_NOT_FOUND",
+      field: "storeId",
+      ids: [theirStore.id],
+    });
+  });
+
+  test("knows what a pack's contents cost apart only in the stores that price every slot", async () => {
+    const store = await createStore();
+    const [{ variant: priced }, { variant: unpriced }] = await Promise.all([
+      createProduct([
+        { storeId: spiceWorldStoreId, amount: 400 },
+        { storeId: store.id, amount: 300 },
+      ]),
+      createProduct([{ storeId: spiceWorldStoreId, amount: 700 }]),
+    ]);
+    const { data: pack, error } = await products.post({
+      kind: "BUNDLE",
+      translations: translated(`coffret ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      images: [{ position: 0, file: file(image) }],
+      variants: [
+        {
+          prices: [
+            { storeId: spiceWorldStoreId, amount: 1000 },
+            { storeId: store.id, amount: 900 },
+          ],
+          names: named("duo"),
+          slots: [
+            { quantity: 2, options: [{ variantId: priced.id }] },
+            { quantity: 1, options: [{ variantId: unpriced.id }] },
+          ],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    expectDefined(pack);
+    expect(pack.variants[0]).toMatchObject({
+      prices: { [spiceWorldStoreId]: 1000, [store.id]: 900 },
+      value: { [spiceWorldStoreId]: 2 * 400 + 700 },
+    });
+    const [variant] = pack.variants;
+    expect(
+      variant && "value" in variant ? Object.keys(variant.value) : [],
+    ).toEqual([spiceWorldStoreId]);
+
+    const [{ data: retail }, { data: trade }] = await Promise.all([
+      anyone
+        .stores({ storeId: spiceWorldStoreId })
+        .products({ id: pack.id })
+        .get(query),
+      anyone.stores({ storeId: store.id }).products({ id: pack.id }).get(query),
+    ]);
+    expect(retail).toMatchObject({
+      variants: [{ price: 1000, fromPrice: 1000, value: 1500 }],
+    });
+    expect(trade).toMatchObject({
+      variants: [{ price: 900, fromPrice: 900, value: null }],
+    });
+  });
+
+  test("lists every new product in every store opened to share its prices, whichever commits first", async () => {
+    const base = await createStore();
+    const created = await Promise.all(
+      Array.from({ length: 16 }, (_, index) =>
+        index % 4 === 0
+          ? createStore({ prices: { shareWith: base.id } })
+          : createProduct([{ storeId: base.id, amount: 100 + index }]),
+      ),
+    );
+    const shops = created.flatMap((made) => ("handle" in made ? [made] : []));
+    const items = created.flatMap((made) =>
+      "product" in made ? [made.product] : [],
+    );
+    const amounts = Array.from({ length: 16 }, (_, index) => index)
+      .filter((index) => index % 4)
+      .map((index) => 100 + index);
+    const shelves = await Promise.all(
+      shops.map((shop) =>
+        products.get({
+          query: {
+            locale: LOCALE,
+            storeId: shop.id,
+            ids: items.map(({ id }) => id),
+            take: items.length,
+            sortBy: "priceMin",
+          },
+        }),
+      ),
+    );
+    for (const { data } of shelves) {
+      expect(data?.map(({ priceMin }) => priceMin)).toEqual(amounts);
+    }
+    await expectNoDrift(testDb);
+  });
+
+  test("lists every new product in every store that changes its prices, whichever commits first", async () => {
+    const [base, ...others] = await Promise.all(
+      Array.from({ length: 5 }, () => createStore()),
+    );
+    expectDefined(base);
+    await Promise.all(
+      Array.from({ length: 16 }, (_, index) => {
+        const store = others[index % 4];
+        expectDefined(store);
+        return index % 4 === 0
+          ? stores({ storeId: store.id }).patch({
+              prices: { shareWith: base.id },
+            })
+          : createProduct([{ storeId: base.id, amount: 100 + index }]);
+      }),
+    );
+    await expectNoDrift(testDb);
+  });
+
+  test("links a product's page only to the packs its store sells", async () => {
+    const store = await createStore();
+    const { product, variant } = await createProduct([
+      { storeId: spiceWorldStoreId, amount: 400 },
+      { storeId: store.id, amount: 300 },
+    ]);
+    const { data: pack, error } = await products.post({
+      kind: "BUNDLE",
+      translations: translated(`coffret ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      images: [{ position: 0, file: file(image) }],
+      variants: [
+        {
+          prices: [{ storeId: spiceWorldStoreId, amount: 700 }],
+          names: named("duo"),
+          slots: [{ quantity: 2, options: [{ variantId: variant.id }] }],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    expectDefined(pack);
+
+    const [{ data: retail }, { data: trade }] = await Promise.all([
+      anyone
+        .stores({ storeId: spiceWorldStoreId })
+        .products({ id: product.id })
+        .get(query),
+      anyone
+        .stores({ storeId: store.id })
+        .products({ id: product.id })
+        .get(query),
+    ]);
+    expect(retail).toMatchObject({ bundles: [{ id: pack.id }] });
+    expect(trade).toMatchObject({
+      bundles: [],
+      variants: [{ id: variant.id, price: 300 }],
+    });
+  });
+
+  test("never sells a variant its store does not price", async () => {
+    const pro = await createStore();
+    const [unpriced, delisted] = await Promise.all([
+      createProduct([{ storeId: pro.id, amount: 400 }]),
+      createProduct([
+        { storeId: spiceWorldStoreId, amount: 500 },
+        { storeId: pro.id, amount: 400 },
+      ]),
+    ]);
+    const name = unpriced.product.translations[LOCALE]?.name ?? "";
+    expect(await shelf(spiceWorldStoreId, name)).toEqual([]);
+    const { data: page } = await anyone
+      .stores({ storeId: spiceWorldStoreId })
+      .products({ id: unpriced.product.id })
+      .get(query);
+    expect(page).toMatchObject({ priceMin: null, variants: [] });
+
+    const { cart } = treaty(cartRouter, {
+      headers: {
+        cookie: await createSessionCookie(testDb, "customer"),
+        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+      },
+    }).stores({ storeId: spiceWorldStoreId });
+    const refused = await cart.patch(
+      { items: { add: [{ variantId: unpriced.variant.id, quantity: 1 }] } },
+      query,
+    );
+    expect(refused.error).toMatchObject({
+      status: 409,
+      value: { code: "VARIANT_NOT_AVAILABLE" },
+    });
+
+    const { error: added } = await cart.patch(
+      { items: { add: [{ variantId: delisted.variant.id, quantity: 1 }] } },
+      query,
+    );
+    expect(added).toBeNull();
+    const { error: unlisted } = await editPrices(
+      delisted.product,
+      delisted.variant.id,
+      { delete: [spiceWorldStoreId] },
+    );
+    expect(unlisted).toBeNull();
+    const { data: held } = await cart.get(query);
+    expect(held).toMatchObject({
+      lines: [{ variantId: delisted.variant.id, issue: "UNAVAILABLE" }],
+      subtotalAmount: 0,
+    });
+
+    const shopper = await createShopper(testDb);
+    const results = await Promise.all(
+      [unpriced, delisted].map(({ variant }) =>
+        shopper.orders.checkout.post({
+          items: [{ variantId: variant.id, quantity: 1 }],
+          shippingAddress,
+          locale: LOCALE,
+        }),
+      ),
+    );
+    for (const { error } of results) {
+      expect(error).toMatchObject({
+        status: 409,
+        value: { code: "VARIANT_NOT_AVAILABLE" },
+      });
+    }
+  });
+});

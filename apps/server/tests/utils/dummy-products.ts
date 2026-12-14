@@ -13,7 +13,7 @@ import {
   refreshPerUnit,
 } from "../../src/modules/products/helpers/listing";
 import type { TestDatabase } from "./db-manager";
-import { LOCALE } from "./helper";
+import { insertPrices, LOCALE } from "./helper";
 
 const categoriesData = [
   {
@@ -306,7 +306,14 @@ export async function createDummyProducts({ db }: Pick<TestDatabase, "db">) {
     );
     await tx
       .insert(productVariantTable)
-      .values(variants.map(({ inventoryId, ...variant }) => variant));
+      .values(variants.map(({ inventoryId, price, ...variant }) => variant));
+    await insertPrices(
+      tx,
+      variants.map(({ id: variantId, price: amount }) => ({
+        variantId,
+        amount,
+      })),
+    );
     await tx.insert(variantInventoryTable).values(
       variants.map(({ id: variantId, inventoryId, productId }) => ({
         variantId,

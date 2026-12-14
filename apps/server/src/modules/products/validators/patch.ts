@@ -1,4 +1,6 @@
 import { editProblems } from "../../locales/helpers/translations";
+import { priceEditProblems } from "../../price-lists/helpers/prices";
+import type { PriceEdits } from "../../price-lists/model";
 import {
   ProductImageNotFound,
   ProductStockNotFound,
@@ -21,7 +23,10 @@ export function referenceProblems(
     iOps?: ProductModel.imageOperations;
     stockOps?: ProductModel.inventoryOperations;
     translations?: ProductModel.productTranslationEdits;
-    vOps?: { update?: { id: string }[]; delete?: string[] };
+    vOps?: {
+      update?: { id: string; prices?: PriceEdits }[];
+      delete?: string[];
+    };
   },
 ) {
   const variants = unknownIds(current.variants, vOps);
@@ -39,6 +44,7 @@ export function referenceProblems(
         )
       : []),
     ...(variants.length ? [new ProductVariantNotFound(variants)] : []),
+    ...priceEditProblems(current.variants, vOps?.update ?? []),
     ...(images.length ? [new ProductImageNotFound(images)] : []),
     ...(stocks.length ? [new ProductStockNotFound(stocks)] : []),
   ];

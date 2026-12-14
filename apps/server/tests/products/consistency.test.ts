@@ -14,7 +14,7 @@ import {
   productTable,
   userTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { inList, priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createSetupProduct,
@@ -48,7 +48,11 @@ const setup = async (variantCount = 1) => {
     attributeCount: 2,
     attributeValueCount: 2,
     variants: [
-      { price: 1000, inventory: { quantity: 1 }, attributeValueIds: [] },
+      {
+        prices: priced(1000),
+        inventory: { quantity: 1 },
+        attributeValueIds: [],
+      },
     ],
     imagesCreate: [
       { position: 0, file: file(filePath) },
@@ -65,7 +69,7 @@ const setup = async (variantCount = 1) => {
         update: [{ id: variant.id, attributeValueIds: values.slice(0, 1) }],
         ...(extra.length && {
           create: extra.map((valueId) => ({
-            price: 2000,
+            prices: priced(2000),
             stock: null,
             attributeValueIds: [valueId],
           })),
@@ -98,7 +102,11 @@ describe.concurrent("products", () => {
       status: "DRAFT",
       categoryId: category.id,
       ...ownStock([
-        { price: 1, inventory: { quantity: 0 }, attributeValueIds: [] },
+        {
+          prices: priced(1),
+          inventory: { quantity: 0 },
+          attributeValueIds: [],
+        },
       ]),
       images: [{ position: 0, file: file(filePath) }],
     });
@@ -126,7 +134,11 @@ describe.concurrent("products", () => {
       status: "DRAFT",
       categoryId: category.id,
       ...ownStock([
-        { price: 1, inventory: { quantity: 0 }, attributeValueIds: [] },
+        {
+          prices: priced(1),
+          inventory: { quantity: 0 },
+          attributeValueIds: [],
+        },
       ]),
       images: [{ position: 0, file: file(filePath) }],
     });
@@ -175,7 +187,7 @@ describe.concurrent("products", () => {
   it("rolls back everything on a SKU conflict and leaves the uploads to the cleanup", async () => {
     const { product, category, values } = await setup();
     const sku = crypto.randomUUID();
-    const variant = { price: 1, sku };
+    const variant = { prices: priced(1), sku };
     const { data: owner } = await api.products.post({
       translations: translated(`sku owner ${randomLowerString()}`, "owner"),
       status: "DRAFT",
@@ -320,13 +332,16 @@ describe.concurrent("products", () => {
         .patch({ variants }, { headers: { "x-version": product.version } });
     const [foreignUpdate, foreignDelete, updatedAndDeleted, updatedTwice] =
       await Promise.all([
-        patch({ update: [{ id: foreign, price: 1 }] }),
+        patch({ update: [{ id: foreign, prices: { update: priced(1) } }] }),
         patch({ delete: [foreign] }),
-        patch({ update: [{ id: own, price: 1 }], delete: [own] }),
+        patch({
+          update: [{ id: own, prices: { update: priced(1) } }],
+          delete: [own],
+        }),
         patch({
           update: [
-            { id: own, price: 1 },
-            { id: own, price: 2 },
+            { id: own, prices: { update: priced(1) } },
+            { id: own, prices: { update: priced(2) } },
           ],
         }),
       ]);
@@ -367,10 +382,10 @@ describe.concurrent("products", () => {
     const { error } = await api.products({ id: product.id }).patch(
       {
         variants: {
-          update: [{ id: variant.id, price: 5 }],
+          update: [{ id: variant.id, prices: { update: priced(5) } }],
           create: [
             {
-              price: 5,
+              prices: priced(5),
               stock: null,
               attributeValueIds: values.slice(0, 1),
             },
@@ -429,7 +444,7 @@ describe.concurrent("products", () => {
           delete: [variant.id],
           create: [
             {
-              price: 1,
+              prices: priced(1),
               sku,
               stock: null,
               attributeValueIds: values.slice(1, 2),
@@ -442,7 +457,7 @@ describe.concurrent("products", () => {
     expect(data?.variants).toMatchObject([
       {
         sku,
-        currency: "EUR",
+        prices: inList(1),
         stock: null,
         available: null,
       },
@@ -529,7 +544,7 @@ describe.concurrent("products", () => {
     ]);
     const [variant] = product.variants;
     expectDefined(variant);
-    const free = { id: variant.id, price: 0 };
+    const free = { id: variant.id, prices: { update: priced(0) } };
     const name = `unpublishable ${randomLowerString()}`;
     const headers = { "x-version": product.version };
     const results = await Promise.all([
@@ -539,7 +554,7 @@ describe.concurrent("products", () => {
         categoryId: category.id,
         ...ownStock([
           {
-            price: 0,
+            prices: priced(0),
             inventory: { quantity: 0 },
             attributeValueIds: values.slice(0, 1),
           },
@@ -592,12 +607,14 @@ describe.concurrent("products", () => {
         { headers: { "x-version": product.version } },
       );
     expect(published?.status).toBe("PUBLISHED");
-    const { error } = await api
-      .products({ id: product.id })
-      .patch(
-        { variants: { update: [{ id: variant.id, price: 0 }] } },
-        { headers: { "x-version": product.version + 1 } },
-      );
+    const { error } = await api.products({ id: product.id }).patch(
+      {
+        variants: {
+          update: [{ id: variant.id, prices: { update: priced(0) } }],
+        },
+      },
+      { headers: { "x-version": product.version + 1 } },
+    );
     expect(error).toMatchObject({
       status: 400,
       value: { code: "PUBLISH_PRICE_REQUIRED" },

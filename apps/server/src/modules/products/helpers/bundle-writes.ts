@@ -20,6 +20,7 @@ import {
   editedTexts,
   translationProblems,
 } from "../../locales/helpers/translations";
+import { lockPricedStores } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
 import { RELINKED } from "../constants";
@@ -66,7 +67,7 @@ import {
   setCollections,
 } from "./collections";
 import { uploadImages, writeImages } from "./images";
-import { refreshListing, refreshPerUnit } from "./listing";
+import { lockShelves, refreshListing, refreshPerUnit } from "./listing";
 import { productPurge, renamed } from "./purge";
 import { find, staleProduct } from "./queries";
 import { emptyReadyStocks } from "./ready";
@@ -251,6 +252,7 @@ export async function postBundle(
         collectionsField: "collectionIds",
         inventoryIds,
         offeredCollectionIds: offered,
+        prices: vOps,
       }),
       nameTaken(tx, texts),
     ]),
@@ -295,6 +297,11 @@ export async function postBundle(
         ];
         if (untranslated) {
           return untranslated;
+        }
+        await lockShelves(tx, organizationId, "share");
+        const unknownList = await lockPricedStores(tx, vOps);
+        if (unknownList instanceof Error) {
+          return unknownList;
         }
         const locked = await lockBundleWrite(tx, {
           bundleVariantIds: [],
@@ -417,6 +424,7 @@ async function reviewBundlePatch(
           collectionIds: referenced(collections),
           inventoryIds,
           offeredCollectionIds: offered,
+          prices: vOps,
           texts: edited,
         }),
         readLocales(tx, namesEdited(vOps)),
@@ -502,6 +510,10 @@ async function lockBundlePatch(
   ]);
   if (untranslated) {
     return untranslated;
+  }
+  const unknownList = await lockPricedStores(tx, vOps);
+  if (unknownList instanceof Error) {
+    return unknownList;
   }
   const checked = [
     ...new Set([...kept.map((option) => option.variantId), ...sent]),

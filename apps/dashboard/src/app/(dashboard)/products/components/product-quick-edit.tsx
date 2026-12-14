@@ -25,7 +25,6 @@ import {
   submitOnce,
   useAppForm,
 } from "@rechop/ui/components/form";
-import { Input } from "@rechop/ui/components/input";
 import {
   Sheet,
   SheetContent,
@@ -51,9 +50,11 @@ import { toast } from "sonner";
 
 import { problemLines } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
-import { formatCount, formatPrice, label } from "../../../../lib/format";
+import { formatCount, label } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
+import { formatPrices, usePriceLists } from "../../../../lib/prices";
 import { packView } from "./pack-draft";
+import { PriceHeads, PriceInputs } from "./price-inputs";
 import type { Product } from "./product-view";
 import { productView } from "./product-view";
 import type { ProductsQuery } from "./products-query";
@@ -263,6 +264,7 @@ function QuickEditForm({
   stale: boolean;
 }) {
   const { locale } = useLocales();
+  const lists = usePriceLists();
   const [failure, setFailure] = useState<{ message: string }[]>([]);
   const failureRef = useRef<HTMLDivElement>(null);
   const form = useAppForm({
@@ -440,39 +442,26 @@ function QuickEditForm({
 
         <FieldSet className="gap-2">
           <FieldLegend variant="label">Variants</FieldLegend>
-          <div className="text-muted-foreground grid grid-cols-[1fr_6.5rem_6.5rem] gap-2 text-xs">
+          <div className="text-muted-foreground grid grid-cols-[1fr_max-content_6.5rem] gap-2 text-xs [&>span]:flex">
             <span>Variant</span>
-            <span>Price (€)</span>
+            <PriceHeads lists={lists} />
             <span>{perVariant ? "Stock" : "Available"}</span>
           </div>
           {product.variants.map((variant, i) => (
             <div
-              className="grid grid-cols-[1fr_6.5rem_6.5rem] items-center gap-2"
+              className="grid grid-cols-[1fr_max-content_6.5rem] items-center gap-2"
               key={variant.id}
             >
               <span className="truncate text-sm">{variantName(variant)}</span>
-              <form.Field name={`stock.variants[${i}].price`}>
+              <form.Field name={`stock.variants[${i}].prices`}>
                 {(field) => (
-                  <Input
-                    aria-invalid={!field.state.meta.isValid}
-                    aria-label={`${variantName(variant)} price`}
-                    className="text-right tabular-nums"
-                    id={field.name}
-                    inputMode="decimal"
-                    min={0}
-                    name={field.name}
-                    onChange={(e) =>
-                      field.handleChange(
-                        Math.round(e.target.valueAsNumber * 100),
-                      )
-                    }
-                    step={0.01}
-                    type="number"
-                    value={
-                      Number.isNaN(field.state.value)
-                        ? ""
-                        : field.state.value / 100
-                    }
+                  <PriceInputs
+                    invalid={!field.state.meta.isValid}
+                    lists={lists}
+                    name={variantName(variant)}
+                    onChange={field.handleChange}
+                    path={`stock.variants[${i}]`}
+                    value={field.state.value}
                   />
                 )}
               </form.Field>
@@ -534,6 +523,7 @@ function PackPeek({
   pack: ProductModel.bundleResult;
 }) {
   const view = packView(pack, locale);
+  const lists = usePriceLists();
   return (
     <>
       <SheetHeader>
@@ -547,7 +537,9 @@ function PackPeek({
           <section className="grid gap-1.5 text-sm" key={variant.id}>
             <h3 className="flex justify-between font-medium first-letter:uppercase">
               <span>{resolveText(variant.names, locale) || "variant"}</span>
-              <span className="tabular-nums">{formatPrice(variant.price)}</span>
+              <span className="tabular-nums">
+                {formatPrices(variant.prices, lists).join(" · ") || "—"}
+              </span>
             </h3>
             <ul className="text-muted-foreground grid gap-0.5">
               {variant.slots.map((slot) => (

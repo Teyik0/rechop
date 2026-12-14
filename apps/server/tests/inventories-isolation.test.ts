@@ -7,6 +7,7 @@ import { productsRouter } from "@rechop/server/modules/products";
 import { testDb } from "./setup";
 import {
   createMember,
+  createShop,
   expectDefined,
   file,
   mockUtapi,
@@ -20,7 +21,9 @@ const image = `${import.meta.dir}/public/cumin.webp`;
 
 const merchant = async () => {
   const { cookie } = await createMember(testDb);
+  const shop = await createShop(cookie);
   return {
+    storeId: shop.id,
     inventories: treaty(inventoryRouter, { headers: { cookie } }).inventories,
     products: treaty(productsRouter, { headers: { cookie } }).products,
   };
@@ -47,7 +50,7 @@ const pack = async (owner: Merchant) => {
     images: [{ position: 0, file: file(image) }],
     variants: [
       {
-        price: 2000,
+        prices: [{ storeId: owner.storeId, amount: 2000 }],
         names: named("coffret"),
         slots: [{ quantity: 1, options: [{ inventoryId: boxes.id }] }],
       },

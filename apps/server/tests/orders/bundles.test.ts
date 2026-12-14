@@ -7,7 +7,7 @@ import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 
-import { testDb } from "../setup";
+import { priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createShopper,
@@ -99,7 +99,7 @@ describe.concurrent("Checkout of a pack", () => {
       images: [{ position: 0, file: file(cumin) }],
       variants: [
         {
-          price,
+          prices: priced(price),
           names: named("tasting box"),
           slots: [
             { quantity: 2, options: [{ variantId: a.id }] },
@@ -183,7 +183,7 @@ describe.concurrent("Checkout of a pack", () => {
       images: [{ position: 0, file: file(cumin) }],
       variants: [
         {
-          price: 1000,
+          prices: priced(1000),
           names: named("bulk box"),
           slots: [{ quantity: 100, options: [{ variantId: spice.id }] }],
         },
@@ -285,7 +285,7 @@ describe.concurrent("Checkout of a pack", () => {
             delete: [variant.id],
             create: [
               {
-                price: 900,
+                prices: priced(900),
                 names: named("solo box"),
                 slots: [{ quantity: 1, options: [{ variantId: a.id }] }],
               },

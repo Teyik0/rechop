@@ -26,6 +26,7 @@ import {
 import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
 import type { orderResult } from "../src/modules/orders/model";
+import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
 import {
   LOOPBACK_IP,
   LOOPBACK_NAME,
@@ -158,7 +159,7 @@ export const stockDimension = pgEnum("StockDimension", [
 ]);
 /** In this order, so that sorting by it lists sold out products first. */
 export const stockState = pgEnum("StockState", ["out", "low", "in"]);
-export const currency = pgEnum("Currency", ["EUR"]);
+export const currency = pgEnum("Currency", CURRENCIES);
 export const orderStatus = pgEnum("OrderStatus", [
   "PENDING",
   "PAID",
@@ -713,8 +714,6 @@ export const productListingTable = pgTable(
     totalStock: bigint({ mode: "number" }),
     stockCount: integer().notNull(),
     variantCount: integer().notNull(),
-    priceMin: integer(),
-    priceMax: integer(),
     stockRatio: doublePrecision(),
   },
   (table) => [
@@ -725,16 +724,6 @@ export const productListingTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("cascade"),
-    index("ProductListing_organizationId_priceMin_productId_idx").on(
-      table.organizationId,
-      table.priceMin,
-      table.productId,
-    ),
-    index("ProductListing_organizationId_priceMax_productId_idx").on(
-      table.organizationId,
-      table.priceMax,
-      table.productId,
-    ),
     index("ProductListing_organizationId_stockRatio_productId_idx").on(
       table.organizationId,
       table.stockRatio,
@@ -753,10 +742,6 @@ export const productListingTable = pgTable(
       table.productId,
     ),
     tenantRows(table),
-    check(
-      "ProductListing_price_check",
-      sql`(${table.priceMin} is null) = (${table.variantCount} = 0) and (${table.priceMax} is null) = (${table.variantCount} = 0) and (${table.variantCount} = 0 or ${table.priceMin} <= ${table.priceMax})`,
-    ),
     check(
       "ProductListing_totalStock_check",
       sql`(${table.totalStock} is null) = (${table.stockDimension} is null) and ${table.totalStock} >= 0`,
@@ -852,8 +837,6 @@ export const productVariantTable = pgTable(
     organizationId: tenant(),
     productId: uuid().notNull(),
     sku: text(),
-    price: integer().notNull(),
-    currency: currency().default("EUR").notNull(),
     bundleOnly: boolean().default(false).notNull(),
     readyStockId: uuid(),
     createdAt: createdAt(),
@@ -880,11 +863,7 @@ export const productVariantTable = pgTable(
     index("ProductVariant_bundleOnly_productId_idx")
       .on(table.productId)
       .where(sql`${table.bundleOnly}`),
-    index("ProductVariant_productId_idx").on(
-      table.productId,
-      table.id,
-      table.price,
-    ),
+    index("ProductVariant_productId_idx").on(table.productId, table.id),
     uniqueIndex("ProductVariant_organizationId_sku_key").on(
       table.organizationId,
       table.sku,
@@ -907,7 +886,6 @@ export const productVariantTable = pgTable(
       table.productId,
       table.organizationId,
     ),
-    check("ProductVariant_price_check", sql`${table.price} >= 0`),
     tenantRows(table),
   ],
 );
@@ -1360,6 +1338,61 @@ export const memberTable = pgTable(
   ],
 );
 
+export const priceListTable = pgTable(
+  "PriceList",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    currency: currency().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    organizationReference(table, "PriceList"),
+    uniqueIndex("PriceList_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    uniqueIndex("PriceList_id_currency_key").on(table.id, table.currency),
+    tenantRows(table),
+  ],
+);
+
+export const priceTable = pgTable(
+  "Price",
+  {
+    priceListId: uuid().notNull(),
+    variantId: uuid().notNull(),
+    organizationId: tenant(),
+    amount: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.priceListId, table.variantId],
+      name: "Price_pkey",
+    }),
+    foreignKey({
+      columns: [table.priceListId, table.organizationId],
+      foreignColumns: [priceListTable.id, priceListTable.organizationId],
+      name: "Price_priceListId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.variantId, table.organizationId],
+      foreignColumns: [
+        productVariantTable.id,
+        productVariantTable.organizationId,
+      ],
+      name: "Price_variantId_fkey",
+    }).onDelete("cascade"),
+    index("Price_variantId_idx").on(table.variantId),
+    check(
+      "Price_amount_check",
+      sql`${table.amount} between 0 and ${sql.raw(String(MAX_PRICE))}`,
+    ),
+    tenantRows(table),
+  ],
+);
+
 export const storeTable = pgTable(
   "Store",
   {
@@ -1367,6 +1400,8 @@ export const storeTable = pgTable(
     organizationId: tenant(),
     handle: text().notNull(),
     name: text().notNull(),
+    priceListId: uuid().notNull(),
+    currency: currency().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1376,6 +1411,17 @@ export const storeTable = pgTable(
       foreignColumns: [organizationTable.id],
       name: "Store_organizationId_fkey",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.priceListId, table.organizationId],
+      foreignColumns: [priceListTable.id, priceListTable.organizationId],
+      name: "Store_priceListId_fkey",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.priceListId, table.currency],
+      foreignColumns: [priceListTable.id, priceListTable.currency],
+      name: "Store_currency_fkey",
+    }).onDelete("restrict"),
+    index("Store_priceListId_idx").on(table.priceListId),
     uniqueIndex("Store_handle_key").on(table.handle),
     uniqueIndex("Store_id_organizationId_key").on(
       table.id,
@@ -1391,6 +1437,51 @@ export const storeTable = pgTable(
     check(
       "Store_name_check",
       sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_STORE_NAME))}`,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const storeListingTable = pgTable(
+  "StoreListing",
+  {
+    storeId: uuid().notNull(),
+    productId: uuid().notNull(),
+    organizationId: tenant(),
+    stockState: stockState().notNull(),
+    variantCount: integer().notNull(),
+    priceMin: integer(),
+    priceMax: integer(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.storeId, table.productId],
+      name: "StoreListing_pkey",
+    }),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "StoreListing_storeId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
+      name: "StoreListing_productId_fkey",
+    }).onDelete("cascade"),
+    index("StoreListing_productId_idx").on(table.productId),
+    index("StoreListing_storeId_priceMin_productId_idx").on(
+      table.storeId,
+      table.priceMin,
+      table.productId,
+    ),
+    index("StoreListing_storeId_priceMax_productId_idx").on(
+      table.storeId,
+      table.priceMax,
+      table.productId,
+    ),
+    check(
+      "StoreListing_price_check",
+      sql`(${table.priceMin} is null) = (${table.variantCount} = 0) and (${table.priceMax} is null) = (${table.variantCount} = 0) and (${table.variantCount} = 0 or ${table.priceMin} <= ${table.priceMax})`,
     ),
     tenantRows(table),
   ],

@@ -47,6 +47,8 @@ import {
   orderTable,
   organizationTable,
   passkeyTable,
+  priceListTable,
+  priceTable,
   productTable,
   productTranslationTable,
   productVariantTable,
@@ -146,6 +148,10 @@ const plain = (text: string) =>
 const LOCALE = "en" as const;
 const LOCALES = [LOCALE, "fr"] as const;
 const STOREFRONT_HOST = "localhost:4172";
+const PRICING = {
+  priceListId: "00000000-0000-7000-8000-ffffffffffff",
+  currency: "EUR",
+} as const;
 type Text = Record<(typeof LOCALES)[number], string>;
 const texts = (en: string, fr: string) => {
   const french = words(fr);
@@ -612,12 +618,39 @@ function seedProducts(
   );
 }
 
-async function seedStore(tx: Tx, organizationId: string) {
-  await setTenant(tx, organizationId);
-  const id = nextId();
+async function seedOrganization(tx: Tx) {
   await tx
-    .insert(storeTable)
-    .values({ id, handle: "spice-world", name: "Spice World" });
+    .insert(organizationTable)
+    .values({
+      id: nextId(),
+      name: "Spice World",
+      slug: "spice-world",
+      createdAt: new Date(),
+    })
+    .onConflictDoNothing({ target: organizationTable.slug });
+  const [organization] = await tx
+    .select({ id: organizationTable.id })
+    .from(organizationTable)
+    .where(eq(organizationTable.slug, "spice-world"));
+  if (!organization) {
+    throw new Error("The Spice World organization is missing.");
+  }
+  await setTenant(tx, organization.id);
+  return organization.id;
+}
+
+async function seedStore(tx: Tx) {
+  const id = nextId();
+  await tx.insert(priceListTable).values({
+    id: PRICING.priceListId,
+    currency: PRICING.currency,
+  });
+  await tx.insert(storeTable).values({
+    id,
+    handle: "spice-world",
+    name: "Spice World",
+    ...PRICING,
+  });
   await tx.insert(storeLocaleTable).values(
     LOCALES.map((locale) => ({
       storeId: id,
@@ -628,7 +661,7 @@ async function seedStore(tx: Tx, organizationId: string) {
   await addDomains(tx, id, [STOREFRONT_HOST]);
 }
 
-async function seedUsers(tx: Tx) {
+async function seedUsers(tx: Tx, organizationId: string) {
   const customers = Array.from({ length: NUM_CUSTOMERS }, (_, i) => {
     const first = FIRST_NAMES[i % FIRST_NAMES.length] as string;
     const last = LAST_NAMES[
@@ -666,30 +699,14 @@ async function seedUsers(tx: Tx) {
     password: await hashPassword(ADMIN.password),
     createdAt: new Date(),
   });
-  await tx
-    .insert(organizationTable)
-    .values({
-      id: nextId(),
-      name: "Spice World",
-      slug: "spice-world",
-      createdAt: new Date(),
-    })
-    .onConflictDoNothing({ target: organizationTable.slug });
-  const [organization] = await tx
-    .select({ id: organizationTable.id })
-    .from(organizationTable)
-    .where(eq(organizationTable.slug, "spice-world"));
-  if (!organization) {
-    throw new Error("The Spice World organization is missing.");
-  }
   await tx.insert(memberTable).values({
     id: nextId(),
-    organizationId: organization.id,
+    organizationId,
     userId: adminId,
     role: "owner",
     createdAt: new Date(),
   });
-  await seedStore(tx, organization.id);
+  await seedStore(tx);
   await step(
     `${customers.length.toLocaleString()} customers`,
     insertAll(customers, (chunk) =>
@@ -775,7 +792,7 @@ async function seedLines(
   },
 ) {
   const plans = keyed.some(({ variantId }) => packs.has(variantId))
-    ? await readPlans(tx, keyed, LOCALE)
+    ? await readPlans(tx, keyed, LOCALE, PRICING)
     : (new Map() as Plans);
   const unread = planVariants(plans).filter((id) => !stockRows.has(id));
   const read = unread.length ? await readStock(tx, unread) : [];
@@ -797,6 +814,7 @@ async function seedLines(
     ]),
   ].flatMap((variantId) => stockRows.get(variantId) ?? []);
   return {
+    currency: PRICING.currency,
     rows: keyed.flatMap(({ variantId }) => cartRows.get(variantId) ?? []),
     links,
     linksOf: Map.groupBy(links, (link) => link.variantId),
@@ -855,10 +873,14 @@ async function seedOrders(
   const packs = new Set(packIds);
   const buyers = customers.filter((_, i) => i % BUYER_EVERY === 0);
   const cartRows = new Map(
-    (await readCart(tx, [...variantIds, ...packIds], LOCALE)).map((row) => [
-      row.id,
-      row,
-    ]),
+    (
+      await readCart(
+        tx,
+        [...variantIds, ...packIds],
+        LOCALE,
+        PRICING.priceListId,
+      )
+    ).map((row) => [row.id, row]),
   );
   const stockRows = Map.groupBy(
     (await readStock(tx, [...variantIds, ...packIds]))
@@ -1010,6 +1032,7 @@ async function seedCarts(
     tx,
     carts.flatMap(({ userId, lines }) => keyedLines(userId, lines)),
     LOCALE,
+    PRICING,
   );
   const stocked = carts.map(({ userId, lines }) => ({
     userId,
@@ -1110,12 +1133,13 @@ async function readComponents(tx: Tx) {
   const singles = await tx
     .select({
       id: productVariantTable.id,
-      price: productVariantTable.price,
+      price: priceTable.amount,
       productId: productVariantTable.productId,
       status: productTable.status,
     })
     .from(productVariantTable)
     .innerJoin(productTable, eq(productTable.id, productVariantTable.productId))
+    .innerJoin(priceTable, eq(priceTable.variantId, productVariantTable.id))
     .where(inArray(productTable.status, ["PUBLISHED", "DRAFT"]))
     .orderBy(productVariantTable.id);
   const other = alias(variantInventoryTable, "other");
@@ -1323,6 +1347,7 @@ interface PackRows {
   images: (typeof imageTable.$inferInsert)[];
   names: (typeof bundleVariantTranslationTable.$inferInsert)[];
   options: (typeof bundleSlotOptionTable.$inferInsert)[];
+  prices: (typeof priceTable.$inferInsert)[];
   products: (typeof productTable.$inferInsert)[];
   slots: (typeof bundleSlotTable.$inferInsert)[];
   translations: (typeof productTranslationTable.$inferInsert)[];
@@ -1378,7 +1403,11 @@ function packVariant(
     id: variantId,
     productId: pack.id,
     createdAt: pack.createdAt,
-    price: Math.max(
+  });
+  rows.prices.push({
+    priceListId: PRICING.priceListId,
+    variantId,
+    amount: Math.max(
       100,
       Math.round(
         parts.reduce(
@@ -1434,6 +1463,7 @@ async function insertPacks(tx: Tx, rows: PackRows, bundleOnly: Set<string>) {
     [productTranslationTable, rows.translations],
     [imageTable, rows.images],
     [productVariantTable, rows.variants],
+    [priceTable, rows.prices],
     [bundleVariantTranslationTable, rows.names],
     [bundleSlotTable, rows.slots],
     [bundleSlotOptionTable, rows.options],
@@ -1525,6 +1555,7 @@ async function seedPacks(
     translations: [],
     images: [],
     variants: [],
+    prices: [],
     names: [],
     slots: [],
     options: [],
@@ -1582,9 +1613,25 @@ async function seedCatalog(
           id: sql<string>`md5(${productTable.id}::text || n)::uuid`.as("id"),
           productId: productTable.id,
           createdAt: productTable.createdAt,
-          price:
+        })
+        .from(productTable)
+        .crossJoin(sql`generate_series(1, 5) as n`),
+    ),
+  );
+  await step(
+    "prices",
+    tx.insert(priceTable).select((qb) =>
+      qb
+        .select({
+          priceListId: sql<string>`${PRICING.priceListId}::uuid`.as(
+            "priceListId",
+          ),
+          variantId: sql<string>`md5(${productTable.id}::text || n)::uuid`.as(
+            "variantId",
+          ),
+          amount:
             sql<number>`300 + abs(hashtext(${productTable.id}::text || n)::bigint) % 2700`.as(
-              "price",
+              "amount",
             ),
         })
         .from(productTable)
@@ -1775,6 +1822,7 @@ async function seedCatalog(
     tx
       .select({
         id: attributed.variantId,
+        productId: attributed.productId,
         quantityPerUnit: sql<number>`case when ${attributed.value} like '%kg'
           then left(${attributed.value}, -2)::bigint * 1000000
           else left(${attributed.value}, -1)::bigint * 1000 end`.as(
@@ -1816,13 +1864,13 @@ async function seedCatalog(
   );
   const pricedByWeight = tx.$with("pricedByWeight").as(
     tx
-      .update(productVariantTable)
+      .update(priceTable)
       .set({
-        price: sql`(300 + abs(hashtext(${productVariantTable.productId}::text)::bigint) % 900) * ${weighed.quantityPerUnit} / 100000`,
+        amount: sql`(300 + abs(hashtext(${weighed.productId}::text)::bigint) % 900) * ${weighed.quantityPerUnit} / 100000`,
       })
       .from(weighed)
-      .where(eq(productVariantTable.id, weighed.id))
-      .returning({ id: productVariantTable.id }),
+      .where(eq(priceTable.variantId, weighed.id))
+      .returning({ id: priceTable.variantId }),
   );
   await step(
     "shared stocks",
@@ -2054,6 +2102,7 @@ async function main() {
       )} restart identity cascade`,
     );
     await tx.delete(userTable).where(like(userTable.email, `%@${SEED_DOMAIN}`));
+    const organizationId = await seedOrganization(tx);
     await tx.insert(localeTable).values(
       LOCALES.map((code) => ({
         code,
@@ -2064,7 +2113,7 @@ async function main() {
     );
     const { categories, combos } = await seedCategories(tx);
     console.log(`✓ ${categories.length} categories with attributes`);
-    const customers = await seedUsers(tx);
+    const customers = await seedUsers(tx, organizationId);
     await seedProducts(tx, categories);
     console.log("Variants, stocks and orders...");
     await seedCatalog(tx, combos, customers);

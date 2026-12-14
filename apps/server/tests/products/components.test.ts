@@ -5,7 +5,7 @@ import { collectionRouter } from "@rechop/server/modules/collections";
 import { productsRouter } from "@rechop/server/modules/products";
 import { MAX_COMPONENT_HITS } from "@rechop/server/modules/products/model";
 
-import { testDb } from "../setup";
+import { inList, priced, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestCategory,
@@ -45,7 +45,7 @@ describe.concurrent("GET /products/components", () => {
       expect.objectContaining({
         variantId: variant.id,
         productId: variant.productId,
-        price: 850,
+        prices: inList(850),
         productStatus: "DRAFT",
         available: 7,
         stockState: "in",
@@ -69,7 +69,7 @@ describe.concurrent("GET /products/components", () => {
       categoryId: category.id,
       images: [{ position: 0, file: file(cumin) }],
       variants: [small, large].map(({ id }) => ({
-        price: 500,
+        prices: priced(500),
         sku: id,
         attributeValueIds: [id],
         stock: null,
@@ -125,7 +125,7 @@ describe.concurrent("GET /products/components", () => {
       images: [{ position: 0, file: file(cumin) }],
       variants: [
         {
-          price: 900,
+          prices: priced(900),
           sku,
           names: named("solo"),
           slots: [{ quantity: 1, options: [{ variantId: component.id }] }],
@@ -230,7 +230,7 @@ describe.concurrent("GET /products/components", () => {
     expect(data?.variants).toEqual([
       expect.objectContaining({
         variantId: variant.id,
-        price: 640,
+        prices: inList(640),
         available: 3,
       }),
     ]);

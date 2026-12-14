@@ -1,0 +1,111 @@
+import type { UnwrapSchema } from "elysia";
+
+import { repeated, t, uuid } from "../shared";
+import { CURRENCIES, MAX_PRICE, MAX_PRICED_STORES } from "./constants";
+
+export const currency = t.UnionEnum(CURRENCIES);
+export type currency = UnwrapSchema<typeof currency>;
+
+export interface ListPricing {
+  currency: currency;
+  priceListId: string;
+}
+
+export const amount = t.Integer({
+  minimum: 0,
+  maximum: MAX_PRICE,
+  description: "In the smallest unit of the store's currency, such as cents.",
+});
+
+const priceEntry = t.ObjectClosed({ storeId: uuid, amount });
+export type priceEntry = UnwrapSchema<typeof priceEntry>;
+
+export const prices = t.Refine(
+  t.Array(priceEntry, {
+    minItems: 1,
+    maxItems: MAX_PRICED_STORES,
+    description:
+      "The variant's price in each store that sells it, each store once, in the store's currency. Stores that share their prices (sharesPricesWith in list_stores) take one amount: setting it in one sets it in all of them.",
+  }),
+  (sent) => !repeated(sent.map(({ storeId }) => storeId)),
+  (sent) =>
+    `Store ${repeated(sent.map(({ storeId }) => storeId))} is sent twice: send it once.`,
+);
+
+export interface PriceEdits {
+  create?: priceEntry[];
+  delete?: string[];
+  update?: priceEntry[];
+}
+
+export const editedStores = ({
+  create = [],
+  update = [],
+  delete: removed = [],
+}: PriceEdits) => [
+  ...create.map(({ storeId }) => storeId),
+  ...update.map(({ storeId }) => storeId),
+  ...removed,
+];
+
+export const priceEdits = t.Operations(
+  {
+    create: t.OptionalArray(priceEntry, MAX_PRICED_STORES),
+    update: t.OptionalArray(priceEntry, MAX_PRICED_STORES),
+    delete: t.OptionalArray(uuid, MAX_PRICED_STORES),
+  },
+  (sent) => {
+    const twice = repeated(editedStores(sent as PriceEdits));
+    return twice
+      ? `Store ${twice} is sent more than once across create, update and delete: send it once.`
+      : "";
+  },
+  "Each store at most once across create, update and delete: create a price in a store that has none for this variant, update or delete one it has. Stores that share their prices change together.",
+);
+
+export const priceMap = t.Record(t.String({ format: "uuid" }), t.Integer(), {
+  description:
+    "Amount by store id, in the store's currency. A store missing here does not sell the variant.",
+});
+export type priceMap = Record<string, number>;
+
+export const applyPriceEdits = (
+  current: priceMap,
+  { create = [], update = [], delete: removed = [] }: PriceEdits = {},
+): priceMap => {
+  const next = { ...current };
+  for (const { storeId, amount: value } of [...create, ...update]) {
+    next[storeId] = value;
+  }
+  for (const storeId of removed) {
+    delete next[storeId];
+  }
+  return next;
+};
+
+export const pricesChange = (current: priceMap, edits: PriceEdits = {}) =>
+  (edits.create?.length ?? 0) > 0 ||
+  (edits.delete?.length ?? 0) > 0 ||
+  (edits.update ?? []).some(
+    ({ storeId, amount: value }) => current[storeId] !== value,
+  );
+
+export interface LoadedPrice {
+  amount: number;
+  priceListId: string;
+  stores: { id: string }[];
+}
+
+export const priceMapOf = (entries: LoadedPrice[]): priceMap =>
+  Object.fromEntries(
+    entries
+      .flatMap(({ amount: value, stores }) =>
+        stores.map(({ id }) => [id, value] as const),
+      )
+      .toSorted(([a], [b]) => a.localeCompare(b)),
+  );
+
+export const createdPriceMap = (entries: priceEntry[]): priceMap =>
+  Object.fromEntries(
+    entries.map(({ storeId, amount: value }) => [storeId, value]),
+  );

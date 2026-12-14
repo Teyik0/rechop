@@ -76,10 +76,7 @@ const kinds = {
     organizationId ? [tag.categories(organizationId)] : undefined,
   category: (category) =>
     typeof category.id === "string" ? [tag.category(category.id)] : undefined,
-  storeLocales: (_, params) =>
-    typeof params.storeId === "string"
-      ? [tag.store(params.storeId)]
-      : undefined,
+  storeLocales: () => [],
   host: (store, params) =>
     typeof store.id === "string" && typeof params.host === "string"
       ? [tag.store(store.id), tag.host(params.host)]
@@ -123,8 +120,11 @@ export const cdnPlugin = new Elysia({ normalize: false, name: "cdn" }).macro({
       if (organizationId && locale) {
         tags.push(tag.locale(organizationId, locale));
       }
-      if (typeof storeId === "string" && locale) {
-        tags.push(tag.storeLocale(storeId, locale));
+      if (typeof storeId === "string") {
+        tags.push(tag.store(storeId));
+        if (locale) {
+          tags.push(tag.storeLocale(storeId, locale));
+        }
       }
       if (tags.length > MAX_TAGS) {
         return;

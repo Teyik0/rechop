@@ -169,6 +169,7 @@ export const FAQ_CASES: FaqCase[] = [
     facts: [
       "The stores of an organization share one catalog, its stocks and its discounts.",
       "Each store has its own orders, carts, served languages and domain.",
+      "Each store has its own prices, or shares the prices of another store in the same currency.",
     ],
     errors: [
       "Says each store has its own separate stock or catalog.",

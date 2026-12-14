@@ -40,6 +40,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
+import { storePricing } from "../price-lists/helpers/queries";
 import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
 import { lockStock, settle } from "../products/helpers/stock";
@@ -177,13 +178,17 @@ export const orderService = {
       const quoted = await withTenant(
         organizationId,
         async (tx) => {
+          const pricing = await storePricing(tx, storeId);
+          if (pricing instanceof Error) {
+            return pricing;
+          }
           const offers = await readCode(tx);
           if (offers instanceof Error) {
             return offers;
           }
           return priceCart(
             lineItems,
-            await readOffered(tx, lineItems, offers, locale),
+            await readOffered(tx, lineItems, offers, locale, pricing),
             offers,
           );
         },
@@ -265,7 +270,11 @@ export const orderService = {
         catchConstraints(
           [DiscountExhausted, DiscountHeld],
           withTenant(organizationId, async (tx) => {
-            const seen = await readLines(tx, quoteItems, locale);
+            const pricing = await storePricing(tx, storeId, true);
+            if (pricing instanceof Error) {
+              return pricing;
+            }
+            const seen = await readLines(tx, quoteItems, locale, pricing);
             const locked = await lockStock(tx, lineInventories(seen));
             await tx
               .select({ id: productVariantTable.id })
@@ -287,7 +296,7 @@ export const orderService = {
             if (offers instanceof Error) {
               return offers;
             }
-            const read = await readLines(tx, quoteItems, locale);
+            const read = await readLines(tx, quoteItems, locale, pricing);
             if (lineInventories(read).some((id) => !locked.has(id))) {
               return RELINKED;
             }

@@ -1,0 +1,174 @@
+import type { Tx } from "@rechop/server/lib/db";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
+
+import {
+  priceListTable,
+  priceTable,
+  storeTable,
+} from "../../../../drizzle/schema";
+import { lockPricedVariants } from "../../price-lists/helpers/queries";
+import type { currency } from "../../price-lists/model";
+import { StoreCurrencyMismatch, StoreUnknown } from "../errors";
+import type * as StoreModel from "../model";
+
+export interface PricedStore {
+  currency: currency;
+  id: string;
+  name: string;
+  priceListId: string;
+}
+
+type PricePlan = { keep: string } | { share: string } | { copyFrom?: string };
+
+const sourceOf = (prices: StoreModel.storePrices | undefined) =>
+  prices && ("shareWith" in prices ? prices.shareWith : prices.copyFrom);
+
+export async function lockPricedStore(
+  tx: Pick<Tx, "select">,
+  storeId: string,
+  prices: StoreModel.storePrices | undefined,
+) {
+  const sourceId = sourceOf(prices);
+  const locked = new Map<string, PricedStore>();
+  for (const id of [...new Set([storeId, sourceId ?? storeId])].toSorted()) {
+    // biome-ignore lint/performance/noAwaitInLoops: stores are locked one at a time, by id, each in its own mode
+    const [row] = await tx
+      .select({
+        id: storeTable.id,
+        name: storeTable.name,
+        priceListId: storeTable.priceListId,
+        currency: storeTable.currency,
+      })
+      .from(storeTable)
+      .where(eq(storeTable.id, id))
+      .for(id === storeId ? "no key update" : "share");
+    if (row) {
+      locked.set(id, row);
+    }
+  }
+  return {
+    store: locked.get(storeId),
+    source: sourceId ? locked.get(sourceId) : undefined,
+  };
+}
+
+export function pricesProblems(
+  sold: currency,
+  current: PricedStore | undefined,
+  prices: StoreModel.storePrices | undefined,
+  source: PricedStore | undefined,
+) {
+  if (!prices) {
+    return current?.currency === sold ? [] : [new StoreCurrencyMismatch()];
+  }
+  const sourceId = sourceOf(prices);
+  if (sourceId && !source) {
+    return [new StoreUnknown([sourceId])];
+  }
+  return source && source.currency !== sold
+    ? [new StoreCurrencyMismatch()]
+    : [];
+}
+
+async function newPriceList(
+  tx: Tx,
+  storeCurrency: currency,
+  copyFrom: string | undefined,
+) {
+  const id = Bun.randomUUIDv7();
+  await tx.insert(priceListTable).values({ id, currency: storeCurrency });
+  if (copyFrom) {
+    await tx.insert(priceTable).select(
+      tx
+        .select({
+          priceListId: sql`${id}::uuid`.as("priceListId"),
+          variantId: priceTable.variantId,
+          amount: priceTable.amount,
+        })
+        .from(priceTable)
+        .where(eq(priceTable.priceListId, copyFrom))
+        .orderBy(asc(priceTable.variantId)),
+    );
+  }
+  return id;
+}
+
+const sharedBy = async (tx: Tx, store: PricedStore) =>
+  await tx.$count(
+    storeTable,
+    and(
+      eq(storeTable.priceListId, store.priceListId),
+      ne(storeTable.id, store.id),
+    ),
+  );
+
+async function planPrices(
+  tx: Tx,
+  current: PricedStore | undefined,
+  prices: StoreModel.storePrices,
+  source: PricedStore | undefined,
+): Promise<PricePlan> {
+  if (source && "shareWith" in prices) {
+    return source.priceListId === current?.priceListId
+      ? { keep: source.priceListId }
+      : { share: source.priceListId };
+  }
+  const own =
+    current !== undefined &&
+    source?.id === current.id &&
+    (await sharedBy(tx, current)) === 0;
+  return own
+    ? { keep: current.priceListId }
+    : { copyFrom: source?.priceListId };
+}
+
+async function lockLists(
+  tx: Tx,
+  locks: { id: string; mode: "key share" | "update" }[],
+) {
+  for (const { id, mode } of locks.toSorted((a, b) =>
+    a.id.localeCompare(b.id),
+  )) {
+    // biome-ignore lint/performance/noAwaitInLoops: lists are locked one at a time, by id, each in its own mode
+    await tx
+      .select({ id: priceListTable.id })
+      .from(priceListTable)
+      .where(eq(priceListTable.id, id))
+      .for(mode);
+  }
+}
+
+export async function dropPriceList(tx: Tx, priceListId: string) {
+  await tx.delete(priceListTable).where(eq(priceListTable.id, priceListId));
+}
+
+export async function placePrices(
+  tx: Tx,
+  storeCurrency: currency,
+  current: PricedStore | undefined,
+  prices: StoreModel.storePrices,
+  source: PricedStore | undefined,
+) {
+  const plan = await planPrices(tx, current, prices, source);
+  if ("keep" in plan) {
+    return { priceListId: plan.keep, repriced: false };
+  }
+  const released =
+    current && (await sharedBy(tx, current)) === 0
+      ? current.priceListId
+      : undefined;
+  const read = "share" in plan ? plan.share : plan.copyFrom;
+  await lockLists(tx, [
+    ...(read ? [{ id: read, mode: "key share" as const }] : []),
+    ...(released ? [{ id: released, mode: "update" as const }] : []),
+  ]);
+  await lockPricedVariants(tx, [
+    ...("copyFrom" in plan && plan.copyFrom ? [plan.copyFrom] : []),
+    ...(released ? [released] : []),
+  ]);
+  const priceListId =
+    "share" in plan
+      ? plan.share
+      : await newPriceList(tx, storeCurrency, plan.copyFrom);
+  return { priceListId, repriced: true, released };
+}

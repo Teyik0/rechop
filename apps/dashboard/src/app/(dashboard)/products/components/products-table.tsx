@@ -69,20 +69,23 @@ export const STATUS_BADGE = {
   ARCHIVED: "bg-muted text-muted-foreground",
 } as const;
 
-export function Price({
+function Price({
   priceMin,
   priceMax,
-}: Pick<ProductModel.productListItem, "priceMin" | "priceMax">) {
+  currency,
+}: Pick<ProductModel.productListItem, "priceMin" | "priceMax"> & {
+  currency: string;
+}) {
   if (priceMin === null || priceMax === null) {
     return <span className="text-muted-foreground">—</span>;
   }
   return (
     <>
-      {formatPrice(priceMin)}
+      {formatPrice(priceMin, currency)}
       {priceMin === priceMax ? null : (
         <span className="text-muted-foreground text-xs">
           {" "}
-          – {formatPrice(priceMax)}
+          – {formatPrice(priceMax, currency)}
         </span>
       )}
     </>
@@ -229,11 +232,13 @@ export function ProductsTable({
   facets,
   query,
   stale,
+  store,
 }: {
   categories: { id: string; name: string }[];
   facets: ProductModel.facets;
   query: ProductsQuery;
   stale: boolean;
+  store?: { currency: string };
 }) {
   const total = facets.status[query.status ?? "ALL"];
   const [current, update] = useProductsQuery();
@@ -333,14 +338,16 @@ export function ProductsTable({
                   />
                 </ColumnHeader>
               </TableHead>
-              <TableHead className="text-right">
-                <ColumnHeader
-                  align="end"
-                  {...sorting}
-                  sorts={PRICE_SORTS}
-                  title="Price"
-                />
-              </TableHead>
+              {store ? (
+                <TableHead className="text-right">
+                  <ColumnHeader
+                    align="end"
+                    {...sorting}
+                    sorts={PRICE_SORTS}
+                    title="Price"
+                  />
+                </TableHead>
+              ) : null}
               <TableHead className="text-right">
                 <ColumnHeader
                   align="end"
@@ -395,7 +402,7 @@ export function ProductsTable({
           <TableBody>
             {products.length === 0 && !infinite.error ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={8}>
+                <TableCell colSpan={store ? 8 : 7}>
                   <Empty>
                     <EmptyHeader>
                       <EmptyTitle>No products found</EmptyTitle>
@@ -480,9 +487,11 @@ export function ProductsTable({
                     "—")
                   )}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  <Price {...product} />
-                </TableCell>
+                {store ? (
+                  <TableCell className="text-right tabular-nums">
+                    <Price {...product} currency={store.currency} />
+                  </TableCell>
+                ) : null}
                 <TableCell className="text-right tabular-nums">
                   <Stock {...product} />
                 </TableCell>

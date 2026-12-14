@@ -1,7 +1,7 @@
 import * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { localized } from "@rechop/server/modules/locales/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
-import { MAX_PRICE } from "@rechop/server/modules/products/model";
+import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
 import { Button } from "@rechop/ui/components/button";
 import { Calendar } from "@rechop/ui/components/calendar";
 import {

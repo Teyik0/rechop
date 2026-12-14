@@ -14,12 +14,20 @@ const perLocale = <T>(create: (locale: string) => T) => {
   };
 };
 
-const eur = perLocale(
-  (locale) =>
-    new Intl.NumberFormat(locale, { currency: "EUR", style: "currency" }),
-);
+const money = perLocale(() => new Map<string, Intl.NumberFormat>());
 
-export const formatPrice = (cents: number) => eur().format(cents / 100);
+export const formatPrice = (cents: number, currency = "EUR") => {
+  const formats = money();
+  let format = formats.get(currency);
+  if (!format) {
+    format = new Intl.NumberFormat(getLocale(), {
+      currency,
+      style: "currency",
+    });
+    formats.set(currency, format);
+  }
+  return format.format(cents / 100);
+};
 
 const day = perLocale(
   (locale) =>

@@ -10,7 +10,7 @@ import { productsRouter } from "@rechop/server/modules/products";
 import { eq, sql } from "drizzle-orm";
 
 import { orderTable, productTable } from "../../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "../setup";
+import { priced, spiceWorldStoreId, testDb } from "../setup";
 import { DOUBTFUL_STREET } from "../utils/address-validation";
 import {
   createSessionCookie,
@@ -337,12 +337,14 @@ describe.concurrent("cart", () => {
       { query: { locale: LOCALE } },
     );
 
-    const repriced = await catalog
-      .products({ id: variant.productId })
-      .patch(
-        { variants: { update: [{ id: variant.id, price: 1500 }] } },
-        { headers: { "x-version": await versionOf(variant.productId) } },
-      );
+    const repriced = await catalog.products({ id: variant.productId }).patch(
+      {
+        variants: {
+          update: [{ id: variant.id, prices: { update: priced(1500) } }],
+        },
+      },
+      { headers: { "x-version": await versionOf(variant.productId) } },
+    );
     expect(repriced.error).toBeNull();
     const afterPrice = await api
       .stores({ storeId: spiceWorldStoreId })
@@ -961,7 +963,7 @@ describe.concurrent("cart", () => {
     await api
       .stores({ storeId: spiceWorldStoreId })
       .cart.patch({ discountCode: code }, { query: { locale: LOCALE } });
-    const { data: priced } = await api
+    const { data: quoted } = await api
       .stores({ storeId: spiceWorldStoreId })
       .cart.get({
         query: { locale: LOCALE },
@@ -973,7 +975,7 @@ describe.concurrent("cart", () => {
     expect(error).toBeNull();
     expectDefined(data);
     expect(data.order).toMatchObject({
-      totalAmount: priced?.totalAmount,
+      totalAmount: quoted?.totalAmount,
       discountCode: code,
       discountAmount: 500,
     });

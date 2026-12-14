@@ -6,6 +6,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
 import type * as LocaleModel from "../locales/model";
 import { orderService } from "../orders/service";
+import { storePricing } from "../price-lists/helpers/queries";
 import { CartEmpty, CartFull } from "./errors";
 import { lockChoices, reviewChoices } from "./helpers/choices";
 import { patchedItems } from "./helpers/patch";
@@ -38,13 +39,18 @@ export const cartService = {
 
   async quote({
     organizationId,
+    storeId,
     items,
     locale,
   }: CartModel.itemsBody &
-    LocaleModel.localeQuery & { organizationId: string }) {
+    LocaleModel.localeQuery & { organizationId: string; storeId: string }) {
     return await withTenant(
       organizationId,
       async (tx) => {
+        const pricing = await storePricing(tx, storeId);
+        if (pricing instanceof Error) {
+          return pricing;
+        }
         const live = new Set(
           (
             await liveVariants(
@@ -59,6 +65,7 @@ export const cartService = {
             .filter(({ variantId }) => live.has(variantId))
             .map((item) => ({ ...item, id: null, addedBy: null })),
           locale,
+          pricing,
         );
       },
       SNAPSHOT,
@@ -185,8 +192,12 @@ export const cartService = {
         await writeCartSelections(tx, {
           set: { cart, combine: "max", lines: kept },
         });
+        const merged = await readPricedCart(tx, cart, locale);
+        if (merged instanceof Error) {
+          return merged;
+        }
         return {
-          cart: await readPricedCart(tx, cart, locale),
+          cart: merged,
           skipped: [
             ...new Set(
               items.flatMap(({ variantId }, index) =>

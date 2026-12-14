@@ -19,7 +19,6 @@ import { ProductsToolbar } from "./components/products-toolbar";
 export const route = defineRoute("/(dashboard)/products/")
   .config({ mode: "ssr", query: productsQuery })
   .loader(({ headers: { cookie }, locale: defaultLocale, query }) => {
-    const listed = listQuery(query);
     const {
       name,
       categories: picked,
@@ -27,9 +26,25 @@ export const route = defineRoute("/(dashboard)/products/")
       stock,
       bundleOnly,
       kind,
-    } = listed;
+    } = listQuery(query);
     const list = (async () => {
-      const locale = await defaultLocale;
+      const [locale, stores] = await Promise.all([
+        defaultLocale,
+        api.stores.get({ headers: { cookie } }),
+      ]);
+      if (stores.error) {
+        throw stores.error;
+      }
+      const store =
+        stores.data.find(({ id }) => id === query.storeId) ?? stores.data[0];
+      const listed = listQuery({
+        ...query,
+        storeId: store?.id,
+        sortBy:
+          store || !query.sortBy?.startsWith("price")
+            ? query.sortBy
+            : undefined,
+      });
       const [products, categories, facets] = await Promise.all([
         api.products.get.live({
           query: { ...listed, locale, skip: 0, take: PAGE_SIZE },
@@ -65,6 +80,8 @@ export const route = defineRoute("/(dashboard)/products/")
         categories: categories.data,
         facets: facets.data,
         listed,
+        store,
+        stores: stores.data,
       };
     })();
     return defer({ list });
@@ -75,15 +92,21 @@ export const route = defineRoute("/(dashboard)/products/")
       <QuickEditProvider>
         <Page title="Products">
           <Await fallback={<ListSkeleton />} resolve={list}>
-            {({ categories, facets, listed }, stale) => (
+            {({ categories, facets, listed, store, stores }, stale) => (
               <>
                 <Stats items={statsOf(facets.stats)} />
-                <ProductsToolbar categories={categories} facets={facets} />
+                <ProductsToolbar
+                  categories={categories}
+                  facets={facets}
+                  store={store}
+                  stores={stores}
+                />
                 <ProductsTable
                   categories={categories}
                   facets={facets}
                   query={listed}
                   stale={stale}
+                  store={store}
                 />
               </>
             )}

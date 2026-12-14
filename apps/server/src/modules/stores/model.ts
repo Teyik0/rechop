@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { localeCode, MAX_LOCALES } from "../locales/model";
+import { currency } from "../price-lists/model";
 import { t, uuid } from "../shared";
 import {
   MAX_HOST_LENGTH,
@@ -52,6 +53,11 @@ export const storeResult = t.ObjectClosed({
   id: uuid,
   handle,
   name: storeName,
+  currency,
+  sharesPricesWith: t.ArrayUnbounded(uuid, {
+    description:
+      "The other stores that sell at this store's prices: a price set in one is set in all of them.",
+  }),
   locales,
   domains: t.ArrayUnbounded(host),
   createdAt: t.Date(),
@@ -67,12 +73,40 @@ const servedLocales = t.Array(localeCode, {
   uniqueItems: true,
 });
 
+export const storePrices = t.Union(
+  [
+    t.ObjectClosed({
+      shareWith: t.String({
+        format: "uuid",
+        description:
+          "Sell at this store's prices, in its currency: a price set in one is set in both.",
+      }),
+    }),
+    t.ObjectClosed({
+      copyFrom: t.Optional(
+        t.String({
+          format: "uuid",
+          description:
+            "Start from a copy of this store's prices, in its currency; this store itself to stop sharing and keep its prices. Omitted: start with no prices, so the store sells nothing until its variants are priced.",
+        }),
+      ),
+    }),
+  ],
+  {
+    description:
+      "Where the store's prices come from: shared with another store, or its own, copied or empty.",
+  },
+);
+export type storePrices = UnwrapSchema<typeof storePrices>;
+
 export const postBody = t.Refine(
   t.ObjectClosed({
     name: storeName,
     handle,
     locales: servedLocales,
     defaultLocale: localeCode,
+    currency,
+    prices: t.Optional(storePrices),
   }),
   ({ locales: served, defaultLocale }) => served.includes(defaultLocale),
   () => "defaultLocale must be one of locales.",
@@ -81,6 +115,8 @@ export type postBody = UnwrapSchema<typeof postBody>;
 
 export const patchBody = t.ObjectClosed({
   name: t.Optional(storeName),
+  currency: t.Optional(currency),
+  prices: t.Optional(storePrices),
   defaultLocale: t.Optional(localeCode),
   locales: t.Optional(t.References("Language", MAX_LOCALES, localeCode)),
 });

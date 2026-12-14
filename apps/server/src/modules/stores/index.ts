@@ -8,11 +8,7 @@ import * as CategoryModel from "../categories/model";
 import { categoryService } from "../categories/service";
 import { resolveCategory } from "../locales/resolve";
 import { mcpPlugin } from "../mcp/tools";
-import {
-  publicItem,
-  publicProduct,
-  resolvePickable,
-} from "../products/helpers/public";
+import { publicItem, shopPick } from "../products/helpers/public";
 import * as ProductModel from "../products/model";
 import { productService } from "../products/service";
 import { t, TAKE_MAX, uuid } from "../shared";
@@ -77,7 +73,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "update_store",
         description:
-          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves). The default language cannot be removed: make another one the default in the same call. Example: { locales: { add: ["en"] }, defaultLocale: "en" }.',
+          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices). prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store\'s (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. The default language cannot be removed: make another one the default in the same call. Example: { prices: { copyFrom: "<this store id>" } }.',
       },
     },
     async ({ params, body, organizationId }) =>
@@ -132,14 +128,14 @@ const storefrontRouter = new Elysia({
         name: "list_products",
         audience: ["shop"],
         description:
-          'List the products this shop sells. Use for product search and ranking; use get_product only with an id from it. Prices are in euro cents. Example: { locale: "fr", take: 5 }.',
+          'List the products this shop sells. Use for product search and ranking; use get_product only with an id from it. Prices are in the smallest unit of the shop\'s currency, such as cents. Example: { locale: "fr", take: 5 }.',
       },
     },
     async ({ query, shop }) => {
       const products = await productService.get({
         ...query,
         ...PUBLISHED,
-        forSale: true,
+        shelf: shop.id,
         organizationId: shop.organizationId,
       });
       return products instanceof Error ? products : products.map(publicItem);
@@ -151,7 +147,7 @@ const storefrontRouter = new Elysia({
     async ({ shop }) =>
       await productService.count({
         ...PUBLISHED,
-        forSale: true,
+        storeId: shop.id,
         organizationId: shop.organizationId,
       }),
   )
@@ -169,17 +165,13 @@ const storefrontRouter = new Elysia({
           "Return one product by its URL slug. A slug of another language finds the same product, served in the requested locale.",
       },
     },
-    async ({ params: { slug }, query: { locale }, shop }) => {
-      const product = await productService.getBySlug({
-        slug,
+    async ({ params: { slug }, query: { locale }, shop }) =>
+      await productService.shopProduct({
+        key: { slug },
         locale,
-        ...PUBLISHED,
+        store: shop,
         organizationId: shop.organizationId,
-      });
-      return product instanceof Error
-        ? product
-        : publicProduct(product, locale);
-    },
+      }),
   )
   .get(
     "/:storeId/products/:id",
@@ -193,16 +185,13 @@ const storefrontRouter = new Elysia({
         description: "Return one product by id. Use after list_products.",
       },
     },
-    async ({ params: { id }, query: { locale }, shop }) => {
-      const product = await productService.getById({
-        id,
-        ...PUBLISHED,
+    async ({ params: { id }, query: { locale }, shop }) =>
+      await productService.shopProduct({
+        key: { id },
+        locale,
+        store: shop,
         organizationId: shop.organizationId,
-      });
-      return product instanceof Error
-        ? product
-        : publicProduct(product, locale);
-    },
+      }),
   )
   .get(
     "/:storeId/products/:id/picks/:optionId",
@@ -229,7 +218,7 @@ const storefrontRouter = new Elysia({
         ? picks
         : {
             ...picks,
-            picks: picks.picks.map((pick) => resolvePickable(pick, locale)),
+            picks: picks.picks.map((pick) => shopPick(pick, locale, shop.id)),
           };
     },
   )

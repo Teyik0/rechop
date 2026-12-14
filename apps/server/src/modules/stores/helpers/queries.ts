@@ -13,6 +13,8 @@ const storeColumns = {
   id: storeTable.id,
   handle: storeTable.handle,
   name: storeTable.name,
+  priceListId: storeTable.priceListId,
+  currency: storeTable.currency,
   createdAt: storeTable.createdAt,
   updatedAt: storeTable.updatedAt,
 };
@@ -65,8 +67,21 @@ export async function readStores(
       .where(inArray(storeDomainTable.storeId, ids))
       .orderBy(asc(storeDomainTable.host)),
   ]);
-  return stores.map((store) => ({
+  const sharing = await tx
+    .select({ id: storeTable.id, priceListId: storeTable.priceListId })
+    .from(storeTable)
+    .where(
+      inArray(
+        storeTable.priceListId,
+        stores.map(({ priceListId }) => priceListId),
+      ),
+    )
+    .orderBy(asc(storeTable.id));
+  return stores.map(({ priceListId, ...store }) => ({
     ...store,
+    sharesPricesWith: sharing.flatMap(({ id, priceListId: list }) =>
+      list === priceListId && id !== store.id ? [id] : [],
+    ),
     locales: locales.flatMap(({ storeId: owner, ...locale }) =>
       owner === store.id ? [locale] : [],
     ),

@@ -10,7 +10,7 @@ import type * as ProductModel from "@rechop/server/modules/products/model";
 import { eq } from "drizzle-orm";
 
 import { inventoryTable } from "../../drizzle/schema";
-import { spiceWorldStoreId, testDb } from "../setup";
+import { priced, spiceWorldStoreId, testDb } from "../setup";
 import {
   createSessionCookie,
   createTestStock,
@@ -95,7 +95,7 @@ const packBody = (
   images: [{ position: 0, file: file(cumin) }],
   variants: [
     {
-      price: 1500,
+      prices: priced(1500),
       names: named("choice box"),
       slots: [
         {
@@ -744,7 +744,7 @@ describe.concurrent("cart choices", () => {
           variants: {
             create: [
               {
-                price: 900,
+                prices: priced(900),
                 names: named("box only"),
                 slots: [
                   { quantity: 1, options: [{ inventoryId: kept.box.id }] },

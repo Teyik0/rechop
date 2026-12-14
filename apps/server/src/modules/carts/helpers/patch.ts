@@ -6,6 +6,7 @@ import { MAX_QUANTITY } from "../../orders/constants";
 import { configKey } from "../../orders/helpers/bundles";
 import { refusal } from "../../orders/helpers/cart";
 import { sumLines } from "../../orders/helpers/totals";
+import { storePricing } from "../../price-lists/helpers/queries";
 import {
   CartLineNotFound,
   CartVariantNotFound,
@@ -82,8 +83,12 @@ export async function patchedItems(
   if (!touched.size) {
     return result;
   }
+  const pricing = await storePricing(tx, cart.storeId);
+  if (pricing instanceof Error) {
+    return pricing;
+  }
   const priced = keyed(next);
-  const { lines, issues } = await checkItems(tx, priced, locale);
+  const { lines, issues } = await checkItems(tx, priced, locale, pricing);
   const issue = priced
     .filter((_, index) => touched.has(next[index] as (typeof next)[number]))
     .map(({ key }) => issues.get(key))
