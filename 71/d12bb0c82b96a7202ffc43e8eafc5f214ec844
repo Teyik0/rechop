@@ -1,0 +1,21 @@
+apps/server/tests/orders/checkout.test.ts
+  s_345daba5e2e00e::t_fbb39753f5cf6b 705-720
+apps/server/src/modules/orders/helpers/stock.ts
+  s_345daba5e2e00e::t_fbb39753f5cf6b 84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "71d12bb0c82b96a7202ffc43e8eafc5f214ec844",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
