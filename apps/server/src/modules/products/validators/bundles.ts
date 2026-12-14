@@ -3,7 +3,7 @@ import { MAX_CHOICES } from "../../orders/constants";
 import { MAX_PRICE } from "../../price-lists/constants";
 import {
   applyPriceEdits,
-  priceMapOf,
+  createdPriceMap,
   pricesChange,
 } from "../../price-lists/model";
 import { repeated } from "../../shared";
@@ -171,7 +171,7 @@ export function resultingVariants(
     ...kept,
     ...create.map(({ prices, slots }) => ({
       id: undefined,
-      prices: priceMapOf(prices),
+      prices: createdPriceMap(prices),
       slots,
     })),
   ];
@@ -378,7 +378,7 @@ export function bundlePublishProblem(
   ];
   if (!prices.some((price) => price > 0)) {
     return new PublishPriceRequired(
-      "Cannot publish: at least one variant must have a price greater than 0 in a price list",
+      "Cannot publish: at least one variant must have a price greater than 0 in a store",
     );
   }
 }

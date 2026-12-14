@@ -4,7 +4,6 @@ import { treaty } from "@elysia/eden";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
 import { ordersRouter } from "@rechop/server/modules/orders";
-import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import type { ModelMessage } from "@tanstack/ai";
@@ -118,16 +117,11 @@ await testDb.db
   ])
   .onConflictDoNothing();
 
-const { data: priceList } = await treaty(priceListRouter, {
-  headers: { cookie: member.cookie },
-})["price-lists"].post({ name: "Prix EUR", currency: "EUR" });
-expectDefined(priceList);
-
 const { data: shop } = await treaty(storeRouter, {
   headers: { cookie: member.cookie },
 }).stores.post({
   name: "Maison Poivre",
-  priceListId: priceList.id,
+  currency: "EUR",
   handle: `maison-poivre-${crypto.randomUUID().slice(0, 8)}`,
   locales: [LOCALE],
   defaultLocale: LOCALE,

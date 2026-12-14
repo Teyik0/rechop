@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "737f31e6-7867-42c3-a217-426c89d7e75d",
+  "id": "5f157e8c-2fa3-44d6-a539-d0f9700e5b4e",
   "prevIds": [
     "61119ff8-2eff-41a1-815c-2943feef4060"
   ],
@@ -273,27 +273,6 @@
       "reads": [
         "n|tbl|public.ProductListing",
         "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "PriceList",
-        "PriceList_organizationId_name_key"
-      ],
-      "writes": [
-        "s|idx|public.PriceList_organizationId_name_key",
-        "n|idx|public.PriceList_organizationId_name_key",
-        "e|idx|public.PriceList_organizationId_name_key",
-        "n|rel|public.PriceList_organizationId_name_key"
-      ],
-      "reads": [
-        "n|tbl|public.PriceList",
-        "n|sch|public",
-        "n|col|public.PriceList.organizationId",
-        "n|col|public.PriceList.name"
       ]
     },
     {
@@ -756,22 +735,6 @@
       "row": {
         "schema": "public",
         "table": "PriceList",
-        "name": "name",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceList",
         "name": "currency",
         "type": "Currency",
         "typeSchema": "public",
@@ -1021,37 +984,6 @@
         "generated": null,
         "identity": null,
         "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceList",
-        "name": "PriceList_organizationId_name_key",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "organizationId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "name",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": true,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
       }
     },
     {
@@ -1455,16 +1387,6 @@
         ],
         "nameExplicit": false,
         "entityType": "pks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceList",
-        "name": "PriceList_name_check",
-        "value": "char_length(\"name\") between 1 and 100",
-        "entityType": "checks"
       }
     },
     {

@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { treaty } from "@elysia/eden";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
-import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
+import { storeRouter } from "@rechop/server/modules/stores";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { toolDefinition } from "@tanstack/ai";
 import { Elysia, t } from "elysia";
@@ -15,6 +14,7 @@ import type { Call } from "../../server/tests/utils/chat";
 import { asker, expectCalls, trials } from "../../server/tests/utils/chat";
 import {
   createMember,
+  createShop,
   createTestCategory,
   createTestStock,
   expectDefined,
@@ -37,16 +37,13 @@ const api = new Elysia()
   .use(localeRouter)
   .use(productsRouter)
   .use(inventoryRouter)
-  .use(priceListRouter);
+  .use(storeRouter);
 const components = routeTools(api, "admin").find(
   ({ name }) => name === "search_pack_components",
 );
 expectDefined(components);
 const member = await createMember(testDb);
-const { data: priceList } = await treaty(priceListRouter, {
-  headers: { cookie: member.cookie },
-})["price-lists"].post({ name: "Prix EUR", currency: "EUR" });
-expectDefined(priceList);
+const shop = await createShop(member.cookie);
 const category = await createTestCategory({ testDb, name: "pack herbs" });
 
 const variantOf = async (name: string, price: number) => {
@@ -134,7 +131,7 @@ const filledPack = (calls: Call[]) => {
   }));
 };
 
-const priced = (amount: number) => [{ priceListId: priceList.id, amount }];
+const priced = (amount: number) => [{ storeId: shop.id, amount }];
 const slot = (quantity: number, ...targets: string[]) => ({
   quantity,
   targets: targets.toSorted(),
@@ -193,7 +190,7 @@ describe.concurrent(
           expectCalls(calls, {
             expected: [
               "search_pack_components",
-              "list_price_lists",
+              "list_stores",
               packFormTool.name,
             ],
             forbid: routeTools(api, "admin")

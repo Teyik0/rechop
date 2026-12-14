@@ -1838,9 +1838,9 @@ export function ProductVariants({
       {showErrors && incomplete(value) ? (
         <p className="text-destructive text-sm" role="alert">
           Fill in the highlighted fields to save: every variant needs a price in
-          at least one price list, every stock a name and an amount, and every
-          amount per sale is at least 1, in whole base units (pieces, mg, ml,
-          mm, mm²), none negative.
+          at least one store, every stock a name and an amount, and every amount
+          per sale is at least 1, in whole base units (pieces, mg, ml, mm, mm²),
+          none negative.
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">

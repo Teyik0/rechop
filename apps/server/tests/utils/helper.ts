@@ -3,7 +3,6 @@ import { basename } from "node:path";
 
 import { treaty } from "@elysia/eden";
 import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
-import type { Tx } from "@rechop/server/lib/db";
 import { currentTenant, setTenant } from "@rechop/server/lib/db/tenant";
 import { nextOrderNumber } from "@rechop/server/modules/orders/helpers/number";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
@@ -13,6 +12,7 @@ import {
   refreshPerUnit,
 } from "@rechop/server/modules/products/helpers/listing";
 import type * as ProductModel from "@rechop/server/modules/products/model";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
@@ -55,6 +55,7 @@ import {
   orderNumberDrift,
   reservedDrift,
   storeListingDrift,
+  unusedPriceListDrift,
   usageDrift,
 } from "./drift";
 
@@ -699,21 +700,13 @@ export const inventoryOf = (
 type TenantTx = Pick<TestTx, "select" | "insert">;
 
 export const tenantPriceList = async (tx: TenantTx) => {
-  const [list] = await tx
-    .select({ id: priceListTable.id, currency: priceListTable.currency })
-    .from(priceListTable)
-    .where(eq(priceListTable.organizationId, currentTenant))
-    .orderBy(asc(priceListTable.createdAt), asc(priceListTable.id))
-    .limit(1);
-  if (list) {
-    return list;
-  }
-  const [created] = await tx
-    .insert(priceListTable)
-    .values({ id: Bun.randomUUIDv7(), name: "Prix EUR", currency: "EUR" })
-    .returning({ id: priceListTable.id, currency: priceListTable.currency });
-  expectDefined(created);
-  return created;
+  const storeId = await merchantStoreId(tx);
+  const [store] = await tx
+    .select({ id: storeTable.priceListId, currency: storeTable.currency })
+    .from(storeTable)
+    .where(eq(storeTable.id, storeId));
+  expectDefined(store);
+  return store;
 };
 
 export const insertPrices = async (
@@ -962,6 +955,7 @@ export const createLinkedVariant = async (
 export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await listingDrift(testDb)).toEqual([]);
   expect(await storeListingDrift(testDb)).toEqual([]);
+  expect(await unusedPriceListDrift(testDb)).toEqual([]);
   expect(await usageDrift(testDb)).toEqual([]);
   expect(await reservedDrift(testDb)).toEqual([]);
   expect(await discountUsedDrift(testDb)).toEqual([]);
@@ -993,7 +987,7 @@ export const shippingAddress = {
   country: "FR" as const,
 };
 
-export const merchantStoreId = async (tx: Tx) => {
+export const merchantStoreId = async (tx: TenantTx) => {
   const [store] = await tx
     .select({ id: storeTable.id })
     .from(storeTable)
@@ -1004,15 +998,16 @@ export const merchantStoreId = async (tx: Tx) => {
     return store.id;
   }
   const handle = `shop-${randomLowerString(12)}`;
-  const list = await tenantPriceList(tx);
+  const priceListId = Bun.randomUUIDv7();
+  await tx.insert(priceListTable).values({ id: priceListId, currency: "EUR" });
   const [created] = await tx
     .insert(storeTable)
     .values({
       id: Bun.randomUUIDv7(),
       handle,
       name: `Shop ${handle}`,
-      priceListId: list.id,
-      currency: list.currency,
+      priceListId,
+      currency: "EUR",
     })
     .returning({ id: storeTable.id });
   expectDefined(created);
@@ -1250,3 +1245,27 @@ export const createMerchantOrder = async (
     await refreshListing(tx, [variant.productId]);
     return order;
   });
+
+export const createShop = async (
+  cookie: string,
+  {
+    currency = "EUR",
+    prices,
+  }: Pick<Partial<StoreModel.postBody>, "currency" | "prices"> = {},
+) => {
+  const { storeRouter } = await import("@rechop/server/modules/stores");
+  const handle = `shop-${randomLowerString(10)}`;
+  const { data, error } = await treaty(storeRouter, {
+    headers: { cookie },
+  }).stores.post({
+    name: `Shop ${handle}`,
+    handle,
+    locales: [LOCALE],
+    defaultLocale: LOCALE,
+    currency,
+    ...(prices && { prices }),
+  });
+  expect(error).toBeNull();
+  expectDefined(data);
+  return data;
+};

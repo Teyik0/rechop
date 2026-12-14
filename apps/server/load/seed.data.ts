@@ -623,7 +623,6 @@ async function seedStore(tx: Tx, organizationId: string) {
   const id = nextId();
   await tx.insert(priceListTable).values({
     id: PRICING.priceListId,
-    name: "Prix EUR",
     currency: PRICING.currency,
   });
   await tx.insert(storeTable).values({

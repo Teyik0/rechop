@@ -1,24 +1,20 @@
 import { purge, tag } from "@rechop/server/lib/cdn";
 import { catchConstraints, withTenant } from "@rechop/server/lib/db";
 import { storeOfHost } from "@rechop/server/lib/hosts";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { status } from "elysia";
 
-import {
-  priceListTable,
-  storeLocaleTable,
-  storeTable,
-} from "../../../drizzle/schema";
-import { PriceListUnknown, StoreCurrencyMismatch } from "../price-lists/errors";
-import { lockPriceLists } from "../price-lists/helpers/queries";
+import { storeLocaleTable, storeTable } from "../../../drizzle/schema";
 import { lockShelves, refreshListing } from "../products/helpers/listing";
 import {
+  StoreCurrencyMismatch,
   StoreHandleReserved,
   StoreHandleTaken,
   StoreLocaleOffline,
   StoreNotFound,
 } from "./errors";
 import { lockLiveLocales, planLocales, writeLocales } from "./helpers/locales";
+import { dropPriceList, placePrices } from "./helpers/prices";
 import type { Shop } from "./helpers/queries";
 import { liveShop, readStores, servedLocales } from "./helpers/queries";
 import type * as StoreModel from "./model";
@@ -46,10 +42,11 @@ export const storeService = {
     handle,
     locales,
     defaultLocale,
-    priceListId,
+    currency,
+    prices,
   }: StoreModel.postBody & { organizationId: string }) {
     const store = await catchConstraints(
-      [StoreHandleTaken, StoreHandleReserved, PriceListUnknown],
+      [StoreHandleTaken, StoreHandleReserved, StoreCurrencyMismatch],
       withTenant(organizationId, async (tx) => {
         const live = await lockLiveLocales(tx);
         const offline = locales.filter((code) => !live.has(code));
@@ -57,23 +54,20 @@ export const storeService = {
           return new StoreLocaleOffline("locales", offline);
         }
         await lockShelves(tx, organizationId, "no key update");
-        const unknown = await lockPriceLists(tx, [priceListId], "priceListId");
-        if (unknown) {
-          return unknown;
-        }
         const id = Bun.randomUUIDv7();
-        await tx.insert(storeTable).select(
-          tx
-            .select({
-              id: sql`${id}::uuid`.as("id"),
-              name: sql`${name}`.as("name"),
-              handle: sql`${handle}`.as("handle"),
-              priceListId: priceListTable.id,
-              currency: priceListTable.currency,
-            })
-            .from(priceListTable)
-            .where(eq(priceListTable.id, priceListId)),
+        const placed = await placePrices(
+          tx,
+          { id, currency },
+          undefined,
+          prices ?? {},
         );
+        if (placed instanceof Error) {
+          return placed;
+        }
+        const { priceListId } = placed;
+        await tx
+          .insert(storeTable)
+          .values({ id, name, handle, priceListId, currency });
         await tx.insert(storeLocaleTable).values(
           locales.map((locale) => ({
             storeId: id,
@@ -95,15 +89,15 @@ export const storeService = {
     name,
     defaultLocale,
     locales = {},
-    priceListId,
+    prices,
     currency,
   }: StoreModel.storeParams &
     StoreModel.patchBody & { organizationId: string }) {
     const outcome = await catchConstraints(
-      [StoreCurrencyMismatch, PriceListUnknown],
+      [StoreCurrencyMismatch],
       withTenant(organizationId, async (tx) => {
         const live = await lockLiveLocales(tx);
-        if (priceListId) {
+        if (prices || currency) {
           await lockShelves(tx, organizationId, "no key update");
         }
         const [store] = await tx
@@ -123,13 +117,18 @@ export const storeService = {
         if (!store) {
           return new StoreNotFound();
         }
-        const unknown =
-          priceListId &&
-          (await lockPriceLists(tx, [priceListId], "priceListId"));
-        if (unknown) {
-          return unknown;
+        const sold = currency ?? store.currency;
+        const placed = await placePrices(
+          tx,
+          { id: storeId, currency: sold },
+          store,
+          prices,
+        );
+        if (placed instanceof Error) {
+          return placed;
         }
-        const { problem, ...plan } = planLocales({
+        const { priceListId, repriced, released } = placed;
+        const { problem, ...localePlan } = planLocales({
           current: await servedLocales(tx, storeId),
           live,
           ...locales,
@@ -138,23 +137,20 @@ export const storeService = {
         if (problem) {
           return problem;
         }
-        const localesChanged = await writeLocales(tx, storeId, plan);
-        const repriced =
-          (priceListId ?? store.priceListId) !== store.priceListId;
+        const localesChanged = await writeLocales(tx, storeId, localePlan);
         const changed =
           (name !== undefined && name !== store.name) ||
           localesChanged ||
           repriced ||
-          (currency ?? store.currency) !== store.currency;
+          sold !== store.currency;
         if (changed) {
           await tx
             .update(storeTable)
-            .set({
-              name: name ?? store.name,
-              priceListId: priceListId ?? store.priceListId,
-              currency: currency ?? store.currency,
-            })
+            .set({ name: name ?? store.name, priceListId, currency: sold })
             .where(eq(storeTable.id, storeId));
+        }
+        if (released) {
+          await dropPriceList(tx, released);
         }
         if (repriced) {
           await refreshListing(tx, undefined, [storeId]);
@@ -162,7 +158,7 @@ export const storeService = {
         const [result] = await readStores(tx, organizationId, storeId);
         return {
           changed,
-          removed: plan.removed,
+          removed: localePlan.removed,
           store: result as StoreModel.storeResult,
         };
       }),

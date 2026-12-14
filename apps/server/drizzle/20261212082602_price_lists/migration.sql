@@ -4,11 +4,9 @@ ALTER TYPE "Currency" ADD VALUE 'CHF';--> statement-breakpoint
 CREATE TABLE "PriceList" (
 	"id" uuid PRIMARY KEY,
 	"organizationId" text DEFAULT nullif(current_setting('app.organization_id', true), '') NOT NULL,
-	"name" text NOT NULL,
 	"currency" "Currency" NOT NULL,
 	"createdAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	"updatedAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-	CONSTRAINT "PriceList_name_check" CHECK (char_length("name") between 1 and 100)
+	"updatedAt" timestamp(3) with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );--> statement-breakpoint
 ALTER TABLE "PriceList" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "Price" (
@@ -32,11 +30,11 @@ CREATE TABLE "StoreListing" (
 	CONSTRAINT "StoreListing_price_check" CHECK (("priceMin" is null) = ("variantCount" = 0) and ("priceMax" is null) = ("variantCount" = 0) and ("variantCount" = 0 or "priceMin" <= "priceMax"))
 );--> statement-breakpoint
 ALTER TABLE "StoreListing" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-CREATE UNIQUE INDEX "PriceList_organizationId_name_key" ON "PriceList" ("organizationId","name");--> statement-breakpoint
 CREATE UNIQUE INDEX "PriceList_id_organizationId_key" ON "PriceList" ("id","organizationId");--> statement-breakpoint
 CREATE UNIQUE INDEX "PriceList_id_currency_key" ON "PriceList" ("id","currency");--> statement-breakpoint
-INSERT INTO "PriceList" ("id", "organizationId", "name", "currency")
-  SELECT uuidv7(), "id", 'Prix EUR', 'EUR' FROM "organization";--> statement-breakpoint
+INSERT INTO "PriceList" ("id", "organizationId", "currency")
+  SELECT uuidv7(), "id", 'EUR' FROM "organization"
+  WHERE EXISTS (SELECT 1 FROM "Store" WHERE "Store"."organizationId" = "organization"."id");--> statement-breakpoint
 INSERT INTO "Price" ("priceListId", "variantId", "organizationId", "amount")
   SELECT "PriceList"."id", "ProductVariant"."id", "ProductVariant"."organizationId", "ProductVariant"."price"
   FROM "ProductVariant"
@@ -86,22 +84,3 @@ CREATE FUNCTION store_shop(store uuid) RETURNS TABLE ("organizationId" text, "na
         GROUP BY "Store"."id" $$;--> statement-breakpoint
 REVOKE EXECUTE ON FUNCTION store_shop(uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION store_shop(uuid) TO rechop_app;
---> statement-breakpoint
-CREATE FUNCTION "PriceList_limit"() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-  PERFORM 1 FROM "organization"
-    WHERE id IN (SELECT "organizationId" FROM added)
-    ORDER BY id FOR NO KEY UPDATE;
-  IF EXISTS (
-    SELECT 1 FROM "PriceList"
-    WHERE "organizationId" IN (SELECT "organizationId" FROM added)
-    GROUP BY "organizationId"
-    HAVING count(*) > 50
-  ) THEN
-    RAISE EXCEPTION 'An organization has at most 50 price lists'
-      USING ERRCODE = 'check_violation', TABLE = 'PriceList', CONSTRAINT = 'PriceList_limit_check';
-  END IF;
-  RETURN NULL;
-END $$;--> statement-breakpoint
-CREATE TRIGGER "PriceList_limit_check" AFTER INSERT ON "PriceList"
-  REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION "PriceList_limit"();

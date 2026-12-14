@@ -9,6 +9,7 @@ import {
   max,
   min,
   ne,
+  notExists,
   or,
   sql,
 } from "drizzle-orm";
@@ -26,6 +27,7 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  priceListTable,
   priceTable,
   productListingTable,
   productTable,
@@ -343,6 +345,19 @@ const storeListingRows = async ({ db }: Reader) => {
       ),
     );
 };
+
+export const unusedPriceListDrift = async ({ db }: Reader) =>
+  await db
+    .select({ id: priceListTable.id })
+    .from(priceListTable)
+    .where(
+      notExists(
+        db
+          .select({ id: storeTable.id })
+          .from(storeTable)
+          .where(eq(storeTable.priceListId, priceListTable.id)),
+      ),
+    );
 
 export const usageDrift = async ({ db }: Reader) => {
   const used = db

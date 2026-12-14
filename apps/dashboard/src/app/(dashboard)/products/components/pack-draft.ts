@@ -205,30 +205,28 @@ export function foundOption(found: Shown, locale: languageCode): OptionDraft {
   };
 }
 
-const priceIn = (option: OptionDraft, priceListId: string) => {
+const priceIn = (option: OptionDraft, storeId: string) => {
   if (option.kind === "stock") {
     return 0;
   }
-  return option.prices?.[priceListId] ?? null;
+  return option.prices?.[storeId] ?? null;
 };
 
 export const slotPrice = (
   { options, quantity }: SlotDraft,
-  priceListId: string,
+  storeId: string,
 ) => {
-  const prices = options.flatMap(
-    (option) => priceIn(option, priceListId) ?? [],
-  );
+  const prices = options.flatMap((option) => priceIn(option, storeId) ?? []);
   return prices.length ? Math.min(...prices) * quantity : null;
 };
 
 export function apartValue(
   { slots }: Pick<VariantDraft, "slots">,
-  priceListId: string,
+  storeId: string,
 ) {
   let sum = 0;
   for (const slot of slots) {
-    const price = slotPrice(slot, priceListId);
+    const price = slotPrice(slot, storeId);
     if (price === null) {
       return null;
     }
@@ -375,9 +373,7 @@ function variantFieldErrors(
     ...names,
     [
       "prices",
-      pricesValid(draft.prices)
-        ? ""
-        : "Set a price in at least one price list.",
+      pricesValid(draft.prices) ? "" : "Set a price in at least one store.",
     ],
     ["slots", draft.slots.length ? "" : "Add an item to this variant."],
     [

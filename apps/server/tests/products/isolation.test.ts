@@ -3,13 +3,13 @@ import { describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
-import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 
 import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createMember,
+  createShop,
   expectDefined,
   expectSingle,
   file,
@@ -30,14 +30,10 @@ const at = (version: number) => ({ headers: { "x-version": version } });
 const merchant = async () => {
   const { cookie } = await createMember(testDb);
   const headers = { headers: { cookie } };
-  const { data: list, error } = await treaty(priceListRouter, headers)[
-    "price-lists"
-  ].post({ name: "Prix EUR", currency: "EUR" });
-  expect(error).toBeNull();
-  expectDefined(list);
+  const shop = await createShop(cookie);
   return {
-    priceListId: list.id,
-    priced: (amount: number) => [{ priceListId: list.id, amount }],
+    storeId: shop.id,
+    priced: (amount: number) => [{ storeId: shop.id, amount }],
     products: treaty(productsRouter, headers).products,
     categories: treaty(categoryRouter, headers).categories,
     collections: treaty(collectionRouter, headers).collections,
@@ -227,7 +223,7 @@ describe.concurrent("Product isolation", () => {
       { code: "PRODUCT_CATEGORY_NOT_FOUND", ids: [foreign.categoryId] },
       { code: "STOCK_NOT_FOUND", ids: [stock.id] },
       { code: "BUNDLE_COMPONENT_NOT_FOUND", ids: [variant.id] },
-      { code: "PRICE_LIST_NOT_FOUND", ids: [theirs.priceListId] },
+      { code: "STORE_NOT_FOUND", ids: [theirs.storeId] },
     ]);
     expect(results.map(({ status }) => status)).toEqual([422, 422, 422, 422]);
   });

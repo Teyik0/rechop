@@ -8,13 +8,13 @@ import { ChatPanel, ChatProvider } from "../../components/chat";
 import { Toaster } from "../../components/toaster";
 import { api, authClient } from "../../lib/api";
 import { LocalesContext } from "../../lib/locales";
-import { PriceListsContext } from "../../lib/prices";
+import { priceGroups, PriceListsContext } from "../../lib/prices";
 
 export const route = defineRoute("/(dashboard)")
   .config({ mode: "ssr" })
   .loader(async ({ cookie, headers, path, redirect }) => {
     const fetchOptions = { headers: { cookie: headers.cookie ?? "" } };
-    const [{ data: session }, { data: organizations }, locales, priceLists] =
+    const [{ data: session }, { data: organizations }, locales, stores] =
       await Promise.all([
         authClient.getSession({
           query: { disableCookieCache: true },
@@ -22,7 +22,7 @@ export const route = defineRoute("/(dashboard)")
         }),
         authClient.organization.list({ fetchOptions }),
         api.locales.get({ headers: { cookie: headers.cookie } }),
-        api["price-lists"].get({ headers: { cookie: headers.cookie } }),
+        api.stores.get({ headers: { cookie: headers.cookie } }),
       ]);
     const organization = organizations?.find(
       ({ id }) => id === session?.session.activeOrganizationId,
@@ -39,8 +39,8 @@ export const route = defineRoute("/(dashboard)")
     if (locales.error) {
       throw locales.error;
     }
-    if (priceLists.error) {
-      throw priceLists.error;
+    if (stores.error) {
+      throw stores.error;
     }
     const sidebarOpen = String(cookie.sidebar_state?.value) !== "false";
     const chatOpen = String(cookie.chat_state?.value) === "true";
@@ -51,7 +51,7 @@ export const route = defineRoute("/(dashboard)")
       sidebarOpen,
       chatOpen,
       locales: locales.data,
-      priceLists: priceLists.data,
+      priceLists: priceGroups(stores.data),
       locale: defaultLocaleOf(locales.data),
     };
   })

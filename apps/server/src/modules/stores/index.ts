@@ -73,7 +73,7 @@ const adminRouter = new Elysia({
       mcp: {
         name: "update_store",
         description:
-          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), and the price list it sells at (priceListId, from list_price_lists: the store sells only the variants that list prices, in its currency; a list in another currency needs currency set to it too). The default language cannot be removed: make another one the default in the same call. Example: { locales: { add: ["en"] }, defaultLocale: "en" }.',
+          'Change a store: its name, the live languages it serves (locales: { add: [code], remove: [code] }) and its default language (defaultLocale, one it serves), its currency and where its prices come from (prices). prices: { shareWith: storeId } sells at the prices of another store in the same currency, and a price set in one is then set in both; { copyFrom: storeId } gives the store its own prices, starting from a copy of that store\'s (its own id to stop sharing and keep its prices); {} gives it its own empty prices, so it sells nothing until its variants are priced. A new currency needs prices in the same call. The default language cannot be removed: make another one the default in the same call. Example: { prices: { copyFrom: "<this store id>" } }.',
       },
     },
     async ({ params, body, organizationId }) =>
@@ -218,9 +218,7 @@ const storefrontRouter = new Elysia({
         ? picks
         : {
             ...picks,
-            picks: picks.picks.map((pick) =>
-              shopPick(pick, locale, shop.priceListId),
-            ),
+            picks: picks.picks.map((pick) => shopPick(pick, locale, shop.id)),
           };
     },
   )

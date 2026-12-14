@@ -20,9 +20,7 @@ import {
   editedTexts,
   translationProblems,
 } from "../../locales/helpers/translations";
-import { PriceListUnknown } from "../../price-lists/errors";
-import { pricedLists } from "../../price-lists/helpers/prices";
-import { lockPriceLists } from "../../price-lists/helpers/queries";
+import { lockPricedStores } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
 import { RELINKED } from "../constants";
@@ -93,7 +91,6 @@ const BUNDLE_FAILURES = [
   BundleStockTooLarge,
   BundleCollectionNotFound,
   BundleOptionTwice,
-  PriceListUnknown,
 ] as const;
 
 const nameProblems = (
@@ -255,7 +252,7 @@ export async function postBundle(
         collectionsField: "collectionIds",
         inventoryIds,
         offeredCollectionIds: offered,
-        priceListIds: pricedLists(vOps),
+        prices: vOps,
       }),
       nameTaken(tx, texts),
     ]),
@@ -302,8 +299,8 @@ export async function postBundle(
           return untranslated;
         }
         await lockShelves(tx, organizationId, "share");
-        const unknownList = await lockPriceLists(tx, pricedLists(vOps));
-        if (unknownList) {
+        const unknownList = await lockPricedStores(tx, vOps);
+        if (unknownList instanceof Error) {
           return unknownList;
         }
         const locked = await lockBundleWrite(tx, {
@@ -427,7 +424,7 @@ async function reviewBundlePatch(
           collectionIds: referenced(collections),
           inventoryIds,
           offeredCollectionIds: offered,
-          priceListIds: pricedLists(vOps),
+          prices: vOps,
           texts: edited,
         }),
         readLocales(tx, namesEdited(vOps)),
@@ -514,8 +511,8 @@ async function lockBundlePatch(
   if (untranslated) {
     return untranslated;
   }
-  const unknownList = await lockPriceLists(tx, pricedLists(vOps));
-  if (unknownList) {
+  const unknownList = await lockPricedStores(tx, vOps);
+  if (unknownList instanceof Error) {
     return unknownList;
   }
   const checked = [

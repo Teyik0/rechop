@@ -74,3 +74,22 @@ export class DefaultLocaleNotServed extends unresolved(
     );
   }
 }
+
+export class StoreUnknown extends unresolved("STORE_NOT_FOUND") {
+  constructor(ids: string[], field = "prices") {
+    super(
+      field,
+      `There is no store ${ids.join(", ")}. Use store ids from list_stores.`,
+      { ids },
+    );
+  }
+}
+
+export class StoreCurrencyMismatch extends HTTPError.id(
+  "STORE_CURRENCY_MISMATCH",
+  "Conflict",
+) {
+  static readonly constraints = ["23503:Store_currency_fkey"];
+  override readonly detail =
+    "A store sells in the currency of its prices: share or copy the prices of a store in the same currency, or send prices: {} with the new currency to start from empty prices.";
+}

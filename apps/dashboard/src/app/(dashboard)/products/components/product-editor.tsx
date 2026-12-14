@@ -494,7 +494,7 @@ function Readiness({
       ok: stock.variants.every(
         (row) => row.deleted || Object.keys(row.prices).length > 0,
       ),
-      detail: "Every variant needs one in at least one price list",
+      detail: "Every variant needs one in at least one store",
     },
     {
       label: "Stock",

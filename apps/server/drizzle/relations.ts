@@ -17,6 +17,7 @@ const tables = {
   storeListing: schema.storeListingTable,
   productVariant: schema.productVariantTable,
   price: schema.priceTable,
+  store: schema.storeTable,
   inventory: schema.inventoryTable,
   variantInventory: schema.variantInventoryTable,
   orderItemInventory: schema.orderItemInventoryTable,
@@ -98,6 +99,12 @@ export const relations = defineRelations(tables, (r) => ({
     prices: r.many.price({
       from: r.productVariant.id,
       to: r.price.variantId,
+    }),
+  },
+  price: {
+    stores: r.many.store({
+      from: r.price.priceListId,
+      to: r.store.priceListId,
     }),
   },
   bundleSlot: {

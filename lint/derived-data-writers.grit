@@ -93,5 +93,13 @@ or {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within JsFunctionDeclaration(id = `nextOrderNumber`),
     register_diagnostic(span=$call, message="StoreOrderCounter hands out each store's order numbers: only nextOrderNumber writes it")
+  },
+  `$db.$write(priceListTable)` as $call where {
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `newPriceList`),
+      JsFunctionDeclaration(id = `dropPriceList`)
+    },
+    register_diagnostic(span=$call, message="A price list exists only while a store sells at it: only newPriceList, for a store's own prices, and dropPriceList, once no store uses it, write PriceList")
   }
 }

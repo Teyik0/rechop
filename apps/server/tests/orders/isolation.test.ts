@@ -6,18 +6,18 @@ import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { ordersRouter } from "@rechop/server/modules/orders";
-import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
 import * as authPlugin from "@rechop/server/plugins/auth.plugin";
 import { asc, eq } from "drizzle-orm";
 
 import { orderTable } from "../../drizzle/schema";
-import { spiceWorldPriceListId, spiceWorldStoreId, testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import {
   createMember,
   createMerchantOrder,
   createSessionCookie,
+  createShop,
   createShopper,
   createTestOrder,
   createTestUser,
@@ -44,12 +44,7 @@ const query = { query: { locale: LOCALE } };
 const foreignProduct = async (name = `cumin ${randomLowerString(8)}`) => {
   const { cookie, organizationId } = await createMember(testDb);
   const headers = { headers: { cookie } };
-  const { data: list, error: unlisted } = await treaty(
-    priceListRouter,
-    headers,
-  )["price-lists"].post({ name: "Prix EUR", currency: "EUR" });
-  expect(unlisted).toBeNull();
-  expectDefined(list);
+  const shop = await createShop(cookie);
   const { data: category, error: refused } = await treaty(
     categoryRouter,
     headers,
@@ -65,7 +60,7 @@ const foreignProduct = async (name = `cumin ${randomLowerString(8)}`) => {
     categoryId: category.id,
     ...ownStock([
       {
-        prices: [{ priceListId: list.id, amount: 500 }],
+        prices: [{ storeId: shop.id, amount: 500 }],
         sku: crypto.randomUUID(),
         inventory: { quantity: 1 },
         attributeValueIds: [],
@@ -263,7 +258,8 @@ describe.concurrent("Sales isolation", () => {
       headers: { cookie: member },
     }).stores.post({
       name: `Shop ${handle}`,
-      priceListId: spiceWorldPriceListId,
+      currency: "EUR",
+      prices: { shareWith: spiceWorldStoreId },
       handle,
       locales: [LOCALE],
       defaultLocale: LOCALE,
@@ -337,7 +333,8 @@ describe.concurrent("Sales isolation", () => {
       headers: { cookie: member },
     }).stores.post({
       name: `Shop ${handle}`,
-      priceListId: spiceWorldPriceListId,
+      currency: "EUR",
+      prices: { shareWith: spiceWorldStoreId },
       handle,
       locales: [LOCALE],
       defaultLocale: LOCALE,

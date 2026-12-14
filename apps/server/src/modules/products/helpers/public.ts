@@ -1,9 +1,12 @@
 import type { languageCode } from "../../locales/model";
 import { resolveProduct, resolveText } from "../../locales/resolve";
-import type { ListPricing, priceMap } from "../../price-lists/model";
+import type * as PriceListModel from "../../price-lists/model";
 import type * as ProductModel from "../model";
 
-export type ShopPrices = ListPricing;
+export interface ShopPrices {
+  currency: PriceListModel.currency;
+  id: string;
+}
 
 export interface Shelf {
   priceMax: number | null;
@@ -47,7 +50,7 @@ const publicSingle = (
     ...product
   }: ProductModel.singleResult,
   locale: languageCode,
-  { priceListId, currency }: ShopPrices,
+  { id: storeId, currency }: ShopPrices,
   sold: ReadonlySet<string>,
 ) => {
   const {
@@ -76,7 +79,7 @@ const publicSingle = (
         prices,
         ...variant
       }) => {
-        const price = prices[priceListId];
+        const price = prices[storeId];
         return bundleOnly || price === undefined
           ? []
           : [{ ...variant, price, currency }];
@@ -91,18 +94,18 @@ export const shopPick = <
     label: Parameters<typeof resolveText>[0] | null;
     productName: Parameters<typeof resolveText>[0];
     productSlug: Parameters<typeof resolveText>[0];
-    prices: priceMap;
+    prices: PriceListModel.priceMap;
   },
 >(
   { prices, ...pick }: T,
   locale: languageCode,
-  priceListId: string,
+  storeId: string,
 ) => ({
   ...pick,
   productName: resolveText(pick.productName, locale),
   productSlug: resolveText(pick.productSlug, locale),
   label: pick.label && resolveText(pick.label, locale),
-  price: prices[priceListId] ?? null,
+  price: prices[storeId] ?? null,
 });
 
 const publicBundle = (
@@ -116,7 +119,7 @@ const publicBundle = (
     ...product
   }: ProductModel.bundleResult,
   locale: languageCode,
-  { priceListId, currency }: ShopPrices,
+  { id: storeId, currency }: ShopPrices,
 ) => ({
   ...product,
   ...(translations[locale] as NonNullable<(typeof translations)[languageCode]>),
@@ -131,7 +134,7 @@ const publicBundle = (
       value,
       ...variant
     }) => {
-      const price = prices[priceListId];
+      const price = prices[storeId];
       if (price === undefined) {
         return [];
       }
@@ -140,14 +143,14 @@ const publicBundle = (
           ...variant,
           price,
           currency,
-          fromPrice: fromPrice[priceListId] ?? price,
-          value: value[priceListId] ?? null,
+          fromPrice: fromPrice[storeId] ?? price,
+          value: value[storeId] ?? null,
           name: resolveText(names, locale),
           slots: slots.map(({ options, ...slot }) => ({
             ...slot,
             options: options.map((option) => {
               if ("variantId" in option) {
-                return shopPick(option, locale, priceListId);
+                return shopPick(option, locale, storeId);
               }
               if ("inventoryId" in option) {
                 const { id, inventoryName, priceDelta, stockState } = option;
@@ -162,10 +165,8 @@ const publicBundle = (
               return {
                 ...collection,
                 collectionName: resolveText(collectionName, locale),
-                cheapestPrice: cheapestPrice[priceListId] ?? null,
-                variants: picks.map((pick) =>
-                  shopPick(pick, locale, priceListId),
-                ),
+                cheapestPrice: cheapestPrice[storeId] ?? null,
+                variants: picks.map((pick) => shopPick(pick, locale, storeId)),
               };
             }),
           })),

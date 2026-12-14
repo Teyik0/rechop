@@ -56,20 +56,6 @@ export const serveShopHosts = async (testDb: TestDatabase) => {
   return store.id;
 };
 
-export const shopPriceListId = async (
-  { db }: TestDatabase,
-  storeId: string,
-) => {
-  const [store] = await db
-    .select({ priceListId: storeTable.priceListId })
-    .from(storeTable)
-    .where(eq(storeTable.id, storeId));
-  if (!store) {
-    throw new Error(`No store ${storeId}`);
-  }
-  return store.priceListId;
-};
-
 export const serveLocales = async (
   testDb: TestDatabase,
   storeId: string,

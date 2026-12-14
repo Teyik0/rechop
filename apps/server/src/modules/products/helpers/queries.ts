@@ -82,6 +82,7 @@ export const componentProduct = {
 export const variantPrices = {
   columns: { priceListId: true, amount: true },
   orderBy: { priceListId: "asc" },
+  with: { stores: { columns: { id: true }, orderBy: { id: "asc" } } },
 } as const;
 
 export const pickableVariant = {
