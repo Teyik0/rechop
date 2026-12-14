@@ -1,0 +1,72 @@
+apps/server/src/modules/locations/service.ts
+  s_345daba5e2e00e::t_1c79653cd4b824 196,199
+apps/server/tests/orders/bundles.test.ts
+  s_345daba5e2e00e::t_3092879292239a 24
+  s_345daba5e2e00e::t_cfbcc8bf05ff25 171
+apps/server/src/modules/products/helpers/choice.ts
+  s_345daba5e2e00e::t_2a8ad8ccdd0f7c 490,563,567-581
+apps/server/src/modules/products/helpers/references.ts
+  s_345daba5e2e00e::t_ef5a64b0fbd9a1 8,13,26,63,73,79-95,112
+apps/server/src/modules/products/model.ts
+  s_345daba5e2e00e::t_ef5a64b0fbd9a1 4,488,548
+apps/server/src/modules/products/helpers/bundles.ts
+  s_345daba5e2e00e::t_ef5a64b0fbd9a1 13,231,237,251,296
+  s_345daba5e2e00e::t_53af1437cd92f1 252-254
+  s_345daba5e2e00e::t_0a874e7b930b75 278
+apps/server/src/modules/products/service.ts
+  s_345daba5e2e00e::t_ef5a64b0fbd9a1 49,650,662,722-725,783,808,839,958,980,982-983,985
+apps/server/tests/locations.test.ts
+  s_345daba5e2e00e::t_0f3d073cd1503b 6,13,17-18,20-25,41,44,47,97-101,107,193-268,275-282,551-553,557-560,563,620,635,752,823-824,840-845,854-1118
+  s_345daba5e2e00e::t_8c1e48c6922bbb 269-274
+  s_345daba5e2e00e::t_f6c2d0d38441f0 812-822
+  s_345daba5e2e00e::t_31b14bc10e05ef 561-562,611,753-754,825,1119-1126
+apps/server/src/modules/locations/helpers/queries.ts
+  s_345daba5e2e00e::t_1c79653cd4b824 117-122
+apps/server/tests/orders/checkout.test.ts
+  s_345daba5e2e00e::t_3092879292239a 49
+  s_345daba5e2e00e::t_cfbcc8bf05ff25 297
+apps/server/src/modules/orders/helpers/queries.ts
+  s_345daba5e2e00e::t_970854de2ae97f 111-127
+apps/server/src/modules/orders/index.ts
+  s_345daba5e2e00e::t_970854de2ae97f 13,90-94,141-147
+apps/server/src/modules/orders/service.ts
+  s_345daba5e2e00e::t_970854de2ae97f 374-378
+  s_345daba5e2e00e::t_1c79653cd4b824 96
+apps/server/src/modules/stores/service.ts
+  s_345daba5e2e00e::t_57e3279c2297d6 85
+  s_345daba5e2e00e::t_1c79653cd4b824 68,72
+apps/server/tests/orders/routes.test.ts
+  s_345daba5e2e00e::t_3092879292239a 31
+  s_345daba5e2e00e::t_cfbcc8bf05ff25 86
+apps/server/tests/utils/helper.ts
+  s_345daba5e2e00e::t_cfbcc8bf05ff25 970-989
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_345daba5e2e00e::t_e8745b8a937156 411
+  s_345daba5e2e00e::t_0276e1e0821a7b 395,408-410
+  s_345daba5e2e00e::t_64817d307b9746 412-413
+apps/server/load/seed.data.ts
+  s_345daba5e2e00e::t_aad11755910a9a 59
+  s_345daba5e2e00e::t_c5cf4f8015b4d6 103,106,638-653,2180-2184
+apps/server/src/modules/orders/model.ts
+  s_345daba5e2e00e::t_970854de2ae97f 235
+apps/server/src/modules/products/helpers/stock.ts
+  s_345daba5e2e00e::t_0a874e7b930b75 37,396-397,399,405
+apps/server/src/modules/products/helpers/listing.ts
+  s_345daba5e2e00e::t_2a8ad8ccdd0f7c 417-422,424-426,449-450,452-453,456-463
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e0ee76349e2a3337fe0ad7b438ddb6cfab963496",
+  "prompts": {},
+  "sessions": {
+    "s_345daba5e2e00e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "688bb599-752d-4729-83ed-df937d7d9f9d",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
