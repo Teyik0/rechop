@@ -81,7 +81,7 @@ export async function moveStock(
       reserved: sql`${inventoryTable.reserved} + ${reserved}::int * taken.quantity`,
     })
     .from(
-      sql`unnest(${pgArray([...quantities.keys()])}::uuid[], ${pgArray([...quantities.values()])}::int[]) as taken(id, quantity)`,
+      sql`unnest(${pgArray([...quantities.keys()])}::uuid[], ${pgArray([...quantities.values()])}::bigint[]) as taken(id, quantity)`,
     )
     .where(eq(inventoryTable.id, sql`taken.id`))
     .returning({

@@ -702,6 +702,22 @@ describe.concurrent("Order checkout amounts and stock", () => {
       ]).toEqual([1000 * g, 3]);
     });
 
+    test("moves stock beyond the int range, and restores it on cancel", async () => {
+      const bulk = await createTestStock(testDb, {
+        dimension: "MASS",
+        onHand: 1_000_000_000_000,
+      });
+      const variant = await createLinkedVariant(testDb, [
+        { inventoryId: bulk.id, quantityPerUnit: 1_000_000_000 },
+      ]);
+      const { order } = await checkout([
+        { variantId: variant.id, quantity: 3 },
+      ]);
+      expect(await quantityOf(bulk.id)).toBe(997_000_000_000);
+      await orderService.cancelPending(order.stripeSessionId, order.id);
+      expect(await quantityOf(bulk.id)).toBe(1_000_000_000_000);
+    });
+
     test("never oversells the scarcest stock of a kit to concurrent checkouts", async () => {
       const { variant, powder, sachet } = await kit(2);
       const results = await Promise.all(
