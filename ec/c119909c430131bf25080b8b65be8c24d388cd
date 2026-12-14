@@ -1,0 +1,19 @@
+apps/server/load/seed.data.ts
+  s_df350771fd7421::t_ec5f59199492a7 621-642,664,704,709,2105,2116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ecc119909c430131bf25080b8b65be8c24d388cd",
+  "prompts": {},
+  "sessions": {
+    "s_df350771fd7421": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43820a55-3926-46ed-9283-7209389363f1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
