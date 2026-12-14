@@ -1,0 +1,97 @@
+apps/server/src/modules/products/validators/bundles.ts
+  s_df350771fd7421::t_17473debc4316c 196-220
+apps/server/src/modules/orders/helpers/cart.ts
+  s_df350771fd7421::t_17473debc4316c 472-473,475-476
+apps/server/src/modules/products/helpers/listing.ts
+  s_df350771fd7421::t_17473debc4316c 9,15,24,32,49-50,53-56,59,125-127,129-131,133,136,148-149,152,156-160,164,167-170,172,175,177,179-208,286,395-401
+apps/server/src/modules/price-lists/helpers/queries.ts
+  s_df350771fd7421::t_17473debc4316c 2-3,9,15,109-115,184-245
+apps/server/drizzle/relations.ts
+  s_df350771fd7421::t_17473debc4316c 17
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_df350771fd7421::t_17473debc4316c 23-26,73,250-264,276,423,427,455
+apps/server/tests/utils/stores.ts
+  s_df350771fd7421::t_17473debc4316c 59-72
+AGENTS.md
+  s_df350771fd7421::t_17473debc4316c 11,15
+apps/server/src/modules/price-lists/constants.ts
+  s_df350771fd7421::t_17473debc4316c 6-7
+apps/server/src/modules/price-lists/model.ts
+  s_df350771fd7421::t_17473debc4316c 27
+apps/server/src/modules/stores/helpers/prices.ts
+  s_df350771fd7421::t_17473debc4316c 7,10-14,16-21,102-110,188-194
+lint/derived-data-writers.grit
+  s_df350771fd7421::t_17473debc4316c 22,25
+apps/server/src/modules/discounts/service.ts
+  s_df350771fd7421::t_17473debc4316c 166,169
+apps/server/src/modules/stores/errors.ts
+  s_df350771fd7421::t_17473debc4316c 96-115
+apps/server/drizzle/20261212112214_order_currency/snapshot.json
+  s_df350771fd7421::t_17473debc4316c 5,7
+apps/server/tests/store-prices.test.ts
+  s_df350771fd7421::t_17473debc4316c 785-798,818,822,873-1033
+apps/server/src/modules/carts/service.ts
+  s_df350771fd7421::t_17473debc4316c 222,255
+apps/server/tests/orders/promotions.test.ts
+  s_df350771fd7421::t_17473debc4316c 858,864
+apps/server/src/modules/products/model.ts
+  s_df350771fd7421::t_17473debc4316c 352
+apps/server/src/modules/products/constants.ts
+  s_df350771fd7421::t_17473debc4316c 16
+apps/server/tests/utils/helper.ts
+  s_df350771fd7421::t_17473debc4316c 56,957
+apps/server/src/modules/orders/service.ts
+  s_df350771fd7421::t_17473debc4316c 139,191,196-198,234,549,560,675,777
+apps/server/src/modules/stores/service.ts
+  s_df350771fd7421::t_17473debc4316c 68-72,122,129-132
+apps/server/tests/orders/checkout.test.ts
+  s_df350771fd7421::t_17473debc4316c 21,28,832-833,837,839-840
+apps/server/src/modules/products/service.ts
+  s_df350771fd7421::t_17473debc4316c 34,103,112,159,182-184,194,278,286,415,434,437-438,444-445,448-449,453-455,471-475,477,481-482
+apps/server/tests/setup.ts
+  s_df350771fd7421::t_17473debc4316c 19,23,36-39,62,73
+apps/server/drizzle/20261212082602_price_lists/migration.sql
+  s_df350771fd7421::t_17473debc4316c 21-22,27-30,32,48-49,51-52,62-64,70-71,76
+apps/storefront/src/app/checkout/components/address-form.tsx
+  s_df350771fd7421::t_17473debc4316c 46,51,80
+apps/server/src/modules/discounts/helpers/queries.ts
+  s_df350771fd7421::t_17473debc4316c 218,221
+apps/server/tests/utils/drift.ts
+  s_df350771fd7421::t_17473debc4316c 30,268,273,278,285-286,288-290,292-300,302-306,308,310-316,318-319,325,327-328
+apps/server/drizzle/schema.ts
+  s_df350771fd7421::t_17473debc4316c 1446-1447,1449,1454-1455,1459-1460,1463-1465,1470,1472-1474,1478-1479,1484-1485
+apps/server/src/modules/stores/index.ts
+  s_df350771fd7421::t_17473debc4316c 138,150
+apps/server/src/modules/orders/metrics.ts
+  s_df350771fd7421::t_17473debc4316c 4-6
+apps/server/src/modules/carts/model.ts
+  s_df350771fd7421::t_17473debc4316c 69
+apps/server/src/modules/orders/model.ts
+  s_df350771fd7421::t_17473debc4316c 107-117
+apps/server/tests/products/bundles.test.ts
+  s_df350771fd7421::t_17473debc4316c 11-17,110-111
+apps/server/src/modules/products/helpers/queries.ts
+  s_df350771fd7421::t_17473debc4316c 23,184-185,210-215,221,223-224,227,230,233,238,241-243,247-248,250-251,258,260-261,265-268,299
+apps/server/tests/cdn.test.ts
+  s_df350771fd7421::t_17473debc4316c 32,139,391
+apps/storefront/src/app/checkout/page.tsx
+  s_df350771fd7421::t_17473debc4316c 79
+apps/server/drizzle/20261212082602_price_lists/snapshot.json
+  s_df350771fd7421::t_17473debc4316c 5,24-43,283-284,287-290,293,295,303-304,307-310,313,315-317,325-326,329-332,335,337-339,347-348,351-354,357,359-360,368-369,372-375,378,380-381,389-390,393-396,399,401,445-494,623,626-628,631,633,641,644-646,649,651,659,662-664,667,669,678,687,696,705-706,721-723,727,737-740,743,753-756,759,769-771,775,785-787,801-803,817-819,823,833-835,839,849-852,865-867,871,881-883,887,897-900,913-915,929-931,933,935,945-946,949,993-994,998,1005,1017-1018,1022,1029-1036,1043,1055-1056,1060-1074,1093-1094,1098-1105,1112,1124-1125,1129,1136,1143,1155-1156,1160,1203-1204,1207,1211,1213-1214,1217,1225-1226,1229,1233,1247-1248,1254,1256,1259,1267-1268,1271,1275,1289-1290,1293,1297,1355-1356,1359,1369-1370,1372-1373,1396-1398,1406-1408,1416,1423,1432,1439,1448,1455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "170985872cb372bbd119556c4e87e88968221e33",
+  "prompts": {},
+  "sessions": {
+    "s_df350771fd7421": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "43820a55-3926-46ed-9283-7209389363f1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
