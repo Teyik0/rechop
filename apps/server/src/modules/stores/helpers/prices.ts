@@ -4,14 +4,18 @@ import { and, asc, eq, gt, lte, ne, sql } from "drizzle-orm";
 import {
   priceListTable,
   priceTable,
-  productVariantTable,
   storeTable,
 } from "../../../../drizzle/schema";
-import { PRICE_COPY_BATCH } from "../../price-lists/constants";
+import { CatalogBusy } from "../../errors";
 import {
-  bumpPricedProducts,
+  PRICE_COPY_BATCH,
+  PRODUCT_WRITE_BATCH,
+} from "../../price-lists/constants";
+import {
+  bumpProducts,
   lockPricedProducts,
   lockPricedVariants,
+  pricedProductIds,
   publishedOnlyIn,
 } from "../../price-lists/helpers/queries";
 import type { currency } from "../../price-lists/model";
@@ -122,25 +126,39 @@ async function copyPrices(tx: Tx, priceListId: string, copyFrom: string) {
   }
 }
 
+class CopyRaced extends Error {}
+
+export async function settleCopy<T>(write: Promise<T>) {
+  try {
+    return await write;
+  } catch (error) {
+    if (error instanceof CopyRaced) {
+      return new CatalogBusy();
+    }
+    throw error;
+  }
+}
+
 async function newPriceList(
   tx: Tx,
   storeCurrency: currency,
   copyFrom: string | undefined,
+  locked: ReadonlySet<string>,
 ) {
   const id = Bun.randomUUIDv7();
   await tx.insert(priceListTable).values({ id, currency: storeCurrency });
   if (copyFrom) {
     await copyPrices(tx, id, copyFrom);
-    const priced = await tx
-      .selectDistinct({ id: productVariantTable.productId })
-      .from(productVariantTable)
-      .innerJoin(priceTable, eq(priceTable.variantId, productVariantTable.id))
-      .where(eq(priceTable.priceListId, id));
-    await refreshListing(
-      tx,
-      priced.map(({ id: productId }) => productId),
-    );
-    await bumpPricedProducts(tx, id);
+    const ids = await pricedProductIds(tx, id);
+    if (ids.some((productId) => !locked.has(productId))) {
+      throw new CopyRaced();
+    }
+    for (let start = 0; start < ids.length; start += PRODUCT_WRITE_BATCH) {
+      const batch = ids.slice(start, start + PRODUCT_WRITE_BATCH);
+      // biome-ignore lint/performance/noAwaitInLoops: each batch refreshes and bumps its products in statements kept under the statement timeout
+      await refreshListing(tx, batch);
+      await bumpProducts(tx, batch);
+    }
   }
   return id;
 }
@@ -176,7 +194,7 @@ async function planPrices(
 
 async function lockLists(
   tx: Tx,
-  locks: { id: string; mode: "key share" | "update" }[],
+  locks: { id: string; mode: "key share" | "no key update" | "update" }[],
 ) {
   for (const { id, mode } of locks.toSorted((a, b) =>
     a.id.localeCompare(b.id),
@@ -206,7 +224,9 @@ export async function placePrices(
     ...(read && read !== current?.priceListId
       ? [{ id: read, mode: "key share" as const }]
       : []),
-    ...(current ? [{ id: current.priceListId, mode: "update" as const }] : []),
+    ...(current
+      ? [{ id: current.priceListId, mode: "no key update" as const }]
+      : []),
   ]);
   const plan = await planPrices(tx, current, prices, source);
   if ("keep" in plan) {
@@ -216,12 +236,15 @@ export async function placePrices(
     current && (await sharedBy(tx, current)) === 0
       ? current.priceListId
       : undefined;
+  if (released) {
+    await lockLists(tx, [{ id: released, mode: "update" }]);
+  }
   const touched = [
     ...("copyFrom" in plan && plan.copyFrom ? [plan.copyFrom] : []),
     ...(released ? [released] : []),
   ];
   await lockPricedVariants(tx, touched);
-  await lockPricedProducts(tx, touched);
+  const locked = await lockPricedProducts(tx, touched);
   if (released) {
     const alone = await publishedOnlyIn(tx, released);
     if (alone.count) {
@@ -231,6 +254,6 @@ export async function placePrices(
   const priceListId =
     "share" in plan
       ? plan.share
-      : await newPriceList(tx, storeCurrency, plan.copyFrom);
+      : await newPriceList(tx, storeCurrency, plan.copyFrom, locked);
   return { priceListId, repriced: true, released };
 }

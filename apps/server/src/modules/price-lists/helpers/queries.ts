@@ -213,24 +213,38 @@ export async function lockPricedProducts(
   priceListIds: readonly string[],
 ) {
   if (!priceListIds.length) {
-    return;
+    return new Set<string>();
   }
-  await tx
+  const locked = await tx
     .select({ id: productTable.id })
     .from(productTable)
     .where(inArray(productTable.id, pricedProducts(tx, priceListIds)))
     .orderBy(asc(productTable.id))
     .for("no key update");
+  return new Set(locked.map(({ id }) => id));
 }
 
-export async function bumpPricedProducts(
-  tx: Pick<Tx, "select" | "update">,
+export async function pricedProductIds(
+  tx: Pick<Tx, "selectDistinct">,
   priceListId: string,
+) {
+  const rows = await tx
+    .selectDistinct({ id: productVariantTable.productId })
+    .from(productVariantTable)
+    .innerJoin(priceTable, eq(priceTable.variantId, productVariantTable.id))
+    .where(eq(priceTable.priceListId, priceListId))
+    .orderBy(asc(productVariantTable.productId));
+  return rows.map(({ id }) => id);
+}
+
+export async function bumpProducts(
+  tx: Pick<Tx, "update">,
+  productIds: string[],
 ) {
   await tx
     .update(productTable)
     .set({ version: sql`${productTable.version} + 1` })
-    .where(inArray(productTable.id, pricedProducts(tx, [priceListId])));
+    .where(inArray(productTable.id, productIds));
 }
 
 export async function publishedOnlyIn(
