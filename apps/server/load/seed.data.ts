@@ -618,8 +618,28 @@ function seedProducts(
   );
 }
 
-async function seedStore(tx: Tx, organizationId: string) {
-  await setTenant(tx, organizationId);
+async function seedOrganization(tx: Tx) {
+  await tx
+    .insert(organizationTable)
+    .values({
+      id: nextId(),
+      name: "Spice World",
+      slug: "spice-world",
+      createdAt: new Date(),
+    })
+    .onConflictDoNothing({ target: organizationTable.slug });
+  const [organization] = await tx
+    .select({ id: organizationTable.id })
+    .from(organizationTable)
+    .where(eq(organizationTable.slug, "spice-world"));
+  if (!organization) {
+    throw new Error("The Spice World organization is missing.");
+  }
+  await setTenant(tx, organization.id);
+  return organization.id;
+}
+
+async function seedStore(tx: Tx) {
   const id = nextId();
   await tx.insert(priceListTable).values({
     id: PRICING.priceListId,
@@ -641,7 +661,7 @@ async function seedStore(tx: Tx, organizationId: string) {
   await addDomains(tx, id, [STOREFRONT_HOST]);
 }
 
-async function seedUsers(tx: Tx) {
+async function seedUsers(tx: Tx, organizationId: string) {
   const customers = Array.from({ length: NUM_CUSTOMERS }, (_, i) => {
     const first = FIRST_NAMES[i % FIRST_NAMES.length] as string;
     const last = LAST_NAMES[
@@ -679,30 +699,14 @@ async function seedUsers(tx: Tx) {
     password: await hashPassword(ADMIN.password),
     createdAt: new Date(),
   });
-  await tx
-    .insert(organizationTable)
-    .values({
-      id: nextId(),
-      name: "Spice World",
-      slug: "spice-world",
-      createdAt: new Date(),
-    })
-    .onConflictDoNothing({ target: organizationTable.slug });
-  const [organization] = await tx
-    .select({ id: organizationTable.id })
-    .from(organizationTable)
-    .where(eq(organizationTable.slug, "spice-world"));
-  if (!organization) {
-    throw new Error("The Spice World organization is missing.");
-  }
   await tx.insert(memberTable).values({
     id: nextId(),
-    organizationId: organization.id,
+    organizationId,
     userId: adminId,
     role: "owner",
     createdAt: new Date(),
   });
-  await seedStore(tx, organization.id);
+  await seedStore(tx);
   await step(
     `${customers.length.toLocaleString()} customers`,
     insertAll(customers, (chunk) =>
@@ -2098,6 +2102,7 @@ async function main() {
       )} restart identity cascade`,
     );
     await tx.delete(userTable).where(like(userTable.email, `%@${SEED_DOMAIN}`));
+    const organizationId = await seedOrganization(tx);
     await tx.insert(localeTable).values(
       LOCALES.map((code) => ({
         code,
@@ -2108,7 +2113,7 @@ async function main() {
     );
     const { categories, combos } = await seedCategories(tx);
     console.log(`✓ ${categories.length} categories with attributes`);
-    const customers = await seedUsers(tx);
+    const customers = await seedUsers(tx, organizationId);
     await seedProducts(tx, categories);
     console.log("Variants, stocks and orders...");
     await seedCatalog(tx, combos, customers);
