@@ -96,6 +96,8 @@ apps/server/src/modules/stores/service.ts
   s_345daba5e2e00e::t_568a4e0b7b4c80 146-147,150,167
   s_345daba5e2e00e::t_f7eee4550d2cfb 15,107-108,143,148-149,151-152,157-158
   s_df350771fd7421::t_36af6b6274f3c2 17,77-84,112,133-140,165-166
+  s_df350771fd7421::t_f81925cc537508 58-76,85-94,115,119-120,126-129,141-142,144-145,159,171-172,177
+  s_df350771fd7421::t_efcd9c49cbdb5d 57,95,111,181
 apps/server/src/modules/products/validators/patch.ts
   s_345daba5e2e00e::t_c0e528ec8ea18e 2-3,26-29,47
 apps/server/tests/assembly.test.ts
@@ -499,11 +501,13 @@ apps/server/src/modules/stores/helpers/assortment-writes.ts
   s_df350771fd7421::t_4712fad0474728 2,5
   s_df350771fd7421::t_c32bcdee878a14 4
   s_df350771fd7421::t_1a61b5142562bd 14
+  s_df350771fd7421::t_efcd9c49cbdb5d 17-19
 apps/dashboard/src/app/(dashboard)/products/components/products-toolbar.tsx
   s_345daba5e2e00e::t_4d7d50597e6d00 95,259-267,277
 apps/server/src/modules/stores/helpers/prices.ts
   s_df350771fd7421::t_4712fad0474728 22,29,32,59,181,184-187,225,227,260
   s_df350771fd7421::t_c429e75857e7cc 234,236
+  s_df350771fd7421::t_efcd9c49cbdb5d 240-243,257-259
 ---
 {
   "schema_version": "authorship/3.0.0",
