@@ -18,7 +18,7 @@ export interface VariantPriceEdits {
 
 export interface PricedVariants {
   create?: { prices: PriceListModel.priceEntry[] }[];
-  update?: { prices?: PriceListModel.PriceEdits }[];
+  update?: { id: string; prices?: PriceListModel.PriceEdits }[];
 }
 
 export type StoreLists = ReadonlyMap<string, string>;

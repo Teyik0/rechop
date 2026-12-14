@@ -2,7 +2,6 @@ import type { Tx } from "@rechop/server/lib/db";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { storeLocaleTable } from "../../../../drizzle/schema";
-import { patchProblem } from "../../errors";
 import { lockLocales } from "../../locales/helpers/queries";
 import type { languageCode } from "../../locales/model";
 import {
@@ -42,7 +41,7 @@ export function planLocales({
   const previousDefault = current.find(({ isDefault }) => isDefault)?.code;
   const nextDefault = defaultLocale ?? previousDefault;
   const offline = added.filter((code) => !live.has(code));
-  const problem = patchProblem([
+  const problems = [
     ...(offline.length > 0
       ? [new StoreLocaleOffline("locales.add", offline)]
       : []),
@@ -52,8 +51,8 @@ export function planLocales({
     ...(nextDefault && removed.includes(nextDefault)
       ? [new StoreLocaleIsDefault()]
       : []),
-  ]);
-  return { added, removed, previousDefault, nextDefault, problem };
+  ];
+  return { added, removed, previousDefault, nextDefault, problems };
 }
 
 export async function writeLocales(
@@ -64,7 +63,7 @@ export async function writeLocales(
     removed,
     previousDefault,
     nextDefault,
-  }: Omit<ReturnType<typeof planLocales>, "problem">,
+  }: Omit<ReturnType<typeof planLocales>, "problems">,
 ) {
   if (added.length > 0) {
     await tx

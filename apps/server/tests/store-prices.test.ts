@@ -368,16 +368,79 @@ describe.concurrent("Store prices", () => {
       }),
       stores({ storeId: unpriced.id }).patch({
         prices: { copyFrom: unknown },
+        locales: { add: ["de"] },
       }),
     ]);
     expect(shared.error).toMatchObject({
       status: 422,
       value: { code: "STORE_NOT_FOUND", ids: [foreign.id] },
     });
-    expect(copied.error).toMatchObject({
-      status: 422,
-      value: { code: "STORE_NOT_FOUND", ids: [unknown] },
-    });
+    expect(problemsOf(copied.error)).toEqual([
+      expect.objectContaining({
+        field: "prices",
+        code: "STORE_NOT_FOUND",
+        ids: [unknown],
+      }),
+      expect.objectContaining({
+        field: "locales.add",
+        code: "STORE_LOCALE_OFFLINE",
+      }),
+    ]);
+  });
+
+  test("checks a price edit against the prices a store has once it is locked", async () => {
+    for (const _ of [1, 2, 3]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each round races one edit against one change of prices
+      const [base, own] = await Promise.all([createStore(), createStore()]);
+      const { product, variant } = await createProduct([
+        { storeId: base.id, amount: 500 },
+      ]);
+      const [created, joined] = await Promise.all([
+        editPrices(product, variant.id, {
+          create: [{ storeId: own.id, amount: 700 }],
+        }),
+        stores({ storeId: own.id }).patch({ prices: { shareWith: base.id } }),
+      ]);
+      expect(joined.error).toBeNull();
+      if (created.error) {
+        expect(created.error).toMatchObject({
+          status: 409,
+          value: { code: "PRICE_ALREADY_EXISTS", ids: [variant.id, own.id] },
+        });
+      }
+      expect(await pricesOf(product.id)).toMatchObject({
+        [base.id]: 500,
+        [own.id]: 500,
+      });
+    }
+  });
+
+  test("copies a store's prices while products it prices are deleted", async () => {
+    for (const _ of [1, 2, 3]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each round races one copy against the deletes
+      const base = await createStore();
+      const made = await Promise.all(
+        Array.from({ length: 4 }, () =>
+          createProduct([{ storeId: base.id, amount: 300 }]),
+        ),
+      );
+      const [copy, ...deleted] = await Promise.all([
+        stores.post({
+          name: `Shop ${randomLowerString(8)}`,
+          handle: `shop-${randomLowerString(10)}`,
+          locales: [LOCALE],
+          defaultLocale: LOCALE,
+          currency: "EUR",
+          prices: { copyFrom: base.id },
+        }),
+        ...made.map(({ product }) => products({ id: product.id }).delete()),
+      ]);
+      expect(copy.error).toBeNull();
+      for (const { error } of deleted) {
+        expect(error).toBeNull();
+      }
+    }
+    await expectNoDrift(testDb);
   });
 
   test("sells a store in the currency of its prices only", async () => {
@@ -629,6 +692,25 @@ describe.concurrent("Store prices", () => {
     for (const { data } of shelves) {
       expect(data?.map(({ priceMin }) => priceMin)).toEqual(amounts);
     }
+    await expectNoDrift(testDb);
+  });
+
+  test("lists every new product in every store that changes its prices, whichever commits first", async () => {
+    const [base, ...others] = await Promise.all(
+      Array.from({ length: 5 }, () => createStore()),
+    );
+    expectDefined(base);
+    await Promise.all(
+      Array.from({ length: 16 }, (_, index) => {
+        const store = others[index % 4];
+        expectDefined(store);
+        return index % 4 === 0
+          ? stores({ storeId: store.id }).patch({
+              prices: { shareWith: base.id },
+            })
+          : createProduct([{ storeId: base.id, amount: 100 + index }]);
+      }),
+    );
     await expectNoDrift(testDb);
   });
 
