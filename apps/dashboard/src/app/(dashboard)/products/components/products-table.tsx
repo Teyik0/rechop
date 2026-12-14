@@ -544,7 +544,17 @@ export function ProductsTable({
                       )}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      <Price {...product} currency={store.currency} />
+                      {product.carried && product.priceMin === null ? (
+                        <Badge
+                          className="border-warning/40 text-warning"
+                          title={`${store.name} prices none of the variants sold alone: it does not sell this product.`}
+                          variant="outline"
+                        >
+                          No price
+                        </Badge>
+                      ) : (
+                        <Price {...product} currency={store.currency} />
+                      )}
                     </TableCell>
                   </>
                 ) : null}
