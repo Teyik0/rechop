@@ -163,8 +163,11 @@ export const discountService = {
           tx
             .select({
               currency: orderTable.currency,
-              discountGiven: sql<number>`sum(${orderTable.discountAmount})::int`,
-              revenue: sql<number>`sum(${orderTable.totalAmount})::int`,
+              discountGiven:
+                sql<number>`sum(${orderTable.discountAmount})`.mapWith(Number),
+              revenue: sql<number>`sum(${orderTable.totalAmount})`.mapWith(
+                Number,
+              ),
             })
             .from(orderTable)
             .where(recent)

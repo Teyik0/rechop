@@ -140,6 +140,50 @@ describe.concurrent("orders revenue", () => {
     });
   });
 
+  test("keeps a currency last paid before the period, with an empty series", async () => {
+    const userId = await createTestUser(testDb);
+    await createTestOrder(testDb, userId, "PAID", {
+      currency: "CHF",
+      totalAmount: 900,
+      createdAt: daysAgo(200),
+    });
+    const { data } = await admin.orders.revenue.get({
+      query: { period: "7d" },
+    });
+    const francs = data?.currencies.find(({ currency }) => currency === "CHF");
+    expect(francs?.days).toHaveLength(7);
+    expect(francs?.days.every(({ revenue }) => revenue === 0)).toBe(true);
+  });
+
+  test("sums amounts past the 32-bit integer range", async () => {
+    const userId = await createTestUser(testDb);
+    await Promise.all(
+      [0, 1].map(() =>
+        createTestOrder(testDb, userId, "PAID", {
+          currency: "GBP",
+          subtotalAmount: 2_000_000_000,
+          totalAmount: 2_000_000_000,
+        }),
+      ),
+    );
+    const [revenue, facets] = await Promise.all([
+      admin.orders.revenue.get({ query: { period: "7d" } }),
+      admin.orders.facets.get({ query: { userId } }),
+    ]);
+    expect(
+      revenue.data?.currencies
+        .find(({ currency }) => currency === "GBP")
+        ?.days.at(-1),
+    ).toEqual({
+      date: shopDate(new Date()),
+      revenue: 4_000_000_000,
+      orders: 2,
+    });
+    expect(facets.data?.revenue).toEqual([
+      { currency: "GBP", amount: 4_000_000_000, orders: 2 },
+    ]);
+  });
+
   test("rejects a missing or unknown period", async () => {
     const results = await Promise.all([
       admin.orders.revenue.get({ query: { period: "1y" as "7d" } }),

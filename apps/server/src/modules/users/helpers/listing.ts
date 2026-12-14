@@ -37,7 +37,7 @@ export const listColumns = {
   totalSpent: perCurrency<sales>(
     paidOrders({
       currency: orderTable.currency,
-      amount: sql<number>`sum(${orderTable.totalAmount})::int`.as("amount"),
+      amount: sql<number>`sum(${orderTable.totalAmount})`.as("amount"),
       orders: sql<number>`count(*)::int`.as("orders"),
     }).groupBy(orderTable.currency),
   ),

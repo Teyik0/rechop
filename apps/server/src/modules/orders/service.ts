@@ -668,7 +668,9 @@ export const orderService = {
     const counted = (...where: (SQL | undefined)[]) =>
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
-      sql<number>`coalesce(sum(${totalAmount}) filter (where ${where}), 0)::int`;
+      sql<number>`coalesce(sum(${totalAmount}) filter (where ${where}), 0)`.mapWith(
+        Number,
+      );
     const searched = listFilter({ q, userId, inventoryId, discountId });
     const days = OrderModel.REVENUE_DAYS["30d"];
     const recent = gte(createdAt, sinceShopDay(days - 1));
@@ -768,7 +770,9 @@ export const orderService = {
           .select({
             currency: sql<OrderModel.orderResult["currency"]>`sold.currency`,
             date: sql`day::date::text`.mapWith((day) => new Date(String(day))),
-            revenue: sql<number>`coalesce(sum(${totalAmount}), 0)::int`,
+            revenue: sql<number>`coalesce(sum(${totalAmount}), 0)`.mapWith(
+              Number,
+            ),
             orders: count(id),
           })
           .from(
@@ -780,7 +784,7 @@ export const orderService = {
                   tx
                     .select({ currency: orderTable.currency })
                     .from(orderTable)
-                    .where(since),
+                    .where(paidStatus),
                 )}) as sold`,
           )
           .leftJoin(
