@@ -89,6 +89,13 @@ type Approval = Extract<
 
 export const chatStorage = localStoragePersistence({ keyPrefix: "chat:" });
 
+const normalizeLegacyChartInput = (input: unknown) => {
+  if (typeof input !== "object" || input === null || !("unit" in input)) {
+    return input;
+  }
+  return input.unit === "cents" ? { ...input, unit: "EUR" } : input;
+};
+
 const SUGGESTIONS = [
   "Which products are low on stock?",
   "Summarize this week's orders",
@@ -423,12 +430,13 @@ export function ChatPanel({ userId }: { userId: string }) {
                     );
                   }
                   if (part.type === "tool-call") {
+                    const input = normalizeLegacyChartInput(part.input);
                     if (
                       part.name === "render_chart" &&
                       part.output?.rendered === true &&
-                      Value.Check(McpModel.chart, part.input)
+                      Value.Check(McpModel.chart, input)
                     ) {
-                      return <ChatChart key={part.id} {...part.input} />;
+                      return <ChatChart key={part.id} {...input} />;
                     }
                     if (
                       approvals.some(({ toolCallId }) => toolCallId === part.id)
