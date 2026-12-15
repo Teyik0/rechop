@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "9b02c94c-c3cb-41f6-9acf-500e54bcffba",
+  "id": "5f157e8c-2fa3-44d6-a539-d0f9700e5b4e",
   "prevIds": [
     "61119ff8-2eff-41a1-815c-2943feef4060"
   ],
@@ -19,26 +19,6 @@
       ],
       "reads": [
         "n|sch|public"
-      ]
-    },
-    {
-      "statementType": "create_table",
-      "statementTarget": [
-        "table",
-        "public",
-        "PriceListListing"
-      ],
-      "writes": [
-        "s|tbl|public.PriceListListing",
-        "n|tbl|public.PriceListListing",
-        "e|tbl|public.PriceListListing",
-        "n|rel|public.PriceListListing",
-        "n|type|public.PriceListListing",
-        "n|rel|public.PriceListListing_pkey"
-      ],
-      "reads": [
-        "n|sch|public",
-        "n|enum|public.StockState"
       ]
     },
     {
@@ -78,6 +58,26 @@
       ],
       "reads": [
         "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreListing"
+      ],
+      "writes": [
+        "s|tbl|public.StoreListing",
+        "n|tbl|public.StoreListing",
+        "e|tbl|public.StoreListing",
+        "n|rel|public.StoreListing",
+        "n|type|public.StoreListing",
+        "n|rel|public.StoreListing_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.StockState"
       ]
     },
     {
@@ -280,70 +280,6 @@
       "statementTarget": [
         "index",
         "public",
-        "PriceListListing",
-        "PriceListListing_productId_idx"
-      ],
-      "writes": [
-        "s|idx|public.PriceListListing_productId_idx",
-        "n|idx|public.PriceListListing_productId_idx",
-        "e|idx|public.PriceListListing_productId_idx",
-        "n|rel|public.PriceListListing_productId_idx"
-      ],
-      "reads": [
-        "n|tbl|public.PriceListListing",
-        "n|sch|public",
-        "n|col|public.PriceListListing.productId"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "PriceListListing",
-        "PriceListListing_priceListId_priceMin_productId_idx"
-      ],
-      "writes": [
-        "s|idx|public.PriceListListing_priceListId_priceMin_productId_idx",
-        "n|idx|public.PriceListListing_priceListId_priceMin_productId_idx",
-        "e|idx|public.PriceListListing_priceListId_priceMin_productId_idx",
-        "n|rel|public.PriceListListing_priceListId_priceMin_productId_idx"
-      ],
-      "reads": [
-        "n|tbl|public.PriceListListing",
-        "n|sch|public",
-        "n|col|public.PriceListListing.priceListId",
-        "n|col|public.PriceListListing.priceMin",
-        "n|col|public.PriceListListing.productId"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
-        "PriceListListing",
-        "PriceListListing_priceListId_priceMax_productId_idx"
-      ],
-      "writes": [
-        "s|idx|public.PriceListListing_priceListId_priceMax_productId_idx",
-        "n|idx|public.PriceListListing_priceListId_priceMax_productId_idx",
-        "e|idx|public.PriceListListing_priceListId_priceMax_productId_idx",
-        "n|rel|public.PriceListListing_priceListId_priceMax_productId_idx"
-      ],
-      "reads": [
-        "n|tbl|public.PriceListListing",
-        "n|sch|public",
-        "n|col|public.PriceListListing.priceListId",
-        "n|col|public.PriceListListing.priceMax",
-        "n|col|public.PriceListListing.productId"
-      ]
-    },
-    {
-      "statementType": "create_index",
-      "statementTarget": [
-        "index",
-        "public",
         "PriceList",
         "PriceList_id_organizationId_key"
       ],
@@ -406,6 +342,70 @@
       "statementTarget": [
         "index",
         "public",
+        "StoreListing",
+        "StoreListing_productId_idx"
+      ],
+      "writes": [
+        "s|idx|public.StoreListing_productId_idx",
+        "n|idx|public.StoreListing_productId_idx",
+        "e|idx|public.StoreListing_productId_idx",
+        "n|rel|public.StoreListing_productId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.StoreListing",
+        "n|sch|public",
+        "n|col|public.StoreListing.productId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "StoreListing",
+        "StoreListing_storeId_priceMin_productId_idx"
+      ],
+      "writes": [
+        "s|idx|public.StoreListing_storeId_priceMin_productId_idx",
+        "n|idx|public.StoreListing_storeId_priceMin_productId_idx",
+        "e|idx|public.StoreListing_storeId_priceMin_productId_idx",
+        "n|rel|public.StoreListing_storeId_priceMin_productId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.StoreListing",
+        "n|sch|public",
+        "n|col|public.StoreListing.storeId",
+        "n|col|public.StoreListing.priceMin",
+        "n|col|public.StoreListing.productId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "StoreListing",
+        "StoreListing_storeId_priceMax_productId_idx"
+      ],
+      "writes": [
+        "s|idx|public.StoreListing_storeId_priceMax_productId_idx",
+        "n|idx|public.StoreListing_storeId_priceMax_productId_idx",
+        "e|idx|public.StoreListing_storeId_priceMax_productId_idx",
+        "n|rel|public.StoreListing_storeId_priceMax_productId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.StoreListing",
+        "n|sch|public",
+        "n|col|public.StoreListing.storeId",
+        "n|col|public.StoreListing.priceMax",
+        "n|col|public.StoreListing.productId"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
         "Store",
         "Store_priceListId_idx"
       ],
@@ -440,56 +440,6 @@
         "n|sch|public",
         "n|col|public.ProductVariant.productId",
         "n|col|public.ProductVariant.id"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "PriceListListing"
-      ],
-      "writes": [
-        "s|fk|public.PriceListListing.PriceListListing_priceListId_fkey",
-        "n|fk|public.PriceListListing.PriceListListing_priceListId_fkey",
-        "e|fk|public.PriceListListing.PriceListListing_priceListId_fkey",
-        "n|con|public.PriceListListing.PriceListListing_priceListId_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.PriceListListing",
-        "n|sch|public",
-        "n|tbl|public.PriceList",
-        "n|sch|public",
-        "n|col|public.PriceListListing.priceListId",
-        "n|col|public.PriceListListing.organizationId",
-        "n|col|public.PriceList.id",
-        "n|col|public.PriceList.organizationId",
-        "e|uniqueness|public.PriceList.id.organizationId"
-      ]
-    },
-    {
-      "statementType": "create_fk",
-      "statementTarget": [
-        "table",
-        "public",
-        "PriceListListing"
-      ],
-      "writes": [
-        "s|fk|public.PriceListListing.PriceListListing_productId_fkey",
-        "n|fk|public.PriceListListing.PriceListListing_productId_fkey",
-        "e|fk|public.PriceListListing.PriceListListing_productId_fkey",
-        "n|con|public.PriceListListing.PriceListListing_productId_fkey"
-      ],
-      "reads": [
-        "n|tbl|public.PriceListListing",
-        "n|sch|public",
-        "n|tbl|public.Product",
-        "n|sch|public",
-        "n|col|public.PriceListListing.productId",
-        "n|col|public.PriceListListing.organizationId",
-        "n|col|public.Product.id",
-        "n|col|public.Product.organizationId",
-        "e|uniqueness|public.Product.id.organizationId"
       ]
     },
     {
@@ -570,6 +520,56 @@
       "statementTarget": [
         "table",
         "public",
+        "StoreListing"
+      ],
+      "writes": [
+        "s|fk|public.StoreListing.StoreListing_storeId_fkey",
+        "n|fk|public.StoreListing.StoreListing_storeId_fkey",
+        "e|fk|public.StoreListing.StoreListing_storeId_fkey",
+        "n|con|public.StoreListing.StoreListing_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.StoreListing",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.StoreListing.storeId",
+        "n|col|public.StoreListing.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreListing"
+      ],
+      "writes": [
+        "s|fk|public.StoreListing.StoreListing_productId_fkey",
+        "n|fk|public.StoreListing.StoreListing_productId_fkey",
+        "e|fk|public.StoreListing.StoreListing_productId_fkey",
+        "n|con|public.StoreListing.StoreListing_productId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.StoreListing",
+        "n|sch|public",
+        "n|tbl|public.Product",
+        "n|sch|public",
+        "n|col|public.StoreListing.productId",
+        "n|col|public.StoreListing.organizationId",
+        "n|col|public.Product.id",
+        "n|col|public.Product.organizationId",
+        "e|uniqueness|public.Product.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
         "Store"
       ],
       "writes": [
@@ -620,24 +620,6 @@
       "statementTarget": [
         "table",
         "public",
-        "PriceListListing"
-      ],
-      "writes": [
-        "s|pol|public.PriceListListing.tenant",
-        "n|pol|public.PriceListListing.tenant",
-        "e|pol|public.PriceListListing.tenant"
-      ],
-      "reads": [
-        "n|tbl|public.PriceListListing",
-        "n|sch|public",
-        "e|rls|public.PriceListListing"
-      ]
-    },
-    {
-      "statementType": "create_policy",
-      "statementTarget": [
-        "table",
-        "public",
         "PriceList"
       ],
       "writes": [
@@ -668,18 +650,27 @@
         "n|sch|public",
         "e|rls|public.Price"
       ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "StoreListing"
+      ],
+      "writes": [
+        "s|pol|public.StoreListing.tenant",
+        "n|pol|public.StoreListing.tenant",
+        "e|pol|public.StoreListing.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.StoreListing",
+        "n|sch|public",
+        "e|rls|public.StoreListing"
+      ]
     }
   ],
   "deltas": [
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "name": "PriceListListing",
-        "isRlsEnabled": true,
-        "entityType": "tables"
-      }
-    },
     {
       "op": "create",
       "row": {
@@ -702,112 +693,9 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "PriceListListing",
-        "name": "priceListId",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceListListing",
-        "name": "productId",
-        "type": "uuid",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceListListing",
-        "name": "organizationId",
-        "type": "text",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": "nullif(current_setting('app.organization_id', true), '')",
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceListListing",
-        "name": "stockState",
-        "type": "StockState",
-        "typeSchema": "public",
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceListListing",
-        "name": "variantCount",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceListListing",
-        "name": "priceMin",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceListListing",
-        "name": "priceMax",
-        "type": "integer",
-        "typeSchema": null,
-        "notNull": true,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
+        "name": "StoreListing",
+        "isRlsEnabled": true,
+        "entityType": "tables"
       }
     },
     {
@@ -958,6 +846,118 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "StoreListing",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreListing",
+        "name": "productId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreListing",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreListing",
+        "name": "stockState",
+        "type": "StockState",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreListing",
+        "name": "variantCount",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreListing",
+        "name": "priceMin",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreListing",
+        "name": "priceMax",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "Store",
         "name": "priceListId",
         "type": "uuid",
@@ -984,106 +984,6 @@
         "generated": null,
         "identity": null,
         "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceListListing",
-        "name": "PriceListListing_productId_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "productId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceListListing",
-        "name": "PriceListListing_priceListId_priceMin_productId_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "priceListId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "priceMin",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "productId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "PriceListListing",
-        "name": "PriceListListing_priceListId_priceMax_productId_idx",
-        "nameExplicit": true,
-        "columns": [
-          {
-            "value": "priceListId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "priceMax",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          },
-          {
-            "value": "productId",
-            "isExpression": false,
-            "asc": true,
-            "nullsFirst": false,
-            "opclass": null
-          }
-        ],
-        "isUnique": false,
-        "where": null,
-        "with": "",
-        "method": "btree",
-        "concurrently": false,
-        "entityType": "indexes"
       }
     },
     {
@@ -1176,12 +1076,12 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "Store",
-        "name": "Store_priceListId_idx",
+        "table": "StoreListing",
+        "name": "StoreListing_productId_idx",
         "nameExplicit": true,
         "columns": [
           {
-            "value": "priceListId",
+            "value": "productId",
             "isExpression": false,
             "asc": true,
             "nullsFirst": false,
@@ -1200,44 +1100,100 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "PriceListListing",
-        "name": "PriceListListing_priceListId_fkey",
+        "table": "StoreListing",
+        "name": "StoreListing_storeId_priceMin_productId_idx",
         "nameExplicit": true,
         "columns": [
-          "priceListId",
-          "organizationId"
+          {
+            "value": "storeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "priceMin",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "productId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
         ],
-        "schemaTo": "public",
-        "tableTo": "PriceList",
-        "columnsTo": [
-          "id",
-          "organizationId"
-        ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
       }
     },
     {
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "PriceListListing",
-        "name": "PriceListListing_productId_fkey",
+        "table": "StoreListing",
+        "name": "StoreListing_storeId_priceMax_productId_idx",
         "nameExplicit": true,
         "columns": [
-          "productId",
-          "organizationId"
+          {
+            "value": "storeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "priceMax",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "productId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
         ],
-        "schemaTo": "public",
-        "tableTo": "Product",
-        "columnsTo": [
-          "id",
-          "organizationId"
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Store",
+        "name": "Store_priceListId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "priceListId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
         ],
-        "onUpdate": "NO ACTION",
-        "onDelete": "CASCADE",
-        "entityType": "fks"
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
       }
     },
     {
@@ -1308,6 +1264,50 @@
       "op": "create",
       "row": {
         "schema": "public",
+        "table": "StoreListing",
+        "name": "StoreListing_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreListing",
+        "name": "StoreListing_productId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "productId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Product",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
         "table": "Store",
         "name": "Store_priceListId_fkey",
         "nameExplicit": true,
@@ -1352,11 +1352,11 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "PriceListListing",
-        "name": "PriceListListing_pkey",
+        "table": "Price",
+        "name": "Price_pkey",
         "columns": [
           "priceListId",
-          "productId"
+          "variantId"
         ],
         "nameExplicit": true,
         "entityType": "pks"
@@ -1366,11 +1366,11 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "Price",
-        "name": "Price_pkey",
+        "table": "StoreListing",
+        "name": "StoreListing_pkey",
         "columns": [
-          "priceListId",
-          "variantId"
+          "storeId",
+          "productId"
         ],
         "nameExplicit": true,
         "entityType": "pks"
@@ -1393,16 +1393,6 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "PriceListListing",
-        "name": "PriceListListing_price_check",
-        "value": "\"variantCount\" > 0 and \"priceMin\" <= \"priceMax\"",
-        "entityType": "checks"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
         "table": "Price",
         "name": "Price_amount_check",
         "value": "\"amount\" between 0 and 99999999",
@@ -1413,16 +1403,10 @@
       "op": "create",
       "row": {
         "schema": "public",
-        "table": "PriceListListing",
-        "name": "tenant",
-        "as": "PERMISSIVE",
-        "for": "ALL",
-        "roles": [
-          "public"
-        ],
-        "using": "\"PriceListListing\".\"organizationId\" = (select current_setting('app.organization_id', true))",
-        "withCheck": null,
-        "entityType": "policies"
+        "table": "StoreListing",
+        "name": "StoreListing_price_check",
+        "value": "(\"priceMin\" is null) = (\"variantCount\" = 0) and (\"priceMax\" is null) = (\"variantCount\" = 0) and (\"variantCount\" = 0 or \"priceMin\" <= \"priceMax\")",
+        "entityType": "checks"
       }
     },
     {
@@ -1453,6 +1437,22 @@
           "public"
         ],
         "using": "\"Price\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "StoreListing",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"StoreListing\".\"organizationId\" = (select current_setting('app.organization_id', true))",
         "withCheck": null,
         "entityType": "policies"
       }

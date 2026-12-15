@@ -96,6 +96,17 @@ const BUNDLE_FAILURES = [
   BundleOptionTwice,
 ] as const;
 
+const lockBundlePrices = async (
+  tx: Tx,
+  vOps: ProductModel.bundleVariantOperations,
+  resulting: ReturnType<typeof resultingVariants>,
+) => {
+  const refused = await lockPricedStores(tx, vOps);
+  return refused instanceof Error
+    ? refused
+    : surchargeProblem(resulting, await storeCurrencies(tx));
+};
+
 const nameProblems = (
   locales: LockedLocales,
   vOps: ProductModel.bundleVariantOperations,
@@ -304,9 +315,9 @@ export async function postBundle(
         if (untranslated) {
           return untranslated;
         }
-        const unknownList = await lockPricedStores(tx, vOps);
-        if (unknownList instanceof Error) {
-          return unknownList;
+        const priceProblem = await lockBundlePrices(tx, vOps, resulting);
+        if (priceProblem) {
+          return priceProblem;
         }
         const locked = await lockBundleWrite(tx, {
           bundleVariantIds: [],
@@ -517,9 +528,13 @@ async function lockBundlePatch(
   if (untranslated) {
     return untranslated;
   }
-  const unknownList = await lockPricedStores(tx, vOps);
-  if (unknownList instanceof Error) {
-    return unknownList;
+  const priceProblem = await lockBundlePrices(
+    tx,
+    vOps,
+    resultingVariants(current.variants, vOps),
+  );
+  if (priceProblem) {
+    return priceProblem;
   }
   const checked = [
     ...new Set([...kept.map((option) => option.variantId), ...sent]),

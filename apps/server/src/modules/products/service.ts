@@ -443,10 +443,15 @@ export const productService = {
           ? await tx
               .select({ id: priceListListingTable.productId })
               .from(priceListListingTable)
+              .innerJoin(
+                productTable,
+                eq(productTable.id, priceListListingTable.productId),
+              )
               .where(
                 and(
                   eq(priceListListingTable.priceListId, store.priceListId),
                   inArray(priceListListingTable.productId, packs),
+                  eq(productTable.status, "PUBLISHED"),
                 ),
               )
           : [];

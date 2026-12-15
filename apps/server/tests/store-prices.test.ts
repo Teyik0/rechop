@@ -10,7 +10,9 @@ import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
+import { eq } from "drizzle-orm";
 
+import { priceListTable, productTable, storeTable } from "../drizzle/schema";
 import { spiceWorldStoreId, testDb } from "./setup";
 import {
   createMember,
@@ -28,6 +30,7 @@ import {
   named,
   ownStock,
   randomLowerString,
+  runBlocked,
   shippingAddress,
   shopOrigin,
   translated,
@@ -1098,5 +1101,125 @@ describe.concurrent("Store prices", () => {
       value: { code: "INVALID_BUNDLE", field: "variants" },
     });
     await expectNoDrift(testDb);
+  });
+
+  test("re-checks a pack surcharge's currencies under the write lock", async () => {
+    const [euros, other, dollars] = await Promise.all([
+      createStore(),
+      createStore(),
+      createStore({ currency: "USD" }),
+    ]);
+    const { variant } = await createProduct([
+      { storeId: spiceWorldStoreId, amount: 400 },
+    ]);
+    const [usdList] = await testDb.db
+      .select({ priceListId: storeTable.priceListId })
+      .from(storeTable)
+      .where(eq(storeTable.id, dollars.id));
+    const [eurStore] = await testDb.db
+      .select({ priceListId: storeTable.priceListId })
+      .from(storeTable)
+      .where(eq(storeTable.id, euros.id));
+    expectDefined(usdList);
+    expectDefined(eurStore);
+    const outcome = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: storeTable.id })
+          .from(storeTable)
+          .where(eq(storeTable.id, euros.id))
+          .for("update"),
+      () =>
+        products.post({
+          kind: "BUNDLE",
+          translations: translated(`duo ${randomLowerString(8)}`),
+          status: "DRAFT",
+          images: [{ position: 0, file: file(image) }],
+          variants: [
+            {
+              prices: [
+                { storeId: euros.id, amount: 1000 },
+                { storeId: other.id, amount: 1100 },
+              ],
+              names: named("duo"),
+              slots: [
+                {
+                  quantity: 1,
+                  options: [{ variantId: variant.id, priceDelta: 200 }],
+                },
+              ],
+            },
+          ],
+        }),
+      async (tx) => {
+        await tx
+          .update(storeTable)
+          .set({ currency: "USD", priceListId: usdList.priceListId })
+          .where(eq(storeTable.id, euros.id));
+        await tx
+          .delete(priceListTable)
+          .where(eq(priceListTable.id, eurStore.priceListId));
+      },
+    );
+    expect(outcome.error).toMatchObject({
+      status: 400,
+      value: { code: "INVALID_BUNDLE", field: "variants" },
+    });
+    await expectNoDrift(testDb);
+  });
+
+  test("rolls back a copy when a product gets its first price in the source list meanwhile", async () => {
+    const base = await createStore();
+    const { product } = await createProduct([
+      { storeId: base.id, amount: 500 },
+    ]);
+    const copy = await createStore();
+    const outcome = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: productTable.id })
+          .from(productTable)
+          .where(eq(productTable.id, product.id))
+          .for("update"),
+      () =>
+        stores({ storeId: copy.id }).patch({ prices: { copyFrom: base.id } }),
+      async () => {
+        await createProduct([{ storeId: base.id, amount: 700 }]);
+      },
+    );
+    expect(outcome.error).toMatchObject({
+      status: 409,
+      value: { code: "CATALOG_BUSY" },
+    });
+    expect(await pricesOf(product.id)).toEqual({ [base.id]: 500 });
+    await expectNoDrift(testDb);
+  });
+
+  test("serves 404 when only a draft pack prices a product in the store", async () => {
+    const other = await createStore();
+    const { product, variant } = await createProduct([
+      { storeId: other.id, amount: 500 },
+    ]);
+    const { error: created } = await products.post({
+      kind: "BUNDLE",
+      translations: translated(`draft ${randomLowerString(8)}`),
+      status: "DRAFT",
+      images: [{ position: 0, file: file(image) }],
+      variants: [
+        {
+          prices: [{ storeId: spiceWorldStoreId, amount: 900 }],
+          names: named("draft box"),
+          slots: [{ quantity: 1, options: [{ variantId: variant.id }] }],
+        },
+      ],
+    });
+    expect(created).toBeNull();
+    const { error: hidden } = await anyone
+      .stores({ storeId: spiceWorldStoreId })
+      .products({ id: product.id })
+      .get(query);
+    expect(hidden?.status).toBe(404);
   });
 });
