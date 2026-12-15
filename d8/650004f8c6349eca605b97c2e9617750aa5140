@@ -1,0 +1,76 @@
+apps/server/package.json
+  s_866910c7265f19::t_af964c1c27ab01 14
+apps/storefront/src/server.ts
+  s_866910c7265f19::t_252bfa723d617d 13-18
+apps/dashboard/src/lib/api.ts
+  s_866910c7265f19::t_c873d6af675bf6 29,50-63
+  s_866910c7265f19::t_2cb568bd6235d5 24-28,30-32
+  s_866910c7265f19::t_aa93edb51906b5 64-65
+apps/server/src/index.ts
+  s_866910c7265f19::t_63916ed429ff0f 39-42,50-57
+apps/storefront/src/lib/api.ts
+  s_866910c7265f19::t_9b75bb06ee37ec 7-12
+apps/dashboard/package.json
+  s_866910c7265f19::t_fc827a34a8797c 8
+apps/storefront/src/lib/auth.ts
+  s_866910c7265f19::t_25e922c68bd949 18,30,49,52-58
+  s_866910c7265f19::t_18415ba7ac7794 28-29,31
+apps/dashboard/src/lib/env.ts
+  s_866910c7265f19::t_93a2346a1f53d6 8,14
+scripts/start.ts
+  s_866910c7265f19::t_3abd8baab14e9a 23
+  s_866910c7265f19::t_d9e7b86a6e9838 20-22
+  s_866910c7265f19::t_eaf776c84be095 24-26
+  s_866910c7265f19::t_d6af970337a51f 1-19
+infra/gateway.ts
+  s_866910c7265f19::t_d01daee8c02737 17-24
+  s_866910c7265f19::t_30af85b86521e9 10
+  s_866910c7265f19::t_9d0f9ad751a18a 38-51
+  s_866910c7265f19::t_1ef9ed9711c417 32-34
+  s_866910c7265f19::t_06d256994f49a7 1-9,11-16,25-31,35-37,52-66
+infra/README.md
+  s_866910c7265f19::t_b1267b02dfcaca 1-97
+apps/storefront/src/lib/env.ts
+  s_866910c7265f19::t_8b5e7a00541947 8,15
+apps/storefront/package.json
+  s_866910c7265f19::t_9bd5d2f755c9d2 11
+package.json
+  s_866910c7265f19::t_b0145e770502a1 61-63
+  s_866910c7265f19::t_e1b665676fba2c 11-13
+  s_866910c7265f19::t_db2f5a36b9e049 57-58
+apps/server/src/client.ts
+  s_866910c7265f19::t_19d48d6167a987 11-13,33,59-63
+  s_866910c7265f19::t_9f4d33cfc3f113 7-10
+apps/dashboard/src/server.ts
+  s_866910c7265f19::t_d12cfaaccafe00 8-13
+.gitignore
+  s_866910c7265f19::t_a7030941f4d533 75-76
+bun.lock
+  s_866910c7265f19::t_50059edc9718bf 8,10,171
+infra/env.ts
+  s_866910c7265f19::t_fc89105399cdc7 1-16
+infra/tsconfig.json
+  s_866910c7265f19::t_85880fb6eae8a5 1-4
+patches/@teyik0%2Ffurin@0.9.0-alpha.14.patch
+  s_866910c7265f19::t_ce5655d45de530 1-40
+scripts/build-vps.ts
+  s_866910c7265f19::t_ec9ee43957942a 1-21
+tsconfig.json
+  s_866910c7265f19::t_85b5f68eed5eb5 19-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d8650004f8c6349eca605b97c2e9617750aa5140",
+  "prompts": {},
+  "sessions": {
+    "s_866910c7265f19": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d89ab641effeKacUzokPSZXSn1",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
