@@ -16,11 +16,11 @@ import {
   listingDrift,
   orderDiscountDrift,
   orderNumberDrift,
+  priceListListingDrift,
   reservedDrift,
-  storeListingDrift,
   usageDrift,
 } from "./utils/drift";
-import { serveShopHosts } from "./utils/stores";
+import { serveShopHosts, shopPriceListId } from "./utils/stores";
 
 setFileTypeDetector(fileTypeFromBlob);
 
@@ -33,6 +33,10 @@ export const testDb = await createTestDatabase(
 );
 
 export const spiceWorldStoreId = await serveShopHosts(testDb);
+export const spiceWorldPriceListId = await shopPriceListId(
+  testDb,
+  spiceWorldStoreId,
+);
 
 export const priced = (amount: number) => [
   { storeId: spiceWorldStoreId, amount },
@@ -55,7 +59,7 @@ afterAll(async () => {
   try {
     expect({
       listing: await listingDrift(testDb),
-      storeListing: await storeListingDrift(testDb),
+      priceListListing: await priceListListingDrift(testDb),
       usage: await usageDrift(testDb),
       reserved: await reservedDrift(testDb),
       discountUsed: await discountUsedDrift(testDb),
@@ -66,7 +70,7 @@ afterAll(async () => {
       orderNumber: await orderNumberDrift(testDb),
     }).toEqual({
       listing: [],
-      storeListing: [],
+      priceListListing: [],
       usage: [],
       reserved: [],
       discountUsed: [],

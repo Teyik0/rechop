@@ -855,13 +855,13 @@ describe.concurrent("Promotions", () => {
     const stale = await api.account.cart.checkout.post({
       shippingAddress,
       locale: LOCALE,
-      expectedTotal: cart.totalAmount + 100,
+      expected: { total: cart.totalAmount + 100, currency: cart.currency },
     });
     expect(stale.error?.value).toMatchObject({ code: "PRICE_CHANGED" });
     const { data, error } = await api.account.cart.checkout.post({
       shippingAddress,
       locale: LOCALE,
-      expectedTotal: cart.totalAmount,
+      expected: { total: cart.totalAmount, currency: cart.currency },
     });
     expect(error).toBeNull();
     expect(data?.order.totalAmount).toBe(cart.totalAmount);
