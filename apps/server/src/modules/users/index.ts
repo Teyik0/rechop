@@ -29,7 +29,7 @@ export const userRouter = new Elysia({
       mcp: {
         name: "list_users",
         description:
-          "List customers and admins. Search by name or email, filter by role, ban or orders, sort by spend or activity.",
+          "List customers and admins. Search by name or email, filter by role, ban or orders, sort by spend in one currency (currency) or by activity.",
       },
     },
     async ({ query, organizationId }) =>

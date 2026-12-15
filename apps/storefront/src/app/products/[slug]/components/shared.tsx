@@ -1,4 +1,5 @@
 import type { stockState } from "@rechop/server/modules/inventories/model";
+import type { hostResult } from "@rechop/server/modules/stores/model";
 
 import { freeShippingAbove } from "../../../../lib/format";
 import { m } from "../../../../paraglide/messages";
@@ -31,7 +32,11 @@ export function StockLine({ state }: { state: stockState }) {
   );
 }
 
-export function Reassurance() {
+export function Reassurance({
+  currency,
+}: {
+  currency: hostResult["currency"];
+}) {
   return (
     <ul className="text-mute grid gap-1.5 text-[13px]">
       {REASSURANCE.map(([title, detail]) => {
@@ -42,7 +47,7 @@ export function Reassurance() {
             key={label}
           >
             <span>{label}</span>
-            <span>{detail({ amount: freeShippingAbove() })}</span>
+            <span>{detail({ amount: freeShippingAbove(currency) })}</span>
           </li>
         );
       })}

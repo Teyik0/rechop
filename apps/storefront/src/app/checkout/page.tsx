@@ -105,7 +105,7 @@ export const route = defineRoute("/checkout/")
               <span className="tabular-nums">
                 {line.giftOf
                   ? m.cart_line_gift()
-                  : formatPrice(line.totalPrice)}
+                  : formatPrice(line.totalPrice, cart.currency)}
               </span>
             </li>
           ))}

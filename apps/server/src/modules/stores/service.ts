@@ -181,7 +181,12 @@ export const storeService = {
     const served = await storeOfHost(host);
     const shop = served && (await liveShop(served.id));
     return shop
-      ? { id: shop.id, name: shop.name, locales: shop.locales }
+      ? {
+          id: shop.id,
+          name: shop.name,
+          currency: shop.currency,
+          locales: shop.locales,
+        }
       : new StoreNotFound();
   },
 };

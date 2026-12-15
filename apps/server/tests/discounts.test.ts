@@ -82,7 +82,7 @@ describe.concurrent("Discount routes", () => {
       targets: [],
       codes: [{ used: 0, usageLimit: null }],
       reach: { products: 0, variants: 0 },
-      stats: { orders: 0, pending: 0, discountGiven: 0, revenue: 0 },
+      stats: { orders: 0, pending: 0, discountGiven: [], revenue: [] },
     });
     const { data: read } = await api.discounts({ id: created.id }).get();
     expect(read).toEqual(created);

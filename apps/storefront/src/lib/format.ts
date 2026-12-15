@@ -1,4 +1,5 @@
 import { FREE_SHIPPING_ABOVE } from "@rechop/server/modules/orders/constants";
+import type { hostResult } from "@rechop/server/modules/stores/model";
 import { getLocale } from "@teyik0/furin";
 
 const perLocale = <T>(create: (locale: string) => T) => {
@@ -14,9 +15,14 @@ const perLocale = <T>(create: (locale: string) => T) => {
   };
 };
 
-const money = perLocale(() => new Map<string, Intl.NumberFormat>());
+const money = perLocale(
+  () => new Map<hostResult["currency"], Intl.NumberFormat>(),
+);
 
-export const formatPrice = (cents: number, currency = "EUR") => {
+export const formatPrice = (
+  cents: number,
+  currency: hostResult["currency"],
+) => {
   const formats = money();
   let format = formats.get(currency);
   if (!format) {
@@ -50,14 +56,20 @@ const month = perLocale(
 
 export const formatMonth = (date: Date) => month().format(new Date(date));
 
-const roundEur = perLocale(
-  (locale) =>
-    new Intl.NumberFormat(locale, {
-      currency: "EUR",
-      style: "currency",
-      trailingZeroDisplay: "stripIfInteger",
-    }),
+const round = perLocale(
+  () => new Map<hostResult["currency"], Intl.NumberFormat>(),
 );
 
-export const freeShippingAbove = () =>
-  roundEur().format(FREE_SHIPPING_ABOVE / 100);
+export const freeShippingAbove = (currency: hostResult["currency"]) => {
+  const formats = round();
+  let format = formats.get(currency);
+  if (!format) {
+    format = new Intl.NumberFormat(getLocale(), {
+      currency,
+      style: "currency",
+      trailingZeroDisplay: "stripIfInteger",
+    });
+    formats.set(currency, format);
+  }
+  return format.format(FREE_SHIPPING_ABOVE / 100);
+};

@@ -5,6 +5,7 @@ import type {
   publicProductResult,
 } from "@rechop/server/modules/products/model";
 import { INLINE_PICKS } from "@rechop/server/modules/products/model";
+import type { hostResult } from "@rechop/server/modules/stores/model";
 import { Link } from "@teyik0/furin/link";
 import { PackageIcon } from "lucide-react";
 import { useState } from "react";
@@ -99,11 +100,13 @@ const legendOf = (slot: Slot, position: number) => {
 };
 
 export function PackView({
+  currency,
   locale,
   pack,
   parts,
   storeId,
 }: {
+  currency: hostResult["currency"];
   locale: languageCode;
   pack: Pack;
   parts: publicListItem[];
@@ -193,6 +196,7 @@ export function PackView({
             <>
               <Contents slots={variant.slots} />
               <AddToCart
+                currency={currency}
                 locale={locale}
                 name={pack.name}
                 price={variant.fromPrice}
@@ -207,11 +211,12 @@ export function PackView({
             </a>
           ) : null}
           {variant ? <StockLine state={variant.stockState} /> : null}
-          <Reassurance />
+          <Reassurance currency={currency} />
         </div>
       </section>
       {variant?.choice ? (
         <Composer
+          currency={currency}
           key={variant.id}
           locale={locale}
           pack={pack}
@@ -226,7 +231,7 @@ export function PackView({
           </h2>
           <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
             {alone.map((part) => (
-              <ProductCard key={part.id} product={part} />
+              <ProductCard currency={currency} key={part.id} product={part} />
             ))}
           </ul>
         </section>
@@ -347,11 +352,13 @@ function Contents({ slots }: { slots: Slot[] }) {
 }
 
 function Composer({
+  currency,
   locale,
   pack,
   storeId,
   variant,
 }: {
+  currency: hostResult["currency"];
   locale: languageCode;
   pack: Pack;
   storeId: string;
@@ -413,6 +420,7 @@ function Composer({
           isChoice(slot) ? (
             <ChoiceSlot
               chosen={pickedOf(slot)}
+              currency={currency}
               key={slot.id}
               legend={legendOf(slot, position(slot))}
               locale={locale}
@@ -467,7 +475,10 @@ function Composer({
                   <span className="text-mute whitespace-nowrap">
                     {pick.delta
                       ? m.catalog_option_extra({
-                          price: formatPrice(pick.delta * pick.quantity),
+                          price: formatPrice(
+                            pick.delta * pick.quantity,
+                            currency,
+                          ),
                         })
                       : m.catalog_option_included()}
                   </span>
@@ -500,6 +511,7 @@ function Composer({
           </span>
         </p>
         <AddToCart
+          currency={variant.currency}
           locale={locale}
           missing={
             missing
@@ -522,6 +534,7 @@ const card =
 
 function ChoiceSlot({
   chosen,
+  currency,
   legend,
   locale,
   onPick,
@@ -530,6 +543,7 @@ function ChoiceSlot({
   storeId,
 }: {
   chosen: Picked[];
+  currency: hostResult["currency"];
   legend: string;
   locale: languageCode;
   onPick: (pick: Pick, quantity: number) => void;
@@ -627,6 +641,7 @@ function ChoiceSlot({
             <ul className="grid gap-2.5">
               {picks.map((pick) => (
                 <PickRow
+                  currency={currency}
                   free={slot.quantity - count}
                   image={pick.image}
                   key={pick.key}
@@ -663,6 +678,7 @@ function ChoiceSlot({
 }
 
 function PickRow({
+  currency,
   free,
   image,
   name,
@@ -671,6 +687,7 @@ function PickRow({
   quantity,
   single,
 }: {
+  currency: hostResult["currency"];
   free: number;
   image?: string;
   name: string;
@@ -695,7 +712,7 @@ function PickRow({
   ) : (
     <span className={`whitespace-nowrap ${pick.delta ? "" : "text-mute"}`}>
       {pick.delta
-        ? m.catalog_option_extra({ price: formatPrice(pick.delta) })
+        ? m.catalog_option_extra({ price: formatPrice(pick.delta, currency) })
         : m.catalog_option_included()}
     </span>
   );

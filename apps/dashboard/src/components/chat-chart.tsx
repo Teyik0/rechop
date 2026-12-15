@@ -23,8 +23,10 @@ const Swatch = ({ index }: { index: number }) => (
 );
 
 export function ChatChart({ title, kind, unit, series }: McpModel.chart) {
-  const format = unit === "cents" ? formatPrice : formatCount;
-  const short = unit === "cents" ? formatPriceShort : formatCount;
+  const format = (value: number) =>
+    unit === "count" ? formatCount(value) : formatPrice(value, unit);
+  const short = (value: number) =>
+    unit === "count" ? formatCount(value) : formatPriceShort(value, unit);
   const show = (value?: number) => (value === undefined ? "–" : format(value));
   const byLabel = series.map(
     ({ points }) => new Map(points.map(({ label, value }) => [label, value])),

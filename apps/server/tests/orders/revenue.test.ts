@@ -69,21 +69,24 @@ describe.concurrent("orders revenue", () => {
 
     const revenueOf = async (period: "7d" | "30d" | "90d") => {
       const { data } = await admin.orders.revenue.get({ query: { period } });
-      expectDefined(data);
+      const euros = data?.currencies.find(({ currency }) => currency === "EUR");
+      expectDefined(euros);
       return {
-        ...data,
-        total: data.days.reduce((sum, { revenue }) => sum + revenue, 0),
+        ...euros,
+        total: euros.days.reduce((sum, { revenue }) => sum + revenue, 0),
       };
     };
     const [week, month, quarter, facets] = await Promise.all([
       revenueOf("7d"),
       revenueOf("30d"),
       revenueOf("90d"),
-      admin.orders.facets.get({ query: {} }),
+      admin.orders.facets.get({ query: { userId } }),
     ]);
     expect(facets.data).toMatchObject({
-      revenue: month.total,
-      previousRevenue: month.previousRevenue,
+      revenue: [{ currency: "EUR", amount: month.total, orders: 6 }],
+      previousRevenue: [
+        { currency: "EUR", amount: month.previousRevenue, orders: 2 },
+      ],
       paidOrders: 6,
     });
     expect(month.days).toHaveLength(30);
@@ -106,6 +109,78 @@ describe.concurrent("orders revenue", () => {
       [7, 3800, 4000],
       [30, 7870, 8090],
       [90, 31_960, 0],
+    ]);
+  });
+
+  test("keeps each currency apart, never adding dollars to euros", async () => {
+    const userId = await createTestUser(testDb);
+    await Promise.all(
+      [700, 800].map((totalAmount) =>
+        createTestOrder(testDb, userId, "PAID", {
+          currency: "USD",
+          totalAmount,
+        }),
+      ),
+    );
+    const [revenue, facets] = await Promise.all([
+      admin.orders.revenue.get({ query: { period: "7d" } }),
+      admin.orders.facets.get({ query: { userId } }),
+    ]);
+    expect(
+      revenue.data?.currencies
+        .find(({ currency }) => currency === "USD")
+        ?.days.at(-1),
+    ).toEqual({ date: shopDate(new Date()), revenue: 1500, orders: 2 });
+    expect(revenue.data?.currencies.map(({ currency }) => currency)).toContain(
+      "EUR",
+    );
+    expect(facets.data).toMatchObject({
+      revenue: [{ currency: "USD", amount: 1500, orders: 2 }],
+      paidOrders: 2,
+    });
+  });
+
+  test("keeps a currency last paid before the period, with an empty series", async () => {
+    const userId = await createTestUser(testDb);
+    await createTestOrder(testDb, userId, "PAID", {
+      currency: "CHF",
+      totalAmount: 900,
+      createdAt: daysAgo(200),
+    });
+    const { data } = await admin.orders.revenue.get({
+      query: { period: "7d" },
+    });
+    const francs = data?.currencies.find(({ currency }) => currency === "CHF");
+    expect(francs?.days).toHaveLength(7);
+    expect(francs?.days.every(({ revenue }) => revenue === 0)).toBe(true);
+  });
+
+  test("sums amounts past the 32-bit integer range", async () => {
+    const userId = await createTestUser(testDb);
+    await Promise.all(
+      [0, 1].map(() =>
+        createTestOrder(testDb, userId, "PAID", {
+          currency: "GBP",
+          subtotalAmount: 2_000_000_000,
+          totalAmount: 2_000_000_000,
+        }),
+      ),
+    );
+    const [revenue, facets] = await Promise.all([
+      admin.orders.revenue.get({ query: { period: "7d" } }),
+      admin.orders.facets.get({ query: { userId } }),
+    ]);
+    expect(
+      revenue.data?.currencies
+        .find(({ currency }) => currency === "GBP")
+        ?.days.at(-1),
+    ).toEqual({
+      date: shopDate(new Date()),
+      revenue: 4_000_000_000,
+      orders: 2,
+    });
+    expect(facets.data?.revenue).toEqual([
+      { currency: "GBP", amount: 4_000_000_000, orders: 2 },
     ]);
   });
 

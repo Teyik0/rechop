@@ -54,8 +54,8 @@ import { api } from "../../../lib/api";
 import {
   changeOf,
   formatAgo,
+  formatAmounts,
   formatCount,
-  formatPrice,
   label,
 } from "../../../lib/format";
 import { OrderRow } from "./components/order-row";
@@ -155,17 +155,24 @@ function statsOf(
   facets: OrderModel.facets,
 ): ComponentProps<typeof Stats>["items"] {
   const oldest = facets.oldestToFulfil;
+  const [only, ...others] = facets.revenue;
+  const before = facets.previousRevenue.find(
+    ({ currency }) => currency === only?.currency,
+  );
   return [
     {
       label: "Revenue · 30 Days",
-      value: formatPrice(facets.revenue),
-      ...changeOf(facets.revenue, facets.previousRevenue),
+      value: formatAmounts(facets.revenue),
+      ...(only && !others.length && changeOf(only.amount, before?.amount ?? 0)),
     },
     {
       label: "Average Order · 30 Days",
-      value: facets.paidOrders
-        ? formatPrice(Math.round(facets.revenue / facets.paidOrders))
-        : "—",
+      value: formatAmounts(
+        facets.revenue.map(({ amount, currency, orders }) => ({
+          amount: Math.round(amount / orders),
+          currency,
+        })),
+      ),
       hint: `${formatCount(facets.paidOrders)} paid`,
     },
     {

@@ -24,8 +24,20 @@ import {
   sessionTable,
   userTable,
 } from "../../../drizzle/schema";
-import { AppNotFound, SessionNotFound, UserNotFound } from "./errors";
-import { activity, listColumns, paidStats, sortKeys } from "./helpers/listing";
+import {
+  AppNotFound,
+  SessionNotFound,
+  SpentSortWithoutCurrency,
+  UserNotFound,
+} from "./errors";
+import {
+  activity,
+  listColumns,
+  paidStats,
+  sortKeys,
+  spentBy,
+  spentIn,
+} from "./helpers/listing";
 import {
   banned,
   counted,
@@ -43,6 +55,7 @@ export const userService = {
     take,
     sortBy = "createdAt",
     sortDir = "desc",
+    currency,
     ...filters
   }: UserModel.getQuery & { organizationId: string }) {
     const direction = sortDir === "asc" ? asc : desc;
@@ -50,6 +63,39 @@ export const userService = {
       sql`${direction(key)} nulls last`,
       direction(userTable.id),
     ];
+    if (sortBy === "totalSpent") {
+      if (!currency) {
+        return new SpentSortWithoutCurrency();
+      }
+      const spent = spentIn(currency);
+      return await withTenant(
+        organizationId,
+        async (tx) =>
+          await tx
+            .select(listColumns)
+            .from(userTable)
+            .where(
+              inArray(
+                userTable.id,
+                new QueryBuilder()
+                  .select({ id: userTable.id })
+                  .from(userTable)
+                  .leftJoin(spent, eq(spent.userId, userTable.id))
+                  .where(
+                    and(
+                      knownToMerchant,
+                      ...Object.values(listConditions(filters)),
+                    ),
+                  )
+                  .orderBy(...order(sql`coalesce(${spent.amount}, 0)`))
+                  .offset(skip ?? 0)
+                  .limit(take ?? 25),
+              ),
+            )
+            .orderBy(...order(spentBy(currency))),
+        SNAPSHOT,
+      );
+    }
     return await withTenant(
       organizationId,
       async (tx) =>

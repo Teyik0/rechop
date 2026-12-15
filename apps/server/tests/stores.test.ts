@@ -98,11 +98,13 @@ describe.concurrent("Stores", () => {
     expect(first.data).toEqual({
       id: french.id,
       name: french.name,
+      currency: "EUR",
       locales: [{ code: LOCALE, isDefault: true }],
     });
     expect(second.data).toEqual({
       id: bilingual.id,
       name: bilingual.name,
+      currency: "EUR",
       locales: [
         { code: LOCALE, isDefault: true },
         { code: ENGLISH, isDefault: false },

@@ -16,8 +16,29 @@ import { usersQuery, UsersToolbar } from "./components/users-toolbar";
 export const route = defineRoute("/(dashboard)/users/")
   .config({ mode: "ssr", query: usersQuery })
   .loader(({ headers: { cookie }, query }) => {
-    const listed = { ...query };
     const list = (async () => {
+      const { data: stores, error } = await api.stores.get({
+        headers: { cookie },
+      });
+      if (error) {
+        throw error;
+      }
+      const currencies = [
+        ...new Set([
+          ...stores.map((store) => store.currency),
+          ...(query.currency ? [query.currency] : []),
+        ]),
+      ];
+      const currency =
+        query.sortBy === "totalSpent"
+          ? (query.currency ?? currencies[0])
+          : undefined;
+      const listed = {
+        ...query,
+        sortBy:
+          currency || query.sortBy !== "totalSpent" ? query.sortBy : undefined,
+        currency,
+      };
       const [users, facets] = await Promise.all([
         api.users.get.live({
           query: { ...listed, skip: 0, take: PAGE_SIZE },
@@ -39,7 +60,7 @@ export const route = defineRoute("/(dashboard)/users/")
       if (facets.error) {
         throw facets.error;
       }
-      return { facets: facets.data, listed };
+      return { currencies, facets: facets.data, listed };
     })();
     return defer({ list });
   })
@@ -54,7 +75,11 @@ function Users({
   list,
   query,
 }: {
-  list: Promise<{ facets: UserModel.facets; listed: UsersQuery }>;
+  list: Promise<{
+    currencies: NonNullable<UsersQuery["currency"]>[];
+    facets: UserModel.facets;
+    listed: UsersQuery;
+  }>;
   query: UsersQuery;
 }) {
   const navigate = useNavigate();
@@ -63,10 +88,15 @@ function Users({
   );
   return (
     <Await fallback={<ListSkeleton />} resolve={list}>
-      {({ facets, listed }, stale) => (
+      {({ currencies, facets, listed }, stale) => (
         <>
           <Stats items={statsOf(facets)} />
-          <UsersToolbar facets={facets} state={state} />
+          <UsersToolbar
+            currencies={currencies}
+            currency={listed.currency}
+            facets={facets}
+            state={state}
+          />
           <UsersTable
             facets={facets}
             query={listed}

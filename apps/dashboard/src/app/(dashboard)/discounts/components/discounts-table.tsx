@@ -30,6 +30,7 @@ import { ROW_LINK } from "../../../../components/row-link";
 import { Stats } from "../../../../components/stats";
 import { api } from "../../../../lib/api";
 import {
+  formatAmounts,
   formatCount,
   formatPrice,
   formatShopDay,
@@ -79,9 +80,11 @@ export const valueText = ({
     return "Free shipping";
   }
   if (kind === "FIXED_PRICE") {
-    return `${formatCount(minQuantity)} for ${formatPrice(value ?? 0)}`;
+    return `${formatCount(minQuantity)} for ${formatPrice(value ?? 0, "EUR")}`;
   }
-  return kind === "PERCENT" ? `−${value} %` : `−${formatPrice(value ?? 0)}`;
+  return kind === "PERCENT"
+    ? `−${value} %`
+    : `−${formatPrice(value ?? 0, "EUR")}`;
 };
 
 export const periodText = ({
@@ -166,9 +169,22 @@ export const targetCount = (type: DiscountModel.targetType, count: number) =>
 
 const ROLE_NAMES = { BUY: "Buys", GET: "Gets" } as const;
 
+const shareOfSales = ({
+  discountGiven,
+  revenue,
+}: Pick<DiscountModel.facets, "discountGiven" | "revenue">) => {
+  const [given, ...others] = discountGiven;
+  const sold = revenue.find(({ currency }) => currency === given?.currency);
+  return given && sold && sold.amount + given.amount > 0 && !others.length
+    ? `${((given.amount / (sold.amount + given.amount)) * 100).toFixed(1)} % of sales`
+    : undefined;
+};
+
 function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
   const limits = [
-    discount.minSubtotal ? `min ${formatPrice(discount.minSubtotal)}` : "",
+    discount.minSubtotal
+      ? `min ${formatPrice(discount.minSubtotal, "EUR")}`
+      : "",
     discount.type === "STANDARD" && discount.minQuantity > 1
       ? `from ${formatCount(discount.minQuantity)} items`
       : "",
@@ -234,10 +250,8 @@ export function DiscountStats({ facets }: { facets: DiscountModel.facets }) {
         },
         {
           label: "Discount Given · 30 Days",
-          value: formatPrice(facets.discountGiven),
-          hint: facets.revenue
-            ? `${((facets.discountGiven / (facets.revenue + facets.discountGiven)) * 100).toFixed(1)} % of sales`
-            : undefined,
+          value: formatAmounts(facets.discountGiven),
+          hint: shareOfSales(facets),
         },
         {
           label: "Ending Soon",
