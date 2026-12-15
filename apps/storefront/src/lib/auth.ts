@@ -15,7 +15,7 @@ import { env } from "./env";
 const unavailable = () =>
   Response.json({ message: m.common_service_unavailable() }, { status: 503 });
 
-const authOptions = {
+const createAuthOptions = (unix?: string) => ({
   fetchOptions: {
     onRequest: ({ headers }: { headers: Headers }) => {
       headers.set("accept-language", getLocale());
@@ -25,7 +25,10 @@ const authOptions = {
       init?: RequestInit,
     ) => {
       try {
-        const response = await fetch(input, init);
+        const response = await fetch(input, {
+          ...init,
+          ...(unix ? { unix } : {}),
+        });
         return response.ok ||
           (response.status < 500 &&
             typeof (await response.clone().json()).message === "string")
@@ -43,8 +46,13 @@ const authOptions = {
     passkeyClient(),
     twoFactorClient(),
   ],
-};
+});
 
 export const authClient = createIsomorphicFn()
-  .server(() => createAuthClient({ ...authOptions, baseURL: env.API_URL }))
-  .client(() => createAuthClient(authOptions))();
+  .server(() =>
+    createAuthClient({
+      ...createAuthOptions(env.API_SOCKET),
+      baseURL: env.API_URL,
+    }),
+  )
+  .client(() => createAuthClient(createAuthOptions()))();

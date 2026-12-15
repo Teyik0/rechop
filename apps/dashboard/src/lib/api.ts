@@ -21,7 +21,15 @@ import { env } from "./env";
 const headers = { "x-cache-bypass": "1" };
 
 export const api = createIsomorphicFn()
-  .server(() => treaty<App>(env.API_URL, { headers }).use(furinSync))
+  .server(() => {
+    const fetchOptions: BunFetchRequestInit | undefined = env.API_SOCKET
+      ? { unix: env.API_SOCKET }
+      : undefined;
+    return treaty<App>(env.API_URL, {
+      headers,
+      ...(fetchOptions ? { fetch: fetchOptions } : {}),
+    }).use(furinSync);
+  })
   .client(() =>
     treaty<App>(`${window.location.origin}/api`, { headers }).use(furinSync),
   )();
@@ -39,7 +47,22 @@ const plugins = [
 ];
 
 export const authClient = createIsomorphicFn()
-  .server(() => createAuthClient({ baseURL: env.API_URL, plugins }))
+  .server(() =>
+    createAuthClient({
+      baseURL: env.API_URL,
+      plugins,
+      ...(env.API_SOCKET
+        ? {
+            fetchOptions: {
+              customFetchImpl: (
+                input: string | URL | Request,
+                init?: RequestInit,
+              ) => fetch(input, { ...init, unix: env.API_SOCKET }),
+            },
+          }
+        : {}),
+    }),
+  )
   .client(() => createAuthClient({ plugins }))();
 
 export const requireMember = async () => {

@@ -72,3 +72,5 @@ yarn.lock
 
 # Per-worktree Postgres (scripts/thread-env.ts)
 .thread-env/
+
+.gateway/

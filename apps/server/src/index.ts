@@ -36,7 +36,10 @@ const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(storeRouter)
   .use(cartRouter);
 
-const app = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
+export const app = new Elysia({
+  normalize: false,
+  allowUnsafeValidationDetails: true,
+})
   .use(instrumentation)
   .use(loggerPlugin)
   .use(corsPlugin)
@@ -44,10 +47,13 @@ const app = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(openApiConfig)
   .use(openApiLogin)
   .use(aiRouter(api))
-  .use(api)
-  .listen(Bun.env.PORT ?? 3001);
+  .use(api);
 
-console.log(
-  `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
-);
+if (import.meta.main) {
+  app.listen(Bun.env.PORT ?? 3001);
+  console.log(
+    `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
+  );
+}
+
 export type App = typeof app;

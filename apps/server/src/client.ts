@@ -4,7 +4,13 @@ import { furinSync } from "@teyik0/furin/client";
 import type { App } from "./index";
 
 /** Typed Eden client for apps that cannot share this package's Elysia version. */
-export const createApiClient = (url: string) => treaty<App>(url).use(furinSync);
+export const createApiClient = (
+  url: string,
+  fetchOptions?: BunFetchRequestInit,
+) =>
+  treaty<App>(url, fetchOptions ? { fetch: fetchOptions } : undefined).use(
+    furinSync,
+  );
 
 export const PUBLIC_ORIGIN_HEADER = "x-public-origin";
 export const SHOPPER_IP_HEADER = "x-shopper-ip";
@@ -24,7 +30,7 @@ export const callerIp = (
     : undefined) || server?.requestIP(request)?.address;
 
 export const apiProxy =
-  (apiUrl: string, proxySecret?: string, behindEdge = false) =>
+  (apiUrl: string, proxySecret?: string, behindEdge = false, unix?: string) =>
   ({
     request,
     server,
@@ -50,5 +56,9 @@ export const apiProxy =
       proxied.headers.set(SHOPPER_IP_HEADER, ip);
       proxied.headers.set(PROXY_SECRET_HEADER, proxySecret);
     }
-    return fetch(proxied, { decompress: false, redirect: "manual" });
+    return fetch(proxied, {
+      decompress: false,
+      redirect: "manual",
+      ...(unix ? { unix } : {}),
+    });
   };
