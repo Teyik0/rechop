@@ -1,0 +1,47 @@
+apps/server/src/modules/discounts/helpers/queries.ts
+  s_89b2c174da08e9::t_b153f7594e01b3 218,221
+apps/server/drizzle/20261215160410_price_list_listing/migration.sql
+  s_89b2c174da08e9::t_c1d14cd16659d0 1-13,20-27
+  s_89b2c174da08e9::t_c5419a676d6e49 14,16-18
+  s_89b2c174da08e9::t_7f7ce592dbeed5 15,19
+apps/server/drizzle/20261215160410_price_list_listing/snapshot.json
+  s_89b2c174da08e9::t_c1d14cd16659d0 1-569
+apps/server/tests/store-prices.test.ts
+  s_89b2c174da08e9::t_cfa4f1b73c822a 1186-1187
+  s_89b2c174da08e9::t_36e45a690cd63d 15,1119-1122,1124,1160-1162
+  s_89b2c174da08e9::t_7b32a3f2e389ba 13,1129-1131
+  s_89b2c174da08e9::t_8370e3cb281d5f 33,1105-1118,1123,1125-1128,1132-1159,1163-1185,1188-1224
+apps/server/drizzle/20261212082602_price_lists/migration.sql
+  s_89b2c174da08e9::t_c78c387292b1ab 21-22,27-30,32,48-49,51,61-63,69-70,75
+apps/server/src/modules/products/service.ts
+  s_89b2c174da08e9::t_9aff29e33df19f 446-449,454
+apps/server/drizzle/20261212082602_price_lists/snapshot.json
+  s_89b2c174da08e9::t_c78c387292b1ab 5,63-82,283-284,287-290,293,295-296,304-305,308-311,314,316-317,325-326,329-332,335,337,345-346,349-352,355,357,365-366,369-372,375,377-379,387-388,391-394,397,399-401,518-567,653-670,678,687,696,705-706,721-723,727,737-740,743,753-756,759,769-771,775,785-787,801-803,817-819,823,833-835,839,849-852,865-867,871,881-883,887,897-900,913-915,929-931,933,935,945-946,949,993-994,998-1005,1012,1024-1025,1029,1036,1043,1055-1056,1060,1079-1080,1084,1091,1103-1104,1108,1115-1122,1129,1141-1142,1146-1160,1203-1204,1210,1212,1215,1223-1224,1227,1231,1245-1246,1249,1253,1255-1256,1259,1267-1268,1271,1275,1289-1290,1293,1297,1355-1356,1359,1369-1370,1372-1373,1396-1398,1406-1408,1416,1423,1432,1439,1448,1455
+apps/server/src/modules/orders/service.ts
+  s_89b2c174da08e9::t_702bcbdd7945b9 675,777-779
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_89b2c174da08e9::t_d63227383ac08d 534-535
+  s_89b2c174da08e9::t_7b38d301beaedb 532-533
+  s_89b2c174da08e9::t_cfb77e53f3d756 99-109
+  s_89b2c174da08e9::t_874a26cdb72798 318-320,531,536-537
+apps/server/drizzle/20261212112214_order_currency/snapshot.json
+  s_89b2c174da08e9::t_c78c387292b1ab 5,7
+apps/server/src/modules/discounts/service.ts
+  s_89b2c174da08e9::t_8f48f79c29b724 166-168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "164a94d92dc09785a84a1d9bbd775a0cc6b7604e",
+  "prompts": {},
+  "sessions": {
+    "s_89b2c174da08e9": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d85b4a196ffe87a65GjUo9tcDZ",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
