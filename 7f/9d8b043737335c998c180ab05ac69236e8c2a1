@@ -1,0 +1,22 @@
+apps/dashboard/src/components/chat.tsx
+  s_8e8c3c121975e2::t_223b637eb2c386 93-98
+  s_8e8c3c121975e2::t_dd32f69efbcef9 92
+  s_8e8c3c121975e2::t_7cfaadd410beda 433
+  s_8e8c3c121975e2::t_e57cf7ee09d785 437,439
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "7f9d8b043737335c998c180ab05ac69236e8c2a1",
+  "prompts": {},
+  "sessions": {
+    "s_8e8c3c121975e2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d87ce5fbcffe2PaRCw7MqVYd9N",
+        "model": "kimi-k3.1-pro"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
