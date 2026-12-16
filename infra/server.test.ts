@@ -236,7 +236,7 @@ describe("production", () => {
   });
 
   test(
-    "loses only the calls a killed process held, and starts it again",
+    "loses under 1% of the calls when a process is killed, and starts it again",
     async () => {
       const unit = `rechop-production@${await release("production")}`.replace(
         "-app",
@@ -257,7 +257,7 @@ describe("production", () => {
       const lost = Object.values(failed).reduce((sum, count) => sum + count, 0);
       console.log("while a process was killed:", statuses);
       expect(served).toBeGreaterThan(VISITORS * 10);
-      expect(lost).toBeLessThanOrEqual(VISITORS * 2);
+      expect(lost).toBeLessThan(served / 100);
       expect((await health("api-1")).status).toBe(200);
       expect(
         (await $`systemctl show --property=NRestarts ${unit}`.text()).trim(),
