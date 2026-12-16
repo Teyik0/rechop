@@ -7,7 +7,6 @@ import type { HTTPError } from "elysia";
 import { relations } from "../../../drizzle/relations";
 import type { languageCode } from "../../modules/locales/model";
 import type { currency } from "../../modules/price-lists/model";
-import type { assortment } from "../../modules/stores/model";
 import { env } from "../env";
 import { instrument } from "./instrumentation";
 import { setTenant } from "./tenant";
@@ -40,8 +39,6 @@ export async function storeShop(storeId: string) {
     name: string;
     priceListId: string;
     currency: currency;
-    assortment: assortment;
-    stockPoolId: string;
     locales: { code: languageCode; isDefault: boolean }[];
   }>(sql`select * from store_shop(${storeId})`);
   return store;

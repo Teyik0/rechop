@@ -47,10 +47,7 @@ import {
 } from "../locales/helpers/translations";
 import type * as LocaleModel from "../locales/model";
 import { stockLocation } from "../locations/helpers/queries";
-import { PriceListUnknown } from "../price-lists/errors";
-import { pricedLists } from "../price-lists/helpers/prices";
-import { lockPriceLists, storePricing } from "../price-lists/helpers/queries";
-import type { StorePricing } from "../price-lists/model";
+import { lockPricedStores, storePricing } from "../price-lists/helpers/queries";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { referenced, uploadFileErrStatus } from "../shared";
 import { RELINKED } from "./constants";
@@ -102,7 +99,7 @@ import {
 import { pagePicks, pickOption } from "./helpers/picks";
 import { publicProduct } from "./helpers/public";
 import { productPurge, renamed } from "./helpers/purge";
-import type { StoreShelf } from "./helpers/queries";
+import type { ShopRef } from "./helpers/queries";
 import {
   bundleOnlyCounts,
   bySlug,
@@ -160,7 +157,7 @@ export const productService = {
     query: Omit<ProductModel.getQuery, "sortBy"> & {
       sortBy?:
         ProductModel.getQuery["sortBy"] | ProductModel.publicQuery["sortBy"];
-      shelf?: StoreShelf;
+      shelf?: ShopRef;
       organizationId: string;
     },
   ) {
@@ -323,7 +320,7 @@ export const productService = {
     shelf,
   }: uuidGuard &
     ProductModel.commentsQuery &
-    ProductModel.countQuery & { organizationId: string; shelf?: StoreShelf }) {
+    ProductModel.countQuery & { organizationId: string; shelf?: ShopRef }) {
     const read = await withTenant(
       organizationId,
       async (tx) => {
@@ -406,7 +403,7 @@ export const productService = {
     ProductModel.countQuery & {
       organizationId: string;
       locale?: LocaleModel.languageCode;
-      shelf?: StoreShelf;
+      shelf?: ShopRef;
     }) {
     return await withTenant(
       organizationId,
@@ -459,7 +456,7 @@ export const productService = {
     key: { id: string } | { slug: string };
     locale: LocaleModel.languageCode;
     organizationId: string;
-    store: StorePricing;
+    store: ShopRef;
   }) {
     return await withTenant(
       organizationId,
@@ -491,7 +488,7 @@ export const productService = {
     status: productStatus,
     shelf,
   }: ProductModel.countQuery & {
-    shelf?: StoreShelf;
+    shelf?: ShopRef;
     organizationId: string;
   }) {
     return await withTenant(
@@ -660,7 +657,7 @@ export const productService = {
         collectionsField: "collectionIds",
         inventoryIds: linkedIds(variants),
         locationId: namedLocation,
-        priceListIds: pricedLists({ create: variants }),
+        prices: { create: variants },
       });
       const invalid =
         missing ??
@@ -702,7 +699,6 @@ export const productService = {
           CollectionFull,
           VariantAttributeValueNotFound,
           StockNameTaken,
-          PriceListUnknown,
         ],
         withTenant(organizationId, async (tx) => {
           const locales = await lockLocales(tx);
@@ -712,11 +708,8 @@ export const productService = {
           if (untranslated) {
             return untranslated;
           }
-          const unpriced = await lockPriceLists(
-            tx,
-            pricedLists({ create: variants }),
-          );
-          if (unpriced) {
+          const unpriced = await lockPricedStores(tx, { create: variants });
+          if (unpriced instanceof Error) {
             return unpriced;
           }
           const locationId = await stockLocation(tx, namedLocation);
@@ -837,7 +830,7 @@ export const productService = {
             collectionIds: referenced(collections),
             inventoryIds: linked,
             locationId: namedLocation,
-            priceListIds: pricedLists(vOps),
+            prices: vOps,
             texts: edited,
           }),
           packs: await bundlesOf(
@@ -947,7 +940,6 @@ export const productService = {
           VariantInBundle,
           StockInBundle,
           BundleStockTooLarge,
-          PriceListUnknown,
         ],
         withTenant(organizationId, async (tx) => {
           const locales = await lockEdited(tx, edited);
@@ -968,8 +960,8 @@ export const productService = {
             ],
             packs: offering && choicePacks,
             collectionIds: offered,
-            priceListIds: pricedLists(vOps),
-            heldLists: current.variants.flatMap(({ prices }) =>
+            prices: vOps,
+            heldStores: current.variants.flatMap(({ prices }) =>
               Object.keys(prices),
             ),
             linked,

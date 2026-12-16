@@ -1,5 +1,6 @@
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { Await, defer, defineRoute } from "@teyik0/furin";
+import { useQuery } from "@teyik0/furin/client";
 import type { ComponentProps } from "react";
 
 import { Page } from "../../../components/page";
@@ -8,6 +9,7 @@ import { Stats } from "../../../components/stats";
 import { api } from "../../../lib/api";
 import { formatCount } from "../../../lib/format";
 import { QuickEditProvider } from "./components/product-quick-edit";
+import type { ProductsQuery } from "./components/products-query";
 import {
   listQuery,
   productsQuery,
@@ -47,6 +49,17 @@ export const route = defineRoute("/(dashboard)/products/")
             ? query.sortBy
             : undefined,
       });
+      const counted = {
+        locale,
+        name,
+        categories: picked,
+        status,
+        kind,
+        stock,
+        bundleOnly,
+        storeId: listed.storeId,
+        assortment: listed.assortment,
+      };
       const [products, categories, facets] = await Promise.all([
         api.products.get.live({
           query: { ...listed, locale, skip: 0, take: PAGE_SIZE },
@@ -57,17 +70,7 @@ export const route = defineRoute("/(dashboard)/products/")
           headers: { cookie },
         }),
         api.products.facets.get.live({
-          query: {
-            locale,
-            name,
-            categories: picked,
-            status,
-            kind,
-            stock,
-            bundleOnly,
-            storeId: listed.storeId,
-            assortment: listed.assortment,
-          },
+          query: counted,
           headers: { cookie },
         }),
       ]);
@@ -82,6 +85,7 @@ export const route = defineRoute("/(dashboard)/products/")
       }
       return {
         categories: categories.data,
+        counted,
         facets: facets.data,
         listed,
         store,
@@ -96,29 +100,51 @@ export const route = defineRoute("/(dashboard)/products/")
       <QuickEditProvider>
         <Page title="Products">
           <Await fallback={<ListSkeleton />} resolve={list}>
-            {({ categories, facets, listed, store, stores }, stale) => (
-              <>
-                <Stats items={statsOf(facets.stats)} />
-                <ProductsToolbar
-                  categories={categories}
-                  facets={facets}
-                  store={store}
-                  stores={stores}
-                />
-                <ProductsTable
-                  categories={categories}
-                  facets={facets}
-                  query={listed}
-                  stale={stale}
-                  store={store}
-                />
-              </>
-            )}
+            {(loaded, stale) => <ProductsList {...loaded} stale={stale} />}
           </Await>
         </Page>
       </QuickEditProvider>
     </ProductsQueryProvider>
   ));
+
+function ProductsList({
+  categories,
+  counted,
+  facets: loadedFacets,
+  listed,
+  stale,
+  store,
+  stores,
+}: Pick<
+  ComponentProps<typeof ProductsToolbar>,
+  "categories" | "facets" | "stores"
+> &
+  Pick<ComponentProps<typeof ProductsTable>, "stale" | "store"> & {
+    counted: ProductModel.facetsQuery;
+    listed: ProductsQuery;
+  }) {
+  const { data: facets = loadedFacets } = useQuery(
+    api.products.facets.get.live({ query: counted }),
+  );
+  return (
+    <>
+      <Stats items={statsOf(facets.stats)} />
+      <ProductsToolbar
+        categories={categories}
+        facets={facets}
+        store={store}
+        stores={stores}
+      />
+      <ProductsTable
+        categories={categories}
+        facets={facets}
+        query={listed}
+        stale={stale}
+        store={store}
+      />
+    </>
+  );
+}
 
 const shareOf = (count: number, all: number) =>
   all ? `${Math.round((count / all) * 100)}%` : undefined;

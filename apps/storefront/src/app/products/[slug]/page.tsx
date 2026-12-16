@@ -273,7 +273,7 @@ function ProductView({
           {variant ? (
             <p className="flex items-baseline gap-3">
               <b className="text-3xl/none font-light tracking-[-0.02em] tabular-nums">
-                {formatPrice(variant.price, currency)}
+                {formatPrice(variant.price, variant.currency)}
               </b>
               <span className="text-label uppercase opacity-80">
                 {m.catalog_tax_included()}
@@ -329,7 +329,7 @@ function ProductView({
           ) : null}
           {variant ? (
             <AddToCart
-              currency={currency}
+              currency={variant.currency}
               locale={locale}
               name={product.name}
               storeId={storeId}

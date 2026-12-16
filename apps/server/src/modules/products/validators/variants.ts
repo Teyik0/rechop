@@ -1,5 +1,5 @@
 import type { priceMap } from "../../price-lists/model";
-import { applyPriceEdits, priceMapOf } from "../../price-lists/model";
+import { applyPriceEdits, createdPriceMap } from "../../price-lists/model";
 import { VariantsValidationFailed } from "../errors";
 import type * as ProductModel from "../model";
 
@@ -31,7 +31,7 @@ export function applyVariantOperations(
       })),
     ...(vOps.create ?? []).map(({ attributeValueIds, prices }) => ({
       attributeValueIds,
-      prices: priceMapOf(prices),
+      prices: createdPriceMap(prices),
     })),
   ];
 }

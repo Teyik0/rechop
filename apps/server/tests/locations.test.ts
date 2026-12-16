@@ -23,7 +23,7 @@ import {
   stockPoolTable,
   storeTable,
 } from "../drizzle/schema";
-import { priced, spiceWorldPriceListId, testDb } from "./setup";
+import { priced, spiceWorldStoreId, testDb } from "./setup";
 import {
   createMember,
   createSessionCookie,
@@ -130,7 +130,8 @@ const openShop = async (stockPoolId?: string) => {
     handle,
     locales: [LOCALE],
     defaultLocale: LOCALE,
-    priceListId: spiceWorldPriceListId,
+    currency: "EUR",
+    prices: { shareWith: spiceWorldStoreId },
     ...(stockPoolId && { stockPoolId }),
   });
   expect(error).toBeNull();
@@ -377,7 +378,21 @@ describe.concurrent("Stock locations", () => {
     expect(
       (await stores({ storeId: store.id }).patch({ stockPoolId: theirPool }))
         .error,
-    ).toMatchObject({ status: 422, value: { code: "STOCK_POOL_NOT_FOUND" } });
+    ).toMatchObject({
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            {
+              code: "STOCK_POOL_NOT_FOUND",
+              field: "stockPoolId",
+              ids: [theirPool],
+            },
+          ],
+        },
+      },
+    });
     expect(await levelsOf(product.inventoryId)).toMatchObject({
       [main.id]: { onHand: 10, reserved: 0 },
     });
@@ -775,9 +790,33 @@ describe.concurrent("Stock locations", () => {
     ).toMatchObject({ status: 409, value: { code: "STOCK_POOL_IN_USE" } });
     const missing = crypto.randomUUID();
     expect(
-      (await stores({ storeId: store.id }).patch({ stockPoolId: missing }))
-        .error,
-    ).toMatchObject({ status: 422, value: { code: "STOCK_POOL_NOT_FOUND" } });
+      (
+        await stores({ storeId: store.id }).patch({
+          name: "Renamed in vain",
+          stockPoolId: missing,
+          products: { add: [missing] },
+        })
+      ).error,
+    ).toMatchObject({
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [
+            {
+              code: "STOCK_POOL_NOT_FOUND",
+              field: "stockPoolId",
+              ids: [missing],
+            },
+            { code: "PRODUCT_NOT_FOUND", field: "products", ids: [missing] },
+          ],
+        },
+      },
+    });
+    expect((await stores({ storeId: store.id }).get()).data).toMatchObject({
+      name: moved?.name,
+      stockPoolId: pool.id,
+    });
 
     await stores({ storeId: store.id }).patch({ stockPoolId: mainPoolId });
     expect(await stateIn(store, product.id)).toBe("in");

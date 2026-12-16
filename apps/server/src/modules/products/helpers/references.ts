@@ -11,7 +11,8 @@ import { localeColumns } from "../../locales/helpers/queries";
 import { translationProblems } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
 import { LocationUnknown } from "../../locations/errors";
-import { missingPriceLists } from "../../price-lists/helpers/queries";
+import type { PricedVariants } from "../../price-lists/helpers/prices";
+import { missingStores } from "../../price-lists/helpers/queries";
 import {
   BundleCollectionNotFound,
   ProductCategoryNotFound,
@@ -62,7 +63,7 @@ export async function missingReferences(
     inventoryIds = [],
     locationId,
     offeredCollectionIds = [],
-    priceListIds = [],
+    prices,
     texts,
   }: {
     category?: unknown;
@@ -72,27 +73,20 @@ export async function missingReferences(
     inventoryIds?: string[];
     locationId?: string;
     offeredCollectionIds?: string[];
-    priceListIds?: string[];
+    prices?: PricedVariants;
     texts?: { [code in languageCode]?: unknown };
   },
 ) {
-  const [
-    locales,
-    collections,
-    inventories,
-    offered,
-    ready,
-    priceLists,
-    locations,
-  ] = await Promise.all([
-    texts ? tx.select(localeColumns).from(localeTable) : [],
-    missingFrom(tx, collectionTable, collectionIds),
-    missingFrom(tx, inventoryTable, inventoryIds),
-    missingFrom(tx, collectionTable, offeredCollectionIds),
-    readyStocks(tx, inventoryIds),
-    missingPriceLists(tx, priceListIds),
-    missingFrom(tx, locationTable, locationId ? [locationId] : []),
-  ]);
+  const [locales, collections, inventories, offered, ready, stores, locations] =
+    await Promise.all([
+      texts ? tx.select(localeColumns).from(localeTable) : [],
+      missingFrom(tx, collectionTable, collectionIds),
+      missingFrom(tx, inventoryTable, inventoryIds),
+      missingFrom(tx, collectionTable, offeredCollectionIds),
+      readyStocks(tx, inventoryIds),
+      missingStores(tx, prices),
+      missingFrom(tx, locationTable, locationId ? [locationId] : []),
+    ]);
   return [
     ...(texts
       ? translationProblems(locales, {
@@ -108,7 +102,7 @@ export async function missingReferences(
     ...(inventories.length ? [new StockNotFound(inventories)] : []),
     ...(offered.length ? [new BundleCollectionNotFound(offered)] : []),
     ...(ready.length ? [new ReadyStockInBundle(ready)] : []),
-    ...priceLists,
+    ...stores,
     ...(locations.length ? [new LocationUnknown("locationId", locations)] : []),
   ];
 }

@@ -34,24 +34,23 @@ export const testDb = await createTestDatabase(
 );
 
 export const spiceWorldStoreId = await serveShopHosts(testDb);
-
 export const spiceWorldPriceListId = await shopPriceListId(
   testDb,
   spiceWorldStoreId,
 );
 
 export const priced = (amount: number) => [
-  { priceListId: spiceWorldPriceListId, amount },
+  { storeId: spiceWorldStoreId, amount },
 ];
 
 export const inList = (amount: number) => ({
-  [spiceWorldPriceListId]: amount,
+  [spiceWorldStoreId]: amount,
 });
 
 export const priceOf = (variant: { prices: Record<string, number> }) => {
-  const amount = variant.prices[spiceWorldPriceListId];
+  const amount = variant.prices[spiceWorldStoreId];
   if (amount === undefined) {
-    throw new Error("The variant has no price in the Spice World list");
+    throw new Error("The variant has no price in the Spice World store");
   }
   return amount;
 };

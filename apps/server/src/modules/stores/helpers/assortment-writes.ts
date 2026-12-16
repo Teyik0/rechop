@@ -1,29 +1,39 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { productTable, storeProductTable } from "../../../../drizzle/schema";
+import { lockPricedProducts } from "../../price-lists/helpers/queries";
 import type { References } from "../../shared";
 import { referenced } from "../../shared";
 import { StoreProductUnknown } from "../errors";
 import type * as StoreModel from "../model";
 
-export async function lockAssorted(
+export async function unknownProducts(
   tx: Pick<Tx, "select">,
-  { add = [], remove = [] }: References,
+  references: References,
 ) {
-  const ids = referenced({ add, remove });
+  const ids = referenced(references);
   if (!ids.length) {
-    return;
+    return [];
   }
   const found = await tx
     .select({ id: productTable.id })
     .from(productTable)
-    .where(inArray(productTable.id, ids))
-    .orderBy(asc(productTable.id))
-    .for("key share");
+    .where(inArray(productTable.id, ids));
   const known = new Set(found.map(({ id }) => id));
   const missing = ids.filter((id) => !known.has(id));
-  return missing.length ? new StoreProductUnknown(missing) : undefined;
+  return missing.length ? [new StoreProductUnknown(missing)] : [];
+}
+
+export async function lockAssorted(
+  tx: Pick<Tx, "select">,
+  { add = [], remove = [] }: References,
+  priceListIds: readonly string[] = [],
+) {
+  const ids = referenced({ add, remove });
+  const locked = await lockPricedProducts(tx, priceListIds, ids);
+  const missing = ids.filter((id) => !locked.has(id));
+  return missing.length ? new StoreProductUnknown(missing) : locked;
 }
 
 export async function writeAssortment(

@@ -205,7 +205,7 @@ export const getQuery = t.ObjectClosed({
   assortment: t.Optional(
     t.Union([t.Literal("in"), t.Literal("out")], {
       description:
-        "Admins only, with storeId. in keeps the products that store's assortment carries, out the ones it leaves out, whether or not its price list prices them.",
+        "Admins only, with storeId. in keeps the products that store's assortment carries, out the ones it leaves out, whether or not it prices them.",
     }),
   ),
   sortBy: t.Optional(
@@ -753,7 +753,7 @@ export type singleResult = UnwrapSchema<typeof singleResult>;
 const listPrice = t.Nullable(
   t.Integer({
     description:
-      "In the store's currency, or null when the store's price list does not price it.",
+      "In the store's currency, or null when the store does not price it.",
   }),
 );
 
@@ -814,7 +814,7 @@ const cheapestDescription =
   "The price of the cheapest variant the customer may pick, over the whole collection";
 
 const adminCheapest = t.Record(t.String({ format: "uuid" }), t.Integer(), {
-  description: `${cheapestDescription}, by price list id; a list missing here prices none of them.`,
+  description: `${cheapestDescription}, by store id; a store missing here prices none of them.`,
 });
 const shopCheapest = t.Nullable(
   t.Integer({
@@ -941,7 +941,7 @@ const bundleSlots = <O extends Parameters<typeof t.ArrayUnbounded>[0]>(
 const fromPriceDescription =
   "The lowest price the customer can pay: price plus, for each slot, its cheapest priceDelta times its quantity";
 const valueDescription =
-  "What the contents cost bought apart: each component price times its slot quantity, the cheapest one a slot offers. Unknown when a slot has no component priced in the list. Read only";
+  "What the contents cost bought apart: each component price times its slot quantity, the cheapest one a slot offers. Unknown when a slot has no component priced in the store. Read only";
 
 const bundleVariantResult = t.ObjectClosed({
   id: uuid,
@@ -961,10 +961,10 @@ const bundleVariantResult = t.ObjectClosed({
       "A slot lets the customer choose: it has more than one option, or a collection.",
   }),
   fromPrice: t.Record(t.String({ format: "uuid" }), t.Integer(), {
-    description: `${fromPriceDescription}, by price list id, for each list that prices the pack.`,
+    description: `${fromPriceDescription}, by store id, for each store that prices the pack.`,
   }),
   value: t.Record(t.String({ format: "uuid" }), t.Integer(), {
-    description: `${valueDescription}, by price list id, for each list that prices the pack and every one of its slots.`,
+    description: `${valueDescription}, by store id, for each store that prices the pack and every one of its slots.`,
   }),
   names: translated,
   slots: bundleSlots(

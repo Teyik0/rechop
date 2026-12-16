@@ -419,6 +419,19 @@ function checkGifted(items: CartItem[], read: ReadLines, offers: Offer[]) {
   return gifts.length ? checkLines([...items, ...gifts], read) : first;
 }
 
+function unsoldGifts({ rows, plans }: ReadLines, offers: Offer[]): Gifts {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return new Map(
+    giftItems(offers).flatMap(({ key, variantId }) => {
+      const variant = byId.get(variantId);
+      const issue = variant
+        ? lineIssue(variant, plans.get(key))
+        : unsold(variantId);
+      return issue ? [[key, issue] as const] : [];
+    }),
+  );
+}
+
 function splitGifts(lines: CartLine[], issues: Map<string, Error>) {
   const paid = lines.filter(({ key }) => !isGift(key));
   const gifts: Gifts = new Map(
@@ -504,7 +517,16 @@ export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {
   const [issue] = [...issues].flatMap(([key, problem]) =>
     isGift(key) ? [] : [problem],
   );
-  return { lines, issues, issue, ...priceLines(sellable, gifts, offers) };
+  return {
+    lines,
+    issues,
+    issue,
+    ...priceLines(
+      sellable,
+      new Map([...gifts, ...unsoldGifts(read, offers.list)]),
+      offers,
+    ),
+  };
 }
 
 export function priceCart(items: CartItem[], read: ReadLines, offers: Offers) {

@@ -33,12 +33,38 @@ type Change = { label: string } & (
   { status: NonNullable<ProductsQuery["status"]> } | { carried: boolean }
 );
 
+function announceAssortment(
+  products: { carried: boolean | null; priceMin: number | null }[],
+  carried: boolean,
+) {
+  const moved = products.filter((product) => product.carried !== carried);
+  const unpriced = moved.filter(({ priceMin }) => priceMin === null).length;
+  if (!moved.length) {
+    toast.info(
+      `Every selected product is already ${carried ? "in" : "out of"} the store.`,
+    );
+  } else if (carried && unpriced) {
+    toast.warning(
+      `${moved.length} products added to the store. ${unpriced} of them have no price in it, so it does not sell them yet.`,
+    );
+  } else {
+    toast.success(
+      `${moved.length} products ${carried ? "added to" : "removed from"} the store.`,
+    );
+  }
+}
+
 export function BulkActions({
   products,
   onDone,
   store,
 }: {
-  products: { id: string; version: number }[];
+  products: {
+    carried: boolean | null;
+    id: string;
+    priceMin: number | null;
+    version: number;
+  }[];
   onDone: () => void;
   store?: { id: string; name: string };
 }) {
@@ -56,9 +82,7 @@ export function BulkActions({
         toastProblem(error.value);
         return;
       }
-      toast.success(
-        `${ids.length} products ${carried ? "added to" : "removed from"} the store.`,
-      );
+      announceAssortment(products, carried);
       onDone();
     });
 

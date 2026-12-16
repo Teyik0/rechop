@@ -26,7 +26,7 @@ export const packFormTool = {
     prompt: "Fill the pack form: ",
   },
   description:
-    "Fill the pack form open in the dashboard. It does not save: the user adds a cover image, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Price each variant in the price lists that sell it, with priceListId from list_price_lists and the amount in the smallest unit of that list's currency: keep each price below what its items cost bought apart in that list. A slot with several options, or a collection, lets the customer choose. variants replaces every variant of the form. The result shows what the form now holds: check each variant's items and prices against the request, and call again only if one differs.",
+    "Fill the pack form open in the dashboard. It does not save: the user adds a cover image, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. Keep each price below what its items cost bought apart in that store. A slot with several options, or a collection, lets the customer choose. variants replaces every variant of the form. The result shows what the form now holds: check each variant's items and prices against the request, and call again only if one differs.",
   schema: packForm,
 };
 
@@ -71,7 +71,7 @@ const filledVariants = (
       Object.fromEntries(names.map(({ locale, name }) => [locale, name])),
     ),
     prices: Object.fromEntries(
-      prices.map(({ priceListId, amount }) => [priceListId, amount]),
+      prices.map(({ storeId, amount }) => [storeId, amount]),
     ),
     sku,
     slots: slots.map(({ quantity, options }) => ({
@@ -119,9 +119,9 @@ export const packRecap = (variants: VariantDraft[]) => ({
     names: variant.names,
     prices: priceEntries(variant.prices),
     boughtApart: Object.fromEntries(
-      Object.keys(variant.prices).map((priceListId) => [
-        priceListId,
-        apartValue(variant, priceListId),
+      Object.keys(variant.prices).map((storeId) => [
+        storeId,
+        apartValue(variant, storeId),
       ]),
     ),
     slots: variant.slots.map(({ quantity, options }) => ({

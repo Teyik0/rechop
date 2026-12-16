@@ -210,8 +210,8 @@ function Readiness({
     {
       label: "Price",
       ok: values.variants.every((variant) =>
-        Object.entries(variant.prices).every(([priceListId, price]) => {
-          const value = apartValue(variant, priceListId);
+        Object.entries(variant.prices).every(([storeId, price]) => {
+          const value = apartValue(variant, storeId);
           return value === null || price < value;
         }),
       ),

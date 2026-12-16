@@ -27,11 +27,7 @@ import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
 import { MAX_LOCATION_NAME } from "../src/modules/locations/constants";
 import type { orderResult } from "../src/modules/orders/model";
-import {
-  CURRENCIES,
-  MAX_PRICE,
-  MAX_PRICE_LIST_NAME,
-} from "../src/modules/price-lists/constants";
+import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
 import {
   ASSORTMENTS,
   LOOPBACK_IP,
@@ -1493,26 +1489,17 @@ export const priceListTable = pgTable(
   {
     id: uuid().primaryKey(),
     organizationId: tenant(),
-    name: text().notNull(),
     currency: currency().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     organizationReference(table, "PriceList"),
-    uniqueIndex("PriceList_organizationId_name_key").on(
-      table.organizationId,
-      table.name,
-    ),
     uniqueIndex("PriceList_id_organizationId_key").on(
       table.id,
       table.organizationId,
     ),
     uniqueIndex("PriceList_id_currency_key").on(table.id, table.currency),
-    check(
-      "PriceList_name_check",
-      sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_PRICE_LIST_NAME))}`,
-    ),
     tenantRows(table),
   ],
 );

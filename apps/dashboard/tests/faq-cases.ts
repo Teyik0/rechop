@@ -170,7 +170,7 @@ export const FAQ_CASES: FaqCase[] = [
       "The stores of an organization share one catalog, its stocks and its discounts.",
       "Each store sells only the stock of its stock pool, a list of locations that several stores can share.",
       "Each store has its own orders, carts, served languages and domain.",
-      "Each store sells at the prices of its price list, which several stores can share.",
+      "Each store has its own prices, or shares the prices of another store in the same currency.",
     ],
     errors: [
       "Says each store has its own separate stock or catalog.",

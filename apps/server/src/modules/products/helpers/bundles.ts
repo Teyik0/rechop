@@ -11,7 +11,8 @@ import {
 } from "../../../../drizzle/schema";
 import { patchProblem } from "../../errors";
 import { stockLocation } from "../../locations/helpers/queries";
-import { lockPriceLists } from "../../price-lists/helpers/queries";
+import type { PricedVariants } from "../../price-lists/helpers/prices";
+import { lockPricedStores } from "../../price-lists/helpers/queries";
 import { RELINKED } from "../constants";
 import { ProductInBundle } from "../errors";
 import type * as ProductModel from "../model";
@@ -226,17 +227,17 @@ export async function lockSinglePatch(
     updated = [],
     packs,
     collectionIds,
-    priceListIds,
-    heldLists,
+    prices,
+    heldStores,
     locationId,
     ...refs
   }: Parameters<typeof stockConflict>[1] & {
     blocking: ProductModel.productStatus[];
     collectionIds: string[];
-    heldLists: string[];
+    heldStores: string[];
     locationId: string | undefined;
     packs: string[] | false;
-    priceListIds: string[];
+    prices: PricedVariants | undefined;
     productId: string;
     restocked: string[];
     stockUpdates: Parameters<typeof adjustedConsumers>[1];
@@ -244,8 +245,8 @@ export async function lockSinglePatch(
     variantIds: string[];
   },
 ) {
-  const unpriced = await lockPriceLists(tx, priceListIds, { held: heldLists });
-  if (unpriced) {
+  const unpriced = await lockPricedStores(tx, prices, heldStores);
+  if (unpriced instanceof Error) {
     return unpriced;
   }
   const location = await stockLocation(tx, locationId);

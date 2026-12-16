@@ -133,17 +133,6 @@ BEGIN
 END $$;--> statement-breakpoint
 CREATE TRIGGER "StockPool_limit_check" AFTER INSERT ON "StockPool"
   REFERENCING NEW TABLE AS added FOR EACH STATEMENT EXECUTE FUNCTION "StockPool_limit"();--> statement-breakpoint
-DROP FUNCTION store_shop(uuid);--> statement-breakpoint
-CREATE FUNCTION store_shop(store uuid) RETURNS TABLE ("organizationId" text, "name" text, "priceListId" uuid, "currency" "Currency", "assortment" "Assortment", "stockPoolId" uuid, "locales" jsonb)
-  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
-  AS $$ SELECT "Store"."organizationId", "Store"."name", "Store"."priceListId", "Store"."currency", "Store"."assortment", "Store"."stockPoolId",
-          jsonb_agg(jsonb_build_object('code', "StoreLocale"."locale", 'isDefault', "StoreLocale"."isDefault")
-            ORDER BY "StoreLocale"."isDefault" DESC, "StoreLocale"."locale")
-        FROM "Store" JOIN "StoreLocale" ON "StoreLocale"."storeId" = "Store"."id"
-        WHERE "Store"."id" = store
-        GROUP BY "Store"."id" $$;--> statement-breakpoint
-REVOKE EXECUTE ON FUNCTION store_shop(uuid) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION store_shop(uuid) TO rechop_app;--> statement-breakpoint
 CREATE POLICY "tenant" ON "InventoryLevel" AS PERMISSIVE FOR ALL TO public USING ("InventoryLevel"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
 CREATE POLICY "tenant" ON "Location" AS PERMISSIVE FOR ALL TO public USING ("Location"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint
 CREATE POLICY "tenant" ON "StockPoolLocation" AS PERMISSIVE FOR ALL TO public USING ("StockPoolLocation"."organizationId" = (select current_setting('app.organization_id', true)));--> statement-breakpoint

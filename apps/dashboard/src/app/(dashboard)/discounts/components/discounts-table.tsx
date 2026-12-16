@@ -175,7 +175,7 @@ const shareOfSales = ({
 }: Pick<DiscountModel.facets, "discountGiven" | "revenue">) => {
   const [given, ...others] = discountGiven;
   const sold = revenue.find(({ currency }) => currency === given?.currency);
-  return given && sold && !others.length
+  return given && sold && sold.amount + given.amount > 0 && !others.length
     ? `${((given.amount / (sold.amount + given.amount)) * 100).toFixed(1)} % of sales`
     : undefined;
 };

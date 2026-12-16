@@ -504,14 +504,14 @@ function Composer({
         </ul>
         <p className="border-line flex items-baseline justify-between border-t pt-3.5">
           <b className="text-3xl/none font-light tracking-[-0.02em] tabular-nums">
-            {formatPrice(total, currency)}
+            {formatPrice(total, variant.currency)}
           </b>
           <span className="text-label uppercase opacity-80">
             {m.catalog_tax_included()}
           </span>
         </p>
         <AddToCart
-          currency={currency}
+          currency={variant.currency}
           locale={locale}
           missing={
             missing

@@ -20,11 +20,9 @@ import {
   editedTexts,
   translationProblems,
 } from "../../locales/helpers/translations";
-import { PriceListUnknown } from "../../price-lists/errors";
-import { pricedLists } from "../../price-lists/helpers/prices";
 import {
-  listCurrencies,
-  lockPriceLists,
+  lockPricedStores,
+  storeCurrencies,
 } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
@@ -96,8 +94,19 @@ const BUNDLE_FAILURES = [
   BundleStockTooLarge,
   BundleCollectionNotFound,
   BundleOptionTwice,
-  PriceListUnknown,
 ] as const;
+
+const lockBundlePrices = async (
+  tx: Tx,
+  vOps: ProductModel.bundleVariantOperations,
+  resulting: ReturnType<typeof resultingVariants>,
+  held: readonly string[] = [],
+) => {
+  const refused = await lockPricedStores(tx, vOps, held);
+  return refused instanceof Error
+    ? refused
+    : surchargeProblem(resulting, await storeCurrencies(tx));
+};
 
 const nameProblems = (
   locales: LockedLocales,
@@ -254,14 +263,14 @@ export async function postBundle(
     organizationId,
     (tx) =>
       Promise.all([
-        listCurrencies(tx),
+        storeCurrencies(tx),
         readComponents(tx, variantIds),
         missingReferences(tx, {
           collectionIds,
           collectionsField: "collectionIds",
           inventoryIds,
           offeredCollectionIds: offered,
-          priceListIds: pricedLists(vOps),
+          prices: vOps,
         }),
         nameTaken(tx, texts),
       ]),
@@ -307,9 +316,9 @@ export async function postBundle(
         if (untranslated) {
           return untranslated;
         }
-        const unknownList = await lockPriceLists(tx, pricedLists(vOps));
-        if (unknownList) {
-          return unknownList;
+        const priceProblem = await lockBundlePrices(tx, vOps, resulting);
+        if (priceProblem) {
+          return priceProblem;
         }
         const locked = await lockBundleWrite(tx, {
           bundleVariantIds: [],
@@ -434,13 +443,13 @@ async function reviewBundlePatch(
     organizationId,
     (tx) =>
       Promise.all([
-        listCurrencies(tx),
+        storeCurrencies(tx),
         readComponents(tx, variantIds),
         missingReferences(tx, {
           collectionIds: referenced(collections),
           inventoryIds,
           offeredCollectionIds: offered,
-          priceListIds: pricedLists(vOps),
+          prices: vOps,
           texts: edited,
         }),
         readLocales(tx, namesEdited(vOps)),
@@ -527,11 +536,14 @@ async function lockBundlePatch(
   if (untranslated) {
     return untranslated;
   }
-  const unknownList = await lockPriceLists(tx, pricedLists(vOps), {
-    held: current.variants.flatMap(({ prices }) => Object.keys(prices)),
-  });
-  if (unknownList) {
-    return unknownList;
+  const priceProblem = await lockBundlePrices(
+    tx,
+    vOps,
+    resultingVariants(current.variants, vOps),
+    current.variants.flatMap(({ prices }) => Object.keys(prices)),
+  );
+  if (priceProblem) {
+    return priceProblem;
   }
   const checked = [
     ...new Set([...kept.map((option) => option.variantId), ...sent]),

@@ -55,6 +55,7 @@ import type { PriceList } from "../../../../lib/prices";
 import {
   formatPrices,
   listLabel,
+  priceIn,
   usePriceLists,
   withPrice,
 } from "../../../../lib/prices";
@@ -610,7 +611,7 @@ function ListSummary({
 }) {
   const money = (cents: number) => formatPrice(cents, list.currency);
   const value = apartValue(variant, list.id);
-  const price = variant.prices[list.id];
+  const price = priceIn(variant.prices, list);
   const saving = value !== null && price !== undefined ? value - price : null;
   const stats = [
     ["Bought apart", value === null ? "—" : money(value), ""],
@@ -646,7 +647,9 @@ function ListSummary({
 
 function Summary({ variant }: { variant: VariantDraft }) {
   const lists = usePriceLists();
-  const priced = lists.filter(({ id }) => variant.prices[id] !== undefined);
+  const priced = lists.filter(
+    (list) => priceIn(variant.prices, list) !== undefined,
+  );
   const shown = priced.length ? priced : lists.slice(0, 1);
   return (
     <div className="grid gap-3">
@@ -820,11 +823,11 @@ function VariantFields({
                 name={index === 0 ? fieldOf("prices") : undefined}
                 onChange={(cents) =>
                   onChange({
-                    prices: withPrice(variant.prices, list.id, cents),
+                    prices: withPrice(variant.prices, list, cents),
                   })
                 }
                 placeholder="Not sold"
-                value={variant.prices[list.id] ?? Number.NaN}
+                value={priceIn(variant.prices, list) ?? Number.NaN}
               />
             </div>
           ))}

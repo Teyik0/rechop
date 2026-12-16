@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { treaty } from "@elysia/eden";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { routeTools } from "@rechop/server/modules/mcp/tools";
-import { priceListRouter } from "@rechop/server/modules/price-lists";
 import { productsRouter } from "@rechop/server/modules/products";
+import { storeRouter } from "@rechop/server/modules/stores";
 import { standardSchema } from "@rechop/ui/lib/schema";
 import { toolDefinition } from "@tanstack/ai";
 import { Elysia, t } from "elysia";
@@ -17,6 +16,7 @@ import type { Call } from "../../server/tests/utils/chat";
 import { asker, expectCalls, trials } from "../../server/tests/utils/chat";
 import {
   createMember,
+  createShop,
   createTestCategory,
   createTestStock,
   expectDefined,
@@ -38,16 +38,13 @@ const api = new Elysia()
   .use(productsRouter)
   .use(categoryRouter)
   .use(inventoryRouter)
-  .use(priceListRouter);
+  .use(storeRouter);
 const getInventory = routeTools(api, "admin").find(
   ({ name }) => name === "get_inventory",
 );
 expectDefined(getInventory);
 const member = await createMember(testDb);
-const { data: priceList } = await treaty(priceListRouter, {
-  headers: { cookie: member.cookie },
-})["price-lists"].post({ name: "Prix EUR", currency: "EUR" });
-expectDefined(priceList);
+const shop = await createShop(member.cookie);
 const spices = await createTestCategory({
   testDb,
   name: "ground spices",
@@ -112,8 +109,7 @@ const filledForm = (calls: Call[]) => {
       [
         values.split(" · ").toSorted().join(" "),
         {
-          price: prices.find(({ priceListId }) => priceListId === priceList.id)
-            ?.amount,
+          price: prices.find(({ storeId }) => storeId === shop.id)?.amount,
           stock: stock.map(({ name, quantityPerUnit }) => ({
             ...stocks.get(name ?? ""),
             quantityPerUnit,
@@ -290,7 +286,7 @@ describe.concurrent(
             expected: [
               "list_languages",
               "list_categories",
-              "list_price_lists",
+              "list_stores",
               ...expected,
               productFormTool.name,
             ],

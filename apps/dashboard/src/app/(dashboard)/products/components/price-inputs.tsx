@@ -4,7 +4,12 @@ import type { ComponentProps } from "react";
 import { useState } from "react";
 
 import type { PriceList, Prices } from "../../../../lib/prices";
-import { listLabel, validAmount, withPrice } from "../../../../lib/prices";
+import {
+  listLabel,
+  priceIn,
+  validAmount,
+  withPrice,
+} from "../../../../lib/prices";
 
 export function PriceInput({
   className,
@@ -64,7 +69,7 @@ export function PriceInputs({
   return (
     <div className="flex gap-2">
       {lists.map((list, index) => {
-        const cents = value[list.id] ?? Number.NaN;
+        const cents = priceIn(value, list) ?? Number.NaN;
         return (
           <PriceInput
             aria-invalid={
@@ -77,7 +82,7 @@ export function PriceInputs({
             id={`${path}.prices.${list.id}`}
             key={list.id}
             name={index === 0 ? `${path}.prices` : undefined}
-            onChange={(next) => onChange(withPrice(value, list.id, next))}
+            onChange={(next) => onChange(withPrice(value, list, next))}
             value={cents}
           />
         );

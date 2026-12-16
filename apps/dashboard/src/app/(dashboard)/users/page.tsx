@@ -23,11 +23,15 @@ export const route = defineRoute("/(dashboard)/users/")
       if (error) {
         throw error;
       }
-      const currencies = [...new Set(stores.map((store) => store.currency))];
+      const currencies = [
+        ...new Set([
+          ...stores.map((store) => store.currency),
+          ...(query.currency ? [query.currency] : []),
+        ]),
+      ];
       const currency =
         query.sortBy === "totalSpent"
-          ? (currencies.find((code) => code === query.currency) ??
-            currencies[0])
+          ? (query.currency ?? currencies[0])
           : undefined;
       const listed = {
         ...query,

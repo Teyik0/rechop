@@ -87,6 +87,20 @@ export async function lockPool(
   return pool ? pool.id : new StockPoolUnknown(stockPoolId);
 }
 
+export async function unknownPools(
+  tx: Pick<Tx, "select">,
+  stockPoolId: string | undefined,
+) {
+  if (!stockPoolId) {
+    return [];
+  }
+  const [pool] = await tx
+    .select({ id: stockPoolTable.id })
+    .from(stockPoolTable)
+    .where(eq(stockPoolTable.id, stockPoolId));
+  return pool ? [] : [new StockPoolUnknown(stockPoolId)];
+}
+
 export const poolLocations = async (
   tx: Pick<Tx, "select">,
   stockPoolId: string,

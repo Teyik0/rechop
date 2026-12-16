@@ -16,7 +16,7 @@ export function validatePublish({
     )
   ) {
     return new PublishPriceRequired(
-      `${label}Cannot publish: at least one variant must have a price greater than 0 in a price list`,
+      `${label}Cannot publish: at least one variant must have a price greater than 0 in a store`,
     );
   }
   if (variants.length <= 1) {
