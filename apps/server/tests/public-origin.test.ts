@@ -7,6 +7,7 @@ import {
 
 const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
+Bun.env.BEHIND_EDGE = "1";
 const { authIssuer, env } = await import("@rechop/server/lib/env");
 const { authHandler } = await import("@rechop/server/plugins/auth.plugin");
 const { SHOP_HOSTS } = await import("./utils/stores");
@@ -37,5 +38,24 @@ describe.concurrent("public origin", () => {
     expect(await issuerSeenBy({ [PROXY_SECRET_HEADER]: "forged" })).toBe(
       authIssuer(env.BETTER_AUTH_URL),
     );
+  });
+
+  test("limits visitors by address, never the fronts rendering for all of them", async () => {
+    const statuses = async (headers: Record<string, string>) => {
+      const responses = await Promise.all(
+        Array.from({ length: 120 }, () =>
+          authHandler(
+            new Request("http://api.internal/api/auth/organization/list", {
+              headers,
+            }),
+          ),
+        ),
+      );
+      return [...new Set(responses.map(({ status }) => status))].toSorted();
+    };
+    expect(await statuses({})).toEqual([401]);
+    expect(await statuses({ "cf-connecting-ip": "203.0.113.60" })).toEqual([
+      401, 429,
+    ]);
   });
 });

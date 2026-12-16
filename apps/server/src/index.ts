@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+
 import { db } from "@rechop/server/lib/db";
 import { env } from "@rechop/server/lib/env";
 import { flushLogs } from "@rechop/server/lib/observability/evlog";
@@ -25,6 +27,9 @@ import { organizationTable } from "../drizzle/schema";
 import { authHandler } from "./plugins/auth.plugin.tsx";
 import { loggerPlugin } from "./plugins/logger.plugin";
 import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
+
+const UNLISTED_MS = 1000;
+const DRAIN_MS = 30_000;
 
 setFileTypeDetector(fileTypeFromBlob);
 
@@ -65,7 +70,11 @@ console.log(
 );
 
 process.once("SIGTERM", async () => {
-  await app.stop();
+  if (env.SOCKET_PATH) {
+    await rm(env.SOCKET_PATH, { force: true });
+    await Bun.sleep(UNLISTED_MS);
+  }
+  await Promise.race([app.stop(), Bun.sleep(DRAIN_MS)]);
   await Promise.allSettled([flushLogs(), stopTelemetry()]);
   process.exit(0);
 });

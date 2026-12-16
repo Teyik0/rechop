@@ -12,7 +12,7 @@ import OneTimeCode from "@rechop/emails/src/one-time-code";
 import PasswordReset from "@rechop/emails/src/password-reset";
 import ResetPassword from "@rechop/emails/src/reset-password";
 import VerifyEmail from "@rechop/emails/src/verify-email";
-import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
+import { EDGE_IP_HEADER, PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { db } from "@rechop/server/lib/db";
 import { env, mcpResourceUrl } from "@rechop/server/lib/env";
 import {
@@ -79,6 +79,9 @@ const publicOrigin = async (request?: Request) => {
     ? origin
     : undefined;
 };
+
+const calledByFront = (request: Request) =>
+  env.BEHIND_EDGE === "1" && !request.headers.has(EDGE_IP_HEADER);
 
 export const onOrigin = (url: string, origin: string) => {
   const { pathname, search } = new URL(url);
@@ -210,7 +213,7 @@ export const auth = betterAuth({
   },
   advanced: {
     database: { joins: true },
-    ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+    ipAddress: { ipAddressHeaders: [EDGE_IP_HEADER] },
   },
   databaseHooks: {
     session: {
@@ -239,11 +242,11 @@ export const auth = betterAuth({
     window: 10, // time window in seconds
     max: 100, // max requests in the window
     customRules: {
-      "/get-session": false,
       "/sign-in/email": {
         window: 10,
         max: 3,
       },
+      "/**": (request, rule) => (calledByFront(request) ? false : rule),
     },
   },
   emailAndPassword: {

@@ -6,11 +6,6 @@ export const corsPlugin = cors({
   origin: platformOrigins,
   methods: ["GET", "QUERY", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   credentials: true,
-  allowedHeaders: [
-    "Content-Type",
-    "Authorization",
-    "X-Version",
-    "X-Cache-Bypass",
-  ],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Version"],
   exposeHeaders: [], // the default mirrors the request header names into shared copies
 });

@@ -36,7 +36,7 @@ export const apiFetch = (sockets: readonly string[] = []): typeof fetch => {
         retried && input instanceof Request
           ? (input.clone() as Request)
           : input,
-        { ...init, unix },
+        { ...init, keepalive: false, unix },
       );
     } catch (error) {
       if (retried && neverReached(error)) {
@@ -59,6 +59,7 @@ export const apiFetch = (sockets: readonly string[] = []): typeof fetch => {
   return Object.assign(call, { preconnect: fetch.preconnect });
 };
 
+export const EDGE_IP_HEADER = "cf-connecting-ip";
 export const PUBLIC_ORIGIN_HEADER = "x-public-origin";
 export const SHOPPER_IP_HEADER = "x-shopper-ip";
 export const PROXY_SECRET_HEADER = "x-proxy-secret";
@@ -72,7 +73,7 @@ export const callerIp = (
   server: IpServer | null | undefined,
   behindEdge: boolean,
 ) =>
-  (behindEdge ? request.headers.get("cf-connecting-ip") : undefined) ||
+  (behindEdge ? request.headers.get(EDGE_IP_HEADER) : undefined) ||
   server?.requestIP(request)?.address;
 
 export const apiProxy =

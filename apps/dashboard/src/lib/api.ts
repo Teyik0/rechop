@@ -19,18 +19,13 @@ import {
 
 import { env } from "./env";
 
-const headers = { "x-cache-bypass": "1" };
-
 export const api = createIsomorphicFn()
   .server(() =>
-    treaty<App>(env.API_URL, {
-      headers,
-      fetcher: apiFetch(env.API_SOCKETS),
-    }).use(furinSync),
+    treaty<App>(env.API_URL, { fetcher: apiFetch(env.API_SOCKETS) }).use(
+      furinSync,
+    ),
   )
-  .client(() =>
-    treaty<App>(`${window.location.origin}/api`, { headers }).use(furinSync),
-  )();
+  .client(() => treaty<App>(`${window.location.origin}/api`).use(furinSync))();
 
 const plugins = [
   adminClient(),

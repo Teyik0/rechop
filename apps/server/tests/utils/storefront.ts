@@ -18,16 +18,13 @@ const isHost = (tag: string) => tag.startsWith("host:");
 const realFetch = globalThis.fetch;
 globalThis.fetch = Object.assign(
   (input: Parameters<typeof fetch>[0], init?: BunFetchRequestInit) => {
-    if (input !== REVALIDATE) {
+    if (input !== REVALIDATE || init?.unix !== SOCKET) {
       return realFetch(input, init);
     }
-    const { stale, gone } = JSON.parse(String(init?.body)) as {
+    const { stale, gone } = JSON.parse(String(init.body)) as {
       gone: string[];
       stale: string[];
     };
-    if (init?.method !== "POST" || init.unix !== SOCKET) {
-      return Promise.resolve(new Response(null, { status: 400 }));
-    }
     const store = purges.getStore();
     store?.gone.push(...gone);
     store?.stale.push(...stale.filter((tag) => !isHost(tag)));

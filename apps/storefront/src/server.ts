@@ -1,11 +1,11 @@
 import { apiFetch, apiProxy } from "@rechop/server/client";
 import { tag } from "@rechop/server/lib/cdn/tags";
 import { originOf } from "@rechop/server/lib/hosts/origins";
-import { fromProxy } from "@rechop/server/lib/shopper-ip";
 import { LANGUAGE_CODES } from "@rechop/server/modules/locales/model";
 import { oauthPages } from "@rechop/server/oauth-pages";
+import { revalidateRoute } from "@rechop/server/revalidate";
 import { furin, notFound, revalidateTag } from "@teyik0/furin";
-import { Elysia, t } from "elysia";
+import { Elysia } from "elysia";
 
 import { api } from "./lib/api";
 import { env } from "./lib/env";
@@ -24,19 +24,7 @@ const app = new Elysia()
   .all("/.well-known/*", proxy)
   .use(oauthPages({ signin: "/sign-in", consent: "/consent" }))
   .get("/checkout/cancel", ({ redirect }) => redirect("/cart"))
-  .post(
-    "/_internal/revalidate",
-    {
-      body: t.Object({
-        stale: t.Array(t.String()),
-        gone: t.Array(t.String()),
-      }),
-    },
-    async ({ body, request, status }) =>
-      fromProxy(request, env.PROXY_SECRET)
-        ? { purged: await revalidateTag([...body.stale, ...body.gone]) }
-        : status(404),
-  )
+  .use(revalidateRoute(env.PROXY_SECRET, revalidateTag))
   .use(
     await furin({
       style: "nextjs",

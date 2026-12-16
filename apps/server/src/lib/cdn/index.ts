@@ -2,6 +2,8 @@ import { PROXY_SECRET_HEADER } from "@rechop/server/client";
 import { withTenant } from "@rechop/server/lib/db";
 import { deployed, env } from "@rechop/server/lib/env";
 import { meter } from "@rechop/server/lib/observability/telemetry";
+import { REVALIDATE_PATH } from "@rechop/server/revalidate";
+import { eq } from "drizzle-orm";
 import { log } from "evlog";
 
 import { storeDomainTable } from "../../../drizzle/schema";
@@ -17,12 +19,8 @@ import { tag } from "./tags";
  */
 export { tag } from "./tags";
 
-/** A request with this header always reaches the server, for read-your-writes (admin). */
-export const BYPASS_HEADER = "x-cache-bypass";
-
 const FRESH_SECONDS = 3600;
 const STALE_SECONDS = 86_400;
-export const CACHE_CONTROL = `public, s-maxage=${FRESH_SECONDS}, stale-while-revalidate=${STALE_SECONDS}`;
 /** After this, no CDN copy can still be served: a file it references can be deleted. */
 export const MAX_CDN_AGE_MINUTES = (FRESH_SECONDS + STALE_SECONDS) / 60;
 
@@ -47,10 +45,16 @@ export interface Purge {
   stale?: string[];
 }
 
+function failed(tags: Purge, error: string) {
+  purgeFailures.add(1);
+  log.error({ action: "storefront_purge", ...tags, error });
+  return false;
+}
+
 async function send(tags: Purge, attempt = 1): Promise<boolean> {
   let response: unknown;
   try {
-    response = await fetch("http://storefront/_internal/revalidate", {
+    response = await fetch(`http://storefront${REVALIDATE_PATH}`, {
       method: "POST",
       headers: {
         [PROXY_SECRET_HEADER]: PROXY_SECRET ?? "",
@@ -70,20 +74,15 @@ async function send(tags: Purge, attempt = 1): Promise<boolean> {
     await Bun.sleep(1000 * attempt);
     return send(tags, attempt + 1);
   }
-  purgeFailures.add(1);
-  log.error({
-    action: "storefront_purge",
-    ...tags,
-    error: await failure(response),
-  });
-  return false;
+  return failed(tags, await failure(response));
 }
 
 const shopTags = (organizationId: string) =>
   withTenant(organizationId, async (tx) => {
     const domains = await tx
       .select({ host: storeDomainTable.host })
-      .from(storeDomainTable);
+      .from(storeDomainTable)
+      .where(eq(storeDomainTable.organizationId, organizationId));
     return domains.map(({ host }) => tag.host(host));
   });
 
@@ -94,7 +93,12 @@ export async function purge(
   if (!STOREFRONT_SOCKET || stale.length + gone.length === 0) {
     return true;
   }
-  const shops = await shopTags(organizationId);
+  let shops: string[];
+  try {
+    shops = await shopTags(organizationId);
+  } catch (error) {
+    return failed({ stale, gone }, String(error));
+  }
   const body = { stale: [...new Set([...stale, ...shops])], gone };
   const purged = await send(body);
   // A read that started before the commit can store old data after the first purge.

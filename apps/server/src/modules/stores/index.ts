@@ -1,5 +1,4 @@
 import { betterAuthPlugin } from "@rechop/server/plugins/auth.plugin";
-import { cdnPlugin } from "@rechop/server/plugins/cdn.plugin";
 import { drizzleErrorPlugin } from "@rechop/server/plugins/drizzle.plugin";
 import { validationErrorPlugin } from "@rechop/server/plugins/validation.plugin";
 import { furinInvalidate } from "@teyik0/furin";
@@ -94,14 +93,12 @@ const storefrontRouter = new Elysia({
 })
   .use(drizzleErrorPlugin)
   .use(validationErrorPlugin)
-  .use(cdnPlugin)
   .use(storePlugin)
   .use(mcpPlugin)
   .get(
     "/host/:host",
     {
       params: StoreModel.hostParams,
-      cdn: "host",
       response: { 200: StoreModel.hostResult },
     },
     async ({ params }) => await storeService.byHost(params),
@@ -110,7 +107,6 @@ const storefrontRouter = new Elysia({
     "/:storeId/locales",
     {
       liveStore: true,
-      cdn: "storeLocales",
       response: { 200: StoreModel.locales },
       mcp: {
         name: "list_languages",
@@ -125,7 +121,6 @@ const storefrontRouter = new Elysia({
     "/:storeId/products",
     {
       storeLocale: true,
-      cdn: "products",
       query: ProductModel.publicQuery,
       response: {
         200: t.Array(ProductModel.publicListItem, { maxItems: TAKE_MAX }),
@@ -149,7 +144,7 @@ const storefrontRouter = new Elysia({
   )
   .get(
     "/:storeId/products/count",
-    { liveStore: true, cdn: "products" },
+    { liveStore: true },
     async ({ shop }) =>
       await productService.count({
         ...PUBLISHED,
@@ -162,7 +157,6 @@ const storefrontRouter = new Elysia({
     {
       storeLocale: true,
       params: t.Object({ storeId: uuid, slug: t.String({ minLength: 1 }) }),
-      cdn: "product",
       response: { 200: ProductModel.publicProductResult },
       mcp: {
         name: "get_product_by_slug",
@@ -256,7 +250,6 @@ const storefrontRouter = new Elysia({
     "/:storeId/categories",
     {
       storeLocale: true,
-      cdn: "categories",
       query: CategoryModel.getQuery,
       response: {
         200: t.Array(CategoryModel.publicCategoryResult, {
@@ -272,7 +265,7 @@ const storefrontRouter = new Elysia({
   )
   .get(
     "/:storeId/categories/count",
-    { liveStore: true, cdn: "categories" },
+    { liveStore: true },
     async ({ shop }) =>
       await categoryService.count({ organizationId: shop.organizationId }),
   )
@@ -281,7 +274,6 @@ const storefrontRouter = new Elysia({
     {
       storeLocale: true,
       params: productParams,
-      cdn: "category",
       response: { 200: CategoryModel.publicCategoryResult },
     },
     async ({ params: { id }, query: { locale }, shop }) => {

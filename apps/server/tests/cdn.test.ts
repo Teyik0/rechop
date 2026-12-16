@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
 import { MAX_CDN_AGE_MINUTES } from "@rechop/server/lib/cdn";
-import { env } from "@rechop/server/lib/env";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import type * as CategoryModel from "@rechop/server/modules/categories/model";
 import { collectionRouter } from "@rechop/server/modules/collections";
@@ -13,9 +12,7 @@ import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
-import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { eq, inArray } from "drizzle-orm";
-import { Elysia } from "elysia";
 
 import { imageDeletionTable, imageTable, localeTable } from "../drizzle/schema";
 import { priced, spiceWorldStoreId, testDb } from "./setup";
@@ -48,10 +45,7 @@ import { serveDomains, SHOP_HOSTS } from "./utils/stores";
 await mockUtapi();
 const stripe = await mockStripe();
 const admin = { headers: { cookie: await createSessionCookie(testDb) } };
-const storefront = treaty(storeRouter);
-const shop = storefront.stores({ storeId: spiceWorldStoreId });
-const store = `store:${spiceWorldStoreId}`;
-const served = `${store},store:${spiceWorldStoreId}:locale:${LOCALE}`;
+const shop = treaty(storeRouter).stores({ storeId: spiceWorldStoreId });
 const org = testDb.shopOrganizationId;
 const { products } = treaty(productsRouter, admin);
 const { categories } = treaty(categoryRouter, admin);
@@ -62,9 +56,6 @@ const image = file(`${import.meta.dir}/public/cumin.webp`);
 const at = (version: number) => ({
   headers: { ...admin.headers, "x-version": version },
 });
-
-const tagOf = ({ response }: { response: Response }) =>
-  response.headers.get("vercel-cache-tag");
 
 const postPack = async (
   slots: ProductModel.slotOption[],
@@ -102,7 +93,7 @@ const catalog = async () => {
   return { category, attribute, value };
 };
 
-describe.concurrent("CDN cache", () => {
+describe.concurrent("storefront purges", () => {
   let shopper: Shopper;
 
   beforeAll(async () => {
@@ -111,161 +102,6 @@ describe.concurrent("CDN cache", () => {
 
   afterAll(() => {
     stripe.restore();
-  });
-
-  describe("tags of the shared responses", () => {
-    test("product listings of a store, and never an admin's view", async () => {
-      const results = await Promise.all([
-        shop.products.get({ query: { locale: LOCALE } }),
-        shop.products.count.get(),
-        products.get({ query: { locale: LOCALE, status: "PUBLISHED" } }),
-        products.count.get({ query: {} }),
-      ]);
-      expect(results.map(tagOf)).toEqual([
-        `org:${org}:products,org:${org}:locale:${LOCALE},${served}`,
-        `org:${org}:products,${store}`,
-        null,
-        null,
-      ]);
-      expect(results[2]?.response.headers.get("cache-control")).toBe(
-        "private, no-store",
-      );
-    });
-
-    test("a product page only when published", async () => {
-      const [[published], [draft]] = await Promise.all([
-        createTestProducts(testDb, 1),
-        createTestProducts(testDb, 1, "DRAFT"),
-      ]);
-      expectDefined(published);
-      expectDefined(draft);
-      await insertVariant(testDb.db, { productId: published.id, price: 100 });
-      const results = await Promise.all([
-        shop.products
-          .slug({ slug: published.slug })
-          .get({ query: { locale: LOCALE } }),
-        products
-          .slug({ slug: published.slug })
-          .get({ query: { locale: LOCALE } }),
-        shop.products
-          .slug({ slug: draft.slug })
-          .get({ query: { locale: LOCALE } }),
-      ]);
-      expect(results.map(({ status }) => status)).toEqual([200, 200, 404]);
-      expect(results.map(tagOf)).toEqual([
-        `product:${published.id},category:${published.categoryId},org:${org}:locale:${LOCALE},${served}`,
-        null,
-        null,
-      ]);
-    });
-
-    test("a pack page with the pages it embeds", async () => {
-      const [a, b] = await Promise.all([
-        createTestVariant(testDb),
-        createTestVariant(testDb),
-      ]);
-      const pack = await postPack(
-        [{ variantId: a.id }, { variantId: b.id }],
-        "PUBLISHED",
-      );
-      const slug = pack.translations[LOCALE]?.slug;
-      expectDefined(slug);
-      const read = await shop.products
-        .slug({ slug })
-        .get({ query: { locale: LOCALE } });
-      expect(read.status).toBe(200);
-      expect(tagOf(read)?.split(",").sort()).toEqual(
-        [
-          `product:${pack.id}`,
-          `org:${org}:categories`,
-          `product:${a.productId}`,
-          `product:${b.productId}`,
-          `org:${org}:locale:${LOCALE}`,
-          store,
-          `store:${spiceWorldStoreId}:locale:${LOCALE}`,
-        ].sort(),
-      );
-    });
-
-    test("categories on success only", async () => {
-      const { category } = await catalog();
-      const missing = Bun.randomUUIDv7();
-      const results = await Promise.all([
-        shop.categories.get({ query: { locale: LOCALE } }),
-        shop.categories.count.get(),
-        shop.categories({ id: category.id }).get({ query: { locale: LOCALE } }),
-        shop.categories({ id: missing }).get({ query: { locale: LOCALE } }),
-        categories({ id: category.id }).get(),
-      ]);
-      expect(results.map(tagOf)).toEqual([
-        `org:${org}:categories,org:${org}:locale:${LOCALE},${served}`,
-        `org:${org}:categories,${store}`,
-        `category:${category.id},org:${org}:locale:${LOCALE},${served}`,
-        null,
-        null,
-      ]);
-      expect(results.at(-1)?.response.headers.get("cache-control")).toBe(
-        "private, no-store",
-      );
-    });
-
-    test("the store of a domain, by the store and the domain", async () => {
-      const results = await Promise.all([
-        storefront.stores.host({ host: SHOP_HOSTS[0] }).get(),
-        storefront.stores
-          .host({ host: `unknown-${randomLowerString(8)}.com` })
-          .get(),
-      ]);
-      expect(results.map(({ status }) => status)).toEqual([200, 404]);
-      expect(results.map(tagOf)).toEqual([
-        `store:${spiceWorldStoreId},host:${SHOP_HOSTS[0]}`,
-        null,
-      ]);
-    });
-
-    test("never with the bypass header, which the shared copies vary on", async () => {
-      const { category } = await catalog();
-      const [shared, ...bypassed] = await Promise.all([
-        shop.categories({ id: category.id }).get({ query: { locale: LOCALE } }),
-        shop.categories({ id: category.id }).get({
-          query: { locale: LOCALE },
-          headers: { "x-cache-bypass": "1" },
-        }),
-        shop.products.get({
-          query: { locale: LOCALE },
-          headers: { "x-cache-bypass": "1" },
-        }),
-      ]);
-      expect(shared.response.headers.get("vary")).toContain("x-cache-bypass");
-      expect(shared.response.headers.get("cache-control")).toStartWith(
-        "public, s-maxage=",
-      );
-      for (const { response } of bypassed) {
-        expect(response.headers.get("cache-control") ?? "").not.toStartWith(
-          "public",
-        );
-        expect(tagOf({ response })).toBeNull();
-      }
-    });
-
-    test("with the CORS vary kept and no request header copied", async () => {
-      const { origin } = new URL(env.DASHBOARD_URL);
-      const app = new Elysia().use(corsPlugin).use(storeRouter);
-      const response = await app.handle(
-        new Request(
-          `http://localhost/stores/${spiceWorldStoreId}/categories?locale=${LOCALE}`,
-          { headers: { origin, "x-private-name": "1" } },
-        ),
-      );
-      expect(response.headers.get("vercel-cache-tag")).toBe(
-        `org:${org}:categories,org:${org}:locale:${LOCALE},${served}`,
-      );
-      expect(response.headers.get("vary")).toBe("Origin, x-cache-bypass");
-      expect(response.headers.get("access-control-allow-origin")).toBe(origin);
-      expect(
-        response.headers.get("access-control-expose-headers") ?? "",
-      ).not.toContain("x-private-name");
-    });
   });
 
   test("repeats each purge once the reads started before the commit are done", async () => {
@@ -621,7 +457,7 @@ describe.concurrent("CDN cache", () => {
       expect(deleted.gone).toEqual([`product:${packId}`]);
     });
 
-    test("a pack offering a collection is tagged with it, and refreshed as the collection and its products change", async () => {
+    test("a pack offering a collection is refreshed as the collection and its products change", async () => {
       const [member, other] = await Promise.all([
         createTestVariant(testDb, { stock: 1 }),
         createTestVariant(testDb),
@@ -638,21 +474,6 @@ describe.concurrent("CDN cache", () => {
       );
       const page = `product:${pack.id}`;
       const offered = `collection:${collection.id}`;
-      const read = await shop.products
-        .slug({ slug: pack.translations[LOCALE]?.slug ?? "" })
-        .get({ query: { locale: LOCALE } });
-      expect(read.status).toBe(200);
-      expect(tagOf(read)?.split(",").sort()).toEqual(
-        [
-          page,
-          `org:${org}:categories`,
-          offered,
-          `org:${org}:locale:${LOCALE}`,
-          store,
-          `store:${spiceWorldStoreId}:locale:${LOCALE}`,
-        ].sort(),
-      );
-
       const joined = await recordPurges(() =>
         collections({ id: collection.id }).patch(
           { products: { add: [other.productId] } },
@@ -691,7 +512,6 @@ describe.concurrent("CDN cache", () => {
         })
         .get({ query: { locale: LOCALE } });
       expect(held.data).toMatchObject({ bundles: [{ id: pack.id }] });
-      expect(tagOf(held)?.split(",")).toContain(offered);
       const drafted = await recordPurges(() =>
         products({ id: pack.id }).patch({ status: "DRAFT" }, at(pack.version)),
       );
@@ -941,20 +761,6 @@ describe.concurrent("CDN cache", () => {
     expect(removed.result.status).toBe(200);
     expect(removed.stale).toEqual([]);
     expect(removed.gone).toEqual([`org:${org}:locale:${code}`]);
-  });
-
-  test("only a language code becomes a locale tag", async () => {
-    const response = await new Elysia()
-      .use(storeRouter)
-      .handle(
-        new Request(
-          `http://localhost/stores/${spiceWorldStoreId}/locales?locale=fr%2Cproducts`,
-        ),
-      );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("vercel-cache-tag")).toBe(
-      `store:${spiceWorldStoreId}`,
-    );
   });
 
   describe("purges after a stock move", () => {

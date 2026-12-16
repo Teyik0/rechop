@@ -462,15 +462,6 @@ describe.concurrent("session freshness", () => {
     expect(await attempt("203.0.113.41", "198.51.100.1")).toBe(401);
   });
 
-  test("never limits the session reads the fronts make for every visitor", async () => {
-    const reads = await Promise.all(
-      Array.from({ length: 120 }, () =>
-        authHandler(new Request("http://api.internal/api/auth/get-session")),
-      ),
-    );
-    expect(new Set(reads.map(({ status }) => status))).toEqual(new Set([200]));
-  });
-
   test("a sign-in after signing out resumes the organization used last", async () => {
     const { email, headers, userId } = await signedInUser();
     const [first, second] = await Promise.all(
