@@ -13,21 +13,23 @@ import {
 } from "../../price-lists/constants";
 import {
   bumpProducts,
-  lockPricedProducts,
   lockPricedVariants,
   pricedProductIds,
   publishedOnlyIn,
 } from "../../price-lists/helpers/queries";
 import type { currency } from "../../price-lists/model";
 import { refreshListing } from "../../products/helpers/listing";
+import type { References } from "../../shared";
 import {
   StoreCurrencyMismatch,
   StorePricesSellPublished,
   StoreUnknown,
 } from "../errors";
 import type * as StoreModel from "../model";
+import { lockAssorted } from "./assortment-writes";
 
 export interface PricedStore {
+  assortment: StoreModel.assortment;
   currency: currency;
   id: string;
   name: string;
@@ -54,6 +56,7 @@ export async function lockPricedStore(
         name: storeTable.name,
         priceListId: storeTable.priceListId,
         currency: storeTable.currency,
+        assortment: storeTable.assortment,
       })
       .from(storeTable)
       .where(eq(storeTable.id, id))
@@ -163,6 +166,14 @@ async function newPriceList(
   return id;
 }
 
+async function bumpReleased(tx: Tx, priceListId: string) {
+  const ids = await pricedProductIds(tx, priceListId);
+  for (let start = 0; start < ids.length; start += PRODUCT_WRITE_BATCH) {
+    // biome-ignore lint/performance/noAwaitInLoops: each batch bumps its products in one statement kept under the statement timeout
+    await bumpProducts(tx, ids.slice(start, start + PRODUCT_WRITE_BATCH));
+  }
+}
+
 const sharedBy = async (tx: Tx, store: PricedStore) =>
   await tx.$count(
     storeTable,
@@ -175,10 +186,13 @@ const sharedBy = async (tx: Tx, store: PricedStore) =>
 async function planPrices(
   tx: Tx,
   current: PricedStore | undefined,
-  prices: StoreModel.storePrices,
+  prices: StoreModel.storePrices | undefined,
   source: PricedStore | undefined,
 ): Promise<PricePlan> {
-  if (source && "shareWith" in prices) {
+  if (current && !prices) {
+    return { keep: current.priceListId };
+  }
+  if (source && prices && "shareWith" in prices) {
     return source.priceListId === current?.priceListId
       ? { keep: source.priceListId }
       : { share: source.priceListId };
@@ -216,21 +230,25 @@ export async function placePrices(
   tx: Tx,
   storeCurrency: currency,
   current: PricedStore | undefined,
-  prices: StoreModel.storePrices,
+  prices: StoreModel.storePrices | undefined,
   source: PricedStore | undefined,
+  products: References = {},
 ) {
   const read = source?.priceListId;
   await lockLists(tx, [
     ...(read && read !== current?.priceListId
       ? [{ id: read, mode: "key share" as const }]
       : []),
-    ...(current
+    ...(current && prices
       ? [{ id: current.priceListId, mode: "no key update" as const }]
       : []),
   ]);
   const plan = await planPrices(tx, current, prices, source);
   if ("keep" in plan) {
-    return { priceListId: plan.keep, repriced: false };
+    const locked = await lockAssorted(tx, products);
+    return locked instanceof Error
+      ? locked
+      : { priceListId: plan.keep, repriced: false };
   }
   const released =
     current && (await sharedBy(tx, current)) === 0
@@ -244,12 +262,16 @@ export async function placePrices(
     ...(released ? [released] : []),
   ];
   await lockPricedVariants(tx, touched);
-  const locked = await lockPricedProducts(tx, touched);
+  const locked = await lockAssorted(tx, products, touched);
+  if (locked instanceof Error) {
+    return locked;
+  }
   if (released) {
     const alone = await publishedOnlyIn(tx, released);
     if (alone.count) {
       return new StorePricesSellPublished(alone.count, alone.ids);
     }
+    await bumpReleased(tx, released);
   }
   const priceListId =
     "share" in plan

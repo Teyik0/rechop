@@ -58,6 +58,9 @@ import { listQuery, STATUSES, useProductsQuery } from "./products-query";
 
 export const PAGE_SIZE = 25;
 const NONE = new Set<string>();
+const ASSORTMENT_FILTERS = ["in", "out"] as const satisfies NonNullable<
+  ProductsQuery["assortment"]
+>[];
 const STOCK_FILTERS = [
   "low",
   "out",
@@ -239,7 +242,7 @@ export function ProductsTable({
   facets: ProductModel.facets;
   query: ProductsQuery;
   stale: boolean;
-  store?: Pick<StoreModel.storeResult, "currency">;
+  store?: Pick<StoreModel.storeResult, "currency" | "id" | "name">;
 }) {
   const total = facets.status[query.status ?? "ALL"];
   const [current, update] = useProductsQuery();
@@ -283,6 +286,7 @@ export function ProductsTable({
         <BulkActions
           onDone={() => setSelected(new Set())}
           products={products.filter((product) => selected.has(product.id))}
+          store={store}
         />
       ) : null}
       <div className="bg-card overflow-hidden rounded-xl border">
@@ -340,14 +344,54 @@ export function ProductsTable({
                 </ColumnHeader>
               </TableHead>
               {store ? (
-                <TableHead className="text-right">
-                  <ColumnHeader
-                    align="end"
-                    {...sorting}
-                    sorts={PRICE_SORTS}
-                    title="Price"
-                  />
-                </TableHead>
+                <>
+                  <TableHead className="hidden sm:table-cell">
+                    <ColumnHeader
+                      filtered={Boolean(current.assortment)}
+                      title="In Store"
+                    >
+                      <FilterGroup>
+                        <DropdownMenuRadioGroup
+                          onValueChange={(value) =>
+                            update({
+                              assortment: ASSORTMENT_FILTERS.find(
+                                (side) => side === value,
+                              ),
+                            })
+                          }
+                          value={current.assortment ?? "any"}
+                        >
+                          <DropdownMenuRadioItem
+                            className={MENU_ITEM}
+                            value="any"
+                          >
+                            Any Product
+                          </DropdownMenuRadioItem>
+                          <DropdownMenuRadioItem
+                            className={MENU_ITEM}
+                            value="in"
+                          >
+                            In {store.name}
+                          </DropdownMenuRadioItem>
+                          <DropdownMenuRadioItem
+                            className={MENU_ITEM}
+                            value="out"
+                          >
+                            Not in {store.name}
+                          </DropdownMenuRadioItem>
+                        </DropdownMenuRadioGroup>
+                      </FilterGroup>
+                    </ColumnHeader>
+                  </TableHead>
+                  <TableHead className="text-right">
+                    <ColumnHeader
+                      align="end"
+                      {...sorting}
+                      sorts={PRICE_SORTS}
+                      title="Price"
+                    />
+                  </TableHead>
+                </>
               ) : null}
               <TableHead className="text-right">
                 <ColumnHeader
@@ -403,7 +447,7 @@ export function ProductsTable({
           <TableBody>
             {products.length === 0 && !infinite.error ? (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={store ? 8 : 7}>
+                <TableCell colSpan={store ? 9 : 7}>
                   <Empty>
                     <EmptyHeader>
                       <EmptyTitle>No products found</EmptyTitle>
@@ -489,9 +533,30 @@ export function ProductsTable({
                   )}
                 </TableCell>
                 {store ? (
-                  <TableCell className="text-right tabular-nums">
-                    <Price {...product} currency={store.currency} />
-                  </TableCell>
+                  <>
+                    <TableCell className="hidden sm:table-cell">
+                      {product.carried ? (
+                        <Badge variant="outline">In store</Badge>
+                      ) : (
+                        <Badge className="bg-muted text-muted-foreground">
+                          Not in store
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {product.carried && product.priceMin === null ? (
+                        <Badge
+                          className="border-warning/40 text-warning"
+                          title={`${store.name} prices none of the variants sold alone: it does not sell this product.`}
+                          variant="outline"
+                        >
+                          No price
+                        </Badge>
+                      ) : (
+                        <Price {...product} currency={store.currency} />
+                      )}
+                    </TableCell>
+                  </>
                 ) : null}
                 <TableCell className="text-right tabular-nums">
                   <Stock {...product} />

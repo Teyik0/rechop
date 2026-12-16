@@ -27,6 +27,14 @@ export class PriceSortWithoutStore extends HTTPError.id(
     "Prices depend on the store: send storeId to sort by priceMin or priceMax.";
 }
 
+export class AssortmentWithoutStore extends HTTPError.id(
+  "ASSORTMENT_WITHOUT_STORE",
+  "Unprocessable Content",
+) {
+  override readonly detail =
+    "An assortment belongs to a store: send storeId to keep the products it carries or leaves out.";
+}
+
 export class PickOptionNotFound extends HTTPError.id(
   "OPTION_NOT_FOUND",
   "Not Found",

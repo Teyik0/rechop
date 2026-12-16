@@ -35,7 +35,7 @@ import {
   shopOrigin,
   translated,
 } from "./utils/helper";
-import { serveDomains } from "./utils/stores";
+import { serveDomains, shopPriceListId } from "./utils/stores";
 
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;
@@ -966,6 +966,90 @@ describe.concurrent("Store prices", () => {
     await expectNoDrift(testDb);
   });
 
+  test("lets one of two stores drop the last prices of a published product", async () => {
+    const [first, second] = await Promise.all([createStore(), createStore()]);
+    const { product } = await createProduct([
+      { storeId: first.id, amount: 400 },
+      { storeId: second.id, amount: 500 },
+    ]);
+    const outcomes = await Promise.all(
+      [first, second].map(({ id }) =>
+        stores({ storeId: id }).patch({ prices: {} }),
+      ),
+    );
+    expect(outcomes.map(({ status }) => status).toSorted()).toEqual([200, 409]);
+    const { data: left } = await products({ id: product.id }).get(query);
+    expectSingle(left);
+    expect(Object.values(left.variants[0]?.prices ?? {})).toHaveLength(1);
+    expect(left.version).toBe(product.version + 1);
+    const stale = await products({ id: product.id }).patch(
+      { status: "DRAFT" },
+      { headers: { "x-version": product.version } },
+    );
+    expect(stale.error).toMatchObject({
+      status: 409,
+      value: { code: "VERSION_CONFLICT" },
+    });
+    await expectNoDrift(testDb);
+  });
+
+  test("waits for a store dropping its prices before it locks a product to sell alone", async () => {
+    const [store, category] = await Promise.all([
+      createStore(),
+      createTestCategory({ testDb }),
+    ]);
+    const { data: product, error } = await products.post({
+      translations: translated(`cumin ${randomLowerString(8)}`),
+      status: "DRAFT",
+      categoryId: category.id,
+      images: [{ position: 0, file: file(image) }],
+      ...ownStock([
+        {
+          prices: [{ storeId: store.id, amount: 400 }],
+          inventory: { quantity: 10 },
+          attributeValueIds: [],
+          bundleOnly: true,
+        },
+      ]),
+    });
+    expect(error).toBeNull();
+    expectSingle(product);
+    const [variant] = product.variants;
+    expectDefined(variant);
+    const priceListId = await shopPriceListId(testDb, store.id);
+    const patched = await runBlocked(
+      testDb,
+      async (tx) => {
+        await tx
+          .select({ id: storeTable.id })
+          .from(storeTable)
+          .where(eq(storeTable.id, store.id))
+          .for("no key update");
+        await tx
+          .select({ id: priceListTable.id })
+          .from(priceListTable)
+          .where(eq(priceListTable.id, priceListId))
+          .for("update");
+      },
+      () =>
+        products({ id: product.id }).patch(
+          { variants: { update: [{ id: variant.id, bundleOnly: false }] } },
+          { headers: { "x-version": product.version } },
+        ),
+      (tx) =>
+        tx
+          .select({ id: productTable.id })
+          .from(productTable)
+          .where(eq(productTable.id, product.id))
+          .for("no key update"),
+    );
+    expect(patched.error).toBeNull();
+    const dropped = await stores({ storeId: store.id }).patch({ prices: {} });
+    expect(dropped.error).toBeNull();
+    expect(await pricesOf(product.id)).toEqual({});
+    await expectNoDrift(testDb);
+  });
+
   test("creates a variant no store prices: no store sells it and it cannot be published", async () => {
     const category = await createTestCategory({ testDb });
     const name = `cumin ${randomLowerString(8)}`;
@@ -1167,6 +1251,120 @@ describe.concurrent("Store prices", () => {
       value: { code: "INVALID_BUNDLE", field: "variants" },
     });
     await expectNoDrift(testDb);
+  });
+
+  test("re-checks the currencies of every store a pack is priced in when an edit adds a surcharge", async () => {
+    const [euros, other, dollars, { variant: salt }, { variant: pepper }] =
+      await Promise.all([
+        createStore(),
+        createStore(),
+        createStore({ currency: "USD" }),
+        createProduct([{ storeId: spiceWorldStoreId, amount: 400 }]),
+        createProduct([{ storeId: spiceWorldStoreId, amount: 600 }]),
+      ]);
+    const { data: pack, error } = await products.post({
+      kind: "BUNDLE",
+      translations: translated(`duo ${randomLowerString(8)}`),
+      status: "DRAFT",
+      images: [{ position: 0, file: file(image) }],
+      variants: [
+        {
+          prices: [
+            { storeId: euros.id, amount: 1000 },
+            { storeId: other.id, amount: 1100 },
+          ],
+          names: named("duo"),
+          slots: [{ quantity: 1, options: [{ variantId: salt.id }] }],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    expectDefined(pack);
+    const [variant] = pack.variants;
+    expectDefined(variant);
+    const [euroList, dollarList] = await Promise.all([
+      shopPriceListId(testDb, euros.id),
+      shopPriceListId(testDb, dollars.id),
+    ]);
+    const outcome = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: storeTable.id })
+          .from(storeTable)
+          .where(eq(storeTable.id, euros.id))
+          .for("update"),
+      () =>
+        products({ id: pack.id }).patch(
+          {
+            variants: {
+              update: [
+                {
+                  id: variant.id,
+                  slots: {
+                    create: [
+                      {
+                        quantity: 1,
+                        options: [{ variantId: pepper.id, priceDelta: 200 }],
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+          { headers: { "x-version": pack.version } },
+        ),
+      async (tx) => {
+        await tx
+          .update(storeTable)
+          .set({ currency: "USD", priceListId: dollarList })
+          .where(eq(storeTable.id, euros.id));
+        await tx.delete(priceListTable).where(eq(priceListTable.id, euroList));
+      },
+    );
+    expect(outcome.error).toMatchObject({
+      status: 400,
+      value: { code: "INVALID_BUNDLE", field: "variants" },
+    });
+  });
+
+  test("copies prices and removes a product in one call, and puts one back while dropping them", async () => {
+    const [source, store] = await Promise.all([createStore(), createStore()]);
+    const [kept, removed] = await Promise.all(
+      [500, 700].map((amount) =>
+        createProduct([
+          { storeId: spiceWorldStoreId, amount },
+          { storeId: source.id, amount },
+        ]),
+      ),
+    );
+    expectDefined(kept);
+    expectDefined(removed);
+    const copied = await stores({ storeId: store.id }).patch({
+      prices: { copyFrom: source.id },
+      products: { remove: [removed.product.id] },
+    });
+    expect(copied.error).toBeNull();
+    expect(copied.data).toMatchObject({ exceptions: 1 });
+    const sold = async () => {
+      const { data, error } = await anyone
+        .stores({ storeId: store.id })
+        .products.get({ query: { locale: LOCALE } });
+      expect(error).toBeNull();
+      return data?.map(({ id, priceMin }) => ({ id, priceMin }));
+    };
+    expect(await sold()).toEqual([{ id: kept.product.id, priceMin: 500 }]);
+    expect(await pricesOf(removed.product.id)).toMatchObject({
+      [store.id]: 700,
+    });
+    const dropped = await stores({ storeId: store.id }).patch({
+      prices: {},
+      products: { add: [removed.product.id] },
+    });
+    expect(dropped.error).toBeNull();
+    expect(dropped.data).toMatchObject({ exceptions: 0 });
+    expect(await sold()).toEqual([]);
   });
 
   test("rolls back a copy when a product gets its first price in the source list meanwhile", async () => {

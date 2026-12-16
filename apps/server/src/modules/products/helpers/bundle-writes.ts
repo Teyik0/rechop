@@ -100,8 +100,9 @@ const lockBundlePrices = async (
   tx: Tx,
   vOps: ProductModel.bundleVariantOperations,
   resulting: ReturnType<typeof resultingVariants>,
+  held: readonly string[] = [],
 ) => {
-  const refused = await lockPricedStores(tx, vOps);
+  const refused = await lockPricedStores(tx, vOps, held);
   return refused instanceof Error
     ? refused
     : surchargeProblem(resulting, await storeCurrencies(tx));
@@ -532,6 +533,7 @@ async function lockBundlePatch(
     tx,
     vOps,
     resultingVariants(current.variants, vOps),
+    current.variants.flatMap(({ prices }) => Object.keys(prices)),
   );
   if (priceProblem) {
     return priceProblem;

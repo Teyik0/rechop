@@ -201,6 +201,12 @@ export const getQuery = t.ObjectClosed({
         "Admins only. Prices each product as this store sells it, in the store's currency: priceMin and priceMax stay null without it. Needed to sort by priceMin or priceMax.",
     }),
   ),
+  assortment: t.Optional(
+    t.Union([t.Literal("in"), t.Literal("out")], {
+      description:
+        "Admins only, with storeId. in keeps the products that store's assortment carries, out the ones it leaves out, whether or not it prices them.",
+    }),
+  ),
   sortBy: t.Optional(
     t.Union([
       t.Literal("name"),
@@ -262,7 +268,17 @@ export const countQuery = t.ObjectClosed({
 export type countQuery = UnwrapSchema<typeof countQuery>;
 export const facetsQuery = t.Pick(
   getQuery,
-  ["locale", "name", "categories", "status", "kind", "stock", "bundleOnly"],
+  [
+    "locale",
+    "name",
+    "categories",
+    "status",
+    "kind",
+    "stock",
+    "bundleOnly",
+    "storeId",
+    "assortment",
+  ],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -634,16 +650,22 @@ export const productListItem = t.ObjectClosed({
         "Items in the smallest variant of a pack, all its slots' quantities added up; null for a single product.",
     }),
   ),
+  carried: t.Nullable(
+    t.Boolean({
+      description:
+        "Whether the assortment of the store in storeId carries this product; null without storeId. The store sells it when it is carried and priced.",
+    }),
+  ),
   priceMin: t.Nullable(
     t.Integer({
       description:
-        "Lowest price the store in storeId sells this product at; null without storeId, or when the store sells none of its variants.",
+        "Lowest price the price list of the store in storeId gives this product; null without storeId, or when the list prices none of its variants.",
     }),
   ),
   priceMax: t.Nullable(
     t.Integer({
       description:
-        "Highest price the store in storeId sells this product at; null without storeId, or when the store sells none of its variants.",
+        "Highest price the price list of the store in storeId gives this product; null without storeId, or when the list prices none of its variants.",
     }),
   ),
   bundleOnlyCount: t.Integer({
@@ -989,6 +1011,7 @@ export const publicListItem = t.ObjectClosed({
     "lowestStock",
     "bundleOnlyCount",
     "unsoldCount",
+    "carried",
   ]).properties,
   ...shopPrices,
 });

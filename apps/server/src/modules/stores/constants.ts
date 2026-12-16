@@ -22,3 +22,7 @@ export const LOOPBACK_NAME = "(?:localhost|127\\.0\\.0\\.1|.+\\.localhost)";
 export const LOOPBACK_IP = "^127\\.0\\.0\\.1(?::|$)";
 
 export const NUMERIC_HOST = "(?:^|\\.)(?:[0-9]+|0x[0-9a-f]*)(?::[0-9]+)?$";
+
+export const ASSORTMENTS = ["ALL", "SELECTED"] as const;
+
+export const MAX_ASSORTMENT_EDITS = 1000;
