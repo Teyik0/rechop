@@ -1,0 +1,19 @@
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_241af165de7891::t_e90ccfc41e5dd9 505,510,515,525,582-585
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0ee64d797c7206b5105038f3742c95c1a33b0596",
+  "prompts": {},
+  "sessions": {
+    "s_241af165de7891": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b0fd9b0-bab6-4018-b1ed-690994ce4778",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
