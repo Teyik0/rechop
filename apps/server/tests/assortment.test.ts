@@ -5,6 +5,7 @@ import { PUBLIC_ORIGIN_HEADER } from "@rechop/server/client";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { collectionRouter } from "@rechop/server/modules/collections";
+import { discountRouter } from "@rechop/server/modules/discounts";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -36,6 +37,7 @@ const member = { headers: { cookie: await createSessionCookie(testDb) } };
 const { products } = treaty(productsRouter, member);
 const { stores } = treaty(storeRouter, member);
 const { collections } = treaty(collectionRouter, member);
+const { discounts } = treaty(discountRouter, member);
 const anyone = treaty(storeRouter);
 
 let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -325,6 +327,73 @@ describe.concurrent("Store assortment", () => {
     expect(await pageStatus(store, salt.id)).toBe(404);
     expect(await pageStatus(store, pepper.id)).toBe(200);
     await expectNoDrift(testDb);
+  });
+
+  test("never promises a gift the store does not sell", async () => {
+    const [store, spice, gift] = await Promise.all([
+      openShop(),
+      createProduct(),
+      createProduct(),
+    ]);
+    const promote = async (codes?: { code: string }) => {
+      const { data, error } = await discounts.post({
+        translations: named(`gift ${randomLowerString(8)}`),
+        type: "BUY_GET",
+        kind: "PERCENT",
+        value: 100,
+        appliesTo: "ITEMS",
+        minSubtotal: 1000,
+        getQuantity: 1,
+        gift: true,
+        targets: [
+          { variantId: spice.variant.id, role: "BUY" },
+          { variantId: gift.variant.id, role: "GET" },
+        ],
+        ...(codes ? { codes } : { automatic: true }),
+      });
+      expect(error).toBeNull();
+      expectDefined(data);
+      return data.id;
+    };
+    const code = `G${randomLowerString(10).toUpperCase()}`;
+    const promoId = await promote();
+    await promote({ code });
+    const quote = async (quantity: number) => {
+      const { data, error } = await store.cart.quote.post(
+        { items: [{ variantId: spice.variant.id, quantity }] },
+        query,
+      );
+      expect(error).toBeNull();
+      expectDefined(data);
+      return data;
+    };
+    const statusIn = ({ promotions }: Awaited<ReturnType<typeof quote>>) =>
+      promotions.find(({ discountId }) => discountId === promoId)?.status;
+    expect(statusIn(await quote(1))).toBe("almost");
+    expect(statusIn(await quote(2))).toBe("applied");
+    const { error: held } = await store.cart.patch(
+      {
+        items: { add: [{ variantId: spice.variant.id, quantity: 2 }] },
+        discountCode: code,
+      },
+      query,
+    );
+    expect(held).toBeNull();
+
+    await stores({ storeId: store.id }).patch({
+      products: { remove: [gift.id] },
+    });
+    expect(statusIn(await quote(1))).toBeUndefined();
+    const reached = await quote(2);
+    expect(statusIn(reached)).toBeUndefined();
+    expect(reached).toMatchObject({ blockedBy: null, discountAmount: 0 });
+    expect(reached.lines).toHaveLength(1);
+    const { data: cart } = await store.cart.get(query);
+    expect(cart?.discount).toMatchObject({
+      code,
+      problem: "This store does not sell the gift of this code",
+      missing: null,
+    });
   });
 
   test("hides the comments and the picks of what a store does not sell", async () => {
