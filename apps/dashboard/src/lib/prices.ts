@@ -21,7 +21,9 @@ export const usePriceLists = () => use(PriceListsContext);
 export const listLabel = ({ name, currency }: PriceList) =>
   `${name} (${currency})`;
 
-export const priceGroups = (stores: StoreModel.storeResult[]): PriceList[] => {
+export const priceGroups = (
+  stores: StoreModel.storeListItem[],
+): PriceList[] => {
   const grouped = new Set<string>();
   return stores.flatMap((store) => {
     if (grouped.has(store.id)) {

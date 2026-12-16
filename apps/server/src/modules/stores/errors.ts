@@ -63,6 +63,20 @@ export class StoreLocaleOffline extends unresolved("STORE_LOCALE_OFFLINE") {
   }
 }
 
+export class StoreProductUnknown extends unresolved("PRODUCT_NOT_FOUND") {
+  static readonly constraints = ["23503:StoreProduct_productId_fkey"];
+
+  constructor(ids?: string[]) {
+    super(
+      "products",
+      ids
+        ? `There is no product ${ids.join(", ")}. Use product ids from list_products.`
+        : "One or more products do not exist. Use product ids from list_products.",
+      { ids },
+    );
+  }
+}
+
 export class DefaultLocaleNotServed extends unresolved(
   "DEFAULT_LOCALE_NOT_SERVED",
 ) {
@@ -92,4 +106,24 @@ export class StoreCurrencyMismatch extends HTTPError.id(
   static readonly constraints = ["23503:Store_currency_fkey"];
   override readonly detail =
     "A store sells in the currency of its prices: share or copy the prices of a store in the same currency, or send prices: {} with the new currency to start from empty prices.";
+}
+
+export class StorePricesSellPublished extends HTTPError.id(
+  "STORE_PRICES_SELL_PUBLISHED",
+  "Conflict",
+) {
+  readonly count: number;
+  readonly ids: string[];
+
+  constructor(count: number, ids: string[]) {
+    super(
+      `${count} published product(s) have a price above 0 only in this store, whose prices no other store shares: changing its prices would leave them unsold everywhere. Price them in another store or unpublish them first.`,
+    );
+    this.count = count;
+    this.ids = ids;
+  }
+
+  override extension() {
+    return { count: this.count, ids: this.ids };
+  }
 }

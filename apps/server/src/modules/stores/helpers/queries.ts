@@ -5,6 +5,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import {
   storeDomainTable,
   storeLocaleTable,
+  storeProductTable,
   storeTable,
 } from "../../../../drizzle/schema";
 import type * as StoreModel from "../model";
@@ -15,6 +16,7 @@ const storeColumns = {
   name: storeTable.name,
   priceListId: storeTable.priceListId,
   currency: storeTable.currency,
+  assortment: storeTable.assortment,
   createdAt: storeTable.createdAt,
   updatedAt: storeTable.updatedAt,
 };
@@ -29,11 +31,23 @@ export const servedLocales = async (tx: Tx, storeId: string) =>
     .where(eq(storeLocaleTable.storeId, storeId))
     .orderBy(desc(storeLocaleTable.isDefault), asc(storeLocaleTable.locale));
 
+export async function readStore(
+  tx: Tx,
+  organizationId: string,
+  storeId: string,
+): Promise<StoreModel.storeResult | undefined> {
+  const [[store], exceptions] = await Promise.all([
+    readStores(tx, organizationId, storeId),
+    tx.$count(storeProductTable, eq(storeProductTable.storeId, storeId)),
+  ]);
+  return store && { ...store, exceptions };
+}
+
 export async function readStores(
   tx: Tx,
   organizationId: string,
   storeId?: string,
-): Promise<StoreModel.storeResult[]> {
+): Promise<StoreModel.storeListItem[]> {
   const stores = await tx
     .select(storeColumns)
     .from(storeTable)

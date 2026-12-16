@@ -66,7 +66,7 @@ export type itemsBody = UnwrapSchema<typeof itemsBody>;
 
 export const checkoutBody = t.Pick(
   orderCheckoutBody,
-  ["shippingAddress", "addressConfirmed", "locale", "expectedTotal"],
+  ["shippingAddress", "addressConfirmed", "locale", "expected"],
   { additionalProperties: false },
 );
 export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
@@ -108,7 +108,7 @@ export const promotion = t.ObjectClosed(
   },
   {
     description:
-      "A promotion the cart reaches: applied, almost (missingQuantity more items or missingAmount more cents of eligible items unlock it), unavailable (its gift cannot be added for now: out of stock or no longer sold on its own) or outranked (another promotion gives more and they do not stack).",
+      "A promotion the cart reaches: applied, almost (missingQuantity more items or missingAmount more cents of eligible items unlock it), unavailable (its gift is out of stock for now) or outranked (another promotion gives more and they do not stack). A promotion whose gift this store does not sell is left out.",
   },
 );
 

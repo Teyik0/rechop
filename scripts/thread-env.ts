@@ -85,6 +85,9 @@ async function up(copyDev: boolean) {
     .cwd(`${worktree}/apps/server`)
     .env({ ...process.env, DATABASE_URL: url })
     .quiet();
+  if (copyDev) {
+    await $`${bin}/psql ${url} -qc analyze`.quiet();
+  }
   console.log(`DATABASE_URL=${url}`);
 }
 
@@ -199,7 +202,6 @@ async function copyDevDatabase(url: string) {
   } finally {
     await rm(dump, { force: true });
   }
-  await $`${bin}/psql ${url} -qc analyze`.quiet();
 }
 
 function databaseUrl(port: number, database = DATABASE) {

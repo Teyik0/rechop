@@ -18,14 +18,14 @@ import {
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
+  priceListListingTable,
   priceTable,
   productListingTable,
   productTable,
   productVariantTable,
-  storeListingTable,
   variantInventoryTable,
 } from "../../drizzle/schema";
-import { priced, spiceWorldStoreId, testDb } from "../setup";
+import { priced, spiceWorldPriceListId, testDb } from "../setup";
 import { listingDrift, reservedDrift } from "../utils/drift";
 import {
   createLinkedVariant,
@@ -829,15 +829,15 @@ describe.concurrent("Order checkout amounts and stock", () => {
         .select({
           stockState: productListingTable.stockState,
           totalStock: productListingTable.totalStock,
-          priceMin: storeListingTable.priceMin,
-          priceMax: storeListingTable.priceMax,
+          priceMin: priceListListingTable.priceMin,
+          priceMax: priceListListingTable.priceMax,
         })
         .from(productListingTable)
         .innerJoin(
-          storeListingTable,
+          priceListListingTable,
           and(
-            eq(storeListingTable.productId, productListingTable.productId),
-            eq(storeListingTable.storeId, spiceWorldStoreId),
+            eq(priceListListingTable.productId, productListingTable.productId),
+            eq(priceListListingTable.priceListId, spiceWorldPriceListId),
           ),
         )
         .where(eq(productListingTable.productId, productId));

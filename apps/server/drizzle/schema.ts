@@ -28,6 +28,7 @@ import { LOCALE_CODE } from "../src/modules/locales/model";
 import type { orderResult } from "../src/modules/orders/model";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
 import {
+  ASSORTMENTS,
   LOOPBACK_IP,
   LOOPBACK_NAME,
   MAX_HOST_LENGTH,
@@ -160,6 +161,7 @@ export const stockDimension = pgEnum("StockDimension", [
 /** In this order, so that sorting by it lists sold out products first. */
 export const stockState = pgEnum("StockState", ["out", "low", "in"]);
 export const currency = pgEnum("Currency", CURRENCIES);
+export const assortment = pgEnum("Assortment", ASSORTMENTS);
 export const orderStatus = pgEnum("OrderStatus", [
   "PENDING",
   "PAID",
@@ -1403,6 +1405,7 @@ export const storeTable = pgTable(
     name: text().notNull(),
     priceListId: uuid().notNull(),
     currency: currency().notNull(),
+    assortment: assortment().default("ALL").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1443,46 +1446,73 @@ export const storeTable = pgTable(
   ],
 );
 
-export const storeListingTable = pgTable(
-  "StoreListing",
+export const storeProductTable = pgTable(
+  "StoreProduct",
   {
     storeId: uuid().notNull(),
     productId: uuid().notNull(),
     organizationId: tenant(),
-    stockState: stockState().notNull(),
-    variantCount: integer().notNull(),
-    priceMin: integer(),
-    priceMax: integer(),
   },
   (table) => [
     primaryKey({
       columns: [table.storeId, table.productId],
-      name: "StoreListing_pkey",
+      name: "StoreProduct_pkey",
     }),
     foreignKey({
       columns: [table.storeId, table.organizationId],
       foreignColumns: [storeTable.id, storeTable.organizationId],
-      name: "StoreListing_storeId_fkey",
+      name: "StoreProduct_storeId_fkey",
     }).onDelete("cascade"),
     foreignKey({
       columns: [table.productId, table.organizationId],
       foreignColumns: [productTable.id, productTable.organizationId],
-      name: "StoreListing_productId_fkey",
+      name: "StoreProduct_productId_fkey",
     }).onDelete("cascade"),
-    index("StoreListing_productId_idx").on(table.productId),
-    index("StoreListing_storeId_priceMin_productId_idx").on(
-      table.storeId,
+    index("StoreProduct_productId_idx").on(table.productId),
+    tenantRows(table),
+  ],
+);
+
+export const priceListListingTable = pgTable(
+  "PriceListListing",
+  {
+    priceListId: uuid().notNull(),
+    productId: uuid().notNull(),
+    organizationId: tenant(),
+    stockState: stockState().notNull(),
+    variantCount: integer().notNull(),
+    priceMin: integer().notNull(),
+    priceMax: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.priceListId, table.productId],
+      name: "PriceListListing_pkey",
+    }),
+    foreignKey({
+      columns: [table.priceListId, table.organizationId],
+      foreignColumns: [priceListTable.id, priceListTable.organizationId],
+      name: "PriceListListing_priceListId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.productId, table.organizationId],
+      foreignColumns: [productTable.id, productTable.organizationId],
+      name: "PriceListListing_productId_fkey",
+    }).onDelete("cascade"),
+    index("PriceListListing_productId_idx").on(table.productId),
+    index("PriceListListing_priceListId_priceMin_productId_idx").on(
+      table.priceListId,
       table.priceMin,
       table.productId,
     ),
-    index("StoreListing_storeId_priceMax_productId_idx").on(
-      table.storeId,
+    index("PriceListListing_priceListId_priceMax_productId_idx").on(
+      table.priceListId,
       table.priceMax,
       table.productId,
     ),
     check(
-      "StoreListing_price_check",
-      sql`(${table.priceMin} is null) = (${table.variantCount} = 0) and (${table.priceMax} is null) = (${table.variantCount} = 0) and (${table.variantCount} = 0 or ${table.priceMin} <= ${table.priceMax})`,
+      "PriceListListing_price_check",
+      sql`${table.variantCount} > 0 and ${table.priceMin} <= ${table.priceMax}`,
     ),
     tenantRows(table),
   ],

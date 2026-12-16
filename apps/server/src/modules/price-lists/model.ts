@@ -1,6 +1,7 @@
 import type { UnwrapSchema } from "elysia";
 
 import { repeated, t, uuid } from "../shared";
+import type { ASSORTMENTS } from "../stores/constants";
 import { CURRENCIES, MAX_PRICE, MAX_PRICED_STORES } from "./constants";
 
 export const currency = t.UnionEnum(CURRENCIES);
@@ -9,6 +10,11 @@ export type currency = UnwrapSchema<typeof currency>;
 export interface ListPricing {
   currency: currency;
   priceListId: string;
+}
+
+export interface StorePricing extends ListPricing {
+  assortment: (typeof ASSORTMENTS)[number];
+  id: string;
 }
 
 export const amount = t.Integer({
@@ -22,10 +28,9 @@ export type priceEntry = UnwrapSchema<typeof priceEntry>;
 
 export const prices = t.Refine(
   t.Array(priceEntry, {
-    minItems: 1,
     maxItems: MAX_PRICED_STORES,
     description:
-      "The variant's price in each store that sells it, each store once, in the store's currency. Stores that share their prices (sharesPricesWith in list_stores) take one amount: setting it in one sets it in all of them.",
+      "The variant's price in each store that sells it, each store once, in the store's currency; empty when no store sells it yet. Stores that share their prices (sharesPricesWith in list_stores) take one amount: setting it in one sets it in all of them.",
   }),
   (sent) => !repeated(sent.map(({ storeId }) => storeId)),
   (sent) =>

@@ -32,7 +32,7 @@ import {
 } from "../../orders/helpers/cart";
 import type * as OrderModel from "../../orders/model";
 import { storePricing } from "../../price-lists/helpers/queries";
-import type { ListPricing } from "../../price-lists/model";
+import type { StorePricing } from "../../price-lists/model";
 import { InsufficientStock } from "../../products/errors";
 import type { StoreNotFound } from "../../stores/errors";
 import type * as CartModel from "../model";
@@ -144,7 +144,7 @@ export async function checkItems(
   tx: Tx,
   items: (CartItem & { selections?: OrderModel.choice[] })[],
   locale: languageCode,
-  pricing: ListPricing,
+  pricing: StorePricing,
 ) {
   const read = await readLines(tx, items, locale, pricing);
   return { ...checkLines(items, read), plans: read.plans };
@@ -255,7 +255,7 @@ export async function priceItems(
   tx: Tx,
   held: PricedItem[],
   locale: languageCode,
-  pricing: ListPricing,
+  pricing: StorePricing,
   applied?: { code?: string; userId?: string },
 ): Promise<CartModel.cart> {
   const items = keyed(held);

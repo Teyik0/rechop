@@ -19,6 +19,7 @@ export const productsQuery = t.Object(
 export type ProductsQuery = UnwrapSchema<typeof productsQuery>;
 
 export const listQuery = ({
+  assortment,
   bundleOnly,
   categories,
   kind,
@@ -29,6 +30,7 @@ export const listQuery = ({
   stock,
   storeId,
 }: ProductsQuery) => ({
+  assortment,
   bundleOnly,
   categories,
   kind,

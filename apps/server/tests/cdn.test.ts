@@ -12,6 +12,7 @@ import { orderService } from "@rechop/server/modules/orders/service";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
 import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
@@ -21,6 +22,7 @@ import { priced, spiceWorldStoreId, testDb } from "./setup";
 import type { Shopper } from "./utils/helper";
 import {
   createSessionCookie,
+  createShop,
   createShopper,
   createTestCategory,
   createTestProducts,
@@ -29,6 +31,7 @@ import {
   expectDefined,
   expectNoDrift,
   file,
+  insertVariant,
   LOCALE,
   mockStripe,
   mockUtapi,
@@ -135,6 +138,7 @@ describe.concurrent("CDN cache", () => {
       ]);
       expectDefined(published);
       expectDefined(draft);
+      await insertVariant(testDb.db, { productId: published.id, price: 100 });
       const results = await Promise.all([
         shop.products
           .slug({ slug: published.slug })
@@ -314,6 +318,30 @@ describe.concurrent("CDN cache", () => {
     }
   });
 
+  test("drops a store's pages when what it sells changes, and only refreshes them for its name", async () => {
+    const [product] = await createTestProducts(testDb, 1);
+    expectDefined(product);
+    const opened = await createShop(admin.headers.cookie);
+    const { stores } = treaty(storeRouter, admin);
+    const edit = async (body: StoreModel.patchBody) => {
+      const { result, stale, gone } = await recordPurges(() =>
+        stores({ storeId: opened.id }).patch(body),
+      );
+      expect(result.error).toBeNull();
+      return { stale, gone };
+    };
+    const page = [`store:${opened.id}`];
+    const dropped = { stale: [], gone: page };
+    expect(await edit({ name: "Renamed" })).toEqual({ stale: page, gone: [] });
+    expect(await edit({ products: { remove: [product.id] } })).toEqual(dropped);
+    expect(await edit({ products: { remove: [product.id] } })).toEqual({
+      stale: [],
+      gone: [],
+    });
+    expect(await edit({ assortment: "SELECTED" })).toEqual(dropped);
+    expect(await edit({ prices: {} })).toEqual(dropped);
+  });
+
   describe("purges after a product write", () => {
     test("a content change refreshes the page and the listings", async () => {
       const [product] = await createTestProducts(testDb, 1);
@@ -386,6 +414,7 @@ describe.concurrent("CDN cache", () => {
       const [moved, taker] = await createTestProducts(testDb, 2);
       expectDefined(moved);
       expectDefined(taker);
+      await insertVariant(testDb.db, { productId: taker.id, price: 100 });
       const renamed = await products({ id: moved.id }).patch(
         {
           translations: {

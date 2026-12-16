@@ -76,10 +76,10 @@ export const route = defineRoute("/checkout/")
           </h1>
         </header>
         <AddressForm
+          expected={{ total: cart.totalAmount, currency: cart.currency }}
           mapsKey={mapsKey}
           name={name}
           saved={saved}
-          total={cart.totalAmount}
         />
       </div>
       <aside

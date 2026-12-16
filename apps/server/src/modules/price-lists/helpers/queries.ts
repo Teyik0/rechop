@@ -1,15 +1,29 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, exists, inArray } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  gt,
+  inArray,
+  ne,
+  not,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { HTTPError } from "elysia";
 
 import {
   priceListTable,
   priceTable,
+  productTable,
   productVariantTable,
   storeTable,
 } from "../../../../drizzle/schema";
 import { patchProblem } from "../../errors";
 import { StoreNotFound, StoreUnknown } from "../../stores/errors";
+import { PUBLISHED_SAMPLE } from "../constants";
 import type * as PriceListModel from "../model";
 import type { PricedVariants, StoreLists } from "./prices";
 import { pricedStores, priceEditProblems, sharedPriceProblems } from "./prices";
@@ -32,23 +46,31 @@ export async function lockPriceLists(
 export async function lockPricedStores(
   tx: Pick<Tx, "select">,
   variants: PricedVariants = {},
+  held: readonly string[] = [],
 ): Promise<StoreLists | HTTPError> {
   const ids = pricedStores(variants);
-  if (!ids.length) {
+  const locked = [...new Set([...ids, ...held])];
+  if (!locked.length) {
     return new Map();
   }
   const stores = await tx
     .select({ id: storeTable.id, priceListId: storeTable.priceListId })
     .from(storeTable)
-    .where(inArray(storeTable.id, ids))
+    .where(inArray(storeTable.id, locked))
     .orderBy(asc(storeTable.id))
     .for("share");
-  const lists = new Map(stores.map(({ id, priceListId }) => [id, priceListId]));
-  const missing = ids.filter((id) => !lists.has(id));
+  const found = new Map(stores.map(({ id, priceListId }) => [id, priceListId]));
+  const missing = ids.filter((id) => !found.has(id));
   if (missing.length) {
     return new StoreUnknown(missing);
   }
-  await lockPriceLists(tx, [...lists.values()]);
+  await lockPriceLists(tx, [...found.values()]);
+  const lists: StoreLists = new Map(
+    ids.flatMap((id) => {
+      const priceListId = found.get(id);
+      return priceListId ? [[id, priceListId] as const] : [];
+    }),
+  );
   const [conflict, ...more] = [
     ...sharedPriceProblems(variants, lists),
     ...(await savedPriceProblems(tx, lists, variants.update)),
@@ -103,6 +125,13 @@ async function savedPriceProblems(
   );
 }
 
+export async function storeCurrencies(tx: Pick<Tx, "select">) {
+  const stores = await tx
+    .select({ id: storeTable.id, currency: storeTable.currency })
+    .from(storeTable);
+  return new Map(stores.map(({ id, currency }) => [id, currency]));
+}
+
 export async function missingStores(
   tx: Pick<Tx, "select">,
   variants: PricedVariants = {},
@@ -127,11 +156,13 @@ export async function storePricing(
   tx: Pick<Tx, "select">,
   storeId: string,
   locked = false,
-): Promise<PriceListModel.ListPricing | StoreNotFound> {
+): Promise<PriceListModel.StorePricing | StoreNotFound> {
   const read = tx
     .select({
+      id: storeTable.id,
       priceListId: storeTable.priceListId,
       currency: storeTable.currency,
+      assortment: storeTable.assortment,
     })
     .from(storeTable)
     .where(eq(storeTable.id, storeId));
@@ -170,4 +201,108 @@ export async function lockPricedVariants(
     )
     .orderBy(asc(productVariantTable.id))
     .for("key share");
+}
+
+const pricedProducts = (
+  tx: Pick<Tx, "select">,
+  priceListIds: readonly string[],
+) =>
+  tx
+    .select({ id: productVariantTable.productId })
+    .from(productVariantTable)
+    .innerJoin(
+      priceTable,
+      and(
+        eq(priceTable.variantId, productVariantTable.id),
+        inArray(priceTable.priceListId, [...priceListIds]),
+      ),
+    );
+
+export async function lockPricedProducts(
+  tx: Pick<Tx, "select">,
+  priceListIds: readonly string[],
+  also: readonly string[] = [],
+) {
+  if (!(priceListIds.length || also.length)) {
+    return new Set<string>();
+  }
+  const listed = tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(inArray(productTable.id, [...also]));
+  const found = await tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(
+      inArray(
+        productTable.id,
+        priceListIds.length
+          ? pricedProducts(tx, priceListIds).union(listed)
+          : listed,
+      ),
+    )
+    .orderBy(asc(productTable.id))
+    .for(priceListIds.length ? "no key update" : "key share");
+  return new Set(found.map(({ id }) => id));
+}
+
+export async function pricedProductIds(
+  tx: Pick<Tx, "selectDistinct">,
+  priceListId: string,
+) {
+  const rows = await tx
+    .selectDistinct({ id: productVariantTable.productId })
+    .from(productVariantTable)
+    .innerJoin(priceTable, eq(priceTable.variantId, productVariantTable.id))
+    .where(eq(priceTable.priceListId, priceListId))
+    .orderBy(asc(productVariantTable.productId));
+  return rows.map(({ id }) => id);
+}
+
+export async function bumpProducts(
+  tx: Pick<Tx, "update">,
+  productIds: string[],
+) {
+  await tx
+    .update(productTable)
+    .set({ version: sql`${productTable.version} + 1` })
+    .where(inArray(productTable.id, productIds));
+}
+
+export async function publishedOnlyIn(
+  tx: Pick<Tx, "select">,
+  priceListId: string,
+) {
+  const other = alias(priceTable, "other");
+  const sibling = alias(productVariantTable, "sibling");
+  const alone = and(
+    eq(productTable.status, "PUBLISHED"),
+    inArray(productTable.id, pricedProducts(tx, [priceListId])),
+    not(
+      exists(
+        tx
+          .select({ id: other.variantId })
+          .from(other)
+          .innerJoin(sibling, eq(sibling.id, other.variantId))
+          .where(
+            and(
+              eq(sibling.productId, productTable.id),
+              ne(other.priceListId, priceListId),
+              gt(other.amount, 0),
+            ),
+          ),
+      ),
+    ),
+  );
+  const [total] = await tx
+    .select({ count: count() })
+    .from(productTable)
+    .where(alone);
+  const sample = await tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(alone)
+    .orderBy(asc(productTable.id))
+    .limit(PUBLISHED_SAMPLE);
+  return { count: total?.count ?? 0, ids: sample.map(({ id }) => id) };
 }

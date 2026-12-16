@@ -136,7 +136,7 @@ export const orderService = {
     addressConfirmed,
     discountCode,
     origin,
-    expectedTotal,
+    expected,
   }: OrderModel.checkoutBody & {
     organizationId: string;
     storeId: string;
@@ -188,11 +188,14 @@ export const orderService = {
           if (offers instanceof Error) {
             return offers;
           }
-          return priceCart(
+          const priced = priceCart(
             lineItems,
             await readOffered(tx, lineItems, offers, locale, pricing),
             offers,
           );
+          return priced instanceof Error
+            ? priced
+            : { ...priced, currency: pricing.currency };
         },
         SNAPSHOT,
       );
@@ -228,7 +231,7 @@ export const orderService = {
     if (quote instanceof Error) {
       return quote;
     }
-    const unseen = unseenTotal(quote, expectedTotal);
+    const unseen = unseenTotal(quote, expected);
     if (unseen) {
       return unseen;
     }
@@ -543,6 +546,7 @@ export const orderService = {
         )
         .returning({
           couponId: orderTable.stripeCouponId,
+          currency: orderTable.currency,
           storeId: orderTable.storeId,
           userId: orderTable.userId,
           discountCodeId: orderTable.discountCodeId,
@@ -553,7 +557,7 @@ export const orderService = {
       return order;
     });
     if (paid) {
-      paidAmount.record(amountTotal);
+      paidAmount.record(amountTotal, { currency: paid.currency });
     }
     if (paid?.couponId) {
       await deleteStripeCoupon(paid.couponId);

@@ -4,6 +4,8 @@ import { localeCode, MAX_LOCALES } from "../locales/model";
 import { currency } from "../price-lists/model";
 import { t, uuid } from "../shared";
 import {
+  ASSORTMENTS,
+  MAX_ASSORTMENT_EDITS,
   MAX_HOST_LENGTH,
   MAX_STORE_NAME,
   STORE_HANDLE,
@@ -24,6 +26,12 @@ export const host = t.String({
 });
 
 export const storeName = t.String({ minLength: 1, maxLength: MAX_STORE_NAME });
+
+export const assortment = t.UnionEnum(ASSORTMENTS, {
+  description:
+    "ALL: the store sells every product its price list prices, except the ones removed from it. SELECTED: it sells only the products added to it, and a new product stays out until added.",
+});
+export type assortment = UnwrapSchema<typeof assortment>;
 
 export const storeParams = t.Object({ storeId: uuid });
 export type storeParams = UnwrapSchema<typeof storeParams>;
@@ -59,6 +67,11 @@ export const storeResult = t.ObjectClosed({
     description:
       "The other stores that sell at this store's prices: a price set in one is set in all of them.",
   }),
+  assortment,
+  exceptions: t.Integer({
+    description:
+      "How many products the assortment lists: the ones removed from the store when it is ALL, the only ones the store sells when it is SELECTED.",
+  }),
   locales,
   domains: t.ArrayUnbounded(host),
   createdAt: t.Date(),
@@ -66,7 +79,10 @@ export const storeResult = t.ObjectClosed({
 });
 export type storeResult = UnwrapSchema<typeof storeResult>;
 
-export const storeList = t.ArrayUnbounded(storeResult);
+export const storeListItem = t.Omit(storeResult, ["exceptions"]);
+export type storeListItem = UnwrapSchema<typeof storeListItem>;
+
+export const storeList = t.ArrayUnbounded(storeListItem);
 
 const servedLocales = t.Array(localeCode, {
   minItems: 1,
@@ -108,6 +124,7 @@ export const postBody = t.Refine(
     defaultLocale: localeCode,
     currency,
     prices: t.Optional(storePrices),
+    assortment: t.Optional(assortment),
   }),
   ({ locales: served, defaultLocale }) => served.includes(defaultLocale),
   () => "defaultLocale must be one of locales.",
@@ -120,5 +137,7 @@ export const patchBody = t.ObjectClosed({
   prices: t.Optional(storePrices),
   defaultLocale: t.Optional(localeCode),
   locales: t.Optional(t.References("Language", MAX_LOCALES, localeCode)),
+  assortment: t.Optional(assortment),
+  products: t.Optional(t.References("Product", MAX_ASSORTMENT_EDITS)),
 });
 export type patchBody = UnwrapSchema<typeof patchBody>;

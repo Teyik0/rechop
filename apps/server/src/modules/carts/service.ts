@@ -219,7 +219,7 @@ export const cartService = {
     addressConfirmed,
     origin,
     locale,
-    expectedTotal,
+    expected,
   }: CartModel.checkoutBody &
     CartKey & {
       organizationId: string;
@@ -252,7 +252,7 @@ export const cartService = {
       discountCode,
       origin,
       locale,
-      expectedTotal,
+      expected,
     });
   },
 };
