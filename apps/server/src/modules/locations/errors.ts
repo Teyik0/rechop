@@ -30,7 +30,7 @@ export class LocationHoldsStock extends HTTPError.id(
 export class LocationInUse extends HTTPError.id("LOCATION_IN_USE", "Conflict") {
   static readonly constraints = ["23001:OrderItemInventory_locationId_fkey"];
   override readonly detail =
-    "Orders were shipped from this location: it stays as their record. Take it out of the stock pools instead (update_stock_pool).";
+    "Orders reserved or shipped stock from this location: it stays as their record. Take it out of the stock pools instead (update_stock_pool).";
 }
 
 export class LastLocation extends HTTPError.id("LAST_LOCATION", "Conflict") {

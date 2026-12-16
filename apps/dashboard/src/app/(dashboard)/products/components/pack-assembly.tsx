@@ -29,7 +29,7 @@ import {
 } from "@rechop/ui/components/table";
 import { useQuery } from "@teyik0/furin/client";
 import { PackageCheckIcon, PackageOpenIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { toastProblem } from "../../../../components/toaster";
@@ -205,6 +205,7 @@ function RecipeForm({
   const [quantity, setQuantity] = useState(1);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const shown = useRef<HTMLFormElement>(null);
 
   const text = MODES[mode];
   const ready = recipe.ready ?? 0;
@@ -234,7 +235,9 @@ function RecipeForm({
       toast.success(
         `${formatCount(quantity)} ${quantity === 1 ? "pack" : "packs"} ${text.done}: ${formatCount(stock.quantity)} ready.`,
       );
-      onDone();
+      if (shown.current) {
+        onDone();
+      }
     } finally {
       setBusy(false);
     }
@@ -248,6 +251,7 @@ function RecipeForm({
         event.preventDefault();
         submit();
       }}
+      ref={shown}
     >
       <DialogHeader>
         <DialogTitle>
@@ -258,6 +262,7 @@ function RecipeForm({
 
       <StockLocationField
         description="Packs are assembled and taken apart within one location."
+        disabled={busy}
         label="Location"
         onChange={onLocation}
         value={recipe.locationId}

@@ -380,11 +380,40 @@ export function Restock({ stock }: { stock: Stock }) {
 }
 
 function RestockAt({ onDone, stock }: { onDone: () => void; stock: Stock }) {
-  const { data: locations } = useQuery(api.locations.get.live());
-  return locations && locations.length > 1 ? (
+  const { data: locations, error } = useQuery(api.locations.get.live());
+  if (error) {
+    return <RestockProblem problem={error.value} />;
+  }
+  if (!locations) {
+    return <RestockLoading />;
+  }
+  return locations.length > 1 ? (
     <LocatedRestock onDone={onDone} stock={stock} />
   ) : (
     <RestockForm onDone={onDone} stock={stock} />
+  );
+}
+
+function RestockProblem({
+  problem,
+}: {
+  problem: { detail?: string; title: string };
+}) {
+  return (
+    <p className="text-destructive text-sm">
+      {problem.detail ?? problem.title}
+    </p>
+  );
+}
+
+function RestockLoading() {
+  return (
+    <div aria-busy="true" className="grid gap-3">
+      <Skeleton className="h-5 w-32" />
+      <Skeleton className="h-8" />
+      <Skeleton className="h-14" />
+      <Skeleton className="h-14" />
+    </div>
   );
 }
 
@@ -399,21 +428,10 @@ function LocatedRestock({
     api.inventories({ id: stock.id }).levels.get.live(),
   );
   if (error) {
-    return (
-      <p className="text-destructive text-sm">
-        {error.value.detail ?? error.value.title}
-      </p>
-    );
+    return <RestockProblem problem={error.value} />;
   }
   if (!levels) {
-    return (
-      <div aria-busy="true" className="grid gap-3">
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="h-8" />
-        <Skeleton className="h-14" />
-        <Skeleton className="h-14" />
-      </div>
-    );
+    return <RestockLoading />;
   }
   return <RestockForm levels={levels} onDone={onDone} stock={stock} />;
 }

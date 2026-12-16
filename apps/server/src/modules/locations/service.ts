@@ -1,5 +1,5 @@
 import { purge, tag } from "@rechop/server/lib/cdn";
-import { catchConstraints, withTenant } from "@rechop/server/lib/db";
+import { catchConstraints, SNAPSHOT, withTenant } from "@rechop/server/lib/db";
 import { asc, eq } from "drizzle-orm";
 import { status } from "elysia";
 
@@ -35,15 +35,21 @@ import type * as LocationModel from "./model";
 
 export const locationService = {
   async list({ organizationId }: { organizationId: string }) {
-    return await withTenant(organizationId, (tx) => readLocations(tx));
+    return await withTenant(
+      organizationId,
+      (tx) => readLocations(tx),
+      SNAPSHOT,
+    );
   },
 
   async get({
     organizationId,
     locationId,
   }: LocationModel.locationParams & { organizationId: string }) {
-    const [location] = await withTenant(organizationId, (tx) =>
-      readLocations(tx, locationId),
+    const [location] = await withTenant(
+      organizationId,
+      (tx) => readLocations(tx, locationId),
+      SNAPSHOT,
     );
     return location ?? new LocationNotFound();
   },
@@ -131,15 +137,17 @@ export const locationService = {
 
 export const stockPoolService = {
   async list({ organizationId }: { organizationId: string }) {
-    return await withTenant(organizationId, (tx) => readPools(tx));
+    return await withTenant(organizationId, (tx) => readPools(tx), SNAPSHOT);
   },
 
   async get({
     organizationId,
     stockPoolId,
   }: LocationModel.stockPoolParams & { organizationId: string }) {
-    const [pool] = await withTenant(organizationId, (tx) =>
-      readPools(tx, stockPoolId),
+    const [pool] = await withTenant(
+      organizationId,
+      (tx) => readPools(tx, stockPoolId),
+      SNAPSHOT,
     );
     return pool ?? new StockPoolNotFound();
   },

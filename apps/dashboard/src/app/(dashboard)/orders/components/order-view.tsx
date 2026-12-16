@@ -458,13 +458,19 @@ const shipmentsOf = ({ quantity, shipsFrom }: Line) => {
   for (const { inventoryId, locationId, name, quantity: taken } of shipsFrom) {
     const total = takenPerStock.get(inventoryId ?? "") || 1;
     const place = places.get(locationId) ?? { name, units: new Set() };
-    place.units.add(Math.round((taken * quantity) / total));
+    place.units.add((taken * quantity) / total);
     places.set(locationId, place);
   }
-  return [...places].map(([locationId, { name, units }]) => ({
+  const counts = [...places.values()].map(({ units }) =>
+    units.size === 1 ? ([...units][0] ?? 0) : 0,
+  );
+  const exact =
+    counts.every((count) => Number.isInteger(count) && count > 0) &&
+    counts.reduce((sum, count) => sum + count, 0) === quantity;
+  return [...places].map(([locationId, { name }], index) => ({
     locationId,
     name,
-    units: units.size === 1 ? [...units][0] : undefined,
+    units: exact ? counts[index] : undefined,
   }));
 };
 
@@ -479,8 +485,25 @@ const wholeLine = (item: Order["items"][number]): Line => ({
   shipsFrom: [item, ...item.children].flatMap(({ shipsFrom }) => shipsFrom),
 });
 
+const readyPacks = ({ shipsFrom }: Line) =>
+  shipsFrom.reduce((sum, { quantity }) => sum + quantity, 0);
+
+const assembledLine = (item: Order["items"][number], child: Line): Line => ({
+  quantity:
+    (child.quantity * (item.quantity - readyPacks(item))) / item.quantity,
+  shipsFrom: child.shipsFrom,
+});
+
 function ItemShipsFrom({ item }: { item: Order["items"][number] }) {
-  return <ShipsFrom line={shipsPerLine(item) ? item : wholeLine(item)} />;
+  return (
+    <ShipsFrom
+      line={
+        shipsPerLine(item)
+          ? { quantity: readyPacks(item), shipsFrom: item.shipsFrom }
+          : wholeLine(item)
+      }
+    />
+  );
 }
 
 function ShipsFrom({ line }: { line: Line }) {
@@ -555,7 +578,7 @@ function PackContents({
               ) : null}
               {perLine ? (
                 <span className="ml-3.5 block">
-                  <ShipsFrom line={child} />
+                  <ShipsFrom line={assembledLine(item, child)} />
                 </span>
               ) : null}
             </td>

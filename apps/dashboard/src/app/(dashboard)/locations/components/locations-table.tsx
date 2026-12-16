@@ -29,7 +29,7 @@ import { standardSchema } from "@rechop/ui/lib/schema";
 import { useQuery } from "@teyik0/furin/client";
 import { MapPinIcon, PencilIcon, PlusIcon } from "lucide-react";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDelete } from "../../../../components/confirm-delete";
@@ -94,6 +94,12 @@ function LocationForm({
   location?: Location;
   onDone: () => void;
 }) {
+  const shown = useRef<HTMLFormElement>(null);
+  const close = () => {
+    if (shown.current) {
+      onDone();
+    }
+  };
   const form = useAppForm({
     defaultValues: { name: location?.name ?? "" },
     validators: { onSubmit: standardSchema(LocationModel.postBody) },
@@ -106,11 +112,11 @@ function LocationForm({
           return;
         }
         toast.success("Location created.");
-        onDone();
+        close();
         return;
       }
       if (value.name === location.name) {
-        onDone();
+        close();
         return;
       }
       const { error } = await api
@@ -121,12 +127,17 @@ function LocationForm({
         return;
       }
       toast.success("Location renamed.");
-      onDone();
+      close();
     },
   });
 
   return (
-    <form action={submitOnce(form)} className="grid gap-6" noValidate>
+    <form
+      action={submitOnce(form)}
+      className="grid gap-6"
+      noValidate
+      ref={shown}
+    >
       <DialogHeader>
         <DialogTitle>{location ? location.name : "New Location"}</DialogTitle>
         <DialogDescription>
@@ -150,7 +161,7 @@ function LocationForm({
         {location ? (
           <ConfirmDelete
             className="sm:mr-auto"
-            description="It is refused while the location holds stock, shipped an order, or is the only location of a stock pool. This cannot be undone."
+            description="It is refused while the location holds stock, once an order reserved or shipped stock there, or if it is the only location of a stock pool. This cannot be undone."
             kind="Location"
             name={location.name}
             onConfirm={async () => {
@@ -162,7 +173,7 @@ function LocationForm({
                 return;
               }
               toast.success("Location deleted.");
-              onDone();
+              close();
             }}
           />
         ) : null}

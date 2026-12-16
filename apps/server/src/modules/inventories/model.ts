@@ -1,6 +1,6 @@
 import type { UnwrapSchema } from "elysia";
 
-import { skip, t, take, uuid } from "../shared";
+import { skip, t, take, uuid, UUID_PATTERN } from "../shared";
 import { MAX_ASSEMBLY } from "./constants";
 
 export const stockDimension = t.Union([
@@ -132,6 +132,7 @@ export type stockProduct = UnwrapSchema<typeof stockProduct>;
 export const locationId = t.Optional(
   t.String({
     format: "uuid",
+    pattern: UUID_PATTERN,
     description:
       "The stock location the quantity is at. Defaults to the organization's first location (list_locations).",
   }),

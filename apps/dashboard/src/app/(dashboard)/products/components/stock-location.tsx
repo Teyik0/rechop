@@ -14,17 +14,19 @@ import {
 } from "@rechop/ui/components/field";
 import { useQuery } from "@teyik0/furin/client";
 import { ChevronDownIcon } from "lucide-react";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 
 import { api } from "../../../../lib/api";
 
 export function StockLocationField({
   description,
+  disabled,
   label,
   onChange,
   value,
 }: {
   description?: string;
+  disabled?: boolean;
   label: string;
   onChange: (locationId: string) => void;
   value: string | undefined;
@@ -32,6 +34,16 @@ export function StockLocationField({
   const id = useId();
   const { data: locations = [] } = useQuery(api.locations.get.live());
   const [first] = locations;
+  const gone =
+    value !== undefined &&
+    first !== undefined &&
+    !locations.some((location) => location.id === value);
+  const replacement = gone ? first.id : undefined;
+  useEffect(() => {
+    if (replacement) {
+      onChange(replacement);
+    }
+  }, [onChange, replacement]);
   if (!first || locations.length < 2) {
     return null;
   }
@@ -44,6 +56,7 @@ export function StockLocationField({
           render={
             <Button
               className="w-full justify-between font-normal"
+              disabled={disabled}
               id={id}
               type="button"
               variant="outline"

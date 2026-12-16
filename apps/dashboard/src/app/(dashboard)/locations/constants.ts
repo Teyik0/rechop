@@ -16,7 +16,7 @@ export const LOCATION_REFUSALS = {
     "Transfer its stock to another location from Stocks, then delete it.",
   ],
   LOCATION_IN_USE: [
-    "Orders shipped from this location",
+    "Orders reserved or shipped stock here",
     "It stays as their record. Ask the assistant to take it out of its stock pools instead.",
   ],
   LOCATION_LIMIT: [

@@ -49,6 +49,7 @@ export const locationRouter = new Elysia({
       const outcome = await locationService.post({ ...body, organizationId });
       if (!(outcome instanceof Error)) {
         invalidate("/locations");
+        invalidate("/inventories/:id/levels");
       }
       return outcome;
     },
@@ -97,7 +98,7 @@ export const locationRouter = new Elysia({
       mcp: {
         name: "delete_location",
         description:
-          "Delete a stock location that holds no stock and shipped no order. Transfer its stock first (transfer_stock). The organization keeps at least one location.",
+          "Delete a stock location that holds no stock and that no order reserved stock at, even one cancelled since. Transfer its stock first (transfer_stock). The organization keeps at least one location.",
       },
     },
     async ({ params, invalidate, organizationId }) => {

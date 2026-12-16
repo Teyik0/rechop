@@ -517,6 +517,83 @@ describe.concurrent("Stock locations", () => {
     await expectNoDrift(testDb);
   });
 
+  test("a line that draws on two stocks leaves from the first location that holds both", async () => {
+    const [first, second, category] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createTestCategory({ testDb }),
+    ]);
+    const pool = await createPool([first.id, second.id]);
+    const store = await openShop(pool.id);
+    const { data, error } = await products.post({
+      translations: translated(`coffret ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      categoryId: category.id,
+      images: [{ position: 0, file: file(image) }],
+      inventories: ["pot", "poudre"].map((name) => ({
+        ref: name,
+        name,
+        dimension: "COUNT" as const,
+        quantity: 3,
+        lowStockAt: 0,
+      })),
+      variants: [
+        {
+          prices: priced(500),
+          attributeValueIds: [],
+          stock: [
+            { ref: "pot", quantityPerUnit: 1 },
+            { ref: "poudre", quantityPerUnit: 1 },
+          ],
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    expectSingle(data);
+    const [variant] = data.variants;
+    const jar = data.inventories.find(({ name }) => name === "pot");
+    const powder = data.inventories.find(({ name }) => name === "poudre");
+    expectDefined(variant);
+    expectDefined(jar);
+    expectDefined(powder);
+    await transfer(jar.id, main.id, first.id, 2);
+    await transfer(jar.id, main.id, second.id, 1);
+    await transfer(powder.id, main.id, first.id, 1);
+    await transfer(powder.id, main.id, second.id, 2);
+
+    const { data: whole } = await buy(store, variant.id, 1);
+    expectDefined(whole);
+    expect(await shipsFrom(whole.order.id)).toEqual([
+      [first.id, 1],
+      [first.id, 1],
+    ]);
+    const { data: next } = await buy(store, variant.id, 1);
+    expectDefined(next);
+    expect(await shipsFrom(next.order.id)).toEqual([
+      [second.id, 1],
+      [second.id, 1],
+    ]);
+    const { data: split } = await buy(store, variant.id, 1);
+    expectDefined(split);
+    expect(await shipsFrom(split.order.id)).toEqual(
+      [
+        [first.id, 1],
+        [second.id, 1],
+      ].toSorted(),
+    );
+    await expectNoDrift(testDb);
+  });
+
+  test("refuses a location id that is not in lower case, instead of calling it unknown", async () => {
+    const product = await createProduct(1);
+    const { error } = await inventories({ id: product.inventoryId }).patch({
+      adjust: 1,
+      locationId: main.id.toUpperCase(),
+    });
+    expect(error?.status).toBe(422);
+    expect(error).not.toMatchObject({ value: { code: "PATCH_REJECTED" } });
+  });
+
   test("a store sells only the stock of its pool's locations", async () => {
     const [place, product] = await Promise.all([
       createLocation(),
