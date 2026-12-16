@@ -1,0 +1,47 @@
+apps/server/src/modules/orders/service.ts
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 675,777-779
+apps/server/tests/store-prices.test.ts
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 13,15,33,1183-1254,1275,1280,1288-1297,1302
+  s_0ebe6a9e536a9b::t_b1bfa9b5e91c60 1255-1274,1276-1279,1281-1287,1298-1301
+apps/server/src/modules/products/service.ts
+  s_0ebe6a9e536a9b::t_5d8dc8d5cffefa 101,158,312,395,445,480
+apps/server/drizzle/20261216092855_assortment/migration.sql
+  s_0ebe6a9e536a9b::t_5d8dc8d5cffefa 1-14
+apps/server/src/modules/products/helpers/queries.ts
+  s_0ebe6a9e536a9b::t_5d8dc8d5cffefa 218-219,228
+apps/server/drizzle/20261212082602_price_lists/migration.sql
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 21-22,27-30,32,48-49,51,61-63,69-70,75
+apps/server/drizzle/20261215160410_price_list_listing/migration.sql
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 1-27
+apps/server/src/modules/discounts/helpers/queries.ts
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 218,221
+apps/server/drizzle/20261215160410_price_list_listing/snapshot.json
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 1-569
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_0ebe6a9e536a9b::t_dc57fb946853d1 103,105
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 99-102,104,106-110,319-321,532,535,538-539
+apps/server/drizzle/20261216092855_assortment/snapshot.json
+  s_0ebe6a9e536a9b::t_5d8dc8d5cffefa 1-339
+apps/server/src/modules/discounts/service.ts
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 166-168
+apps/server/drizzle/20261212082602_price_lists/snapshot.json
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 5,63-82,283-284,287-290,293,295-296,304-305,308-311,314,316-317,325-326,329-332,335,337,345-346,349-352,355,357,365-366,369-372,375,377-379,387-388,391-394,397,399-401,518-567,653-670,678,687,696,705-706,721-723,727,737-740,743,753-756,759,769-771,775,785-787,801-803,817-819,823,833-835,839,849-852,865-867,871,881-883,887,897-900,913-915,929-931,933,935,945-946,949,993-994,998-1005,1012,1024-1025,1029,1036,1043,1055-1056,1060,1079-1080,1084,1091,1103-1104,1108,1115-1122,1129,1141-1142,1146-1160,1203-1204,1210,1212,1215,1223-1224,1227,1231,1245-1246,1249,1253,1255-1256,1259,1267-1268,1271,1275,1289-1290,1293,1297,1355-1356,1359,1369-1370,1372-1373,1396-1398,1406-1408,1416,1423,1432,1439,1448,1455
+apps/server/drizzle/20261212112214_order_currency/snapshot.json
+  s_0ebe6a9e536a9b::t_31aebd25a82cee 5,7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9a9f9fc250eac32a47f399d2d6602556dda0659",
+  "prompts": {},
+  "sessions": {
+    "s_0ebe6a9e536a9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "105795b3-5675-4bdc-92cc-2e12ca92f4d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
