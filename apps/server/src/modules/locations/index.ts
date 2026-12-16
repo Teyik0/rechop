@@ -134,7 +134,7 @@ export const stockPoolRouter = new Elysia({
       mcp: {
         name: "list_stock_pools",
         description:
-          "List the organization's stock pools: the ordered locations each one sells from and the stores that sell from it. What a store can sell of a stock is the sum of what its pool's locations hold, and its orders take from them in order.",
+          "List the organization's stock pools: the ordered locations each one sells from and the stores that sell from it. What a store can sell of a stock is the sum of what its pool's locations hold, and its orders leave from as few of them as they can, their order deciding a tie.",
       },
     },
     async ({ organizationId }) =>
@@ -181,7 +181,7 @@ export const stockPoolRouter = new Elysia({
       mcp: {
         name: "update_stock_pool",
         description:
-          "Rename a stock pool or replace its ordered list of locations: locations is sent whole, in the order orders take from them. The stores of the pool sell at once what the new list holds.",
+          "Rename a stock pool or replace its ordered list of locations: locations is sent whole, by priority: an order leaves from as few of them as it can, and their order decides a tie. The stores of the pool sell at once what the new list holds.",
       },
     },
     async ({ params, body, invalidate, organizationId }) => {

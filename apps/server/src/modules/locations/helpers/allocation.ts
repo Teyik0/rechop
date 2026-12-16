@@ -7,19 +7,29 @@ import {
 } from "../../../../drizzle/schema";
 
 interface Needed {
-  id: string;
   inventoryId: string;
   lineId: string;
   orderItemId: string;
   quantity: number;
+  units: number;
 }
 
 type Free = Map<string, number>;
 
-interface Parcels {
-  placed: (Omit<Needed, "lineId"> & { locationId: string })[];
-  places: Map<string, Free>;
+interface Place {
+  free: Free;
+  locationId: string;
+}
+
+interface Plan {
+  placed: Map<string, Needed & { locationId: string }>;
+  places: Place[];
   used: Set<string>;
+}
+
+interface Group {
+  needs: [inventoryId: string, quantity: number][];
+  rows: Needed[];
 }
 
 const needsOf = (rows: Needed[]) => {
@@ -30,97 +40,163 @@ const needsOf = (rows: Needed[]) => {
   return [...needs];
 };
 
-const largestFirst = (groups: Needed[][]) => {
-  const ordered = new Map(needsOf(groups.flat()));
-  const contestedShare = (rows: Needed[]) =>
+const grouped = (rows: Needed[], keyOf: (row: Needed) => string) =>
+  [...Map.groupBy(rows, keyOf).values()].map((group): Group => ({
+    needs: needsOf(group),
+    rows: group,
+  }));
+
+const bySize = (groups: Group[], direction: 1 | -1) => {
+  const ordered = new Map(needsOf(groups.flatMap(({ rows }) => rows)));
+  const contestedShare = ({ needs }: Group) =>
     Math.max(
-      ...needsOf(rows).map(([inventoryId, quantity]) => {
+      ...needs.map(([inventoryId, quantity]) => {
         const total = ordered.get(inventoryId) ?? quantity;
         return quantity < total ? quantity / total : 0;
       }),
     );
-  return groups.toSorted((a, b) => contestedShare(b) - contestedShare(a));
+  return groups
+    .map((group) => ({ group, share: contestedShare(group) }))
+    .toSorted((a, b) => direction * (a.share - b.share))
+    .map(({ group }) => group);
 };
 
-const wholeIn = (free: Free, groups: Needed[][]) => {
+const fits = (free: Free, { needs }: Group) =>
+  needs.every(
+    ([inventoryId, quantity]) => (free.get(inventoryId) ?? 0) >= quantity,
+  );
+
+const wholeIn = (free: Free, groups: Group[]) => {
   const left = new Map(free);
-  return groups.filter((rows) => {
-    const needs = needsOf(rows);
-    const fits = needs.every(
-      ([inventoryId, quantity]) => (left.get(inventoryId) ?? 0) >= quantity,
-    );
-    if (fits) {
-      for (const [inventoryId, quantity] of needs) {
+  return groups.filter((group) => {
+    const whole = fits(left, group);
+    if (whole) {
+      for (const [inventoryId, quantity] of group.needs) {
         left.set(inventoryId, (left.get(inventoryId) ?? 0) - quantity);
       }
     }
-    return fits;
+    return whole;
   });
 };
 
-const ranked = <Option extends { covers: number; locationId: string }>(
-  { used }: Parcels,
+const ranked = <Option extends { covers: number; place: Place }>(
+  { used }: Plan,
   options: Option[],
 ) =>
   options
     .filter(({ covers }) => covers > 0)
     .toSorted(
       (a, b) =>
-        Number(used.has(b.locationId)) - Number(used.has(a.locationId)) ||
-        b.covers - a.covers,
+        Number(used.has(b.place.locationId)) -
+          Number(used.has(a.place.locationId)) || b.covers - a.covers,
     );
 
 const take = (
-  { placed, places, used }: Parcels,
-  { lineId, ...row }: Needed,
-  locationId: string,
+  { placed, used }: Plan,
+  { free, locationId }: Place,
+  row: Needed,
 ) => {
-  const free = places.get(locationId);
-  free?.set(row.inventoryId, (free.get(row.inventoryId) ?? 0) - row.quantity);
+  const key = `${row.orderItemId}/${row.inventoryId}/${locationId}`;
+  const quantity = row.quantity + (placed.get(key)?.quantity ?? 0);
+  placed.set(key, { ...row, locationId, quantity });
+  free.set(row.inventoryId, (free.get(row.inventoryId) ?? 0) - row.quantity);
   used.add(locationId);
-  placed.push({ ...row, locationId });
 };
 
-const placeWhole = (parcels: Parcels, groups: Needed[][]): Needed[] => {
-  const [best] = ranked(
-    parcels,
-    [...parcels.places].map(([locationId, free]) => {
-      const whole = wholeIn(free, groups);
-      return { locationId, whole, covers: whole.length };
-    }),
-  );
-  if (!best) {
-    return groups.flat();
+const placeWhole = (plan: Plan, groups: Group[]) => {
+  const waiting = new Set(groups);
+  let options = plan.places.map((place) => ({
+    place,
+    groups: groups.filter((group) => fits(place.free, group)),
+  }));
+  while (true) {
+    const [best] = ranked(
+      plan,
+      options.map(({ place, groups: held }) => {
+        const whole = wholeIn(place.free, held);
+        return { place, whole, covers: whole.length };
+      }),
+    );
+    if (!best) {
+      return [...waiting].flatMap(({ rows }) => rows);
+    }
+    for (const group of best.whole) {
+      waiting.delete(group);
+      for (const row of group.rows) {
+        take(plan, best.place, row);
+      }
+    }
+    options = options
+      .map(({ place, groups: held }) => ({
+        place,
+        groups: held.filter((group) => waiting.has(group)),
+      }))
+      .filter(({ groups: held }) => held.length);
   }
-  for (const row of best.whole.flat()) {
-    take(parcels, row, best.locationId);
-  }
-  return placeWhole(
-    parcels,
-    groups.filter((rows) => !best.whole.includes(rows)),
-  );
 };
 
-const placeSplit = (parcels: Parcels, row: Needed, newId: () => string) => {
-  let missing = row.quantity;
-  const sources = ranked(
-    parcels,
-    [...parcels.places].map(([locationId, free]) => ({
-      locationId,
-      covers: free.get(row.inventoryId) ?? 0,
-    })),
-  );
-  for (const { covers, locationId } of sources) {
-    const quantity = Math.min(covers, missing);
-    if (quantity) {
-      const id = missing === row.quantity ? row.id : newId();
-      take(parcels, { ...row, id, quantity }, locationId);
-      missing -= quantity;
+const placeUnits = (plan: Plan, rows: Needed[]) => {
+  let missing = Math.max(...rows.map(({ units }) => units));
+  const cut = (units: number) =>
+    rows.map((row) => ({
+      ...row,
+      quantity: (row.quantity / row.units) * units,
+      units,
+    }));
+  const one = cut(1);
+  const options = plan.places.map((place) => ({
+    place,
+    covers: Math.min(
+      ...one.map(({ inventoryId, quantity }) =>
+        Math.floor((place.free.get(inventoryId) ?? 0) / quantity),
+      ),
+    ),
+  }));
+  for (const { covers, place } of ranked(plan, options)) {
+    const units = Math.min(covers, missing);
+    if (units) {
+      for (const row of cut(units)) {
+        take(plan, place, row);
+      }
+      missing -= units;
     }
   }
-  if (missing) {
+  return missing ? cut(missing) : [];
+};
+
+const planned = (needed: Needed[], places: Place[], direction: 1 | -1) => {
+  const plan: Plan = {
+    placed: new Map(),
+    places: places.map(({ free, locationId }) => ({
+      free: new Map(free),
+      locationId,
+    })),
+    used: new Set(),
+  };
+  const whole = (rows: Needed[], keyOf: (row: Needed) => string) =>
+    placeWhole(plan, bySize(grouped(rows, keyOf), direction));
+  const lines = whole(needed, ({ lineId }) => lineId);
+  const items = whole(lines, ({ orderItemId }) => orderItemId);
+  const units = grouped(items, ({ orderItemId }) => orderItemId).flatMap(
+    ({ rows }) => placeUnits(plan, rows),
+  );
+  const stocks = whole(
+    units,
+    ({ inventoryId, orderItemId }) => `${orderItemId}/${inventoryId}`,
+  );
+  const missing = stocks.flatMap((row) =>
+    placeUnits(plan, [{ ...row, units: row.quantity }]),
+  );
+  if (missing.length) {
     throw new Error("A priced cart no longer fits the stock of its pool");
   }
+  const placed = [...plan.placed.values()];
+  const cutLines = [
+    ...Map.groupBy(placed, ({ lineId }) => lineId).values(),
+  ].filter(
+    (rows) => new Set(rows.map(({ locationId }) => locationId)).size > 1,
+  );
+  return { cuts: cutLines.length, parcels: plan.used.size, placed };
 };
 
 export async function allocate(
@@ -157,22 +233,25 @@ export async function allocate(
       asc(stockPoolLocationTable.priority),
       asc(stockPoolLocationTable.locationId),
     );
-  const places = new Map(
-    [...Map.groupBy(levels, ({ locationId }) => locationId)].map(
-      ([locationId, held]) => [
-        locationId,
-        new Map(held.map(({ inventoryId, left: free }) => [inventoryId, free])),
-      ],
-    ),
+  const places = [...Map.groupBy(levels, ({ locationId }) => locationId)].map(
+    ([locationId, held]) => ({
+      free: new Map(
+        held.map(({ inventoryId, left: free }) => [inventoryId, free]),
+      ),
+      locationId,
+    }),
   );
-  const parcels: Parcels = { placed: [], places, used: new Set() };
-  let waiting = needed;
-  for (const part of ["lineId", "orderItemId", "id"] as const) {
-    const groups = Map.groupBy(waiting, (row) => row[part]);
-    waiting = placeWhole(parcels, largestFirst([...groups.values()]));
-  }
-  for (const row of waiting) {
-    placeSplit(parcels, row, newId);
-  }
-  return parcels.placed;
+  const largest = planned(needed, places, -1);
+  const smallest = planned(needed, places, 1);
+  const better =
+    smallest.cuts - largest.cuts || smallest.parcels - largest.parcels;
+  return (better < 0 ? smallest : largest).placed.map(
+    ({ inventoryId, locationId, orderItemId, quantity }) => ({
+      id: newId(),
+      inventoryId,
+      locationId,
+      orderItemId,
+      quantity,
+    }),
+  );
 }
