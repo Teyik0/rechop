@@ -1,0 +1,43 @@
+apps/dashboard/src/app/(dashboard)/locations/components/locations-table.tsx
+  s_241af165de7891::t_2f1259d5d9280e 32,97-102,115,119,130,135-140,164,176
+apps/dashboard/src/app/(dashboard)/locations/constants.ts
+  s_241af165de7891::t_61977805a575b4 19
+apps/dashboard/src/app/(dashboard)/orders/components/order-view.tsx
+  s_241af165de7891::t_db1484661abab0 461,464-470,473,488-496,498-506,581
+apps/dashboard/src/app/(dashboard)/products/components/pack-assembly.tsx
+  s_241af165de7891::t_9f247a6983df80 32,208,238-240,254,265
+apps/dashboard/src/app/(dashboard)/products/components/stock-location.tsx
+  s_241af165de7891::t_e66165fede2039 17,23,29,37-46,59
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_241af165de7891::t_1951a7976cfc0a 383-390,397-419,431,434
+apps/server/src/modules/inventories/model.ts
+  s_241af165de7891::t_6a5d1027735831 3,135
+apps/server/src/modules/locations/errors.ts
+  s_241af165de7891::t_03677f7d02661e 33
+apps/server/src/modules/locations/helpers/levels.ts
+  s_241af165de7891::t_b5d0eee57a1762 184-235,272-284
+apps/server/src/modules/locations/index.ts
+  s_241af165de7891::t_d393224116bec9 52,101
+apps/server/src/modules/locations/service.ts
+  s_241af165de7891::t_b489675f0225f0 2,38-42,49-52,140,147-150
+apps/server/src/modules/shared.ts
+  s_241af165de7891::t_8db656743e17e5 45-47
+apps/server/tests/locations.test.ts
+  s_241af165de7891::t_df7f3aa1cfc97d 520-596
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7960d31bccce7de9ed1dda8046df719ca7ff96ea",
+  "prompts": {},
+  "sessions": {
+    "s_241af165de7891": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b0fd9b0-bab6-4018-b1ed-690994ce4778",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
