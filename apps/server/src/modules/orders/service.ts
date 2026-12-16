@@ -48,12 +48,7 @@ import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
 import { lockStock, settle } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
-import {
-  CHECKOUT_HOLD_MS,
-  HOLD_REPLACEABLE_AFTER,
-  PAID_STATUSES,
-  STALE_BATCH,
-} from "./constants";
+import { CHECKOUT_HOLD_MS, PAID_STATUSES, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
   AddressUnconfirmed,
@@ -89,6 +84,7 @@ import {
 } from "./helpers/cart";
 import { couponName, moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
+import { replaceable } from "./helpers/holds";
 import { nextOrderNumber } from "./helpers/number";
 import type { OrderScope } from "./helpers/queries";
 import {
@@ -218,7 +214,7 @@ export const orderService = {
         return limited;
       }
     }
-    await this.releaseHolds(organizationId, userId, { discountCode });
+    await this.releaseHolds(organizationId, userId, { storeId, discountCode });
     let quote = await quoteCart();
     if (
       quote instanceof InsufficientStock ||
@@ -392,9 +388,10 @@ export const orderService = {
     organizationId: string,
     userId: string,
     {
+      storeId,
       discountCode,
       automaticIds = [],
-    }: { discountCode?: string; automaticIds?: string[] },
+    }: { storeId?: string; discountCode?: string; automaticIds?: string[] },
   ) {
     const ofCode = discountCode
       ? inArray(
@@ -442,24 +439,15 @@ export const orderService = {
             ),
         )
       : undefined;
-    if (!(ofCode || ofAutomatic)) {
+    const ofStore = storeId ? eq(orderTable.storeId, storeId) : undefined;
+    if (!(ofStore || ofCode || ofAutomatic)) {
       return;
     }
     const held = await withTenant(organizationId, (tx) =>
       tx
         .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
         .from(orderTable)
-        .where(
-          and(
-            eq(orderTable.userId, userId),
-            eq(orderTable.status, "PENDING"),
-            lt(
-              orderTable.createdAt,
-              sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`,
-            ),
-            or(ofCode, ofAutomatic),
-          ),
-        ),
+        .where(and(replaceable(userId), or(ofStore, ofCode, ofAutomatic))),
     );
     await Promise.all(
       held.map(async ({ id, sessionId }) => {

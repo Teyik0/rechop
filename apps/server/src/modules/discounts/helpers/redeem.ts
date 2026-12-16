@@ -7,7 +7,6 @@ import {
   eq,
   exists,
   inArray,
-  lt,
   ne,
   not,
   or,
@@ -23,7 +22,7 @@ import {
   userTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
-import { HOLD_REPLACEABLE_AFTER } from "../../orders/constants";
+import { replaceable } from "../../orders/helpers/holds";
 import {
   DiscountAlreadyUsed,
   DiscountCodeNotFound,
@@ -71,13 +70,6 @@ const ruleColumns = (tx: Tx, locale: languageCode) => ({
 type Rule = Omit<Offer, "buys" | "gets" | "gift" | "code" | "codeId"> & {
   addsGift: boolean;
 };
-
-const replaceable = (userId: string) =>
-  and(
-    eq(orderTable.userId, userId),
-    eq(orderTable.status, "PENDING"),
-    lt(orderTable.createdAt, sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`),
-  );
 
 function usedByCustomer(
   tx: Tx,

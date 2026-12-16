@@ -145,8 +145,9 @@ export async function checkItems(
   items: (CartItem & { selections?: OrderModel.choice[] })[],
   locale: languageCode,
   pricing: StorePricing,
+  cart: CartKey,
 ) {
-  const read = await readLines(tx, items, locale, pricing);
+  const read = await readLines(tx, items, locale, pricing, cart);
   return { ...checkLines(items, read), plans: read.plans };
 }
 
@@ -225,19 +226,24 @@ export async function readPricedCart(
   const code = await readCode(tx, cart);
   return await priceItems(tx, await readItems(tx, cart), locale, pricing, {
     code,
-    userId: cart.userId,
+    cart,
   });
+}
+
+interface Applied {
+  cart: CartKey;
+  code?: string;
 }
 
 async function readCartOffers(
   tx: Tx,
   items: CartItem[],
   locale: languageCode,
-  applied?: { code?: string; userId?: string },
+  applied?: Applied,
 ) {
   const query = {
     locale,
-    userId: applied?.userId,
+    userId: applied?.cart.userId,
     variantIds: [...new Set(items.map(({ variantId }) => variantId))],
     releasable: true,
   };
@@ -256,7 +262,7 @@ export async function priceItems(
   held: PricedItem[],
   locale: languageCode,
   pricing: StorePricing,
-  applied?: { code?: string; userId?: string },
+  applied?: Applied,
 ): Promise<CartModel.cart> {
   const items = keyed(held);
   const { offers, codeError } = await readCartOffers(
@@ -265,7 +271,14 @@ export async function priceItems(
     locale,
     applied,
   );
-  const read = await readOffered(tx, items, offers, locale, pricing);
+  const read = await readOffered(
+    tx,
+    items,
+    offers,
+    locale,
+    pricing,
+    applied?.cart,
+  );
   const { plans } = read;
   const {
     lines,

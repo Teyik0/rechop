@@ -325,10 +325,13 @@ export const createMember = async (testDb: TestDatabase) => {
 export const createShopper = async (testDb: TestDatabase) => {
   const { ordersRouter } = await import("@rechop/server/modules/orders");
   const { userId, cookie } = await createSession(testDb, "customer");
-  const { orders } = treaty(ordersRouter, {
-    headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+  const shopAt = (origin: string) => ({
+    userId,
+    orders: treaty(ordersRouter, {
+      headers: { cookie, [PUBLIC_ORIGIN_HEADER]: origin },
+    }).orders,
   });
-  return { userId, orders };
+  return { ...shopAt(shopOrigin), shopAt };
 };
 
 export type Shopper = Awaited<ReturnType<typeof createShopper>>;

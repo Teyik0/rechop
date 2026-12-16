@@ -151,6 +151,50 @@ describe.concurrent("Order checkout amounts and stock", () => {
     expect(await stockOf(variant.id)).toBe(7);
   });
 
+  test("a customer back from Stripe buys the last unit again, never from a fresh, paid or other customer's session", async () => {
+    const [back, other] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
+    ]);
+    const variant = await createVariant(1000, 1);
+    const buy = ({ orders }: typeof back) =>
+      orders.checkout.post({
+        items: [{ variantId: variant.id, quantity: 1 }],
+        shippingAddress,
+        locale: LOCALE,
+      });
+    const leave = async (orderId: string) =>
+      await testDb.db
+        .update(orderTable)
+        .set({ createdAt: sql`now() - interval '1 minute'` })
+        .where(eq(orderTable.id, orderId));
+    const statusOf = async (orderId: string) =>
+      (await admin.orders({ id: orderId }).get()).data?.status;
+    const short = { error: { value: { code: "INSUFFICIENT_STOCK" } } };
+
+    const { data: left } = await buy(back);
+    expectDefined(left);
+    expect(await buy(back)).toMatchObject(short);
+    expect(await statusOf(left.order.id)).toBe("PENDING");
+
+    await leave(left.order.id);
+    expect(await buy(other)).toMatchObject(short);
+    expect(await statusOf(left.order.id)).toBe("PENDING");
+
+    const { data: again } = await buy(back);
+    expectDefined(again);
+    expect(await statusOf(left.order.id)).toBe("CANCELLED");
+    expect(stripe.statuses.get(left.order.stripeSessionId)).toBe("expired");
+    expect(await stockOf(variant.id)).toBe(0);
+
+    await leave(again.order.id);
+    stripe.statuses.set(again.order.stripeSessionId, "complete");
+    expect(await buy(back)).toMatchObject(short);
+    expect(await statusOf(again.order.id)).toBe("PENDING");
+    expect(await stockOf(variant.id)).toBe(0);
+    await expectNoDrift(testDb);
+  });
+
   test("admin cancel expires the open session and restores stock once", async () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);

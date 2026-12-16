@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { originOf } from "@rechop/server/lib/hosts/origins";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
+import { storeRouter } from "@rechop/server/modules/stores";
 import { eq, inArray, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 
@@ -18,7 +20,7 @@ import {
   orderTable,
   productTable,
 } from "../../drizzle/schema";
-import { testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import type { Shopper } from "../utils/helper";
 import {
   createLinkedVariant,
@@ -35,10 +37,11 @@ import {
   runBlocked,
   shippingAddress,
 } from "../utils/helper";
+import { serveDomains } from "../utils/stores";
 
-const admin = treaty(discountRouter, {
-  headers: { cookie: await createSessionCookie(testDb) },
-});
+const member = { headers: { cookie: await createSessionCookie(testDb) } };
+const admin = treaty(discountRouter, member);
+const { stores } = treaty(storeRouter, member);
 
 describe.concurrent("Checkout with a discount code", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -633,13 +636,27 @@ describe.concurrent("Checkout with a discount code", () => {
     await expectNoDrift(testDb);
   });
 
-  test("another code of the discount releases a hold only when the discount is once per customer", async () => {
+  test("another code of the discount releases a hold left in another store only when the discount is once per customer", async () => {
     const [shopper, otherShopper] = await Promise.all([
       createShopper(testDb),
       createShopper(testDb),
     ]);
     const variant = await createTestVariant(testDb, { price: 1000 });
     const item = { variantId: variant.id, quantity: 1 };
+    const handle = `shop-${randomLowerString()}`;
+    const { data: store, error: storeError } = await stores.post({
+      name: handle,
+      handle,
+      locales: [LOCALE],
+      defaultLocale: LOCALE,
+      currency: "EUR",
+      prices: { shareWith: spiceWorldStoreId },
+    });
+    expect(storeError).toBeNull();
+    expectDefined(store);
+    const host = `${handle}.example.com`;
+    await serveDomains(testDb, store.id, { add: [host] });
+    const elsewhere = { ...shopper, ...shopper.shopAt(originOf(host)) };
     const holdAndRetry = async (oncePerCustomer: boolean) => {
       const discount = await createDiscount({
         kind: "PERCENT",
@@ -655,7 +672,7 @@ describe.concurrent("Checkout with a discount code", () => {
       expectDefined(added);
       const other = added.codes.find(({ code: one }) => one !== discount.code);
       expectDefined(other);
-      const held = await placed(shopper, discount.code, item);
+      const held = await placed(elsewhere, discount.code, item);
       await abandon(held.id);
       if (!oncePerCustomer) {
         await placed(otherShopper, other.code, item);
