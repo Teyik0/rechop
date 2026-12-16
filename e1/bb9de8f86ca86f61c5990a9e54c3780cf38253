@@ -1,0 +1,179 @@
+AGENTS.md
+  s_241af165de7891::t_637190e7413eaf 16
+apps/dashboard/src/app/(dashboard)/discounts/components/discounts-table.tsx
+  s_241af165de7891::t_1da4bc640114e6 178
+apps/dashboard/src/app/(dashboard)/layout.tsx
+  s_241af165de7891::t_093f13dad27e35 11,17,25,42-43,54
+apps/dashboard/src/app/(dashboard)/products/components/bulk-actions.tsx
+  s_241af165de7891::t_7185886f89183c 36-56,62-67,85
+apps/dashboard/src/app/(dashboard)/products/components/chat-form.ts
+  s_241af165de7891::t_a532058457d4d0 59,93
+apps/dashboard/src/app/(dashboard)/products/components/pack-chat-form.ts
+  s_241af165de7891::t_4a19fb9977cfd2 29,74,122-124
+apps/dashboard/src/app/(dashboard)/products/components/pack-draft.ts
+  s_241af165de7891::t_b1a50be61474bd 208,212,217,219,225,229,376
+apps/dashboard/src/app/(dashboard)/products/components/pack-editor.tsx
+  s_241af165de7891::t_b94c8c42cc79ff 213-214
+apps/dashboard/src/app/(dashboard)/products/components/pack-variants.tsx
+  s_241af165de7891::t_3639a9df1a4e30 58,614,650-652,826,830
+apps/dashboard/src/app/(dashboard)/products/components/price-inputs.tsx
+  s_241af165de7891::t_6500c811d6ff3b 7-12,72,85
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_241af165de7891::t_1134605113d974 497
+apps/dashboard/src/app/(dashboard)/products/components/product-variants.tsx
+  s_241af165de7891::t_441a55d8abbed1 1841-1843
+apps/dashboard/src/app/(dashboard)/products/components/products-table.tsx
+  s_241af165de7891::t_0462ee1d7679c4 547-557
+apps/dashboard/src/app/(dashboard)/products/page.tsx
+  s_241af165de7891::t_2829e46aa051f8 3,12,52-62,73,88,103,110-148
+apps/dashboard/src/app/(dashboard)/users/page.tsx
+  s_241af165de7891::t_3c3f067fc76c8f 26-31,34
+apps/dashboard/src/components/chat.tsx
+  s_241af165de7891::t_bb951fbb4ba7c1 92-98,433,437,439
+apps/dashboard/src/lib/prices.ts
+  s_241af165de7891::t_5aeb7574ef2c09 3,9-14,24-48,50-51,57,60-61,63,80-82,85,87-93,97-99
+apps/dashboard/tests/faq-cases.ts
+  s_241af165de7891::t_6b0dde35e9c311 173
+apps/dashboard/tests/pack-form.eval.ts
+  s_241af165de7891::t_1322ecc801f5b0 7,17,40,46,134,193
+apps/dashboard/tests/product-form.eval.ts
+  s_241af165de7891::t_dff91759d6f3b7 9,19,41,47,112,289
+apps/server/drizzle/20261212082602_price_lists/migration.sql
+  s_241af165de7891::t_904cd3fa33bfc7 9,21-22,27-30,32,35-37,48-49,51,61-63,69-70,75
+apps/server/drizzle/20261212082602_price_lists/snapshot.json
+  s_241af165de7891::t_49e676e4ab16d2 5,63-82,283-284,287-290,293,295-296,304-305,308-311,314,316-317,325-326,329-332,335,337,345-346,349-352,355,357,365-366,369-372,375,377-379,387-388,391-394,397,399-401,518-567,653-670,696-698,705-706,721,737-739,753-755,759,769-771,775,785-787,801-802,817,833-835,849-852,865-867,871,881-883,887,897-900,913-915,929-931,933,935,945-946,949,993-994,998-1005,1012,1024-1025,1029,1036,1043,1055-1056,1060,1079-1080,1084,1091,1103-1104,1108,1115-1122,1129,1141-1142,1146,1153,1158,1160,1203-1204,1210,1212,1215,1223-1224,1227,1231,1245-1246,1249,1253,1255-1256,1259,1267-1268,1271,1275,1289-1290,1293,1297,1355-1356,1359,1369-1370,1372-1373,1396-1398,1406-1408,1416,1423,1432,1439,1448,1455
+apps/server/drizzle/20261212112214_order_currency/snapshot.json
+  s_241af165de7891::t_09d5e7dc6de067 5,7
+apps/server/drizzle/20261215160410_price_list_listing/migration.sql
+  s_241af165de7891::t_e87f2d768966c2 1-27
+apps/server/drizzle/20261215160410_price_list_listing/snapshot.json
+  s_241af165de7891::t_583a93e3a4bdf9 1-569
+apps/server/drizzle/20261216092855_assortment/migration.sql
+  s_241af165de7891::t_ad364ecd708d8f 14
+apps/server/drizzle/20261216092855_assortment/snapshot.json
+  s_241af165de7891::t_47b3b53a8a603d 5,7
+apps/server/drizzle/20261216095714_stock_locations/snapshot.json
+  s_241af165de7891::t_0e255505b15321 5,7
+apps/server/drizzle/relations.ts
+  s_241af165de7891::t_74f6d67aafb8b2 25,109-114
+apps/server/drizzle/schema.ts
+  s_241af165de7891::t_3d2f8144ded369 30
+apps/server/load/seed.data.ts
+  s_241af165de7891::t_d2c3dc2e831914 628-648,651,697,737,742,2167,2178
+apps/server/src/modules/carts/model.ts
+  s_241af165de7891::t_3f26d5b6e284bc 111
+apps/server/src/modules/discounts/helpers/engine.ts
+  s_241af165de7891::t_d700b5f7a699e6 2,248-256
+apps/server/src/modules/discounts/helpers/queries.ts
+  s_241af165de7891::t_86e25eb65bcacb 218,221
+apps/server/src/modules/discounts/service.ts
+  s_241af165de7891::t_3a93d342ff1693 166-168
+apps/server/src/modules/locations/helpers/queries.ts
+  s_241af165de7891::t_3c89584cef8f0a 90-103
+apps/server/src/modules/mcp/instructions.ts
+  s_241af165de7891::t_3dbf3c575f9042 13-14,16,20,34
+apps/server/src/modules/orders/helpers/cart.ts
+  s_241af165de7891::t_c591f89e6673d0 422-434,520-529
+apps/server/src/modules/orders/service.ts
+  s_241af165de7891::t_afac79d8c757f6 682,784-786,798
+apps/server/src/modules/price-lists/constants.ts
+  s_241af165de7891::t_6485630e35e72a 3,8-11
+apps/server/src/modules/price-lists/errors.ts
+  s_241af165de7891::t_75d6954fcf6953 6,9-10,21,23,25,33-40
+apps/server/src/modules/price-lists/helpers/prices.ts
+  s_241af165de7891::t_cf007aae387723 4-5,7,19,21-35,38-80,92-96,105-141,143,146-149,151,159,169-175,177-181,200-204
+apps/server/src/modules/price-lists/helpers/queries.ts
+  s_241af165de7891::t_c7d7c9cc2db35c 15,24-25,28-29,35-42,46,48-84,86-89,92-125,128-132,135,137-152,182,184-186,190-200,204,207-210,218,224-225,227-230,233-244,246-247,250-251,253-265,270,281
+apps/server/src/modules/price-lists/model.ts
+  s_241af165de7891::t_d5d882d91a30ae 5,24,27,32,34,36,38,47,52-53,59-61,64,66,69,74,83-84,86-87,96,99-105,107-111,114-117
+apps/server/src/modules/products/helpers/bundle-view.ts
+  s_241af165de7891::t_3dc1e81743b21a 4,30,145-146,148,150,156,164-167,223,232,236,245-248,250-252,256,262-263
+apps/server/src/modules/products/helpers/bundle-writes.ts
+  s_241af165de7891::t_0b1ec172b2c7aa 24-25,99-110,266,273,319-321,446,452,539-546
+apps/server/src/modules/products/helpers/bundles.ts
+  s_241af165de7891::t_2b31d1891274b2 14-15,230-231,237,240,248-249
+apps/server/src/modules/products/helpers/public.ts
+  s_241af165de7891::t_25b9e8dbdcd943 3,6-9,54,84,99,104,110,124,139,148-149,155,170-171
+apps/server/src/modules/products/helpers/queries.ts
+  s_241af165de7891::t_49d11c4b8b9932 89,220-221,230
+apps/server/src/modules/products/helpers/references.ts
+  s_241af165de7891::t_24b2e28b98d9b0 14-15,66,76,80-89,105
+apps/server/src/modules/products/index.ts
+  s_241af165de7891::t_62c316cfd99b3b 64,209
+apps/server/src/modules/products/model.ts
+  s_241af165de7891::t_405cc66979cc92 208,756,817,944,964,967
+apps/server/src/modules/products/service.ts
+  s_241af165de7891::t_4e900612f2ceea 50,102,160,323,406,459,491,660,711-712,833,963-964
+apps/server/src/modules/products/validators/bundles.ts
+  s_241af165de7891::t_86219943b05631 6,174,405
+apps/server/src/modules/products/validators/publish.ts
+  s_241af165de7891::t_e852502a38e667 19
+apps/server/src/modules/products/validators/variants.ts
+  s_241af165de7891::t_3626277a30d3c3 2,34
+apps/server/src/modules/stores/errors.ts
+  s_241af165de7891::t_406f512281ff9e 91-129
+apps/server/src/modules/stores/helpers/assortment-writes.ts
+  s_241af165de7891::t_588294d4168115 2,5,11,13,15,17,22,25-36
+apps/server/src/modules/stores/helpers/locales.ts
+  s_241af165de7891::t_eba90a4372bd07 44,54-55,66
+apps/server/src/modules/stores/helpers/prices.ts
+  s_241af165de7891::t_6001f0054f6260 1-290
+apps/server/src/modules/stores/helpers/queries.ts
+  s_241af165de7891::t_66c62af3f43660 85-95,97-99
+apps/server/src/modules/stores/index.ts
+  s_241af165de7891::t_01ce90f6b6360f 43,78,228
+apps/server/src/modules/stores/model.ts
+  s_241af165de7891::t_c030fde71f4576 66-69,98-123,130-131,143
+apps/server/src/modules/stores/service.ts
+  s_241af165de7891::t_e2327976cb1d48 4,7-8,10-13,15,22,24-31,64-65,69-116,127,134-212,217,219-226
+apps/server/tests/assortment.test.ts
+  s_241af165de7891::t_d8dd23790b0e95 8,13,40,83-84,332-398,488-513,538,547-552
+apps/server/tests/cdn.test.ts
+  s_241af165de7891::t_6cf24ae55c0f47 15,25,321-344
+apps/server/tests/inventories-isolation.test.ts
+  s_241af165de7891::t_edc853b834ba3f 10,24,26,53
+apps/server/tests/locations.test.ts
+  s_241af165de7891::t_d3eba5a014793f 26,133-134,381-395,793-819
+apps/server/tests/mcp/shop.test.ts
+  s_241af165de7891::t_0cce37eed65f70 25,382-383
+apps/server/tests/mcp/tools.eval.ts
+  s_241af165de7891::t_3f672d579c0b93 126
+apps/server/tests/orders/isolation.test.ts
+  s_241af165de7891::t_535fd6b6e0c3b9 15,20,47,63,261-262,336-337
+apps/server/tests/orders/revenue.test.ts
+  s_241af165de7891::t_ce99e43499a0d5 143-186
+apps/server/tests/products/isolation.test.ts
+  s_241af165de7891::t_6f66f0cc9af0b2 12,33,35-36,226
+apps/server/tests/setup.ts
+  s_241af165de7891::t_d554d66cbb1a20 43,47,51,53
+apps/server/tests/store-prices.test.ts
+  s_241af165de7891::t_9b8c940ca7ef1c 12-13,15-16,20,33,38,43-44,60-62,82-83,85-86,89-98,108-114,116-129,132-136,138-142,145-146,148,151-155,157-188,190-200,203-207,209-212,214-218,220-230,232-235,238-250,252-266,269-299,301,303,315-316,325,336-337,344,353,356,362-365,367,371,378,382-394,396-398,400-411,413-438,440-466,468-482,488-489,492-495,498-514,517-519,522-523,525,542,548,553,561-563,566-569,619,631-639,648-649,662-663,668,685-686,690-691,720-722,724-736,740-743,752,779-782,826-827,829,831-832,863-866,892-945,947,949,953,959-961,963-965,969-970,972-973,976-978,996-1044,1046-1049,1053,1081-1082,1086-1087,1092-1093,1102-1104,1107,1125,1127,1129-1130,1155-1156,1164,1176,1189-1422
+apps/server/tests/stores.test.ts
+  s_241af165de7891::t_100faa7141e8a8 15,58,384-385,392-393
+apps/server/tests/utils/drift.ts
+  s_241af165de7891::t_1e73d098cd2a4f 12,32,38,335-347
+apps/server/tests/utils/helper.ts
+  s_241af165de7891::t_acdfe41b06bdb7 15,62,707-713,1050,1083,1094-1095,1102-1103,1340-1363
+apps/storefront/src/app/products/[slug]/components/pack.tsx
+  s_241af165de7891::t_cb0f1bbf498857 507,514
+apps/storefront/src/app/products/[slug]/page.tsx
+  s_241af165de7891::t_4c4e79aab2f407 276,332
+lint/derived-data-writers.grit
+  s_241af165de7891::t_97064adc2eef64 104-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e1bb9de8f86ca86f61c5990a9e54c3780cf38253",
+  "prompts": {},
+  "sessions": {
+    "s_241af165de7891": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b0fd9b0-bab6-4018-b1ed-690994ce4778",
+        "model": "unknown"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
