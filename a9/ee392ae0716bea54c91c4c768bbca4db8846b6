@@ -1,0 +1,103 @@
+infra/deploy.ts
+  s_4a2ce08f03a6ca::t_0c3867d274b9d7 23,195-199,212,217-229,231-233
+  s_4a2ce08f03a6ca::t_ab5229633e0d4d 1-22,24-66,73-194,200-211,213-216,230,234-313
+  s_4a2ce08f03a6ca::t_51126ed96b5b07 67-72
+packages/emails/src/password-reset.tsx
+  s_4a2ce08f03a6ca::t_498799364bd8c0 14,46,53
+README.md
+  s_4a2ce08f03a6ca::t_ef0c54bdb95afc 9
+.github/workflows/preview.yaml
+  s_4a2ce08f03a6ca::t_ceb44be990ab9d 13,16-19,27,31-33,36-42,96-122,124-127,130-131,133-136,141,145,147,150
+infra/gateway.ts
+  s_4a2ce08f03a6ca::t_a0a53ebe95ec84 4-6,8
+  s_4a2ce08f03a6ca::t_ab5229633e0d4d 1-3,7,9-23
+infra/server.test.ts
+  s_4a2ce08f03a6ca::t_51126ed96b5b07 2-10,12-14,26-28,34-65,67,69-83,85-167,169,171-259,261-262,283
+  s_4a2ce08f03a6ca::t_12b51d3aa68a23 15-25,29-33,168,170
+  s_4a2ce08f03a6ca::t_6ba506c82ffb98 1,11,66,68,84,260,263-282
+.github/actions/server/action.yaml
+  s_4a2ce08f03a6ca::t_ceb44be990ab9d 1-31
+.gitignore
+  s_4a2ce08f03a6ca::t_05c893dfd76a00 43-45
+.github/workflows/ci.yaml
+  s_4a2ce08f03a6ca::t_12b51d3aa68a23 199-262
+apps/server/tests/auth.test.ts
+  s_4a2ce08f03a6ca::t_4be540d4f90c8b 145-148,150-153
+.github/workflows/production.yaml
+  s_4a2ce08f03a6ca::t_ceb44be990ab9d 1-113
+infra/setup.sh
+  s_4a2ce08f03a6ca::t_05c893dfd76a00 64-67
+  s_4a2ce08f03a6ca::t_0c3867d274b9d7 1-63,68-105
+apps/dashboard/furin.config.ts
+  s_4a2ce08f03a6ca::t_fbdc3308e3e6e0 6
+apps/dashboard/src/server.ts
+  s_4a2ce08f03a6ca::t_45dbd8d274ba3f 29
+infra/systemd/rechop-preview.slice
+  s_4a2ce08f03a6ca::t_0c3867d274b9d7 1-6
+infra/systemd/rechop-tunnel.service
+  s_4a2ce08f03a6ca::t_0c3867d274b9d7 1-25
+apps/server/src/index.ts
+  s_4a2ce08f03a6ca::t_af6fda04c62e2e 51-55
+  s_4a2ce08f03a6ca::t_45dbd8d274ba3f 33
+knip.json
+  s_4a2ce08f03a6ca::t_45dbd8d274ba3f 4,8-9
+  s_4a2ce08f03a6ca::t_4be540d4f90c8b 6-7,10
+infra/systemd/rechop-app@.service
+  s_4a2ce08f03a6ca::t_0c3867d274b9d7 1-38
+apps/server/src/lib/observability/telemetry.ts
+  s_4a2ce08f03a6ca::t_fbdc3308e3e6e0 6,42
+packages/emails/src/index.tsx
+  s_4a2ce08f03a6ca::t_4be540d4f90c8b 41-44
+infra/systemd/rechop-production.slice
+  s_4a2ce08f03a6ca::t_0c3867d274b9d7 1-3
+sst.config.ts
+  s_4a2ce08f03a6ca::t_498799364bd8c0 29,34,60,63-66,68-126
+  s_4a2ce08f03a6ca::t_45dbd8d274ba3f 67
+apps/server/src/lib/observability/evlog.ts
+  s_4a2ce08f03a6ca::t_fbdc3308e3e6e0 1,19
+infra/README.md
+  s_4a2ce08f03a6ca::t_05c893dfd76a00 61
+  s_4a2ce08f03a6ca::t_a42be99541905c 12-19,65-71
+  s_4a2ce08f03a6ca::t_ef0c54bdb95afc 1-11,20-60,62-64,72-83
+infra/tsconfig.json
+  s_4a2ce08f03a6ca::t_ab5229633e0d4d 1-4
+infra/pack.sh
+  s_4a2ce08f03a6ca::t_51126ed96b5b07 1-22
+.github/actions/pack/action.yaml
+  s_4a2ce08f03a6ca::t_ceb44be990ab9d 1-16
+apps/storefront/furin.config.ts
+  s_4a2ce08f03a6ca::t_fbdc3308e3e6e0 6
+infra/systemd/rechop-gateway.service
+  s_4a2ce08f03a6ca::t_0c3867d274b9d7 1-25
+.env.example
+  s_4a2ce08f03a6ca::t_fbdc3308e3e6e0 2
+tsconfig.json
+  s_4a2ce08f03a6ca::t_4be540d4f90c8b 19-21
+apps/server/tests/setup.ts
+  s_4a2ce08f03a6ca::t_af6fda04c62e2e 1
+apps/storefront/src/server.ts
+  s_4a2ce08f03a6ca::t_45dbd8d274ba3f 52
+apps/server/load/README.md
+  s_4a2ce08f03a6ca::t_af6fda04c62e2e 64
+  s_4a2ce08f03a6ca::t_ef0c54bdb95afc 63
+AGENTS.md
+  s_4a2ce08f03a6ca::t_ef0c54bdb95afc 60-61
+apps/server/src/plugins/auth.plugin.tsx
+  s_4a2ce08f03a6ca::t_498799364bd8c0 267,272-276
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a9ee392ae0716bea54c91c4c768bbca4db8846b6",
+  "prompts": {},
+  "sessions": {
+    "s_4a2ce08f03a6ca": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "390ab231-715c-4307-bbcb-8c8c91af57b5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
