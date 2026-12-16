@@ -1,0 +1,27 @@
+apps/server/tests/assortment.test.ts
+  s_0ebe6a9e536a9b::t_b4c09049fa71e7 8,40,332-360,362,364-373,382-390,393-396
+  s_0ebe6a9e536a9b::t_7debbd1d66d15a 361,363,374-381,391-392
+  s_0ebe6a9e536a9b::t_0696da45530e63 397-398
+apps/server/src/modules/discounts/helpers/engine.ts
+  s_0ebe6a9e536a9b::t_5de5d258d04b18 2,248-256
+apps/server/src/modules/carts/model.ts
+  s_0ebe6a9e536a9b::t_5de5d258d04b18 111
+apps/server/src/modules/orders/helpers/cart.ts
+  s_0ebe6a9e536a9b::t_5de5d258d04b18 418-430,516-525
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "453a4a9325a793aa1e524a7ef0a4e65412b295a9",
+  "prompts": {},
+  "sessions": {
+    "s_0ebe6a9e536a9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "105795b3-5675-4bdc-92cc-2e12ca92f4d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
