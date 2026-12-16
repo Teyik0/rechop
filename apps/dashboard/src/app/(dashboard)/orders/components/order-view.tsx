@@ -502,16 +502,17 @@ function ItemShipsFrom({ item }: { item: Order["items"][number] }) {
           ? { quantity: readyPacks(item), shipsFrom: item.shipsFrom }
           : wholeLine(item)
       }
+      ordered={item.quantity}
     />
   );
 }
 
-function ShipsFrom({ line }: { line: Line }) {
+function ShipsFrom({ line, ordered }: { line: Line; ordered: number }) {
   const shipments = shipmentsOf(line);
   if (!shipments.length) {
     return null;
   }
-  const split = shipments.length > 1;
+  const partial = shipments.length > 1 || line.quantity !== ordered;
   return (
     <span className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">
       <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
@@ -521,7 +522,7 @@ function ShipsFrom({ line }: { line: Line }) {
           <Fragment key={locationId}>
             {index ? " · " : null}
             <span className="text-foreground">{name}</span>
-            {split && units !== undefined ? (
+            {partial && units !== undefined ? (
               <span className="tabular-nums"> × {formatCount(units)}</span>
             ) : null}
           </Fragment>
@@ -578,7 +579,10 @@ function PackContents({
               ) : null}
               {perLine ? (
                 <span className="ml-3.5 block">
-                  <ShipsFrom line={assembledLine(item, child)} />
+                  <ShipsFrom
+                    line={assembledLine(item, child)}
+                    ordered={child.quantity}
+                  />
                 </span>
               ) : null}
             </td>
