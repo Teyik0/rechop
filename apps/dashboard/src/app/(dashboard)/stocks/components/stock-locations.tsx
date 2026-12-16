@@ -31,12 +31,26 @@ import { StockInput } from "../../products/components/stock";
 type Stock = InventoryModel.inventoryResult;
 type Level = InventoryModel.stockLevel;
 
-export function StockLocations({ stock }: { stock: Stock }) {
+export function StockLocations({
+  locationId,
+  stock,
+}: {
+  locationId: string | undefined;
+  stock: Stock;
+}) {
   const { data: locations } = useQuery(api.locations.get.live());
-  return locations && locations.length > 1 ? <Levels stock={stock} /> : null;
+  return locations && locations.length > 1 ? (
+    <Levels startAt={locationId} stock={stock} />
+  ) : null;
 }
 
-function Levels({ stock }: { stock: Stock }) {
+function Levels({
+  startAt,
+  stock,
+}: {
+  startAt: string | undefined;
+  stock: Stock;
+}) {
   const { data: levels, error } = useQuery(
     api.inventories({ id: stock.id }).levels.get.live(),
   );
@@ -53,7 +67,9 @@ function Levels({ stock }: { stock: Stock }) {
         <h3 className="text-sm font-medium" id="stock-locations">
           By Location
         </h3>
-        {levels ? <Transfer levels={levels} stock={stock} /> : null}
+        {levels ? (
+          <Transfer levels={levels} startAt={startAt} stock={stock} />
+        ) : null}
       </div>
       {levels ? (
         <table className="w-full text-sm tabular-nums">
@@ -103,7 +119,15 @@ function Levels({ stock }: { stock: Stock }) {
   );
 }
 
-function Transfer({ levels, stock }: { levels: Level[]; stock: Stock }) {
+function Transfer({
+  levels,
+  startAt,
+  stock,
+}: {
+  levels: Level[];
+  startAt: string | undefined;
+  stock: Stock;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -124,6 +148,7 @@ function Transfer({ levels, stock }: { levels: Level[]; stock: Stock }) {
         <TransferForm
           levels={levels}
           onDone={() => setOpen(false)}
+          startAt={startAt}
           stock={stock}
         />
       </PopoverContent>
@@ -134,20 +159,24 @@ function Transfer({ levels, stock }: { levels: Level[]; stock: Stock }) {
 function TransferForm({
   levels,
   onDone,
+  startAt,
   stock,
 }: {
   levels: Level[];
   onDone: () => void;
+  startAt: string | undefined;
   stock: Stock;
 }) {
-  const from =
-    levels.find((level) => level.quantity > 0)?.locationId ??
-    levels[0]?.locationId ??
-    "";
+  const here = levels.find((level) => level.locationId === startAt);
+  const start = here?.quantity
+    ? here
+    : (levels.find((level) => level.quantity > 0) ?? levels[0]);
+  const end =
+    here && here !== start ? here : levels.find((level) => level !== start);
   const form = useAppForm({
     defaultValues: {
-      from,
-      to: levels.find((level) => level.locationId !== from)?.locationId ?? "",
+      from: start?.locationId ?? "",
+      to: end?.locationId ?? "",
       quantity: Number.NaN,
     },
     validators: { onSubmit: standardSchema(InventoryModel.transferBody) },

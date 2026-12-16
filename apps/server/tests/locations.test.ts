@@ -6,6 +6,7 @@ import { originOf } from "@rechop/server/lib/hosts/origins";
 import { stripeClient } from "@rechop/server/lib/stripe";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
+import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import {
   locationRouter,
   stockPoolRouter,
@@ -582,6 +583,228 @@ describe.concurrent("Stock locations", () => {
       ].toSorted(),
     );
     await expectNoDrift(testDb);
+  });
+
+  const listAt = async (filter: InventoryModel.getQuery) => {
+    const { data, error } = await inventories.get({ query: filter });
+    expect(error).toBeNull();
+    expectDefined(data);
+    return data;
+  };
+  const countAt = async (filter: InventoryModel.facetsQuery) => {
+    const { data, error } = await inventories.facets.get({ query: filter });
+    expect(error).toBeNull();
+    expectDefined(data);
+    return data;
+  };
+  const sharedStock = async (
+    name: string,
+    quantity: number,
+    locationId?: string,
+  ) => {
+    const { data, error } = await inventories.post({
+      name,
+      dimension: "COUNT",
+      quantity,
+      lowStockAt: 5,
+      ...(locationId && { locationId }),
+    });
+    expect(error).toBeNull();
+    expectDefined(data);
+    return data;
+  };
+
+  test("lists what one location holds, with its own quantities, alerts and counters", async () => {
+    const prefix = randomLowerString(12);
+    const lyon = await createLocation();
+    const [moved, kept, there] = await Promise.all([
+      sharedStock(`${prefix} a`, 50),
+      sharedStock(`${prefix} b`, 40),
+      sharedStock(`${prefix} c`, 4, lyon.id),
+    ]);
+    const { error } = await inventories({ id: moved.id }).transfers.post({
+      from: main.id,
+      to: lyon.id,
+      quantity: 50,
+    });
+    expect(error).toBeNull();
+
+    const [everywhere, here, at, outHere, outEverywhere] = await Promise.all([
+      listAt({ name: prefix }),
+      listAt({ name: prefix, locationId: main.id }),
+      listAt({ name: prefix, locationId: lyon.id }),
+      listAt({ name: prefix, locationId: main.id, state: "out" }),
+      listAt({ name: prefix, state: "out" }),
+    ]);
+    const figures = (stocks: InventoryModel.inventoryResult[]) =>
+      stocks.map(({ id, quantity, state }) => ({ id, quantity, state }));
+    expect(figures(everywhere)).toEqual([
+      { id: there.id, quantity: 4, state: "low" },
+      { id: moved.id, quantity: 50, state: "in" },
+      { id: kept.id, quantity: 40, state: "in" },
+    ]);
+    expect(figures(here)).toEqual([
+      { id: moved.id, quantity: 0, state: "out" },
+      { id: kept.id, quantity: 40, state: "in" },
+    ]);
+    expect(figures(at)).toEqual([
+      { id: there.id, quantity: 4, state: "low" },
+      { id: moved.id, quantity: 50, state: "in" },
+    ]);
+    expect(figures(outHere)).toEqual([
+      { id: moved.id, quantity: 0, state: "out" },
+    ]);
+    expect(outEverywhere).toEqual([]);
+
+    const [total, counted, countedAt] = await Promise.all([
+      countAt({ name: prefix }),
+      countAt({ name: prefix, locationId: main.id }),
+      countAt({ name: prefix, locationId: lyon.id }),
+    ]);
+    expect(total.state).toEqual({ all: 3, out: 0, low: 1 });
+    expect(counted.state).toEqual({ all: 2, out: 1, low: 0 });
+    expect(countedAt.state).toEqual({ all: 2, out: 0, low: 1 });
+  });
+
+  test("lists an empty stock at the location it was created at, from its product or alone", async () => {
+    const lyon = await createLocation();
+    const [shared, product] = await Promise.all([
+      sharedStock(randomLowerString(12), 0, lyon.id),
+      createProduct(0, 0, lyon.id),
+    ]);
+    const { data: owned } = await inventories({
+      id: product.inventoryId,
+    }).get();
+    expectDefined(owned);
+    const listed = await listAt({ locationId: lyon.id });
+    expect(listed).toHaveLength(2);
+    expect(listed).toEqual(expect.arrayContaining([shared, owned]));
+    expect((await countAt({ locationId: lyon.id })).state).toEqual({
+      all: 2,
+      out: 2,
+      low: 0,
+    });
+    expect(await listAt({ name: shared.name, locationId: main.id })).toEqual(
+      [],
+    );
+  });
+
+  test("lists at the first location alone a stock that belongs to no location", async () => {
+    const name = randomLowerString(12);
+    const [gone, lyon] = await Promise.all([
+      createLocation(),
+      createLocation(),
+    ]);
+    const stock = await sharedStock(name, 0, gone.id);
+    expect(
+      (await locations({ locationId: gone.id }).delete()).error,
+    ).toBeNull();
+    const [first, other] = await Promise.all([
+      listAt({ name, locationId: main.id }),
+      listAt({ name, locationId: lyon.id }),
+    ]);
+    expect(first).toEqual([stock]);
+    expect(other).toEqual([]);
+
+    await inventories({ id: stock.id }).patch({
+      count: 3,
+      locationId: lyon.id,
+    });
+    const [firstAfter, otherAfter] = await Promise.all([
+      listAt({ name, locationId: main.id }),
+      listAt({ name, locationId: lyon.id }),
+    ]);
+    expect(firstAfter).toEqual([]);
+    expect(otherAfter).toMatchObject([{ quantity: 3, state: "low" }]);
+  });
+
+  test("pages through the stocks in one order, in total and at a location", async () => {
+    const prefix = randomLowerString(12);
+    const lyon = await createLocation();
+    const stocks = await Promise.all(
+      (
+        [
+          ["e", 50],
+          ["d", 0],
+          ["c", 4],
+          ["b", 50],
+          ["a", 4],
+        ] as const
+      ).map(([name, quantity]) =>
+        sharedStock(`${prefix} ${name}`, quantity, lyon.id),
+      ),
+    );
+    const ordered = ["d", "a", "c", "b", "e"].map((name) =>
+      stocks.find((stock) => stock.name === `${prefix} ${name}`),
+    );
+    for (const locationId of [undefined, lyon.id]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each view is read in turn, so a failure names it
+      const pages = await Promise.all(
+        [0, 2, 4, 6].map((skip) =>
+          listAt({ name: prefix, locationId, skip, take: 2 }),
+        ),
+      );
+      expect(pages.map((page) => page.length)).toEqual([2, 2, 1, 0]);
+      expect(pages.flat()).toEqual(
+        ordered.filter((stock) => stock !== undefined),
+      );
+    }
+  });
+
+  test("gives a stock one location holds alone the same state there as in total", async () => {
+    const lyon = await createLocation();
+    const stocks = await Promise.all(
+      [4, 5, 6, 60].map(async (quantity) => {
+        const { inventoryId } = await createProduct(quantity, 5, lyon.id);
+        const { data } = await inventories({ id: inventoryId }).get();
+        expectDefined(data);
+        return data;
+      }),
+    );
+    expect(stocks.map(({ state }) => state)).toEqual([
+      "low",
+      "low",
+      "in",
+      "in",
+    ]);
+    const listed = await listAt({ locationId: lyon.id });
+    expect(listed).toHaveLength(stocks.length);
+    expect(listed).toEqual(expect.arrayContaining(stocks));
+  });
+
+  test("counts the reservations and the open orders of the location that ships them", async () => {
+    const lyon = await createLocation();
+    const pool = await createPool([lyon.id]);
+    const { inventoryId, variantId } = await createProduct(10, 0, lyon.id);
+    await inventories({ id: inventoryId }).patch({ adjust: 5 });
+    const shop = await openShop(pool.id);
+    expect((await buy(shop, variantId, 2)).status).toBe(201);
+    const { data: stock } = await inventories({ id: inventoryId }).get();
+    expectDefined(stock);
+    const name = stock.productName ?? stock.name;
+    const [[there], [here], countedThere, countedHere] = await Promise.all([
+      listAt({ name, locationId: lyon.id }),
+      listAt({ name, locationId: main.id }),
+      countAt({ name, locationId: lyon.id }),
+      countAt({ name, locationId: main.id }),
+    ]);
+    expect(there).toMatchObject({ quantity: 8, reserved: 2 });
+    expect(here).toMatchObject({ quantity: 5, reserved: 0 });
+    expect(countedThere).toMatchObject({ reserved: 1, openOrders: 1 });
+    expect(countedHere).toMatchObject({ reserved: 0, openOrders: 0 });
+  });
+
+  test("shows another organization none of the stocks of a location", async () => {
+    const name = randomLowerString(12);
+    await sharedStock(name, 3);
+    const { cookie } = await createMember(testDb);
+    const theirs = treaty(inventoryRouter, { headers: { cookie } }).inventories;
+    const [listed, counted] = await Promise.all([
+      theirs.get({ query: { name, locationId: main.id } }),
+      theirs.facets.get({ query: { name, locationId: main.id } }),
+    ]);
+    expect(listed.data).toEqual([]);
+    expect(counted.data?.state).toEqual({ all: 0, out: 0, low: 0 });
   });
 
   test("refuses a location id that is not in lower case, instead of calling it unknown", async () => {
