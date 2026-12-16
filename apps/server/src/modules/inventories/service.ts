@@ -262,6 +262,7 @@ export const inventoryService = {
             inventoryId: id,
             locationId: location,
             onHand: quantity,
+            placed: true,
             reserved: 0,
           },
         ]);

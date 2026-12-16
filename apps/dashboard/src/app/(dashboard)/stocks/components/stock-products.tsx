@@ -109,7 +109,7 @@ function Loaded({
             [
               ["Products", formatCount(stock.usedBy.products)],
               ["Variants", formatCount(stock.usedBy.variants)],
-              ["Available", formatStock(stock.quantity, stock.dimension)],
+              ["Total Available", formatStock(stock.quantity, stock.dimension)],
             ] as const
           ).map(([term, value]) => (
             <div className="bg-card px-3 py-2.5" key={term}>
@@ -121,7 +121,7 @@ function Loaded({
           ))}
         </dl>
 
-        <StockLocations stock={stock} />
+        <StockLocations locationId={locationId} stock={stock} />
 
         {stock.usedBy.variants ? (
           <section aria-label="Products" className="grid gap-2">

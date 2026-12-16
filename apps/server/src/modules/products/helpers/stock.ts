@@ -152,6 +152,7 @@ export async function insertInventories(
         inventoryId: id,
         locationId,
         onHand: quantity,
+        placed: true,
         reserved: 0,
       })),
     );

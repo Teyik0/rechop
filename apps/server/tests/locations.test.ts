@@ -666,10 +666,39 @@ describe.concurrent("Stock locations", () => {
     expect(countedAt.state).toEqual({ all: 2, out: 0, low: 1 });
   });
 
-  test("lists at the first location alone a stock no location has held", async () => {
-    const name = randomLowerString(12);
+  test("lists an empty stock at the location it was created at, from its product or alone", async () => {
     const lyon = await createLocation();
-    const stock = await sharedStock(name, 0);
+    const [shared, product] = await Promise.all([
+      sharedStock(randomLowerString(12), 0, lyon.id),
+      createProduct(0, 0, lyon.id),
+    ]);
+    const { data: owned } = await inventories({
+      id: product.inventoryId,
+    }).get();
+    expectDefined(owned);
+    const listed = await listAt({ locationId: lyon.id });
+    expect(listed).toHaveLength(2);
+    expect(listed).toEqual(expect.arrayContaining([shared, owned]));
+    expect((await countAt({ locationId: lyon.id })).state).toEqual({
+      all: 2,
+      out: 2,
+      low: 0,
+    });
+    expect(await listAt({ name: shared.name, locationId: main.id })).toEqual(
+      [],
+    );
+  });
+
+  test("lists at the first location alone a stock that belongs to no location", async () => {
+    const name = randomLowerString(12);
+    const [gone, lyon] = await Promise.all([
+      createLocation(),
+      createLocation(),
+    ]);
+    const stock = await sharedStock(name, 0, gone.id);
+    expect(
+      (await locations({ locationId: gone.id }).delete()).error,
+    ).toBeNull();
     const [first, other] = await Promise.all([
       listAt({ name, locationId: main.id }),
       listAt({ name, locationId: lyon.id }),
@@ -687,6 +716,39 @@ describe.concurrent("Stock locations", () => {
     ]);
     expect(firstAfter).toEqual([]);
     expect(otherAfter).toMatchObject([{ quantity: 3, state: "low" }]);
+  });
+
+  test("pages through the stocks in one order, in total and at a location", async () => {
+    const prefix = randomLowerString(12);
+    const lyon = await createLocation();
+    const stocks = await Promise.all(
+      (
+        [
+          ["e", 50],
+          ["d", 0],
+          ["c", 4],
+          ["b", 50],
+          ["a", 4],
+        ] as const
+      ).map(([name, quantity]) =>
+        sharedStock(`${prefix} ${name}`, quantity, lyon.id),
+      ),
+    );
+    const ordered = ["d", "a", "c", "b", "e"].map((name) =>
+      stocks.find((stock) => stock.name === `${prefix} ${name}`),
+    );
+    for (const locationId of [undefined, lyon.id]) {
+      // biome-ignore lint/performance/noAwaitInLoops: each view is read in turn, so a failure names it
+      const pages = await Promise.all(
+        [0, 2, 4, 6].map((skip) =>
+          listAt({ name: prefix, locationId, skip, take: 2 }),
+        ),
+      );
+      expect(pages.map((page) => page.length)).toEqual([2, 2, 1, 0]);
+      expect(pages.flat()).toEqual(
+        ordered.filter((stock) => stock !== undefined),
+      );
+    }
   });
 
   test("gives a stock one location holds alone the same state there as in total", async () => {

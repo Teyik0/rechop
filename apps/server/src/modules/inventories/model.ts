@@ -80,7 +80,7 @@ export const getQuery = t.ObjectClosed({
       format: "uuid",
       pattern: UUID_PATTERN,
       description:
-        "Only the stocks this location holds or has held, with what it holds of each: quantity, reserved and state are those of the location. The first location also lists the stocks no location has held yet.",
+        "Only the stocks created at this location or that it has held, with what it holds of each: quantity, reserved and state are those of the location. The first location also lists the stocks that belong to no location.",
     }),
   ),
   skip,

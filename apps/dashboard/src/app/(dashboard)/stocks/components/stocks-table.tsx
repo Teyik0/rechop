@@ -662,7 +662,22 @@ function RestockForm({
   );
 }
 
-function StockLevel({ stock }: { stock: Stock }) {
+function Reserved({ located, stock }: { located: boolean; stock: Stock }) {
+  const text = `· ${formatStock(stock.reserved, stock.dimension)} reserved`;
+  return located ? (
+    <span className="text-muted-foreground text-xs font-normal">{text}</span>
+  ) : (
+    <Link
+      className="text-muted-foreground hover:text-foreground text-xs font-normal underline-offset-2 hover:underline"
+      search={{ inventoryId: stock.id, status: ["PENDING", "PAID"] }}
+      to="/orders"
+    >
+      {text}
+    </Link>
+  );
+}
+
+function StockLevel({ located, stock }: { located: boolean; stock: Stock }) {
   const state = STATE[stock.state];
   const max = stock.lowStockAt * 4 || stock.quantity || 1;
   const quantity = formatStock(stock.quantity, stock.dimension);
@@ -686,15 +701,7 @@ function StockLevel({ stock }: { stock: Stock }) {
             </span>
           ) : null}
           {quantity}
-          {stock.reserved ? (
-            <Link
-              className="text-muted-foreground hover:text-foreground text-xs font-normal underline-offset-2 hover:underline"
-              search={{ inventoryId: stock.id, status: ["PENDING", "PAID"] }}
-              to="/orders"
-            >
-              · {formatStock(stock.reserved, stock.dimension)} reserved
-            </Link>
-          ) : null}
+          {stock.reserved ? <Reserved located={located} stock={stock} /> : null}
         </span>
         {note ? (
           <span
@@ -927,20 +934,22 @@ function LocationFilter({
   );
 }
 
-const emptyText = ({
-  locationId,
-  name,
-  owner,
-  sale,
-  state,
-}: ReturnType<typeof listQuery>) => {
+function EmptyText({
+  listed: { locationId, name, owner, sale, state },
+}: {
+  listed: ReturnType<typeof listQuery>;
+}) {
+  const { data: locations } = useQuery(api.locations.get.live());
+  if (locationId && locations?.every(({ id }) => id !== locationId)) {
+    return "This location no longer exists. Pick another one, or show all locations.";
+  }
   if (name || state || owner || sale) {
     return "Try another search, or clear the filters.";
   }
   return locationId
     ? "This location holds no stock. Show all locations to receive or transfer some into it."
     : "Stocks appear here once a product has variants, or when you create a shared one.";
-};
+}
 
 function Toolbar({ facets, state: [current, update] }: StocksState) {
   return (
@@ -1129,7 +1138,10 @@ export function StocksTable({
                           </div>
                         </div>
                         <div className="mt-2 sm:hidden">
-                          <StockLevel stock={stock} />
+                          <StockLevel
+                            located={Boolean(current.locationId)}
+                            stock={stock}
+                          />
                         </div>
                         <div className="mt-2 md:hidden">
                           <UsedBy query={current} stock={stock} />
@@ -1139,7 +1151,10 @@ export function StocksTable({
                         <UsedBy query={current} stock={stock} />
                       </TableCell>
                       <TableCell className="hidden w-2/5 sm:table-cell">
-                        <StockLevel stock={stock} />
+                        <StockLevel
+                          located={Boolean(current.locationId)}
+                          stock={stock}
+                        />
                       </TableCell>
                       <TableCell className="pr-4">
                         <div className="flex justify-end gap-1">
@@ -1182,7 +1197,9 @@ export function StocksTable({
         <Empty className="border">
           <EmptyHeader>
             <EmptyTitle>No stocks found</EmptyTitle>
-            <EmptyDescription>{emptyText(listed)}</EmptyDescription>
+            <EmptyDescription>
+              <EmptyText listed={listed} />
+            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       )}
