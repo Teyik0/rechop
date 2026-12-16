@@ -1,0 +1,35 @@
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-locations.tsx
+  s_241af165de7891::t_5a388da98630e2 34-40,42-44,47-53,70-72,122-130,151,162,167,170-175,178-179
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-products.tsx
+  s_241af165de7891::t_6fb677674ea80b 112,124
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_241af165de7891::t_ddb0583823b72a 665-680,704,937-945,952,1141-1144,1154-1157,1200-1202
+apps/server/src/modules/inventories/index.ts
+  s_241af165de7891::t_7a501ec15fc5c0 35
+apps/server/src/modules/inventories/model.ts
+  s_241af165de7891::t_b972ef8d22ccf9 83
+apps/server/src/modules/inventories/service.ts
+  s_241af165de7891::t_1e3f645e159af3 265
+apps/server/src/modules/products/helpers/stock.ts
+  s_241af165de7891::t_eb43a6feb757ec 155
+apps/server/tests/locations.test.ts
+  s_241af165de7891::t_54f0f3cd117053 669,671-701,721-753
+apps/server/src/modules/locations/helpers/levels.ts
+  s_241af165de7891::t_0f4dc5b2c4504d 16,28,33,61-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e35c23771ee788a696a4b53b25b07eb50bd1bcc",
+  "prompts": {},
+  "sessions": {
+    "s_241af165de7891": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b0fd9b0-bab6-4018-b1ed-690994ce4778",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
