@@ -1,0 +1,39 @@
+apps/dashboard/src/app/(dashboard)/products/components/pack-assembly.tsx
+  s_241af165de7891::t_41ace9787210cb 38,69-73,75-76,151,153-155,179,183,194,201,226,228-229,259-265
+apps/dashboard/src/app/(dashboard)/products/components/product-editor.tsx
+  s_241af165de7891::t_cc87084328f896 111,125,300-302,672,702,707-711,929,931,1101,1103,1112-1113,1134-1142
+apps/dashboard/src/app/(dashboard)/products/components/product-quick-edit.tsx
+  s_241af165de7891::t_0b3c4af1d9cef2 63,269,305,412-420
+apps/dashboard/src/app/(dashboard)/products/components/stock-location.tsx
+  s_241af165de7891::t_a98a3561dad50c 1-76
+apps/server/src/modules/inventories/helpers/assembly.ts
+  s_241af165de7891::t_ce4421733d3d6c 21,58-60
+apps/server/src/modules/inventories/model.ts
+  s_241af165de7891::t_579feb18394509 162-163
+apps/server/src/modules/products/helpers/listing.ts
+  s_241af165de7891::t_119e1057c2e21e 449,451,453-455
+apps/server/src/modules/products/helpers/queries.ts
+  s_241af165de7891::t_5e71bf4f1fabd5 249,253
+apps/server/src/modules/products/helpers/shop.ts
+  s_241af165de7891::t_8133bc9dba8a10 7,15-20
+apps/server/src/modules/stores/index.ts
+  s_241af165de7891::t_e55d5506af65b2 85
+apps/server/tests/locations.test.ts
+  s_241af165de7891::t_ef3edd46408f33 1130-1166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f85ab561f0112d58b57126eca7df6f55a3a68ea2",
+  "prompts": {},
+  "sessions": {
+    "s_241af165de7891": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b0fd9b0-bab6-4018-b1ed-690994ce4778",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
