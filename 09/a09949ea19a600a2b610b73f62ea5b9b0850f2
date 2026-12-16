@@ -1,0 +1,28 @@
+apps/server/tests/locations.test.ts
+  s_0b8733ee3b5d34::t_b75bee167b3da1 23,166-170,186,1114-1184
+  s_0b8733ee3b5d34::t_dc5264162737f4 1185-1187
+apps/server/src/modules/locations/helpers/allocation.ts
+  s_0b8733ee3b5d34::t_cfec07d4888db0 259
+apps/server/tests/orders/checkout.test.ts
+  s_0b8733ee3b5d34::t_b75bee167b3da1 198-244
+apps/server/src/modules/orders/service.ts
+  s_0b8733ee3b5d34::t_cfec07d4888db0 192-195,268-276,397-398,450
+  s_0b8733ee3b5d34::t_76fb79d08c5c0a 451-453
+  s_0b8733ee3b5d34::t_0dbf2f28cc668a 454-455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "09a09949ea19a600a2b610b73f62ea5b9b0850f2",
+  "prompts": {},
+  "sessions": {
+    "s_0b8733ee3b5d34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15ee5d66-d521-4ebc-ac0d-161eacc5fc16",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
