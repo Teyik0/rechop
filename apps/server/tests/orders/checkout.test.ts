@@ -195,6 +195,53 @@ describe.concurrent("Order checkout amounts and stock", () => {
     await expectNoDrift(testDb);
   });
 
+  test("a customer keeps the unit they hold when their new checkout fails, and nobody takes it in between", async () => {
+    const [back, other] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
+    ]);
+    const variant = await createVariant(1000, 1);
+    const product = await testDb.db.query.productTranslation.findFirst({
+      where: { productId: variant.productId, locale: LOCALE },
+    });
+    expectDefined(product);
+    const buy = ({ orders }: typeof back, quantity = 1) =>
+      orders.checkout.post({
+        items: [{ variantId: variant.id, quantity }],
+        shippingAddress,
+        locale: LOCALE,
+      });
+    const short = { error: { value: { code: "INSUFFICIENT_STOCK" } } };
+    const { data: left } = await buy(back);
+    expectDefined(left);
+    await testDb.db
+      .update(orderTable)
+      .set({ createdAt: sql`now() - interval '1 minute'` })
+      .where(eq(orderTable.id, left.order.id));
+    const statusOfLeft = async () =>
+      (await admin.orders({ id: left.order.id }).get()).data?.status;
+
+    expect(await buy(back, 2)).toMatchObject(short);
+    expect(await statusOfLeft()).toBe("PENDING");
+
+    stripe.beforeCreate.set(product.name, () =>
+      Promise.reject(new Error("Stripe is down")),
+    );
+    expect(await buy(back)).toMatchObject({
+      error: { value: { code: "STRIPE_UNAVAILABLE" } },
+    });
+    expect(await statusOfLeft()).toBe("PENDING");
+    expect(stripe.statuses.get(left.order.stripeSessionId)).toBe("open");
+
+    stripe.beforeCreate.set(product.name, async () => {
+      stripe.beforeCreate.delete(product.name);
+      expect(await buy(other)).toMatchObject(short);
+    });
+    expect(await buy(back)).toMatchObject({ status: 201 });
+    expect(await statusOfLeft()).toBe("CANCELLED");
+    await expectNoDrift(testDb);
+  });
+
   test("admin cancel expires the open session and restores stock once", async () => {
     const variant = await createVariant(1000);
     const { order } = await checkout([{ variantId: variant.id, quantity: 3 }]);

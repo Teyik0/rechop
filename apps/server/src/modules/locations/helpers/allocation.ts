@@ -256,7 +256,7 @@ export async function allocate(
   let best = planned(needed, places, first);
   const shared = needsOf(needed).length < needed.length;
   for (const inOrder of others) {
-    if (!shared || best.parcels === 1) {
+    if (!shared || (best.cuts === 0 && best.parcels <= 2)) {
       break;
     }
     const plan = planned(needed, places, inOrder);

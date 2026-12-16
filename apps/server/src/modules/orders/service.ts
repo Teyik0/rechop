@@ -189,7 +189,10 @@ export const orderService = {
           }
           const priced = priceCart(
             lineItems,
-            await readOffered(tx, lineItems, offers, locale, pricing),
+            await readOffered(tx, lineItems, offers, locale, pricing, {
+              storeId,
+              userId,
+            }),
             offers,
           );
           return priced instanceof Error
@@ -214,7 +217,6 @@ export const orderService = {
         return limited;
       }
     }
-    await this.releaseHolds(organizationId, userId, { storeId, discountCode });
     let quote = await quoteCart();
     if (
       quote instanceof InsufficientStock ||
@@ -234,13 +236,6 @@ export const orderService = {
     if (unseen) {
       return unseen;
     }
-    await this.releaseHolds(organizationId, userId, {
-      automaticIds: quote.promotions.flatMap((promotion) =>
-        promotion.code === null && promotion.status === "applied"
-          ? [promotion.discountId]
-          : [],
-      ),
-    });
     const orderId = Bun.randomUUIDv7();
     const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
     const checkout = await createStripeCheckout({
@@ -270,6 +265,15 @@ export const orderService = {
     let restocked: Purge = {};
     let placed = false;
     try {
+      await this.releaseHolds(organizationId, userId, {
+        storeId,
+        discountCode,
+        automaticIds: quote.promotions.flatMap((promotion) =>
+          promotion.code === null && promotion.status === "applied"
+            ? [promotion.discountId]
+            : [],
+        ),
+      });
       const result = await settle(() =>
         catchConstraints(
           [DiscountExhausted, DiscountHeld],
@@ -390,8 +394,8 @@ export const orderService = {
     {
       storeId,
       discountCode,
-      automaticIds = [],
-    }: { storeId?: string; discountCode?: string; automaticIds?: string[] },
+      automaticIds,
+    }: { storeId: string; discountCode?: string; automaticIds: string[] },
   ) {
     const ofCode = discountCode
       ? inArray(
@@ -439,15 +443,16 @@ export const orderService = {
             ),
         )
       : undefined;
-    const ofStore = storeId ? eq(orderTable.storeId, storeId) : undefined;
-    if (!(ofStore || ofCode || ofAutomatic)) {
-      return;
-    }
     const held = await withTenant(organizationId, (tx) =>
       tx
         .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
         .from(orderTable)
-        .where(and(replaceable(userId), or(ofStore, ofCode, ofAutomatic))),
+        .where(
+          and(
+            replaceable(userId),
+            or(eq(orderTable.storeId, storeId), ofCode, ofAutomatic),
+          ),
+        ),
     );
     await Promise.all(
       held.map(async ({ id, sessionId }) => {

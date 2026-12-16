@@ -20,6 +20,7 @@ import { eq, sql } from "drizzle-orm";
 import {
   inventoryTable,
   locationTable,
+  orderTable,
   stockPoolTable,
   storeTable,
 } from "../drizzle/schema";
@@ -162,7 +163,11 @@ const createDrawing = async (perUnit: Record<string, number>) => {
   return variant.id;
 };
 
-const openShop = async (stockPoolId?: string, ownPrices = false) => {
+const openShop = async (
+  stockPoolId?: string,
+  ownPrices = false,
+  customer?: string,
+) => {
   const handle = `shop-${randomLowerString(10)}`;
   const { data: store, error } = await stores.post({
     name: `Shop ${handle}`,
@@ -178,7 +183,7 @@ const openShop = async (stockPoolId?: string, ownPrices = false) => {
   const host = `${handle}.example.com`;
   await serveDomains(testDb, store.id, { add: [host] });
   const headers = {
-    cookie: await createSessionCookie(testDb, "customer"),
+    cookie: customer ?? (await createSessionCookie(testDb, "customer")),
     [PUBLIC_ORIGIN_HEADER]: originOf(host),
   };
   return {
@@ -1103,6 +1108,80 @@ describe.concurrent("Stock locations", () => {
         .flatMap((item) => item.shipsFrom.map(({ locationId }) => locationId));
     expect(placesOf(packVariant.id)).toEqual([both.id, both.id]);
     expect(placesOf(salt.variantId)).toEqual([one.id]);
+    await expectNoDrift(testDb);
+  });
+
+  test("a cart gets back what its customer left unpaid in the same store and pool, ready-made packs and packaging included", async () => {
+    const [place, away, salt, box, customer] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createProduct(2),
+      createStock(2),
+      createSessionCookie(testDb, "customer"),
+    ]);
+    const [pool, elsewhere] = await Promise.all([
+      createPool([place.id]),
+      createPool([away.id]),
+    ]);
+    const [store, neighbour] = await Promise.all([
+      openShop(pool.id, false, customer),
+      openShop(pool.id, false, customer),
+    ]);
+    const { data: pack } = await products.post({
+      kind: "BUNDLE",
+      translations: translated(`coffret ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      images: [{ position: 0, file: file(image) }],
+      variants: [
+        {
+          prices: priced(2000),
+          names: named("coffret"),
+          slots: [
+            { quantity: 1, options: [{ variantId: salt.variantId }] },
+            { quantity: 1, options: [{ inventoryId: box.id }] },
+          ],
+        },
+      ],
+    });
+    expectDefined(pack);
+    const [packVariant] = pack.variants;
+    expectDefined(packVariant);
+    await transfer(salt.inventoryId, main.id, place.id, 2);
+    await transfer(box.id, main.id, place.id, 2);
+    const { error: assembled } = await inventories
+      .assembly({ variantId: packVariant.id })
+      .post({ quantity: 1, locationId: place.id });
+    expect(assembled).toBeNull();
+
+    const fill = ({ cart }: Shop) =>
+      cart.patch(
+        { items: { add: [{ variantId: packVariant.id, quantity: 2 }] } },
+        query,
+      );
+    const issueIn = async ({ cart }: Shop) => {
+      const { data } = await cart.get(query);
+      expectDefined(data);
+      return data.lines.map(({ issue, available }) => ({ issue, available }));
+    };
+    await Promise.all([fill(store), fill(neighbour)]);
+    const { data: left } = await buy(store, packVariant.id, 2);
+    expectDefined(left);
+    const short = [{ issue: "INSUFFICIENT_STOCK" as const, available: 0 }];
+    expect(await issueIn(store)).toEqual(short);
+    await testDb.db
+      .update(orderTable)
+      .set({ createdAt: sql`now() - interval '1 minute'` })
+      .where(eq(orderTable.id, left.order.id));
+    expect(await issueIn(store)).toEqual([{ issue: null, available: null }]);
+    expect(await issueIn(neighbour)).toEqual(short);
+
+    const move = (stockPoolId: string) =>
+      stores({ storeId: store.id }).patch({ stockPoolId });
+    expect((await move(elsewhere.id)).error).toBeNull();
+    expect(await issueIn(store)).toEqual(short);
+    expect((await move(pool.id)).error).toBeNull();
+
+    expect((await buy(store, packVariant.id, 2)).status).toBe(201);
     await expectNoDrift(testDb);
   });
 
