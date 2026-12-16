@@ -13,6 +13,7 @@ export interface LevelDelta {
   inventoryId: string;
   locationId: string;
   onHand: number;
+  placed?: boolean;
   reserved: number;
 }
 
@@ -24,11 +25,12 @@ const merged = (deltas: LevelDelta[]) => {
     byLevel.set(key, {
       ...delta,
       onHand: delta.onHand + (held?.onHand ?? 0),
+      placed: delta.placed || held?.placed,
       reserved: delta.reserved + (held?.reserved ?? 0),
     });
   }
   return [...byLevel.values()].filter(
-    ({ onHand, reserved }) => onHand || reserved,
+    ({ onHand, placed, reserved }) => onHand || reserved || placed,
   );
 };
 
@@ -56,7 +58,8 @@ export async function moveLevels(
     });
   }
   const added = levels.filter(
-    ({ onHand, reserved }) => onHand > 0 || (onHand < 0 && !reserved),
+    ({ onHand, placed, reserved }) =>
+      placed || onHand > 0 || (onHand < 0 && !reserved),
   );
   if (added.length) {
     await tx

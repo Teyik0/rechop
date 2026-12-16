@@ -12,8 +12,12 @@ import {
   DialogTrigger,
 } from "@rechop/ui/components/dialog";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  MENU_CONTENT,
   MENU_ITEM,
 } from "@rechop/ui/components/dropdown-menu";
 import {
@@ -60,6 +64,7 @@ import {
   ArrowRightIcon,
   DropletIcon,
   HashIcon,
+  MapPinIcon,
   PencilIcon,
   PlusIcon,
   RulerIcon,
@@ -98,7 +103,14 @@ export const stocksQuery = t.Object(
 );
 export type StocksQuery = UnwrapSchema<typeof stocksQuery>;
 
-export const listQuery = ({ name, owner, sale, state }: StocksQuery) => ({
+export const listQuery = ({
+  locationId,
+  name,
+  owner,
+  sale,
+  state,
+}: StocksQuery) => ({
+  locationId,
   name,
   owner,
   sale,
@@ -174,9 +186,11 @@ const MOVES = {
 type Move = keyof typeof MOVES;
 
 export function StockDialog({
+  locationId,
   stock,
   trigger,
 }: {
+  locationId?: string;
   stock?: Stock;
   trigger: ReactElement;
 }) {
@@ -185,21 +199,34 @@ export function StockDialog({
     <Dialog onOpenChange={setOpen} open={open}>
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-md">
-        <StockForm onDone={() => setOpen(false)} stock={stock} />
+        <StockForm
+          onDone={() => setOpen(false)}
+          startAt={locationId}
+          stock={stock}
+        />
       </DialogContent>
     </Dialog>
   );
 }
 
-function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
+function StockForm({
+  startAt,
+  onDone,
+  stock,
+}: {
+  startAt: string | undefined;
+  onDone: () => void;
+  stock?: Stock;
+}) {
   const { data: locations = [] } = useQuery(api.locations.get.live());
+  const picked = locations.find(({ id }) => id === startAt) ?? locations[0];
   const form = useAppForm({
     defaultValues: {
       name: stock?.name ?? "",
       dimension: stock?.dimension ?? "COUNT",
       quantity: stock?.quantity ?? Number.NaN,
       lowStockAt: stock?.lowStockAt ?? 0,
-      locationId: locations[0]?.id ?? "",
+      locationId: picked?.id ?? "",
     },
     validators: { onSubmit: standardSchema(stockBody) },
     onSubmitInvalid: focusFirstError,
@@ -355,7 +382,13 @@ function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
   );
 }
 
-export function Restock({ stock }: { stock: Stock }) {
+export function Restock({
+  locationId,
+  stock,
+}: {
+  locationId?: string;
+  stock: Stock;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Popover onOpenChange={setOpen} open={open}>
@@ -373,13 +406,25 @@ export function Restock({ stock }: { stock: Stock }) {
         <span className="hidden sm:inline">Adjust</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 gap-3 p-3">
-        <RestockAt onDone={() => setOpen(false)} stock={stock} />
+        <RestockAt
+          onDone={() => setOpen(false)}
+          startAt={locationId}
+          stock={stock}
+        />
       </PopoverContent>
     </Popover>
   );
 }
 
-function RestockAt({ onDone, stock }: { onDone: () => void; stock: Stock }) {
+function RestockAt({
+  startAt,
+  onDone,
+  stock,
+}: {
+  startAt: string | undefined;
+  onDone: () => void;
+  stock: Stock;
+}) {
   const { data: locations, error } = useQuery(api.locations.get.live());
   if (error) {
     return <RestockProblem problem={error.value} />;
@@ -388,7 +433,7 @@ function RestockAt({ onDone, stock }: { onDone: () => void; stock: Stock }) {
     return <RestockLoading />;
   }
   return locations.length > 1 ? (
-    <LocatedRestock onDone={onDone} stock={stock} />
+    <LocatedRestock onDone={onDone} startAt={startAt} stock={stock} />
   ) : (
     <RestockForm onDone={onDone} stock={stock} />
   );
@@ -418,9 +463,11 @@ function RestockLoading() {
 }
 
 function LocatedRestock({
+  startAt,
   onDone,
   stock,
 }: {
+  startAt: string | undefined;
   onDone: () => void;
   stock: Stock;
 }) {
@@ -433,24 +480,35 @@ function LocatedRestock({
   if (!levels) {
     return <RestockLoading />;
   }
-  return <RestockForm levels={levels} onDone={onDone} stock={stock} />;
+  return (
+    <RestockForm
+      levels={levels}
+      onDone={onDone}
+      startAt={startAt}
+      stock={stock}
+    />
+  );
 }
 
 function RestockForm({
+  startAt,
   levels,
   onDone,
   stock,
 }: {
+  startAt?: string;
   levels?: InventoryModel.stockLevel[];
   onDone: () => void;
   stock: Stock;
 }) {
   const [move, setMove] = useState<Move>("receive");
   const { sign } = MOVES[move];
+  const picked =
+    levels?.find((level) => level.locationId === startAt) ?? levels?.[0];
   const form = useAppForm({
     defaultValues: {
       amount: Number.NaN,
-      locationId: levels?.[0]?.locationId ?? "",
+      locationId: picked?.locationId ?? "",
     },
     validators: { onSubmit: standardSchema(sign ? moved : counted) },
     onSubmitInvalid: focusFirstError,
@@ -604,7 +662,22 @@ function RestockForm({
   );
 }
 
-function StockLevel({ stock }: { stock: Stock }) {
+function Reserved({ located, stock }: { located: boolean; stock: Stock }) {
+  const text = `· ${formatStock(stock.reserved, stock.dimension)} reserved`;
+  return located ? (
+    <span className="text-muted-foreground text-xs font-normal">{text}</span>
+  ) : (
+    <Link
+      className="text-muted-foreground hover:text-foreground text-xs font-normal underline-offset-2 hover:underline"
+      search={{ inventoryId: stock.id, status: ["PENDING", "PAID"] }}
+      to="/orders"
+    >
+      {text}
+    </Link>
+  );
+}
+
+function StockLevel({ located, stock }: { located: boolean; stock: Stock }) {
   const state = STATE[stock.state];
   const max = stock.lowStockAt * 4 || stock.quantity || 1;
   const quantity = formatStock(stock.quantity, stock.dimension);
@@ -628,15 +701,7 @@ function StockLevel({ stock }: { stock: Stock }) {
             </span>
           ) : null}
           {quantity}
-          {stock.reserved ? (
-            <Link
-              className="text-muted-foreground hover:text-foreground text-xs font-normal underline-offset-2 hover:underline"
-              search={{ inventoryId: stock.id, status: ["PENDING", "PAID"] }}
-              to="/orders"
-            >
-              · {formatStock(stock.reserved, stock.dimension)} reserved
-            </Link>
-          ) : null}
+          {stock.reserved ? <Reserved located={located} stock={stock} /> : null}
         </span>
         {note ? (
           <span
@@ -823,6 +888,69 @@ function OwnerFilter({ facets, state: [current, update] }: StocksState) {
   );
 }
 
+function LocationFilter({
+  state: [current, update],
+}: Pick<StocksState, "state">) {
+  const { data: locations = [] } = useQuery(api.locations.get.live());
+  if (locations.length < 2 && !current.locationId) {
+    return null;
+  }
+  const picked = locations.find(({ id }) => id === current.locationId);
+  const text = current.locationId ? "Deleted Location" : "All Locations";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label={`Location: ${picked?.name ?? text}`}
+            className="max-w-56"
+            variant="outline"
+          />
+        }
+      >
+        <MapPinIcon data-icon="inline-start" />
+        <span className="truncate">{picked?.name ?? text}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className={MENU_CONTENT}>
+        <FilterGroup>
+          <DropdownMenuRadioGroup
+            onValueChange={(value: string) =>
+              update({ locationId: value === "all" ? undefined : value })
+            }
+            value={current.locationId ?? "all"}
+          >
+            <DropdownMenuRadioItem className={MENU_ITEM} value="all">
+              All Locations
+            </DropdownMenuRadioItem>
+            {locations.map(({ id, name }) => (
+              <DropdownMenuRadioItem className={MENU_ITEM} key={id} value={id}>
+                <span className="truncate">{name}</span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </FilterGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function EmptyText({
+  listed: { locationId, name, owner, sale, state },
+}: {
+  listed: ReturnType<typeof listQuery>;
+}) {
+  const { data: locations } = useQuery(api.locations.get.live());
+  if (locationId && locations?.every(({ id }) => id !== locationId)) {
+    return "This location no longer exists. Pick another one, or show all locations.";
+  }
+  if (name || state || owner || sale) {
+    return "Try another search, or clear the filters.";
+  }
+  return locationId
+    ? "This location holds no stock. Show all locations to receive or transfer some into it."
+    : "Stocks appear here once a product has variants, or when you create a shared one.";
+}
+
 function Toolbar({ facets, state: [current, update] }: StocksState) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -835,6 +963,7 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
         placeholder="Search stocks…"
         value={current.name}
       />
+      <LocationFilter state={[current, update]} />
       <ToggleGroup
         aria-label="Level"
         className="bg-muted p-0.5"
@@ -908,6 +1037,7 @@ function Toolbar({ facets, state: [current, update] }: StocksState) {
         ))}
       </ToggleGroup>
       <StockDialog
+        locationId={current.locationId}
         trigger={
           <Button className="sm:ml-auto" size="sm" type="button">
             <PlusIcon data-icon="inline-start" />
@@ -1008,7 +1138,10 @@ export function StocksTable({
                           </div>
                         </div>
                         <div className="mt-2 sm:hidden">
-                          <StockLevel stock={stock} />
+                          <StockLevel
+                            located={Boolean(current.locationId)}
+                            stock={stock}
+                          />
                         </div>
                         <div className="mt-2 md:hidden">
                           <UsedBy query={current} stock={stock} />
@@ -1018,11 +1151,17 @@ export function StocksTable({
                         <UsedBy query={current} stock={stock} />
                       </TableCell>
                       <TableCell className="hidden w-2/5 sm:table-cell">
-                        <StockLevel stock={stock} />
+                        <StockLevel
+                          located={Boolean(current.locationId)}
+                          stock={stock}
+                        />
                       </TableCell>
                       <TableCell className="pr-4">
                         <div className="flex justify-end gap-1">
-                          <Restock stock={stock} />
+                          <Restock
+                            locationId={current.locationId}
+                            stock={stock}
+                          />
                           <StockDialog
                             stock={stock}
                             trigger={
@@ -1059,9 +1198,7 @@ export function StocksTable({
           <EmptyHeader>
             <EmptyTitle>No stocks found</EmptyTitle>
             <EmptyDescription>
-              {listed.name || listed.state || listed.owner || listed.sale
-                ? "Try another search, or clear the filters."
-                : "Stocks appear here once a product has variants, or when you create a shared one."}
+              <EmptyText listed={listed} />
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
