@@ -36,11 +36,10 @@ export async function shelfStates(
     (stock) =>
       sql`case when ${stock.id} is not null then ${leftIn(stockPoolId, stock.id)} end`,
   );
-  const alone = sql`filter (where ${variants.alone})`;
   const rows = await tx
     .select({
       productId: variants.productId,
-      stockState: sql<StockState>`${shelfState(variants, alone)}`,
+      stockState: sql<StockState>`${shelfState(variants)}`,
     })
     .from(variants)
     .innerJoin(
@@ -50,8 +49,7 @@ export async function shelfStates(
         eq(priceTable.priceListId, priceListId),
       ),
     )
-    .groupBy(variants.productId)
-    .having(sql`count(*) ${alone} > 0`);
+    .groupBy(variants.productId);
   return new Map(
     rows.map(({ productId, stockState }) => [productId, stockState]),
   );

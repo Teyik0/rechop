@@ -7,14 +7,18 @@ import {
   exists,
   gt,
   inArray,
+  isNotNull,
   ne,
   not,
+  notInArray,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { HTTPError } from "elysia";
 
 import {
+  bundleSlotOptionTable,
+  collectionProductTable,
   priceListTable,
   priceTable,
   productTable,
@@ -123,13 +127,6 @@ async function savedPriceProblems(
     })),
     edits,
   );
-}
-
-export async function storeCurrencies(tx: Pick<Tx, "select">) {
-  const stores = await tx
-    .select({ id: storeTable.id, currency: storeTable.currency })
-    .from(storeTable);
-  return new Map(stores.map(({ id, currency }) => [id, currency]));
 }
 
 export async function missingStores(
@@ -276,9 +273,27 @@ export async function publishedOnlyIn(
 ) {
   const other = alias(priceTable, "other");
   const sibling = alias(productVariantTable, "sibling");
+  const { componentProductId, collectionId } = bundleSlotOptionTable;
   const alone = and(
     eq(productTable.status, "PUBLISHED"),
     inArray(productTable.id, pricedProducts(tx, [priceListId])),
+    notInArray(
+      productTable.id,
+      tx
+        .select({ id: sql<string>`${componentProductId}` })
+        .from(bundleSlotOptionTable)
+        .where(isNotNull(componentProductId)),
+    ),
+    notInArray(
+      productTable.id,
+      tx
+        .select({ id: collectionProductTable.productId })
+        .from(collectionProductTable)
+        .innerJoin(
+          bundleSlotOptionTable,
+          eq(collectionId, collectionProductTable.collectionId),
+        ),
+    ),
     not(
       exists(
         tx

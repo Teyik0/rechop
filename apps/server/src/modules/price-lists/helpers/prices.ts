@@ -1,10 +1,14 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
-import { priceTable, storeTable } from "../../../../drizzle/schema";
+import {
+  bundleOptionPriceTable,
+  priceTable,
+  storeTable,
+} from "../../../../drizzle/schema";
 import { PriceExists, PriceNotFound, SharedPriceConflict } from "../errors";
 import type * as PriceListModel from "../model";
-import { editedStores } from "../model";
+import { createdPriceMap, editedStores } from "../model";
 
 export interface VariantPrices {
   prices: PriceListModel.priceEntry[];
@@ -102,6 +106,46 @@ export function priceEditProblems(
   });
 }
 
+const spread = (
+  entries: PriceListModel.priceEntry[],
+  lists: StoreLists,
+): PriceListModel.priceEntry[] => {
+  const byList = new Map(
+    entries.map(({ storeId, amount }) => [lists.get(storeId), amount]),
+  );
+  return [...lists].flatMap(([storeId, list]) => {
+    const amount = byList.get(list);
+    return amount === undefined ? [] : [{ storeId, amount }];
+  });
+};
+
+export const sharedPrices = (
+  entries: PriceListModel.priceEntry[],
+  lists: StoreLists,
+) => createdPriceMap(spread(entries, lists));
+
+export const sharedEdits = (
+  { create = [], update = [], delete: removed = [] }: PriceListModel.PriceEdits,
+  lists: StoreLists,
+): PriceListModel.PriceEdits => {
+  const left = new Set(removed.map((storeId) => lists.get(storeId)));
+  return {
+    create: spread(create, lists),
+    update: spread(update, lists),
+    delete: [...lists].flatMap(([storeId, list]) =>
+      left.has(list) ? [storeId] : [],
+    ),
+  };
+};
+
+export const sharedUpdates = <T extends { prices?: PriceListModel.PriceEdits }>(
+  update: T[] | undefined,
+  lists: StoreLists,
+) =>
+  update?.map((op) =>
+    op.prices ? { ...op, prices: sharedEdits(op.prices, lists) } : op,
+  );
+
 const listOf = (lists: StoreLists, storeId: string) => {
   const list = lists.get(storeId);
   if (!list) {
@@ -112,32 +156,27 @@ const listOf = (lists: StoreLists, storeId: string) => {
   return list;
 };
 
-async function storeLists(
+export async function storeLists(
   tx: Pick<Tx, "select">,
-  storeIds: string[],
+  storeIds?: string[],
 ): Promise<StoreLists> {
-  const unique = [...new Set(storeIds)];
-  const stores = unique.length
-    ? await tx
-        .select({ id: storeTable.id, priceListId: storeTable.priceListId })
-        .from(storeTable)
-        .where(inArray(storeTable.id, unique))
-    : [];
+  const unique = storeIds && [...new Set(storeIds)];
+  const stores =
+    unique?.length === 0
+      ? []
+      : await tx
+          .select({ id: storeTable.id, priceListId: storeTable.priceListId })
+          .from(storeTable)
+          .where(unique && inArray(storeTable.id, unique));
   return new Map(stores.map(({ id, priceListId }) => [id, priceListId]));
 }
 
-const inLists = (
-  lists: StoreLists,
-  variantId: string,
-  prices: PriceListModel.priceEntry[],
-) => [
-  ...new Map(
-    prices.map(({ storeId, amount }) => {
-      const priceListId = listOf(lists, storeId);
-      return [priceListId, { priceListId, variantId, amount }] as const;
-    }),
-  ).values(),
-];
+const inLists = (lists: StoreLists, prices: PriceListModel.priceEntry[]) =>
+  [
+    ...new Map(
+      prices.map(({ storeId, amount }) => [listOf(lists, storeId), amount]),
+    ),
+  ].map(([priceListId, amount]) => ({ priceListId, amount }));
 
 export async function insertPrices(
   tx: Pick<Tx, "insert" | "select">,
@@ -148,10 +187,33 @@ export async function insertPrices(
     rows.flatMap(({ prices }) => prices.map(({ storeId }) => storeId)),
   );
   const values = rows.flatMap(({ variantId, prices }) =>
-    inLists(lists, variantId, prices),
+    inLists(lists, prices).map((price) => ({ ...price, variantId })),
   );
   if (values.length) {
     await tx.insert(priceTable).values(values);
+  }
+}
+
+export interface OptionSurcharges {
+  optionId: string;
+  surcharges?: PriceListModel.priceEntry[];
+}
+
+export async function insertSurcharges(
+  tx: Pick<Tx, "insert" | "select">,
+  rows: OptionSurcharges[],
+) {
+  const lists = await storeLists(
+    tx,
+    rows.flatMap(({ surcharges = [] }) =>
+      surcharges.map(({ storeId }) => storeId),
+    ),
+  );
+  const values = rows.flatMap(({ optionId, surcharges = [] }) =>
+    inLists(lists, surcharges).map((price) => ({ ...price, optionId })),
+  );
+  if (values.length) {
+    await tx.insert(bundleOptionPriceTable).values(values);
   }
 }
 
@@ -174,11 +236,7 @@ export async function writePrices(
     ]),
   );
   for (const { variantId, prices } of edits) {
-    for (const { priceListId, amount } of inLists(
-      lists,
-      variantId,
-      prices.update ?? [],
-    )) {
+    for (const { priceListId, amount } of inLists(lists, prices.update ?? [])) {
       // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
       await tx
         .update(priceTable)

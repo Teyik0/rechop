@@ -28,6 +28,7 @@ import {
   mockUtapi,
   named,
   randomLowerString,
+  sentSlots,
   translated,
 } from "../utils/helper";
 
@@ -133,7 +134,6 @@ describe.concurrent("Packs", () => {
           slots: [
             {
               quantity: 2,
-              position: 0,
               options: [
                 {
                   variantId: a.id,
@@ -144,7 +144,6 @@ describe.concurrent("Packs", () => {
             },
             {
               quantity: 1,
-              position: 1,
               options: [
                 {
                   variantId: b.id,
@@ -250,14 +249,15 @@ describe.concurrent("Packs", () => {
     expect(relinked.version).toBe(pack.version);
     expect(firstVariant(relinked).available).toBe(3);
 
-    const [slot] = firstVariant(pack).slots;
-    expectDefined(slot);
+    const slots = sentSlots(firstVariant(pack));
+    const [first] = slots;
+    expectDefined(first);
     const { data } = await patchPack(relinked, {
       variants: {
         update: [
           {
             id: firstVariant(pack).id,
-            slots: { update: [{ id: slot.id, quantity: 5 }] },
+            slots: slots.with(0, { ...first, quantity: 5 }),
           },
         ],
       },
@@ -458,30 +458,18 @@ describe.concurrent("Packs", () => {
     const box = await createTestStock(testDb, { onHand: 4 });
     const pack = await created([duo(a, b)]);
     const variant = firstVariant(pack);
-    const [first, second] = variant.slots;
+    const [first] = variant.slots;
     expectDefined(first);
-    expectDefined(second);
-    const [option] = first.options;
-    expectDefined(option);
 
     const { data, error } = await patchPack(pack, {
       variants: {
         update: [
           {
             id: variant.id,
-            slots: {
-              create: [{ quantity: 1, options: [{ inventoryId: box.id }] }],
-              update: [
-                {
-                  id: first.id,
-                  options: {
-                    delete: [option.id],
-                    create: [{ variantId: c.id }],
-                  },
-                },
-              ],
-              delete: [second.id],
-            },
+            slots: [
+              { id: first.id, quantity: 2, options: [{ variantId: c.id }] },
+              { quantity: 1, options: [{ inventoryId: box.id }] },
+            ],
           },
         ],
       },
@@ -497,7 +485,6 @@ describe.concurrent("Packs", () => {
           { id: first.id, quantity: 2, options: [{ variantId: c.id }] },
           {
             quantity: 1,
-            position: 1,
             options: [{ inventoryId: box.id, inventoryName: box.name }],
           },
         ],
@@ -507,7 +494,7 @@ describe.concurrent("Packs", () => {
     await expectNoDrift(testDb);
   });
 
-  it("reorders a variant's slots with the whole ordered slotIds", async () => {
+  it("reorders a variant's slots with the whole ordered list", async () => {
     const [a, b, c] = await Promise.all([
       component(400, 10),
       component(700, 8),
@@ -525,29 +512,22 @@ describe.concurrent("Packs", () => {
       },
     ]);
     const variant = firstVariant(pack);
-    const [first, second, third] = variant.slots;
+    const [first, second, third] = sentSlots(variant);
     expectDefined(first);
     expectDefined(second);
     expectDefined(third);
 
     const { data: swapped, error } = await patchPack(pack, {
       variants: {
-        update: [{ id: variant.id, slotIds: [third.id, first.id, second.id] }],
+        update: [{ id: variant.id, slots: [third, first, second] }],
       },
     });
     expect(error).toBeNull();
     expectDefined(swapped);
     expect(swapped.version).toBe(pack.version + 1);
     expect(
-      firstVariant(await readPack(pack.id)).slots.map(({ id, position }) => [
-        id,
-        position,
-      ]),
-    ).toEqual([
-      [third.id, 0],
-      [first.id, 1],
-      [second.id, 2],
-    ]);
+      firstVariant(await readPack(pack.id)).slots.map(({ id }) => id),
+    ).toEqual([third, first, second].map(({ id }) => id ?? ""));
 
     const reordered = await readPack(pack.id);
     const { data, error: mixed } = await patchPack(reordered, {
@@ -555,11 +535,11 @@ describe.concurrent("Packs", () => {
         update: [
           {
             id: variant.id,
-            slots: {
-              create: [{ quantity: 1, options: [{ inventoryId: box.id }] }],
-              delete: [first.id],
-            },
-            slotIds: [second.id, third.id],
+            slots: [
+              second,
+              { quantity: 1, options: [{ inventoryId: box.id }] },
+              third,
+            ],
           },
         ],
       },
@@ -568,57 +548,38 @@ describe.concurrent("Packs", () => {
     expectDefined(data);
     const after = firstVariant(await readPack(pack.id));
     expect(after.slots).toMatchObject([
-      { id: second.id, position: 0, options: [{ variantId: b.id }] },
-      { id: third.id, position: 1, options: [{ variantId: c.id }] },
-      { position: 2, options: [{ inventoryId: box.id }] },
+      { id: second.id, options: [{ variantId: b.id }] },
+      { options: [{ inventoryId: box.id }] },
+      { id: third.id, options: [{ variantId: c.id }] },
     ]);
     expect(after.available).toBe(4);
     await expectNoDrift(testDb);
   });
 
-  it("refuses slotIds that do not list each kept slot exactly once", async () => {
+  it("refuses an unknown or repeated slot, and writes nothing when the slots come back unchanged", async () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);
     const variant = firstVariant(pack);
-    const [first, second] = variant.slots;
+    const [first, second] = sentSlots(variant);
     expectDefined(first);
     expectDefined(second);
-    const order = (slotIds: string[], removed: string[] = []) =>
-      patchPack(pack, {
-        variants: {
-          update: [
-            {
-              id: variant.id,
-              slotIds,
-              ...(removed.length ? { slots: { delete: removed } } : {}),
-            },
-          ],
-        },
-      });
+    const send = (slots: ProductModel.slotWrite[]) =>
+      patchPack(pack, { variants: { update: [{ id: variant.id, slots }] } });
     const missing = crypto.randomUUID();
-    const [unknown, partial, deleted, repeated, same] = await Promise.all([
-      order([second.id, first.id, missing]),
-      order([second.id]),
-      order([second.id, first.id], [first.id]),
-      order([second.id, second.id]),
-      order([first.id, second.id]),
+    const [unknown, repeated, same] = await Promise.all([
+      send([first, { ...second, id: missing }]),
+      send([second, second]),
+      send([first, second]),
     ]);
-    expect(unknown.error?.status).toBe(422);
-    expect(
-      unknown.error?.status === 422 &&
-        unknown.error.value.code === "PATCH_REJECTED"
-        ? unknown.error.value.details.problems
-        : [],
-    ).toEqual([
-      expect.objectContaining({
-        code: "BUNDLE_SLOT_NOT_FOUND",
-        ids: [missing],
-      }),
-    ]);
-    for (const refused of [partial, deleted]) {
-      expect(refused.error?.status).toBe(400);
-      expect(refused.error?.value).toMatchObject({ code: "INVALID_BUNDLE" });
-    }
+    expect(unknown.error).toMatchObject({
+      status: 422,
+      value: {
+        code: "PATCH_REJECTED",
+        details: {
+          problems: [{ code: "BUNDLE_SLOT_NOT_FOUND", ids: [missing] }],
+        },
+      },
+    });
     expect(repeated.error?.status).toBe(422);
     expect(same.error).toBeNull();
     expect(same.data).toMatchObject({ version: pack.version });
@@ -629,7 +590,7 @@ describe.concurrent("Packs", () => {
     const { error } = await api
       .products({ id: product.id })
       .patch(
-        { variants: { update: [{ id: single.id, slotIds: [] }] } },
+        { variants: { update: [{ id: single.id, slots: [first] }] } },
         { headers: { "x-version": product.version } },
       );
     expect(error?.value).toMatchObject({ code: "VARIANT_KIND_MISMATCH" });
@@ -643,33 +604,30 @@ describe.concurrent("Packs", () => {
     ]);
     const pack = await created([duo(a, b)]);
     const variant = firstVariant(pack);
-    const [first, second] = variant.slots;
+    const [first, second] = sentSlots(variant);
     expectDefined(first);
     expectDefined(second);
-    const [option] = first.options;
-    expectDefined(option);
-    const slots = (slotOps: ProductModel.slotOperations) => ({
-      variants: { update: [{ id: variant.id, slots: slotOps }] },
+    const slots = (sent: ProductModel.slotWrite[]) => ({
+      variants: { update: [{ id: variant.id, slots: sent }] },
     });
-    const invalid = { status: 400, value: { code: "INVALID_BUNDLE" } };
+    const invalid = { status: 422 };
 
     const refusals: [ProductModel.patchBody, object][] = [
-      [slots({ delete: [first.id, second.id] }), invalid],
+      [slots([]), invalid],
       [
-        slots({
-          create: Array.from({ length: MAX_BUNDLE_SLOTS - 1 }, () => ({
+        slots(
+          Array.from({ length: MAX_BUNDLE_SLOTS + 1 }, () => ({
             quantity: 1,
             options: [{ variantId: c.id }],
           })),
-        }),
+        ),
         invalid,
       ],
       [
-        slots({
-          update: [
-            { id: first.id, options: { create: [{ variantId: a.id }] } },
-          ],
-        }),
+        slots([
+          { ...first, options: [...first.options, { variantId: a.id }] },
+          second,
+        ]),
         {
           status: 422,
           value: {
@@ -680,12 +638,7 @@ describe.concurrent("Packs", () => {
           },
         },
       ],
-      [
-        slots({
-          update: [{ id: first.id, options: { delete: [option.id] } }],
-        }),
-        invalid,
-      ],
+      [slots([{ ...first, options: [] }, second]), invalid],
       [
         { variants: { delete: [variant.id] } },
         {
@@ -709,7 +662,8 @@ describe.concurrent("Packs", () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);
     const variant = firstVariant(pack);
-    const [slot] = variant.slots;
+    const slots = sentSlots(variant);
+    const [slot] = slots;
     expectDefined(slot);
     const [first, second] = await Promise.all([
       read(a.productId),
@@ -749,7 +703,7 @@ describe.concurrent("Packs", () => {
           update: [
             {
               id: variant.id,
-              slots: { update: [{ id: slot.id, quantity: 3 }] },
+              slots: slots.with(0, { ...slot, quantity: 3 }),
             },
           ],
         },
@@ -776,7 +730,7 @@ describe.concurrent("Packs", () => {
       },
       {
         variants: {
-          update: [{ id: variant.id, slots: { create: [], delete: [] } }],
+          update: [{ id: variant.id, slots: sentSlots(variant) }],
         },
       },
     ]) {
@@ -791,24 +745,16 @@ describe.concurrent("Packs", () => {
     const [a, b] = await Promise.all([component(400, 10), component(700, 8)]);
     const pack = await created([duo(a, b)]);
     const variant = firstVariant(pack);
-    const [slot] = variant.slots;
-    expectDefined(slot);
     const missing = crypto.randomUUID();
     const { error } = await patchPack(pack, {
       variants: {
         update: [
           {
             id: variant.id,
-            slots: {
-              create: [{ quantity: 1, options: [{ variantId: missing }] }],
-              update: [
-                { id: missing, quantity: 3 },
-                {
-                  id: slot.id,
-                  options: { update: [{ id: missing, priceDelta: 10 }] },
-                },
-              ],
-            },
+            slots: [
+              { quantity: 1, options: [{ variantId: missing }] },
+              { id: missing, quantity: 3, options: [{ variantId: a.id }] },
+            ],
           },
           { id: missing, prices: { update: priced(10) } },
         ],
@@ -821,7 +767,6 @@ describe.concurrent("Packs", () => {
         : [];
     expect(problems.map(({ code }) => code).toSorted()).toEqual([
       "BUNDLE_COMPONENT_NOT_FOUND",
-      "BUNDLE_OPTION_NOT_FOUND",
       "BUNDLE_SLOT_NOT_FOUND",
       "PRODUCT_VARIANT_NOT_FOUND",
     ]);
@@ -850,11 +795,10 @@ describe.concurrent("Packs", () => {
         update: [
           {
             id: innerVariant.id,
-            slots: {
-              create: [
-                { quantity: 1, options: [{ variantId: innerVariant.id }] },
-              ],
-            },
+            slots: [
+              ...sentSlots(innerVariant),
+              { quantity: 1, options: [{ variantId: innerVariant.id }] },
+            ],
           },
         ],
       },

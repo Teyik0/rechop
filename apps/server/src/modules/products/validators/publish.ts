@@ -3,20 +3,23 @@ import type { VariantState } from "./variants";
 
 export function validatePublish({
   variants,
+  inPack,
   categoryHasAttributes,
   label = "",
 }: {
   categoryHasAttributes: boolean;
+  inPack: boolean;
   label?: string;
   variants: VariantState[];
 }) {
-  if (
-    !variants.some(({ prices }) =>
+  if (!(
+    inPack ||
+    variants.some(({ prices }) =>
       Object.values(prices).some((amount) => amount > 0),
     )
-  ) {
+  )) {
     return new PublishPriceRequired(
-      `${label}Cannot publish: at least one variant must have a price greater than 0 in a store`,
+      `${label}Cannot publish: give a variant a price greater than 0 in a store, or put it in a pack first`,
     );
   }
   if (variants.length <= 1) {

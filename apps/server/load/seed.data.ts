@@ -29,6 +29,7 @@ import {
   attributeValueTable,
   attributeValueToProductVariantTable,
   attributeValueTranslationTable,
+  bundleOptionPriceTable,
   bundleSlotOptionTable,
   bundleSlotTable,
   bundleVariantTranslationTable,
@@ -105,6 +106,7 @@ import {
   orderNumberDrift,
   priceListListingDrift,
   reservedDrift,
+  surchargeDrift,
   usageDrift,
 } from "../tests/utils/drift";
 
@@ -116,7 +118,7 @@ const NUM_PACKS = Math.floor(NUM_PRODUCTS * 0.03);
 const NUM_SINGLES = NUM_PRODUCTS - NUM_PACKS;
 const HOT_PACKS = Math.ceil(NUM_PACKS / 6);
 const SLEEVED_VARIANTS = Math.ceil(NUM_PACKS / 3);
-const BUNDLE_ONLY_SHARE = 0.01;
+const UNPRICED_SHARE = 0.01;
 const PACKAGING_SHARE = 0.2;
 const PACK_LINE_SHARE = 0.05;
 const CHOICE_SHARE = 0.3;
@@ -870,11 +872,11 @@ async function readSellable(tx: Tx) {
         productTable,
         eq(productTable.id, productVariantTable.productId),
       )
+      .innerJoin(priceTable, eq(priceTable.variantId, productVariantTable.id))
       .where(
         and(
           eq(productTable.kind, kind),
           eq(productTable.status, "PUBLISHED"),
-          eq(productVariantTable.bundleOnly, false),
           lt(productTable.createdAt, new Date(NOW - ORDER_DAYS * DAY)),
         ),
       )
@@ -1168,13 +1170,13 @@ interface Component {
   productId: string;
 }
 
-function pickBundleOnly(singles: Component[], hotId: string) {
+function pickUnpriced(singles: Component[], hotId: string) {
   const byProduct = Map.groupBy(
     singles.filter(({ id }) => id !== hotId),
     ({ productId }) => productId,
   );
   const products = [...byProduct.keys()];
-  const target = Math.round(singles.length * BUNDLE_ONLY_SHARE);
+  const target = Math.round(singles.length * UNPRICED_SHARE);
   const chosen = new Set<string>();
   while (chosen.size < target / 5) {
     for (const { id } of byProduct.get(pick(products)) ?? []) {
@@ -1411,6 +1413,7 @@ interface PackRows {
   prices: (typeof priceTable.$inferInsert)[];
   products: (typeof productTable.$inferInsert)[];
   slots: (typeof bundleSlotTable.$inferInsert)[];
+  surcharges: (typeof bundleOptionPriceTable.$inferInsert)[];
   translations: (typeof productTranslationTable.$inferInsert)[];
   variants: (typeof productVariantTable.$inferInsert)[];
 }
@@ -1431,17 +1434,23 @@ function choiceSlot(
           slotId,
           collectionId: choice.collectionId,
           picks: true,
-          priceDelta: 50 * Math.floor(random() * 2),
         },
       ]
-    : choice.alternatives.map((component, i) => ({
+    : choice.alternatives.map((component) => ({
         id: nextId(),
         slotId,
         componentVariantId: component.id,
         componentProductId: component.productId,
-        priceDelta: 100 * i,
       }));
   rows.options.push(...options);
+  const extra = choice.collectionId ? 50 * Math.floor(random() * 2) : 100;
+  rows.surcharges.push(
+    ...options.map(({ id: optionId }, i) => ({
+      priceListId: PRICING.priceListId,
+      optionId,
+      amount: choice.collectionId ? extra : extra * i,
+    })),
+  );
   rows.choices.set(slot.bundleVariantId, {
     slotId,
     quantity: choice.quantity,
@@ -1518,7 +1527,7 @@ function packVariant(
   }
 }
 
-async function insertPacks(tx: Tx, rows: PackRows, bundleOnly: Set<string>) {
+async function insertPacks(tx: Tx, rows: PackRows, unpriced: Set<string>) {
   for (const [table, list] of [
     [productTable, rows.products],
     [productTranslationTable, rows.translations],
@@ -1528,17 +1537,15 @@ async function insertPacks(tx: Tx, rows: PackRows, bundleOnly: Set<string>) {
     [bundleVariantTranslationTable, rows.names],
     [bundleSlotTable, rows.slots],
     [bundleSlotOptionTable, rows.options],
+    [bundleOptionPriceTable, rows.surcharges],
   ] as const) {
     // biome-ignore lint/performance/noAwaitInLoops: Keep seed writes sequential to bound database load.
     await insertAll<object>(list, (chunk) =>
       tx.insert(table).values(chunk as never),
     );
   }
-  await insertAll([...bundleOnly], (chunk) =>
-    tx
-      .update(productVariantTable)
-      .set({ bundleOnly: true })
-      .where(inArray(productVariantTable.id, chunk)),
+  await insertAll([...unpriced], (chunk) =>
+    tx.delete(priceTable).where(inArray(priceTable.variantId, chunk)),
   );
 }
 
@@ -1596,11 +1603,11 @@ async function seedPacks(
   members: Packed["members"],
 ) {
   const collectionIds = [...members.keys()];
-  const bundleOnly = pickBundleOnly(singles, hot.id);
+  const unpriced = pickUnpriced(singles, hot.id);
   const statusOf = new Map(singles.map(({ id, status }) => [id, status]));
   const queues = {
-    PUBLISHED: [...bundleOnly].filter((id) => statusOf.get(id) === "PUBLISHED"),
-    DRAFT: [...bundleOnly].filter((id) => statusOf.get(id) === "DRAFT"),
+    PUBLISHED: [...unpriced].filter((id) => statusOf.get(id) === "PUBLISHED"),
+    DRAFT: [...unpriced].filter((id) => statusOf.get(id) === "DRAFT"),
   };
   const byId = new Map(singles.map((single) => [single.id, single]));
   const sleeve = {
@@ -1620,6 +1627,7 @@ async function seedPacks(
     names: [],
     slots: [],
     options: [],
+    surcharges: [],
   };
   let hotPacks = 0;
   let packed = 0;
@@ -1647,16 +1655,16 @@ async function seedPacks(
     }
   }
   for (const id of [...queues.PUBLISHED, ...queues.DRAFT]) {
-    bundleOnly.delete(id);
+    unpriced.delete(id);
   }
   await tx.insert(inventoryTable).values(sleeve);
-  await insertPacks(tx, rows, bundleOnly);
+  await insertPacks(tx, rows, unpriced);
   await refreshBundleStock(
     tx,
     rows.variants.map((variant) => variant.id as string),
   );
   console.log(
-    `  · ${rows.variants.length.toLocaleString()} pack variants, ${rows.choices.size.toLocaleString()} with a choice slot, ${members.size} collections, ${bundleOnly.size.toLocaleString()} bundleOnly variants, hot variant ${hot.id} in ${hotPacks} packs, ${SLEEVE} in ${Math.min(packed, SLEEVED_VARIANTS)} pack variants`,
+    `  · ${rows.variants.length.toLocaleString()} pack variants, ${rows.choices.size.toLocaleString()} with a choice slot, ${members.size} collections, ${unpriced.size.toLocaleString()} variants sold only in packs, hot variant ${hot.id} in ${hotPacks} packs, ${SLEEVE} in ${Math.min(packed, SLEEVED_VARIANTS)} pack variants`,
   );
   return { choices: rows.choices, members };
 }
@@ -2185,6 +2193,7 @@ async function main() {
         "price list listing drift",
         priceListListingDrift({ db: tx }),
       ),
+      surcharge: await step("surcharge drift", surchargeDrift({ db: tx })),
       level: await step("level drift", levelDrift({ db: tx })),
       usage: await step("usage drift", usageDrift({ db: tx })),
       reserved: await step("reserved drift", reservedDrift({ db: tx })),

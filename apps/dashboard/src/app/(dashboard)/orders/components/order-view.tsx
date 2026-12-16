@@ -588,9 +588,7 @@ function PackContents({
             </td>
             <td className="px-2 text-right">× {child.quantity}</td>
             <td className="px-2 text-right">
-              {child.unitPrice || child.variantId !== null
-                ? formatPrice(child.unitPrice, currency)
-                : "—"}
+              {child.unitPrice ? formatPrice(child.unitPrice, currency) : "—"}
             </td>
             <td
               className="text-foreground pl-2 text-right"

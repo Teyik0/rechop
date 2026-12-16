@@ -51,7 +51,7 @@ const linkOf = ({ productSlug, productStatus }: Pickable) =>
 
 const pickOf = (option: Collection, pickable: Pickable): Pick => ({
   box: false,
-  delta: option.priceDelta,
+  delta: option.surcharge,
   image: pickable.productImage ?? undefined,
   key: `${option.id}:${pickable.variantId}`,
   label: pickable.label,
@@ -68,7 +68,7 @@ const picksOf = (option: Option): Pick[] => {
     return option.variants.map((pickable) => pickOf(option, pickable));
   }
   const base = {
-    delta: option.priceDelta,
+    delta: option.surcharge,
     key: option.id,
     optionId: option.id,
     out: option.stockState === "out",
@@ -365,7 +365,7 @@ function Composer({
   variant: Variant;
 }) {
   const [chosen, setChosen] = useState<Record<string, Picked[]>>({});
-  const slots = variant.slots.toSorted((a, b) => a.position - b.position);
+  const { slots } = variant;
   const pickedOf = (slot: Slot) => chosen[slot.id] ?? [];
   const countOf = (slot: Slot) =>
     pickedOf(slot).reduce((sum, { quantity }) => sum + quantity, 0);
@@ -373,17 +373,12 @@ function Composer({
   const missing = slots.find(
     (slot) => isChoice(slot) && countOf(slot) < slot.quantity,
   );
-  const total = slots.reduce(
-    (sum, slot) =>
-      sum +
-      (isChoice(slot)
-        ? pickedOf(slot).reduce(
-            (part, { delta, quantity }) => part + delta * quantity,
-            0,
-          )
-        : (slot.options[0]?.priceDelta ?? 0) * slot.quantity),
-    variant.price,
-  );
+  const total = slots
+    .flatMap(pickedOf)
+    .reduce(
+      (sum, { delta, quantity }) => sum + delta * quantity,
+      variant.price,
+    );
   const selections = slots.flatMap((slot) =>
     isChoice(slot)
       ? pickedOf(slot).map(({ optionId, quantity, variantId }) => ({

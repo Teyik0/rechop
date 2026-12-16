@@ -2,6 +2,7 @@ import type { Tx } from "@rechop/server/lib/db";
 import { and, asc, eq, gt, lte, ne, sql } from "drizzle-orm";
 
 import {
+  bundleOptionPriceTable,
   priceListTable,
   priceTable,
   storeTable,
@@ -131,6 +132,20 @@ async function copyPrices(tx: Tx, priceListId: string, copyFrom: string) {
   }
 }
 
+async function copySurcharges(tx: Tx, priceListId: string, copyFrom: string) {
+  await tx.insert(bundleOptionPriceTable).select(
+    tx
+      .select({
+        priceListId: sql`${priceListId}::uuid`.as("priceListId"),
+        optionId: bundleOptionPriceTable.optionId,
+        amount: bundleOptionPriceTable.amount,
+      })
+      .from(bundleOptionPriceTable)
+      .where(eq(bundleOptionPriceTable.priceListId, copyFrom))
+      .orderBy(asc(bundleOptionPriceTable.optionId)),
+  );
+}
+
 class CopyRaced extends Error {}
 
 export async function settleCopy<T>(write: Promise<T>) {
@@ -154,6 +169,7 @@ async function newPriceList(
   await tx.insert(priceListTable).values({ id, currency: storeCurrency });
   if (copyFrom) {
     await copyPrices(tx, id, copyFrom);
+    await copySurcharges(tx, id, copyFrom);
     const ids = await pricedProductIds(tx, id);
     if (ids.some((productId) => !locked.has(productId))) {
       throw new CopyRaced();

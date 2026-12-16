@@ -28,8 +28,6 @@ export const publicItem = ({
   stockDimension: _dimension,
   version: _version,
   lowestStock: _lowest,
-  bundleOnlyCount: _bundleOnly,
-  unsoldCount: _unsold,
   carried: _carried,
   priceMin = null,
   priceMax = null,
@@ -76,13 +74,12 @@ const publicSingle = (
       ({
         available: _available,
         stock: _stock,
-        bundleOnly,
         bundles: _bundles,
         prices,
         ...variant
       }) => {
         const price = prices[storeId];
-        return bundleOnly || price === undefined || !alone
+        return price === undefined || !alone
           ? []
           : [{ ...variant, price, currency }];
       },
@@ -151,23 +148,25 @@ const publicBundle = (
           slots: slots.map(({ options, ...slot }) => ({
             ...slot,
             options: options.map((option) => {
-              if ("variantId" in option) {
-                return shopPick(option, locale, storeId);
+              const { surcharges, ...held } = option;
+              const surcharge = surcharges[storeId] ?? 0;
+              if ("variantId" in held) {
+                return { ...shopPick(held, locale, storeId), surcharge };
               }
-              if ("inventoryId" in option) {
-                const { id, inventoryName, priceDelta, stockState } = option;
-                return { id, name: inventoryName, priceDelta, stockState };
+              if ("inventoryId" in held) {
+                const { id, inventoryName, stockState } = held;
+                return { id, name: inventoryName, surcharge, stockState };
               }
               const {
                 collectionName,
-                cheapestPrice,
+                cheapestPrice: _cheapest,
                 variants: picks,
                 ...collection
-              } = option;
+              } = held;
               return {
                 ...collection,
+                surcharge,
                 collectionName: resolveText(collectionName, locale),
-                cheapestPrice: cheapestPrice[storeId] ?? null,
                 variants: picks.map((pick) => shopPick(pick, locale, storeId)),
               };
             }),

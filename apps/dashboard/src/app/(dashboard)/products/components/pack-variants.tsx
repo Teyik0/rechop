@@ -73,7 +73,9 @@ import {
   isChoice,
   newVariant,
   slotPrice,
+  soldLists,
   targetKey,
+  uncharged,
 } from "./pack-draft";
 import { PriceInput } from "./price-inputs";
 import { STOCK_STATE } from "./stock";
@@ -416,10 +418,52 @@ function Stepper({
   );
 }
 
-const swappable = ({ id, slots }: VariantDraft, above: number) => {
-  const [upper, lower] = [slots[above], slots[above + 1]];
-  return Boolean(upper && lower && (!id || (upper.id && lower.id)));
+const extraLabel = (list: PriceList, sold: PriceList[]) => {
+  if (sold.length === 1) {
+    return "Extra";
+  }
+  const alike = sold.filter(({ currency }) => currency === list.currency);
+  return `Extra · ${alike.length === 1 ? list.currency : list.name}`;
 };
+
+function OptionExtras({
+  missing,
+  onChange,
+  option,
+  sold,
+}: {
+  missing: PriceList[];
+  onChange: (surcharges: OptionDraft["surcharges"]) => void;
+  option: OptionDraft;
+  sold: PriceList[];
+}) {
+  return (
+    <div className="flex flex-wrap gap-2 pl-11.5">
+      {sold.map((list) => (
+        <Field className="w-28 gap-1" key={list.id}>
+          <FieldLabel
+            className="text-muted-foreground block truncate text-xs font-normal"
+            htmlFor={`${option.key}-${list.id}`}
+            title={listLabel(list)}
+          >
+            {extraLabel(list, sold)}
+            <span className="sr-only"> for {option.name}</span>
+          </FieldLabel>
+          <PriceInput
+            aria-invalid={missing.includes(list)}
+            className="h-8"
+            id={`${option.key}-${list.id}`}
+            onChange={(cents) =>
+              onChange(withPrice(option.surcharges, list, cents))
+            }
+            placeholder="+0.00"
+            value={priceIn(option.surcharges, list) ?? Number.NaN}
+          />
+        </Field>
+      ))}
+    </div>
+  );
+}
 
 function SlotRow({
   index,
@@ -428,6 +472,7 @@ function SlotRow({
   onMove,
   onRemove,
   slot,
+  sold,
 }: {
   index: number;
   moves: { down: boolean; up: boolean };
@@ -435,24 +480,20 @@ function SlotRow({
   onMove: (by: -1 | 1) => void;
   onRemove: () => void;
   slot: SlotDraft;
+  sold: PriceList[] | null;
 }) {
   const choice = isChoice(slot);
   const [adding, setAdding] = useState(false);
   const [first] = slot.options;
   const name = choice ? `slot ${index + 1}` : (first?.name ?? "item");
   const lists = usePriceLists();
-  const apart = lists.flatMap((list) => {
-    const value = slotPrice(slot, list.id);
-    return value === null ? [] : [formatPrice(value, list.currency)];
-  });
+  const apart = new Set(
+    lists.flatMap((list) => {
+      const value = slotPrice(slot, list.id);
+      return value === null ? [] : [formatPrice(value, list.currency)];
+    }),
+  );
   const line = cn("flex h-9 items-center", choice && "mt-6");
-  const setOption = (key: string, patch: Partial<OptionDraft>) =>
-    onChange({
-      ...slot,
-      options: slot.options.map((option) =>
-        option.key === key ? { ...option, ...patch } : option,
-      ),
-    });
   return (
     <TableRow>
       <TableCell className="min-w-48 py-3 align-top whitespace-normal">
@@ -463,28 +504,45 @@ function SlotRow({
         ) : null}
         <ul className="grid gap-2">
           {slot.options.map((option) => (
-            <li className="flex h-9 items-center gap-2.5" key={option.key}>
-              <OptionIcon option={option} />
-              <OptionName option={option} />
-              {choice ? (
-                <Button
-                  aria-label={`Remove ${option.name} from ${name}`}
-                  className="ml-auto shrink-0"
-                  disabled={slot.options.length === 1}
-                  onClick={() =>
+            <li className="grid gap-1.5" key={option.key}>
+              <div className="flex h-9 items-center gap-2.5">
+                <OptionIcon option={option} />
+                <OptionName option={option} />
+                {choice ? (
+                  <Button
+                    aria-label={`Remove ${option.name} from ${name}`}
+                    className="ml-auto shrink-0"
+                    disabled={slot.options.length === 1}
+                    onClick={() =>
+                      onChange({
+                        ...slot,
+                        options: slot.options.filter(
+                          ({ key }) => key !== option.key,
+                        ),
+                      })
+                    }
+                    size="icon-xs"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <XIcon />
+                  </Button>
+                ) : null}
+              </div>
+              {choice && sold ? (
+                <OptionExtras
+                  missing={uncharged(slot, option, sold)}
+                  onChange={(surcharges) =>
                     onChange({
                       ...slot,
-                      options: slot.options.filter(
-                        ({ key }) => key !== option.key,
+                      options: slot.options.map((one) =>
+                        one.key === option.key ? { ...one, surcharges } : one,
                       ),
                     })
                   }
-                  size="icon-xs"
-                  type="button"
-                  variant="ghost"
-                >
-                  <XIcon />
-                </Button>
+                  option={option}
+                  sold={sold}
+                />
               ) : null}
             </li>
           ))}
@@ -519,30 +577,6 @@ function SlotRow({
         )}
       </TableCell>
       <TableCell className="py-3 align-top">
-        <ul className={cn("grid gap-2", choice && "mt-6")}>
-          {slot.options.map((option) => (
-            <li className="flex h-9 items-center" key={option.key}>
-              <Field className="w-24 gap-0">
-                <FieldLabel className="sr-only" htmlFor={option.key}>
-                  Extra charge for {option.name}
-                </FieldLabel>
-                <PriceInput
-                  className="h-8"
-                  id={option.key}
-                  onChange={(cents) =>
-                    setOption(option.key, {
-                      priceDelta: Number.isNaN(cents) ? 0 : Math.max(0, cents),
-                    })
-                  }
-                  placeholder="+0.00"
-                  value={option.priceDelta || Number.NaN}
-                />
-              </Field>
-            </li>
-          ))}
-        </ul>
-      </TableCell>
-      <TableCell className="py-3 align-top">
         <div className={line}>
           <Stepper
             label={`${name} per pack`}
@@ -554,8 +588,8 @@ function SlotRow({
       <TableCell className="py-3 align-top">
         <div className={cn(line, "flex-col items-end justify-center")}>
           <span className="tabular-nums">
-            {apart.length ? (
-              apart.join(" · ")
+            {apart.size ? (
+              [...apart].join(" · ")
             ) : (
               <span className="text-muted-foreground">—</span>
             )}
@@ -599,6 +633,14 @@ function SlotRow({
     </TableRow>
   );
 }
+
+const chargedLists = (
+  { prices, slots }: VariantDraft,
+  lists: PriceList[],
+): PriceList[] | null => {
+  const sold = soldLists(prices, lists);
+  return sold.length && slots.some(isChoice) ? sold : null;
+};
 
 function ListSummary({
   list,
@@ -875,6 +917,7 @@ export function PackVariants({
       ),
     );
   const setSlots = (slots: SlotDraft[]) => update({ slots });
+  const sold = selected ? chargedLists(selected, lists) : null;
   const nameOf = (variant: VariantDraft, index: number) =>
     variant.names[locale]?.trim() || `variant ${index + 1}`;
   const add = () => {
@@ -944,7 +987,6 @@ export function PackVariants({
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead>Item</TableHead>
-                    <TableHead>Extra</TableHead>
                     <TableHead>Qty per pack</TableHead>
                     <TableHead className="text-right">Bought apart</TableHead>
                     <TableHead className="w-28 pr-3">
@@ -958,8 +1000,8 @@ export function PackVariants({
                       index={index}
                       key={slot.key}
                       moves={{
-                        up: swappable(selected, index - 1),
-                        down: swappable(selected, index),
+                        up: index > 0,
+                        down: index < selected.slots.length - 1,
                       }}
                       onChange={(next) =>
                         setSlots(
@@ -982,6 +1024,7 @@ export function PackVariants({
                         )
                       }
                       slot={slot}
+                      sold={sold}
                     />
                   ))}
                 </TableBody>
@@ -997,6 +1040,16 @@ export function PackVariants({
                 "No items yet. Search the variants, stocks or collections this pack holds."}
             </p>
           )}
+
+          {errorOf("surcharges") ? (
+            <FieldError
+              className="outline-none"
+              id={fieldOf("surcharges")}
+              tabIndex={-1}
+            >
+              {errorOf("surcharges")}
+            </FieldError>
+          ) : null}
 
           {selected.slots.length < ProductModel.MAX_BUNDLE_SLOTS ? (
             <div className="max-w-md">

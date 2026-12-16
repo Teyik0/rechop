@@ -1,69 +1,94 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { rowColumn } from "@rechop/server/lib/db";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, notExists, sql } from "drizzle-orm";
 
 import {
+  bundleOptionPriceTable,
   bundleSlotOptionTable,
   bundleSlotTable,
   bundleVariantTranslationTable,
+  priceTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
 import type { textEdits, textTranslation } from "../../locales/model";
 import { written } from "../../locales/model";
-import { insertPrices, writePrices } from "../../price-lists/helpers/prices";
+import {
+  insertPrices,
+  insertSurcharges,
+  writePrices,
+} from "../../price-lists/helpers/prices";
 import type * as ProductModel from "../model";
+import type { ContentChanges, SlotChanges } from "../validators/bundles";
+import { recomposed } from "../validators/bundles";
 
 export type ProductOf = Map<string, string>;
 
-type SlotCreate = ProductModel.bundleVariantCreate["slots"][number];
 type BundleVariant = ProductModel.bundleResult["variants"][number];
 
-const optionRow = (
-  slotId: string,
-  { priceDelta = 0, ...option }: ProductModel.slotOption,
+interface NewOption {
+  option: ProductModel.slotOption;
+  slotId: string;
+}
+
+async function insertOptions(
+  tx: Tx,
+  created: NewOption[],
   productOf: ProductOf,
-) => ({
-  id: Bun.randomUUIDv7(),
-  slotId,
-  priceDelta,
-  componentVariantId: "variantId" in option ? option.variantId : null,
-  componentProductId:
-    "variantId" in option ? (productOf.get(option.variantId) as string) : null,
-  inventoryId: "inventoryId" in option ? option.inventoryId : null,
-  collectionId: "collectionId" in option ? option.collectionId : null,
-  picks: "collectionId" in option,
-});
+) {
+  const rows = created.map(({ slotId, option }) => ({
+    id: Bun.randomUUIDv7(),
+    slotId,
+    componentVariantId: "variantId" in option ? option.variantId : null,
+    componentProductId:
+      "variantId" in option
+        ? (productOf.get(option.variantId) as string)
+        : null,
+    inventoryId: "inventoryId" in option ? option.inventoryId : null,
+    collectionId: "collectionId" in option ? option.collectionId : null,
+    picks: "collectionId" in option,
+    surcharges: option.surcharges,
+  }));
+  if (rows.length) {
+    await tx
+      .insert(bundleSlotOptionTable)
+      .values(rows.map(({ surcharges, ...row }) => row));
+    await insertSurcharges(
+      tx,
+      rows.map(({ id, surcharges }) => ({ optionId: id, surcharges })),
+    );
+  }
+}
 
 async function insertSlots(
   tx: Tx,
   productId: string,
-  created: { variantId: string; slots: SlotCreate[]; from: number }[],
+  created: {
+    options: ProductModel.slotOption[];
+    position: number;
+    quantity: number;
+    variantId: string;
+  }[],
   productOf: ProductOf,
 ) {
-  const slots = created.flatMap(({ variantId, slots: list, from }) =>
-    list.map(({ quantity, options }, index) => ({
-      row: {
-        id: Bun.randomUUIDv7(),
-        bundleVariantId: variantId,
-        bundleProductId: productId,
-        quantity,
-        position: from + index,
-      },
-      options,
-    })),
-  );
-  if (!slots.length) {
-    return [];
-  }
-  await tx.insert(bundleSlotTable).values(slots.map(({ row }) => row));
-  await tx
-    .insert(bundleSlotOptionTable)
-    .values(
+  const slots = created.map(({ options, variantId, ...slot }) => ({
+    row: {
+      ...slot,
+      id: Bun.randomUUIDv7(),
+      bundleVariantId: variantId,
+      bundleProductId: productId,
+    },
+    options,
+  }));
+  if (slots.length) {
+    await tx.insert(bundleSlotTable).values(slots.map(({ row }) => row));
+    await insertOptions(
+      tx,
       slots.flatMap(({ row, options }) =>
-        options.map((option) => optionRow(row.id, option, productOf)),
+        options.map((option) => ({ slotId: row.id, option })),
       ),
+      productOf,
     );
-  return slots.map(({ row }) => row.id);
+  }
 }
 
 async function insertNames(
@@ -117,7 +142,9 @@ export async function insertBundleVariants(
   await insertSlots(
     tx,
     productId,
-    rows.map(({ id, slots }) => ({ variantId: id, slots, from: 0 })),
+    rows.flatMap(({ id, slots }) =>
+      slots.map((slot, position) => ({ ...slot, variantId: id, position })),
+    ),
     productOf,
   );
   return rows.map(({ id }) => id);
@@ -162,82 +189,63 @@ async function deleteNames(tx: Tx, removed: VariantRename[]) {
   }
 }
 
-async function writeOptions(
-  tx: Tx,
-  slotId: string,
-  {
-    create = [],
-    update = [],
-    delete: deleted = [],
-  }: ProductModel.optionOperations,
-  productOf: ProductOf,
-) {
-  if (deleted.length) {
-    await tx
-      .delete(bundleSlotOptionTable)
-      .where(inArray(bundleSlotOptionTable.id, deleted));
-  }
-  for (const { id, priceDelta } of update) {
-    // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
-    await tx
-      .update(bundleSlotOptionTable)
-      .set({ priceDelta })
-      .where(eq(bundleSlotOptionTable.id, id));
-  }
-  if (create.length) {
-    await tx
-      .insert(bundleSlotOptionTable)
-      .values(create.map((option) => optionRow(slotId, option, productOf)));
-  }
-}
-
 async function placeSlots(
   tx: Tx,
-  variantId: string,
-  placed: { id: string; position: number }[],
+  placed: { from: number; id: string; to: number }[],
 ) {
-  if (placed.every(({ position }, index) => position === index)) {
+  const moved = placed.filter(({ from, to }) => from !== to);
+  if (!moved.length) {
     return;
   }
-  const slotOf = and(
-    eq(bundleSlotTable.bundleVariantId, variantId),
-    inArray(
-      bundleSlotTable.id,
-      placed.map(({ id }) => id),
-    ),
+  const among = inArray(
+    bundleSlotTable.id,
+    moved.map(({ id }) => id),
   );
-  const above = Math.max(
-    placed.length,
-    ...placed.map((slot) => slot.position + 1),
-  );
+  const above = Math.max(...placed.flatMap(({ from, to }) => [from, to])) + 1;
   await tx
     .update(bundleSlotTable)
     .set({ position: sql`${bundleSlotTable.position} + ${above}::int` })
-    .where(slotOf);
+    .where(among);
   await tx
     .update(bundleSlotTable)
     .set({
       position: sql`case ${sql.join(
-        placed.map(
-          ({ id }, index) =>
-            sql`when ${bundleSlotTable.id} = ${id} then ${index}::int`,
+        moved.map(
+          ({ id, to }) =>
+            sql`when ${bundleSlotTable.id} = ${id} then ${to}::int`,
         ),
         sql` `,
       )} end`,
     })
-    .where(slotOf);
+    .where(among);
+}
+
+async function rechargeOptions(
+  tx: Tx,
+  kept: { id: string; option: ProductModel.slotOption }[],
+) {
+  if (kept.length) {
+    await tx.delete(bundleOptionPriceTable).where(
+      inArray(
+        bundleOptionPriceTable.optionId,
+        kept.map(({ id }) => id),
+      ),
+    );
+    await insertSurcharges(
+      tx,
+      kept.map(({ id, option }) => ({
+        optionId: id,
+        surcharges: option.surcharges,
+      })),
+    );
+  }
 }
 
 async function writeSlots(
   tx: Tx,
   productId: string,
   variant: BundleVariant,
-  {
-    create = [],
-    update = [],
-    delete: deleted = [],
-  }: ProductModel.slotOperations,
-  slotIds: string[] | undefined,
+  { deleted, slots }: SlotChanges,
   productOf: ProductOf,
 ) {
   if (deleted.length) {
@@ -245,37 +253,87 @@ async function writeSlots(
       .delete(bundleSlotTable)
       .where(inArray(bundleSlotTable.id, deleted));
   }
-  for (const { id, quantity, options } of update) {
-    if (quantity !== undefined) {
+  const dropped = slots.flatMap((slot) => slot.deleted);
+  if (dropped.length) {
+    await tx
+      .delete(bundleSlotOptionTable)
+      .where(inArray(bundleSlotOptionTable.id, dropped));
+  }
+  for (const { quantity, was } of slots) {
+    if (was && was.quantity !== quantity) {
       // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
       await tx
         .update(bundleSlotTable)
         .set({ quantity })
-        .where(eq(bundleSlotTable.id, id));
-    }
-    if (options) {
-      await writeOptions(tx, id, options, productOf);
+        .where(eq(bundleSlotTable.id, was.id));
     }
   }
-  const from = Math.max(-1, ...variant.slots.map((slot) => slot.position)) + 1;
-  const created = await insertSlots(
+  await placeSlots(
     tx,
-    productId,
-    [{ variantId: variant.id, slots: create, from }],
-    productOf,
-  );
-  const kept = new Map(
-    variant.slots.flatMap(({ id, position }) =>
-      deleted.includes(id) ? [] : [[id, position] as const],
+    slots.flatMap(({ was }, to) =>
+      was ? [{ id: was.id, from: variant.slots.indexOf(was), to }] : [],
     ),
   );
-  await placeSlots(tx, variant.id, [
-    ...(slotIds ?? [...kept.keys()]).map((id) => ({
-      id,
-      position: kept.get(id) as number,
-    })),
-    ...created.map((id, index) => ({ id, position: from + index })),
-  ]);
+  await insertSlots(
+    tx,
+    productId,
+    slots.flatMap(({ was, quantity, options }, position) =>
+      was
+        ? []
+        : [
+            {
+              variantId: variant.id,
+              quantity,
+              position,
+              options: options.map(({ option }) => option),
+            },
+          ],
+    ),
+    productOf,
+  );
+  const held = slots.flatMap(({ was: slot, options }) =>
+    slot ? options.map((one) => ({ ...one, slotId: slot.id })) : [],
+  );
+  await rechargeOptions(
+    tx,
+    held.flatMap(({ option, was }) => (was ? [{ id: was.id, option }] : [])),
+  );
+  await insertOptions(
+    tx,
+    held.filter(({ was }) => !was),
+    productOf,
+  );
+}
+
+async function dropSurcharges(tx: Tx, unpriced: string[]) {
+  if (!unpriced.length) {
+    return;
+  }
+  const slotOf = tx
+    .select({ id: bundleSlotOptionTable.id })
+    .from(bundleSlotOptionTable)
+    .innerJoin(
+      bundleSlotTable,
+      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+    )
+    .where(
+      and(
+        inArray(bundleSlotTable.bundleVariantId, unpriced),
+        notExists(
+          tx
+            .select({ variantId: priceTable.variantId })
+            .from(priceTable)
+            .where(
+              and(
+                eq(priceTable.variantId, bundleSlotTable.bundleVariantId),
+                eq(priceTable.priceListId, bundleOptionPriceTable.priceListId),
+              ),
+            ),
+        ),
+        eq(bundleSlotOptionTable.id, bundleOptionPriceTable.optionId),
+      ),
+    );
+  await tx.delete(bundleOptionPriceTable).where(exists(slotOf));
 }
 
 export async function writeBundleVariants(
@@ -287,6 +345,7 @@ export async function writeBundleVariants(
     update = [],
     delete: deleted = [],
   }: ProductModel.bundleVariantOperations,
+  changes: ContentChanges,
   productOf: ProductOf,
 ) {
   if (deleted.length) {
@@ -294,8 +353,7 @@ export async function writeBundleVariants(
       .delete(productVariantTable)
       .where(inArray(productVariantTable.id, deleted));
   }
-  const restocked: string[] = [];
-  for (const { id, prices, sku, slots, slotIds } of update) {
+  for (const { id, prices, sku } of update) {
     if (prices !== undefined || sku !== undefined) {
       // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
       await tx
@@ -303,12 +361,12 @@ export async function writeBundleVariants(
         .set({ sku, updatedAt: sql`CURRENT_TIMESTAMP` })
         .where(eq(productVariantTable.id, id));
     }
-    const variant = current.find((one) => one.id === id);
-    if ((slots || slotIds) && variant) {
-      await writeSlots(tx, productId, variant, slots ?? {}, slotIds, productOf);
-    }
-    if (slots) {
-      restocked.push(id);
+  }
+  for (const variant of current) {
+    const change = changes.get(variant.id);
+    if (change) {
+      // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
+      await writeSlots(tx, productId, variant, change, productOf);
     }
   }
   await writePrices(
@@ -317,6 +375,10 @@ export async function writeBundleVariants(
       prices ? [{ variantId: id, prices }] : [],
     ),
   );
+  await dropSurcharges(
+    tx,
+    update.flatMap(({ id, prices }) => (prices?.delete?.length ? [id] : [])),
+  );
   await renameBundleVariants(
     tx,
     update.flatMap(({ id, names }) =>
@@ -324,5 +386,8 @@ export async function writeBundleVariants(
     ),
   );
   const created = await insertBundleVariants(tx, productId, create, productOf);
-  return [...restocked, ...created];
+  return [
+    ...[...changes].flatMap(([id, change]) => (recomposed(change) ? [id] : [])),
+    ...created,
+  ];
 }

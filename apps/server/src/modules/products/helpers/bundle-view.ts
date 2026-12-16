@@ -54,14 +54,13 @@ export interface LoadedOption {
   collectionId: string | null;
   id: string;
   inventory: (Counted & { name: string }) | null;
-  priceDelta: number;
+  surcharges: LoadedPrice[];
   variant: (LoadedVariant & { product: LoadedProduct | null }) | null;
 }
 
 export interface LoadedSlot {
   id: string;
   options: LoadedOption[];
-  position: number;
   quantity: number;
 }
 
@@ -171,16 +170,17 @@ const cheapest = (option: LoadedOption): priceMap => {
 };
 
 function optionView(option: LoadedOption): BundleOption {
-  const { id, priceDelta, variant, inventory, collection } = option;
+  const { id, variant, inventory, collection } = option;
+  const surcharges = priceMapOf(option.surcharges);
   if (variant) {
-    return { id, ...pickView(variant, variant.product), priceDelta };
+    return { id, ...pickView(variant, variant.product), surcharges };
   }
   if (inventory) {
     return {
       id,
       inventoryId: inventory.id,
       inventoryName: inventory.name,
-      priceDelta,
+      surcharges,
       stockState: stockStateOf(unitsOf([{ quantityPerUnit: 1, inventory }])),
     };
   }
@@ -189,7 +189,7 @@ function optionView(option: LoadedOption): BundleOption {
     id,
     collectionId: picked.id,
     collectionName: textByLocale(picked.translations, "name"),
-    priceDelta,
+    surcharges,
     cheapestPrice: cheapest(option),
     variants: eligible(option)
       .map(({ variant: one, product }) => pickView(one, product))
@@ -201,12 +201,14 @@ function optionView(option: LoadedOption): BundleOption {
   };
 }
 
-const leastDelta = (options: LoadedOption[]) => {
+const leastSurcharge = (options: LoadedOption[], storeId: string) => {
   const open = options.filter(
     (option) => !option.collection || eligible(option).length,
   );
   return Math.min(
-    ...(open.length ? open : options).map((option) => option.priceDelta),
+    ...(open.length ? open : options).map(
+      ({ surcharges }) => priceMapOf(surcharges)[storeId] ?? 0,
+    ),
   );
 };
 
@@ -225,10 +227,12 @@ export function bundleVariantView(
   },
 ) {
   const choice = slots.some(({ options }) => isChoiceSlot(options));
-  const surcharge = slots.reduce(
-    (sum, { quantity, options }) => sum + quantity * leastDelta(options),
-    0,
-  );
+  const fromIn = (storeId: string, price: number) =>
+    slots.reduce(
+      (sum, { quantity, options }) =>
+        sum + quantity * leastSurcharge(options, storeId),
+      price,
+    );
   const valueIn = (storeId: string) => {
     let sum = 0;
     for (const { quantity, options } of slots) {
@@ -259,7 +263,7 @@ export function bundleVariantView(
       ? stateOf(fill.sellable ? null : 0, fill.low)
       : stockState,
     choice,
-    fromPrice: byStore((_, amount) => amount + surcharge),
+    fromPrice: byStore(fromIn),
     value: byStore((storeId) => valueIn(storeId)),
     slots: slots.map(({ options, ...slot }) => ({
       ...slot,

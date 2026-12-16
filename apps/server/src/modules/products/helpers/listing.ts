@@ -33,6 +33,7 @@ import { LISTED, PRICE_LISTED } from "../constants";
 import {
   choiceDraws,
   crossedChoicePacks,
+  leastSurcharges,
   lowFlipped,
   packStats,
   stockUses,
@@ -70,10 +71,6 @@ export function variantStates(
     .select({
       variantId: productVariantTable.id,
       productId: productVariantTable.productId,
-      surcharge: sql<number>`coalesce(max(${packs.surcharge}), 0)`.as(
-        "surcharge",
-      ),
-      alone: sql<boolean>`not ${productVariantTable.bundleOnly}`.as("alone"),
       sellable:
         sql<boolean>`case when ${choice} then bool_and(${packs.sellable}) else coalesce(bool_and(${drawnLeft} >= ${quantityPerUnit}), true) or coalesce(${readyLeft} >= 1, false) end`.as(
           "sellable",
@@ -108,12 +105,9 @@ export function variantStates(
     .as("variants");
 }
 
-export const shelfState = (
-  variants: ReturnType<typeof variantStates>,
-  scope = sql``,
-) =>
-  sql`case when not bool_or(${variants.sellable}) ${scope} then 'out'
-        when bool_or(not ${variants.sellable} or ${variants.low}) ${scope} then 'low'
+export const shelfState = (variants: ReturnType<typeof variantStates>) =>
+  sql`case when not bool_or(${variants.sellable}) then 'out'
+        when bool_or(not ${variants.sellable} or ${variants.low}) then 'low'
         else 'in' end`;
 
 export async function refreshListing(
@@ -142,8 +136,8 @@ export async function refreshListing(
     among,
     packStats(tx, among, fillChoices(draws)),
   );
-  const alone = sql`filter (where ${variants.alone})`;
-  const state = (scope?: SQL) => shelfState(variants, scope);
+  const surcharges = leastSurcharges(tx, among);
+  const price = sql`${priceTable.amount} + coalesce(${surcharges.least}, 0)`;
   const offers = tx
     .select({
       priceListId: sql<string>`${priceTable.priceListId}`.as(
@@ -153,20 +147,20 @@ export async function refreshListing(
       organizationId: sql<string>`min(${priceTable.organizationId})`.as(
         "offerOrganizationId",
       ),
-      variantCount: sql<number>`count(*) ${alone}`.as("offerVariantCount"),
-      priceMin:
-        sql<number>`min(${priceTable.amount} + ${variants.surcharge}) ${alone}`.as(
-          "offerPriceMin",
-        ),
-      priceMax:
-        sql<number>`max(${priceTable.amount} + ${variants.surcharge}) ${alone}`.as(
-          "offerPriceMax",
-        ),
+      variantCount: sql<number>`count(*)`.as("offerVariantCount"),
+      priceMin: sql<number>`min(${price})`.as("offerPriceMin"),
+      priceMax: sql<number>`max(${price})`.as("offerPriceMax"),
     })
     .from(variants)
     .innerJoin(priceTable, eq(priceTable.variantId, variants.variantId))
+    .leftJoin(
+      surcharges,
+      and(
+        eq(surcharges.variantId, variants.variantId),
+        eq(surcharges.priceListId, priceTable.priceListId),
+      ),
+    )
     .groupBy(priceTable.priceListId, variants.productId)
-    .having(sql`count(*) ${alone} > 0`)
     .as("offers");
   const offered = await tx
     .insert(priceListListingTable)
@@ -217,7 +211,6 @@ export async function refreshListing(
                     productVariantTable.productId,
                     priceListListingTable.productId,
                   ),
-                  not(productVariantTable.bundleOnly),
                 ),
               ),
           ),
@@ -229,10 +222,10 @@ export async function refreshListing(
     .select({
       productId: variants.productId,
       stockState:
-        sql<InventoryModel.stockState>`(case when bool_or(${variants.alone}) then ${state(alone)} else ${state()} end)::"StockState"`.as(
+        sql<InventoryModel.stockState>`(${shelfState(variants)})::"StockState"`.as(
           "salesStockState",
         ),
-      variantCount: sql<number>`count(*) ${alone}`.as("salesVariantCount"),
+      variantCount: sql<number>`count(*)`.as("salesVariantCount"),
     })
     .from(variants)
     .groupBy(variants.productId)

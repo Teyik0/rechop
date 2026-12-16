@@ -975,7 +975,6 @@ export const productVariantTable = pgTable(
     organizationId: tenant(),
     productId: uuid().notNull(),
     sku: text(),
-    bundleOnly: boolean().default(false).notNull(),
     readyStockId: uuid(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -998,9 +997,6 @@ export const productVariantTable = pgTable(
       name: "ProductVariant_readyStockId_fkey",
     }),
     unique("ProductVariant_readyStockId_key").on(table.readyStockId),
-    index("ProductVariant_bundleOnly_productId_idx")
-      .on(table.productId)
-      .where(sql`${table.bundleOnly}`),
     index("ProductVariant_productId_idx").on(table.productId, table.id),
     uniqueIndex("ProductVariant_organizationId_sku_key").on(
       table.organizationId,
@@ -1159,7 +1155,6 @@ export const bundleSlotOptionTable = pgTable(
     componentKind: productKind().default("SINGLE").notNull(),
     inventoryId: uuid(),
     collectionId: uuid(),
-    priceDelta: integer().default(0).notNull(),
     picks: boolean().default(false).notNull(),
   },
   (table) => [
@@ -1222,7 +1217,6 @@ export const bundleSlotOptionTable = pgTable(
       "BundleSlotOption_componentKind_check",
       sql`${table.componentKind} = 'SINGLE'`,
     ),
-    check("BundleSlotOption_priceDelta_check", sql`${table.priceDelta} >= 0`),
     check(
       "BundleSlotOption_picks_check",
       sql`${table.picks} = (${table.collectionId} is not null)`,
@@ -1235,6 +1229,10 @@ export const bundleSlotOptionTable = pgTable(
         table.collectionId,
       )
       .nullsNotDistinct(),
+    unique("BundleSlotOption_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
     unique("BundleSlotOption_id_slotId_picks_organizationId_key").on(
       table.id,
       table.slotId,
@@ -1533,6 +1531,41 @@ export const priceTable = pgTable(
     index("Price_variantId_idx").on(table.variantId),
     check(
       "Price_amount_check",
+      sql`${table.amount} between 0 and ${sql.raw(String(MAX_PRICE))}`,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const bundleOptionPriceTable = pgTable(
+  "BundleOptionPrice",
+  {
+    priceListId: uuid().notNull(),
+    optionId: uuid().notNull(),
+    organizationId: tenant(),
+    amount: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.priceListId, table.optionId],
+      name: "BundleOptionPrice_pkey",
+    }),
+    foreignKey({
+      columns: [table.priceListId, table.organizationId],
+      foreignColumns: [priceListTable.id, priceListTable.organizationId],
+      name: "BundleOptionPrice_priceListId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.optionId, table.organizationId],
+      foreignColumns: [
+        bundleSlotOptionTable.id,
+        bundleSlotOptionTable.organizationId,
+      ],
+      name: "BundleOptionPrice_optionId_fkey",
+    }).onDelete("cascade"),
+    index("BundleOptionPrice_optionId_idx").on(table.optionId),
+    check(
+      "BundleOptionPrice_amount_check",
       sql`${table.amount} between 0 and ${sql.raw(String(MAX_PRICE))}`,
     ),
     tenantRows(table),

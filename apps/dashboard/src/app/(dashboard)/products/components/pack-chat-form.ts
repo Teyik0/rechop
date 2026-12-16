@@ -26,7 +26,7 @@ export const packFormTool = {
     prompt: "Fill the pack form: ",
   },
   description:
-    "Fill the pack form open in the dashboard. It does not save: the user adds a cover image, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. Keep each price below what its items cost bought apart in that store. A slot with several options, or a collection, lets the customer choose. variants replaces every variant of the form. The result shows what the form now holds: check each variant's items and prices against the request, and call again only if one differs.",
+    "Fill the pack form open in the dashboard. It does not save: the user adds a cover image, reviews and saves it. Search each item once with search_pack_components and take its variantId, inventoryId or collectionId from the result: an item sold in the store is a product's variant, a stock is for packaging and items never sold apart. No other lookup is needed. collectionIds come from list_collections. Price each variant in the stores that sell it, with storeId from list_stores and the amount in the smallest unit of that store's currency: stores that share their prices (sharesPricesWith) take one price, so give it for one of them. Keep each price below what its items cost bought apart in that store. A slot with several options, or a collection, lets the customer choose; an option that costs more takes surcharges, one per store that prices the variant (0 where it is included), and the others none. variants replaces every variant of the form. The result shows what the form now holds: check each variant's items and prices against the request, and call again only if one differs.",
   schema: packForm,
 };
 
@@ -54,6 +54,9 @@ const foundByTarget = (pages: FoundComponents[], locale: languageCode) =>
       .map((option) => [targetKey(option.target), option]),
   );
 
+const amountsOf = (entries: PackForm["variants"][number]["prices"] = []) =>
+  Object.fromEntries(entries.map(({ storeId, amount }) => [storeId, amount]));
+
 const filledVariants = (
   variants: PackForm["variants"],
   found: Map<string, OptionDraft>,
@@ -70,9 +73,7 @@ const filledVariants = (
     ...newVariant(
       Object.fromEntries(names.map(({ locale, name }) => [locale, name])),
     ),
-    prices: Object.fromEntries(
-      prices.map(({ storeId, amount }) => [storeId, amount]),
-    ),
+    prices: amountsOf(prices),
     sku,
     slots: slots.map(({ quantity, options }) => ({
       key: crypto.randomUUID(),
@@ -84,7 +85,7 @@ const filledVariants = (
               {
                 ...option,
                 key: crypto.randomUUID(),
-                priceDelta: target.priceDelta ?? 0,
+                surcharges: amountsOf(target.surcharges),
               },
             ]
           : [];
@@ -126,10 +127,10 @@ export const packRecap = (variants: VariantDraft[]) => ({
     ),
     slots: variant.slots.map(({ quantity, options }) => ({
       quantity,
-      options: options.map(({ name, detail, priceDelta }) => ({
+      options: options.map(({ name, detail, surcharges }) => ({
         name,
         detail,
-        ...(priceDelta ? { priceDelta } : {}),
+        surcharges: priceEntries(surcharges),
       })),
     })),
   })),

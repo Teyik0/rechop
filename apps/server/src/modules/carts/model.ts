@@ -74,7 +74,6 @@ export type checkoutBody = UnwrapSchema<typeof checkoutBody>;
 export const LineIssue = t.Union([
   t.Literal("UNAVAILABLE"),
   t.Literal("INSUFFICIENT_STOCK"),
-  t.Literal("BUNDLE_ONLY"),
   t.Literal("CHOICE_INCOMPLETE"),
   t.Literal("CHOICE_UNAVAILABLE"),
 ]);
@@ -86,7 +85,7 @@ export const pickedChoice = t.ObjectClosed({
   quantity: t.Integer(),
   name: t.String(),
   variantName: t.Nullable(t.String()),
-  priceDelta: t.Integer(),
+  surcharge: t.Integer(),
 });
 export type LineIssue = UnwrapSchema<typeof LineIssue>;
 

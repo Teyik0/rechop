@@ -5,27 +5,20 @@ import {
   desc,
   EmptyFilter,
   eq,
-  exists,
   inArray,
-  ne,
   notExists,
-  or,
   sql,
 } from "drizzle-orm";
-import type { SQL } from "drizzle-orm";
 import type { PgSelect } from "drizzle-orm/pg-core";
 import { alias, QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
-  bundleSlotOptionTable,
-  bundleSlotTable,
   collectionProductTable,
   priceListListingTable,
   productListingTable,
   productSlugRedirectTable,
   productTable,
   productTranslationTable,
-  productVariantTable,
 } from "../../../../drizzle/schema";
 import { VersionConflict } from "../../errors";
 import {
@@ -82,7 +75,7 @@ export const componentProduct = {
   with: { translations: componentTexts, images: componentCover },
 } as const;
 
-export const variantPrices = {
+export const listPrices = {
   columns: { priceListId: true, amount: true },
   orderBy: { priceListId: "asc" },
   with: { stores: { columns: { id: true }, orderBy: { id: "asc" } } },
@@ -92,7 +85,7 @@ export const pickableVariant = {
   columns: { id: true, sku: true, productId: true },
   orderBy: { id: "asc" },
   with: {
-    prices: variantPrices,
+    prices: listPrices,
     attributeValues: {
       columns: { id: true },
       orderBy: { id: "asc" },
@@ -122,53 +115,7 @@ export const translatedIn = (locale: languageCode) =>
     eq(productTranslationTable.locale, locale),
   );
 
-const bundleOnlyVariants = (where?: SQL, counted = false) =>
-  new QueryBuilder()
-    .select(
-      counted
-        ? { count: sql<number>`count(*)::int` }
-        : { id: productVariantTable.id },
-    )
-    .from(productVariantTable)
-    .where(
-      and(
-        eq(productVariantTable.productId, productTable.id),
-        eq(productVariantTable.bundleOnly, true),
-        where,
-      ),
-    );
-
 const pack = alias(productTable, "pack");
-
-const publishedOffers = (where: SQL) =>
-  new QueryBuilder()
-    .select({ id: bundleSlotOptionTable.id })
-    .from(bundleSlotOptionTable)
-    .innerJoin(
-      bundleSlotTable,
-      eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
-    )
-    .innerJoin(pack, eq(pack.id, bundleSlotTable.bundleProductId))
-    .where(and(where, eq(pack.status, "PUBLISHED")));
-
-const unsold = and(
-  notExists(
-    publishedOffers(
-      eq(bundleSlotOptionTable.componentVariantId, productVariantTable.id),
-    ),
-  ),
-  or(
-    ne(productTable.status, "PUBLISHED"),
-    notExists(
-      publishedOffers(
-        sql`${bundleSlotOptionTable.collectionId} = any(array(${new QueryBuilder()
-          .select({ id: collectionProductTable.collectionId })
-          .from(collectionProductTable)
-          .where(eq(collectionProductTable.productId, productTable.id))}))`,
-      ),
-    ),
-  ),
-) as SQL;
 
 type SortKey =
   | NonNullable<ProductModel.getQuery["sortBy"]>
@@ -310,14 +257,6 @@ export const shelfColumns = {
   priceMax: priceListListingTable.priceMax,
 };
 
-export const bundleOnlyCounts = (counted: boolean) =>
-  counted
-    ? {
-        bundleOnlyCount: sql<number>`(${bundleOnlyVariants(undefined, true)})`,
-        unsoldCount: sql<number>`(${bundleOnlyVariants(unsold, true)})`,
-      }
-    : { bundleOnlyCount: sql<number>`0`, unsoldCount: sql<number>`0` };
-
 export const listingFilters = ({
   locale,
   name,
@@ -327,7 +266,6 @@ export const listingFilters = ({
   ids,
   stock,
   untranslated,
-  bundleOnly,
   store,
   assortment,
 }: Pick<
@@ -339,16 +277,12 @@ export const listingFilters = ({
   | "ids"
   | "stock"
   | "untranslated"
-  | "bundleOnly"
   | "assortment"
 > & { kind?: ProductModel.productKind; store?: StoreShelf }) =>
   and(
     productStatus && eq(productTable.status, productStatus),
     store && assortment
       ? carries(store, productTable.id, assortment === "in")
-      : undefined,
-    bundleOnly
-      ? exists(bundleOnlyVariants(bundleOnly === "unsold" ? unsold : undefined))
       : undefined,
     kind === "BUNDLE"
       ? sql`${productTable.id} = any(array(${new QueryBuilder()
@@ -427,11 +361,10 @@ const load = (
         columns: {
           id: true,
           sku: true,
-          bundleOnly: true,
         },
         orderBy: { id: "asc" },
         with: {
-          prices: variantPrices,
+          prices: listPrices,
           holders: {
             columns: {},
             with: {
@@ -491,13 +424,14 @@ const load = (
           },
           names: nameTexts,
           slots: {
-            columns: { id: true, quantity: true, position: true },
+            columns: { id: true, quantity: true },
             orderBy: { position: "asc" },
             with: {
               options: {
-                columns: { id: true, priceDelta: true, collectionId: true },
+                columns: { id: true, collectionId: true },
                 orderBy: { id: "asc" },
                 with: {
+                  surcharges: listPrices,
                   variant: {
                     ...pickableVariant,
                     with: {
@@ -624,8 +558,7 @@ export async function find(
           attributeValues: __,
           names,
           slots,
-          bundleOnly: ___,
-          bundles: ____,
+          bundles: ___,
           ready,
           ...variant
         }) => ({

@@ -45,7 +45,6 @@ type Held = readonly {
 type Refusal = { error: string; room?: number } | undefined;
 
 const ISSUE_CODES = {
-  BUNDLE_ONLY: "VARIANT_BUNDLE_ONLY",
   CHOICE_INCOMPLETE: "CHOICE_INCOMPLETE",
   CHOICE_UNAVAILABLE: "CHOICE_UNAVAILABLE",
   UNAVAILABLE: "VARIANT_NOT_AVAILABLE",

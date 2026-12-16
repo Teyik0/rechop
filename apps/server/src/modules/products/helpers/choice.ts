@@ -16,11 +16,13 @@ import type { SQL, SQLWrapper } from "drizzle-orm";
 import { alias, QueryBuilder, union, unionAll } from "drizzle-orm/pg-core";
 
 import {
+  bundleOptionPriceTable,
   bundleSlotOptionTable,
   bundleSlotTable,
   collectionProductTable,
   collectionTable,
   inventoryTable,
+  priceTable,
   productTable,
   productVariantTable,
   variantInventoryTable,
@@ -234,7 +236,6 @@ export function packStats(
   fills: Map<string, ChoiceFill>,
   name = "packs",
 ) {
-  const { collectionId } = bundleSlotOptionTable;
   const inPacks = and(
     eq(bundleSlotOptionTable.slotId, bundleSlotTable.id),
     among(bundleSlotTable.bundleProductId),
@@ -244,10 +245,6 @@ export function packStats(
       id: bundleSlotTable.id,
       variantId: bundleSlotTable.bundleVariantId,
       choice: choiceShape(bundleSlotOptionTable).as("slotChoice"),
-      surcharge:
-        sql`${bundleSlotTable.quantity} * coalesce(min(case when ${pickable(collectionId)} then ${bundleSlotOptionTable.priceDelta} end), min(${bundleSlotOptionTable.priceDelta}))`.as(
-          "slotSurcharge",
-        ),
     })
     .from(bundleSlotTable)
     .innerJoin(bundleSlotOptionTable, inPacks)
@@ -266,13 +263,54 @@ export function packStats(
         `${name}Sellable`,
       ),
       low: sql<boolean>`${listed((fill) => fill.low)}`.as(`${name}Low`),
-      surcharge: sql<number>`sum(${shapes.surcharge})::int`.as(
-        `${name}Surcharge`,
-      ),
     })
     .from(shapes)
     .groupBy(shapes.variantId)
     .as(name);
+}
+
+export function leastSurcharges(tx: Pick<Tx, "select">, among: Among) {
+  const { collectionId, id } = bundleSlotOptionTable;
+  const charged = sql`coalesce(${bundleOptionPriceTable.amount}, 0)`;
+  const charges = tx
+    .select({
+      variantId: bundleSlotTable.bundleVariantId,
+      priceListId: priceTable.priceListId,
+      least:
+        sql<number>`${bundleSlotTable.quantity} * coalesce(min(case when ${pickable(collectionId)} then ${charged} end), min(${charged}))`.as(
+          "slotLeast",
+        ),
+    })
+    .from(bundleSlotTable)
+    .innerJoin(
+      bundleSlotOptionTable,
+      and(
+        eq(bundleSlotOptionTable.slotId, bundleSlotTable.id),
+        among(bundleSlotTable.bundleProductId),
+      ),
+    )
+    .innerJoin(
+      priceTable,
+      eq(priceTable.variantId, bundleSlotTable.bundleVariantId),
+    )
+    .leftJoin(
+      bundleOptionPriceTable,
+      and(
+        eq(bundleOptionPriceTable.optionId, id),
+        eq(bundleOptionPriceTable.priceListId, priceTable.priceListId),
+      ),
+    )
+    .groupBy(bundleSlotTable.id, priceTable.priceListId)
+    .as("charges");
+  return tx
+    .select({
+      variantId: sql<string>`${charges.variantId}`.as("chargedVariantId"),
+      priceListId: sql<string>`${charges.priceListId}`.as("chargedListId"),
+      least: sql<number>`sum(${charges.least})::int`.as("least"),
+    })
+    .from(charges)
+    .groupBy(charges.variantId, charges.priceListId)
+    .as("surcharges");
 }
 
 export function stockUses(tx: Pick<Tx, "select">, inventoryIds?: string[]) {

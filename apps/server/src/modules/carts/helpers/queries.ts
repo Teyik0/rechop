@@ -16,11 +16,7 @@ import { giftOf, isGift } from "../../discounts/helpers/engine";
 import type { Offers } from "../../discounts/helpers/redeem";
 import { readOffers } from "../../discounts/helpers/redeem";
 import type { languageCode } from "../../locales/model";
-import {
-  ChoiceIncomplete,
-  ChoiceUnavailable,
-  VariantBundleOnly,
-} from "../../orders/errors";
+import { ChoiceIncomplete, ChoiceUnavailable } from "../../orders/errors";
 import type { Plan } from "../../orders/helpers/bundles";
 import type { CartItem } from "../../orders/helpers/cart";
 import {
@@ -189,7 +185,7 @@ const issueOf = (issue: Error | undefined): CartModel.LineIssue | null => {
   if (issue instanceof ChoiceUnavailable) {
     return "CHOICE_UNAVAILABLE";
   }
-  return issue instanceof VariantBundleOnly ? "BUNDLE_ONLY" : "UNAVAILABLE";
+  return "UNAVAILABLE";
 };
 
 const choicesView = (plan: Plan | undefined) =>
@@ -200,7 +196,7 @@ const choicesView = (plan: Plan | undefined) =>
     quantity: child.perPack,
     name: child.productName,
     variantName: child.label,
-    priceDelta: child.priceDelta,
+    surcharge: child.surcharge,
   }));
 
 const contentsView = (plan: Plan | undefined) =>

@@ -5,6 +5,7 @@ import { alias, union } from "drizzle-orm/pg-core";
 import {
   bundleSlotOptionTable,
   bundleSlotTable,
+  collectionProductTable,
   productTable,
   productVariantTable,
   variantInventoryTable,
@@ -13,6 +14,7 @@ import { patchProblem } from "../../errors";
 import { stockLocation } from "../../locations/helpers/queries";
 import type { PricedVariants } from "../../price-lists/helpers/prices";
 import { lockPricedStores } from "../../price-lists/helpers/queries";
+import type { References } from "../../shared";
 import { RELINKED } from "../constants";
 import { ProductInBundle } from "../errors";
 import type * as ProductModel from "../model";
@@ -206,6 +208,42 @@ export async function bundleLinks(
         inArray(bundleSlotOptionTable.componentProductId, productIds),
       ),
     );
+}
+
+export async function packedProducts(
+  tx: Pick<Tx, "selectDistinct">,
+  products: { collections?: References; id: string }[],
+) {
+  const { componentProductId, collectionId } = bundleSlotOptionTable;
+  const member = collectionProductTable;
+  const ids = products.map(({ id }) => id);
+  const joined = products.flatMap(({ collections }) => collections?.add ?? []);
+  const components = await tx
+    .selectDistinct({ id: componentProductId })
+    .from(bundleSlotOptionTable)
+    .where(inArray(componentProductId, ids));
+  const members = await tx
+    .selectDistinct({ id: member.productId, collectionId: member.collectionId })
+    .from(member)
+    .innerJoin(bundleSlotOptionTable, eq(collectionId, member.collectionId))
+    .where(inArray(member.productId, ids));
+  const offered = joined.length
+    ? await tx
+        .selectDistinct({ id: collectionId })
+        .from(bundleSlotOptionTable)
+        .where(inArray(collectionId, joined))
+    : [];
+  const held = new Set(components.map(({ id }) => id));
+  const offers = new Set(offered.map(({ id }) => id));
+  return new Set(
+    products.flatMap(({ id, collections: { add = [], remove = [] } = {} }) =>
+      held.has(id) ||
+      add.some((one) => offers.has(one)) ||
+      members.some((one) => one.id === id && !remove.includes(one.collectionId))
+        ? [id]
+        : [],
+    ),
+  );
 }
 
 export type BundleLink = Awaited<ReturnType<typeof bundleLinks>>[number];

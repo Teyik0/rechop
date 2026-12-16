@@ -74,10 +74,7 @@ export const stockDraft = t.Object({
       key: t.Optional(t.String()),
       deleted: t.Boolean(),
       attributeValueIds: t.Array(t.String()),
-      prices: t.Record(t.String(), PriceListModel.amount, {
-        minProperties: 1,
-      }),
-      bundleOnly: t.Boolean(),
+      prices: t.Record(t.String(), PriceListModel.amount),
       links: t.Array(
         t.Object({
           stock: t.String(),
@@ -204,12 +201,11 @@ export const stockDraftOf = (product?: Product): StockDraft => {
     return { layout: "VARIANT", dimension: "COUNT", stocks: [], variants: [] };
   }
   const variants = product.variants.map(
-    ({ id, prices, stock, attributeValues, bundleOnly }) => ({
+    ({ id, prices, stock, attributeValues }) => ({
       id,
       deleted: false,
       attributeValueIds: attributeValues.map((value) => value.id),
       prices,
-      bundleOnly,
       links: (stock ?? []).map(({ inventoryId, quantityPerUnit }) => ({
         stock: inventoryId,
         quantityPerUnit,
@@ -251,7 +247,6 @@ export const newRow = (): Row => ({
   deleted: false,
   attributeValueIds: [],
   prices: {},
-  bundleOnly: false,
   links: [],
 });
 
@@ -624,7 +619,6 @@ export function stockOperations(product: Product, draft: StockDraft) {
     }
     const fields = {
       ...withEdits(was.prices, row.prices),
-      ...(row.bundleOnly !== was.bundleOnly && { bundleOnly: row.bundleOnly }),
       ...(row.attributeValueIds.toSorted().join() !==
         was.attributeValueIds.toSorted().join() && {
         attributeValueIds: row.attributeValueIds,
@@ -658,7 +652,6 @@ export function stockOperations(product: Product, draft: StockDraft) {
           attributeValueIds: row.attributeValueIds,
           prices: priceEntries(row.prices),
           stock: linksOf(row),
-          ...(row.bundleOnly && { bundleOnly: true }),
         })),
       delete: draft.variants.flatMap(({ id, deleted }) =>
         id && deleted ? [id] : [],
@@ -679,7 +672,6 @@ export const postBodyOf = (
       attributeValueIds: row.attributeValueIds,
       prices: priceEntries(row.prices),
       stock: linksOf(row),
-      ...(row.bundleOnly && { bundleOnly: true }),
     })),
   };
 };

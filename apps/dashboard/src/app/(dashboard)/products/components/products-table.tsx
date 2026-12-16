@@ -25,14 +25,9 @@ import {
   TableHeader,
   TableRow,
 } from "@rechop/ui/components/table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@rechop/ui/components/tooltip";
 import { useInfiniteQuery } from "@teyik0/furin/client";
 import { Link, useRouter } from "@teyik0/furin/link";
-import { CircleAlertIcon, PackageIcon, PencilIcon } from "lucide-react";
+import { PackageIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
 
 import type { SortOption } from "../../../../components/filters";
@@ -125,46 +120,8 @@ function Stock({
 const plural = (count: number, noun: string) =>
   `${count} ${noun}${count === 1 ? "" : "s"}`;
 
-const variantsText = ({
-  variantCount,
-  bundleOnlyCount,
-}: ProductModel.productListItem) => {
-  const total = variantCount + bundleOnlyCount;
-  if (!total) {
-    return "No variants";
-  }
-  return bundleOnlyCount
-    ? `${plural(total, "variant")} · ${bundleOnlyCount} pack only`
-    : plural(total, "variant");
-};
-
-function NotForSale({
-  unsoldCount,
-}: Pick<ProductModel.productListItem, "unsoldCount">) {
-  if (!unsoldCount) {
-    return null;
-  }
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Badge
-            className="bg-destructive/10 text-destructive dark:bg-destructive/20 relative z-10"
-            render={<button type="button" />}
-          />
-        }
-      >
-        <CircleAlertIcon data-icon="inline-start" />
-        Not for sale
-      </TooltipTrigger>
-      <TooltipContent>
-        {unsoldCount === 1
-          ? "1 pack-only variant is in no published pack: nobody can buy it."
-          : `${unsoldCount} pack-only variants are in no published pack: nobody can buy them.`}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
+const variantsText = ({ variantCount }: ProductModel.productListItem) =>
+  variantCount ? plural(variantCount, "variant") : "No variants";
 
 export function CategoryFilter({
   categories,
@@ -513,12 +470,9 @@ export function ProductsTable({
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge className={STATUS_BADGE[product.status]}>
-                      {label(product.status)}
-                    </Badge>
-                    <NotForSale {...product} />
-                  </div>
+                  <Badge className={STATUS_BADGE[product.status]}>
+                    {label(product.status)}
+                  </Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground hidden md:table-cell">
                   {product.kind === "BUNDLE" ? (
