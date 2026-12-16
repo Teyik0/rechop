@@ -1,0 +1,30 @@
+apps/server/src/modules/stores/service.ts
+  s_0ebe6a9e536a9b::t_864b3b8555a11f 62-108,124-198
+  s_0ebe6a9e536a9b::t_2acaa59ae23d1a 202,204-211
+apps/server/tests/store-prices.test.ts
+  s_0ebe6a9e536a9b::t_864b3b8555a11f 1368-1369
+  s_0ebe6a9e536a9b::t_a97c1113d44f9f 1323
+  s_0ebe6a9e536a9b::t_b4c09049fa71e7 38,996-1044,1046-1049,1256-1284,1289-1317,1320-1321,1325-1328,1364
+  s_0ebe6a9e536a9b::t_59f932fc9601d7 1285-1288,1318-1319,1322,1324,1329-1363,1365-1367
+apps/server/src/modules/price-lists/helpers/queries.ts
+  s_0ebe6a9e536a9b::t_5d8dc8d5cffefa 226,229-232,236-243,245
+apps/server/tests/cdn.test.ts
+  s_0ebe6a9e536a9b::t_b4c09049fa71e7 15,25,321-342
+  s_0ebe6a9e536a9b::t_358279eea89dac 343-344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "35eae261d336e89c7a2917a0d565a36151f80471",
+  "prompts": {},
+  "sessions": {
+    "s_0ebe6a9e536a9b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "105795b3-5675-4bdc-92cc-2e12ca92f4d5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
