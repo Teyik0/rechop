@@ -1,0 +1,21 @@
+apps/server/tests/inventories.test.ts
+  s_241af165de7891::t_55890948e17160 326,346-351
+apps/server/tests/locations.test.ts
+  s_241af165de7891::t_5f09c370844505 126,134,1167-1212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7831d8ab44331efa482cbe3644c12ffb67c622c2",
+  "prompts": {},
+  "sessions": {
+    "s_241af165de7891": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9b0fd9b0-bab6-4018-b1ed-690994ce4778",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
