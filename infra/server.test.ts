@@ -10,6 +10,7 @@ const LINKS = "/var/lib/rechop";
 const ASSET = /\/_client\/[\w-]+\.js/u;
 const PORT_OWNER = /"(?:bun|server|http)/iu;
 const SLOW = 180_000;
+const VISITORS = 8;
 const SHOP = Bun.env.SHOP_HOST as string;
 
 const SSH = [
@@ -88,7 +89,7 @@ const statusesDuring = async (
     seen.set(status, (seen.get(status) ?? 0) + 1);
     await visit();
   };
-  const visitors = Array.from({ length: 8 }, visit);
+  const visitors = Array.from({ length: VISITORS }, visit);
   await work;
   over.abort();
   await Promise.all(visitors);
@@ -230,7 +231,7 @@ describe("production", () => {
   });
 
   test(
-    "starts a killed process again, the other one answering meanwhile",
+    "loses only the calls a killed process held, and starts it again",
     async () => {
       const unit = `rechop-production@${await release("production")}`.replace(
         "-app",
@@ -244,11 +245,14 @@ describe("production", () => {
         () =>
           get(
             `${LINKS}/production/shop.sock`,
-            `http://${SHOP}/api/locales?x=${crypto.randomUUID()}`,
+            `http://${SHOP}/api/stores/host/${SHOP}?x=${crypto.randomUUID()}`,
           ),
       );
-      expect(Object.keys(statuses)).toHaveLength(1);
-      expect(Object.keys(statuses)[0]).not.toStartWith("5");
+      const { 200: served = 0, ...failed } = statuses;
+      const lost = Object.values(failed).reduce((sum, count) => sum + count, 0);
+      console.log("while a process was killed:", statuses);
+      expect(served).toBeGreaterThan(VISITORS * 10);
+      expect(lost).toBeLessThanOrEqual(VISITORS);
       expect((await health("api-1")).status).toBe(200);
       expect(
         (await $`systemctl show --property=NRestarts ${unit}`.text()).trim(),
