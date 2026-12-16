@@ -123,7 +123,7 @@ const createProduct = async (
   return { id: data.id, variantId: variant.id, inventoryId: inventory.id };
 };
 
-const openShop = async (stockPoolId?: string) => {
+const openShop = async (stockPoolId?: string, ownPrices = false) => {
   const handle = `shop-${randomLowerString(10)}`;
   const { data: store, error } = await stores.post({
     name: `Shop ${handle}`,
@@ -131,7 +131,7 @@ const openShop = async (stockPoolId?: string) => {
     locales: [LOCALE],
     defaultLocale: LOCALE,
     currency: "EUR",
-    prices: { shareWith: spiceWorldStoreId },
+    ...(!ownPrices && { prices: { shareWith: spiceWorldStoreId } }),
     ...(stockPoolId && { stockPoolId }),
   });
   expect(error).toBeNull();
@@ -1156,6 +1156,52 @@ describe.concurrent("Stock locations", () => {
     const { stale } = await recordPurges(() =>
       inventories({ id: full.id }).patch({ adjust: -10 }),
     );
+    expect(stale).toEqual(
+      [
+        `org:${testDb.shopOrganizationId}:products`,
+        `product:${data.id}`,
+      ].toSorted(),
+    );
+  });
+
+  test("purges the shop lists when a threshold turns low the only variant a store prices, while its product stays low", async () => {
+    const [category, pro] = await Promise.all([
+      createTestCategory({ testDb, attributeCount: 1 }),
+      openShop(undefined, true),
+    ]);
+    const values = category.attributes[0]?.values ?? [];
+    const { data, error } = await products.post({
+      translations: translated(`poivre ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      categoryId: category.id,
+      images: [{ position: 0, file: file(image) }],
+      ...ownStock([
+        {
+          prices: [...priced(500), { storeId: pro.id, amount: 400 }],
+          inventory: { quantity: 10, lowStockAt: 0 },
+          attributeValueIds: [values[0]?.id ?? ""],
+        },
+        {
+          prices: priced(500),
+          inventory: { quantity: 2, lowStockAt: 5 },
+          attributeValueIds: [values[1]?.id ?? ""],
+        },
+      ]),
+    });
+    expect(error).toBeNull();
+    expectSingle(data);
+    const sold = data.inventories.find(({ lowStockAt }) => lowStockAt === 0);
+    expectDefined(sold);
+    expect(await stateIn(pro, data.id)).toBe("in");
+    const listing = async () =>
+      (await products({ id: data.id }).get(query)).data?.stockState;
+    expect(await listing()).toBe("low");
+
+    const { stale } = await recordPurges(() =>
+      inventories({ id: sold.id }).patch({ lowStockAt: 10 }),
+    );
+    expect(await stateIn(pro, data.id)).toBe("low");
+    expect(await listing()).toBe("low");
     expect(stale).toEqual(
       [
         `org:${testDb.shopOrganizationId}:products`,
