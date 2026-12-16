@@ -9,7 +9,6 @@ import {
   inArray,
   ne,
   not,
-  or,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -224,18 +223,26 @@ export async function lockPricedProducts(
   priceListIds: readonly string[],
   also: readonly string[] = [],
 ) {
-  const priced = priceListIds.length
-    ? inArray(productTable.id, pricedProducts(tx, priceListIds))
-    : undefined;
-  if (!(priced || also.length)) {
+  if (!(priceListIds.length || also.length)) {
     return new Set<string>();
   }
+  const listed = tx
+    .select({ id: productTable.id })
+    .from(productTable)
+    .where(inArray(productTable.id, [...also]));
   const found = await tx
     .select({ id: productTable.id })
     .from(productTable)
-    .where(or(priced, also.length ? inArray(productTable.id, also) : undefined))
+    .where(
+      inArray(
+        productTable.id,
+        priceListIds.length
+          ? pricedProducts(tx, priceListIds).union(listed)
+          : listed,
+      ),
+    )
     .orderBy(asc(productTable.id))
-    .for(priced ? "no key update" : "key share");
+    .for(priceListIds.length ? "no key update" : "key share");
   return new Set(found.map(({ id }) => id));
 }
 
