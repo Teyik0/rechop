@@ -32,7 +32,7 @@ export const inventoryRouter = new Elysia({
       mcp: {
         name: "list_inventories",
         description:
-          "List stock inventories with quantity, reserved and low-stock threshold. Filter by out or low stock, shared or product-owned, selling or idle.",
+          "List stock inventories with quantity, reserved and low-stock threshold. Filter by out or low stock, shared or product-owned, selling or idle. Without locationId the figures are totals over every location; with it (list_locations), only the stocks that location holds or has held, with its own quantity, reserved and state.",
       },
     },
     async ({ query, organizationId }) =>
@@ -47,7 +47,7 @@ export const inventoryRouter = new Elysia({
       mcp: {
         name: "inventory_facets",
         description:
-          "Count inventories by stock state, owner and sale activity for the filters.",
+          "Count inventories by stock state, owner and sale activity for the filters, over every location or at locationId alone.",
       },
     },
     async ({ query, organizationId }) =>
@@ -255,6 +255,7 @@ export const inventoryRouter = new Elysia({
         invalidate("/stores/:storeId/products");
         invalidate("/products/facets");
         invalidate("/inventories");
+        invalidate("/inventories/facets");
         invalidate("/inventories/:id");
         invalidate("/inventories/:id/levels");
         invalidate("/inventories/assembly/:variantId");

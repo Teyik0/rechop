@@ -50,13 +50,19 @@ export function StockProducts({ query }: { query: StocksQuery }) {
         className="gap-0 rounded-xl border data-[side=right]:inset-y-2 data-[side=right]:right-2 data-[side=right]:h-auto data-[side=right]:w-[calc(100%-1rem)] data-[side=right]:sm:max-w-md"
         overlay={false}
       >
-        {id ? <Loaded id={id} key={id} /> : null}
+        {id ? <Loaded id={id} key={id} locationId={query.locationId} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function Loaded({ id }: { id: string }) {
+function Loaded({
+  id,
+  locationId,
+}: {
+  id: string;
+  locationId: string | undefined;
+}) {
   const { data: stock, error } = useQuery(api.inventories({ id }).get.live());
   const products = useInfiniteQuery(
     (index) =>
@@ -200,7 +206,7 @@ function Loaded({ id }: { id: string }) {
             </Button>
           }
         />
-        <Restock stock={stock} />
+        <Restock locationId={locationId} stock={stock} />
       </SheetFooter>
     </>
   );

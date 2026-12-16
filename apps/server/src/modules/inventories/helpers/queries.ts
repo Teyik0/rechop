@@ -2,21 +2,25 @@ import type { Tx } from "@rechop/server/lib/db";
 import type { SQL, SQLWrapper } from "drizzle-orm";
 import {
   and,
+  asc,
   count,
   countDistinct,
   eq,
   ilike,
   isNotNull,
   isNull,
+  notExists,
   or,
   sql,
 } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { QueryBuilder, unionAll } from "drizzle-orm/pg-core";
+import { alias, QueryBuilder, unionAll } from "drizzle-orm/pg-core";
 
 import {
   imageTable,
+  inventoryLevelTable,
   inventoryTable,
+  locationTable,
   productTranslationTable,
   productVariantTable,
   variantInventoryTable,
@@ -28,12 +32,65 @@ import { likePattern } from "../../shared";
 import { URGENCY } from "../constants";
 import type * as InventoryModel from "../model";
 
-export const { productId, urgency } = inventoryTable;
-export const state = sql<
-  InventoryModel.inventoryResult["state"]
->`case ${urgency} when 0 then 'out' when 1 then 'low' else 'in' end`;
-export const inState = (value: keyof typeof URGENCY) =>
-  eq(urgency, URGENCY[value]);
+export const { productId } = inventoryTable;
+
+interface Figures {
+  left: SQL<number>;
+  reserved: SQL<number>;
+  urgency: SQL<number>;
+}
+
+export interface StockView extends Figures {
+  held?: SQL;
+  join?: SQL;
+}
+
+const everywhere: StockView = {
+  left: available,
+  reserved: sql`${inventoryTable.reserved}`,
+  urgency: sql`${inventoryTable.urgency}`,
+};
+
+export const levelHere = alias(inventoryLevelTable, "levelHere");
+const leftHere = sql<number>`coalesce(${levelHere.onHand} - ${levelHere.reserved}, 0)`;
+const urgencyHere = sql<number>`case
+  when ${leftHere} < coalesce(${inventoryTable.minPerUnit}, 1) then 0
+  when ${leftHere} <= ${inventoryTable.lowStockAt} or ${leftHere} < coalesce(${inventoryTable.maxPerUnit}, 0) then 1
+  else 2 end`;
+const heldHere = isNotNull(levelHere.inventoryId);
+const heldNowhere = notExists(
+  new QueryBuilder()
+    .select({ id: inventoryLevelTable.inventoryId })
+    .from(inventoryLevelTable)
+    .where(eq(inventoryLevelTable.inventoryId, inventoryTable.id)),
+);
+
+export async function viewOf(
+  tx: Pick<Tx, "select">,
+  locationId: string | undefined,
+): Promise<StockView> {
+  if (!locationId) {
+    return everywhere;
+  }
+  const [first] = await tx
+    .select({ id: locationTable.id })
+    .from(locationTable)
+    .orderBy(asc(locationTable.createdAt), asc(locationTable.id))
+    .limit(1);
+  return {
+    held: first?.id === locationId ? or(heldHere, heldNowhere) : heldHere,
+    join: and(
+      eq(levelHere.inventoryId, inventoryTable.id),
+      eq(levelHere.locationId, locationId),
+    ),
+    left: leftHere,
+    reserved: sql`coalesce(${levelHere.reserved}, 0)`,
+    urgency: urgencyHere,
+  };
+}
+
+export const inState = (view: StockView, value: keyof typeof URGENCY) =>
+  eq(view.urgency, URGENCY[value]);
 export const tally = (where: SQL | undefined = sql`true`) =>
   sql<number>`(count(*) filter (where ${where ?? sql`true`}))::int`;
 
@@ -104,7 +161,7 @@ export const coverOf = (owner: AnyPgColumn) =>
     .as("cover");
 const stockCover = coverOf(productId);
 
-export const stocks = (tx: Pick<Tx, "select">) =>
+const stocks = (tx: Pick<Tx, "select">, figures: Figures) =>
   tx
     .select({
       id: inventoryTable.id,
@@ -114,11 +171,13 @@ export const stocks = (tx: Pick<Tx, "select">) =>
       productImg: stockCover.urlThumb,
       name: inventoryTable.name,
       dimension: inventoryTable.dimension,
-      quantity: available.mapWith(Number),
-      reserved: inventoryTable.reserved,
+      quantity: figures.left.mapWith(Number),
+      reserved: figures.reserved.mapWith(Number),
       lowStockAt: inventoryTable.lowStockAt,
       maxPerUnit: inventoryTable.maxPerUnit,
-      state,
+      state: sql<
+        InventoryModel.inventoryResult["state"]
+      >`case ${figures.urgency} when 0 then 'out' when 1 then 'low' else 'in' end`,
       selling: inventoryTable.selling,
       usedBy: { products: usedBy.products, variants: usedBy.variants },
     })
@@ -128,7 +187,40 @@ export const stocks = (tx: Pick<Tx, "select">) =>
     .crossJoinLateral(usedBy)
     .$dynamic();
 
+export async function listStocks(
+  tx: Pick<Tx, "select">,
+  view: StockView,
+  { skip, take, where }: { skip: number; take: number; where?: SQL },
+) {
+  const picked = tx
+    .select({
+      id: inventoryTable.id,
+      left: view.left.as("left"),
+      reserved: view.reserved.as("reserved"),
+      urgency: view.urgency.as("urgency"),
+    })
+    .from(inventoryTable)
+    .$dynamic();
+  const page = (view.join ? picked.leftJoin(levelHere, view.join) : picked)
+    .where(and(view.held, where))
+    .orderBy(view.urgency, asc(inventoryTable.name), asc(inventoryTable.id))
+    .limit(take)
+    .offset(skip)
+    .as("page");
+  return (await stocks(tx, {
+    left: sql`${page.left}`,
+    reserved: sql`${page.reserved}`,
+    urgency: sql`${page.urgency}`,
+  })
+    .innerJoin(page, eq(page.id, inventoryTable.id))
+    .orderBy(
+      page.urgency,
+      asc(inventoryTable.name),
+      asc(inventoryTable.id),
+    )) as InventoryModel.inventoryResult[];
+}
+
 export async function find(id: string, tx: Pick<Tx, "select">) {
-  const [stock] = await stocks(tx).where(eq(inventoryTable.id, id));
+  const [stock] = await stocks(tx, everywhere).where(eq(inventoryTable.id, id));
   return stock as InventoryModel.inventoryResult | undefined;
 }

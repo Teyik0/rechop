@@ -75,6 +75,14 @@ export const getQuery = t.ObjectClosed({
   state: t.Optional(t.Union([t.Literal("out"), t.Literal("low")])),
   owner: t.Optional(t.Union([t.Literal("shared"), t.Literal("product")])),
   sale: t.Optional(t.Union([t.Literal("selling"), t.Literal("idle")])),
+  locationId: t.Optional(
+    t.String({
+      format: "uuid",
+      pattern: UUID_PATTERN,
+      description:
+        "Only the stocks this location holds or has held, with what it holds of each: quantity, reserved and state are those of the location. The first location also lists the stocks no location has held yet.",
+    }),
+  ),
   skip,
   take: take(25),
 });
@@ -82,7 +90,7 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const facetsQuery = t.Pick(
   getQuery,
-  ["name", "state", "owner", "sale"],
+  ["name", "state", "owner", "sale", "locationId"],
   {
     additionalProperties: false,
   },
