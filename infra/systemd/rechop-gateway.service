@@ -1,0 +1,25 @@
+[Unit]
+Description=Rechop previews gateway
+StartLimitIntervalSec=0
+
+[Service]
+User=rechop-preview
+Slice=rechop-preview.slice
+Environment=SOCKET_PATH=/run/rechop/gateway/http.sock
+ExecStart=/usr/local/bin/bun /opt/rechop/infra/gateway.ts
+RuntimeDirectory=rechop/gateway
+RuntimeDirectoryMode=0750
+UMask=0007
+Restart=always
+RestartSec=1
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -11,10 +11,6 @@ import {
   Text,
 } from "react-email";
 
-const baseUrl = process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL}`
-  : "http://localhost:4172";
-
 function ChangeEmailVerification({
   newEmail,
   verifyLink,
@@ -63,14 +59,6 @@ function ChangeEmailVerification({
               <Text className="text-left text-base leading-6 text-[#525f7f]">
                 Si vous n'avez pas demandé ce changement, veuillez ignorer cet
                 email et contacter notre support immédiatement.
-              </Text>
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Si vous avez des questions, n'hésitez pas à nous contacter sur
-                notre{" "}
-                <Link className="text-[#556cd6]" href={`${baseUrl}/support`}>
-                  formulaire de support
-                </Link>
-                .
               </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
                 — L'équipe Rechop

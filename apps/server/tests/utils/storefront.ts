@@ -11,7 +11,6 @@ const REVALIDATE = "http://storefront/_internal/revalidate";
 const SOCKET = "/tests/storefront.sock";
 
 Bun.env.STOREFRONT_SOCKET = SOCKET;
-Bun.env.VERCEL_ENV = "preview";
 
 const isHost = (tag: string) => tag.startsWith("host:");
 

@@ -1,0 +1,31 @@
+name: Run on the server
+description: Runs a rechop-deploy command through the tunnel. Needs SERVER_SSH_KEY and the TUNNEL_SERVICE_TOKEN_* of Cloudflare Access in the job's environment
+inputs:
+  command:
+    description: The rechop-deploy command
+    required: true
+  archive:
+    description: File sent on stdin
+    default: /dev/null
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        if ! command -v cloudflared >/dev/null; then
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o "$RUNNER_TEMP/cloudflared.deb"
+          sudo dpkg --install "$RUNNER_TEMP/cloudflared.deb" >/dev/null
+        fi
+
+    - shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+        ARCHIVE: ${{ inputs.archive }}
+      run: |
+        key=$(mktemp)
+        trap 'rm "$key" "$key.hosts"' EXIT
+        printf '%s\n' "$SERVER_SSH_KEY" >"$key"
+        printf 'ssh.%s %s\n' "$DOMAIN" "$SERVER_HOST_KEY" >"$key.hosts"
+        ssh -i "$key" -o BatchMode=yes -o UserKnownHostsFile="$key.hosts" -o ServerAliveInterval=15 \
+          -o ProxyCommand='cloudflared access ssh --hostname %h' \
+          "rechop-deploy@ssh.$DOMAIN" "$COMMAND" <"$ARCHIVE"

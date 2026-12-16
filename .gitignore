@@ -40,8 +40,9 @@
 .DS_Store
 **/*.pem
 
-# Vercel
-**/.vercel
+# Keys of the deploy accesses (infra/README.md)
+infra/deploy-production*
+infra/deploy-preview*
 
 # SST
 **/.sst

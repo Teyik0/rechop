@@ -1,0 +1,38 @@
+# Installed twice by setup.sh, as rechop-production@ and rechop-preview@: SCOPE is the only difference.
+# One instance is one process of one release: production-<release>-api-1, pr-80-<release>-shop...
+[Unit]
+Description=Rechop %i
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=rechop-SCOPE
+Slice=rechop-SCOPE.slice
+# COMMAND and the secrets, written by deploy.ts and read by systemd as root.
+EnvironmentFile=/etc/rechop/%i.env
+Environment=SOCKET_PATH=/run/rechop/%i/http.sock
+ExecStart=/usr/bin/env $COMMAND
+# Emptied before each start: a socket left by a crash would fail the next one with EADDRINUSE.
+RuntimeDirectory=rechop/%i
+RuntimeDirectoryMode=0750
+UMask=0007
+Restart=always
+RestartSec=1
+TimeoutStopSec=45
+MemoryMax=1G
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

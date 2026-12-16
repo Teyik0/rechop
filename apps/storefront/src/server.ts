@@ -49,6 +49,7 @@ const app = new Elysia()
   );
 
 export const port = Number(Bun.env.PORT ?? 4172);
+export const idleTimeout = 120;
 
 if (import.meta.main) {
   app.listen(port, (server) => {

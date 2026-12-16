@@ -1,0 +1,6 @@
+# Every preview together: they cannot starve production.
+[Slice]
+CPUWeight=50
+IOWeight=50
+MemoryHigh=1500M
+MemoryMax=1800M

@@ -1,0 +1,113 @@
+name: Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback:
+        description: Go back to the release before the current one, without migrating back
+        type: boolean
+        default: false
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  BUN_VERSION: 1.4.5
+  DOMAIN: ${{ vars.DOMAIN }}
+  SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
+  SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }} # only runs "rechop-deploy production"
+  TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.TUNNEL_SERVICE_TOKEN_ID }}
+  TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.TUNNEL_SERVICE_TOKEN_SECRET }}
+
+jobs:
+  rollback:
+    if: github.ref == 'refs/heads/main' && inputs.rollback
+    runs-on: ubuntu-latest
+    environment: Production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: ./.github/actions/server
+        with:
+          command: rollback production
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && !inputs.rollback
+    runs-on: ubuntu-latest
+    environment:
+      name: Production
+      url: https://app.${{ vars.DOMAIN }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      # First, so an unreachable server stops the run before it migrates.
+      - uses: ./.github/actions/server
+        with:
+          command: status
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - run: bun install --frozen-lockfile
+
+      - name: Resolve the database
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_API: https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}
+        run: |
+          url=$(curl -sSf -H "Authorization: Bearer $NEON_API_KEY" \
+            "$NEON_API/connection_uri?database_name=neondb&role_name=neondb_owner" | jq -r .uri)
+          test -n "$url" && test "$url" != null
+          echo "::add-mask::$url"
+          echo "OWNER_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Migrate
+        working-directory: apps/server
+        run: DATABASE_URL=$OWNER_DATABASE_URL bun run db:migrate
+
+      # The server connects as rechop_app, the role row security binds; it fails here if the role could read another merchant.
+      - name: Log in the app role
+        working-directory: apps/server
+        env:
+          APP_DATABASE_PASSWORD: ${{ secrets.APP_DATABASE_PASSWORD }}
+        run: |
+          url=$(DATABASE_URL=$OWNER_DATABASE_URL bun load/app-role.ts)
+          echo "::add-mask::$url"
+          echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"
+
+      - id: pack
+        uses: ./.github/actions/pack
+        env:
+          DATABASE_URL: ${{ env.APP_DATABASE_URL }}
+          DASHBOARD_URL: https://app.${{ vars.DOMAIN }}
+          BETTER_AUTH_URL: https://app.${{ vars.DOMAIN }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          GOOGLE_ADDRESS_KEY: ${{ secrets.GOOGLE_ADDRESS_KEY }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+
+      - uses: ./.github/actions/server
+        with:
+          command: up production ${{ github.sha }}
+          archive: ${{ steps.pack.outputs.archive }}
+
+      - name: Check production from the Internet
+        run: |
+          curl --fail --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
+            "https://app.$DOMAIN/signin" "https://shop.$DOMAIN/fr"

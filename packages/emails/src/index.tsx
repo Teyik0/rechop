@@ -38,8 +38,10 @@ export const renderChangeEmailVerification = async (props: {
 /**
  * Renders the password reset confirmation template to HTML string
  */
-export const renderPasswordReset = async (): Promise<string> =>
-  await render(<PasswordReset />);
+export const renderPasswordReset = async (props: {
+  signInLink: string;
+}): Promise<string> =>
+  await render(<PasswordReset signInLink={props.signInLink} />);
 
 // Export the component types for type safety
 export interface VerifyEmailProps {

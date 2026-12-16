@@ -1,8 +1,13 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreExportsUsedInFile": true,
-  "ignoreBinaries": ["bombardier", "brew", "stripe"],
+  "ignoreBinaries": ["bombardier", "brew", "journalctl", "ss", "stripe"],
   "workspaces": {
+    ".": {
+      "entry": ["infra/{deploy,gateway,server.test}.ts", "scripts/*.ts"],
+      "project": ["infra/*.ts", "scripts/*.ts"],
+      "ignoreDependencies": ["sst"]
+    },
     "apps/server": {
       "entry": ["tests/**/*.test.ts", "load/*.ts"],
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "load/*.ts"]

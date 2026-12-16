@@ -14,22 +14,3 @@ services:
       timeout: 5s
       retries: 10
     restart: always
-
-  server:
-    container_name: rechop-api
-    build:
-      context: .
-      dockerfile: ./Dockerfile.vercel
-    ports:
-      - "3001:3001"
-    depends_on:
-      - postgresdb
-    environment:
-      DATABASE_URL: postgresql://admin:adminpwd@postgresdb:5432/db
-      UPLOADTHING_TOKEN: ${UPLOADTHING_TOKEN}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
-      BETTER_AUTH_URL: http://localhost:3000
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
-      RESEND_API_KEY: ${RESEND_API_KEY}
-    restart: always

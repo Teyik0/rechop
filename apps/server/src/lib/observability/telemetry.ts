@@ -3,7 +3,7 @@ import { metrics as api } from "@opentelemetry/api";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-proto";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { metrics, resources, tracing } from "@opentelemetry/sdk-node";
-import { deployed, deploymentEnvironment, env } from "@rechop/server/lib/env";
+import { deployed, env } from "@rechop/server/lib/env";
 
 export const SERVICE_NAME = "rechop-api";
 
@@ -39,7 +39,7 @@ export const instrumentation = opentelemetry({
   serviceName: SERVICE_NAME,
   autoDetectResources: false,
   resource: resources.resourceFromAttributes({
-    "deployment.environment.name": deploymentEnvironment,
+    "deployment.environment.name": env.NODE_ENV,
   }),
   spanProcessors: spanProcessor ? [spanProcessor] : [],
   metricReader,

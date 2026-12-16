@@ -30,6 +30,7 @@ import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
 
 const UNLISTED_MS = 1000;
 const DRAIN_MS = 30_000;
+const SILENCE_SECONDS = 120;
 
 setFileTypeDetector(fileTypeFromBlob);
 
@@ -47,7 +48,11 @@ const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(storeRouter)
   .use(cartRouter);
 
-const app = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
+const app = new Elysia({
+  normalize: false,
+  allowUnsafeValidationDetails: true,
+  serve: { idleTimeout: SILENCE_SECONDS },
+})
   .use(instrumentation)
   .use(loggerPlugin)
   .use(corsPlugin)

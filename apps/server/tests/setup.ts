@@ -1,4 +1,4 @@
-import "./utils/storefront"; // first: sets the Vercel env before any import of lib/env
+import "./utils/storefront";
 import "./utils/address-validation";
 import "./utils/auth-services";
 import { afterAll, expect } from "bun:test";

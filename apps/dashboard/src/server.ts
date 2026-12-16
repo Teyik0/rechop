@@ -26,6 +26,7 @@ const app = new Elysia()
   .use(await furin({ style: "nextjs" }));
 
 export const port = Number(Bun.env.PORT ?? 5174);
+export const idleTimeout = 120;
 
 if (import.meta.main) {
   app.listen(port, () => {

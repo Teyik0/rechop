@@ -1,4 +1,4 @@
-import { deployed, deploymentEnvironment, env } from "@rechop/server/lib/env";
+import { deployed, env } from "@rechop/server/lib/env";
 import { SERVICE_NAME } from "@rechop/server/lib/observability/telemetry";
 import type { DrainContext } from "evlog";
 import { initLogger } from "evlog";
@@ -16,7 +16,7 @@ export const flushLogs = async () => await drain?.flush();
 
 initLogger({
   enabled: env.NODE_ENV !== "test",
-  env: { service: SERVICE_NAME, environment: deploymentEnvironment },
+  env: { service: SERVICE_NAME, environment: env.NODE_ENV },
   pretty: !deployed,
   redact: {
     paths: ["body.shippingAddress"],

@@ -60,8 +60,8 @@ A server keeps a domain for 30 seconds (`lib/hosts`): every instance stops servi
 
 Gives `rechop_app` a password and checks it is bound by row security. A migration creates that role without a password: not superuser, no `bypassrls`, owner of nothing, so every merchant table shows it only the rows of the organization in `app.organization_id` (`withTenant`). The server connects with it; migrations, the seed and these scripts keep the owner's URL. The script connects as the owner, sets the password, then connects as the role and fails unless it is neither superuser nor `bypassrls`, reads no product outside a merchant transaction and reads every product inside them. It prints the role's URL.
 
-- PR preview: a new random password per run (`.github/workflows/preview.yaml`), the URL goes to the PR server deployment.
-- Production: the GitHub secret `APP_DATABASE_PASSWORD`, after each migration (`.github/workflows/migrate.yaml`); the SST secret of the same name builds the production server's URL (`sst.config.ts`).
+- PR preview: a new random password per run (`.github/workflows/preview.yaml`), the URL goes to the preview's settings.
+- Production: the GitHub secret `APP_DATABASE_PASSWORD`, after each migration (`.github/workflows/production.yaml`), the URL goes to the release's settings.
 - Tests: `tests/utils/db-manager.ts` gives the role a fixed password on the test server and connects each test file with it.
 - Local: run it once on your database, and start the server with the printed URL to see what a merchant sees. With the owner's URL, the server still works but reads every merchant.
 

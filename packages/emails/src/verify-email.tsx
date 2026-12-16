@@ -11,10 +11,6 @@ import {
   Text,
 } from "react-email";
 
-const baseUrl = process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL}`
-  : "http://localhost:4172";
-
 function VerifyEmail({ verifyLink }: { verifyLink: string }) {
   return (
     <Html lang="fr">
@@ -53,14 +49,6 @@ function VerifyEmail({ verifyLink }: { verifyLink: string }) {
                 Confirmer mon email
               </Link>
               <Hr className="my-5 border-t-[#e6ebf1]" />
-              <Text className="text-left text-base leading-6 text-[#525f7f]">
-                Si vous avez des questions, n'hésitez pas à nous contacter sur
-                notre{" "}
-                <Link className="text-[#556cd6]" href={`${baseUrl}/support`}>
-                  formulaire de support
-                </Link>
-                .
-              </Text>
               <Text className="text-left text-base leading-6 text-[#525f7f]">
                 — L'équipe Rechop
               </Text>

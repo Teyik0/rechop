@@ -46,14 +46,6 @@ const envSchema = t.Refine(
     GOOGLE_ADDRESS_KEY: t.Optional(t.String({ minLength: 1 })),
     PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
     BEHIND_EDGE: t.Optional(t.Literal("1")),
-
-    VERCEL_ENV: t.Optional(
-      t.Union([
-        t.Literal("production"),
-        t.Literal("preview"),
-        t.Literal("development"),
-      ]),
-    ),
   }),
   ({ AXIOM_TOKEN, NODE_ENV, PROXY_SECRET }) =>
     !isDeployed(NODE_ENV) || Boolean(AXIOM_TOKEN && PROXY_SECRET),
@@ -92,7 +84,6 @@ function validateEnv(): EnvSchema {
       PORT: process.env.PORT,
       SOCKET_PATH: process.env.SOCKET_PATH,
       STOREFRONT_SOCKET: process.env.STOREFRONT_SOCKET,
-      VERCEL_ENV: process.env.VERCEL_ENV,
     }),
   );
 
@@ -103,8 +94,6 @@ function validateEnv(): EnvSchema {
 export const env = validateEnv();
 
 export const deployed = isDeployed(env.NODE_ENV);
-
-export const deploymentEnvironment = env.VERCEL_ENV ?? env.NODE_ENV;
 
 export const authIssuer = (url: string) => new URL("/api/auth", url).href;
 

@@ -142,13 +142,15 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
         "onPasswordReset",
       );
 
-      await auth.options.emailAndPassword.onPasswordReset({
-        user: adminUser.user,
-      });
+      await auth.options.emailAndPassword.onPasswordReset(
+        { user: adminUser.user },
+        undefined,
+      );
 
-      expect(sendEmailMock).toHaveBeenCalledWith({
-        user: adminUser.user,
-      });
+      expect(sendEmailMock).toHaveBeenCalledWith(
+        { user: adminUser.user },
+        undefined,
+      );
     });
   });
 

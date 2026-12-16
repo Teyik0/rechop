@@ -1,0 +1,16 @@
+name: Pack the release
+description: Builds the three apps and packs them with the settings of the job's environment
+outputs:
+  archive:
+    description: Path of the archive
+    value: ${{ runner.temp }}/release.tar.zst
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
+      run: bun run build
+
+    - shell: bash
+      run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"

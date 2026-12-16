@@ -1,0 +1,83 @@
+# Server
+
+One Debian server runs production and the pull request previews: plain Bun processes under systemd, no container. Cloudflare Tunnel is the only way in, and the processes talk over Unix sockets, so the apps open no port.
+
+```
+Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── dashboard ─┐
+                                     ├─ shop.sock ──── storefront ┼── api-1.sock, api-2.sock ── Neon
+                                     ├─ gateway ────── app-pr-N, shop-pr-N, api-pr-N
+                                     └─ ssh ────────── rechop-deploy, for the CI
+```
+
+| File             | Role                                                                                                                    |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `setup.sh`       | Prepares the server; running it again changes nothing                                                                   |
+| `deploy.ts`      | `rechop-deploy` on the server: starts a release next to the old one, moves the links once it answers, stops the old one |
+| `gateway.ts`     | Sends `app-pr-80.<domain>` to the dashboard of `pr-80`, and so on                                                       |
+| `pack.sh`        | Puts the three builds and their settings in the archive `rechop-deploy up` reads                                        |
+| `systemd/`       | The units: one instance per process                                                                                     |
+| `server.test.ts` | Runs on a real server in CI (job `Deploy to a server`)                                                                  |
+
+The tunnel, its routes, the DNS records and the SSH access policy are in `sst.config.ts`.
+
+## Every day
+
+Nothing to do: a push to `main` runs `production.yaml`, a pull request runs `preview.yaml`. On the server, as root:
+
+```bash
+rechop-deploy production status
+rechop-deploy production rollback production       # or the "Production" workflow with "rollback": the database is not migrated back
+rechop-deploy preview down pr-80
+journalctl --unit='rechop-production@*' --follow
+```
+
+Production keeps its last three releases, a preview only its own. At most four previews run at once, and all of them together are capped in memory and processor by `systemd/rechop-preview.slice`.
+
+To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts` and run the setup again: the next deploy starts it.
+
+## First installation
+
+1. One SSH key per scope. Each can only run `rechop-deploy` for its scope.
+
+   ```bash
+   ssh-keygen -t ed25519 -N '' -C '' -f infra/deploy-production
+   ssh-keygen -t ed25519 -N '' -C '' -f infra/deploy-preview
+   ```
+
+2. The tunnel, with the domain already on Cloudflare. Check first that the diff replaces and deletes no Neon resource.
+
+   ```bash
+   bunx sst diff --stage production
+   bunx sst deploy --stage production       # prints the values used below
+   ```
+
+3. The server, and again after any change in this folder:
+
+   ```bash
+   tar --create --exclude='deploy-production' --exclude='deploy-preview' infra |
+     ssh root@<address> "tar --extract && TUNNEL_TOKEN='<token>' infra/setup.sh; rm -r infra"
+   ```
+
+   Leave `TUNNEL_TOKEN` and the keys out later: the server keeps them.
+
+4. GitHub, for each of the environments `Production` and `Preview`:
+
+   | Name                                                             | Value                                                                                     |
+   | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+   | Secret `SERVER_SSH_KEY`                                          | `infra/deploy-production` or `infra/deploy-preview`; then delete the files from your disk |
+   | Secrets `TUNNEL_SERVICE_TOKEN_ID`, `TUNNEL_SERVICE_TOKEN_SECRET` | Printed by `sst deploy`                                                                   |
+   | Variable `SERVER_HOST_KEY`                                       | `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`                  |
+   | Variable `DOMAIN`                                                | The domain, without a subdomain                                                           |
+   | Application secrets                                              | Those the workflow names under `Pack the release`; `APP_DATABASE_PASSWORD` in production  |
+
+   Restrict `Production` to the branch `main`: its SSH key reaches production.
+
+5. Before the domain serves merchants:
+   - `bun load/serve-domain.ts <store> shop.<domain>` from `apps/server`, on the production database
+   - Google OAuth: the redirect `https://app.<domain>/api/auth/callback/google`
+   - Stripe: the webhook address and its new signing secret
+   - Google Maps browser key: the shop domains
+   - Resend: the sender's domain, then `from` in `auth.plugin.tsx`
+   - Passkeys are tied to the domain: accounts that have one must add it again
+
+6. Once the CI has deployed through the tunnel, close port 22 in the provider's firewall.

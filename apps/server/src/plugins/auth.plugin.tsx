@@ -264,12 +264,16 @@ export const auth = betterAuth({
         throw new Error(error.message);
       }
     },
-    onPasswordReset: async ({ user }) => {
+    onPasswordReset: async ({ user }, request) => {
       await resend.emails.send({
         from,
         to: [user.email],
         subject: "Rechop - Votre mot de passe a été réinitialisé",
-        react: <PasswordReset />,
+        react: (
+          <PasswordReset
+            signInLink={(await publicOrigin(request)) ?? env.DASHBOARD_URL}
+          />
+        ),
       });
     },
   },
