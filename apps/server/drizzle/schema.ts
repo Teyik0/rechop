@@ -25,6 +25,7 @@ import {
 
 import type { languageCode } from "../src/modules/locales/model";
 import { LOCALE_CODE } from "../src/modules/locales/model";
+import { MAX_LOCATION_NAME } from "../src/modules/locations/constants";
 import type { orderResult } from "../src/modules/orders/model";
 import { CURRENCIES, MAX_PRICE } from "../src/modules/price-lists/constants";
 import {
@@ -752,6 +753,140 @@ export const productListingTable = pgTable(
   ],
 );
 
+export const locationTable = pgTable(
+  "Location",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    name: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    organizationReference(table, "Location"),
+    uniqueIndex("Location_organizationId_name_key").on(
+      table.organizationId,
+      table.name,
+    ),
+    uniqueIndex("Location_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    index("Location_organizationId_createdAt_id_idx").on(
+      table.organizationId,
+      table.createdAt,
+      table.id,
+    ),
+    check(
+      "Location_name_check",
+      sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_LOCATION_NAME))}`,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const stockPoolTable = pgTable(
+  "StockPool",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    name: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    organizationReference(table, "StockPool"),
+    uniqueIndex("StockPool_organizationId_name_key").on(
+      table.organizationId,
+      table.name,
+    ),
+    uniqueIndex("StockPool_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    index("StockPool_organizationId_createdAt_id_idx").on(
+      table.organizationId,
+      table.createdAt,
+      table.id,
+    ),
+    check(
+      "StockPool_name_check",
+      sql`char_length(${table.name}) between 1 and ${sql.raw(String(MAX_LOCATION_NAME))}`,
+    ),
+    tenantRows(table),
+  ],
+);
+
+export const stockPoolLocationTable = pgTable(
+  "StockPoolLocation",
+  {
+    stockPoolId: uuid().notNull(),
+    locationId: uuid().notNull(),
+    organizationId: tenant(),
+    priority: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.stockPoolId, table.locationId],
+      name: "StockPoolLocation_pkey",
+    }),
+    foreignKey({
+      columns: [table.stockPoolId, table.organizationId],
+      foreignColumns: [stockPoolTable.id, stockPoolTable.organizationId],
+      name: "StockPoolLocation_stockPoolId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.locationId, table.organizationId],
+      foreignColumns: [locationTable.id, locationTable.organizationId],
+      name: "StockPoolLocation_locationId_fkey",
+    }).onDelete("cascade"),
+    index("StockPoolLocation_locationId_idx").on(table.locationId),
+    check("StockPoolLocation_priority_check", sql`${table.priority} >= 0`),
+    tenantRows(table),
+  ],
+);
+
+export const inventoryLevelTable = pgTable(
+  "InventoryLevel",
+  {
+    inventoryId: uuid().notNull(),
+    locationId: uuid().notNull(),
+    organizationId: tenant(),
+    onHand: bigint({ mode: "number" }).default(0).notNull(),
+    reserved: bigint({ mode: "number" }).default(0).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.inventoryId, table.locationId],
+      name: "InventoryLevel_pkey",
+    }),
+    foreignKey({
+      columns: [table.inventoryId, table.organizationId],
+      foreignColumns: [inventoryTable.id, inventoryTable.organizationId],
+      name: "InventoryLevel_inventoryId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.locationId, table.organizationId],
+      foreignColumns: [locationTable.id, locationTable.organizationId],
+      name: "InventoryLevel_locationId_fkey",
+    }).onDelete("restrict"),
+    index("InventoryLevel_locationId_inventoryId_idx").on(
+      table.locationId,
+      table.inventoryId,
+    ),
+    check("InventoryLevel_onHand_check", sql`${table.onHand} >= 0`),
+    check(
+      "InventoryLevel_onHand_max_check",
+      sql`${table.onHand} <= 1000000000000`,
+    ),
+    check(
+      "InventoryLevel_reserved_check",
+      sql`${table.reserved} between 0 and ${table.onHand}`,
+    ),
+    tenantRows(table),
+  ],
+);
+
 export const inventoryTable = pgTable(
   "Inventory",
   {
@@ -760,8 +895,8 @@ export const inventoryTable = pgTable(
     productId: uuid(),
     name: text().notNull(),
     dimension: stockDimension().default("COUNT").notNull(),
-    onHand: bigint({ mode: "number" }).default(0).notNull(),
-    reserved: bigint({ mode: "number" }).default(0).notNull(),
+    onHand: bigint("c_onHand", { mode: "number" }).default(0).notNull(),
+    reserved: bigint("c_reserved", { mode: "number" }).default(0).notNull(),
     lowStockAt: bigint({ mode: "number" }).default(0).notNull(),
     minPerUnit: bigint("c_minPerUnit", { mode: "number" }),
     maxPerUnit: bigint("c_maxPerUnit", { mode: "number" }),
@@ -769,8 +904,8 @@ export const inventoryTable = pgTable(
     urgency: smallint()
       .generatedAlwaysAs(
         (): SQL => sql`case
-    when "onHand" - "reserved" < coalesce("c_minPerUnit", 1) then 0
-    when "onHand" - "reserved" <= "lowStockAt" or "onHand" - "reserved" < coalesce("c_maxPerUnit", 0) then 1
+    when "c_onHand" - "c_reserved" < coalesce("c_minPerUnit", 1) then 0
+    when "c_onHand" - "c_reserved" <= "lowStockAt" or "c_onHand" - "c_reserved" < coalesce("c_maxPerUnit", 0) then 1
     else 2 end`,
       )
       .notNull(),
@@ -1134,6 +1269,7 @@ export const orderItemInventoryTable = pgTable(
     orderItemId: uuid().notNull(),
     organizationId: tenant(),
     inventoryId: uuid(),
+    locationId: uuid().notNull(),
     quantity: bigint({ mode: "number" }).notNull(),
   },
   (table) => [
@@ -1145,16 +1281,23 @@ export const orderItemInventoryTable = pgTable(
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
+      columns: [table.locationId, table.organizationId],
+      foreignColumns: [locationTable.id, locationTable.organizationId],
+      name: "OrderItemInventory_locationId_fkey",
+    }).onDelete("restrict"),
+    foreignKey({
       columns: [table.inventoryId, table.organizationId],
       foreignColumns: [inventoryTable.id, inventoryTable.organizationId],
       name: "OrderItemInventory_inventoryId_fkey",
     })
       .onUpdate("cascade")
       .onDelete("set null"),
-    unique("OrderItemInventory_orderItemId_inventoryId_key").on(
+    unique("OrderItemInventory_orderItemId_inventoryId_locationId_key").on(
       table.orderItemId,
       table.inventoryId,
+      table.locationId,
     ),
+    index("OrderItemInventory_locationId_idx").on(table.locationId),
     check("OrderItemInventory_quantity_check", sql`${table.quantity} >= 1`),
     index("OrderItemInventory_inventoryId_idx").using(
       "btree",
@@ -1406,6 +1549,7 @@ export const storeTable = pgTable(
     priceListId: uuid().notNull(),
     currency: currency().notNull(),
     assortment: assortment().default("ALL").notNull(),
+    stockPoolId: uuid().notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1425,7 +1569,13 @@ export const storeTable = pgTable(
       foreignColumns: [priceListTable.id, priceListTable.currency],
       name: "Store_currency_fkey",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.stockPoolId, table.organizationId],
+      foreignColumns: [stockPoolTable.id, stockPoolTable.organizationId],
+      name: "Store_stockPoolId_fkey",
+    }).onDelete("restrict"),
     index("Store_priceListId_idx").on(table.priceListId),
+    index("Store_stockPoolId_idx").on(table.stockPoolId),
     uniqueIndex("Store_handle_key").on(table.handle),
     uniqueIndex("Store_id_organizationId_key").on(
       table.id,
@@ -1479,7 +1629,6 @@ export const priceListListingTable = pgTable(
     priceListId: uuid().notNull(),
     productId: uuid().notNull(),
     organizationId: tenant(),
-    stockState: stockState().notNull(),
     variantCount: integer().notNull(),
     priceMin: integer().notNull(),
     priceMax: integer().notNull(),

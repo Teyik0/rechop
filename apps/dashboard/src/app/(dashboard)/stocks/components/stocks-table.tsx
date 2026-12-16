@@ -37,6 +37,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@rechop/ui/components/popover";
+import { Skeleton } from "@rechop/ui/components/skeleton";
 import {
   Table,
   TableBody,
@@ -50,7 +51,7 @@ import {
   ToggleGroupItem,
 } from "@rechop/ui/components/toggle-group";
 import { standardSchema } from "@rechop/ui/lib/schema";
-import { useInfiniteQuery } from "@teyik0/furin/client";
+import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
 import { Link, useNavigate } from "@teyik0/furin/link";
 import type { UnwrapSchema } from "elysia";
 import { t } from "elysia";
@@ -112,7 +113,10 @@ export const pageQuery = (query: StocksQuery, index = 0) => ({
   take: PAGE_SIZE,
 });
 
-const stockBody = t.Required(InventoryModel.postBody);
+const stockBody = t.Object({
+  ...t.Required(t.Omit(InventoryModel.postBody, ["locationId"])).properties,
+  locationId: t.String(),
+});
 const moved = t.Object({
   amount: t.Integer({ minimum: 1, maximum: InventoryModel.MAX_STOCK }),
 });
@@ -188,18 +192,24 @@ export function StockDialog({
 }
 
 function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
+  const { data: locations = [] } = useQuery(api.locations.get.live());
   const form = useAppForm({
     defaultValues: {
       name: stock?.name ?? "",
       dimension: stock?.dimension ?? "COUNT",
       quantity: stock?.quantity ?? Number.NaN,
       lowStockAt: stock?.lowStockAt ?? 0,
+      locationId: locations[0]?.id ?? "",
     },
     validators: { onSubmit: standardSchema(stockBody) },
     onSubmitInvalid: focusFirstError,
     onSubmit: async ({ value }) => {
       if (!stock) {
-        const { error } = await api.inventories.post(value);
+        const { locationId, ...created } = value;
+        const { error } = await api.inventories.post({
+          ...created,
+          ...(locationId && { locationId }),
+        });
         if (error) {
           toastProblem(error.value);
           return;
@@ -268,6 +278,20 @@ function StockForm({ onDone, stock }: { onDone: () => void; stock?: Stock }) {
                   value: dimension,
                 }))}
                 label="Counted By"
+              />
+            )}
+          </form.AppField>
+        )}
+        {stock || locations.length < 2 ? null : (
+          <form.AppField name="locationId">
+            {() => (
+              <SelectField
+                description="Where the quantity in stock is now."
+                items={locations.map((location) => ({
+                  label: location.name,
+                  value: location.id,
+                }))}
+                label="Location"
               />
             )}
           </form.AppField>
@@ -349,23 +373,94 @@ export function Restock({ stock }: { stock: Stock }) {
         <span className="hidden sm:inline">Adjust</span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 gap-3 p-3">
-        <RestockForm onDone={() => setOpen(false)} stock={stock} />
+        <RestockAt onDone={() => setOpen(false)} stock={stock} />
       </PopoverContent>
     </Popover>
   );
 }
 
-function RestockForm({ onDone, stock }: { onDone: () => void; stock: Stock }) {
+function RestockAt({ onDone, stock }: { onDone: () => void; stock: Stock }) {
+  const { data: locations, error } = useQuery(api.locations.get.live());
+  if (error) {
+    return <RestockProblem problem={error.value} />;
+  }
+  if (!locations) {
+    return <RestockLoading />;
+  }
+  return locations.length > 1 ? (
+    <LocatedRestock onDone={onDone} stock={stock} />
+  ) : (
+    <RestockForm onDone={onDone} stock={stock} />
+  );
+}
+
+function RestockProblem({
+  problem,
+}: {
+  problem: { detail?: string; title: string };
+}) {
+  return (
+    <p className="text-destructive text-sm">
+      {problem.detail ?? problem.title}
+    </p>
+  );
+}
+
+function RestockLoading() {
+  return (
+    <div aria-busy="true" className="grid gap-3">
+      <Skeleton className="h-5 w-32" />
+      <Skeleton className="h-8" />
+      <Skeleton className="h-14" />
+      <Skeleton className="h-14" />
+    </div>
+  );
+}
+
+function LocatedRestock({
+  onDone,
+  stock,
+}: {
+  onDone: () => void;
+  stock: Stock;
+}) {
+  const { data: levels, error } = useQuery(
+    api.inventories({ id: stock.id }).levels.get.live(),
+  );
+  if (error) {
+    return <RestockProblem problem={error.value} />;
+  }
+  if (!levels) {
+    return <RestockLoading />;
+  }
+  return <RestockForm levels={levels} onDone={onDone} stock={stock} />;
+}
+
+function RestockForm({
+  levels,
+  onDone,
+  stock,
+}: {
+  levels?: InventoryModel.stockLevel[];
+  onDone: () => void;
+  stock: Stock;
+}) {
   const [move, setMove] = useState<Move>("receive");
   const { sign } = MOVES[move];
   const form = useAppForm({
-    defaultValues: { amount: Number.NaN },
+    defaultValues: {
+      amount: Number.NaN,
+      locationId: levels?.[0]?.locationId ?? "",
+    },
     validators: { onSubmit: standardSchema(sign ? moved : counted) },
     onSubmitInvalid: focusFirstError,
-    onSubmit: async ({ value: { amount } }) => {
+    onSubmit: async ({ value: { amount, locationId } }) => {
+      const at = levels ? { locationId } : {};
       const { error } = await api
         .inventories({ id: stock.id })
-        .patch(sign ? { adjust: sign * amount } : { count: amount });
+        .patch(
+          sign ? { adjust: sign * amount, ...at } : { count: amount, ...at },
+        );
       if (error) {
         toastProblem(error.value);
         return;
@@ -403,6 +498,19 @@ function RestockForm({ onDone, stock }: { onDone: () => void; stock: Stock }) {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
+      {levels ? (
+        <form.AppField name="locationId">
+          {() => (
+            <SelectField
+              items={levels.map((level) => ({
+                label: level.locationName,
+                value: level.locationId,
+              }))}
+              label="Location"
+            />
+          )}
+        </form.AppField>
+      ) : null}
       <form.Field name="amount">
         {(field) => (
           <Field>
@@ -419,11 +527,13 @@ function RestockForm({ onDone, stock }: { onDone: () => void; stock: Stock }) {
           </Field>
         )}
       </form.Field>
-      <form.Subscribe selector={(state) => state.values.amount}>
-        {(amount) => {
+      <form.Subscribe selector={(state) => state.values}>
+        {({ amount, locationId }) => {
+          const held =
+            levels?.find((level) => level.locationId === locationId) ?? stock;
           const next = sign
-            ? stock.quantity + sign * (amount || 0)
-            : (amount || 0) - stock.reserved;
+            ? held.quantity + sign * (amount || 0)
+            : (amount || 0) - held.reserved;
           return (
             <>
               {sign ? (
@@ -432,7 +542,7 @@ function RestockForm({ onDone, stock }: { onDone: () => void; stock: Stock }) {
                   className="bg-muted flex items-center justify-between gap-2 rounded-md px-2.5 py-2 tabular-nums"
                 >
                   <span className="text-muted-foreground">
-                    {formatStock(stock.quantity, stock.dimension)}
+                    {formatStock(held.quantity, stock.dimension)}
                   </span>
                   <ArrowRightIcon
                     aria-hidden="true"
@@ -453,11 +563,11 @@ function RestockForm({ onDone, stock }: { onDone: () => void; stock: Stock }) {
                 >
                   <p className="text-muted-foreground flex justify-between gap-2 text-xs">
                     Reserved by orders to ship
-                    <span>{formatStock(stock.reserved, stock.dimension)}</span>
+                    <span>{formatStock(held.reserved, stock.dimension)}</span>
                   </p>
                   <p className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">
-                      {formatStock(stock.quantity, stock.dimension)}
+                      {formatStock(held.quantity, stock.dimension)}
                     </span>
                     <ArrowRightIcon
                       aria-hidden="true"
@@ -885,9 +995,13 @@ export function StocksTable({
                             </span>
                           )}
                           <div className="grid min-w-0">
-                            <span className="truncate font-medium first-letter:uppercase">
+                            <Link
+                              className="truncate font-medium underline-offset-4 first-letter:uppercase hover:underline"
+                              search={{ ...current, usedBy: stock.id }}
+                              to="/stocks"
+                            >
                               {stock.name}
-                            </span>
+                            </Link>
                             <span className="text-muted-foreground text-xs">
                               {label(stock.dimension)}
                             </span>

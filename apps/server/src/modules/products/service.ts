@@ -46,6 +46,7 @@ import {
   translationProblems,
 } from "../locales/helpers/translations";
 import type * as LocaleModel from "../locales/model";
+import { stockLocation } from "../locations/helpers/queries";
 import { lockPricedStores, storePricing } from "../price-lists/helpers/queries";
 import type { ExpectedVersion, uuidGuard } from "../shared";
 import { referenced, uploadFileErrStatus } from "../shared";
@@ -117,6 +118,7 @@ import {
 } from "./helpers/queries";
 import { emptyReadyStocks } from "./helpers/ready";
 import { missingReferences } from "./helpers/references";
+import { shelfStates } from "./helpers/shelf";
 import { shownBy, soldBy } from "./helpers/shop";
 import {
   editedVariants,
@@ -281,7 +283,7 @@ export const productService = {
               number | null
             >`(select min(${pieces.total}) from ${pieces})`,
             ...bundleOnlyCounts(!shelf),
-            ...(shelf
+            ...(live
               ? { ...shelfColumns, carried: sql<boolean | null>`null` }
               : storePrices(store)),
           })
@@ -292,7 +294,16 @@ export const productService = {
           .where(inArray(productTable.id, ids))
           .$dynamic();
         joinStore(rows, { shelf: live, store });
-        const byId = new Map((await rows).map((row) => [row.id, row]));
+        const found = await rows;
+        const states = live && (await shelfStates(tx, live, found));
+        const byId = new Map(
+          found.map((row) => [
+            row.id,
+            states
+              ? { ...row, stockState: states.get(row.id) ?? ("out" as const) }
+              : row,
+          ]),
+        );
         return ids.flatMap((id) => byId.get(id) ?? []);
       },
       SNAPSHOT,
@@ -415,7 +426,10 @@ export const productService = {
         });
         return collectionId instanceof Error
           ? collectionId
-          : await pagePicks(tx, collectionId, page);
+          : await pagePicks(tx, collectionId, {
+              ...page,
+              pool: store?.stockPoolId,
+            });
       },
       SNAPSHOT,
     );
@@ -447,21 +461,18 @@ export const productService = {
     return await withTenant(
       organizationId,
       async (tx) => {
-        const product =
-          "id" in key
-            ? ((await find({ id: key.id, status: "PUBLISHED" }, tx)) ??
-              new ProductNotFound())
-            : await bySlug(tx, {
-                slug: key.slug,
-                locale,
-                status: "PUBLISHED",
-              });
-        if (product instanceof Error) {
-          return product;
-        }
         const live = await storePricing(tx, store.id);
         if (live instanceof Error) {
           return live;
+        }
+        const shown = { status: "PUBLISHED", pool: live.stockPoolId } as const;
+        const product =
+          "id" in key
+            ? ((await find({ id: key.id, ...shown }, tx)) ??
+              new ProductNotFound())
+            : await bySlug(tx, { slug: key.slug, locale, ...shown });
+        if (product instanceof Error) {
+          return product;
         }
         const view = await soldBy(tx, live, product);
         return view
@@ -633,6 +644,7 @@ export const productService = {
       images,
       collectionIds,
       inventories = [],
+      locationId: namedLocation,
     } = body;
     const texts = createdTranslations(translations);
     const rejected = await withTenant(organizationId, async (tx) => {
@@ -644,6 +656,7 @@ export const productService = {
         collectionIds,
         collectionsField: "collectionIds",
         inventoryIds: linkedIds(variants),
+        locationId: namedLocation,
         prices: { create: variants },
       });
       const invalid =
@@ -699,6 +712,10 @@ export const productService = {
           if (unpriced instanceof Error) {
             return unpriced;
           }
+          const locationId = await stockLocation(tx, namedLocation);
+          if (locationId instanceof Error) {
+            return locationId;
+          }
           const conflict = await stockConflict(tx, {
             linked: linkedIds(variants),
           });
@@ -721,7 +738,7 @@ export const productService = {
             [{ productId: id, texts }],
             locales,
           );
-          const refs = await insertInventories(tx, id, inventories);
+          const refs = await insertInventories(tx, id, inventories, locationId);
           await insertImages(tx, id, images, uploads);
           await insertVariants(tx, id, variants, refs);
           await refreshPerUnit(tx, [...refs.values(), ...linkedIds(variants)]);
@@ -756,6 +773,7 @@ export const productService = {
     translations,
     status: requestedStatus,
     categoryId,
+    locationId: namedLocation,
     inventories: stockOps,
     images: iOps,
     variants,
@@ -780,6 +798,7 @@ export const productService = {
         translations,
         status: requestedStatus,
         categoryId,
+        locationId: namedLocation,
         inventories: stockOps,
         images: iOps,
         variants,
@@ -810,6 +829,7 @@ export const productService = {
             categoryId,
             collectionIds: referenced(collections),
             inventoryIds: linked,
+            locationId: namedLocation,
             prices: vOps,
             texts: edited,
           }),
@@ -927,7 +947,7 @@ export const productService = {
             return locales;
           }
           choicePacks = await offeringPacks(tx);
-          const bundleVariants = await lockSinglePatch(tx, {
+          const locked = await lockSinglePatch(tx, {
             productId: id,
             variantIds: current.variants.map((variant) => variant.id),
             restocked,
@@ -949,10 +969,12 @@ export const productService = {
             relabeled: unlinked.map((variant) => variant.id),
             updated: changed,
             deletedStocks: stockOps?.delete,
+            locationId: namedLocation,
           });
-          if (bundleVariants === RELINKED || bundleVariants instanceof Error) {
-            return bundleVariants;
+          if (locked === RELINKED || locked instanceof Error) {
+            return locked;
           }
+          const { bundleVariants, locationId } = locked;
           const [updated] = await tx
             .update(productTable)
             .set({
@@ -996,6 +1018,7 @@ export const productService = {
             relinked,
             touched: [...held, ...linked],
             bundleVariants,
+            locationId,
           });
           packaged = await packsHoldingStock(
             tx,

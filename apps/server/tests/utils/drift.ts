@@ -22,6 +22,7 @@ import {
   cartItemTable,
   collectionProductTable,
   discountCodeTable,
+  inventoryLevelTable,
   inventoryTable,
   orderDiscountTable,
   orderItemInventoryTable,
@@ -63,6 +64,7 @@ const choiceIds = ({ db }: Reader) =>
     );
 
 const choiceDraws = async ({ db }: Reader) => {
+  const left = sql`st."c_onHand" - st."c_reserved"`;
   const rows = await db.select({
     bundleVariantId: sql<string>`d.pv`,
     slotId: sql<string>`d.slot`,
@@ -85,8 +87,8 @@ const choiceDraws = async ({ db }: Reader) => {
       coalesce(src.variant, src.direct)::text as source,
       coalesce(vi."inventoryId", src.direct) as stock,
       coalesce(vi."quantityPerUnit", 1) as per,
-      st."onHand" - st.reserved as stock_left,
-      st."onHand" - st.reserved <= st."lowStockAt" as low
+      case when st.id is not null then ${left} end as stock_left,
+      ${left} <= st."lowStockAt" as low
     from ${bundleSlotTable} s
     left join src on src.slot = s.id
     left join ${variantInventoryTable} vi on vi."variantId" = src.variant
@@ -144,9 +146,9 @@ export const listingDrift = async ({
   });
 
 const variantRows = ({ db }: Reader, packs: ReturnType<typeof packTerms>) => {
+  const readyStock = alias(inventoryTable, "readyStock");
   const available = sql`${inventoryTable.onHand} - ${inventoryTable.reserved}`;
   const choice = sql`coalesce(bool_or(${packs.choice}), false)`;
-  const readyStock = alias(inventoryTable, "readyStock");
   const readyLeft = sql`${readyStock.onHand} - ${readyStock.reserved}`;
   return db
     .select({
@@ -323,7 +325,6 @@ const priceListListingRows = async ({ db }: Reader) => {
       or(
         isNull(listing.productId),
         isNull(offer.productId),
-        ne(sql`${listing.stockState}::text`, offer.state),
         ne(listing.priceMin, offer.priceMin),
         ne(listing.priceMax, offer.priceMax),
         ne(listing.variantCount, offer.variants),
@@ -343,6 +344,31 @@ export const unusedPriceListDrift = async ({ db }: Reader) =>
           .where(eq(storeTable.priceListId, priceListTable.id)),
       ),
     );
+
+export const levelDrift = async ({ db }: Reader) => {
+  const held = db
+    .select({
+      inventoryId: inventoryLevelTable.inventoryId,
+      onHand: sql<number>`sum(${inventoryLevelTable.onHand})`.as("heldOnHand"),
+      reserved: sql<number>`sum(${inventoryLevelTable.reserved})`.as(
+        "heldReserved",
+      ),
+    })
+    .from(inventoryLevelTable)
+    .groupBy(inventoryLevelTable.inventoryId)
+    .as("levels");
+  const rows = await db
+    .select({ id: inventoryTable.id })
+    .from(inventoryTable)
+    .leftJoin(held, eq(held.inventoryId, inventoryTable.id))
+    .where(
+      or(
+        ne(inventoryTable.onHand, sql`coalesce(${held.onHand}, 0)`),
+        ne(inventoryTable.reserved, sql`coalesce(${held.reserved}, 0)`),
+      ),
+    );
+  return rows.map(({ id }) => id);
+};
 
 export const usageDrift = async ({ db }: Reader) => {
   const used = db
@@ -389,6 +415,7 @@ export const reservedDrift = async ({ db }: Reader) => {
   const held = db
     .select({
       inventoryId: orderItemInventoryTable.inventoryId,
+      locationId: orderItemInventoryTable.locationId,
       total: sql<number>`sum(${orderItemInventoryTable.quantity})`.as("total"),
     })
     .from(orderItemInventoryTable)
@@ -397,14 +424,35 @@ export const reservedDrift = async ({ db }: Reader) => {
       eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
     )
     .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
-    .where(inArray(orderTable.status, ["PENDING", "PAID"]))
-    .groupBy(orderItemInventoryTable.inventoryId)
+    .where(
+      and(
+        inArray(orderTable.status, ["PENDING", "PAID"]),
+        isNotNull(orderItemInventoryTable.inventoryId),
+      ),
+    )
+    .groupBy(
+      orderItemInventoryTable.inventoryId,
+      orderItemInventoryTable.locationId,
+    )
     .as("held");
   const rows = await db
-    .select({ id: inventoryTable.id })
-    .from(inventoryTable)
-    .leftJoin(held, eq(held.inventoryId, inventoryTable.id))
-    .where(ne(inventoryTable.reserved, sql`coalesce(${held.total}, 0)`));
+    .select({
+      id: sql<string>`coalesce(${inventoryLevelTable.inventoryId}, ${held.inventoryId})`,
+    })
+    .from(inventoryLevelTable)
+    .fullJoin(
+      held,
+      and(
+        eq(held.inventoryId, inventoryLevelTable.inventoryId),
+        eq(held.locationId, inventoryLevelTable.locationId),
+      ),
+    )
+    .where(
+      ne(
+        sql`coalesce(${inventoryLevelTable.reserved}, 0)`,
+        sql`coalesce(${held.total}, 0)`,
+      ),
+    );
   return rows.map(({ id }) => id);
 };
 

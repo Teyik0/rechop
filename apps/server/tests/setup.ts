@@ -13,6 +13,7 @@ import {
   bundleStockDrift,
   cartKeyDrift,
   discountUsedDrift,
+  levelDrift,
   listingDrift,
   orderDiscountDrift,
   orderNumberDrift,
@@ -60,6 +61,7 @@ afterAll(async () => {
     expect({
       listing: await listingDrift(testDb),
       priceListListing: await priceListListingDrift(testDb),
+      level: await levelDrift(testDb),
       usage: await usageDrift(testDb),
       reserved: await reservedDrift(testDb),
       discountUsed: await discountUsedDrift(testDb),
@@ -71,6 +73,7 @@ afterAll(async () => {
     }).toEqual({
       listing: [],
       priceListListing: [],
+      level: [],
       usage: [],
       reserved: [],
       discountUsed: [],

@@ -7,6 +7,11 @@ import { status } from "elysia";
 import { storeLocaleTable, storeTable } from "../../../drizzle/schema";
 import { patchProblem } from "../errors";
 import {
+  firstPool,
+  lockPool,
+  unknownPools,
+} from "../locations/helpers/queries";
+import {
   StoreCurrencyMismatch,
   StoreHandleReserved,
   StoreHandleTaken,
@@ -19,6 +24,7 @@ import { lockLiveLocales, planLocales, writeLocales } from "./helpers/locales";
 import {
   dropPriceList,
   lockPricedStore,
+  lockPrices,
   placePrices,
   pricesProblems,
   settleCopy,
@@ -58,6 +64,7 @@ export const storeService = {
     currency,
     prices,
     assortment,
+    stockPoolId,
   }: StoreModel.postBody & { organizationId: string }) {
     const store = await settleCopy(
       catchConstraints(
@@ -75,13 +82,14 @@ export const storeService = {
           if (problem) {
             return problem;
           }
-          const placed = await placePrices(
-            tx,
-            currency,
-            undefined,
-            plan,
-            source,
-          );
+          const lists = await lockPrices(tx, undefined, plan, source);
+          const pool = stockPoolId
+            ? await lockPool(tx, stockPoolId)
+            : await firstPool(tx);
+          if (pool instanceof Error) {
+            return pool;
+          }
+          const placed = await placePrices(tx, currency, lists);
           if (placed instanceof Error) {
             return placed;
           }
@@ -93,6 +101,7 @@ export const storeService = {
             priceListId,
             currency,
             assortment: assortment ?? "ALL",
+            stockPoolId: pool,
           });
           await tx.insert(storeLocaleTable).values(
             locales.map((locale) => ({
@@ -118,6 +127,7 @@ export const storeService = {
     prices,
     currency,
     assortment,
+    stockPoolId,
     products = {},
   }: StoreModel.storeParams &
     StoreModel.patchBody & { organizationId: string }) {
@@ -140,23 +150,26 @@ export const storeService = {
           const problem = patchProblem([
             ...pricesProblems(sold, store, prices, source),
             ...problems,
+            ...(await unknownPools(tx, stockPoolId)),
             ...(await unknownProducts(tx, products)),
           ]);
           if (problem) {
             return problem;
           }
-          const placed = await placePrices(
-            tx,
-            sold,
-            store,
-            prices,
-            source,
-            products,
-          );
+          const lists = await lockPrices(tx, store, prices, source);
+          const pool = stockPoolId
+            ? await lockPool(tx, stockPoolId)
+            : store.stockPoolId;
+          if (pool instanceof Error) {
+            return pool;
+          }
+          const placed = await placePrices(tx, sold, lists, products);
           if (placed instanceof Error) {
             return placed;
           }
-          const { priceListId, repriced, released } = placed;
+          const { priceListId, repriced } = placed;
+          const { released } = lists;
+          const restocked = pool !== store.stockPoolId;
           const localesChanged = await writeLocales(tx, storeId, localePlan);
           const mode = assortment ?? store.assortment;
           const reset = mode !== store.assortment;
@@ -171,6 +184,7 @@ export const storeService = {
             repriced ||
             reset ||
             assorted ||
+            restocked ||
             sold !== store.currency;
           if (changed) {
             await tx
@@ -180,6 +194,7 @@ export const storeService = {
                 priceListId,
                 currency: sold,
                 assortment: mode,
+                stockPoolId: pool,
               })
               .where(eq(storeTable.id, storeId));
           }

@@ -24,6 +24,14 @@ or {
     $call <: not within JsFunctionDeclaration(id = `refreshListing`),
     register_diagnostic(span=$call, message="ProductListing and PriceListListing are derived: only refreshListing writes them")
   },
+  `$db.$write(inventoryLevelTable)` as $call where {
+    $write <: or { `insert`, `update`, `delete` },
+    $call <: not within or {
+      JsFunctionDeclaration(id = `moveLevels`),
+      JsFunctionDeclaration(id = `dropEmptyLevels`)
+    },
+    register_diagnostic(span=$call, message="InventoryLevel moves with the totals Inventory.c_onHand and c_reserved: only moveLevels writes it, and dropEmptyLevels removes the empty levels of a location being deleted")
+  },
   `$db.$write(variantInventoryTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {
@@ -52,9 +60,9 @@ or {
   ),
   written_only_by(
     table = `inventoryTable`,
-    columns = `reserved`,
-    writer = `moveStock`,
-    message = "Inventory.reserved is derived: only moveStock writes it"
+    columns = or { `onHand`, `reserved` },
+    writer = `moveLevels`,
+    message = "Inventory.c_onHand and c_reserved are the totals of the stock's levels: only moveLevels writes them"
   ),
   written_only_by(
     table = `productTranslationTable`,

@@ -4,6 +4,7 @@ import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
   imageTable,
+  locationTable,
   orderDiscountTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -32,6 +33,17 @@ export const sinceShopDay = (daysAgo: number) =>
 export const paidStatus = inArray(orderTable.status, PAID_STATUSES);
 
 const lineExtras = {
+  shipsFrom: (item: typeof orderItemTable) =>
+    sql<OrderModel.shipsFrom>`coalesce((${new QueryBuilder()
+      .select({
+        places: sql`jsonb_agg(jsonb_build_object('locationId', ${locationTable.id}, 'name', ${locationTable.name}, 'inventoryId', ${orderItemInventoryTable.inventoryId}, 'quantity', ${orderItemInventoryTable.quantity}) order by ${locationTable.name}, ${orderItemInventoryTable.id})`,
+      })
+      .from(orderItemInventoryTable)
+      .innerJoin(
+        locationTable,
+        eq(locationTable.id, orderItemInventoryTable.locationId),
+      )
+      .where(eq(orderItemInventoryTable.orderItemId, item.id))}), '[]'::jsonb)`,
   productSlug: (item: typeof orderItemTable) =>
     sql<string | null>`${new QueryBuilder()
       .select({ slug: productTranslationTable.slug })
@@ -95,6 +107,23 @@ export const findOptions = {
     },
   },
 };
+
+interface Shipped {
+  shipsFrom: OrderModel.shipsFrom;
+}
+
+export const forShopper = <
+  Order extends { items: (Shipped & { children: Shipped[] })[] },
+>(
+  order: Order,
+): Order => ({
+  ...order,
+  items: order.items.map((item) => ({
+    ...item,
+    shipsFrom: [],
+    children: item.children.map((child) => ({ ...child, shipsFrom: [] })),
+  })),
+});
 
 export interface OrderScope {
   organizationId: string;

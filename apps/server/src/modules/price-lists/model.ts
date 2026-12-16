@@ -15,6 +15,7 @@ export interface ListPricing {
 export interface StorePricing extends ListPricing {
   assortment: (typeof ASSORTMENTS)[number];
   id: string;
+  stockPoolId: string;
 }
 
 export const amount = t.Integer({

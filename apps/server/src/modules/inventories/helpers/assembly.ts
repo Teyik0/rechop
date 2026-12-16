@@ -1,8 +1,10 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import {
   bundleVariantTranslationTable,
+  inventoryLevelTable,
   inventoryTable,
   productTable,
   productTranslationTable,
@@ -12,16 +14,19 @@ import {
 import { inDefaultLocale } from "../../locales/helpers/queries";
 import { RELINKED } from "../../products/constants";
 import { choiceVariants } from "../../products/helpers/choice";
-import { available } from "../../products/helpers/listing";
-import { packsFrom, readyStocksOf } from "../../products/helpers/ready";
+import { packsFrom } from "../../products/helpers/ready";
 import { lockStock } from "../../products/helpers/stock";
 import { PackNotAssemblable, PackVariantNotFound } from "../errors";
 import type * as InventoryModel from "../model";
-import { state, translationOf } from "./queries";
+import { translationOf } from "./queries";
+
+const recipeLevel = alias(inventoryLevelTable, "recipeLevel");
+const levelLeft = sql<number>`coalesce(${recipeLevel.onHand} - ${recipeLevel.reserved}, 0)`;
 
 export async function readRecipe(
   tx: Tx,
   variantId: string,
+  locationId: string,
 ): Promise<
   InventoryModel.assemblyResult | PackVariantNotFound | PackNotAssemblable
 > {
@@ -48,14 +53,23 @@ export async function readRecipe(
       productName: productTranslationTable.name,
       dimension: inventoryTable.dimension,
       perPack: variantInventoryTable.quantityPerUnit,
-      quantity: available.mapWith(Number),
+      quantity: levelLeft.mapWith(Number),
       lowStockAt: inventoryTable.lowStockAt,
-      state,
+      state: sql<
+        InventoryModel.inventoryResult["state"]
+      >`case when ${levelLeft} < ${variantInventoryTable.quantityPerUnit} then 'out' when ${levelLeft} <= ${inventoryTable.lowStockAt} then 'low' else 'in' end`,
     })
     .from(variantInventoryTable)
     .innerJoin(
       inventoryTable,
       eq(inventoryTable.id, variantInventoryTable.inventoryId),
+    )
+    .leftJoin(
+      recipeLevel,
+      and(
+        eq(recipeLevel.inventoryId, inventoryTable.id),
+        eq(recipeLevel.locationId, locationId),
+      ),
     )
     .leftJoin(productTranslationTable, translationOf(inventoryTable.productId))
     .where(eq(variantInventoryTable.variantId, variantId))
@@ -65,10 +79,29 @@ export async function readRecipe(
       "This pack draws from no tracked stock: there is nothing to assemble it from.",
     );
   }
-  const [ready] = await readyStocksOf(tx, [variantId]);
+  const [ready] = await tx
+    .select({
+      inventoryId: productVariantTable.readyStockId,
+      left: levelLeft.mapWith(Number),
+    })
+    .from(productVariantTable)
+    .leftJoin(
+      recipeLevel,
+      and(
+        eq(recipeLevel.inventoryId, productVariantTable.readyStockId),
+        eq(recipeLevel.locationId, locationId),
+      ),
+    )
+    .where(
+      and(
+        eq(productVariantTable.id, variantId),
+        isNotNull(productVariantTable.readyStockId),
+      ),
+    );
   return {
     variantId,
     productId: pack.productId,
+    locationId,
     readyStockId: ready?.inventoryId ?? null,
     ready: ready?.left ?? null,
     available: packsFrom(stocks) ?? 0,
@@ -81,8 +114,12 @@ export const shortStocks = (
   quantity: number,
 ) => stocks.filter(({ quantity: left, perPack }) => left < perPack * quantity);
 
-export async function lockRecipe(tx: Tx, variantId: string) {
-  const seen = await readRecipe(tx, variantId);
+export async function lockRecipe(
+  tx: Tx,
+  variantId: string,
+  locationId: string,
+) {
+  const seen = await readRecipe(tx, variantId, locationId);
   if (seen instanceof Error) {
     return seen;
   }
@@ -95,7 +132,7 @@ export async function lockRecipe(tx: Tx, variantId: string) {
     .from(productVariantTable)
     .where(eq(productVariantTable.id, variantId))
     .for("update");
-  const recipe = await readRecipe(tx, variantId);
+  const recipe = await readRecipe(tx, variantId, locationId);
   if (recipe instanceof Error) {
     return recipe;
   }

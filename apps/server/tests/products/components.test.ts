@@ -59,7 +59,9 @@ describe.concurrent("GET /products/components", () => {
       attributeCount: 1,
       attributeValueCount: 2,
     });
-    const [small, large] = category.attributes[0]?.values ?? [];
+    const [small, large] = (category.attributes[0]?.values ?? []).toSorted(
+      (a, b) => a.value.length - b.value.length,
+    );
     expectDefined(small);
     expectDefined(large);
     const name = `spice ${randomLowerString(12)}`;

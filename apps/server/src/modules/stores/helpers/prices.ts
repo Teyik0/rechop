@@ -34,6 +34,7 @@ export interface PricedStore {
   id: string;
   name: string;
   priceListId: string;
+  stockPoolId: string;
 }
 
 type PricePlan = { keep: string } | { share: string } | { copyFrom?: string };
@@ -57,6 +58,7 @@ export async function lockPricedStore(
         priceListId: storeTable.priceListId,
         currency: storeTable.currency,
         assortment: storeTable.assortment,
+        stockPoolId: storeTable.stockPoolId,
       })
       .from(storeTable)
       .where(eq(storeTable.id, id))
@@ -226,13 +228,11 @@ export async function dropPriceList(tx: Tx, priceListId: string) {
   await tx.delete(priceListTable).where(eq(priceListTable.id, priceListId));
 }
 
-export async function placePrices(
+export async function lockPrices(
   tx: Tx,
-  storeCurrency: currency,
   current: PricedStore | undefined,
   prices: StoreModel.storePrices | undefined,
   source: PricedStore | undefined,
-  products: References = {},
 ) {
   const read = source?.priceListId;
   await lockLists(tx, [
@@ -244,18 +244,27 @@ export async function placePrices(
       : []),
   ]);
   const plan = await planPrices(tx, current, prices, source);
-  if ("keep" in plan) {
-    const locked = await lockAssorted(tx, products);
-    return locked instanceof Error
-      ? locked
-      : { priceListId: plan.keep, repriced: false };
-  }
   const released =
-    current && (await sharedBy(tx, current)) === 0
+    !("keep" in plan) && current && (await sharedBy(tx, current)) === 0
       ? current.priceListId
       : undefined;
   if (released) {
     await lockLists(tx, [{ id: released, mode: "update" }]);
+  }
+  return { plan, released };
+}
+
+export async function placePrices(
+  tx: Tx,
+  storeCurrency: currency,
+  { plan, released }: Awaited<ReturnType<typeof lockPrices>>,
+  products: References = {},
+) {
+  if ("keep" in plan) {
+    const kept = await lockAssorted(tx, products);
+    return kept instanceof Error
+      ? kept
+      : { priceListId: plan.keep, repriced: false };
   }
   const touched = [
     ...("copyFrom" in plan && plan.copyFrom ? [plan.copyFrom] : []),
@@ -277,5 +286,5 @@ export async function placePrices(
     "share" in plan
       ? plan.share
       : await newPriceList(tx, storeCurrency, plan.copyFrom, locked);
-  return { priceListId, repriced: true, released };
+  return { priceListId, repriced: true };
 }

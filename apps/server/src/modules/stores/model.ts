@@ -72,6 +72,11 @@ export const storeResult = t.ObjectClosed({
     description:
       "How many products the assortment lists: the ones removed from the store when it is ALL, the only ones the store sells when it is SELECTED.",
   }),
+  stockPoolId: t.String({
+    format: "uuid",
+    description:
+      "The stock pool the store sells from: what it can sell of a stock is what the pool's locations hold, and orders ship from them in the pool's order.",
+  }),
   locales,
   domains: t.ArrayUnbounded(host),
   createdAt: t.Date(),
@@ -125,6 +130,7 @@ export const postBody = t.Refine(
     currency,
     prices: t.Optional(storePrices),
     assortment: t.Optional(assortment),
+    stockPoolId: t.Optional(uuid),
   }),
   ({ locales: served, defaultLocale }) => served.includes(defaultLocale),
   () => "defaultLocale must be one of locales.",
@@ -138,6 +144,7 @@ export const patchBody = t.ObjectClosed({
   defaultLocale: t.Optional(localeCode),
   locales: t.Optional(t.References("Language", MAX_LOCALES, localeCode)),
   assortment: t.Optional(assortment),
+  stockPoolId: t.Optional(uuid),
   products: t.Optional(t.References("Product", MAX_ASSORTMENT_EDITS)),
 });
 export type patchBody = UnwrapSchema<typeof patchBody>;

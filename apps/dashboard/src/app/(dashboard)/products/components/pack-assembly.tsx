@@ -29,12 +29,13 @@ import {
 } from "@rechop/ui/components/table";
 import { useQuery } from "@teyik0/furin/client";
 import { PackageCheckIcon, PackageOpenIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { toastProblem } from "../../../../components/toaster";
 import { api } from "../../../../lib/api";
 import { formatCount, formatStock } from "../../../../lib/format";
+import { StockLocationField } from "./stock-location";
 
 type Ingredient = InventoryModel.assemblyStock;
 
@@ -65,10 +66,14 @@ const MODES = {
 
 type Mode = keyof typeof MODES;
 
-const send = (mode: Mode, variantId: string, quantity: number) =>
+const send = (
+  mode: Mode,
+  variantId: string,
+  body: InventoryModel.assembleBody,
+) =>
   mode === "assemble"
-    ? api.inventories.assembly({ variantId }).post({ quantity })
-    : api.inventories.disassembly({ variantId }).post({ quantity });
+    ? api.inventories.assembly({ variantId }).post(body)
+    : api.inventories.disassembly({ variantId }).post(body);
 
 const leftTone = (left: number, { perPack, lowStockAt }: Ingredient) => {
   if (left < perPack) {
@@ -143,8 +148,11 @@ function AssembleForm({
   onDone: () => void;
   variantId: string;
 }) {
+  const [locationId, setLocationId] = useState<string>();
   const { data: recipe, error } = useQuery(
-    api.inventories.assembly({ variantId }).get.live(),
+    api.inventories
+      .assembly({ variantId })
+      .get.live({ query: locationId ? { locationId } : {} }),
   );
   if (error) {
     return (
@@ -168,9 +176,11 @@ function AssembleForm({
   }
   return (
     <RecipeForm
+      key={recipe.locationId}
       mode={mode}
       name={name}
       onDone={onDone}
+      onLocation={setLocationId}
       recipe={recipe}
       variantId={variantId}
     />
@@ -181,18 +191,21 @@ function RecipeForm({
   mode,
   name,
   onDone,
+  onLocation,
   recipe,
   variantId,
 }: {
   mode: Mode;
   name: string;
   onDone: () => void;
+  onLocation: (locationId: string) => void;
   recipe: InventoryModel.assemblyResult;
   variantId: string;
 }) {
   const [quantity, setQuantity] = useState(1);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
+  const shown = useRef<HTMLFormElement>(null);
 
   const text = MODES[mode];
   const ready = recipe.ready ?? 0;
@@ -211,11 +224,10 @@ function RecipeForm({
     }
     setBusy(true);
     try {
-      const { data: stock, error: refused } = await send(
-        mode,
-        variantId,
+      const { data: stock, error: refused } = await send(mode, variantId, {
         quantity,
-      );
+        locationId: recipe.locationId,
+      });
       if (refused) {
         toastProblem(refused.value);
         return;
@@ -223,7 +235,9 @@ function RecipeForm({
       toast.success(
         `${formatCount(quantity)} ${quantity === 1 ? "pack" : "packs"} ${text.done}: ${formatCount(stock.quantity)} ready.`,
       );
-      onDone();
+      if (shown.current) {
+        onDone();
+      }
     } finally {
       setBusy(false);
     }
@@ -237,6 +251,7 @@ function RecipeForm({
         event.preventDefault();
         submit();
       }}
+      ref={shown}
     >
       <DialogHeader>
         <DialogTitle>
@@ -244,6 +259,14 @@ function RecipeForm({
         </DialogTitle>
         <DialogDescription>{text.intro}</DialogDescription>
       </DialogHeader>
+
+      <StockLocationField
+        description="Packs are assembled and taken apart within one location."
+        disabled={busy}
+        label="Location"
+        onChange={onLocation}
+        value={recipe.locationId}
+      />
 
       <div className="grid gap-4 sm:grid-cols-[9rem_1fr] sm:items-start">
         <Field data-invalid={Boolean(quantityProblem) || undefined}>

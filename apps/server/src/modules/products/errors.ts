@@ -118,6 +118,8 @@ export class InsufficientStock extends HTTPError.id(
   static readonly constraints = [
     "23514:Inventory_onHand_check",
     "23514:Inventory_reserved_check",
+    "23514:InventoryLevel_onHand_check",
+    "23514:InventoryLevel_reserved_check",
   ];
   readonly available?: number;
 
@@ -138,7 +140,10 @@ export class StockLimitExceeded extends HTTPError.id(
   "STOCK_LIMIT_EXCEEDED",
   "Conflict",
 ) {
-  static readonly constraints = ["23514:Inventory_onHand_max_check"];
+  static readonly constraints = [
+    "23514:Inventory_onHand_max_check",
+    "23514:InventoryLevel_onHand_max_check",
+  ];
   override readonly detail =
     "The adjustment would take the stock above 10^12 base units";
 }

@@ -42,10 +42,9 @@ export const skip = base.Optional(
 export const take = (fallback: number, maximum = TAKE_MAX) =>
   base.Optional(base.Integer({ default: fallback, minimum: 1, maximum }));
 
-export const uuid = base.String({
-  format: "uuid",
-  pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-});
+export const UUID_PATTERN =
+  "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+export const uuid = base.String({ format: "uuid", pattern: UUID_PATTERN });
 export type uuid = UnwrapSchema<typeof uuid>;
 
 export const uuidGuard = base.Object({ id: uuid });
