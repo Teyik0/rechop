@@ -58,14 +58,15 @@ import {
   coverOf,
   find,
   inState,
+  levelHere,
+  listStocks,
   named,
   onSale,
   owned,
   productId,
-  stocks,
   tally,
   translationOf,
-  urgency,
+  viewOf,
 } from "./helpers/queries";
 import { countStock, levelAt, lockInventory } from "./helpers/stock";
 import type * as InventoryModel from "./model";
@@ -78,22 +79,22 @@ export const inventoryService = {
     state: wanted,
     owner,
     sale,
+    locationId,
     organizationId,
   }: InventoryModel.getQuery & { organizationId: string }) {
-    return (await withTenant(organizationId, (tx) =>
-      stocks(tx)
-        .where(
-          and(
-            named(name),
-            wanted && inState(wanted),
-            owned(owner),
-            onSale(sale),
-          ),
-        )
-        .orderBy(urgency, asc(inventoryTable.name), asc(inventoryTable.id))
-        .limit(take ?? 25)
-        .offset(skip ?? 0),
-    )) as InventoryModel.inventoryResult[];
+    return await withTenant(organizationId, async (tx) => {
+      const view = await viewOf(tx, locationId);
+      return await listStocks(tx, view, {
+        skip: skip ?? 0,
+        take: take ?? 25,
+        where: and(
+          named(name),
+          wanted && inState(view, wanted),
+          owned(owner),
+          onSale(sale),
+        ),
+      });
+    });
   },
 
   async facets({
@@ -101,10 +102,10 @@ export const inventoryService = {
     state: wanted,
     owner,
     sale,
+    locationId,
     organizationId,
   }: InventoryModel.facetsQuery & { organizationId: string }) {
     const byOwner = owned(owner);
-    const byState = wanted && inState(wanted);
     const bySale = onSale(sale);
     const listed = and(byOwner, bySale);
     const toRestock = and(
@@ -125,34 +126,49 @@ export const inventoryService = {
           eq(inventoryTable.id, orderItemInventoryTable.inventoryId),
         )
         .where(
-          and(eq(orderItemTable.orderId, orderTable.id), named(name), listed),
+          and(
+            eq(orderItemTable.orderId, orderTable.id),
+            locationId
+              ? eq(orderItemInventoryTable.locationId, locationId)
+              : undefined,
+            named(name),
+            listed,
+          ),
         ),
     );
-    const [[facets], openOrders] = await withTenant(organizationId, (tx) =>
-      Promise.all([
-        tx
+    const [[facets], openOrders] = await withTenant(
+      organizationId,
+      async (tx) => {
+        const view = await viewOf(tx, locationId);
+        const byState = wanted && inState(view, wanted);
+        const counted = tx
           .select({
             all: tally(listed),
-            out: tally(and(listed, inState("out"))),
-            low: tally(and(listed, inState("low"))),
+            out: tally(and(listed, inState(view, "out"))),
+            low: tally(and(listed, inState(view, "low"))),
             shared: tally(and(byState, bySale, isNull(productId))),
             product: tally(and(byState, bySale, isNotNull(productId))),
             selling: tally(and(byState, byOwner, onSale("selling"))),
             idle: tally(and(byState, byOwner, onSale("idle"))),
-            restockOut: tally(and(toRestock, inState("out"))),
-            restockLow: tally(and(toRestock, inState("low"))),
-            reserved: tally(and(listed, gt(inventoryTable.reserved, 0))),
+            restockOut: tally(and(toRestock, inState(view, "out"))),
+            restockLow: tally(and(toRestock, inState(view, "low"))),
+            reserved: tally(and(listed, gt(view.reserved, 0))),
             unused: tally(
               and(listed, isNull(productId), isNull(inventoryTable.minPerUnit)),
             ),
           })
           .from(inventoryTable)
-          .where(named(name)),
-        tx.$count(
-          orderTable,
-          and(inArray(orderTable.status, ["PENDING", "PAID"]), drawsListed),
-        ),
-      ]),
+          .$dynamic();
+        return await Promise.all([
+          (view.join ? counted.leftJoin(levelHere, view.join) : counted).where(
+            and(view.held, named(name)),
+          ),
+          tx.$count(
+            orderTable,
+            and(inArray(orderTable.status, ["PENDING", "PAID"]), drawsListed),
+          ),
+        ]);
+      },
     );
     return {
       state: {
@@ -246,6 +262,7 @@ export const inventoryService = {
             inventoryId: id,
             locationId: location,
             onHand: quantity,
+            placed: true,
             reserved: 0,
           },
         ]);
