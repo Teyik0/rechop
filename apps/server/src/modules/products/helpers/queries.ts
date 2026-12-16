@@ -215,6 +215,8 @@ export type StoreShelf = Pick<
   "id" | "priceListId" | "assortment"
 >;
 
+export type ShopRef = Pick<StoreShelf, "id">;
+
 export async function pricedStore(
   tx: Pick<Tx, "select">,
   {
@@ -223,7 +225,7 @@ export async function pricedStore(
     sortBy,
     assortment,
   }: {
-    shelf?: StoreShelf;
+    shelf?: ShopRef;
     storeId?: string;
     sortBy?: SortKey;
     assortment?: ProductModel.getQuery["assortment"];
