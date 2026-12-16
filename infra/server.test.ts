@@ -42,6 +42,15 @@ const deploy = async (scope: string, args: string[], stdin?: Bun.BunFile) => {
   return { code, output: `${stdout}${stderr}` };
 };
 
+const changed = async (change: (folder: string) => Promise<unknown>) => {
+  const folder = await mkdtemp(`${tmpdir()}/rechop-changed-`);
+  await $`tar --extract --zstd --file ${archive.name} --directory ${folder}`;
+  await change(folder);
+  await $`tar --create --zstd --file ${folder}.tar.zst --directory ${folder} .`;
+  await rm(folder, { recursive: true });
+  return Bun.file(`${folder}.tar.zst`);
+};
+
 const get = (unix: string, url: string, init: RequestInit = {}) =>
   fetch(url, { ...init, keepalive: false, redirect: "manual", unix });
 
@@ -137,22 +146,53 @@ describe("preview", () => {
     "keeps the running release when the new one cannot start",
     async () => {
       const before = await release("pr-1");
-      const folder = await mkdtemp(`${tmpdir()}/rechop-broken-`);
-      await $`tar --extract --zstd --file ${archive.name} --directory ${folder}`;
-      await Bun.write(`${folder}/env.json`, '{"api":{},"front":{}}');
-      await $`tar --create --zstd --file ${folder}.tar.zst --directory ${folder} .`;
+      const broken = await changed((folder) =>
+        Bun.write(`${folder}/env.json`, '{"api":{},"front":{}}'),
+      );
       const { code, output } = await deploy(
         "preview",
         ["up", "pr-1", COMMIT],
-        Bun.file(`${folder}.tar.zst`),
+        broken,
       );
-      await rm(folder, { recursive: true });
-      await rm(`${folder}.tar.zst`);
+      await broken.delete();
       expect(output).toContain("does not answer /health");
       expect(code).toBe(1);
       expect(await release("pr-1")).toBe(before);
       expect(await active("rechop-preview@pr-1-")).toHaveLength(3);
       expect((await preview("api-pr-1", "/health")).status).toBe(200);
+    },
+    SLOW,
+  );
+
+  test(
+    "refuses an archive that leads to another file of the server",
+    async () => {
+      const secret = "/etc/rechop/pr-1.secret";
+      const before = await release("pr-1");
+      const archives = await Promise.all(
+        [
+          ["--symbolic", secret, "env.json"],
+          ["--symbolic", "/etc", "storefront"],
+          ["--physical", "server", "copy"],
+        ].map(([kind, target, name]) =>
+          changed(async (folder) => {
+            await rm(`${folder}/${name}`, { force: true, recursive: true });
+            await $`ln ${kind} ${target} ${name}`.cwd(folder);
+          }),
+        ),
+      );
+      for (const given of archives) {
+        // biome-ignore lint/performance/noAwaitInLoops: the server runs one deploy at a time
+        const { code, output } = await deploy(
+          "preview",
+          ["up", "pr-1", COMMIT],
+          given,
+        );
+        expect(output).toBe("✗ the archive may only hold files and folders\n");
+        expect(code).toBe(1);
+        await given.delete();
+      }
+      expect(await release("pr-1")).toBe(before);
     },
     SLOW,
   );
@@ -234,6 +274,9 @@ describe("production", () => {
       expect(Object.keys(statuses)).toEqual(["200"]);
       expect(await release("production")).toBe(first);
       expect(await active("rechop-production@")).toHaveLength(4);
+      expect(
+        await deploy("production", ["rollback", "production"]),
+      ).toMatchObject({ code: 1 });
     },
     SLOW,
   );

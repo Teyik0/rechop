@@ -56,6 +56,14 @@ DATABASE_URL=<url> bun load/serve-domain.ts --remove spice-world localhost:4172
 
 A server keeps a domain for 30 seconds (`lib/hosts`): every instance stops serving and trusting a removed domain within that time. `--remove` then needs the server's environment (`lib/env.ts`), with `STOREFRONT_SOCKET` and `PROXY_SECRET` to purge the storefront: it drops every page tagged `host:<domain>`, waits those 30 seconds and drops them again, since an API process can still answer from its memory until then. It fails when the storefront still rejects a purge after its retries: run the same command again, which purges the domains even when they are already removed. Wait for it to finish before giving the domain to another store, and remove the domain from the tunnel too, so the server stops answering on it.
 
+For production, from a machine with root access to the server, bring its storefront socket here first:
+
+```bash
+ssh -fNL /tmp/shop.sock:/var/lib/rechop/production/shop.sock root@<address>
+STOREFRONT_SOCKET=/tmp/shop.sock PROXY_SECRET=$(ssh root@<address> cat /etc/rechop/production.secret) \
+  DATABASE_URL=<url> bun load/serve-domain.ts --remove <store> <host>
+```
+
 ### `app-role.ts`
 
 Gives `rechop_app` a password and checks it is bound by row security. A migration creates that role without a password: not superuser, no `bypassrls`, owner of nothing, so every merchant table shows it only the rows of the organization in `app.organization_id` (`withTenant`). The server connects with it; migrations, the seed and these scripts keep the owner's URL. The script connects as the owner, sets the password, then connects as the role and fails unless it is neither superuser nor `bypassrls`, reads no product outside a merchant transaction and reads every product inside them. It prints the role's URL.

@@ -17,10 +17,6 @@ concurrency:
 env:
   BUN_VERSION: 1.4.5
   DOMAIN: ${{ vars.DOMAIN }}
-  SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
-  SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }} # only runs "rechop-deploy production"
-  TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.TUNNEL_SERVICE_TOKEN_ID }}
-  TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.TUNNEL_SERVICE_TOKEN_SECRET }}
 
 jobs:
   rollback:
@@ -33,6 +29,12 @@ jobs:
       - uses: actions/checkout@v6
 
       - uses: ./.github/actions/server
+        env:
+          &server # on these steps alone, out of reach of the packages the others run
+          SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }} # only runs "rechop-deploy production"
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.TUNNEL_SERVICE_TOKEN_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.TUNNEL_SERVICE_TOKEN_SECRET }}
         with:
           command: rollback production
 
@@ -49,14 +51,21 @@ jobs:
 
       # First, so an unreachable server stops the run before it migrates.
       - uses: ./.github/actions/server
+        env: *server
         with:
-          command: status
+          command: check production
 
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
       - run: bun install --frozen-lockfile
+
+      # Before the migration, which the running release then sees for as short as possible.
+      - name: Build
+        env:
+          API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
+        run: bun run build
 
       - name: Resolve the database
         env:
@@ -83,8 +92,8 @@ jobs:
           echo "::add-mask::$url"
           echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
-      - id: pack
-        uses: ./.github/actions/pack
+      - name: Pack the release
+        run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
         env:
           DATABASE_URL: ${{ env.APP_DATABASE_URL }}
           DASHBOARD_URL: https://app.${{ vars.DOMAIN }}
@@ -96,6 +105,7 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_KEY }}
+          OAUTH_PROXY_SECRET: ${{ secrets.OAUTH_PROXY_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
@@ -103,9 +113,10 @@ jobs:
           UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
 
       - uses: ./.github/actions/server
+        env: *server
         with:
           command: up production ${{ github.sha }}
-          archive: ${{ steps.pack.outputs.archive }}
+          archive: ${{ runner.temp }}/release.tar.zst
 
       - name: Check production from the Internet
         run: |

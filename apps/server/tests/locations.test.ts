@@ -43,8 +43,8 @@ import {
   translated,
   waitFor,
 } from "./utils/helper";
+import { recordPurges } from "./utils/storefront";
 import { serveDomains } from "./utils/stores";
-import { recordPurges } from "./utils/vercel";
 
 await mockUtapi();
 const image = `${import.meta.dir}/public/cumin.webp`;

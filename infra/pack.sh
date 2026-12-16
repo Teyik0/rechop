@@ -15,8 +15,9 @@ jq --null-input '
     api: {
       AI_API_KEY, AXIOM_TOKEN, BETTER_AUTH_PRODUCTION_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL,
       DASHBOARD_URL, DATABASE_URL, GOOGLE_ADDRESS_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
-      RESEND_API_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, UPLOADTHING_TOKEN
+      OAUTH_PROXY_SECRET, RESEND_API_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_SECRET_KEY,
+      STRIPE_WEBHOOK_SECRET, UPLOADTHING_TOKEN
     } | given,
     front: { GOOGLE_MAPS_KEY } | given
   }' >"$tmp/env.json"
-(umask 077 && tar --create --zstd --dereference --file "$1" --directory "$tmp" env.json server dashboard storefront)
+(umask 077 && tar --create --zstd --dereference --hard-dereference --file "$1" --directory "$tmp" env.json server dashboard storefront)

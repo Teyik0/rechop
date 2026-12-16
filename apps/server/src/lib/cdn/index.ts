@@ -40,6 +40,8 @@ if (deployed && SOCKET_PATH && !STOREFRONT_SOCKET) {
   );
 }
 
+const toRepeat = new Set<Purge>();
+
 export interface Purge {
   gone?: string[];
   stale?: string[];
@@ -101,10 +103,18 @@ export async function purge(
   }
   const body = { stale: [...new Set([...stale, ...shops])], gone };
   const purged = await send(body);
+  toRepeat.add(body);
   // A read that started before the commit can store old data after the first purge.
-  setTimeout(send, REPURGE_MS, body);
+  setTimeout(repeat, REPURGE_MS, body);
   return purged;
 }
+
+async function repeat(body: Purge) {
+  await send(body);
+  toRepeat.delete(body);
+}
+
+export const repeatPurgesNow = () => Promise.all([...toRepeat].map(repeat));
 
 /** Purges once `result` is a success, then returns it. */
 export async function purgeOnSuccess<T>(

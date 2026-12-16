@@ -239,8 +239,13 @@ jobs:
           url=$(APP_DATABASE_PASSWORD=$(openssl rand -hex 24) bun load/app-role.ts)
           echo "APP_DATABASE_URL=$url" >> "$GITHUB_ENV"
 
-      - id: pack
-        uses: ./.github/actions/pack
+      - name: Build
+        env:
+          API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
+        run: bun run build
+
+      - name: Pack the release
+        run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
         env:
           DATABASE_URL: ${{ env.APP_DATABASE_URL }}
 
@@ -254,7 +259,7 @@ jobs:
       - name: Deploy to it
         run: >-
           sudo --preserve-env=SHOP_HOST
-          ARCHIVE=${{ steps.pack.outputs.archive }} PREVIEW_KEY=$RUNNER_TEMP/preview
+          ARCHIVE=$RUNNER_TEMP/release.tar.zst PREVIEW_KEY=$RUNNER_TEMP/preview
           /usr/local/bin/bun test infra/server.test.ts
 
       - name: Show what went wrong

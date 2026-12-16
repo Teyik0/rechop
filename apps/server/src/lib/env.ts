@@ -17,6 +17,7 @@ const envSchema = t.Refine(
     // Set on PR previews only: OAuth providers redirect to this registered URL,
     // which hands the session back to BETTER_AUTH_URL (Better Auth oAuthProxy).
     BETTER_AUTH_PRODUCTION_URL: t.Optional(t.String({ format: "uri" })),
+    OAUTH_PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
     NODE_ENV: t.Union(
       [
         t.Literal("development"),
@@ -68,6 +69,7 @@ function validateEnv(): EnvSchema {
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
       BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
       BETTER_AUTH_PRODUCTION_URL: process.env.BETTER_AUTH_PRODUCTION_URL,
+      OAUTH_PROXY_SECRET: process.env.OAUTH_PROXY_SECRET,
       GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
       GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
       RESEND_API_KEY: process.env.RESEND_API_KEY,

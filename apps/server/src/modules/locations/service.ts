@@ -215,7 +215,9 @@ export const stockPoolService = {
       return outcome;
     }
     if (outcome.moved) {
-      await purge({ stale: outcome.pool.stores.map(tag.store) });
+      await purge(organizationId, {
+        stale: outcome.pool.stores.map(tag.store),
+      });
     }
     return outcome.pool;
   },

@@ -418,6 +418,7 @@ export const auth = betterAuth({
     }),
     oAuthProxy({
       productionURL: env.BETTER_AUTH_PRODUCTION_URL ?? env.BETTER_AUTH_URL,
+      secret: env.OAUTH_PROXY_SECRET,
     }),
     stripe({
       stripeClient,

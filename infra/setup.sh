@@ -7,15 +7,16 @@ cd "$(dirname "$0")"
 BUN_VERSION=1.4.5
 export DEBIAN_FRONTEND=noninteractive
 
+if [ "$(uname -m)" != x86_64 ]; then
+  echo "the CI builds for x86_64, this server is $(uname -m)" >&2
+  exit 1
+fi
+
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl sudo unattended-upgrades unzip util-linux zstd >/dev/null
 
 if [ "$(bun --version 2>/dev/null || true)" != "$BUN_VERSION" ] || [ ! -x /usr/local/bin/bun ]; then
-  case "$(uname -m)" in
-    x86_64) target=bun-linux-x64 ;;
-    aarch64) target=bun-linux-aarch64 ;;
-    *) echo "unsupported processor: $(uname -m)" >&2; exit 1 ;;
-  esac
+  target=bun-linux-x64
   tmp=$(mktemp -d)
   release="https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION"
   curl -fsSL "$release/$target.zip" -o "$tmp/$target.zip"
@@ -25,13 +26,11 @@ if [ "$(bun --version 2>/dev/null || true)" != "$BUN_VERSION" ] || [ ! -x /usr/l
   rm -r "$tmp"
 fi
 
-if ! command -v cloudflared >/dev/null; then
-  curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
-  echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' \
-    >/etc/apt/sources.list.d/cloudflared.list
-  apt-get update -qq
-  apt-get install -y -qq cloudflared >/dev/null
-fi
+curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg -o /usr/share/keyrings/cloudflare-main.gpg
+echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' \
+  >/etc/apt/sources.list.d/cloudflared.list
+apt-get update -qq
+apt-get install -y -qq cloudflared >/dev/null
 
 for user in rechop-production rechop-preview rechop-tunnel; do
   id "$user" >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$user"
@@ -42,11 +41,25 @@ install -d -m 755 /opt/rechop /opt/rechop/infra /opt/rechop/releases /var/lib/re
 install -d -m 700 /etc/rechop
 install -m 644 deploy.ts gateway.ts /opt/rechop/infra/
 
-# One deploy at a time: two at once would double the memory twice.
+# One deploy at a time: two at once would double the memory twice. The archive is received
+# before the lock, so a stuck upload cannot keep production from deploying.
 cat >/usr/local/bin/rechop-deploy <<'SH'
 #!/bin/sh
 umask 022
-exec flock /run/rechop-deploy.lock /usr/local/bin/bun /opt/rechop/infra/deploy.ts "$@"
+archive=/dev/null
+case "$* ${SSH_ORIGINAL_COMMAND:-}" in
+  *" up "*)
+    archive=$(mktemp /var/tmp/rechop-XXXXXX)
+    trap 'rm "$archive"' EXIT
+    trap 'exit 1' HUP INT TERM
+    timeout 300 head --bytes=1G >"$archive" || { echo "✗ the archive did not arrive within 5 minutes" >&2; exit 1; }
+    ;;
+esac
+flock --wait 900 --conflict-exit-code 75 /run/rechop-deploy.lock \
+  /usr/local/bin/bun /opt/rechop/infra/deploy.ts "$@" <"$archive"
+code=$?
+[ "$code" -ne 75 ] || echo "✗ another deploy has run for 15 minutes" >&2
+exit "$code"
 SH
 chmod 755 /usr/local/bin/rechop-deploy
 
@@ -80,6 +93,7 @@ systemctl try-reload-or-restart ssh
 cat >/etc/apt/apt.conf.d/20auto-upgrades <<'APT'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Origins-Pattern { "site=pkg.cloudflare.com"; };
 APT
 
 # A deploy runs two releases at once for a few seconds.

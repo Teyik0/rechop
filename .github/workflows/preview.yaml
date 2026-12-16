@@ -13,10 +13,6 @@ env:
   DOMAIN: ${{ vars.DOMAIN }}
   NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
   NEON_API: https://console.neon.tech/api/v2/projects/${{ vars.NEON_PROJECT_ID }}
-  SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
-  SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }} # only runs "rechop-deploy preview"
-  TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.TUNNEL_SERVICE_TOKEN_ID }}
-  TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.TUNNEL_SERVICE_TOKEN_SECRET }}
 
 jobs:
   deploy:
@@ -38,14 +34,25 @@ jobs:
 
       # First, so an unreachable server stops the run before it creates a database.
       - uses: ./.github/actions/server
+        env:
+          &server # on these steps alone, out of reach of the packages the others run
+          SERVER_HOST_KEY: ${{ vars.SERVER_HOST_KEY }}
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }} # only runs "rechop-deploy preview"
+          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.TUNNEL_SERVICE_TOKEN_ID }}
+          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.TUNNEL_SERVICE_TOKEN_SECRET }}
         with:
-          command: status
+          command: check ${{ env.STAGE }}
 
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
       - run: bun install --frozen-lockfile
+
+      - name: Build
+        env:
+          API_URL: http://api.internal # the server sets the real one, these builds prerender nothing
+        run: bun run build
 
       - name: Create anonymized PR database
         shell: bash # -eo pipefail: fail on the first Neon API error instead of polling blindly
@@ -81,6 +88,10 @@ jobs:
         working-directory: apps/server
         run: DATABASE_URL=$PR_DATABASE_URL bun run db:migrate
 
+      # Copied from production, whose secret encrypts them: the preview creates its own.
+      - name: Drop the token signing keys
+        run: psql "$PR_DATABASE_URL" --command='delete from jwks'
+
       # The server connects as rechop_app, the role row security binds; it fails here if the role could read another merchant.
       - name: Log in the app role
         working-directory: apps/server
@@ -95,8 +106,8 @@ jobs:
         working-directory: apps/server
         run: DATABASE_URL=$PR_DATABASE_URL bun load/serve-domain.ts spice-world "shop-$STAGE.$DOMAIN"
 
-      - id: pack
-        uses: ./.github/actions/pack
+      - name: Pack the release
+        run: infra/pack.sh "$RUNNER_TEMP/release.tar.zst"
         env:
           DATABASE_URL: ${{ env.PR_APP_DATABASE_URL }}
           DASHBOARD_URL: https://app-pr-${{ github.event.number }}.${{ vars.DOMAIN }}
@@ -105,11 +116,12 @@ jobs:
           BETTER_AUTH_PRODUCTION_URL: https://app.${{ vars.DOMAIN }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           AXIOM_TOKEN: ${{ secrets.AXIOM_TOKEN }}
-          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }} # never the production one
           GOOGLE_ADDRESS_KEY: ${{ secrets.GOOGLE_ADDRESS_KEY }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_MAPS_KEY: ${{ vars.GOOGLE_MAPS_KEY }} # browser key, restricted to the shop domains
+          OAUTH_PROXY_SECRET: ${{ secrets.OAUTH_PROXY_SECRET }} # same value as production, for the Google sign-in
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
@@ -117,9 +129,10 @@ jobs:
           UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
 
       - uses: ./.github/actions/server
+        env: *server
         with:
           command: up ${{ env.STAGE }} ${{ env.COMMIT }}
-          archive: ${{ steps.pack.outputs.archive }}
+          archive: ${{ runner.temp }}/release.tar.zst
 
       - name: Check the preview from the Internet
         run: |
@@ -143,6 +156,7 @@ jobs:
       - uses: actions/checkout@v6
 
       - uses: ./.github/actions/server
+        env: *server
         with:
           command: down ${{ env.STAGE }}
 

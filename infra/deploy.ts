@@ -20,6 +20,7 @@ const READY_MS = 60_000;
 const ASSETS_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_PREVIEWS = 4;
 const COMMIT = /^[0-9a-f]{40}$/u;
+const LINKED = "! -type d ( ! -type f -o -links +1 )".split(" ");
 const APP_SOCKET = /-app\/http\.sock$/u;
 const FOLDERS = { shop: "storefront", app: "dashboard" } as const;
 const FRONTS = ["shop", "app"] as const;
@@ -29,9 +30,12 @@ const SCOPES = {
 };
 const USAGE = `rechop-deploy <production|preview> <command>
   status                    what runs, per stage
+  check <stage>             fails when the server has no room for it
   up <stage> <commit>       starts the release read from stdin, then stops the old one
-  rollback <stage>          goes back to the release before the current one
+  rollback <stage>          goes back to the release before the current one, and removes that one
   down <stage>              removes the stage`;
+
+type Settings = Record<"api" | "front", Record<string, string>>;
 
 class Refused extends Error {}
 
@@ -93,26 +97,36 @@ const unpack = async (release: string) => {
   await mkdir(folder, { recursive: true });
   await chmod(folder, 0o700);
   const tar = Bun.spawn(
-    ["tar", "--extract", "--zstd", "--no-same-owner", "--directory", folder],
+    [
+      "tar",
+      "--extract",
+      "--zstd",
+      "--no-same-owner",
+      "--no-same-permissions",
+      "--directory",
+      folder,
+    ],
     { stdin: "inherit" },
   );
   if ((await tar.exited) !== 0) {
     throw new Refused("the archive on stdin is not readable");
   }
-  const given = Bun.file(`${folder}/env.json`);
-  const env = (await given.json()) as Record<
-    "api" | "front",
-    Record<string, string>
-  >;
-  await given.delete();
-  await chmod(folder, 0o755);
-  return env;
+  const links = await $`find ${[folder, ...LINKED]}`.text();
+  if (links) {
+    throw new Refused("the archive may only hold files and folders");
+  }
+  const settings = Bun.file(`${folder}/env.json`);
+  try {
+    return (await settings.json()) as Settings;
+  } catch (cause) {
+    throw new Refused("the archive has no readable env.json", { cause });
+  } finally {
+    await rm(`${folder}/env.json`, { force: true });
+    await chmod(folder, 0o755);
+  }
 };
 
-const configure = async (
-  release: string,
-  given: Record<"api" | "front", Record<string, string>>,
-) => {
+const configure = async (release: string, given: Settings) => {
   const shared = { PROXY_SECRET: await proxySecret(), BEHIND_EDGE: "1" };
   const files = [
     ...apis.map((name) => ({
@@ -234,10 +248,7 @@ const activate = async (release: string) => {
   await stop((await instances(stage)).filter((id) => !active.has(id)));
 };
 
-const up = async () => {
-  if (!COMMIT.test(commit)) {
-    throw new Refused("up needs a full commit hash");
-  }
+const check = async () => {
   const previews = (await names(RELEASES)).filter((name) =>
     SCOPES.preview.stage.test(name),
   );
@@ -250,6 +261,13 @@ const up = async () => {
       `${previews.join(", ")} already run: close one of these pull requests, or run "down" on it`,
     );
   }
+};
+
+const up = async () => {
+  if (!COMMIT.test(commit)) {
+    throw new Refused("up needs a full commit hash");
+  }
+  await check();
   const previous = await currentRelease();
   const release = `${Date.now().toString(36)}-${commit.slice(0, 8)}`;
   try {
@@ -272,12 +290,13 @@ const up = async () => {
 const rollback = async () => {
   const current = await currentRelease();
   const previous = (await names(`${RELEASES}/${stage}`)).findLast(
-    (release) => current !== undefined && release < current,
+    (release) => release < (current ?? ""),
   );
-  if (!previous) {
+  if (!(current && previous)) {
     throw new Refused(`${stage} has no release before ${current ?? "any"}`);
   }
   await activate(previous);
+  await remove(current);
   console.log(`✓ ${stage} runs ${previous} again`);
 };
 
@@ -297,7 +316,12 @@ const status = async () => {
   await $`systemctl list-units --all --no-legend --plain ${`rechop-${scope}@*`}`;
 };
 
-const commands: Record<string, () => Promise<void>> = { up, rollback, down };
+const commands: Record<string, () => Promise<void>> = {
+  check,
+  up,
+  rollback,
+  down,
+};
 try {
   const run = commands[command ?? ""];
   if (command === "status") {

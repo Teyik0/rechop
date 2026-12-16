@@ -21,6 +21,12 @@ if (!(url && handle && hosts.length > 0)) {
   );
 }
 
+if (remove && !Bun.env.STOREFRONT_SOCKET) {
+  throw new Error(
+    "--remove needs STOREFRONT_SOCKET and PROXY_SECRET to purge the storefront: see load/README.md",
+  );
+}
+
 const db = drizzle({ client: new SQL(url), relations });
 try {
   const { written, organizationId } = await db.transaction(async (tx) => {
