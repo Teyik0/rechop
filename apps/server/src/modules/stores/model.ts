@@ -75,7 +75,7 @@ export const storeResult = t.ObjectClosed({
   stockPoolId: t.String({
     format: "uuid",
     description:
-      "The stock pool the store sells from: what it can sell of a stock is what the pool's locations hold, and an order ships from as few of them as it can, the pool's order deciding a tie.",
+      "The stock pool the store sells from: what it can sell of a stock is what the pool's locations hold, and an order ships from the first that holds all of it, otherwise from a few of them, the pool's order deciding a tie.",
   }),
   locales,
   domains: t.ArrayUnbounded(host),

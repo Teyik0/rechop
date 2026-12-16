@@ -971,6 +971,24 @@ describe.concurrent("Stock locations", () => {
       [two]: { [first.id]: 2 },
       [five]: { [first.id]: 5 },
     });
+
+    const crate = await createStock(30);
+    await transfer(crate.id, main.id, first.id, 16);
+    await transfer(crate.id, main.id, second.id, 14);
+    const sized = await Promise.all(
+      [7, 5, 4, 8, 6].map((perUnit) => createDrawing({ [crate.id]: perUnit })),
+    );
+    const split = await splitByVariant(
+      store,
+      sized.map((variantId) => ({ variantId, quantity: 1 })),
+    );
+    expect(sized.map((variantId) => split[variantId])).toEqual([
+      { [first.id]: 7 },
+      { [first.id]: 5 },
+      { [first.id]: 4 },
+      { [second.id]: 8 },
+      { [second.id]: 6 },
+    ]);
     await expectNoDrift(testDb);
   });
 
@@ -997,6 +1015,14 @@ describe.concurrent("Stock locations", () => {
     expect(
       await splitByVariant(store, [{ variantId: potted, quantity: 3 }]),
     ).toEqual({ [potted]: { [first.id]: 101, [second.id]: 202 } });
+    expect(await levelsOf(bag.id)).toMatchObject({
+      [first.id]: { reserved: 100 },
+      [second.id]: { reserved: 200 },
+    });
+    expect(await levelsOf(jar.id)).toMatchObject({
+      [first.id]: { reserved: 1 },
+      [second.id]: { reserved: 2 },
+    });
 
     await transfer(sack.id, main.id, first.id, 130);
     await transfer(sack.id, main.id, second.id, 70);
@@ -1057,6 +1083,26 @@ describe.concurrent("Stock locations", () => {
       [pepper.variantId]: { [second.id]: 1 },
       [cumin.variantId]: { [first.id]: 1 },
     });
+
+    const [both, one] = await Promise.all([createLocation(), createLocation()]);
+    const pair = await createPool([both.id, one.id]);
+    await transfer(salt.inventoryId, main.id, both.id, 1);
+    await transfer(salt.inventoryId, main.id, one.id, 1);
+    await transfer(pepper.inventoryId, main.id, both.id, 1);
+    const { data: placed } = await buyAll(await openShop(pair.id), [
+      { variantId: salt.variantId, quantity: 1 },
+      { variantId: packVariant.id, quantity: 1 },
+    ]);
+    expectDefined(placed);
+    const { data: order } = await admin.orders({ id: placed.order.id }).get();
+    expectDefined(order);
+    const placesOf = (variantId: string) =>
+      order.items
+        .filter((item) => item.variantId === variantId)
+        .flatMap((item) => [item, ...item.children])
+        .flatMap((item) => item.shipsFrom.map(({ locationId }) => locationId));
+    expect(placesOf(packVariant.id)).toEqual([both.id, both.id]);
+    expect(placesOf(salt.variantId)).toEqual([one.id]);
     await expectNoDrift(testDb);
   });
 

@@ -46,7 +46,7 @@ const grouped = (rows: Needed[], keyOf: (row: Needed) => string) =>
     rows: group,
   }));
 
-const bySize = (groups: Group[], direction: 1 | -1) => {
+const smallestFirst = (groups: Group[]) => {
   const ordered = new Map(needsOf(groups.flatMap(({ rows }) => rows)));
   const contestedShare = ({ needs }: Group) =>
     Math.max(
@@ -57,9 +57,16 @@ const bySize = (groups: Group[], direction: 1 | -1) => {
     );
   return groups
     .map((group) => ({ group, share: contestedShare(group) }))
-    .toSorted((a, b) => direction * (a.share - b.share))
+    .toSorted((a, b) => a.share - b.share)
     .map(({ group }) => group);
 };
+
+const ORDERS = [
+  (groups: Group[]) => smallestFirst(groups.toReversed()).toReversed(),
+  smallestFirst,
+  (groups: Group[]) => groups,
+  (groups: Group[]) => groups.toReversed(),
+] as const;
 
 const fits = (free: Free, { needs }: Group) =>
   needs.every(
@@ -164,7 +171,11 @@ const placeUnits = (plan: Plan, rows: Needed[]) => {
   return missing ? cut(missing) : [];
 };
 
-const planned = (needed: Needed[], places: Place[], direction: 1 | -1) => {
+const planned = (
+  needed: Needed[],
+  places: Place[],
+  inOrder: (groups: Group[]) => Group[],
+) => {
   const plan: Plan = {
     placed: new Map(),
     places: places.map(({ free, locationId }) => ({
@@ -174,7 +185,7 @@ const planned = (needed: Needed[], places: Place[], direction: 1 | -1) => {
     used: new Set(),
   };
   const whole = (rows: Needed[], keyOf: (row: Needed) => string) =>
-    placeWhole(plan, bySize(grouped(rows, keyOf), direction));
+    placeWhole(plan, inOrder(grouped(rows, keyOf)));
   const lines = whole(needed, ({ lineId }) => lineId);
   const items = whole(lines, ({ orderItemId }) => orderItemId);
   const units = grouped(items, ({ orderItemId }) => orderItemId).flatMap(
@@ -241,11 +252,19 @@ export async function allocate(
       locationId,
     }),
   );
-  const largest = planned(needed, places, -1);
-  const smallest = planned(needed, places, 1);
-  const better =
-    smallest.cuts - largest.cuts || smallest.parcels - largest.parcels;
-  return (better < 0 ? smallest : largest).placed.map(
+  const [first, ...others] = ORDERS;
+  let best = planned(needed, places, first);
+  const shared = needsOf(needed).length < needed.length;
+  for (const inOrder of others) {
+    if (!shared || best.parcels === 1) {
+      break;
+    }
+    const plan = planned(needed, places, inOrder);
+    if ((plan.cuts - best.cuts || plan.parcels - best.parcels) < 0) {
+      best = plan;
+    }
+  }
+  return best.placed.map(
     ({ inventoryId, locationId, orderItemId, quantity }) => ({
       id: newId(),
       inventoryId,

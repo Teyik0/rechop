@@ -232,7 +232,7 @@ export const shipsFrom = t.ArrayUnbounded(
   }),
   {
     description:
-      "Where the line's stock was reserved, one entry per stock and location. The order leaves from as few locations of its store's pool as it can, and a line splits across locations only when none covers it alone. Empty for a line that tracks no stock, and for a customer reading their own order.",
+      "Where the line's stock was reserved, one entry per stock and location. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across locations when none still holds it whole once the other lines are served. Empty for a line that tracks no stock, and for a customer reading their own order.",
   },
 );
 export type shipsFrom = UnwrapSchema<typeof shipsFrom>;

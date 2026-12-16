@@ -234,7 +234,8 @@ export function LocationsTable() {
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-muted-foreground max-w-prose text-sm text-pretty">
           Where your stock is kept. Each store sells what the locations of its
-          stock pool hold, and ships each order from as few of them as possible.
+          stock pool hold, and tries to ship each order from as few of them as
+          it can.
         </p>
         <LocationDialog
           trigger={
