@@ -1,0 +1,42 @@
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-products.tsx
+  s_0b8733ee3b5d34::t_20b99e898e1009 53,59-65,112,124,209
+apps/server/src/modules/products/helpers/stock.ts
+  s_0b8733ee3b5d34::t_20b99e898e1009 155
+apps/server/src/modules/locations/index.ts
+  s_0b8733ee3b5d34::t_20b99e898e1009 112-113
+apps/server/src/modules/inventories/service.ts
+  s_0b8733ee3b5d34::t_20b99e898e1009 61-62,69,82,85-97,105,129-136,139-144,147-148,153-155,161-171,265
+apps/server/src/modules/inventories/helpers/queries.ts
+  s_0b8733ee3b5d34::t_20b99e898e1009 5,12,17,21,23,35-93,164,174-175,178-180,190-222,224
+apps/dashboard/src/app/(dashboard)/stocks/components/stock-locations.tsx
+  s_0b8733ee3b5d34::t_20b99e898e1009 34-40,42-44,47-53,70-72,122-130,151,162,167,170-175,178-179
+apps/server/src/modules/inventories/index.ts
+  s_0b8733ee3b5d34::t_20b99e898e1009 35,50,258
+apps/server/src/modules/inventories/model.ts
+  s_0b8733ee3b5d34::t_20b99e898e1009 78-85,93
+apps/server/src/modules/mcp/instructions.ts
+  s_0b8733ee3b5d34::t_d07546227f6305 15,35
+apps/dashboard/src/app/(dashboard)/stocks/components/stocks-table.tsx
+  s_0b8733ee3b5d34::t_20b99e898e1009 15-16,19-20,67,106-113,189,193,202-206,212-220,222,229,385-391,409-413,419-427,436,466,470,483-490,494,499,506-507,511,665-680,704,891-953,966,1040,1141-1144,1154-1157,1161-1164,1201
+apps/server/tests/locations.test.ts
+  s_0b8733ee3b5d34::t_20b99e898e1009 9,658-878
+  s_0b8733ee3b5d34::t_5e96802356df06 879
+apps/server/src/modules/locations/helpers/levels.ts
+  s_0b8733ee3b5d34::t_20b99e898e1009 16,28,33,61-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "de87f5575d18473c5e43617679fe99e323f8a248",
+  "prompts": {},
+  "sessions": {
+    "s_0b8733ee3b5d34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15ee5d66-d521-4ebc-ac0d-161eacc5fc16",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
