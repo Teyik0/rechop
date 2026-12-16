@@ -55,7 +55,6 @@ import { choiceDraws, collectionPacks } from "./choice";
 import { fillChoices } from "./fill";
 import { pooledStock } from "./pooled";
 import { packsFrom } from "./ready";
-import { shelfStates } from "./shelf";
 
 type ProductKey = { id: string } | { slug: string; locale: languageCode };
 
@@ -247,11 +246,11 @@ export async function pricedStore(
 }
 
 export async function onShelf(
-  tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct">,
+  tx: Pick<Tx, "select">,
   store: StoreShelf,
   productIds: string[],
 ) {
-  const rows = await tx
+  return await tx
     .select({
       id: priceListListingTable.productId,
       kind: productTable.kind,
@@ -270,11 +269,6 @@ export async function onShelf(
         carries(store, priceListListingTable.productId),
       ),
     );
-  const states = await shelfStates(tx, store, rows);
-  return rows.map(({ kind: _kind, ...row }) => ({
-    ...row,
-    stockState: states.get(row.id) ?? ("out" as const),
-  }));
 }
 
 export function joinStore<T extends PgSelect>(

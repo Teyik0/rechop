@@ -1127,6 +1127,43 @@ describe.concurrent("Stock locations", () => {
     expect(quiet.stale).toEqual([]);
   });
 
+  test("purges the shop lists when one variant sells out while its product stays low", async () => {
+    const category = await createTestCategory({ testDb, attributeCount: 1 });
+    const values = category.attributes[0]?.values ?? [];
+    const { data, error } = await products.post({
+      translations: translated(`poivre ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      categoryId: category.id,
+      images: [{ position: 0, file: file(image) }],
+      ...ownStock([
+        {
+          prices: priced(500),
+          inventory: { quantity: 10, lowStockAt: 0 },
+          attributeValueIds: [values[0]?.id ?? ""],
+        },
+        {
+          prices: priced(500),
+          inventory: { quantity: 2, lowStockAt: 5 },
+          attributeValueIds: [values[1]?.id ?? ""],
+        },
+      ]),
+    });
+    expect(error).toBeNull();
+    expectSingle(data);
+    const full = data.inventories.find(({ lowStockAt }) => lowStockAt === 0);
+    expectDefined(full);
+
+    const { stale } = await recordPurges(() =>
+      inventories({ id: full.id }).patch({ adjust: -10 }),
+    );
+    expect(stale).toEqual(
+      [
+        `org:${testDb.shopOrganizationId}:products`,
+        `product:${data.id}`,
+      ].toSorted(),
+    );
+  });
+
   test("caps an organization at its location and pool limits", async () => {
     const { cookie } = await createMember(testDb);
     const own = { headers: { cookie } };

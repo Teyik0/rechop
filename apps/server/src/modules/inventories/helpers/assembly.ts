@@ -18,7 +18,7 @@ import { packsFrom } from "../../products/helpers/ready";
 import { lockStock } from "../../products/helpers/stock";
 import { PackNotAssemblable, PackVariantNotFound } from "../errors";
 import type * as InventoryModel from "../model";
-import { state, translationOf } from "./queries";
+import { translationOf } from "./queries";
 
 const recipeLevel = alias(inventoryLevelTable, "recipeLevel");
 const levelLeft = sql<number>`coalesce(${recipeLevel.onHand} - ${recipeLevel.reserved}, 0)`;
@@ -55,7 +55,9 @@ export async function readRecipe(
       perPack: variantInventoryTable.quantityPerUnit,
       quantity: levelLeft.mapWith(Number),
       lowStockAt: inventoryTable.lowStockAt,
-      state,
+      state: sql<
+        InventoryModel.inventoryResult["state"]
+      >`case when ${levelLeft} < ${variantInventoryTable.quantityPerUnit} then 'out' when ${levelLeft} <= ${inventoryTable.lowStockAt} then 'low' else 'in' end`,
     })
     .from(variantInventoryTable)
     .innerJoin(

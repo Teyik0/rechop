@@ -4,6 +4,7 @@ import type * as ProductModel from "../model";
 import { EMPTY_SHELF, heldBy } from "./public";
 import type { StoreShelf } from "./queries";
 import { find, onShelf } from "./queries";
+import { shelfStates } from "./shelf";
 
 export async function soldBy(
   tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct">,
@@ -11,7 +12,12 @@ export async function soldBy(
   product: ProductModel.productResult,
 ) {
   const rows = await onShelf(tx, store, [product.id, ...heldBy(product)]);
-  const shelf = rows.find(({ id }) => id === product.id);
+  const own = rows.filter(({ id }) => id === product.id);
+  const states = await shelfStates(tx, store, own);
+  const [shelf] = own.map(({ kind: _kind, ...row }) => ({
+    ...row,
+    stockState: states.get(row.id) ?? ("out" as const),
+  }));
   const sold = new Set(
     rows.flatMap(({ id }) => (id === product.id ? [] : [id])),
   );

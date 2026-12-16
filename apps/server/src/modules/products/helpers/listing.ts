@@ -423,7 +423,6 @@ export async function crossedLayers(
   return {
     refresh: total.refresh,
     purge: [...new Set([...total.purge, ...pooled])],
-    pooled: pooled.length > 0,
   };
 }
 
@@ -447,20 +446,12 @@ export async function refreshMoved(
     ...new Set([...owners, ...crossed.refresh]),
   ]);
   const lowered = moves.flatMap(({ productId, ...move }) =>
-    productId && lowFlipped(move) ? [{ productId, scope: move.scope }] : [],
+    productId && lowFlipped(move) ? [productId] : [],
   );
-  const listed =
-    shown.length || crossed.pooled || lowered.some(({ scope }) => scope);
+  const restated = new Set([...crossed.purge, ...lowered, ...shown]);
   return {
-    stale: [
-      ...(listed ? [tag.products(organizationId)] : []),
-      ...new Set(
-        [
-          ...crossed.purge,
-          ...lowered.map(({ productId }) => productId),
-          ...shown,
-        ].map(tag.product),
-      ),
-    ],
+    stale: restated.size
+      ? [tag.products(organizationId), ...[...restated].map(tag.product)]
+      : [],
   };
 }

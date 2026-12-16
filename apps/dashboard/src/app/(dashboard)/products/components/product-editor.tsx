@@ -108,6 +108,7 @@ import { STATUS_BADGE } from "./products-table";
 import type { StockDraft } from "./stock";
 import {
   initialShape,
+  isUntracked,
   linkedStock,
   newRow,
   postBodyOf,
@@ -121,6 +122,7 @@ import {
   switchLayout,
   unsentStocks,
 } from "./stock";
+import { StockLocationField } from "./stock-location";
 
 export const STATUS_HINTS = {
   DRAFT: "Hidden from the store.",
@@ -294,6 +296,9 @@ function postOf({
     stock,
   );
 }
+
+const placedAt = (locationId: string | undefined) =>
+  locationId ? { locationId } : {};
 
 function ProductHeader({
   categoryName,
@@ -664,6 +669,7 @@ export function ProductEditor({
   const [conflict, setConflict] = useState<PackConflict | null>(null);
   const [blank] = useState(() => fields());
   const [discards, setDiscards] = useState(0);
+  const [locationId, setLocationId] = useState<string>();
   const confirmed = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -693,12 +699,16 @@ export function ProductEditor({
       }
       confirmed.current = false;
       const changed = saved && patchOf(saved, value);
+      const at = placedAt(locationId);
       const { data, error } =
         saved && changed
           ? await api
               .products({ id: saved.id })
-              .patch(changed, { headers: { "x-version": saved.version } })
-          : await api.products.post(postOf(value));
+              .patch(
+                { ...changed, ...at },
+                { headers: { "x-version": saved.version } },
+              )
+          : await api.products.post({ ...postOf(value), ...at });
 
       if (error) {
         refused(error.value, value.status);
@@ -916,7 +926,9 @@ export function ProductEditor({
                   <VariantsCard
                     category={category}
                     filled={aiFilled.has("stock")}
+                    locationId={locationId}
                     onChange={field.handleChange}
+                    onLocation={setLocationId}
                     product={saved}
                     productName={name}
                     resetKey={`${saved?.version}:${discards}`}
@@ -1086,7 +1098,9 @@ export function ProductEditor({
 function VariantsCard({
   category,
   filled,
+  locationId,
   onChange,
+  onLocation,
   product,
   productName,
   resetKey,
@@ -1095,6 +1109,8 @@ function VariantsCard({
 }: Omit<ComponentProps<typeof ProductVariants>, "category"> & {
   category?: ComponentProps<typeof ProductVariants>["category"];
   filled: boolean;
+  locationId: string | undefined;
+  onLocation: (locationId: string) => void;
   resetKey: string;
 }) {
   return (
@@ -1115,7 +1131,15 @@ function VariantsCard({
           />
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="grid gap-4">
+        {isUntracked(value) ? null : (
+          <StockLocationField
+            description="Quantities are totals over your locations: what you add or take off applies to this one."
+            label="Stock Location"
+            onChange={onLocation}
+            value={locationId}
+          />
+        )}
         {category ? (
           <ProductVariants
             category={category}

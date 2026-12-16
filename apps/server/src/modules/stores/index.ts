@@ -82,6 +82,7 @@ const adminRouter = new Elysia({
       invalidate("/products");
       invalidate("/products/facets");
       invalidate("/stores/:storeId/products");
+      invalidate("/stock-pools");
       return await storeService.patch({ ...params, ...body, organizationId });
     },
   );

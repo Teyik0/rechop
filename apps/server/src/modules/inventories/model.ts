@@ -159,7 +159,8 @@ export const assemblyStock = t.ObjectClosed({
   perPack: quantityPerUnit,
   quantity: t.Integer({
     minimum: 0,
-    description: "What the stock can still sell: on hand minus reserved.",
+    description:
+      "What the location still has of this stock: on hand there minus reserved there.",
   }),
   lowStockAt: stockAmount,
   state: stockState,
