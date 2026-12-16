@@ -1,0 +1,36 @@
+apps/server/src/modules/stores/model.ts
+  s_0b8733ee3b5d34::t_dac0a7c90edbab 78
+apps/server/src/modules/locations/index.ts
+  s_0b8733ee3b5d34::t_dac0a7c90edbab 137,184
+apps/dashboard/src/app/(dashboard)/locations/components/locations-table.tsx
+  s_0b8733ee3b5d34::t_dac0a7c90edbab 237
+  s_0b8733ee3b5d34::t_2a077d67502ccf 238
+apps/server/src/modules/locations/helpers/allocation.ts
+  s_0b8733ee3b5d34::t_dac0a7c90edbab 49,60,64-70,174-178,188,255-266
+  s_0b8733ee3b5d34::t_b26c727a924254 267
+apps/server/src/modules/mcp/instructions.ts
+  s_0b8733ee3b5d34::t_dac0a7c90edbab 15,35
+apps/server/src/modules/orders/model.ts
+  s_0b8733ee3b5d34::t_dac0a7c90edbab 235
+apps/server/tests/locations.test.ts
+  s_0b8733ee3b5d34::t_dac0a7c90edbab 974-991,1018-1025
+  s_0b8733ee3b5d34::t_35e4c05a8a3e51 1086-1105
+apps/server/src/modules/locations/model.ts
+  s_0b8733ee3b5d34::t_dac0a7c90edbab 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d22530a659ee7463794214aace65286e5f4f2731",
+  "prompts": {},
+  "sessions": {
+    "s_0b8733ee3b5d34": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "15ee5d66-d521-4ebc-ac0d-161eacc5fc16",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
