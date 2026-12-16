@@ -4,6 +4,7 @@ import { treaty } from "@elysia/eden";
 import { originOf } from "@rechop/server/lib/hosts/origins";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import type * as DiscountModel from "@rechop/server/modules/discounts/model";
+import { ordersRouter } from "@rechop/server/modules/orders";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { MAX_PRICE } from "@rechop/server/modules/price-lists/constants";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -17,6 +18,7 @@ import {
   discountAttemptTable,
   discountCodeTable,
   discountTable,
+  inventoryTable,
   orderTable,
   productTable,
 } from "../../drizzle/schema";
@@ -30,18 +32,21 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  insertVariant,
   LOCALE,
   mockStripe,
   named,
   randomLowerString,
   runBlocked,
   shippingAddress,
+  waitFor,
 } from "../utils/helper";
 import { serveDomains } from "../utils/stores";
 
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
 const admin = treaty(discountRouter, member);
 const { stores } = treaty(storeRouter, member);
+const { orders: adminOrders } = treaty(ordersRouter, member);
 
 describe.concurrent("Checkout with a discount code", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -633,6 +638,144 @@ describe.concurrent("Checkout with a discount code", () => {
       refused("DISCOUNT_EXHAUSTED"),
     );
     expect(await statusOf(back.id)).toBe("PENDING");
+    await expectNoDrift(testDb);
+  });
+
+  test("a held unit passes to the customer's new order in one step, and stays held when that order is refused", async () => {
+    const [back, other] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
+    ]);
+    const [last, gone] = await Promise.all([
+      createTestVariant(testDb, { price: 1000, stock: 1 }),
+      createTestVariant(testDb, { price: 1000, stock: 1 }),
+    ]);
+    const discount = await createDiscount({
+      kind: "PERCENT",
+      value: 10,
+      appliesTo: "ORDER",
+    });
+    const item = { variantId: last.id, quantity: 1 };
+    const also = { variantId: gone.id, quantity: 1 };
+    const left = await placed(back, discount.code, item);
+    await abandon(left.id);
+
+    stripe.beforeExpire.set(left.stripeSessionId, async () => {
+      expect(await checkout(other, undefined, also)).toMatchObject({
+        status: 201,
+      });
+    });
+    expect(await checkout(back, undefined, item, also)).toMatchObject(
+      refused("INSUFFICIENT_STOCK"),
+    );
+    expect(stripe.statuses.get(left.stripeSessionId)).toBe("expired");
+    expect(await statusOf(left.id)).toBe("PENDING");
+    expect(await checkout(other, undefined, item)).toMatchObject(
+      refused("INSUFFICIENT_STOCK"),
+    );
+
+    let tried = false;
+    const coupon = await couponOf(left.id);
+    expectDefined(coupon);
+    stripe.beforeDeleteCoupon.set(coupon, async () => {
+      tried = true;
+      expect(await checkout(other, undefined, item)).toMatchObject(
+        refused("INSUFFICIENT_STOCK"),
+      );
+    });
+    expect(await checkout(back, undefined, item)).toMatchObject({
+      status: 201,
+    });
+    expect(tried).toBe(true);
+    expect(await statusOf(left.id)).toBe("CANCELLED");
+    await expectNoDrift(testDb);
+  });
+
+  test("a code is refused for deletion, without a deadlock, while a checkout replaces the order that holds it", async () => {
+    const shopper = await createShopper(testDb);
+    const variant = await createTestVariant(testDb, { price: 1000 });
+    const discount = await createDiscount({
+      kind: "PERCENT",
+      value: 10,
+      appliesTo: "ORDER",
+    });
+    const item = { variantId: variant.id, quantity: 1 };
+    const left = await placed(shopper, discount.code, item);
+    await abandon(left.id);
+    const codeId = left.discountCodeId;
+    expectDefined(codeId);
+    const replacing = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: inventoryTable.id })
+          .from(inventoryTable)
+          .where(eq(inventoryTable.id, variant.inventoryId))
+          .for("update"),
+      () => checkout(shopper, undefined, item),
+      async () => {
+        expect(
+          await admin.discounts({ id: discount.id }).codes({ codeId }).delete(),
+        ).toMatchObject(refused("DISCOUNT_IN_USE"));
+      },
+    );
+    expect(replacing).toMatchObject({ status: 201 });
+    expect(await statusOf(left.id)).toBe("CANCELLED");
+    await expectNoDrift(testDb);
+  });
+
+  test("a cancel and a checkout on one product and one code never wait for each other", async () => {
+    const [shopper, otherShopper] = await Promise.all([
+      createShopper(testDb),
+      createShopper(testDb),
+    ]);
+    const first = await createTestVariant(testDb, { price: 1000 });
+    const second = await insertVariant(testDb.db, {
+      productId: first.productId,
+      price: 1000,
+      stock: 10,
+      sku: crypto.randomUUID(),
+    });
+    const discount = await createDiscount({
+      kind: "PERCENT",
+      value: 10,
+      appliesTo: "ORDER",
+    });
+    const left = await placed(shopper, discount.code, {
+      variantId: first.id,
+      quantity: 1,
+    });
+    let buying: ReturnType<typeof checkout> | undefined;
+    const cancelled = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: productTable.id })
+          .from(productTable)
+          .where(eq(productTable.id, first.productId))
+          .for("update"),
+      () =>
+        adminOrders({ id: left.id }).status.patch({
+          status: "CANCELLED",
+        }),
+      async (tx) => {
+        buying = Promise.resolve(
+          checkout(otherShopper, discount.code, {
+            variantId: second.id,
+            quantity: 1,
+          }),
+        ) as ReturnType<typeof checkout>;
+        await waitFor(async () => {
+          const [waiting] = await tx.execute<{ count: number }>(
+            sql`with held as (select pid from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid)))
+              select count(*)::int as count from pg_stat_activity where pid in (select pid from held) or pg_blocking_pids(pid) && array(select pid from held)`,
+          );
+          expect(waiting?.count).toBeGreaterThan(1);
+        });
+      },
+    );
+    expect(cancelled).toMatchObject({ data: { status: "CANCELLED" } });
+    expect(await buying).toMatchObject({ status: 201 });
     await expectNoDrift(testDb);
   });
 

@@ -30,6 +30,7 @@ import {
   readOffered,
   refusal,
 } from "../../orders/helpers/cart";
+import { heldBy, replaceable } from "../../orders/helpers/holds";
 import type * as OrderModel from "../../orders/model";
 import { storePricing } from "../../price-lists/helpers/queries";
 import type { StorePricing } from "../../price-lists/model";
@@ -147,7 +148,13 @@ export async function checkItems(
   pricing: StorePricing,
   cart: CartKey,
 ) {
-  const read = await readLines(tx, items, locale, pricing, cart);
+  const read = await readLines(
+    tx,
+    items,
+    locale,
+    pricing,
+    await heldBy(tx, cart, pricing.stockPoolId),
+  );
   return { ...checkLines(items, read), plans: read.plans };
 }
 
@@ -245,7 +252,7 @@ async function readCartOffers(
     locale,
     userId: applied?.cart.userId,
     variantIds: [...new Set(items.map(({ variantId }) => variantId))],
-    releasable: true,
+    releasing: applied && replaceable(applied.cart.userId),
   };
   const offers = await readOffers(tx, { ...query, code: applied?.code });
   if (!(offers instanceof Error)) {
@@ -277,7 +284,9 @@ export async function priceItems(
     offers,
     locale,
     pricing,
-    applied?.cart,
+    applied && items.length
+      ? await heldBy(tx, applied.cart, pricing.stockPoolId)
+      : undefined,
   );
   const { plans } = read;
   const {

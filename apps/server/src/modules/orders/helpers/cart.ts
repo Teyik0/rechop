@@ -41,8 +41,6 @@ import {
   planVariants,
   readPlans,
 } from "./bundles";
-import type { Holder } from "./holds";
-import { heldBy } from "./holds";
 import type { Totals } from "./totals";
 
 export type CartLine = Omit<
@@ -133,7 +131,7 @@ export async function readLines(
   items: CartItem[],
   locale: languageCode,
   store: StorePricing,
-  holder?: Holder,
+  held?: Map<string, number>,
 ) {
   const { priceListId, currency: sold, stockPoolId: pool } = store;
   const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
@@ -156,7 +154,6 @@ export async function readLines(
       ),
     ),
   ];
-  const held = holder ? await heldBy(tx, holder, pool) : undefined;
   const withHeld = <Row extends { inventoryId: string; left: number }>(
     rows: Row[],
   ) =>
@@ -521,9 +518,9 @@ export const readOffered = (
   offers: Offers,
   locale: languageCode,
   pricing: StorePricing,
-  holder?: Holder,
+  held?: Map<string, number>,
 ) =>
-  readLines(tx, [...items, ...giftItems(offers.list)], locale, pricing, holder);
+  readLines(tx, [...items, ...giftItems(offers.list)], locale, pricing, held);
 
 export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {
   const { lines, issues } = checkGifted(items, read, offers.list);
