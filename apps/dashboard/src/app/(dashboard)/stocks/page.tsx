@@ -16,7 +16,7 @@ export const route = defineRoute("/(dashboard)/stocks/")
   .loader(({ headers: { cookie }, query }) => {
     const listed = listQuery(query);
     const list = (async () => {
-      const [stocks, facets] = await Promise.all([
+      const [stocks, facets, locations] = await Promise.all([
         api.inventories.get.live({
           query: pageQuery(listed),
           headers: { cookie },
@@ -25,12 +25,16 @@ export const route = defineRoute("/(dashboard)/stocks/")
           query: listed,
           headers: { cookie },
         }),
+        api.locations.get.live({ headers: { cookie } }),
       ]);
       if (stocks.error) {
         throw stocks.error;
       }
       if (facets.error) {
         throw facets.error;
+      }
+      if (locations.error) {
+        throw locations.error;
       }
       return { facets: facets.data, listed };
     })();

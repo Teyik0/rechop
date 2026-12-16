@@ -6,6 +6,7 @@ import { stripeClient } from "@rechop/server/lib/stripe";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { discountRouter } from "@rechop/server/modules/discounts";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { locationRouter } from "@rechop/server/modules/locations";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
@@ -685,6 +686,85 @@ describe.concurrent("Checkout of ready-made packs", () => {
     ]);
     expect(assembled.error).toBeNull();
     expect(placed.error).toBeNull();
+    await expectNoDrift(testDb);
+  });
+
+  it("assembles a pack at one location, from the stock that location holds", async () => {
+    const box = await twoSpicesAndABox({ a: 10, b: 10, box: 10 });
+    const { data: place } = await treaty(locationRouter, {
+      headers,
+    }).locations.post({ name: `atelier ${randomLowerString()}` });
+    expectDefined(place);
+    const at = { locationId: place.id };
+    const pack = api.inventories.assembly({ variantId: box.variantId });
+    const { data: main } = await pack.get();
+    expectDefined(main);
+    expect(main.locationId).not.toBe(place.id);
+
+    expect((await pack.get({ query: at })).data).toMatchObject({
+      locationId: place.id,
+      available: 0,
+    });
+    const { error: short } = await pack.post({ quantity: 1, ...at });
+    expect(short).toMatchObject({
+      status: 409,
+      value: { code: "ASSEMBLY_SHORT" },
+    });
+
+    const moved = await Promise.all(
+      [
+        [box.spiceA.inventoryId, 4],
+        [box.spiceB.inventoryId, 2],
+        [box.boxes.id, 3],
+      ].map(([id, quantity]) =>
+        api.inventories({ id: String(id) }).transfers.post({
+          from: main.locationId,
+          to: place.id,
+          quantity: Number(quantity),
+        }),
+      ),
+    );
+    expect(moved.map((sent) => sent.error)).toEqual([null, null, null]);
+    expect((await pack.get({ query: at })).data?.available).toBe(2);
+    expect((await pack.get()).data?.available).toBe(3);
+
+    const { data: ready, error } = await pack.post({ quantity: 2, ...at });
+    expect(error).toBeNull();
+    expectDefined(ready);
+    expect(ready.quantity).toBe(2);
+    const levels = async (id: string) =>
+      Object.fromEntries(
+        ((await api.inventories({ id }).levels.get()).data ?? []).map(
+          ({ locationId, onHand }) => [locationId, onHand],
+        ),
+      );
+    expect(await levels(ready.id)).toMatchObject({
+      [place.id]: 2,
+      [main.locationId]: 0,
+    });
+    expect(await levels(box.spiceA.inventoryId)).toMatchObject({
+      [place.id]: 0,
+      [main.locationId]: 6,
+    });
+    expect(await levels(box.boxes.id)).toMatchObject({
+      [place.id]: 1,
+      [main.locationId]: 7,
+    });
+    expect((await pack.get({ query: at })).data).toMatchObject({
+      ready: 2,
+      available: 0,
+    });
+    expect((await pack.get()).data).toMatchObject({ ready: 0, available: 3 });
+
+    const apart = api.inventories.disassembly({ variantId: box.variantId });
+    expect((await apart.post({ quantity: 1 })).error).toMatchObject({
+      status: 409,
+      value: { code: "READY_SHORT", available: 0 },
+    });
+    expect((await apart.post({ quantity: 1, ...at })).error).toBeNull();
+    expect(await levels(box.spiceA.inventoryId)).toMatchObject({
+      [place.id]: 2,
+    });
     await expectNoDrift(testDb);
   });
 });

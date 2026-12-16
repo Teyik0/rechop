@@ -25,6 +25,7 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
+import { leftIn } from "../../locations/helpers/queries";
 import type { ChoiceDraw, ChoiceFill } from "./fill";
 import type { StockMove } from "./listing";
 import { drawsReady, readyStockId } from "./ready";
@@ -79,7 +80,12 @@ const pickable = (collectionId: SQLWrapper) => {
   );
 };
 
-function drawsOf(tx: Pick<Tx, "select">, among: Among) {
+export interface DrawPool {
+  id: string;
+}
+
+function drawsOf(tx: Pick<Tx, "select">, among: Among, pool?: DrawPool) {
+  const left = pool ? leftIn(pool.id, inventoryTable.id) : available;
   const member = alias(productTable, "member");
   const { componentVariantId, inventoryId, collectionId } =
     bundleSlotOptionTable;
@@ -147,8 +153,8 @@ function drawsOf(tx: Pick<Tx, "select">, among: Among) {
         sql<number>`coalesce(${variantInventoryTable.quantityPerUnit}, 1)`.as(
           "drawPerUnit",
         ),
-      left: sql<number | null>`${available}`.as("drawLeft"),
-      low: sql<boolean | null>`${available} <= ${inventoryTable.lowStockAt}`.as(
+      left: sql<number | null>`${left}`.as("drawLeft"),
+      low: sql<boolean | null>`${left} <= ${inventoryTable.lowStockAt}`.as(
         "drawLow",
       ),
     })
@@ -163,8 +169,9 @@ function drawsOf(tx: Pick<Tx, "select">, among: Among) {
 export async function choiceDraws(
   tx: Pick<Tx, "$with" | "with" | "select" | "selectDistinct">,
   among: Among,
+  pool?: DrawPool,
 ): Promise<ChoiceDraw[]> {
-  const draws = tx.$with("draws").as(drawsOf(tx, among));
+  const draws = tx.$with("draws").as(drawsOf(tx, among, pool));
   const demand = tx.$with("demand").as(
     tx
       .select({
@@ -480,7 +487,7 @@ export async function crossedChoicePacks(
   if (!changed.length) {
     return { refresh: [], purge: [] };
   }
-  const ids = changed.map(({ id }) => id);
+  const ids = [...new Set(changed.map(({ id }) => id))];
   const { slotId, componentVariantId, inventoryId, collectionId } =
     bundleSlotOptionTable;
   const slotOf = eq(bundleSlotTable.id, slotId);
@@ -553,23 +560,25 @@ export async function crossedChoicePacks(
     const key = `${row.bundleVariantId}/${row.stockId}`;
     demand.set(key, (demand.get(key) ?? 0) + row.quantity * row.perUnit);
   }
-  const moveOf = new Map(changed.map((move) => [move.id, move]));
+  const movesOf = Map.groupBy(changed, (move) => move.id);
   const refresh = new Set<string>();
   const purge = new Set<string>();
   for (const row of rows) {
-    const move = moveOf.get(row.stockId);
-    if (!move) {
-      continue;
-    }
-    const least = Math.min(move.before, move.after);
-    const most = Math.max(move.before, move.after);
-    const tight =
-      least < (demand.get(`${row.bundleVariantId}/${row.stockId}`) ?? 0);
-    if (move.flipped || tight) {
-      refresh.add(row.packId);
-    }
-    if (move.flipped || tight || (row.perUnit > least && row.perUnit <= most)) {
-      purge.add(row.packId);
+    const needed = demand.get(`${row.bundleVariantId}/${row.stockId}`) ?? 0;
+    for (const move of movesOf.get(row.stockId) ?? []) {
+      const least = Math.min(move.before, move.after);
+      const most = Math.max(move.before, move.after);
+      const tight = least < needed;
+      if (move.flipped || tight) {
+        refresh.add(row.packId);
+      }
+      if (
+        move.flipped ||
+        tight ||
+        (row.perUnit > least && row.perUnit <= most)
+      ) {
+        purge.add(row.packId);
+      }
     }
   }
   return { refresh: [...refresh], purge: [...purge] };

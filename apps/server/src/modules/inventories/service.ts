@@ -20,12 +20,17 @@ import { QueryBuilder } from "drizzle-orm/pg-core";
 import { status } from "elysia";
 
 import {
+  inventoryLevelTable,
   inventoryTable,
+  locationTable,
   orderItemInventoryTable,
   orderItemTable,
   orderTable,
   productTranslationTable,
 } from "../../../drizzle/schema";
+import { LocationUnknown, SameLocation } from "../locations/errors";
+import { moveLevels } from "../locations/helpers/levels";
+import { lockLocations, stockLocation } from "../locations/helpers/queries";
 import { RELINKED } from "../products/constants";
 import {
   InsufficientStock,
@@ -62,7 +67,7 @@ import {
   translationOf,
   urgency,
 } from "./helpers/queries";
-import { countStock, lockInventory } from "./helpers/stock";
+import { countStock, levelAt, lockInventory } from "./helpers/stock";
 import type * as InventoryModel from "./model";
 
 export const inventoryService = {
@@ -223,6 +228,7 @@ export const inventoryService = {
 
   async post({
     quantity,
+    locationId,
     organizationId,
     ...stock
   }: InventoryModel.postBody & { organizationId: string }) {
@@ -230,9 +236,19 @@ export const inventoryService = {
     const created = await catchConstraints(
       [StockNameTaken],
       withTenant(organizationId, async (tx) => {
-        await tx
-          .insert(inventoryTable)
-          .values({ ...stock, onHand: quantity, id });
+        const location = await stockLocation(tx, locationId);
+        if (location instanceof Error) {
+          return location;
+        }
+        await tx.insert(inventoryTable).values({ ...stock, id });
+        await moveLevels(tx, [
+          {
+            inventoryId: id,
+            locationId: location,
+            onHand: quantity,
+            reserved: 0,
+          },
+        ]);
         return (await find(id, tx)) as InventoryModel.inventoryResult;
       }),
     );
@@ -245,6 +261,7 @@ export const inventoryService = {
   async patch({
     id,
     organizationId,
+    locationId,
     ...body
   }: InventoryModel.patchBody & uuidGuard & { organizationId: string }) {
     if (!Object.keys(body).length) {
@@ -257,20 +274,22 @@ export const inventoryService = {
     const outcome = await catchConstraints(
       [StockNameTaken, InsufficientStock, StockLimitExceeded],
       withTenant(organizationId, async (tx) => {
+        const location = await stockLocation(tx, locationId);
+        if (location instanceof Error) {
+          return location;
+        }
         const locked = await lockInventory(tx, id);
         if (locked instanceof Error) {
           return locked;
         }
-        if ("count" in body && body.count < locked.reserved) {
-          return new InsufficientStock(
-            "Fewer counted than the pending and paid orders still to ship",
-          );
-        }
-        const move =
+        const moves =
           "count" in body
-            ? await countStock(tx, id, body.count, locked.available)
-            : await updateStock(tx, { id, ...body });
-        const { stale } = await refreshMoved(tx, [move], organizationId);
+            ? await countStock(tx, id, location, body.count)
+            : await updateStock(tx, { id, ...body }, location);
+        if (moves instanceof Error) {
+          return moves;
+        }
+        const { stale } = await refreshMoved(tx, moves, organizationId);
         const renamed = "name" in body && body.name !== locked.name;
         const packs = renamed ? await packsHoldingStock(tx, [id]) : [];
         moved = { stale: [...stale, ...packs.map(tag.product)] };
@@ -282,14 +301,22 @@ export const inventoryService = {
 
   async recipe({
     variantId,
+    locationId,
     organizationId,
-  }: InventoryModel.assemblyParams & { organizationId: string }) {
-    return await withTenant(organizationId, (tx) => readRecipe(tx, variantId));
+  }: InventoryModel.assemblyParams &
+    InventoryModel.assemblyQuery & { organizationId: string }) {
+    return await withTenant(organizationId, async (tx) => {
+      const location = await stockLocation(tx, locationId);
+      return location instanceof Error
+        ? location
+        : await readRecipe(tx, variantId, location);
+    });
   },
 
   async assemble({
     variantId,
     quantity,
+    locationId,
     organizationId,
   }: InventoryModel.assemblyParams &
     InventoryModel.assembleBody & { organizationId: string }) {
@@ -298,7 +325,11 @@ export const inventoryService = {
       catchConstraints(
         [StockLimitExceeded, StockNameTaken],
         withTenant(organizationId, async (tx) => {
-          const recipe = await lockRecipe(tx, variantId);
+          const location = await stockLocation(tx, locationId);
+          if (location instanceof Error) {
+            return location;
+          }
+          const recipe = await lockRecipe(tx, variantId, location);
           if (recipe === RELINKED || recipe instanceof Error) {
             return recipe;
           }
@@ -311,9 +342,15 @@ export const inventoryService = {
           for (const { inventoryId: id, perPack } of recipe.stocks) {
             const adjust = -perPack * quantity;
             // biome-ignore lint/performance/noAwaitInLoops: one transaction runs one statement at a time
-            moves.push(await updateStock(tx, { id, adjust }));
+            moves.push(...(await updateStock(tx, { id, adjust }, location)));
           }
-          moves.push(await updateStock(tx, { id: ready.id, adjust: quantity }));
+          moves.push(
+            ...(await updateStock(
+              tx,
+              { id: ready.id, adjust: quantity },
+              location,
+            )),
+          );
           if (ready.created) {
             await refreshPerUnit(tx, [ready.id]);
           }
@@ -328,6 +365,7 @@ export const inventoryService = {
   async disassemble({
     variantId,
     quantity,
+    locationId,
     organizationId,
   }: InventoryModel.assemblyParams &
     InventoryModel.assembleBody & { organizationId: string }) {
@@ -336,23 +374,26 @@ export const inventoryService = {
       catchConstraints(
         [StockLimitExceeded],
         withTenant(organizationId, async (tx) => {
-          const recipe = await lockRecipe(tx, variantId);
+          const location = await stockLocation(tx, locationId);
+          if (location instanceof Error) {
+            return location;
+          }
+          const recipe = await lockRecipe(tx, variantId, location);
           if (recipe === RELINKED || recipe instanceof Error) {
             return recipe;
           }
           if (!recipe.readyStockId || (recipe.ready ?? 0) < quantity) {
             return new ReadyShort(recipe.ready ?? 0);
           }
-          const moves = [
-            await updateStock(tx, {
-              id: recipe.readyStockId,
-              adjust: -quantity,
-            }),
-          ];
+          const moves = await updateStock(
+            tx,
+            { id: recipe.readyStockId, adjust: -quantity },
+            location,
+          );
           for (const { inventoryId: id, perPack } of recipe.stocks) {
             const adjust = perPack * quantity;
             // biome-ignore lint/performance/noAwaitInLoops: one transaction runs one statement at a time
-            moves.push(await updateStock(tx, { id, adjust }));
+            moves.push(...(await updateStock(tx, { id, adjust }, location)));
           }
           moved = await refreshMoved(tx, moves, organizationId);
           return (await find(
@@ -363,6 +404,84 @@ export const inventoryService = {
       ),
     );
     return purgeOnSuccess(organizationId, outcome, moved);
+  },
+
+  async levels({ id, organizationId }: uuidGuard & { organizationId: string }) {
+    return await withTenant(organizationId, async (tx) => {
+      const [found, levels] = [
+        await tx.$count(inventoryTable, eq(inventoryTable.id, id)),
+        await tx
+          .select({
+            locationId: locationTable.id,
+            locationName: locationTable.name,
+            onHand:
+              sql<number>`coalesce(${inventoryLevelTable.onHand}, 0)`.mapWith(
+                Number,
+              ),
+            reserved:
+              sql<number>`coalesce(${inventoryLevelTable.reserved}, 0)`.mapWith(
+                Number,
+              ),
+            quantity:
+              sql<number>`coalesce(${inventoryLevelTable.onHand} - ${inventoryLevelTable.reserved}, 0)`.mapWith(
+                Number,
+              ),
+          })
+          .from(locationTable)
+          .leftJoin(
+            inventoryLevelTable,
+            and(
+              eq(inventoryLevelTable.locationId, locationTable.id),
+              eq(inventoryLevelTable.inventoryId, id),
+            ),
+          )
+          .orderBy(asc(locationTable.createdAt), asc(locationTable.id)),
+      ];
+      return found
+        ? (levels satisfies InventoryModel.stockLevel[])
+        : new InventoryNotFound();
+    });
+  },
+
+  async transfer({
+    id,
+    from,
+    to,
+    quantity,
+    organizationId,
+  }: InventoryModel.transferBody & uuidGuard & { organizationId: string }) {
+    if (from === to) {
+      return new SameLocation();
+    }
+    let moved: Purge = {};
+    const outcome = await withTenant(organizationId, async (tx) => {
+      const known = await lockLocations(tx, [from, to]);
+      const [unknown] = (["from", "to"] as const).filter(
+        (field) => !known.has({ from, to }[field]),
+      );
+      if (unknown) {
+        return new LocationUnknown(unknown, [{ from, to }[unknown]]);
+      }
+      const locked = await lockInventory(tx, id);
+      if (locked instanceof Error) {
+        return locked;
+      }
+      const held = await levelAt(tx, id, from);
+      const left = held.onHand - held.reserved;
+      if (left < quantity) {
+        return new InsufficientStock(
+          "The location holds less than this, once its open orders are set aside",
+          left,
+        );
+      }
+      const moves = await moveLevels(tx, [
+        { inventoryId: id, locationId: from, onHand: -quantity, reserved: 0 },
+        { inventoryId: id, locationId: to, onHand: quantity, reserved: 0 },
+      ]);
+      moved = await refreshMoved(tx, moves, organizationId);
+      return (await find(id, tx)) as InventoryModel.inventoryResult;
+    });
+    return purgeOnSuccess(outcome, moved);
   },
 
   async delete({ id, organizationId }: uuidGuard & { organizationId: string }) {

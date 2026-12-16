@@ -41,6 +41,8 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
+import { allocate } from "../locations/helpers/levels";
+import { lockSelling } from "../locations/helpers/queries";
 import { storePricing } from "../price-lists/helpers/queries";
 import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
@@ -91,6 +93,7 @@ import { nextOrderNumber } from "./helpers/number";
 import type { OrderScope } from "./helpers/queries";
 import {
   findOptions,
+  forShopper,
   listConditions,
   listFilter,
   now,
@@ -279,6 +282,7 @@ export const orderService = {
             if (pricing instanceof Error) {
               return pricing;
             }
+            await lockSelling(tx, pricing.stockPoolId);
             const seen = await readLines(tx, quoteItems, locale, pricing);
             const locked = await lockStock(tx, lineInventories(seen));
             await tx
@@ -316,12 +320,13 @@ export const orderService = {
               orderId,
               newId: Bun.randomUUIDv7,
             });
-            restocked = await moveStock(
+            const taken = await allocate(
               tx,
+              pricing.stockPoolId,
               rows.stock,
-              "reserve",
-              organizationId,
+              Bun.randomUUIDv7,
             );
+            restocked = await moveStock(tx, taken, "reserve", organizationId);
             await moveUses(tx, cart.code?.codeId, 1);
             await tx.insert(orderTable).values({
               id: orderId,
@@ -355,7 +360,7 @@ export const orderService = {
                 })),
               );
             }
-            await insertOrderRows(tx, rows);
+            await insertOrderRows(tx, { ...rows, stock: taken });
             return orderId;
           }),
         ),
@@ -366,9 +371,11 @@ export const orderService = {
       }
       await purge(organizationId, restocked);
       return status("Created", {
-        order: (await findOwnOrder(organizationId, {
-          id: orderId,
-        })) as OrderModel.orderResult,
+        order: forShopper(
+          (await findOwnOrder(organizationId, {
+            id: orderId,
+          })) as OrderModel.orderResult,
+        ),
         checkoutUrl: checkout.url,
       });
     } finally {

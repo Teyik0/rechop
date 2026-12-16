@@ -29,6 +29,7 @@ import {
   CircleUserIcon,
   LanguagesIcon,
   LogOutIcon,
+  MapPinIcon,
   MoonIcon,
   ReceiptTextIcon,
   SunIcon,
@@ -50,6 +51,7 @@ const NAV = [
   { title: "Orders", to: "/orders", icon: ReceiptTextIcon },
   { title: "Products", to: "/products", icon: BoxesIcon },
   { title: "Stocks", to: "/stocks", icon: WarehouseIcon },
+  { title: "Locations", to: "/locations", icon: MapPinIcon },
   { title: "Discounts", to: "/discounts", icon: TicketPercentIcon },
   { title: "Users", to: "/users", icon: UsersIcon },
 ] as const;

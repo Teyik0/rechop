@@ -60,6 +60,7 @@ import { productView } from "./product-view";
 import type { ProductsQuery } from "./products-query";
 import { STATUSES, useProductsQuery } from "./products-query";
 import { stockDraft, stockDraftOf, StockInput, stockOperations } from "./stock";
+import { StockLocationField } from "./stock-location";
 
 const quickEditBody = t.Object({
   ...ProductModel.productTranslation.properties,
@@ -265,6 +266,7 @@ function QuickEditForm({
 }) {
   const { locale } = useLocales();
   const lists = usePriceLists();
+  const [locationId, setLocationId] = useState<string>();
   const [failure, setFailure] = useState<{ message: string }[]>([]);
   const failureRef = useRef<HTMLDivElement>(null);
   const form = useAppForm({
@@ -300,6 +302,7 @@ function QuickEditForm({
           },
           status: value.status,
           ...stockOperations(product, value.stock),
+          ...(locationId && { locationId }),
         },
         { headers: { "x-version": product.version } },
       );
@@ -405,6 +408,15 @@ function QuickEditForm({
             )}
           </form.AppField>
         </FieldGroup>
+
+        {draft.stocks.some(({ owned }) => owned) ? (
+          <StockLocationField
+            description="Quantities are totals over your locations: what you add or take off applies to this one."
+            label="Stock Location"
+            onChange={setLocationId}
+            value={locationId}
+          />
+        ) : null}
 
         {perVariant || !draft.stocks.some(({ owned }) => owned) ? null : (
           <FieldSet className="gap-2">

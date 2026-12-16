@@ -221,6 +221,22 @@ export const updateShippingBody = t.Union([
 ]);
 export type updateShippingBody = UnwrapSchema<typeof updateShippingBody>;
 
+export const shipsFrom = t.ArrayUnbounded(
+  t.ObjectClosed({
+    locationId: uuid,
+    name: t.String({ description: "The location's name." }),
+    inventoryId: t.Nullable(uuid),
+    quantity: t.Integer({
+      description: "What the line took there, in the stock's own unit.",
+    }),
+  }),
+  {
+    description:
+      "Where the line's stock was reserved, one entry per stock and location: a line splits across locations only when none of its store's pool covers it alone. Empty for a line that tracks no stock, and for a customer reading their own order.",
+  },
+);
+export type shipsFrom = UnwrapSchema<typeof shipsFrom>;
+
 const orderLine = {
   id: uuid,
   orderId: uuid,
@@ -235,6 +251,7 @@ const orderLine = {
   quantity: t.Integer(),
   totalPrice: t.Integer(),
   discountAmount: t.Integer(),
+  shipsFrom,
   createdAt: t.Date(),
   updatedAt: t.Date(),
 };

@@ -10,11 +10,13 @@ import {
   productVariantTable,
   variantInventoryTable,
 } from "../../../../drizzle/schema";
+import { leftIn } from "../../locations/helpers/queries";
 import { PickOptionNotFound, ProductNotFound } from "../errors";
 import type * as ProductModel from "../model";
 import { MAX_PICKABLE_VARIANTS } from "../model";
 import { pickView } from "./bundle-view";
 import { available } from "./listing";
+import { pooledStock } from "./pooled";
 import { componentProduct, pickableVariant } from "./queries";
 
 interface Cursor {
@@ -71,8 +73,13 @@ export async function pickOption(
 export async function pagePicks(
   tx: Pick<Tx, "select" | "query">,
   collectionId: string,
-  { cursor, take = MAX_PICKABLE_VARIANTS }: { cursor?: string; take?: number },
+  {
+    cursor,
+    take = MAX_PICKABLE_VARIANTS,
+    pool,
+  }: { cursor?: string; take?: number; pool?: string },
 ) {
+  const left = pool ? leftIn(pool, inventoryTable.id) : available;
   const out = sql<boolean>`${exists(
     tx
       .select({ id: variantInventoryTable.inventoryId })
@@ -84,7 +91,7 @@ export async function pagePicks(
       .where(
         and(
           eq(variantInventoryTable.variantId, productVariantTable.id),
-          sql`${available} < ${variantInventoryTable.quantityPerUnit}`,
+          sql`${left} < ${variantInventoryTable.quantityPerUnit}`,
         ),
       ),
   )}`;
@@ -122,16 +129,20 @@ export async function pagePicks(
     )
     .limit(take + 1);
   const page = rows.slice(0, take);
-  const variants = page.length
-    ? await tx.query.productVariant.findMany({
-        ...pickableVariant,
-        where: { id: { in: page.map((row) => row.variantId) } },
-        with: {
-          ...pickableVariant.with,
-          product: componentProduct,
-        },
-      })
-    : [];
+  const variants = await pooledStock(
+    tx,
+    page.length
+      ? await tx.query.productVariant.findMany({
+          ...pickableVariant,
+          where: { id: { in: page.map((row) => row.variantId) } },
+          with: {
+            ...pickableVariant.with,
+            product: componentProduct,
+          },
+        })
+      : [],
+    pool,
+  );
   const views = new Map(
     variants.map((variant) => [variant.id, pickView(variant, variant.product)]),
   );

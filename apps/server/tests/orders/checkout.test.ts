@@ -38,14 +38,18 @@ import {
   createTestVariant,
   expectDefined,
   expectNoDrift,
+  holdStock,
   insertPrices,
   insertProducts,
   insertVariant,
   LOCALE,
   mockStripe,
+  placeStock,
   runBlocked,
+  seenByStaff,
   shippingAddress,
   stockOf as helperStockOf,
+  tenantLocation,
 } from "../utils/helper";
 import { recordPurges } from "../utils/storefront";
 
@@ -290,7 +294,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
     });
     const { data: read, error } = await admin.orders({ id: order.id }).get();
     expect(error).toBeNull();
-    expect(read).toEqual(order);
+    expect(read).toEqual(seenByStaff(order));
     // Stored as a JSON object, not as a JSON string
     const [row] = await testDb.db
       .select({ city: sql<string>`${orderTable.shippingAddress} ->> 'city'` })
@@ -543,12 +547,10 @@ describe.concurrent("Order checkout amounts and stock", () => {
         id: Bun.randomUUIDv7(),
         orderItemId: repeated,
         inventoryId: variant.inventoryId,
+        locationId: await tenantLocation(tx),
         quantity: 1,
       });
-      await tx
-        .update(inventoryTable)
-        .set({ reserved: sql`${inventoryTable.reserved} + 1` })
-        .where(eq(inventoryTable.id, variant.inventoryId));
+      await holdStock(tx, variant.inventoryId, 1);
       await refreshListing(tx, [variant.productId]);
     });
     expect(await stockOf(variant.id)).toBe(7);
@@ -1341,6 +1343,7 @@ describe.concurrent("Order checkout amounts and stock", () => {
             name: "moved",
             onHand: 5,
           });
+          await placeStock(tx, [moved]);
           await tx
             .update(variantInventoryTable)
             .set({ inventoryId: moved })

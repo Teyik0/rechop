@@ -12,10 +12,11 @@ import {
 } from "@rechop/server/modules/products/helpers/listing";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { UnwrapSchema } from "elysia";
 
 import {
+  inventoryLevelTable,
   inventoryTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -36,6 +37,7 @@ import {
   expectNoDrift,
   expectSingle,
   file,
+  holdStock,
   inLocale,
   LOCALE,
   merchantStoreId,
@@ -44,6 +46,7 @@ import {
   randomLowerString,
   runBlocked,
   shippingAddress,
+  tenantLocation,
   translated,
 } from "../utils/helper";
 
@@ -188,15 +191,11 @@ const orderOf = async (
         id: Bun.randomUUIDv7(),
         orderItemId,
         inventoryId,
+        locationId: await tenantLocation(tx),
         quantity: quantityPerUnit,
       });
       if (status !== "CANCELLED") {
-        await tx
-          .update(inventoryTable)
-          .set({
-            reserved: sql`${inventoryTable.reserved} + ${quantityPerUnit}`,
-          })
-          .where(eq(inventoryTable.id, inventoryId));
+        await holdStock(tx, inventoryId, quantityPerUnit);
       }
     }
     await refreshListing(tx, [product.id]);
@@ -1294,10 +1293,16 @@ describe.concurrent("Product stock", () => {
     const product = await units();
     const [variant] = product.variants;
     expectDefined(variant);
-    await testDb.db
-      .update(inventoryTable)
-      .set({ onHand: 0 })
-      .where(eq(inventoryTable.id, stockIdOf(variant)));
+    await testDb.db.transaction(async (tx) => {
+      await tx
+        .update(inventoryLevelTable)
+        .set({ onHand: 0 })
+        .where(eq(inventoryLevelTable.inventoryId, stockIdOf(variant)));
+      await tx
+        .update(inventoryTable)
+        .set({ onHand: 0 })
+        .where(eq(inventoryTable.id, stockIdOf(variant)));
+    });
     expect(await listingDrift(testDb)).toContain(product.id);
     await refreshListing(testDb.db, [product.id]);
     expect(await listingDrift(testDb)).not.toContain(product.id);

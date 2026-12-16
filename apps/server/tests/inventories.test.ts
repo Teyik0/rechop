@@ -323,7 +323,7 @@ describe.concurrent("Inventory routes", () => {
     expect(status).toBe(422);
   });
 
-  test("reports the product page when a new threshold alerts one of its stocks but leaves its listing low", async () => {
+  test("purges the product and the shop lists when a new threshold alerts one of its stocks, even if its listing stays low", async () => {
     const [alerted, quiet] = await Promise.all([
       createTestStock(testDb, { onHand: 5, lowStockAt: 5 }),
       createTestStock(testDb, { onHand: 5 }),
@@ -343,7 +343,12 @@ describe.concurrent("Inventory routes", () => {
     const { stale } = await recordPurges(() =>
       api.inventories({ id: quiet.id }).patch({ lowStockAt: 5 }),
     );
-    expect(stale).toEqual([`product:${variant.productId}`]);
+    expect(stale).toEqual(
+      [
+        `org:${testDb.shopOrganizationId}:products`,
+        `product:${variant.productId}`,
+      ].toSorted(),
+    );
   });
 
   test("lists the products drawing from a stock by name, with their variants and amounts per sale", async () => {

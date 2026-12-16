@@ -401,6 +401,7 @@ async function reviewBundlePatch(
     translations,
     status: requestedStatus,
     categoryId,
+    locationId,
     inventories: stockOps,
     images: iOps,
     variants,
@@ -411,6 +412,12 @@ async function reviewBundlePatch(
     return new InvalidBundle(
       "categoryId",
       "A pack has no category: list it in collections instead",
+    );
+  }
+  if (locationId !== undefined) {
+    return new InvalidBundle(
+      "locationId",
+      "A pack has no stock of its own: assemble it at a location with assemble_packs instead",
     );
   }
   if (Object.values(stockOps ?? {}).some((operations) => operations.length)) {

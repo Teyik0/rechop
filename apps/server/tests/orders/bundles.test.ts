@@ -21,6 +21,7 @@ import {
   mockUtapi,
   named,
   randomLowerString,
+  seenByStaff,
   shippingAddress,
   stockOf,
   translated,
@@ -167,7 +168,7 @@ describe.concurrent("Checkout of a pack", () => {
     expect(await inventory(box.id)).toEqual({ onHand: 5, reserved: 2 });
 
     const { data: read } = await ordersApi.orders({ id: order.id }).get();
-    expect(read?.items).toEqual(order.items);
+    expect(read?.items).toEqual(seenByStaff(order).items);
     await expectNoDrift(testDb);
   });
 

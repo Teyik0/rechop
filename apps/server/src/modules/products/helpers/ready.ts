@@ -8,6 +8,7 @@ import {
   inventoryTable,
   productVariantTable,
 } from "../../../../drizzle/schema";
+import { leftIn } from "../../locations/helpers/queries";
 import { PackReadyLeft } from "../errors";
 
 export const readyStockId = sql<string>`${productVariantTable.readyStockId}`.as(
@@ -34,6 +35,7 @@ export const isReadyStock = (inventoryId: AnyPgColumn) =>
 export const readyStocksOf = async (
   tx: Pick<Tx, "select">,
   variantIds: string[],
+  pool?: string,
 ) =>
   variantIds.length
     ? await tx
@@ -41,9 +43,10 @@ export const readyStocksOf = async (
           variantId: productVariantTable.id,
           inventoryId: inventoryTable.id,
           onHand: inventoryTable.onHand,
-          left: sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`.mapWith(
-            Number,
-          ),
+          left: (pool
+            ? leftIn(pool, inventoryTable.id)
+            : sql<number>`${inventoryTable.onHand} - ${inventoryTable.reserved}`
+          ).mapWith(Number),
         })
         .from(productVariantTable)
         .innerJoin(

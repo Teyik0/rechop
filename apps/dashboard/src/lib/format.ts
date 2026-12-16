@@ -131,7 +131,7 @@ export const formatStock = (quantity: number, dimension: Dimension) => {
   const units = unitsOf(dimension);
   const [unit, ratio] = units.findLast(([, r]) => quantity >= r) ??
     units[0] ?? ["", 1];
-  return dimension === "COUNT"
+  return dimension === "COUNT" || quantity === 0
     ? count.format(quantity)
     : `${amount.format(quantity / ratio)} ${unit}`;
 };

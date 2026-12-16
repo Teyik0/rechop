@@ -1,0 +1,305 @@
+import * as InventoryModel from "@rechop/server/modules/inventories/model";
+import { Button } from "@rechop/ui/components/button";
+import { Field, FieldLabel } from "@rechop/ui/components/field";
+import {
+  focusFirstError,
+  SelectField,
+  SubmitButton,
+  submitOnce,
+  useAppForm,
+} from "@rechop/ui/components/form";
+import {
+  Popover,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@rechop/ui/components/popover";
+import { Skeleton } from "@rechop/ui/components/skeleton";
+import { standardSchema } from "@rechop/ui/lib/schema";
+import { useQuery } from "@teyik0/furin/client";
+import { ArrowLeftRightIcon, ArrowRightIcon } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { toastProblem } from "../../../../components/toaster";
+import { api } from "../../../../lib/api";
+import { formatStock } from "../../../../lib/format";
+import { StockInput } from "../../products/components/stock";
+
+type Stock = InventoryModel.inventoryResult;
+type Level = InventoryModel.stockLevel;
+
+export function StockLocations({ stock }: { stock: Stock }) {
+  const { data: locations } = useQuery(api.locations.get.live());
+  return locations && locations.length > 1 ? <Levels stock={stock} /> : null;
+}
+
+function Levels({ stock }: { stock: Stock }) {
+  const { data: levels, error } = useQuery(
+    api.inventories({ id: stock.id }).levels.get.live(),
+  );
+  if (error) {
+    return (
+      <p className="text-destructive text-sm">
+        {error.value.detail ?? error.value.title}
+      </p>
+    );
+  }
+  return (
+    <section aria-labelledby="stock-locations" className="grid gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-medium" id="stock-locations">
+          By Location
+        </h3>
+        {levels ? <Transfer levels={levels} stock={stock} /> : null}
+      </div>
+      {levels ? (
+        <table className="w-full text-sm tabular-nums">
+          <thead className="text-muted-foreground text-xs">
+            <tr>
+              <th className="pb-1 text-left font-normal" scope="col">
+                Location
+              </th>
+              <th className="pb-1 text-right font-normal" scope="col">
+                On Hand
+              </th>
+              <th className="pb-1 text-right font-normal" scope="col">
+                Reserved
+              </th>
+              <th className="pb-1 text-right font-normal" scope="col">
+                Sellable
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y border-y">
+            {levels.map((level) => (
+              <tr key={level.locationId}>
+                <th className="py-2 pr-2 text-left font-normal" scope="row">
+                  {level.locationName}
+                </th>
+                <td className="text-muted-foreground px-2 text-right">
+                  {formatStock(level.onHand, stock.dimension)}
+                </td>
+                <td className="text-muted-foreground px-2 text-right">
+                  {level.reserved
+                    ? formatStock(level.reserved, stock.dimension)
+                    : "—"}
+                </td>
+                <td
+                  className={`pl-2 text-right font-medium ${level.quantity ? "" : "text-muted-foreground"}`}
+                >
+                  {formatStock(level.quantity, stock.dimension)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <Skeleton aria-busy="true" className="h-28" />
+      )}
+    </section>
+  );
+}
+
+function Transfer({ levels, stock }: { levels: Level[]; stock: Stock }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover onOpenChange={setOpen} open={open}>
+      <PopoverTrigger
+        render={
+          <Button
+            disabled={!levels.some((level) => level.quantity > 0)}
+            size="sm"
+            type="button"
+            variant="outline"
+          />
+        }
+      >
+        <ArrowLeftRightIcon data-icon="inline-start" />
+        Transfer
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 gap-3 p-3">
+        <TransferForm
+          levels={levels}
+          onDone={() => setOpen(false)}
+          stock={stock}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function TransferForm({
+  levels,
+  onDone,
+  stock,
+}: {
+  levels: Level[];
+  onDone: () => void;
+  stock: Stock;
+}) {
+  const from =
+    levels.find((level) => level.quantity > 0)?.locationId ??
+    levels[0]?.locationId ??
+    "";
+  const form = useAppForm({
+    defaultValues: {
+      from,
+      to: levels.find((level) => level.locationId !== from)?.locationId ?? "",
+      quantity: Number.NaN,
+    },
+    validators: { onSubmit: standardSchema(InventoryModel.transferBody) },
+    onSubmitInvalid: focusFirstError,
+    onSubmit: async ({ value }) => {
+      const { error } = await api
+        .inventories({ id: stock.id })
+        .transfers.post(value);
+      if (error) {
+        const available =
+          "available" in error.value ? error.value.available : undefined;
+        if (typeof available === "number") {
+          toast.error("Not enough stock there", {
+            description: `Only ${formatStock(available, stock.dimension)} can leave ${nameOf(levels, value.from)}: open orders reserve the rest.`,
+          });
+          return;
+        }
+        toastProblem(error.value);
+        return;
+      }
+      toast.success(
+        `${formatStock(value.quantity, stock.dimension)} moved to ${nameOf(levels, value.to)}.`,
+      );
+      onDone();
+    },
+  });
+  const items = levels.map((level) => ({
+    label: level.locationName,
+    value: level.locationId,
+  }));
+
+  return (
+    <form action={submitOnce(form)} className="grid gap-3" noValidate>
+      <PopoverHeader>
+        <PopoverTitle className="first-letter:uppercase">
+          Transfer {stock.name}
+        </PopoverTitle>
+        <PopoverDescription>
+          Only stock no open order reserves can move.
+        </PopoverDescription>
+      </PopoverHeader>
+      <div className="grid grid-cols-2 gap-3">
+        <form.AppField name="from">
+          {() => <SelectField items={items} label="From" />}
+        </form.AppField>
+        <form.AppField name="to">
+          {() => <SelectField items={items} label="To" />}
+        </form.AppField>
+      </div>
+      <form.Field name="quantity">
+        {(field) => (
+          <Field>
+            <FieldLabel htmlFor={field.name}>Quantity</FieldLabel>
+            <StockInput
+              aria-invalid={!field.state.meta.isValid}
+              dimension={stock.dimension}
+              id={field.name}
+              label="Quantity"
+              name={field.name}
+              onChange={field.handleChange}
+              value={field.state.value}
+            />
+          </Field>
+        )}
+      </form.Field>
+      <form.Subscribe selector={(state) => state.values}>
+        {(value) => {
+          const source = levels.find(
+            (level) => level.locationId === value.from,
+          );
+          const target = levels.find((level) => level.locationId === value.to);
+          const moving = value.quantity || 0;
+          const problem = transferProblem(value, source, stock);
+          return (
+            <>
+              {problem ? (
+                <p
+                  aria-live="polite"
+                  className="bg-muted text-destructive rounded-md px-2.5 py-2"
+                >
+                  {problem}
+                </p>
+              ) : null}
+              {source && target && !problem ? (
+                <div
+                  aria-live="polite"
+                  className="bg-muted grid gap-1 rounded-md px-2.5 py-2 tabular-nums"
+                >
+                  {(
+                    [
+                      [source, -moving],
+                      [target, moving],
+                    ] as const
+                  ).map(([level, delta]) => (
+                    <p
+                      className="flex items-center justify-between gap-2"
+                      key={level.locationId}
+                    >
+                      <span className="text-muted-foreground truncate">
+                        {level.locationName}
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="text-muted-foreground">
+                          {formatStock(level.quantity, stock.dimension)}
+                        </span>
+                        <ArrowRightIcon
+                          aria-hidden="true"
+                          className="text-muted-foreground size-3.5"
+                        />
+                        <span className="font-semibold">
+                          {formatStock(level.quantity + delta, stock.dimension)}
+                        </span>
+                      </span>
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+              <div className="flex justify-end gap-2">
+                <Button
+                  onClick={onDone}
+                  size="sm"
+                  type="button"
+                  variant="ghost"
+                >
+                  Cancel
+                </Button>
+                <SubmitButton disabled={Boolean(problem)} size="sm">
+                  Transfer
+                </SubmitButton>
+              </div>
+            </>
+          );
+        }}
+      </form.Subscribe>
+    </form>
+  );
+}
+
+const transferProblem = (
+  value: { from: string; quantity: number; to: string },
+  source: Level | undefined,
+  stock: Stock,
+) => {
+  if (value.from === value.to) {
+    return "Pick two different locations";
+  }
+  if (source && (value.quantity || 0) > source.quantity) {
+    return `${source.locationName} can spare ${formatStock(source.quantity, stock.dimension)}`;
+  }
+  return null;
+};
+
+const nameOf = (levels: Level[], locationId: string) =>
+  levels.find((level) => level.locationId === locationId)?.locationName ??
+  "the location";
