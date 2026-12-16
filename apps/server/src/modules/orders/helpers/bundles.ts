@@ -533,11 +533,12 @@ export function orderRows(
   const taken = [
     ...lines.map((line) => ({
       id: line.id,
+      parentId: line.id,
       stock: parentStock(line, plans.has(line.key)),
     })),
     ...children,
-  ].flatMap(({ id: orderItemId, stock }) =>
-    stock.map((link) => ({ ...link, id: newId(), orderItemId })),
+  ].flatMap(({ id: orderItemId, parentId: lineId, stock }) =>
+    stock.map((link) => ({ ...link, id: newId(), lineId, orderItemId })),
   );
   return {
     items: lines.map(({ stock, currency, key, ready, ...line }) => line),

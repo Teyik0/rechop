@@ -38,7 +38,7 @@ const pooled = t.Array(uuid, {
   maxItems: MAX_LOCATIONS,
   uniqueItems: true,
   description:
-    "The locations whose stock the pool sells, in the order orders take from them: the first location that holds a whole line ships it, and a line is split only when none does.",
+    "The locations whose stock the pool sells, by priority. An order leaves from the first one that holds all of it; otherwise from the one that holds the most whole lines, then the same for the rest, priority deciding a tie. A line is split only when no location holds it whole.",
 });
 
 export const stockPoolResult = t.ObjectClosed({

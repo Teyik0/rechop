@@ -41,7 +41,7 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
-import { allocate } from "../locations/helpers/levels";
+import { allocate } from "../locations/helpers/allocation";
 import { lockSelling } from "../locations/helpers/queries";
 import { storePricing } from "../price-lists/helpers/queries";
 import { RELINKED } from "../products/constants";

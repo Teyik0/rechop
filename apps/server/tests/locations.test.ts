@@ -184,12 +184,13 @@ const transfer = (
   quantity: number,
 ) => inventories({ id: inventoryId }).transfers.post({ from, to, quantity });
 
-const buy = ({ orders }: Shop, variantId: string, quantity: number) =>
-  orders.checkout.post({
-    items: [{ variantId, quantity }],
-    shippingAddress,
-    locale: LOCALE,
-  });
+const buyAll = (
+  { orders }: Shop,
+  items: { quantity: number; variantId: string }[],
+) => orders.checkout.post({ items, shippingAddress, locale: LOCALE });
+
+const buy = (shop: Shop, variantId: string, quantity: number) =>
+  buyAll(shop, [{ variantId, quantity }]);
 
 const shipsFrom = async (orderId: string) => {
   const { data, error } = await admin.orders({ id: orderId }).get();
@@ -200,6 +201,31 @@ const shipsFrom = async (orderId: string) => {
       item.shipsFrom.map(({ locationId, quantity }) => [locationId, quantity]),
     )
     .toSorted();
+};
+
+const splitByVariant = async (
+  shop: Shop,
+  items: { quantity: number; variantId: string }[],
+) => {
+  const { data, error } = await buyAll(shop, items);
+  expect(error).toBeNull();
+  expectDefined(data);
+  const { data: order } = await admin.orders({ id: data.order.id }).get();
+  expectDefined(order);
+  return Object.fromEntries(
+    order.items
+      .flatMap((item) => [item, ...item.children])
+      .map(({ variantId, shipsFrom: places }) => [
+        variantId,
+        places.reduce<Record<string, number>>(
+          (held, { locationId, quantity }) => {
+            held[locationId] = (held[locationId] ?? 0) + quantity;
+            return held;
+          },
+          {},
+        ),
+      ]),
+  );
 };
 
 const setStatus = (
@@ -732,6 +758,220 @@ describe.concurrent("Stock locations", () => {
     expect(
       (await locations({ locationId: second.id }).delete()).error,
     ).toMatchObject({ status: 409, value: { code: "LOCATION_HOLDS_STOCK" } });
+    await expectNoDrift(testDb);
+  });
+
+  test("an order leaves whole from the one location that holds all of it, even a later one", async () => {
+    const [first, second, salt, pepper] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createProduct(),
+      createProduct(),
+    ]);
+    const pool = await createPool([first.id, second.id]);
+    const store = await openShop(pool.id);
+    await transfer(salt.inventoryId, main.id, first.id, 5);
+    await transfer(salt.inventoryId, main.id, second.id, 5);
+    await transfer(pepper.inventoryId, main.id, second.id, 5);
+
+    expect(
+      await splitByVariant(store, [
+        { variantId: salt.variantId, quantity: 2 },
+        { variantId: pepper.variantId, quantity: 1 },
+      ]),
+    ).toEqual({
+      [salt.variantId]: { [second.id]: 2 },
+      [pepper.variantId]: { [second.id]: 1 },
+    });
+    expect(await levelsOf(salt.inventoryId)).toMatchObject({
+      [first.id]: { onHand: 5, reserved: 0 },
+      [second.id]: { onHand: 5, reserved: 2 },
+    });
+    expect(
+      await splitByVariant(store, [{ variantId: salt.variantId, quantity: 2 }]),
+    ).toEqual({ [salt.variantId]: { [first.id]: 2 } });
+    await expectNoDrift(testDb);
+  });
+
+  test("an order no location holds leaves from the one with the most whole lines, then the pool's first", async () => {
+    const [first, second, third, salt, pepper, cumin] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createLocation(),
+      createProduct(),
+      createProduct(),
+      createProduct(),
+    ]);
+    const pool = await createPool([first.id, second.id, third.id]);
+    const store = await openShop(pool.id);
+    await transfer(salt.inventoryId, main.id, first.id, 3);
+    await transfer(salt.inventoryId, main.id, third.id, 3);
+    await transfer(pepper.inventoryId, main.id, second.id, 3);
+    await transfer(pepper.inventoryId, main.id, third.id, 3);
+    await transfer(cumin.inventoryId, main.id, first.id, 3);
+    await transfer(cumin.inventoryId, main.id, second.id, 3);
+
+    expect(
+      await splitByVariant(store, [
+        { variantId: pepper.variantId, quantity: 1 },
+        { variantId: salt.variantId, quantity: 1 },
+        { variantId: cumin.variantId, quantity: 1 },
+      ]),
+    ).toEqual({
+      [salt.variantId]: { [first.id]: 1 },
+      [cumin.variantId]: { [first.id]: 1 },
+      [pepper.variantId]: { [second.id]: 1 },
+    });
+    await expectNoDrift(testDb);
+  });
+
+  test("a line no location holds is split over the fewest, starting with those the order already uses", async () => {
+    const [first, second, third, salt, pepper] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createLocation(),
+      createProduct(9),
+      createProduct(),
+    ]);
+    const pool = await createPool([first.id, second.id, third.id]);
+    const store = await openShop(pool.id);
+    await transfer(salt.inventoryId, main.id, first.id, 2);
+    await transfer(salt.inventoryId, main.id, second.id, 4);
+    await transfer(salt.inventoryId, main.id, third.id, 3);
+    await transfer(pepper.inventoryId, main.id, third.id, 1);
+
+    expect(
+      await splitByVariant(store, [
+        { variantId: salt.variantId, quantity: 7 },
+        { variantId: pepper.variantId, quantity: 1 },
+      ]),
+    ).toEqual({
+      [salt.variantId]: { [second.id]: 4, [third.id]: 3 },
+      [pepper.variantId]: { [third.id]: 1 },
+    });
+    await expectNoDrift(testDb);
+  });
+
+  test("two lines on one stock never split the larger for the smaller", async () => {
+    const [first, second, category] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createTestCategory({ testDb }),
+    ]);
+    const pool = await createPool([first.id, second.id]);
+    const store = await openShop(pool.id);
+    const [bag, jar] = await Promise.all(
+      [15, 2].map(async (quantity) => {
+        const { data, error } = await inventories.post({
+          name: `sac ${randomLowerString(8)}`,
+          dimension: "COUNT",
+          quantity,
+          lowStockAt: 0,
+        });
+        expect(error).toBeNull();
+        expectDefined(data);
+        return data;
+      }),
+    );
+    expectDefined(bag);
+    expectDefined(jar);
+    const [small, large] = await Promise.all(
+      [
+        [
+          { inventoryId: bag.id, quantityPerUnit: 5 },
+          { inventoryId: jar.id, quantityPerUnit: 1 },
+        ],
+        [{ inventoryId: bag.id, quantityPerUnit: 10 }],
+      ].map(async (stock) => {
+        const { data } = await products.post({
+          translations: translated(`cumin ${randomLowerString(8)}`),
+          status: "PUBLISHED",
+          categoryId: category.id,
+          images: [{ position: 0, file: file(image) }],
+          variants: [
+            {
+              prices: priced(500),
+              attributeValueIds: [],
+              stock,
+            },
+          ],
+        });
+        expectSingle(data);
+        const [variant] = data.variants;
+        expectDefined(variant);
+        return variant.id;
+      }),
+    );
+    expectDefined(small);
+    expectDefined(large);
+    await transfer(bag.id, main.id, first.id, 10);
+    await transfer(bag.id, main.id, second.id, 5);
+    await transfer(jar.id, main.id, first.id, 1);
+    await transfer(jar.id, main.id, second.id, 1);
+
+    expect(
+      await splitByVariant(store, [
+        { variantId: small, quantity: 1 },
+        { variantId: large, quantity: 1 },
+      ]),
+    ).toEqual({
+      [small]: { [second.id]: 6 },
+      [large]: { [first.id]: 10 },
+    });
+    await expectNoDrift(testDb);
+  });
+
+  test("a pack stays in one parcel when a location holds all its items, and splits by item otherwise", async () => {
+    const [first, second, salt, pepper, cumin] = await Promise.all([
+      createLocation(),
+      createLocation(),
+      createProduct(),
+      createProduct(),
+      createProduct(),
+    ]);
+    const pool = await createPool([first.id, second.id]);
+    const store = await openShop(pool.id);
+    const { data: pack, error } = await products.post({
+      kind: "BUNDLE",
+      translations: translated(`coffret ${randomLowerString(8)}`),
+      status: "PUBLISHED",
+      images: [{ position: 0, file: file(image) }],
+      variants: [
+        {
+          prices: priced(2000),
+          names: named("coffret"),
+          slots: [salt, pepper].map(({ variantId }) => ({
+            quantity: 1,
+            options: [{ variantId }],
+          })),
+        },
+      ],
+    });
+    expect(error).toBeNull();
+    expectDefined(pack);
+    const [packVariant] = pack.variants;
+    expectDefined(packVariant);
+    await transfer(cumin.inventoryId, main.id, first.id, 5);
+    await transfer(salt.inventoryId, main.id, first.id, 5);
+    await transfer(salt.inventoryId, main.id, second.id, 1);
+    await transfer(pepper.inventoryId, main.id, second.id, 5);
+
+    const items = [
+      { variantId: packVariant.id, quantity: 1 },
+      { variantId: cumin.variantId, quantity: 1 },
+    ];
+    expect(await splitByVariant(store, items)).toEqual({
+      [packVariant.id]: {},
+      [salt.variantId]: { [second.id]: 1 },
+      [pepper.variantId]: { [second.id]: 1 },
+      [cumin.variantId]: { [first.id]: 1 },
+    });
+    expect(await splitByVariant(store, items)).toEqual({
+      [packVariant.id]: {},
+      [salt.variantId]: { [first.id]: 1 },
+      [pepper.variantId]: { [second.id]: 1 },
+      [cumin.variantId]: { [first.id]: 1 },
+    });
     await expectNoDrift(testDb);
   });
 
