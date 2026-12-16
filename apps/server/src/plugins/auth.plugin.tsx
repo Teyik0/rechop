@@ -208,7 +208,10 @@ export const auth = betterAuth({
       }
     }),
   },
-  advanced: { database: { joins: true } },
+  advanced: {
+    database: { joins: true },
+    ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] },
+  },
   databaseHooks: {
     session: {
       create: {
@@ -236,6 +239,7 @@ export const auth = betterAuth({
     window: 10, // time window in seconds
     max: 100, // max requests in the window
     customRules: {
+      "/get-session": false,
       "/sign-in/email": {
         window: 10,
         max: 3,

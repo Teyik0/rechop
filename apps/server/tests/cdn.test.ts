@@ -21,6 +21,7 @@ import { imageDeletionTable, imageTable, localeTable } from "../drizzle/schema";
 import { priced, spiceWorldStoreId, testDb } from "./setup";
 import type { Shopper } from "./utils/helper";
 import {
+  createMember,
   createSessionCookie,
   createShop,
   createShopper,
@@ -41,8 +42,8 @@ import {
   shippingAddress,
   translated,
 } from "./utils/helper";
-import { SHOP_HOSTS } from "./utils/stores";
-import { recordPurges } from "./utils/vercel";
+import { recordPurges } from "./utils/storefront";
+import { serveDomains, SHOP_HOSTS } from "./utils/stores";
 
 await mockUtapi();
 const stripe = await mockStripe();
@@ -270,7 +271,7 @@ describe.concurrent("CDN cache", () => {
   test("repeats each purge once the reads started before the commit are done", async () => {
     const [product] = await createTestProducts(testDb, 1);
     expectDefined(product);
-    const { result, stale, all } = await recordPurges(() =>
+    const { result, stale, everyPurgeSoFar } = await recordPurges(() =>
       products({ id: product.id }).patch(
         {
           translations: {
@@ -283,7 +284,33 @@ describe.concurrent("CDN cache", () => {
     expect(result.status).toBe(200);
     expect(stale).toEqual([`org:${org}:products`, `product:${product.id}`]);
     await Bun.sleep(5500);
-    expect(all().stale).toEqual([...stale, ...stale].toSorted());
+    expect(everyPurgeSoFar().stale).toEqual([...stale, ...stale].toSorted());
+  });
+
+  test("drops every page of the merchant's shops, never another merchant's", async () => {
+    const { cookie } = await createMember(testDb);
+    const other = await createShop(cookie);
+    const otherHost = `${randomLowerString(10)}.example`;
+    await serveDomains(testDb, other.id, { add: [otherHost] });
+    const [product] = await createTestProducts(testDb, 1);
+    expectDefined(product);
+    const mine = await recordPurges(() =>
+      products({ id: product.id }).patch(
+        { translations: { update: [{ locale: LOCALE, description: "new" }] } },
+        at(product.version),
+      ),
+    );
+    const theirs = await recordPurges(() =>
+      treaty(storeRouter, { headers: { cookie } })
+        .stores({ storeId: other.id })
+        .patch({ name: "Renamed" }),
+    );
+    expect([mine.result.status, theirs.result.status]).toEqual([200, 200]);
+    expect(mine.hosts).toEqual(
+      expect.arrayContaining(SHOP_HOSTS.map((host) => `host:${host}`)),
+    );
+    expect(mine.hosts).not.toContain(`host:${otherHost}`);
+    expect(theirs.hosts).toEqual([`host:${otherHost}`]);
   });
 
   test("keeps a replaced image file as long as a CDN copy can show it", async () => {

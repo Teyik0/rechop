@@ -27,6 +27,8 @@ const envSchema = t.Refine(
       { default: "development" },
     ),
     PORT: t.String({ default: "3001" }),
+    SOCKET_PATH: t.Optional(t.String({ minLength: 1 })),
+    STOREFRONT_SOCKET: t.Optional(t.String({ minLength: 1 })),
     STRIPE_SECRET_KEY: t.String({ minLength: 1 }),
     STRIPE_WEBHOOK_SECRET: t.String({ minLength: 1 }),
     STRIPE_PUBLISHABLE_KEY: t.String({ minLength: 1 }),
@@ -45,9 +47,6 @@ const envSchema = t.Refine(
     PROXY_SECRET: t.Optional(t.String({ minLength: 32 })),
     BEHIND_EDGE: t.Optional(t.Literal("1")),
 
-    VERCEL_PURGE_TOKEN: t.Optional(t.String({ minLength: 1 })),
-    VERCEL_PROJECT_IDS: t.Optional(t.String({ minLength: 1 })),
-    VERCEL_TEAM_ID: t.Optional(t.String({ minLength: 1 })),
     VERCEL_ENV: t.Optional(
       t.Union([
         t.Literal("production"),
@@ -91,9 +90,8 @@ function validateEnv(): EnvSchema {
       STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
       NODE_ENV: process.env.NODE_ENV,
       PORT: process.env.PORT,
-      VERCEL_PURGE_TOKEN: process.env.VERCEL_PURGE_TOKEN,
-      VERCEL_PROJECT_IDS: process.env.VERCEL_PROJECT_IDS,
-      VERCEL_TEAM_ID: process.env.VERCEL_TEAM_ID,
+      SOCKET_PATH: process.env.SOCKET_PATH,
+      STOREFRONT_SOCKET: process.env.STOREFRONT_SOCKET,
       VERCEL_ENV: process.env.VERCEL_ENV,
     }),
   );

@@ -23,7 +23,7 @@ if (!(url && handle && hosts.length > 0)) {
 
 const db = drizzle({ client: new SQL(url), relations });
 try {
-  const written = await db.transaction(async (tx) => {
+  const { written, organizationId } = await db.transaction(async (tx) => {
     const [store] = await tx
       .select({ id: storeTable.id, organizationId: storeTable.organizationId })
       .from(storeTable)
@@ -32,9 +32,12 @@ try {
       throw new Error(`No store has the handle ${handle}`);
     }
     await setTenant(tx, store.organizationId);
-    return remove
-      ? await removeDomains(tx, store.id, hosts)
-      : await addDomains(tx, store.id, hosts);
+    return {
+      organizationId: store.organizationId,
+      written: remove
+        ? await removeDomains(tx, store.id, hosts)
+        : await addDomains(tx, store.id, hosts),
+    };
   });
   console.log(
     written.length > 0
@@ -44,16 +47,16 @@ try {
   if (remove) {
     const { purge, tag } = await import("../src/lib/cdn");
     const gone = hosts.map(tag.host);
-    const purged = [await purge({ gone })];
-    console.log(`Purging the CDN again in ${HOST_TTL_MS / 1000} s…`);
+    const purged = [await purge(organizationId, { gone })];
+    console.log(`Purging the storefront again in ${HOST_TTL_MS / 1000} s…`);
     await Bun.sleep(HOST_TTL_MS);
-    purged.push(await purge({ gone }));
+    purged.push(await purge(organizationId, { gone }));
     if (purged.includes(false)) {
       throw new Error(
-        "The CDN purge failed: run the same command again to purge these domains again",
+        "The storefront purge failed: run the same command again to purge these domains again",
       );
     }
-    console.log(`✓ The CDN no longer serves ${hosts.join(", ")}`);
+    console.log(`✓ The storefront no longer serves ${hosts.join(", ")}`);
   }
 } finally {
   await db.$client.close();

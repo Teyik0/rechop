@@ -738,6 +738,7 @@ export const productService = {
       return product;
     }
     return purgeOnSuccess(
+      organizationId,
       status("Created", product as ProductModel.productResult),
       {
         stale: [
@@ -1017,7 +1018,7 @@ export const productService = {
         requestedStatus !== undefined,
       freed,
     );
-    return purgeOnSuccess(outcome, {
+    return purgeOnSuccess(organizationId, outcome, {
       ...purged,
       stale: [
         ...purged.stale,
@@ -1146,7 +1147,7 @@ export const productService = {
       );
     const outcome = await settle(attempt);
     const purged = productPurge(organizationId, ids, pagesMayMove, freed);
-    return purgeOnSuccess(outcome, {
+    return purgeOnSuccess(organizationId, outcome, {
       ...purged,
       stale: [
         ...purged.stale,
@@ -1264,7 +1265,7 @@ export const productService = {
         }),
       );
     const outcome = await settle(attempt);
-    return purgeOnSuccess(outcome, {
+    return purgeOnSuccess(organizationId, outcome, {
       stale: [
         tag.products(organizationId),
         ...new Set([...held, ...choicePacks].map(tag.product)),

@@ -5,7 +5,6 @@
   "scripts": {
     "dev": "bun --hot src/server.ts",
     "build": "furin build --target bun",
-    "build:app": "furin build --target bun --output app",
     "build:vercel": "furin build --target vercel",
     "start": "NODE_ENV=production bun .furin/build/bun/server.js",
     "eval": "bun --env-file=../server/.env test ./tests/product-form.eval.ts ./tests/pack-form.eval.ts ./tests/faq.eval.ts --preload ../server/tests/setup.ts --timeout=180000"

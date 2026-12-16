@@ -1,4 +1,0 @@
-{
-  "extends": "../tsconfig.base.json",
-  "include": ["*.ts", "../scripts/build-vps.ts", "../scripts/start.ts"]
-}

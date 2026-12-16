@@ -364,7 +364,7 @@ export const orderService = {
       if (result instanceof Error) {
         return result;
       }
-      await purge(restocked);
+      await purge(organizationId, restocked);
       return status("Created", {
         order: (await findOwnOrder(organizationId, {
           id: orderId,
@@ -615,7 +615,7 @@ export const orderService = {
         return { restocked: released, couponId: cancelled.couponId };
       },
     );
-    await purge(restocked);
+    await purge(organizationId, restocked);
     if (couponId) {
       await deleteStripeCoupon(couponId);
     }
@@ -944,7 +944,7 @@ export const orderService = {
     if (moved) {
       refundedOrders.add(1);
     }
-    await purge(restocked);
+    await purge(organizationId, restocked);
     return (
       (await withTenant(
         organizationId,

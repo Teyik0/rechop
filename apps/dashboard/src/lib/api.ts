@@ -1,6 +1,7 @@
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { treaty } from "@elysia/eden";
+import { apiFetch } from "@rechop/server/client";
 import type { App } from "@rechop/server/index";
 import type { auth } from "@rechop/server/plugins/auth.plugin";
 import { createIsomorphicFn } from "@teyik0/furin";
@@ -21,15 +22,12 @@ import { env } from "./env";
 const headers = { "x-cache-bypass": "1" };
 
 export const api = createIsomorphicFn()
-  .server(() => {
-    const fetchOptions: BunFetchRequestInit | undefined = env.API_SOCKET
-      ? { unix: env.API_SOCKET }
-      : undefined;
-    return treaty<App>(env.API_URL, {
+  .server(() =>
+    treaty<App>(env.API_URL, {
       headers,
-      ...(fetchOptions ? { fetch: fetchOptions } : {}),
-    }).use(furinSync);
-  })
+      fetcher: apiFetch(env.API_SOCKETS),
+    }).use(furinSync),
+  )
   .client(() =>
     treaty<App>(`${window.location.origin}/api`, { headers }).use(furinSync),
   )();
@@ -51,16 +49,7 @@ export const authClient = createIsomorphicFn()
     createAuthClient({
       baseURL: env.API_URL,
       plugins,
-      ...(env.API_SOCKET
-        ? {
-            fetchOptions: {
-              customFetchImpl: (
-                input: string | URL | Request,
-                init?: RequestInit,
-              ) => fetch(input, { ...init, unix: env.API_SOCKET }),
-            },
-          }
-        : {}),
+      fetchOptions: { customFetchImpl: apiFetch(env.API_SOCKETS) },
     }),
   )
   .client(() => createAuthClient({ plugins }))();

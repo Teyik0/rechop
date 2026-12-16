@@ -20,7 +20,7 @@ import {
   shippingAddress,
   stockOf,
 } from "../utils/helper";
-import { recordPurges } from "../utils/vercel";
+import { recordPurges } from "../utils/storefront";
 
 const admin = treaty(ordersRouter, {
   headers: { cookie: await createSessionCookie(testDb) },

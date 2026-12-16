@@ -16,9 +16,6 @@
     },
     {
       "path": "./packages/ui"
-    },
-    {
-      "path": "./infra"
     }
   ],
   "compilerOptions": {

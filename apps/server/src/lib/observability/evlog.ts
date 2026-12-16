@@ -5,6 +5,15 @@ import { initLogger } from "evlog";
 import { createAxiomDrain } from "evlog/axiom";
 import { createDrainPipeline } from "evlog/pipeline";
 
+const drain =
+  deployed && env.AXIOM_TOKEN
+    ? createDrainPipeline<DrainContext>()(
+        createAxiomDrain({ apiKey: env.AXIOM_TOKEN, dataset: "rechop-logs" }),
+      )
+    : undefined;
+
+export const flushLogs = async () => await drain?.flush();
+
 initLogger({
   enabled: env.NODE_ENV !== "test",
   env: { service: SERVICE_NAME, environment: deploymentEnvironment },
@@ -25,13 +34,5 @@ initLogger({
       "urlPassword",
     ],
   },
-  drain:
-    deployed && env.AXIOM_TOKEN
-      ? createDrainPipeline<DrainContext>()(
-          createAxiomDrain({
-            apiKey: env.AXIOM_TOKEN,
-            dataset: "rechop-logs",
-          }),
-        )
-      : undefined,
+  drain,
 });

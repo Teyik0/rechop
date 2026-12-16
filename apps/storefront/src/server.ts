@@ -1,10 +1,11 @@
-import { apiProxy } from "@rechop/server/client";
+import { apiFetch, apiProxy } from "@rechop/server/client";
 import { tag } from "@rechop/server/lib/cdn/tags";
 import { originOf } from "@rechop/server/lib/hosts/origins";
+import { fromProxy } from "@rechop/server/lib/shopper-ip";
 import { LANGUAGE_CODES } from "@rechop/server/modules/locales/model";
 import { oauthPages } from "@rechop/server/oauth-pages";
-import { furin, notFound } from "@teyik0/furin";
-import { Elysia } from "elysia";
+import { furin, notFound, revalidateTag } from "@teyik0/furin";
+import { Elysia, t } from "elysia";
 
 import { api } from "./lib/api";
 import { env } from "./lib/env";
@@ -14,7 +15,7 @@ const proxy = apiProxy(
   env.API_URL,
   env.PROXY_SECRET,
   env.BEHIND_EDGE === "1",
-  env.API_SOCKET,
+  apiFetch(env.API_SOCKETS),
 );
 
 const app = new Elysia()
@@ -23,6 +24,19 @@ const app = new Elysia()
   .all("/.well-known/*", proxy)
   .use(oauthPages({ signin: "/sign-in", consent: "/consent" }))
   .get("/checkout/cancel", ({ redirect }) => redirect("/cart"))
+  .post(
+    "/_internal/revalidate",
+    {
+      body: t.Object({
+        stale: t.Array(t.String()),
+        gone: t.Array(t.String()),
+      }),
+    },
+    async ({ body, request, status }) =>
+      fromProxy(request, env.PROXY_SECRET)
+        ? { purged: await revalidateTag([...body.stale, ...body.gone]) }
+        : status(404),
+  )
   .use(
     await furin({
       style: "nextjs",

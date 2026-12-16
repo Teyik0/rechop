@@ -1,5 +1,10 @@
-import "@rechop/server/lib/env";
-import { instrumentation } from "@rechop/server/lib/observability/telemetry";
+import { db } from "@rechop/server/lib/db";
+import { env } from "@rechop/server/lib/env";
+import { flushLogs } from "@rechop/server/lib/observability/evlog";
+import {
+  instrumentation,
+  stopTelemetry,
+} from "@rechop/server/lib/observability/telemetry";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { collectionRouter } from "@rechop/server/modules/collections";
@@ -16,6 +21,7 @@ import { corsPlugin } from "@rechop/server/plugins/cors.plugin";
 import { Elysia, setFileTypeDetector } from "elysia";
 import { fileTypeFromBlob } from "file-type";
 
+import { organizationTable } from "../drizzle/schema";
 import { authHandler } from "./plugins/auth.plugin.tsx";
 import { loggerPlugin } from "./plugins/logger.plugin";
 import { openApiConfig, openApiLogin } from "./plugins/openapi.plugin.ts";
@@ -36,10 +42,7 @@ const api = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(storeRouter)
   .use(cartRouter);
 
-export const app = new Elysia({
-  normalize: false,
-  allowUnsafeValidationDetails: true,
-})
+const app = new Elysia({ normalize: false, allowUnsafeValidationDetails: true })
   .use(instrumentation)
   .use(loggerPlugin)
   .use(corsPlugin)
@@ -47,13 +50,24 @@ export const app = new Elysia({
   .use(openApiConfig)
   .use(openApiLogin)
   .use(aiRouter(api))
-  .use(api);
+  .get("/health", { detail: { hide: true } }, async () => {
+    await db
+      .select({ id: organizationTable.id })
+      .from(organizationTable)
+      .limit(1);
+    return "ok";
+  })
+  .use(api)
+  .listen(env.SOCKET_PATH ? { unix: env.SOCKET_PATH } : env.PORT);
 
-if (import.meta.main) {
-  app.listen(Bun.env.PORT ?? 3001);
-  console.log(
-    `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
-  );
-}
+console.log(
+  `🦊 Elysia is running at ${env.SOCKET_PATH ?? `${app.server?.hostname}:${app.server?.port}`}`,
+);
+
+process.once("SIGTERM", async () => {
+  await app.stop();
+  await Promise.allSettled([flushLogs(), stopTelemetry()]);
+  process.exit(0);
+});
 
 export type App = typeof app;

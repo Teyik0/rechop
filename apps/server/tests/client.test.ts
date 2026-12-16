@@ -1,6 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import {
+  apiFetch,
   apiProxy,
   PROXY_SECRET_HEADER,
   PUBLIC_ORIGIN_HEADER,
@@ -26,7 +30,21 @@ const forward = async (
   through = proxy,
 ) => await (await through({ request: new Request(url, { headers }) })).json();
 
-afterAll(() => upstream.stop());
+const directory = await mkdtemp(join(tmpdir(), "api-"));
+const listen = (name: string) => {
+  const unix = join(directory, `${name}.sock`);
+  const server = Bun.serve({
+    unix,
+    fetch: async (request) =>
+      Response.json({ name, body: await request.text() }),
+  });
+  return { unix, stop: () => server.stop(true) };
+};
+
+afterAll(async () => {
+  await upstream.stop();
+  await rm(directory, { recursive: true });
+});
 
 describe.concurrent("api proxy", () => {
   test("strips the /api prefix from API routes", async () => {
@@ -49,11 +67,20 @@ describe.concurrent("api proxy", () => {
     ).toMatchObject({ origin: "http://localhost:4172" });
   });
 
+  test("names a shop by its https origin behind a TLS edge", async () => {
+    expect(
+      await forward("http://shop.example/api/auth/get-session"),
+    ).toMatchObject({ origin: "https://shop.example" });
+  });
+
   test("hands the API the shopper address only with the proxy secret", async () => {
     expect(
       await forward(
         "http://localhost:4172/api/orders/checkout",
-        { "x-forwarded-for": "203.0.113.7, 10.0.0.1" },
+        {
+          "x-forwarded-for": "198.51.100.1, 203.0.113.7",
+          "cf-connecting-ip": "203.0.113.7",
+        },
         apiProxy(upstream.url.origin, secret, true),
       ),
     ).toMatchObject({ shopper: "203.0.113.7", secret });
@@ -71,7 +98,8 @@ describe.concurrent("api proxy", () => {
   test("trusts a shopper address only under the secret, else keys on the caller", () => {
     const request = new Request("http://localhost:3001/orders/checkout", {
       headers: {
-        "x-forwarded-for": "192.0.2.9",
+        "x-forwarded-for": "198.51.100.2",
+        "cf-connecting-ip": "192.0.2.9",
         [SHOPPER_IP_HEADER]: "198.51.100.1",
         [PROXY_SECRET_HEADER]: secret,
       },
@@ -81,11 +109,76 @@ describe.concurrent("api proxy", () => {
     expect(shopperIp(request, null, undefined, true)).toBe("192.0.2.9");
   });
 
-  test("keys a direct connection on its socket, whatever x-forwarded-for it sends", () => {
+  test("keys a direct connection on its socket, whatever address it sends", () => {
     const request = new Request("http://localhost:3001/orders/checkout", {
-      headers: { "x-forwarded-for": "192.0.2.9" },
+      headers: {
+        "x-forwarded-for": "192.0.2.9",
+        "cf-connecting-ip": "192.0.2.9",
+      },
     });
     const socket = { requestIP: () => ({ address: "203.0.113.50" }) };
     expect(shopperIp(request, socket, undefined, false)).toBe("203.0.113.50");
+  });
+});
+
+describe.concurrent("api sockets", () => {
+  const upload = (body: string) =>
+    new Request("http://localhost:3001/products", { method: "POST", body });
+
+  test("shares the requests between the API processes", async () => {
+    const processes = [listen("share-1"), listen("share-2")];
+    const call = apiFetch(processes.map(({ unix }) => unix));
+    const responses = await Promise.all(
+      ["a", "b", "c", "d"].map((body) => call(upload(body))),
+    );
+    const names = await Promise.all(
+      responses.map(
+        async (response) => ((await response.json()) as { name: string }).name,
+      ),
+    );
+    expect(names).toEqual(["share-1", "share-2", "share-1", "share-2"]);
+  });
+
+  test("sends the whole body to the other process when one is down", async () => {
+    const [down, up] = [listen("failover-1"), listen("failover-2")];
+    const call = apiFetch([down.unix, up.unix]);
+    await down.stop();
+    const body = "x".repeat(300_000);
+    const answers = await Promise.all(
+      [upload(body), upload(body)].map(async (request) =>
+        (await call(request)).json(),
+      ),
+    );
+    const answer = { name: "failover-2", body };
+    expect(answers).toEqual([answer, answer]);
+  });
+
+  test("never sends again a request a process has received", async () => {
+    const received: string[] = [];
+    const sockets = ["cut-1", "cut-2"].map((name) => {
+      const unix = join(directory, `${name}.sock`);
+      Bun.listen({
+        unix,
+        socket: {
+          data: (socket) => {
+            received.push(name);
+            socket.terminate();
+          },
+        },
+      });
+      return unix;
+    });
+    await expect(
+      apiFetch(sockets)("http://localhost:3001/orders/checkout", {
+        method: "POST",
+        body: "{}",
+      }),
+    ).rejects.toThrow();
+    expect(received).toEqual(["cut-1"]);
+  });
+
+  test("fails when every process is down", async () => {
+    const call = apiFetch([join(directory, "none.sock")]);
+    await expect(call("http://localhost:3001/")).rejects.toThrow();
   });
 });

@@ -5,9 +5,7 @@
     "": {
       "name": "@rechop/root",
       "dependencies": {
-        "elysia": "catalog:",
         "sst": "^4.17.2",
-        "typebox": "catalog:",
       },
       "devDependencies": {
         "@biomejs/biome": "2.6.10",
@@ -168,7 +166,6 @@
     },
   },
   "patchedDependencies": {
-    "@teyik0/furin@0.9.0-alpha.14": "patches/@teyik0%2Ffurin@0.9.0-alpha.14.patch",
     "@elysia/eden@2.0.0-rc.2": "patches/@elysia%2Feden@2.0.0-rc.2.patch",
   },
   "catalog": {

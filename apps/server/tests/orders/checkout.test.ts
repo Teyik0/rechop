@@ -47,7 +47,7 @@ import {
   shippingAddress,
   stockOf as helperStockOf,
 } from "../utils/helper";
-import { recordPurges } from "../utils/vercel";
+import { recordPurges } from "../utils/storefront";
 
 const SHORT_OR_REPRICED = /^(?:INSUFFICIENT_STOCK|PRICE_CHANGED)$/u;
 

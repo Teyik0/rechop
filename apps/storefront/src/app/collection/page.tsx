@@ -17,7 +17,6 @@ export const route = defineRoute("/collection/")
   .config({
     mode: "isr",
     revalidate: 600,
-    tags: ["products", "categories"],
     query: t.Object(
       {
         ...t.Pick(publicQuery, ["name", "kind", "sortBy", "sortDir"])

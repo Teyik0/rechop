@@ -12,7 +12,6 @@ export const route = defineRoute("/")
   .config({
     mode: "isr",
     revalidate: 600,
-    tags: ["products", "categories"],
   })
   .loader(async ({ locale, site }) => {
     const { data: store, error } = await api.stores.host({ host: site }).get();

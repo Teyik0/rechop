@@ -174,6 +174,7 @@ export const categoryService = {
       return category;
     }
     return purgeOnSuccess(
+      organizationId,
       status("Created", category as CategoryModel.categoryResult),
       {
         stale: [tag.categories(organizationId)],
@@ -316,7 +317,7 @@ export const categoryService = {
         { isolationLevel: "read committed" },
       ),
     );
-    return purgeOnSuccess(outcome, {
+    return purgeOnSuccess(organizationId, outcome, {
       stale: [
         tag.categories(organizationId),
         tag.category(id),
@@ -356,7 +357,7 @@ export const categoryService = {
         return { deletedCategory };
       }),
     );
-    return purgeOnSuccess(deleted, {
+    return purgeOnSuccess(organizationId, deleted, {
       stale: [tag.categories(organizationId)],
       gone: [tag.category(id)],
     });

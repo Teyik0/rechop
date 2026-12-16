@@ -101,6 +101,7 @@ export const localeService = {
       return outcome;
     }
     return purgeOnSuccess(
+      organizationId,
       outcome,
       enabled === false
         ? {
@@ -150,7 +151,7 @@ export const localeService = {
         return status(200);
       }),
     );
-    return purgeOnSuccess(outcome, {
+    return purgeOnSuccess(organizationId, outcome, {
       gone: [tag.locale(organizationId, code)],
     });
   },

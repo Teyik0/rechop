@@ -8,7 +8,6 @@
     "i18n:check": "inlang check --project ./project.inlang --missing-translations --empty-translations --missing-markup --unknown-variables",
     "dev": "bun run i18n && bun --hot src/server.ts",
     "build": "bun run i18n && furin build --target bun",
-    "build:app": "bun run i18n && furin build --target bun --output app",
     "build:vercel": "bun run i18n && furin build --target vercel",
     "start": "NODE_ENV=production bun .furin/build/bun/server.js"
   },

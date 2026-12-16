@@ -1,4 +1,4 @@
-import { apiProxy } from "@rechop/server/client";
+import { apiFetch, apiProxy } from "@rechop/server/client";
 import { oauthPages } from "@rechop/server/oauth-pages";
 import { furin } from "@teyik0/furin";
 import { Elysia } from "elysia";
@@ -9,7 +9,7 @@ const proxy = apiProxy(
   env.API_URL,
   env.PROXY_SECRET,
   env.BEHIND_EDGE === "1",
-  env.API_SOCKET,
+  apiFetch(env.API_SOCKETS),
 );
 
 const app = new Elysia()
