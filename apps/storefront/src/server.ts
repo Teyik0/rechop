@@ -10,6 +10,7 @@ import { Elysia } from "elysia";
 import { api } from "./lib/api";
 import { env } from "./lib/env";
 import { shopLocales } from "./lib/locales";
+import { shopSite } from "./lib/site";
 
 const proxy = apiProxy(
   env.API_URL,
@@ -28,7 +29,7 @@ const app = new Elysia()
   .use(
     await furin({
       style: "nextjs",
-      site: (host) => host.toLowerCase(),
+      site: shopSite,
       i18n: {
         locales: LANGUAGE_CODES,
         resolve: async ({ site }) => {
