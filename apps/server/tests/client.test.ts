@@ -86,6 +86,16 @@ describe.concurrent("api proxy", () => {
     ).toMatchObject({ shopper: "203.0.113.7", secret });
   });
 
+  test("vouches for the shop even when the shopper address is unknown", async () => {
+    expect(
+      await forward(
+        "http://shop.example/api/auth/get-session",
+        { [SHOPPER_IP_HEADER]: "198.51.100.1" },
+        apiProxy(upstream.url.origin, secret, true),
+      ),
+    ).toMatchObject({ origin: "https://shop.example", secret, shopper: null });
+  });
+
   test("drops a shopper address the client sends itself", async () => {
     expect(
       await forward("http://localhost:4172/api/orders/checkout", {

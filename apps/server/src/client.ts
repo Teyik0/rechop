@@ -104,9 +104,11 @@ export const apiProxy =
     proxied.headers.delete(PROXY_SECRET_HEADER);
     proxied.headers.set(PUBLIC_ORIGIN_HEADER, originOf(host));
     const ip = callerIp(request, server, behindEdge);
-    if (proxySecret && ip) {
-      proxied.headers.set(SHOPPER_IP_HEADER, ip);
+    if (proxySecret) {
       proxied.headers.set(PROXY_SECRET_HEADER, proxySecret);
+      if (ip) {
+        proxied.headers.set(SHOPPER_IP_HEADER, ip);
+      }
     }
     return callApi(proxied, { decompress: false, redirect: "manual" });
   };
