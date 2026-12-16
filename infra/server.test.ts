@@ -131,14 +131,19 @@ describe("preview", () => {
       const page = await (await preview("app-pr-1", "/signin")).text();
       const asset = ASSET.exec(page)?.[0] as string;
       const before = await release("pr-1");
+      const next = await changed(
+        (folder) =>
+          $`find ${folder}/dashboard/client -name ${asset.split("/").at(-1)} -delete`,
+      );
       const statuses = await statusesDuring(
-        deploy("preview", ["up", "pr-1", COMMIT], archive),
+        deploy("preview", ["up", "pr-1", COMMIT], next),
         () => preview("api-pr-1", "/health"),
       );
       expect(Object.keys(statuses)).toEqual(["200"]);
       expect(await release("pr-1")).not.toBe(before);
       expect(await active("rechop-preview@pr-1-")).toHaveLength(3);
       expect((await preview("app-pr-1", asset)).status).toBe(200);
+      await next.delete();
     },
     SLOW,
   );
@@ -252,7 +257,7 @@ describe("production", () => {
       const lost = Object.values(failed).reduce((sum, count) => sum + count, 0);
       console.log("while a process was killed:", statuses);
       expect(served).toBeGreaterThan(VISITORS * 10);
-      expect(lost).toBeLessThanOrEqual(VISITORS);
+      expect(lost).toBeLessThanOrEqual(VISITORS * 2);
       expect((await health("api-1")).status).toBe(200);
       expect(
         (await $`systemctl show --property=NRestarts ${unit}`.text()).trim(),

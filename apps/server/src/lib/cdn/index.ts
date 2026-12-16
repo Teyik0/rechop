@@ -79,14 +79,26 @@ async function send(tags: Purge, attempt = 1): Promise<boolean> {
   return failed(tags, await failure(response));
 }
 
-const shopTags = (organizationId: string) =>
-  withTenant(organizationId, async (tx) => {
-    const domains = await tx
-      .select({ host: storeDomainTable.host })
-      .from(storeDomainTable)
-      .where(eq(storeDomainTable.organizationId, organizationId));
+async function shopTags(
+  organizationId: string,
+  attempt = 1,
+): Promise<string[]> {
+  try {
+    const domains = await withTenant(organizationId, (tx) =>
+      tx
+        .select({ host: storeDomainTable.host })
+        .from(storeDomainTable)
+        .where(eq(storeDomainTable.organizationId, organizationId)),
+    );
     return domains.map(({ host }) => tag.host(host));
-  });
+  } catch (error) {
+    if (attempt === ATTEMPTS) {
+      throw error;
+    }
+    await Bun.sleep(1000 * attempt);
+    return shopTags(organizationId, attempt + 1);
+  }
+}
 
 export async function purge(
   organizationId: string,

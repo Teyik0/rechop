@@ -136,7 +136,7 @@ jobs:
 
       - name: Check the preview from the Internet
         run: |
-          curl --fail --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
+          curl --fail --fail-early --silent --show-error --output /dev/null --retry 5 --retry-all-errors \
             "https://app-$STAGE.$DOMAIN/signin" "https://shop-$STAGE.$DOMAIN/fr" "https://api-$STAGE.$DOMAIN/health"
 
       - name: Comment preview URLs

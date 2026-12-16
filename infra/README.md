@@ -11,7 +11,7 @@ Cloudflare ── tunnel ── cloudflared ─┬─ app.sock ───── d
 
 | File             | Role                                                                                                                    |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `setup.sh`       | Prepares the server; running it again changes nothing                                                                   |
+| `setup.sh`       | Prepares the server. Can be run again, which restarts the tunnel: a few seconds without traffic                         |
 | `deploy.ts`      | `rechop-deploy` on the server: starts a release next to the old one, moves the links once it answers, stops the old one |
 | `gateway.ts`     | Sends `app-pr-80.<domain>` to the dashboard of `pr-80`, and so on                                                       |
 | `pack.sh`        | Puts the three builds and their settings in the archive `rechop-deploy up` reads                                        |
@@ -55,19 +55,17 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
    ```bash
    tar --create --exclude='deploy-production' --exclude='deploy-preview' infra |
-     ssh root@<address> "tar --extract && TUNNEL_TOKEN='<token>' infra/setup.sh; rm -r infra"
+     ssh root@<address> "tar --extract && TUNNEL_TOKEN='<token>' infra/setup.sh; code=\$?; rm -r infra; exit \$code"
    ```
 
    Leave `TUNNEL_TOKEN` and the keys out later: the server keeps them.
 
-4. GitHub, for each of the environments `Production` and `Preview`:
+4. GitHub. Two repository variables, since the workflows read them outside of any environment: `DOMAIN`, the domain without a subdomain, and `SERVER_HOST_KEY`, given by `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`. Then, for each of the environments `Production` and `Preview`:
 
    | Name                                                             | Value                                                                                       |
    | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
    | Secret `SERVER_SSH_KEY`                                          | `infra/deploy-production` or `infra/deploy-preview`; then delete the files from your disk   |
    | Secrets `TUNNEL_SERVICE_TOKEN_ID`, `TUNNEL_SERVICE_TOKEN_SECRET` | Printed by `sst deploy`                                                                     |
-   | Variable `SERVER_HOST_KEY`                                       | `ssh root@<address> "cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub"`                    |
-   | Variable `DOMAIN`                                                | The domain, without a subdomain                                                             |
    | Application secrets                                              | Those the workflow names under `Pack the release`; `APP_DATABASE_PASSWORD` in production    |
    | Secret `BETTER_AUTH_SECRET`                                      | One value per environment: with production's, a preview could forge its sessions and tokens |
    | Secret `OAUTH_PROXY_SECRET`                                      | `openssl rand -hex 32`, the same in both: previews sign in with Google through production   |
@@ -82,4 +80,10 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    - Resend: the sender's domain, then `from` in `auth.plugin.tsx`
    - Passkeys are tied to the domain: accounts that have one must add it again
 
-6. Once the CI has deployed through the tunnel, close port 22 in the provider's firewall.
+6. Once the CI has deployed through the tunnel, close port 22 in the provider's firewall. To run the setup again, or when the tunnel is down, open it there for your address alone, then close it; the provider's web console works without it.
+
+## To know
+
+- **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
+- **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's. Only open pull requests to people you trust with the preview secrets.
+- **`*.<domain>` belongs to the previews.** A store uses `shop.<domain>` or its own domain, not another subdomain of this one.

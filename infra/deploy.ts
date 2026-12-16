@@ -68,12 +68,15 @@ const instances = async (prefix: string) =>
     .filter((file) => file.startsWith(`${prefix}-`) && file.endsWith(".env"))
     .map((file) => file.slice(0, -".env".length));
 
-const currentRelease = async () =>
-  (await names(`${LINKS}/${stage}`)).includes("app.sock")
-    ? (await readlink(link("app")))
-        .slice(`${RUN}/${stage}-`.length)
-        .replace(APP_SOCKET, "")
+const target = async (name: string) =>
+  (await names(`${LINKS}/${stage}`)).includes(`${name}.sock`)
+    ? await readlink(link(name))
     : undefined;
+
+const currentRelease = async () =>
+  (await target("app"))
+    ?.slice(`${RUN}/${stage}-`.length)
+    .replace(APP_SOCKET, "");
 
 const quoted = ([name, value]: [string, string]) =>
   `${name}="${value.replaceAll(/["$\\`]/gu, String.raw`\$&`)}"`;
@@ -206,10 +209,14 @@ const ready = async (
   await ready(id, path, until);
 };
 
-const point = async (release: string, name: string) => {
+const point = async (name: string, to: string | undefined) => {
+  if (!to) {
+    await rm(link(name), { force: true });
+    return;
+  }
   const next = `${link(name)}.next`;
   await rm(next, { force: true });
-  await symlink(socket(instance(release, name)), next);
+  await symlink(to, next);
   await rename(next, link(name));
 };
 
@@ -229,6 +236,12 @@ const remove = async (release: string) => {
 
 const activate = async (release: string) => {
   const started = await instances(`${stage}-${release}`);
+  const before = await Promise.all(
+    [...apis, ...FRONTS].map(
+      async (name) => [name, await target(name)] as const,
+    ),
+  );
+  const move = (name: string) => point(name, socket(instance(release, name)));
   try {
     await $`systemctl enable --now --quiet ${started.map(unit)}`;
     await Promise.all([
@@ -237,13 +250,14 @@ const activate = async (release: string) => {
         ready(instance(release, name), "/_furin/health/ready"),
       ),
     ]);
+    await mkdir(`${LINKS}/${stage}`, { recursive: true });
+    await Promise.all(apis.map(move));
+    await Promise.all(FRONTS.map(move));
   } catch (error) {
+    await Promise.allSettled(before.map(([name, to]) => point(name, to)));
     await stop(started);
     throw error;
   }
-  await mkdir(`${LINKS}/${stage}`, { recursive: true });
-  await Promise.all(apis.map((name) => point(release, name)));
-  await Promise.all(FRONTS.map((name) => point(release, name)));
   const active = new Set(started);
   await stop((await instances(stage)).filter((id) => !active.has(id)));
 };
@@ -269,6 +283,10 @@ const up = async () => {
   }
   await check();
   const previous = await currentRelease();
+  const interrupted = (await names(`${RELEASES}/${stage}`)).filter(
+    (name) => name > (previous ?? ""),
+  );
+  await Promise.all(interrupted.map(remove));
   const release = `${Date.now().toString(36)}-${commit.slice(0, 8)}`;
   try {
     await configure(release, await unpack(release));
