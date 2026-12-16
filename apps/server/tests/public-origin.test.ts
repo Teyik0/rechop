@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  EDGE_IP_HEADER,
   PROXY_SECRET_HEADER,
   PUBLIC_ORIGIN_HEADER,
 } from "@rechop/server/client";
 
 const PROXY_SECRET = "a-proxy-secret-long-enough-for-the-env-schema";
 Bun.env.PROXY_SECRET = PROXY_SECRET;
-Bun.env.BEHIND_EDGE = "1";
 const { authIssuer, env } = await import("@rechop/server/lib/env");
 const { authHandler } = await import("@rechop/server/plugins/auth.plugin");
 const { SHOP_HOSTS } = await import("./utils/stores");
@@ -53,8 +53,16 @@ describe.concurrent("public origin", () => {
       );
       return [...new Set(responses.map(({ status }) => status))].toSorted();
     };
-    expect(await statuses({})).toEqual([401]);
-    expect(await statuses({ "cf-connecting-ip": "203.0.113.60" })).toEqual([
+    const secret = { [PROXY_SECRET_HEADER]: PROXY_SECRET };
+    expect(await statuses(secret)).toEqual([401]);
+    expect(
+      await statuses({
+        ...secret,
+        [EDGE_IP_HEADER]: "203.0.113.60",
+        [PUBLIC_ORIGIN_HEADER]: shopOrigin,
+      }),
+    ).toEqual([401, 429]);
+    expect(await statuses({ [PROXY_SECRET_HEADER]: "forged" })).toEqual([
       401, 429,
     ]);
   });

@@ -208,13 +208,13 @@ describe.concurrent("Stores", () => {
 
   test("changes nothing for an empty patch", async () => {
     const store = await createStore();
-    const { result, stale, gone } = await recordPurges(() =>
+    const { result, stale, gone, hosts } = await recordPurges(() =>
       stores({ storeId: store.id }).patch({
         locales: { add: [LOCALE], remove: [] },
       }),
     );
     expect(result.data).toEqual(store);
-    expect([...stale, ...gone]).toEqual([]);
+    expect([...stale, ...gone, ...hosts]).toEqual([]);
   });
 
   test("purges the store pages, and drops a language it stops serving", async () => {

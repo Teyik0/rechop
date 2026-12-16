@@ -81,7 +81,8 @@ const publicOrigin = async (request?: Request) => {
 };
 
 const calledByFront = (request: Request) =>
-  env.BEHIND_EDGE === "1" && !request.headers.has(EDGE_IP_HEADER);
+  fromProxy(request, env.PROXY_SECRET) &&
+  !request.headers.has(PUBLIC_ORIGIN_HEADER);
 
 export const onOrigin = (url: string, origin: string) => {
   const { pathname, search } = new URL(url);

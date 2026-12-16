@@ -1,7 +1,7 @@
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
 import { treaty } from "@elysia/eden";
-import { apiFetch } from "@rechop/server/client";
+import { apiFetch, PROXY_SECRET_HEADER } from "@rechop/server/client";
 import type { App } from "@rechop/server/index";
 import type { auth } from "@rechop/server/plugins/auth.plugin";
 import { createIsomorphicFn } from "@teyik0/furin";
@@ -44,7 +44,10 @@ export const authClient = createIsomorphicFn()
     createAuthClient({
       baseURL: env.API_URL,
       plugins,
-      fetchOptions: { customFetchImpl: apiFetch(env.API_SOCKETS) },
+      fetchOptions: {
+        customFetchImpl: apiFetch(env.API_SOCKETS),
+        headers: { [PROXY_SECRET_HEADER]: env.PROXY_SECRET },
+      },
     }),
   )
   .client(() => createAuthClient({ plugins }))();

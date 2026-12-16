@@ -1,6 +1,6 @@
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { passkeyClient } from "@better-auth/passkey/client";
-import { apiFetch } from "@rechop/server/client";
+import { apiFetch, PROXY_SECRET_HEADER } from "@rechop/server/client";
 import { createIsomorphicFn } from "@teyik0/furin";
 import { createAuthClient } from "better-auth/client";
 import {
@@ -16,8 +16,12 @@ import { env } from "./env";
 const unavailable = () =>
   Response.json({ message: m.common_service_unavailable() }, { status: 503 });
 
-const createAuthOptions = (callApi: typeof fetch = fetch) => ({
+const createAuthOptions = (
+  callApi: typeof fetch = fetch,
+  apiHeaders?: Record<string, string | undefined>,
+) => ({
   fetchOptions: {
+    headers: apiHeaders,
     onRequest: ({ headers }: { headers: Headers }) => {
       headers.set("accept-language", getLocale());
     },
@@ -49,7 +53,9 @@ const createAuthOptions = (callApi: typeof fetch = fetch) => ({
 export const authClient = createIsomorphicFn()
   .server(() =>
     createAuthClient({
-      ...createAuthOptions(apiFetch(env.API_SOCKETS)),
+      ...createAuthOptions(apiFetch(env.API_SOCKETS), {
+        [PROXY_SECRET_HEADER]: env.PROXY_SECRET,
+      }),
       baseURL: env.API_URL,
     }),
   )
