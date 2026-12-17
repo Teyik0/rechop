@@ -153,7 +153,7 @@ function MoveForm({
       noValidate
     >
       <DialogHeader>
-        <DialogTitle>Change Location</DialogTitle>
+        <DialogTitle>Change Location · #{order.number}</DialogTitle>
         <DialogDescription>
           {parcel.status === "PREPARED"
             ? `This parcel is ready. What you move goes back on the shelf at ${here}, and is to prepare again at the new location.`

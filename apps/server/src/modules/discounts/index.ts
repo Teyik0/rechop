@@ -31,7 +31,7 @@ export const discountRouter = new Elysia({
       mcp: {
         name: "list_discounts",
         description:
-          "List discounts, newest first, with their state, codes usage and targets. Filter by state or search a name or code.",
+          "List discounts, newest first, with their state, amounts per currency, stores, codes usage and targets. Filter by state or search a name or code.",
       },
     },
     async ({ query, organizationId }) =>
@@ -76,7 +76,7 @@ export const discountRouter = new Elysia({
       mcp: {
         name: "create_discount",
         description:
-          "Create a promotion, named in every enabled language (translations: [{ locale, name }]). A code discount comes with its first code, or generates unique codes; an automatic one (automatic: true) applies without a code and takes no codes. PERCENT takes a value from 1 to 100, AMOUNT a value in euro cents, FIXED_PRICE the price in euro cents of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING none. type STANDARD (default): appliesTo ORDER takes no targets, ITEMS needs targets found with search_discount_targets; minQuantity is the number of eligible items needed. type BUY_GET: kind PERCENT (100 = free) off getQuantity items of its GET targets for every minQuantity items bought: its BUY targets with appliesTo ITEMS, any item with appliesTo ORDER (no BUY target); each target has role BUY or GET. gift: true adds its single GET variant to the cart, once per order, with value 100; otherwise the cheapest GET items already in the cart come off. minSubtotal is the eligible amount needed in euro cents. combinable promotions stack with each other, the others never: the cart keeps the best choice.",
+          "Create a promotion, named in every enabled language (translations: [{ locale, name }]). A code discount comes with its first code, or generates unique codes; an automatic one (automatic: true) applies without a code and takes no codes. kind PERCENT takes a percent from 1 to 100; AMOUNT takes the value off, and FIXED_PRICE the price of each group of minQuantity (2 or more) targeted items, per currency in amounts: [{ currency, value, minSubtotal }], in its smallest unit such as cents; FREE_SHIPPING takes neither. minSubtotal, the eligible amount needed, works with every kind (0 for none). A discount with amounts applies only in stores that sell in these currencies, and no amount is ever converted: send one entry per currency of list_stores, and ask the user for the amounts they did not give; without amounts it applies in every currency. storeIds limits it to some stores of list_stores; omitted, every store offers it, new ones included. appliesTo ORDER takes no targets, ITEMS needs targets found with search_discount_targets; minQuantity is the number of eligible items needed. kind BUY_GET: percent (100 = free) off getQuantity items of its GET targets for every minQuantity items bought: its BUY targets with appliesTo ITEMS, any item with appliesTo ORDER (no BUY target); each target has role BUY or GET. gift: true adds its single GET variant to the cart, once per order, with percent 100; otherwise the cheapest GET items already in the cart come off. combinable promotions stack with each other, the others never: the cart keeps the best choice.",
       },
     },
     async ({ body, organizationId, invalidate }) => {
@@ -113,7 +113,7 @@ export const discountRouter = new Elysia({
       mcp: {
         name: "update_discount",
         description:
-          "Replace a discount's rule: an omitted optional field returns to its default. Body: translations ({ create, update, delete } of { locale, name }, optional), type (STANDARD or BUY_GET), kind, value (omit or null for FREE_SHIPPING), appliesTo, automatic, combinable, targets (with appliesTo ITEMS; a BUY_GET with appliesTo ORDER needs at least one GET target and takes no BUY target. Each get_discount target { type, role, id } becomes { [type + 'Id']: id, role }, e.g. { variantId, role: 'GET' }), minSubtotal, minQuantity, getQuantity and gift (BUY_GET only), oncePerCustomer, active, startsAt, endsAt. Header x-version: the version from get_discount. Codes are managed with add_discount_codes and delete_discount_code; whether a discount is automatic is set at creation and never changes. Past orders keep the amount they were given.",
+          "Replace a discount's rule: an omitted optional field returns to its default. Body: translations ({ create, update, delete } of { locale, name }, optional), kind, percent (PERCENT and BUY_GET only), amounts and storeIds (both required: send back those of get_discount to keep them; storeIds null means every store), appliesTo, combinable, targets (with appliesTo ITEMS; a BUY_GET with appliesTo ORDER needs at least one GET target and takes no BUY target. Each get_discount target { type, role, id } becomes { [type + 'Id']: id, role }, e.g. { variantId, role: 'GET' }), minQuantity, getQuantity and gift (BUY_GET only), oncePerCustomer, active, startsAt, endsAt. Header x-version: the version from get_discount. Codes are managed with add_discount_codes and delete_discount_code; whether a discount is automatic is set at creation and never changes. Past orders keep the amount they were given.",
       },
     },
     async ({ params, body, headers, organizationId, invalidate }) => {

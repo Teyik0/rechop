@@ -116,7 +116,7 @@ describe.concurrent("Promotions", () => {
     expectDefined(spice);
     const promo = await automatic({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ITEMS",
       minQuantity: 3,
       targets: [{ variantId: spice.id }],
@@ -164,7 +164,7 @@ describe.concurrent("Promotions", () => {
     const spices = await variants(1000, 900, 800, 700);
     const promo = await automatic({
       kind: "FIXED_PRICE",
-      value: 2000,
+      amounts: [{ currency: "EUR", value: 2000, minSubtotal: 0 }],
       appliesTo: "ITEMS",
       minQuantity: 3,
       targets: spices.map(({ id }) => ({ variantId: id })),
@@ -198,9 +198,8 @@ describe.concurrent("Promotions", () => {
       { variantId: id, role: "GET" as const },
     ]);
     const promo = await automatic({
-      type: "BUY_GET",
-      kind: "PERCENT",
-      value: 100,
+      kind: "BUY_GET",
+      percent: 100,
       appliesTo: "ITEMS",
       minQuantity: 2,
       getQuantity: 1,
@@ -233,11 +232,10 @@ describe.concurrent("Promotions", () => {
     const gift = await createTestVariant(testDb, { price: 1500, stock: 5 });
     expectDefined(spice);
     const promo = await automatic({
-      type: "BUY_GET",
-      kind: "PERCENT",
-      value: 100,
+      kind: "BUY_GET",
+      amounts: [{ currency: "EUR", minSubtotal: 3000 }],
+      percent: 100,
       appliesTo: "ITEMS",
-      minSubtotal: 3000,
       getQuantity: 1,
       gift: true,
       targets: [
@@ -291,9 +289,8 @@ describe.concurrent("Promotions", () => {
     const gift = await createTestVariant(testDb, { price: 500, stock: 0 });
     expectDefined(spice);
     const promo = await automatic({
-      type: "BUY_GET",
-      kind: "PERCENT",
-      value: 100,
+      kind: "BUY_GET",
+      percent: 100,
       appliesTo: "ITEMS",
       getQuantity: 1,
       gift: true,
@@ -319,13 +316,13 @@ describe.concurrent("Promotions", () => {
     const targets = [{ variantId: spice.id }];
     const auto = await automatic({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ITEMS",
       targets,
     });
     const weak = await withCode({
       kind: "PERCENT",
-      value: 5,
+      percent: 5,
       appliesTo: "ITEMS",
       targets,
     });
@@ -362,7 +359,7 @@ describe.concurrent("Promotions", () => {
     const other = await shopper();
     const strong = await withCode({
       kind: "PERCENT",
-      value: 25,
+      percent: 25,
       appliesTo: "ITEMS",
       targets,
     });
@@ -390,17 +387,16 @@ describe.concurrent("Promotions", () => {
     expectDefined(spice);
     const auto = await automatic({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ITEMS",
       combinable: true,
       targets: [{ variantId: spice.id }],
     });
     const coded = await withCode({
       kind: "AMOUNT",
-      value: 500,
+      amounts: [{ currency: "EUR", value: 500, minSubtotal: 3600 }],
       appliesTo: "ORDER",
       combinable: true,
-      minSubtotal: 3600,
     });
     const cart = await set(
       api,
@@ -442,7 +438,7 @@ describe.concurrent("Promotions", () => {
     expectDefined(spice);
     const promo = await automatic({
       kind: "AMOUNT",
-      value: 300,
+      amounts: [{ currency: "EUR", value: 300, minSubtotal: 0 }],
       appliesTo: "ITEMS",
       oncePerCustomer: true,
       targets: [{ variantId: spice.id }],
@@ -468,9 +464,8 @@ describe.concurrent("Promotions", () => {
     const gift = await createTestVariant(testDb, { price: 1500, stock: 5 });
     expectDefined(spice);
     const promo = await withCode({
-      type: "BUY_GET",
-      kind: "PERCENT",
-      value: 100,
+      kind: "BUY_GET",
+      percent: 100,
       appliesTo: "ITEMS",
       getQuantity: 1,
       gift: true,
@@ -507,7 +502,7 @@ describe.concurrent("Promotions", () => {
     expectDefined(spice);
     const promo = await automatic({
       kind: "PERCENT",
-      value: 2,
+      percent: 2,
       appliesTo: "ITEMS",
       combinable: true,
       targets: [{ variantId: spice.id }],
@@ -528,9 +523,8 @@ describe.concurrent("Promotions", () => {
     const gift = await createTestVariant(testDb, { price: 800, stock: 5 });
     expectDefined(spice);
     const promo = await automatic({
-      type: "BUY_GET",
-      kind: "PERCENT",
-      value: 100,
+      kind: "BUY_GET",
+      percent: 100,
       appliesTo: "ITEMS",
       getQuantity: 1,
       gift: true,
@@ -556,7 +550,7 @@ describe.concurrent("Promotions", () => {
     expectDefined(spice);
     const promo = await automatic({
       kind: "AMOUNT",
-      value: 300,
+      amounts: [{ currency: "EUR", value: 300, minSubtotal: 0 }],
       appliesTo: "ITEMS",
       oncePerCustomer: true,
       targets: [{ variantId: spice.id }],
@@ -610,7 +604,7 @@ describe.concurrent("Promotions", () => {
     expectDefined(cheap);
     await automatic({
       kind: "FIXED_PRICE",
-      value: 1500,
+      amounts: [{ currency: "EUR", value: 1500, minSubtotal: 0 }],
       appliesTo: "ITEMS",
       minQuantity: 2,
       targets: [{ variantId: dear.id }, { variantId: cheap.id }],
@@ -628,9 +622,8 @@ describe.concurrent("Promotions", () => {
     const gift = await createTestVariant(testDb, { price: 500, stock: 1 });
     expectDefined(spice);
     const rule = {
-      type: "BUY_GET" as const,
-      kind: "PERCENT" as const,
-      value: 100,
+      kind: "BUY_GET" as const,
+      percent: 100,
       appliesTo: "ITEMS" as const,
       getQuantity: 1,
       gift: true,
@@ -639,7 +632,10 @@ describe.concurrent("Promotions", () => {
         { variantId: gift.id, role: "GET" as const },
       ],
     };
-    const missed = await automatic({ ...rule, minSubtotal: 100_000 });
+    const missed = await automatic({
+      ...rule,
+      amounts: [{ currency: "EUR", minSubtotal: 100_000 }],
+    });
     const reached = await automatic(rule);
     const cart = await set(api, [{ variantId: spice.id, quantity: 1 }]);
     expect(cart.promotions).toEqual(
@@ -662,14 +658,14 @@ describe.concurrent("Promotions", () => {
     const [small, big] = await Promise.all([
       automatic({
         kind: "AMOUNT",
-        value: 100,
+        amounts: [{ currency: "EUR", value: 100, minSubtotal: 0 }],
         appliesTo: "ITEMS",
         combinable: true,
         targets: [{ variantId: one.id }],
       }),
       automatic({
         kind: "AMOUNT",
-        value: 500,
+        amounts: [{ currency: "EUR", value: 500, minSubtotal: 0 }],
         appliesTo: "ITEMS",
         combinable: true,
         targets: [{ variantId: two.id }],
@@ -709,7 +705,7 @@ describe.concurrent("Promotions", () => {
     expectDefined(spice);
     await automatic({
       kind: "AMOUNT",
-      value: 200,
+      amounts: [{ currency: "EUR", value: 200, minSubtotal: 0 }],
       appliesTo: "ITEMS",
       combinable: true,
       targets: [{ variantId: spice.id }],
@@ -744,7 +740,7 @@ describe.concurrent("Promotions", () => {
     const withCodes = await admin.discounts.post({
       translations: named("automatic with codes"),
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ORDER",
       automatic: true,
       codes: { code: `A${randomLowerString(10).toUpperCase()}` },
@@ -752,9 +748,8 @@ describe.concurrent("Promotions", () => {
     expect(withCodes.status).toBe(422);
     const noGet = await admin.discounts.post({
       translations: named("buy get without get"),
-      type: "BUY_GET",
-      kind: "PERCENT",
-      value: 100,
+      kind: "BUY_GET",
+      percent: 100,
       appliesTo: "ITEMS",
       getQuantity: 1,
       automatic: true,
@@ -764,9 +759,8 @@ describe.concurrent("Promotions", () => {
     const gift = await createTestVariant(testDb, { price: 500 });
     const halfGift = await admin.discounts.post({
       translations: named("half price gift"),
-      type: "BUY_GET",
-      kind: "PERCENT",
-      value: 50,
+      kind: "BUY_GET",
+      percent: 50,
       appliesTo: "ITEMS",
       getQuantity: 1,
       automatic: true,
@@ -779,9 +773,8 @@ describe.concurrent("Promotions", () => {
     expect(halfGift.status).toBe(422);
     const noBuy = await admin.discounts.post({
       translations: named("items without buy"),
-      type: "BUY_GET",
-      kind: "PERCENT",
-      value: 100,
+      kind: "BUY_GET",
+      percent: 100,
       appliesTo: "ITEMS",
       getQuantity: 1,
       automatic: true,
@@ -790,7 +783,7 @@ describe.concurrent("Promotions", () => {
     expect(noBuy.status).toBe(422);
     const promo = await automatic({
       kind: "AMOUNT",
-      value: 100,
+      amounts: [{ currency: "EUR", value: 100, minSubtotal: 0 }],
       appliesTo: "ITEMS",
       targets: [{ variantId: spice.id }],
     });
@@ -811,15 +804,15 @@ describe.concurrent("Promotions", () => {
     expectDefined(spice);
     const rule = {
       kind: "AMOUNT" as const,
-      value: 100,
+      amounts: [{ currency: "EUR" as const, value: 100, minSubtotal: 0 }],
       appliesTo: "ITEMS" as const,
       targets: [{ variantId: spice.id }],
     };
     const promo = await automatic(rule);
     const replaced = {
       ...rule,
-      value: 200,
-      minSubtotal: 0,
+      amounts: [{ currency: "EUR" as const, value: 200, minSubtotal: 0 }],
+      storeIds: null,
       oncePerCustomer: false,
       active: true,
       startsAt: promo.startsAt,
@@ -828,7 +821,11 @@ describe.concurrent("Promotions", () => {
     const { data: edited } = await admin
       .discounts({ id: promo.id })
       .patch(replaced, { headers: { "x-version": promo.version } });
-    expect(edited).toMatchObject({ automatic: true, value: 200, version: 2 });
+    expect(edited).toMatchObject({
+      automatic: true,
+      amounts: [{ currency: "EUR", value: 200, minSubtotal: 0 }],
+      version: 2,
+    });
     const switched = await admin
       .discounts({ id: promo.id })
       .patch({ ...replaced, automatic: false } as typeof replaced, {

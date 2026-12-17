@@ -10,7 +10,7 @@ import {
   orderDiscountTable,
   orderTable,
 } from "../../../drizzle/schema";
-import { VersionConflict } from "../errors";
+import { patchProblem, VersionConflict } from "../errors";
 import { lockLocales } from "../locales/helpers/queries";
 import {
   createdTexts,
@@ -35,6 +35,7 @@ import {
   searched,
   state,
 } from "./helpers/queries";
+import { lockOfferStores, setReach } from "./helpers/stores";
 import {
   giftProblem,
   labeledTargets,
@@ -235,7 +236,9 @@ export const discountService = {
 
   async post({
     organizationId,
+    amounts,
     codes,
+    storeIds,
     targets = [],
     translations,
     ...discount
@@ -248,8 +251,10 @@ export const discountService = {
         const [invalid] = translationProblems(await lockLocales(tx), {
           created: [{ field: "translations", texts: name }],
         });
+        const [unknown] = invalid ? [] : await lockOfferStores(tx, storeIds);
         const gift =
           invalid ??
+          unknown ??
           (await lockTargets(tx, targets)) ??
           (await giftProblem(tx, { ...discount, targets }));
         if (gift) {
@@ -257,6 +262,7 @@ export const discountService = {
         }
         await tx.insert(discountTable).values({ ...discount, id });
         await writeDiscountName(tx, id, name);
+        await setReach(tx, id, { amounts, storeIds });
         await setTargets(tx, id, targets);
         if (codes) {
           await addCodes(tx, id, codes);
@@ -273,10 +279,12 @@ export const discountService = {
   async patch({
     organizationId,
     id,
+    amounts,
     expectedVersion,
+    percent = null,
+    storeIds,
     targets = [],
     translations,
-    value,
     ...discount
   }: DiscountModel.patchBody &
     uuidGuard &
@@ -284,11 +292,12 @@ export const discountService = {
     return await catchConstraints(
       writeFailures,
       withTenant(organizationId, async (tx) => {
-        const invalid = await reviewNames(tx, id, translations);
-        if (invalid) {
-          return invalid;
+        const names = await reviewNames(tx, id, translations);
+        if (names instanceof Error) {
+          return names;
         }
         const gift =
+          patchProblem([...names, ...(await lockOfferStores(tx, storeIds))]) ??
           (await lockTargets(tx, targets)) ??
           (await giftProblem(tx, { ...discount, targets }));
         if (gift) {
@@ -297,13 +306,12 @@ export const discountService = {
         const [updated] = await tx
           .update(discountTable)
           .set({
-            type: "STANDARD",
             combinable: false,
             minQuantity: 1,
             getQuantity: null,
             gift: false,
             ...discount,
-            value: value ?? null,
+            percent,
             version: sql`${discountTable.version} + 1`,
           })
           .where(
@@ -319,6 +327,7 @@ export const discountService = {
             ? new VersionConflict("discount", expectedVersion, current.version)
             : new DiscountNotFound();
         }
+        await setReach(tx, id, { amounts, storeIds });
         await setTargets(tx, id, targets);
         if (translations) {
           await writeDiscountName(tx, id, editedTexts(translations));

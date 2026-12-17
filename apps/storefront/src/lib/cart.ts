@@ -154,6 +154,7 @@ const ERRORS: Record<string, () => string> = {
   DISCOUNT_EXHAUSTED: m.cart_error_discount_exhausted,
   DISCOUNT_HELD: m.cart_error_discount_held,
   DISCOUNT_NOT_APPLICABLE: m.cart_error_discount_not_applicable,
+  DISCOUNT_NOT_IN_STORE: m.cart_error_discount_not_in_store,
   INSUFFICIENT_STOCK: m.cart_error_insufficient_stock,
   PATCH_REJECTED: m.cart_error_patch_rejected,
   ORDER_AMOUNT_TOO_LARGE: m.cart_error_order_amount_too_large,

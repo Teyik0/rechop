@@ -123,7 +123,7 @@ describe.concurrent("Checkout with a discount code", () => {
     ]);
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 15,
+      percent: 15,
       appliesTo: "ORDER",
     });
     const order = await placed(
@@ -167,7 +167,7 @@ describe.concurrent("Checkout with a discount code", () => {
     ]);
     const discount = await createDiscount({
       kind: "AMOUNT",
-      value: 5000,
+      amounts: [{ currency: "EUR", value: 5000, minSubtotal: 0 }],
       appliesTo: "ITEMS",
       targets: [{ variantId: target.id }],
     });
@@ -200,7 +200,7 @@ describe.concurrent("Checkout with a discount code", () => {
     ]);
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 100,
+      percent: 100,
       appliesTo: "ORDER",
     });
     const order = await placed(
@@ -233,7 +233,7 @@ describe.concurrent("Checkout with a discount code", () => {
     );
     const discount = await createDiscount({
       kind: "AMOUNT",
-      value: 2009,
+      amounts: [{ currency: "EUR", value: 2009, minSubtotal: 0 }],
       appliesTo: "ORDER",
     });
     const order = await placed(
@@ -293,7 +293,7 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ITEMS",
       targets: [
         { productId: byProduct.productId },
@@ -334,7 +334,7 @@ describe.concurrent("Checkout with a discount code", () => {
     ]);
     const [free, percent] = await Promise.all([
       createDiscount({ kind: "FREE_SHIPPING", appliesTo: "ORDER" }),
-      createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
+      createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
     ]);
     const [shipped, discounted] = await Promise.all([
       placed(shopper, free.code, { variantId: small.id, quantity: 1 }),
@@ -365,8 +365,8 @@ describe.concurrent("Checkout with a discount code", () => {
         appliesTo: "ORDER",
         oncePerCustomer: true,
       }),
-      createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
-      createDiscount({ kind: "PERCENT", value: 5, appliesTo: "ORDER" }),
+      createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
+      createDiscount({ kind: "PERCENT", percent: 5, appliesTo: "ORDER" }),
     ]);
     const outcomes = await Promise.all([
       checkout(shopper, shipping.code, { variantId: free.id, quantity: 1 }),
@@ -419,32 +419,32 @@ describe.concurrent("Checkout with a discount code", () => {
     const [minimum, scheduled, disabled, ended, elsewhere] = await Promise.all([
       createDiscount({
         kind: "PERCENT",
-        value: 10,
+        amounts: [{ currency: "EUR", minSubtotal: 5000 }],
+        percent: 10,
         appliesTo: "ORDER",
-        minSubtotal: 5000,
       }),
       createDiscount({
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ORDER",
         startsAt: new Date(Date.now() + 86_400_000),
       }),
       createDiscount({
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ORDER",
         active: false,
       }),
       createDiscount({
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ORDER",
         startsAt: new Date(Date.now() - 2 * 86_400_000),
         endsAt: new Date(Date.now() - 86_400_000),
       }),
       createDiscount({
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ITEMS",
         targets: [{ variantId: untargeted.id }],
       }),
@@ -483,7 +483,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const variant = await createTestVariant(testDb, { price: 1000, stock: 50 });
     const discount = await createDiscount({
       kind: "AMOUNT",
-      value: 300,
+      amounts: [{ currency: "EUR", value: 300, minSubtotal: 0 }],
       appliesTo: "ORDER",
       codes: { code: code(), usageLimit: 1 },
     });
@@ -526,7 +526,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const variant = await createTestVariant(testDb, { price: 1000 });
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 20,
+      percent: 20,
       appliesTo: "ORDER",
       codes: { code: code(), usageLimit: 1 },
     });
@@ -567,7 +567,7 @@ describe.concurrent("Checkout with a discount code", () => {
     );
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ORDER",
       oncePerCustomer: true,
     });
@@ -617,7 +617,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const variant = await createTestVariant(testDb, { price: 1000 });
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ORDER",
       codes: { code: code(), usageLimit: 1 },
     });
@@ -652,7 +652,7 @@ describe.concurrent("Checkout with a discount code", () => {
     ]);
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ORDER",
     });
     const item = { variantId: last.id, quantity: 1 };
@@ -696,7 +696,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const variant = await createTestVariant(testDb, { price: 1000 });
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ORDER",
     });
     const item = { variantId: variant.id, quantity: 1 };
@@ -738,7 +738,7 @@ describe.concurrent("Checkout with a discount code", () => {
     });
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ORDER",
     });
     const left = await placed(shopper, discount.code, {
@@ -803,7 +803,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const holdAndRetry = async (oncePerCustomer: boolean) => {
       const discount = await createDiscount({
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ORDER",
         oncePerCustomer,
         codes: { code: code(), usageLimit: 1 },
@@ -879,7 +879,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const variant = await createTestVariant(testDb, { price: 1000 });
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ORDER",
       codes: { code: code(), usageLimit: 1 },
     });
@@ -902,7 +902,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const variant = await createTestVariant(testDb, { price: 1000, stock: 50 });
     const discount = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ORDER",
     });
     const item = { variantId: variant.id, quantity: 1 };
@@ -939,7 +939,7 @@ describe.concurrent("Checkout with a discount code", () => {
       });
       const discount = await createDiscount({
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ORDER",
         codes: { code: code(), usageLimit: 1 },
       });
@@ -970,10 +970,10 @@ describe.concurrent("Checkout with a discount code", () => {
     const variant = await createTestVariant(testDb, { price: 1000, stock: 50 });
     const item = { variantId: variant.id, quantity: 1 };
     const [changed, deleted, moved, receiving] = await Promise.all([
-      createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
-      createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
-      createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
-      createDiscount({ kind: "PERCENT", value: 10, appliesTo: "ORDER" }),
+      createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
+      createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
+      createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
+      createDiscount({ kind: "PERCENT", percent: 10, appliesTo: "ORDER" }),
     ]);
     const thirdShopper = await createShopper(testDb);
     const rule = (id: string) => eq(discountTable.id, id);
@@ -987,7 +987,7 @@ describe.concurrent("Checkout with a discount code", () => {
         lockRule(changed.id),
         () => checkout(shopper, changed.code, item),
         (tx) =>
-          tx.update(discountTable).set({ value: 20 }).where(rule(changed.id)),
+          tx.update(discountTable).set({ percent: 20 }).where(rule(changed.id)),
       ),
       runBlocked(
         testDb,
@@ -1026,7 +1026,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const variant = await createTestVariant(testDb, { price: 2000 });
     const discount = await createDiscount({
       kind: "AMOUNT",
-      value: 300,
+      amounts: [{ currency: "EUR", value: 300, minSubtotal: 0 }],
       appliesTo: "ORDER",
     });
     const order = await placed(shopper, discount.code, {
@@ -1052,7 +1052,7 @@ describe.concurrent("Checkout with a discount code", () => {
     const variant = await createTestVariant(testDb, { price: 2000 });
     const discount = await createDiscount({
       kind: "AMOUNT",
-      value: 300,
+      amounts: [{ currency: "EUR", value: 300, minSubtotal: 0 }],
       appliesTo: "ORDER",
       codes: { code: code(), usageLimit: 1 },
     });

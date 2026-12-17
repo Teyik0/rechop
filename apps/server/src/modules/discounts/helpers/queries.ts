@@ -21,7 +21,9 @@ import {
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
 import {
+  discountAmountTable,
   discountCodeTable,
+  discountStoreTable,
   discountTable,
   discountTargetTable,
   discountTranslationTable,
@@ -71,7 +73,7 @@ const lacks = (role: "BUY" | "GET") =>
   );
 export const untargeted = or(
   and(eq(discountTable.appliesTo, "ITEMS"), lacks("BUY")),
-  and(eq(discountTable.type, "BUY_GET"), lacks("GET")),
+  and(eq(discountTable.kind, "BUY_GET"), lacks("GET")),
 ) as SQL;
 export const state = sql<DiscountModel.discountState>`case
   when not ${discountTable.active} then 'disabled'
@@ -88,16 +90,32 @@ const names = sql<Texts>`(${new QueryBuilder()
   .from(discountTranslationTable)
   .where(eq(discountTranslationTable.discountId, discountTable.id))})`;
 
+const amounts = sql<
+  DiscountModel.discountRow["amounts"]
+>`coalesce((${new QueryBuilder()
+  .select({
+    amounts: sql`jsonb_agg(jsonb_build_object('currency', ${discountAmountTable.currency}, 'value', ${discountAmountTable.value}, 'minSubtotal', ${discountAmountTable.minSubtotal}) order by ${discountAmountTable.currency})`,
+  })
+  .from(discountAmountTable)
+  .where(eq(discountAmountTable.discountId, discountTable.id))}), '[]')`;
+
+const storeIds = sql<string[] | null>`(${new QueryBuilder()
+  .select({
+    storeIds: sql`jsonb_agg(${discountStoreTable.storeId} order by ${discountStoreTable.storeId})`,
+  })
+  .from(discountStoreTable)
+  .where(eq(discountStoreTable.discountId, discountTable.id))})`;
+
 export const discountColumns = {
   id: discountTable.id,
   name: names,
-  type: discountTable.type,
   kind: discountTable.kind,
-  value: discountTable.value,
+  percent: discountTable.percent,
+  amounts,
+  storeIds,
   appliesTo: discountTable.appliesTo,
   automatic: discountTable.automatic,
   combinable: discountTable.combinable,
-  minSubtotal: discountTable.minSubtotal,
   minQuantity: discountTable.minQuantity,
   getQuantity: discountTable.getQuantity,
   gift: discountTable.gift,

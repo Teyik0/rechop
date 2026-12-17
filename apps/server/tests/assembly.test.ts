@@ -623,9 +623,8 @@ describe.concurrent("Checkout of ready-made packs", () => {
     const { data: promo, error: promoted } = await discountsApi.discounts.post({
       translations: named(`promo ${randomLowerString(6)}`),
       automatic: true,
-      type: "BUY_GET",
-      kind: "PERCENT",
-      value: 100,
+      kind: "BUY_GET",
+      percent: 100,
       appliesTo: "ITEMS",
       getQuantity: 2,
       gift: true,

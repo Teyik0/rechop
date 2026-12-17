@@ -422,7 +422,7 @@ describe.concurrent("cart", () => {
     ]);
     const code = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ITEMS",
       targets: [{ variantId: target.id }],
     });
@@ -450,9 +450,9 @@ describe.concurrent("cart", () => {
     const variant = await createTestVariant(testDb, { price: 1000 });
     const code = await createDiscount({
       kind: "PERCENT",
-      value: 10,
+      amounts: [{ currency: "EUR", minSubtotal: 3000 }],
+      percent: 10,
       appliesTo: "ORDER",
-      minSubtotal: 3000,
     });
     await api.stores({ storeId: spiceWorldStoreId }).cart.patch(
       {
@@ -773,7 +773,7 @@ describe.concurrent("cart", () => {
     const variant = await createTestVariant(testDb, { price: 2000 });
     const code = await createDiscount({
       kind: "AMOUNT",
-      value: 500,
+      amounts: [{ currency: "EUR", value: 500, minSubtotal: 0 }],
       appliesTo: "ORDER",
       oncePerCustomer: true,
     });
@@ -981,7 +981,7 @@ describe.concurrent("cart", () => {
     ]);
     const code = await createDiscount({
       kind: "AMOUNT",
-      value: 500,
+      amounts: [{ currency: "EUR", value: 500, minSubtotal: 0 }],
       appliesTo: "ORDER",
     });
     const empty = await api.account.cart.checkout.post({

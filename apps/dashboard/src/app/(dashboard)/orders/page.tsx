@@ -93,7 +93,7 @@ export const route = defineRoute("/(dashboard)/orders/")
     const list = (async () => {
       const [orders, facets, stock, discount] = await Promise.all([
         api.orders.get.live({
-          query: { ...listed, take: PAGE_SIZE },
+          query: { ...listed, skip: 0, take: PAGE_SIZE },
           headers: { cookie },
         }),
         api.orders.facets.get.live({
