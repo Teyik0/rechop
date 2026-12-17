@@ -175,11 +175,11 @@ export const orderStatus = pgEnum("OrderStatus", [
 export const discountKind = pgEnum("DiscountKind", [
   "PERCENT",
   "AMOUNT",
-  "FREE_SHIPPING",
   "FIXED_PRICE",
+  "FREE_SHIPPING",
+  "BUY_GET",
 ]);
 export const discountScope = pgEnum("DiscountScope", ["ORDER", "ITEMS"]);
-export const discountType = pgEnum("DiscountType", ["STANDARD", "BUY_GET"]);
 export const discountTargetRole = pgEnum("DiscountTargetRole", ["BUY", "GET"]);
 
 export const attributeValueToProductVariantTable = pgTable(
@@ -2072,13 +2072,11 @@ export const discountTable = pgTable(
   {
     id: uuid().primaryKey(),
     organizationId: tenant(),
-    type: discountType().default("STANDARD").notNull(),
     kind: discountKind().notNull(),
-    value: integer(),
+    percent: integer(),
     appliesTo: discountScope().notNull(),
     automatic: boolean().default(false).notNull(),
     combinable: boolean().default(false).notNull(),
-    minSubtotal: integer().default(0).notNull(),
     minQuantity: integer().default(1).notNull(),
     getQuantity: integer(),
     gift: boolean().default(false).notNull(),
@@ -2094,20 +2092,20 @@ export const discountTable = pgTable(
   },
   (table) => [
     check(
-      "Discount_value_check",
-      sql`case ${table.kind} when 'PERCENT' then coalesce(${table.value} between 1 and 100, false) when 'FREE_SHIPPING' then ${table.value} is null else coalesce(${table.value} > 0, false) end`,
+      "Discount_percent_check",
+      sql`case when ${table.kind} in ('PERCENT', 'BUY_GET') then coalesce(${table.percent} between 1 and 100, false) else ${table.percent} is null end`,
     ),
     check(
-      "Discount_type_check",
-      sql`case ${table.type} when 'BUY_GET' then ${table.kind} = 'PERCENT' and coalesce(${table.getQuantity} between 1 and 100, false) else ${table.getQuantity} is null end`,
+      "Discount_getQuantity_check",
+      sql`case ${table.kind} when 'BUY_GET' then coalesce(${table.getQuantity} between 1 and 100, false) else ${table.getQuantity} is null end`,
     ),
     check(
       "Discount_gift_check",
-      sql`not ${table.gift} or (${table.type} = 'BUY_GET' and ${table.value} = 100)`,
+      sql`not ${table.gift} or (${table.kind} = 'BUY_GET' and ${table.percent} = 100)`,
     ),
     check(
       "Discount_fixedPrice_check",
-      sql`${table.kind}::text <> 'FIXED_PRICE' or (${table.appliesTo} = 'ITEMS' and ${table.minQuantity} >= 2)`,
+      sql`${table.kind} <> 'FIXED_PRICE' or (${table.appliesTo} = 'ITEMS' and ${table.minQuantity} >= 2)`,
     ),
     check(
       "Discount_minQuantity_check",
@@ -2123,13 +2121,64 @@ export const discountTable = pgTable(
     index("Discount_automatic_idx")
       .on(table.organizationId, table.id)
       .where(sql`${table.automatic} and ${table.active}`),
-    check("Discount_minSubtotal_check", sql`${table.minSubtotal} >= 0`),
     check("Discount_period_check", sql`${table.endsAt} > ${table.startsAt}`),
     index("Discount_organizationId_createdAt_id_idx").on(
       table.organizationId,
       table.createdAt,
       table.id,
     ),
+    tenantRows(table),
+  ],
+);
+
+export const discountAmountTable = pgTable(
+  "DiscountAmount",
+  {
+    discountId: uuid().notNull(),
+    currency: currency().notNull(),
+    organizationId: tenant(),
+    value: integer(),
+    minSubtotal: integer().notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.discountId, table.currency],
+      name: "DiscountAmount_pkey",
+    }),
+    foreignKey({
+      columns: [table.discountId, table.organizationId],
+      foreignColumns: [discountTable.id, discountTable.organizationId],
+      name: "DiscountAmount_discountId_fkey",
+    }).onDelete("cascade"),
+    check("DiscountAmount_value_check", sql`${table.value} > 0`),
+    check("DiscountAmount_minSubtotal_check", sql`${table.minSubtotal} >= 0`),
+    tenantRows(table),
+  ],
+);
+
+export const discountStoreTable = pgTable(
+  "DiscountStore",
+  {
+    discountId: uuid().notNull(),
+    storeId: uuid().notNull(),
+    organizationId: tenant(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.discountId, table.storeId],
+      name: "DiscountStore_pkey",
+    }),
+    foreignKey({
+      columns: [table.discountId, table.organizationId],
+      foreignColumns: [discountTable.id, discountTable.organizationId],
+      name: "DiscountStore_discountId_fkey",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [table.storeId, table.organizationId],
+      foreignColumns: [storeTable.id, storeTable.organizationId],
+      name: "DiscountStore_storeId_fkey",
+    }).onDelete("restrict"),
+    index("DiscountStore_storeId_idx").on(table.storeId),
     tenantRows(table),
   ],
 );

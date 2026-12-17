@@ -43,7 +43,7 @@ describe.concurrent("Discount routes", () => {
   const NAME = "route discount";
   const base = {
     kind: "PERCENT",
-    value: 10,
+    percent: 10,
     appliesTo: "ORDER",
   } as const;
 
@@ -61,10 +61,11 @@ describe.concurrent("Discount routes", () => {
 
   const ruleOf = (discount: DiscountModel.discountResult) => ({
     kind: discount.kind,
-    value: discount.value,
+    percent: discount.percent,
+    amounts: discount.amounts,
+    storeIds: discount.storeIds,
     appliesTo: discount.appliesTo,
     targets: discount.targets.map(({ type, id }) => ({ [`${type}Id`]: id })),
-    minSubtotal: discount.minSubtotal,
     oncePerCustomer: discount.oncePerCustomer,
     active: discount.active,
     startsAt: discount.startsAt,
@@ -72,11 +73,14 @@ describe.concurrent("Discount routes", () => {
   });
 
   test("creates, reads and lists a discount with the same shape", async () => {
-    const created = await create({ minSubtotal: 2000 });
+    const created = await create({
+      amounts: [{ currency: "EUR", minSubtotal: 2000 }],
+    });
     expect(created).toMatchObject({
       ...base,
       name: { [LOCALE]: NAME },
-      minSubtotal: 2000,
+      amounts: [{ currency: "EUR", value: null, minSubtotal: 2000 }],
+      storeIds: null,
       state: "live",
       version: 1,
       targets: [],
@@ -99,10 +103,43 @@ describe.concurrent("Discount routes", () => {
   });
 
   test.each([
-    [{ kind: "PERCENT", value: 150 }],
-    [{ kind: "PERCENT", value: undefined }],
-    [{ kind: "AMOUNT", value: 0 }],
-    [{ kind: "FREE_SHIPPING", value: 10 }],
+    [{ percent: 150 }],
+    [{ percent: undefined }],
+    [{ kind: "AMOUNT", percent: undefined }],
+    [{ kind: "AMOUNT", percent: undefined, amounts: [] }],
+    [
+      {
+        kind: "AMOUNT",
+        percent: undefined,
+        amounts: [{ currency: "EUR", value: 0, minSubtotal: 0 }],
+      },
+    ],
+    [
+      {
+        kind: "AMOUNT",
+        percent: undefined,
+        amounts: [
+          { currency: "EUR", value: 500, minSubtotal: 0 },
+          { currency: "GBP", minSubtotal: 2500 },
+        ],
+      },
+    ],
+    [
+      {
+        kind: "AMOUNT",
+        percent: undefined,
+        amounts: [
+          { currency: "EUR", value: 500, minSubtotal: 0 },
+          { currency: "EUR", value: 400, minSubtotal: 0 },
+        ],
+      },
+    ],
+    [{ amounts: [{ currency: "EUR", value: 500, minSubtotal: 0 }] }],
+    [{ amounts: [{ currency: "EUR", minSubtotal: 0 }] }],
+    [{ amounts: [{ currency: "GBP" }] }],
+    [{ kind: "FREE_SHIPPING", percent: 10 }],
+    [{ storeIds: [] }],
+    [{ storeIds: [missingId, missingId] }],
     [{ appliesTo: "ITEMS" }],
     [{ appliesTo: "ORDER", targets: [{ productId: missingId }] }],
     [
@@ -234,7 +271,8 @@ describe.concurrent("Discount routes", () => {
       {
         ...ruleOf(created),
         kind: "AMOUNT",
-        value: 500,
+        percent: null,
+        amounts: [{ currency: "EUR", value: 500, minSubtotal: 0 }],
         appliesTo: "ITEMS",
         targets: [{ variantId: variant.id }],
         active: false,
@@ -243,7 +281,8 @@ describe.concurrent("Discount routes", () => {
     );
     expect(patched.data).toMatchObject({
       kind: "AMOUNT",
-      value: 500,
+      percent: null,
+      amounts: [{ currency: "EUR", value: 500, minSubtotal: 0 }],
       appliesTo: "ITEMS",
       active: false,
       state: "disabled",
@@ -267,26 +306,32 @@ describe.concurrent("Discount routes", () => {
     expect(missing.error?.value).toMatchObject({ code: "DISCOUNT_NOT_FOUND" });
   });
 
-  test("takes back a free shipping rule as it reads it, null value included", async () => {
-    const created = await create({ kind: "FREE_SHIPPING", value: undefined });
-    expect(created.value).toBeNull();
+  test("takes back a free shipping rule as it reads it, null percent included", async () => {
+    const created = await create({ kind: "FREE_SHIPPING", percent: undefined });
+    expect(created.percent).toBeNull();
     const { data, error } = await api
       .discounts({ id: created.id })
       .patch(ruleOf(created) as DiscountModel.patchBody, {
         headers: { "x-version": 1 },
       });
     expect(error).toBeNull();
-    expect(data).toMatchObject({ kind: "FREE_SHIPPING", value: null });
+    expect(data).toMatchObject({ kind: "FREE_SHIPPING", percent: null });
   });
 
-  test("the database refuses a percent or amount without a value", async () => {
+  test("the database refuses a percentage without a percent, or an amount with one", async () => {
     await Promise.all(
-      (["PERCENT", "AMOUNT"] as const).map((kind) =>
+      (
+        [
+          { kind: "PERCENT" },
+          { kind: "BUY_GET", getQuantity: 1 },
+          { kind: "AMOUNT", percent: 10 },
+        ] as const
+      ).map((rule) =>
         expect(
           (async () =>
             await testDb.db.insert(discountTable).values({
               id: Bun.randomUUIDv7(),
-              kind,
+              ...rule,
               appliesTo: "ORDER",
             }))(),
         ).rejects.toThrow(),

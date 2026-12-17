@@ -1,0 +1,813 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a57af41a-d900-43c1-8117-b20ed4eb6cc5",
+  "prevIds": [
+    "3cf5b3db-22b1-4014-b08f-41658f6f8cfa"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountAmount"
+      ],
+      "writes": [
+        "s|tbl|public.DiscountAmount",
+        "n|tbl|public.DiscountAmount",
+        "e|tbl|public.DiscountAmount",
+        "n|rel|public.DiscountAmount",
+        "n|type|public.DiscountAmount",
+        "n|rel|public.DiscountAmount_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.Currency"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountStore"
+      ],
+      "writes": [
+        "s|tbl|public.DiscountStore",
+        "n|tbl|public.DiscountStore",
+        "e|tbl|public.DiscountStore",
+        "n|rel|public.DiscountStore",
+        "n|type|public.DiscountStore",
+        "n|rel|public.DiscountStore_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "rename_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Discount",
+        "value"
+      ],
+      "writes": [
+        "s|col|public.Discount.value",
+        "n|col|public.Discount.value",
+        "s|col|public.Discount.percent",
+        "n|col|public.Discount.percent"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|ck|public.Discount.Discount_value_check",
+        "n|ck|public.Discount.Discount_value_check",
+        "e|ck|public.Discount.Discount_value_check",
+        "n|con|public.Discount.Discount_value_check"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "e|col|public.Discount.kind"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|ck|public.Discount.Discount_minSubtotal_check",
+        "n|ck|public.Discount.Discount_minSubtotal_check",
+        "e|ck|public.Discount.Discount_minSubtotal_check",
+        "n|con|public.Discount.Discount_minSubtotal_check"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "e|col|public.Discount.minSubtotal"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|ck|public.Discount.Discount_type_check",
+        "n|ck|public.Discount.Discount_type_check",
+        "e|ck|public.Discount.Discount_type_check",
+        "n|con|public.Discount.Discount_type_check"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "e|col|public.Discount.type",
+        "e|col|public.Discount.kind",
+        "e|col|public.Discount.getQuantity"
+      ]
+    },
+    {
+      "statementType": "recreate_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "DiscountKind"
+      ],
+      "writes": [
+        "s|enum|public.DiscountKind",
+        "n|enum|public.DiscountKind",
+        "e|enum|public.DiscountKind",
+        "n|type|public.DiscountKind",
+        "s|colprop|public.Discount.kind.type",
+        "s|colprop|public.Discount.kind.default"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.kind"
+      ],
+      "sqlHash": "50b1ef01bfe7203c"
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Discount",
+        "minSubtotal"
+      ],
+      "writes": [
+        "s|col|public.Discount.minSubtotal",
+        "n|col|public.Discount.minSubtotal",
+        "e|col|public.Discount.minSubtotal"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "Discount",
+        "type"
+      ],
+      "writes": [
+        "s|col|public.Discount.type",
+        "n|col|public.Discount.type",
+        "e|col|public.Discount.type"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "DiscountStore",
+        "DiscountStore_storeId_idx"
+      ],
+      "writes": [
+        "s|idx|public.DiscountStore_storeId_idx",
+        "n|idx|public.DiscountStore_storeId_idx",
+        "e|idx|public.DiscountStore_storeId_idx",
+        "n|rel|public.DiscountStore_storeId_idx"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountStore",
+        "n|sch|public",
+        "n|col|public.DiscountStore.storeId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountAmount"
+      ],
+      "writes": [
+        "s|fk|public.DiscountAmount.DiscountAmount_discountId_fkey",
+        "n|fk|public.DiscountAmount.DiscountAmount_discountId_fkey",
+        "e|fk|public.DiscountAmount.DiscountAmount_discountId_fkey",
+        "n|con|public.DiscountAmount.DiscountAmount_discountId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountAmount",
+        "n|sch|public",
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.DiscountAmount.discountId",
+        "n|col|public.DiscountAmount.organizationId",
+        "n|col|public.Discount.id",
+        "n|col|public.Discount.organizationId",
+        "e|uniqueness|public.Discount.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountStore"
+      ],
+      "writes": [
+        "s|fk|public.DiscountStore.DiscountStore_discountId_fkey",
+        "n|fk|public.DiscountStore.DiscountStore_discountId_fkey",
+        "e|fk|public.DiscountStore.DiscountStore_discountId_fkey",
+        "n|con|public.DiscountStore.DiscountStore_discountId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountStore",
+        "n|sch|public",
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.DiscountStore.discountId",
+        "n|col|public.DiscountStore.organizationId",
+        "n|col|public.Discount.id",
+        "n|col|public.Discount.organizationId",
+        "e|uniqueness|public.Discount.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountStore"
+      ],
+      "writes": [
+        "s|fk|public.DiscountStore.DiscountStore_storeId_fkey",
+        "n|fk|public.DiscountStore.DiscountStore_storeId_fkey",
+        "e|fk|public.DiscountStore.DiscountStore_storeId_fkey",
+        "n|con|public.DiscountStore.DiscountStore_storeId_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountStore",
+        "n|sch|public",
+        "n|tbl|public.Store",
+        "n|sch|public",
+        "n|col|public.DiscountStore.storeId",
+        "n|col|public.DiscountStore.organizationId",
+        "n|col|public.Store.id",
+        "n|col|public.Store.organizationId",
+        "e|uniqueness|public.Store.id.organizationId"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|ck|public.Discount.Discount_percent_check",
+        "n|ck|public.Discount.Discount_percent_check",
+        "e|ck|public.Discount.Discount_percent_check",
+        "n|con|public.Discount.Discount_percent_check"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.kind",
+        "n|col|public.Discount.percent"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|ck|public.Discount.Discount_getQuantity_check",
+        "n|ck|public.Discount.Discount_getQuantity_check",
+        "e|ck|public.Discount.Discount_getQuantity_check",
+        "n|con|public.Discount.Discount_getQuantity_check"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.kind",
+        "n|col|public.Discount.getQuantity"
+      ]
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|ck|public.Discount.Discount_gift_check"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.gift",
+        "n|col|public.Discount.kind",
+        "n|col|public.Discount.percent",
+        "e|col|public.Discount.gift"
+      ],
+      "sqlHash": "3274277957a8fe1d"
+    },
+    {
+      "statementType": "alter_check",
+      "statementTarget": [
+        "table",
+        "public",
+        "Discount"
+      ],
+      "writes": [
+        "s|ck|public.Discount.Discount_fixedPrice_check"
+      ],
+      "reads": [
+        "n|tbl|public.Discount",
+        "n|sch|public",
+        "n|col|public.Discount.kind",
+        "n|col|public.Discount.appliesTo",
+        "n|col|public.Discount.minQuantity",
+        "e|col|public.Discount.kind",
+        "e|col|public.Discount.appliesTo",
+        "e|col|public.Discount.minQuantity"
+      ],
+      "sqlHash": "b17c6bf2c71af62a"
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountAmount"
+      ],
+      "writes": [
+        "s|pol|public.DiscountAmount.tenant",
+        "n|pol|public.DiscountAmount.tenant",
+        "e|pol|public.DiscountAmount.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountAmount",
+        "n|sch|public",
+        "e|rls|public.DiscountAmount"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "public",
+        "DiscountStore"
+      ],
+      "writes": [
+        "s|pol|public.DiscountStore.tenant",
+        "n|pol|public.DiscountStore.tenant",
+        "e|pol|public.DiscountStore.tenant"
+      ],
+      "reads": [
+        "n|tbl|public.DiscountStore",
+        "n|sch|public",
+        "e|rls|public.DiscountStore"
+      ]
+    },
+    {
+      "statementType": "drop_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "DiscountType"
+      ],
+      "writes": [
+        "s|enum|public.DiscountType",
+        "n|enum|public.DiscountType",
+        "e|enum|public.DiscountType",
+        "n|type|public.DiscountType"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"Discount\",\"value\"]",
+      "set": {
+        "name": "percent"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "DiscountAmount",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "DiscountStore",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "discountId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "currency",
+        "type": "Currency",
+        "typeSchema": "public",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "value",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "minSubtotal",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountStore",
+        "name": "discountId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountStore",
+        "name": "storeId",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountStore",
+        "name": "organizationId",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "nullif(current_setting('app.organization_id', true), '')",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountStore",
+        "name": "DiscountStore_storeId_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "storeId",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "DiscountAmount_discountId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "discountId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Discount",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountStore",
+        "name": "DiscountStore_discountId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "discountId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Discount",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountStore",
+        "name": "DiscountStore_storeId_fkey",
+        "nameExplicit": true,
+        "columns": [
+          "storeId",
+          "organizationId"
+        ],
+        "schemaTo": "public",
+        "tableTo": "Store",
+        "columnsTo": [
+          "id",
+          "organizationId"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "DiscountAmount_pkey",
+        "columns": [
+          "discountId",
+          "currency"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountStore",
+        "name": "DiscountStore_pkey",
+        "columns": [
+          "discountId",
+          "storeId"
+        ],
+        "nameExplicit": true,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "DiscountAmount_value_check",
+        "value": "\"value\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "DiscountAmount_minSubtotal_check",
+        "value": "\"minSubtotal\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Discount",
+        "name": "Discount_percent_check",
+        "value": "case when \"kind\" in ('PERCENT', 'BUY_GET') then coalesce(\"percent\" between 1 and 100, false) else \"percent\" is null end",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "Discount",
+        "name": "Discount_getQuantity_check",
+        "value": "case \"kind\" when 'BUY_GET' then coalesce(\"getQuantity\" between 1 and 100, false) else \"getQuantity\" is null end",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountAmount",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"DiscountAmount\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "DiscountStore",
+        "name": "tenant",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": [
+          "public"
+        ],
+        "using": "\"DiscountStore\".\"organizationId\" = (select current_setting('app.organization_id', true))",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "enums\u0000[\"public\",\"DiscountType\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Discount\",\"minSubtotal\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"Discount\",\"type\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"Discount\",\"Discount_value_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"Discount\",\"Discount_minSubtotal_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"Discount\",\"Discount_type_check\"]"
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"public\",\"DiscountKind\"]",
+      "set": {
+        "values": [
+          "PERCENT",
+          "AMOUNT",
+          "FIXED_PRICE",
+          "FREE_SHIPPING",
+          "BUY_GET"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"Discount\",\"Discount_gift_check\"]",
+      "set": {
+        "value": "not \"gift\" or (\"kind\" = 'BUY_GET' and \"percent\" = 100)"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "checks\u0000[\"public\",\"Discount\",\"Discount_fixedPrice_check\"]",
+      "set": {
+        "value": "\"kind\" <> 'FIXED_PRICE' or (\"appliesTo\" = 'ITEMS' and \"minQuantity\" >= 2)"
+      }
+    }
+  ]
+}

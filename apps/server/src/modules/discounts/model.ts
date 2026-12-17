@@ -1,23 +1,25 @@
 import type { UnwrapSchema } from "elysia";
 
 import { textEdits, textTranslations, translated } from "../locales/model";
-import { MAX_PRICE } from "../price-lists/constants";
-import { amounts } from "../price-lists/model";
-import { skip, t, take, uuid } from "../shared";
+import {
+  CURRENCIES,
+  MAX_PRICE,
+  MAX_PRICED_STORES,
+} from "../price-lists/constants";
+import { amounts, currency } from "../price-lists/model";
+import { repeated, skip, t, take, uuid } from "../shared";
 
 export const discountKind = t.Union([
   t.Literal("PERCENT"),
   t.Literal("AMOUNT"),
-  t.Literal("FREE_SHIPPING"),
   t.Literal("FIXED_PRICE"),
+  t.Literal("FREE_SHIPPING"),
+  t.Literal("BUY_GET"),
 ]);
 export type discountKind = UnwrapSchema<typeof discountKind>;
 
-export const discountType = t.Union([
-  t.Literal("STANDARD"),
-  t.Literal("BUY_GET"),
-]);
-export type discountType = UnwrapSchema<typeof discountType>;
+export const hasValue = (kind: discountKind) =>
+  kind === "AMOUNT" || kind === "FIXED_PRICE";
 
 export const targetRole = t.Union([t.Literal("BUY"), t.Literal("GET")]);
 export type targetRole = UnwrapSchema<typeof targetRole>;
@@ -71,6 +73,41 @@ const target = t.Union([
 ]);
 export type target = UnwrapSchema<typeof target>;
 
+const amountRange = { maximum: MAX_PRICE };
+
+const offerAmount = t.ObjectClosed({
+  currency,
+  value: t.Optional(
+    t.Nullable(t.Integer({ minimum: 1, ...amountRange }), {
+      description: "Of an AMOUNT or FIXED_PRICE discount only.",
+    }),
+  ),
+  minSubtotal: t.Integer({
+    minimum: 0,
+    ...amountRange,
+    description: "Eligible amount needed in this currency, 0 for none.",
+  }),
+});
+export type offerAmount = UnwrapSchema<typeof offerAmount>;
+
+const offerAmounts = t.Array(offerAmount, {
+  maxItems: CURRENCIES.length,
+  description:
+    "One entry per currency, in its smallest unit, such as cents. A discount with amounts applies only in stores that sell in these currencies; with none, in every currency.",
+});
+
+const offerStores = t.Nullable(
+  t.Array(uuid, {
+    minItems: 1,
+    maxItems: MAX_PRICED_STORES,
+    uniqueItems: true,
+  }),
+  {
+    description:
+      "The only stores that offer it, by id from list_stores; null for every store, new ones included.",
+  },
+);
+
 export const codesBody = t.Union([
   t.ObjectClosed({ code: discountCode, usageLimit: t.Optional(usageLimit) }),
   t.ObjectClosed({
@@ -84,51 +121,51 @@ export type codesBody = UnwrapSchema<typeof codesBody>;
 
 type When = Date | string | number;
 interface DiscountRule {
+  amounts?: offerAmount[];
   appliesTo: discountScope;
   endsAt?: When | null;
   getQuantity?: number | null;
   gift?: boolean;
   kind: discountKind;
   minQuantity?: number;
+  percent?: number | null;
   startsAt?: When;
   targets?: target[];
-  type?: discountType;
-  value?: number | null;
 }
 
-const kindBreak = ({
-  kind,
-  value,
-  appliesTo,
-  minQuantity = 1,
-}: DiscountRule) => {
-  if (kind === "PERCENT" && !(value && value <= 100)) {
-    return "A PERCENT discount needs a value from 1 to 100";
+const percentBreak = ({ kind, percent }: DiscountRule) => {
+  if (kind === "PERCENT" || kind === "BUY_GET") {
+    return percent ? "" : `A ${kind} discount needs a percent from 1 to 100`;
   }
-  if ((kind === "AMOUNT" || kind === "FIXED_PRICE") && !value) {
-    return `An ${kind} discount needs a value in cents`;
+  return percent ? "Only a PERCENT or BUY_GET discount takes a percent" : "";
+};
+
+const amountsBreak = ({ kind, amounts: sent = [] }: DiscountRule) => {
+  const twice = repeated(sent.map((one) => one.currency));
+  if (twice) {
+    return `Currency ${twice} is sent twice: send it once.`;
   }
-  if (kind === "FREE_SHIPPING" && value !== undefined && value !== null) {
-    return "A FREE_SHIPPING discount takes no value";
+  if (hasValue(kind)) {
+    return sent.length && sent.every(({ value }) => value)
+      ? ""
+      : `${kind} needs a value in each currency it applies in, at least one`;
   }
-  if (kind === "FIXED_PRICE" && (appliesTo !== "ITEMS" || minQuantity < 2)) {
-    return "A FIXED_PRICE discount prices groups of minQuantity (2 or more) targeted items";
+  if (sent.some(({ value }) => value)) {
+    return "Only an AMOUNT or FIXED_PRICE discount takes a value per currency";
   }
-  return "";
+  return sent.length && sent.every(({ minSubtotal }) => !minSubtotal)
+    ? "Send no amounts: this discount has no minimum"
+    : "";
 };
 
 const buyGetBreak = ({
-  kind,
-  value,
+  percent,
   appliesTo,
   getQuantity,
   gift,
   targets = [],
 }: DiscountRule) => {
   const gets = targets.filter(({ role }) => role === "GET");
-  if (kind !== "PERCENT") {
-    return "A BUY_GET discount is a PERCENT off its GET items";
-  }
   if (!getQuantity) {
     return "A BUY_GET discount needs a getQuantity";
   }
@@ -140,25 +177,27 @@ const buyGetBreak = ({
   }
   const [only] = gets;
   return gift &&
-    !(gets.length === 1 && only && "variantId" in only && value === 100)
-    ? "A gift is a single GET variant added to the cart, with value 100"
+    !(gets.length === 1 && only && "variantId" in only && percent === 100)
+    ? "A gift is a single GET variant added to the cart, with percent 100"
     : "";
 };
 
-const typeBreak = (rule: DiscountRule) => {
-  const { type = "STANDARD", appliesTo, getQuantity, targets = [] } = rule;
-  if (type === "BUY_GET") {
+const kindBreak = (rule: DiscountRule) => {
+  const { kind, appliesTo, getQuantity, minQuantity = 1, targets = [] } = rule;
+  if (kind === "BUY_GET") {
     return buyGetBreak(rule);
   }
   if (rule.gift) {
     return "Only a BUY_GET discount gives a gift";
   }
-  const gets = targets.filter(({ role }) => role === "GET").length;
   if (getQuantity !== undefined && getQuantity !== null) {
     return "Only a BUY_GET discount takes a getQuantity";
   }
-  if (gets) {
+  if (targets.some(({ role }) => role === "GET")) {
     return "Only a BUY_GET discount takes GET targets";
+  }
+  if (kind === "FIXED_PRICE" && (appliesTo !== "ITEMS" || minQuantity < 2)) {
+    return "A FIXED_PRICE discount prices groups of minQuantity (2 or more) targeted items";
   }
   return (appliesTo === "ITEMS") === targets.length > 0
     ? ""
@@ -176,11 +215,11 @@ const ruleBreak = (rule: DiscountRule) => {
   if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
     return "endsAt must come after startsAt";
   }
-  return kindBreak(rule) || typeBreak(rule);
+  return percentBreak(rule) || amountsBreak(rule) || kindBreak(rule);
 };
 
 const DISCOUNT_RULES =
-  "PERCENT takes a value from 1 to 100, AMOUNT a value in cents, FIXED_PRICE the price in cents of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING none. STANDARD: ITEMS needs at least one target, ORDER none. BUY_GET: a PERCENT off getQuantity GET items for each minQuantity items bought: the BUY targets with appliesTo ITEMS, every item with appliesTo ORDER (no BUY target); gift: true adds its single GET variant to the cart once per order, with value 100; otherwise the cheapest GET items of the cart come off. Each target once per role. endsAt comes after startsAt. An automatic discount applies without a code; combinable discounts stack, the others never.";
+  "PERCENT takes a percent, AMOUNT a value per currency in amounts, FIXED_PRICE the price per currency of each group of minQuantity (2 or more) targeted items, FREE_SHIPPING neither. amounts also holds the minimum subtotal of any kind; leave it empty for a percent or a free shipping without a minimum. ITEMS needs at least one target, ORDER none. BUY_GET: percent off getQuantity GET items for each minQuantity items bought: the BUY targets with appliesTo ITEMS, every item with appliesTo ORDER (no BUY target); gift: true adds its single GET variant to the cart once per order, with percent 100; otherwise the cheapest GET items of the cart come off. Each target once per role. endsAt comes after startsAt. An automatic discount applies without a code; combinable discounts stack, the others never.";
 
 export const discountName = t.String({
   minLength: 1,
@@ -190,13 +229,13 @@ export const discountName = t.String({
 });
 
 export const ruleFields = {
-  type: t.Optional(discountType),
   kind: discountKind,
-  value: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: MAX_PRICE }))),
+  percent: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: 100 }))),
+  amounts: offerAmounts,
+  storeIds: offerStores,
   appliesTo: discountScope,
   combinable: t.Optional(t.Boolean()),
   targets: t.Optional(t.Array(target, { maxItems: 500 })),
-  minSubtotal: t.Integer({ minimum: 0, maximum: MAX_PRICE }),
   minQuantity: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
   getQuantity: t.Optional(t.Nullable(t.Integer({ minimum: 1, maximum: 100 }))),
   gift: t.Optional(t.Boolean()),
@@ -219,7 +258,8 @@ export const postBody = t.Refine(
       ...ruleFields,
       automatic: t.Optional(t.Boolean()),
       translations: textTranslations(discountName),
-      minSubtotal: t.Optional(ruleFields.minSubtotal),
+      amounts: t.Optional(ruleFields.amounts),
+      storeIds: t.Optional(ruleFields.storeIds),
       oncePerCustomer: t.Optional(ruleFields.oncePerCustomer),
       active: t.Optional(ruleFields.active),
       startsAt: t.Optional(ruleFields.startsAt),
@@ -296,13 +336,25 @@ export const discountTarget = t.ObjectClosed({
 const discountFields = {
   id: uuid,
   name: translated,
-  type: discountType,
   kind: discountKind,
-  value: t.Nullable(t.Integer()),
+  percent: t.Nullable(t.Integer()),
+  amounts: t.ArrayUnbounded(
+    t.ObjectClosed({
+      currency,
+      value: t.Nullable(t.Integer()),
+      minSubtotal: t.Integer(),
+    }),
+    {
+      description:
+        "One entry per currency it applies in; empty for every currency, without a minimum.",
+    },
+  ),
+  storeIds: t.Nullable(t.ArrayUnbounded(uuid), {
+    description: "The only stores that offer it; null for every store.",
+  }),
   appliesTo: discountScope,
   automatic: t.Boolean(),
   combinable: t.Boolean(),
-  minSubtotal: t.Integer(),
   minQuantity: t.Integer(),
   getQuantity: t.Nullable(t.Integer()),
   gift: t.Boolean(),

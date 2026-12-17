@@ -350,7 +350,7 @@ describe.concurrent("Checkout of a pack", () => {
       translations: named("pack discount"),
       codes: { code: `T${randomLowerString(12).toUpperCase()}` },
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ITEMS",
       targets: [{ productId: pack.id }],
     });
@@ -385,7 +385,7 @@ describe.concurrent("Checkout of a pack", () => {
       translations: named("stock discount"),
       codes: { code: `T${randomLowerString(12).toUpperCase()}` },
       kind: "PERCENT",
-      value: 10,
+      percent: 10,
       appliesTo: "ITEMS",
       targets: [{ inventoryId: a.inventoryId }],
     });

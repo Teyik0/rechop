@@ -8,6 +8,7 @@ import {
   max,
   min,
   ne,
+  not,
   notExists,
   or,
   sql,
@@ -21,7 +22,9 @@ import {
   cartItemSelectionTable,
   cartItemTable,
   collectionProductTable,
+  discountAmountTable,
   discountCodeTable,
+  discountTable,
   fulfillmentTable,
   inventoryLevelTable,
   inventoryTable,
@@ -508,6 +511,24 @@ export const discountUsedDrift = async ({ db }: Reader) => {
     .from(discountCodeTable)
     .leftJoin(redeemed, eq(redeemed.codeId, discountCodeTable.id))
     .where(ne(discountCodeTable.used, sql`coalesce(${redeemed.total}, 0)`));
+  return rows.map(({ id }) => id);
+};
+
+export const discountAmountDrift = async ({ db }: Reader) => {
+  const priced = sql`${discountTable.kind} in ('AMOUNT', 'FIXED_PRICE')`;
+  const rows = await db
+    .selectDistinct({ id: discountTable.id })
+    .from(discountTable)
+    .leftJoin(
+      discountAmountTable,
+      eq(discountAmountTable.discountId, discountTable.id),
+    )
+    .where(
+      or(
+        and(priced, isNull(discountAmountTable.value)),
+        and(not(priced), isNotNull(discountAmountTable.value)),
+      ),
+    );
   return rows.map(({ id }) => id);
 };
 

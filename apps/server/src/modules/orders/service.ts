@@ -43,6 +43,7 @@ import { availableLocale } from "../locales/helpers/queries";
 import { allocate } from "../locations/helpers/allocation";
 import { lockSelling } from "../locations/helpers/queries";
 import { storePricing } from "../price-lists/helpers/queries";
+import type { StorePricing } from "../price-lists/model";
 import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
 import { refreshMoved } from "../products/helpers/listing";
@@ -164,12 +165,18 @@ export const orderService = {
       ...item,
       key: String(index),
     }));
-    const readCode = (tx: Tx, releasing?: SQL, lock = false) =>
+    const readCode = (
+      tx: Tx,
+      store: StorePricing,
+      releasing?: SQL,
+      lock = false,
+    ) =>
       readOffers(
         tx,
         {
           code: discountCode,
           locale,
+          store,
           userId,
           variantIds: items.map(({ variantId }) => variantId),
           releasing,
@@ -185,7 +192,7 @@ export const orderService = {
           if (pricing instanceof Error) {
             return pricing;
           }
-          const offers = await readCode(tx, replaceable(userId));
+          const offers = await readCode(tx, pricing, replaceable(userId));
           if (offers instanceof Error) {
             return offers;
           }
@@ -316,7 +323,12 @@ export const orderService = {
             await lockPicked(tx, pickedProducts(seen.plans), {
               memberships: false,
             });
-            const offers = await readCode(tx, replaced.releasing, true);
+            const offers = await readCode(
+              tx,
+              pricing,
+              replaced.releasing,
+              true,
+            );
             if (offers instanceof Error) {
               return offers;
             }

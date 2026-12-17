@@ -32,10 +32,14 @@ import { api } from "../../../../lib/api";
 import {
   formatAmounts,
   formatCount,
+  formatList,
   formatPrice,
   formatShopDay,
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
+import { useStores } from "../../../../lib/stores";
+import type { DraftAmount } from "./amounts";
+import { minimumText, missingCurrencies } from "./amounts";
 
 export const discountsQuery = t.Omit(DiscountModel.getQuery, ["skip", "take"], {
   additionalProperties: false,
@@ -52,46 +56,50 @@ export const pageQuery = (query: DiscountsQuery, index = 0) => ({
 
 type Discount = Pick<
   DiscountModel.discountRow,
-  | "type"
-  | "kind"
-  | "value"
-  | "minQuantity"
-  | "getQuantity"
-  | "startsAt"
-  | "endsAt"
-  | "state"
+  "startsAt" | "endsAt" | "state"
 >;
 
 export const valueText = ({
-  type,
   kind,
-  value,
+  percent,
+  amounts,
   minQuantity,
   getQuantity,
 }: Pick<
-  Discount,
-  "type" | "kind" | "value" | "minQuantity" | "getQuantity"
->) => {
-  if (type === "BUY_GET") {
-    const off = value === 100 ? "free" : `at −${value} %`;
-    return `${formatCount(minQuantity)} bought, ${formatCount(getQuantity ?? 1)} ${off}`;
+  DiscountModel.discountRow,
+  "kind" | "percent" | "minQuantity" | "getQuantity"
+> & { amounts: DraftAmount[] }) => {
+  const values = amounts.flatMap(({ currency, value }) =>
+    value ? [formatPrice(value, currency)] : [],
+  );
+  switch (kind) {
+    case "BUY_GET":
+      return `${formatCount(minQuantity)} bought, ${formatCount(getQuantity ?? 1)} ${percent === 100 ? "free" : `at −${percent} %`}`;
+    case "FREE_SHIPPING":
+      return "Free shipping";
+    case "FIXED_PRICE":
+      return `${formatCount(minQuantity)} for ${values.join(" / ")}`;
+    case "AMOUNT":
+      return values.map((value) => `−${value}`).join(" / ");
+    default:
+      return `−${percent} %`;
   }
-  if (kind === "FREE_SHIPPING") {
-    return "Free shipping";
-  }
-  if (kind === "FIXED_PRICE") {
-    return `${formatCount(minQuantity)} for ${formatPrice(value ?? 0, "EUR")}`;
-  }
-  return kind === "PERCENT"
-    ? `−${value} %`
-    : `−${formatPrice(value ?? 0, "EUR")}`;
 };
 
-export const periodText = ({
-  startsAt,
-  endsAt,
-  state,
-}: Pick<Discount, "startsAt" | "endsAt" | "state">) => {
+export function MissingCurrencies({
+  discount,
+}: {
+  discount: Parameters<typeof missingCurrencies>[0];
+}) {
+  const missing = missingCurrencies(discount, useStores());
+  return missing.length ? (
+    <span className="text-warning text-xs font-normal">
+      Not in {missing.join(", ")}
+    </span>
+  ) : null;
+}
+
+export const periodText = ({ startsAt, endsAt, state }: Discount) => {
   if (state === "scheduled") {
     return endsAt
       ? `${formatShopDay(startsAt)} → ${formatShopDay(endsAt)}`
@@ -181,20 +189,26 @@ const shareOfSales = ({
 };
 
 function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
+  const stores = useStores();
+  const minimums = minimumText(discount.amounts);
   const limits = [
-    discount.minSubtotal
-      ? `min ${formatPrice(discount.minSubtotal, "EUR")}`
-      : "",
-    discount.type === "STANDARD" && discount.minQuantity > 1
+    minimums && `min ${minimums}`,
+    discount.kind !== "BUY_GET" && discount.minQuantity > 1
       ? `from ${formatCount(discount.minQuantity)} items`
       : "",
+    discount.storeIds &&
+      formatList(
+        stores
+          .filter(({ id }) => discount.storeIds?.includes(id))
+          .map(({ name }) => name),
+      ),
   ].filter(Boolean);
   const minimum = limits.length ? (
     <span className="text-muted-foreground text-xs tabular-nums">
       {limits.join(" · ")}
     </span>
   ) : null;
-  if (discount.appliesTo === "ORDER" && discount.type === "STANDARD") {
+  if (discount.appliesTo === "ORDER" && discount.kind !== "BUY_GET") {
     return (
       <div className="grid">
         Whole order
@@ -203,7 +217,7 @@ function AppliesTo({ discount }: { discount: DiscountModel.discountRow }) {
     );
   }
   const [only] = discount.targets;
-  const roles = discount.type === "BUY_GET";
+  const roles = discount.kind === "BUY_GET";
   return (
     <div className="grid min-w-0">
       <span className="truncate">
@@ -385,7 +399,10 @@ export function Discounts({
                       </div>
                     </TableCell>
                     <TableCell className="font-semibold whitespace-nowrap tabular-nums">
-                      {valueText(discount)}
+                      <div className="grid">
+                        {valueText(discount)}
+                        <MissingCurrencies discount={discount} />
+                      </div>
                     </TableCell>
                     <TableCell className="hidden max-w-56 md:table-cell">
                       <AppliesTo discount={discount} />

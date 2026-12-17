@@ -13,6 +13,7 @@ const cached = (options: Intl.NumberFormatOptions) => {
       format = new Intl.NumberFormat("fr-FR", {
         ...options,
         currency,
+        currencyDisplay: "narrowSymbol",
         style: "currency",
       });
       formats.set(currency, format);
@@ -25,6 +26,14 @@ export const formatPriceShort = cached({
   maximumFractionDigits: 1,
   notation: "compact",
 });
+export const currencySign = (currency: Currency) =>
+  new Intl.NumberFormat("fr-FR", {
+    currency,
+    currencyDisplay: "narrowSymbol",
+    style: "currency",
+  })
+    .formatToParts(0)
+    .find(({ type }) => type === "currency")?.value ?? currency;
 export const formatAmounts = (totals: amounts) =>
   totals
     .map((total) => formatPrice(total.amount, total.currency))

@@ -9,6 +9,7 @@ import { Toaster } from "../../components/toaster";
 import { api, authClient } from "../../lib/api";
 import { LocalesContext } from "../../lib/locales";
 import { priceGroups, PriceListsContext } from "../../lib/prices";
+import { StoresContext } from "../../lib/stores";
 
 export const route = defineRoute("/(dashboard)")
   .config({ mode: "ssr" })
@@ -52,6 +53,11 @@ export const route = defineRoute("/(dashboard)")
       chatOpen,
       locales: locales.data,
       priceLists: priceGroups(stores.data),
+      stores: stores.data.map(({ id, name, currency }) => ({
+        id,
+        name,
+        currency,
+      })),
       locale: defaultLocaleOf(locales.data),
     };
   })
@@ -62,36 +68,42 @@ export const route = defineRoute("/(dashboard)")
       organization,
       organizations,
       priceLists,
+      stores,
       sidebarOpen,
       chatOpen,
       user,
     }) => (
       <LocalesContext value={locales}>
         <PriceListsContext value={priceLists}>
-          <TooltipProvider>
-            <SidebarProvider defaultOpen={sidebarOpen}>
-              <ChatProvider defaultOpen={chatOpen}>
-                <a
-                  className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
-                  href="#content"
-                >
-                  Skip to Content
-                </a>
+          <StoresContext value={stores}>
+            <TooltipProvider>
+              <SidebarProvider defaultOpen={sidebarOpen}>
+                <ChatProvider defaultOpen={chatOpen}>
+                  <a
+                    className="focus:bg-background focus:ring-ring sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:px-3 focus:py-2 focus:text-sm focus:ring-2"
+                    href="#content"
+                  >
+                    Skip to Content
+                  </a>
 
-                <AppSidebar
-                  organization={organization}
-                  organizations={organizations}
-                  user={user}
-                />
+                  <AppSidebar
+                    organization={organization}
+                    organizations={organizations}
+                    user={user}
+                  />
 
-                <SidebarInset className="@container/main min-w-0" id="content">
-                  {children}
-                </SidebarInset>
-                <ChatPanel userId={user.id} />
-                <Toaster />
-              </ChatProvider>
-            </SidebarProvider>
-          </TooltipProvider>
+                  <SidebarInset
+                    className="@container/main min-w-0"
+                    id="content"
+                  >
+                    {children}
+                  </SidebarInset>
+                  <ChatPanel userId={user.id} />
+                  <Toaster />
+                </ChatProvider>
+              </SidebarProvider>
+            </TooltipProvider>
+          </StoresContext>
         </PriceListsContext>
       </LocalesContext>
     ),

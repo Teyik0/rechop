@@ -5,7 +5,6 @@ import {
   discountTable,
   discountTranslationTable,
 } from "../../../../drizzle/schema";
-import { patchProblem } from "../../errors";
 import { lockLocales } from "../../locales/helpers/queries";
 import type { Texts } from "../../locales/helpers/translations";
 import {
@@ -22,7 +21,7 @@ export async function reviewNames(
   translations: textEdits | undefined,
 ) {
   if (!translations) {
-    return;
+    return [];
   }
   const locales = await lockLocales(tx);
   const names = await tx
@@ -39,13 +38,11 @@ export async function reviewNames(
   if (!names.length) {
     return new DiscountNotFound();
   }
-  return patchProblem(
-    textEditProblems(
-      { field: "translations", owner: "This discount" },
-      locales,
-      textByLocale(names, "name"),
-      translations,
-    ),
+  return textEditProblems(
+    { field: "translations", owner: "This discount" },
+    locales,
+    textByLocale(names, "name"),
+    translations,
   );
 }
 

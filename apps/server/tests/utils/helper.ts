@@ -18,6 +18,7 @@ import type { UnwrapSchema } from "elysia";
 import type Stripe from "stripe";
 import type { UploadedFileData, UploadFileResult } from "uploadthing/types";
 
+import type { discountTable } from "../../drizzle/schema";
 import {
   attributeTable,
   attributeTranslationTable,
@@ -54,6 +55,7 @@ import {
   allocationDrift,
   bundleStockDrift,
   cartKeyDrift,
+  discountAmountDrift,
   discountUsedDrift,
   fulfillmentDrift,
   levelDrift,
@@ -1081,6 +1083,7 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await reservedDrift(testDb)).toEqual([]);
   expect(await fulfillmentDrift(testDb)).toEqual([]);
   expect(await discountUsedDrift(testDb)).toEqual([]);
+  expect(await discountAmountDrift(testDb)).toEqual([]);
   expect(await bundleStockDrift(testDb)).toEqual([]);
   expect(await allocationDrift(testDb)).toEqual([]);
   expect(await cartKeyDrift(testDb)).toEqual([]);
@@ -1480,11 +1483,34 @@ export const payOrder = async (order: {
 };
 
 type Lockable =
+  | typeof discountTable
   | typeof inventoryTable
   | typeof locationTable
   | typeof orderTable
   | typeof stockPoolTable
   | typeof storeTable;
+
+const lockRow = (table: Lockable, id: string) => (tx: TestTx) =>
+  tx.select({ id: table.id }).from(table).where(eq(table.id, id)).for("update");
+
+const bothWaiting =
+  ({ db }: TestDatabase) =>
+  async (tx: TestTx) => {
+    const [session] = await tx.execute<{ pid: number }>(
+      sql`select pg_backend_pid() as pid`,
+    );
+    await waitFor(async () => {
+      const waiting = await db.execute(
+        sql`with recursive waiting as (
+          select pid from pg_stat_activity where ${session?.pid}::int = any(pg_blocking_pids(pid))
+          union
+          select blocked.pid from pg_stat_activity blocked
+            join waiting on waiting.pid = any(pg_blocking_pids(blocked.pid))
+        ) select pid from waiting`,
+      );
+      expect(waiting.length).toBeGreaterThanOrEqual(2);
+    });
+  };
 
 export const race = async <A, B>(
   testDb: TestDatabase,
@@ -1495,27 +1521,24 @@ export const race = async <A, B>(
 ) =>
   await runBlocked(
     testDb,
-    (tx) =>
-      tx
-        .select({ id: table.id })
-        .from(table)
-        .where(eq(table.id, id))
-        .for("update"),
+    lockRow(table, id),
     () => Promise.all([first(), second()]),
-    async (tx) => {
-      const [session] = await tx.execute<{ pid: number }>(
-        sql`select pg_backend_pid() as pid`,
-      );
-      await waitFor(async () => {
-        const waiting = await testDb.db.execute(
-          sql`with recursive waiting as (
-            select pid from pg_stat_activity where ${session?.pid}::int = any(pg_blocking_pids(pid))
-            union
-            select blocked.pid from pg_stat_activity blocked
-              join waiting on waiting.pid = any(pg_blocking_pids(blocked.pid))
-          ) select pid from waiting`,
-        );
-        expect(waiting.length).toBeGreaterThanOrEqual(2);
-      });
-    },
+    bothWaiting(testDb),
   );
+
+export const inTurn = async <A, B>(
+  testDb: TestDatabase,
+  table: Lockable,
+  id: string,
+  first: () => PromiseLike<A>,
+  second: () => PromiseLike<B>,
+) => {
+  const later = Promise.withResolvers<B>();
+  return await Promise.all([
+    runBlocked(testDb, lockRow(table, id), first, async (tx) => {
+      later.resolve(second());
+      await bothWaiting(testDb)(tx);
+    }),
+    later.promise,
+  ]);
+};

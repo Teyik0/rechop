@@ -14,6 +14,13 @@ export class DiscountCodeNotFound extends HTTPError.id(
   override readonly detail = "This discount code is not valid";
 }
 
+export class DiscountNotInStore extends HTTPError.id(
+  "DISCOUNT_NOT_IN_STORE",
+  "Conflict",
+) {
+  override readonly detail = "This discount code is not valid in this store";
+}
+
 export class DiscountNotApplicable extends HTTPError.id(
   "DISCOUNT_NOT_APPLICABLE",
   "Conflict",

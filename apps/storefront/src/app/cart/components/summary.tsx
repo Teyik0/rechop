@@ -389,31 +389,21 @@ function CodeProblem({
   if (!discount.problem) {
     return null;
   }
-  return (
-    <p className={alert}>
-      {outranked ? (
-        m.cart_discount_outranked()
-      ) : (
-        <>
-          {m.cart_discount_kept()}{" "}
-          <Unlock currency={currency} missing={discount.missing} />
-        </>
-      )}
-    </p>
-  );
-}
-
-function Unlock({
-  currency,
-  missing,
-}: {
-  currency: Cart["currency"];
-  missing: number | null;
-}) {
-  if (missing === null) {
-    return m.cart_discount_not_applicable();
-  }
-  return missing
-    ? m.cart_discount_missing_amount({ amount: formatPrice(missing, currency) })
-    : m.cart_discount_missing_item();
+  const { missing } = discount;
+  const problem = () => {
+    if (outranked) {
+      return m.cart_discount_outranked();
+    }
+    if (missing === null) {
+      return m.cart_error_discount_not_applicable();
+    }
+    return `${m.cart_discount_kept()} ${
+      missing
+        ? m.cart_discount_missing_amount({
+            amount: formatPrice(missing, currency),
+          })
+        : m.cart_discount_missing_item()
+    }`;
+  };
+  return <p className={alert}>{problem()}</p>;
 }

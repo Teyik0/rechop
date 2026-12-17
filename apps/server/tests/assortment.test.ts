@@ -338,11 +338,10 @@ describe.concurrent("Store assortment", () => {
     const promote = async (codes?: { code: string }) => {
       const { data, error } = await discounts.post({
         translations: named(`gift ${randomLowerString(8)}`),
-        type: "BUY_GET",
-        kind: "PERCENT",
-        value: 100,
+        kind: "BUY_GET",
+        amounts: [{ currency: "EUR", minSubtotal: 1000 }],
+        percent: 100,
         appliesTo: "ITEMS",
-        minSubtotal: 1000,
         getQuantity: 1,
         gift: true,
         targets: [

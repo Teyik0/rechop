@@ -11,7 +11,7 @@ export const FAQ_CASES: FaqCase[] = [
     question:
       "I want to run a promotion: whoever buys a jar of turmeric gets a jar of cinnamon for free. Is that possible? How do I set it up?",
     facts: [
-      "It is possible with an automatic or code discount of type BUY_GET (buy X, get Y).",
+      "It is possible with an automatic or code discount of kind BUY_GET (buy X, get Y).",
       "The turmeric is the BUY target and the cinnamon variant the GET target.",
       "With gift enabled, the cinnamon is added to the cart by itself, free (100 % off), once per order.",
     ],
@@ -25,7 +25,7 @@ export const FAQ_CASES: FaqCase[] = [
     question:
       'How do I set up "buy 2 jars from the Classics collection, get the 3rd at -50 %"? And if a customer puts 6 jars in the cart, how many get the discount, and which ones?',
     facts: [
-      "A BUY_GET discount with PERCENT 50, minQuantity 2 bought and getQuantity 1 discounted, the Classics collection as target.",
+      "A BUY_GET discount with percent 50, minQuantity 2 bought and getQuantity 1 discounted, the Classics collection as target.",
       "The discount repeats for each group of 3 (2 bought + 1 discounted): with 6 jars, 2 jars get 50 % off.",
       "The cheapest eligible items get the reduction.",
     ],

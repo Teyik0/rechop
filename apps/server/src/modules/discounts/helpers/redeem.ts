@@ -7,14 +7,20 @@ import {
   eq,
   exists,
   inArray,
+  isNotNull,
   ne,
   not,
+  notExists,
+  notInArray,
   or,
   sql,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import {
+  discountAmountTable,
   discountCodeTable,
+  discountStoreTable,
   discountTable,
   discountTargetTable,
   discountTranslationTable,
@@ -22,10 +28,12 @@ import {
   userTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
+import type { StorePricing } from "../../price-lists/model";
 import {
   DiscountAlreadyUsed,
   DiscountCodeNotFound,
   DiscountExhausted,
+  DiscountNotInStore,
 } from "../errors";
 import type { Offer } from "./engine";
 import { liveAt, untargeted, usedBy } from "./queries";
@@ -40,9 +48,43 @@ interface OfferQuery {
   code?: string;
   locale: languageCode;
   releasing?: SQL;
+  store: StorePricing;
   userId?: string;
   variantIds: string[];
 }
+
+const anyAmount = alias(discountAmountTable, "anyAmount");
+
+const amountIn = ({ currency }: StorePricing) =>
+  and(
+    eq(discountAmountTable.discountId, discountTable.id),
+    eq(discountAmountTable.currency, currency),
+  );
+
+const offeredIn = (tx: Tx, store: StorePricing) => {
+  const stores = (only?: SQL) =>
+    tx
+      .select({ id: discountStoreTable.storeId })
+      .from(discountStoreTable)
+      .where(and(eq(discountStoreTable.discountId, discountTable.id), only));
+  const amounts = tx
+    .select({ currency: anyAmount.currency })
+    .from(anyAmount)
+    .where(eq(anyAmount.discountId, discountTable.id));
+  return and(
+    or(
+      notExists(stores()),
+      exists(stores(eq(discountStoreTable.storeId, store.id))),
+    ),
+    or(
+      isNotNull(discountAmountTable.value),
+      and(
+        notInArray(discountTable.kind, ["AMOUNT", "FIXED_PRICE"]),
+        or(isNotNull(discountAmountTable.discountId), notExists(amounts)),
+      ),
+    ),
+  );
+};
 
 const ruleColumns = (tx: Tx, locale: languageCode) => ({
   discountId: discountTable.id,
@@ -55,12 +97,13 @@ const ruleColumns = (tx: Tx, locale: languageCode) => ({
         eq(discountTranslationTable.locale, locale),
       ),
     )})`,
-  type: discountTable.type,
   kind: discountTable.kind,
-  value: discountTable.value,
+  value: sql<
+    number | null
+  >`coalesce(${discountTable.percent}, ${discountAmountTable.value})`,
   appliesTo: discountTable.appliesTo,
   combinable: discountTable.combinable,
-  minSubtotal: discountTable.minSubtotal,
+  minSubtotal: sql<number>`coalesce(${discountAmountTable.minSubtotal}, 0)`,
   minQuantity: discountTable.minQuantity,
   getQuantity: discountTable.getQuantity,
   addsGift: discountTable.gift,
@@ -168,6 +211,7 @@ async function readCode(
       ...ruleColumns(tx, query.locale),
       codeId: discountCodeTable.id,
       isLive: sql<boolean>`${liveAt(sql`clock_timestamp()`)}`,
+      offeredHere: sql<boolean>`${offeredIn(tx, query.store)}`,
       exhausted: sql<boolean>`${discountCodeTable.used} - ${released} >= coalesce(${discountCodeTable.usageLimit}, ${discountCodeTable.used} + 1)`,
       usedByCustomer: usedByCustomer(tx, query, discountTable.id),
     })
@@ -176,6 +220,7 @@ async function readCode(
       discountTable,
       eq(discountTable.id, discountCodeTable.discountId),
     )
+    .leftJoin(discountAmountTable, amountIn(query.store))
     .where(
       and(
         eq(discountCodeTable.code, query.code),
@@ -185,13 +230,22 @@ async function readCode(
   if (!found?.isLive) {
     return new DiscountCodeNotFound();
   }
+  if (!found.offeredHere) {
+    return new DiscountNotInStore();
+  }
   if (found.exhausted) {
     return new DiscountExhausted();
   }
   if (found.usedByCustomer) {
     return new DiscountAlreadyUsed();
   }
-  const { isLive, exhausted, usedByCustomer: used, ...rule } = found;
+  const {
+    isLive,
+    offeredHere,
+    exhausted,
+    usedByCustomer: used,
+    ...rule
+  } = found;
   return rule;
 }
 
@@ -247,7 +301,11 @@ export async function readOffers(
   query: OfferQuery,
   lock = false,
 ): Promise<
-  Offers | DiscountCodeNotFound | DiscountExhausted | DiscountAlreadyUsed
+  | Offers
+  | DiscountCodeNotFound
+  | DiscountNotInStore
+  | DiscountExhausted
+  | DiscountAlreadyUsed
 > {
   const locked = lock ? await lockOffers(tx, query) : undefined;
   const { code } = query;
@@ -263,10 +321,12 @@ export async function readOffers(
       usedByCustomer: usedByCustomer(tx, query, discountTable.id),
     })
     .from(discountTable)
+    .leftJoin(discountAmountTable, amountIn(query.store))
     .where(
       and(
         eq(discountTable.automatic, true),
         liveAt(sql`clock_timestamp()`),
+        offeredIn(tx, query.store),
         not(untargeted),
         locked ? inArray(discountTable.id, locked) : undefined,
       ),
