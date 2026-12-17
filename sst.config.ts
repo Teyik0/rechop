@@ -78,8 +78,8 @@ function cloudflareTunnel() {
     tunnelId: tunnel.id,
     config: {
       ingresses: [
-        { hostname: `app.${domain}`, service: `${sockets}/app.sock` },
-        { hostname: `shop.${domain}`, service: `${sockets}/shop.sock` },
+        { hostname: `dashboard.${domain}`, service: `${sockets}/app.sock` },
+        { hostname: `spice-world.${domain}`, service: `${sockets}/shop.sock` },
         { hostname: `ssh.${domain}`, service: "ssh://localhost:22" },
         {
           hostname: `*.${domain}`,
@@ -89,10 +89,16 @@ function cloudflareTunnel() {
       ],
     },
   });
-  for (const name of ["app", "shop", "ssh", "*"]) {
-    new cloudflare.DnsRecord(`rechop-dns-${name === "*" ? "previews" : name}`, {
+  const dns = [
+    { record: "dashboard", resource: "app" },
+    { record: "spice-world", resource: "shop" },
+    { record: "ssh", resource: "ssh" },
+    { record: "*", resource: "previews" },
+  ];
+  for (const { record, resource } of dns) {
+    new cloudflare.DnsRecord(`rechop-dns-${resource}`, {
       zoneId,
-      name: `${name}.${domain}`,
+      name: `${record}.${domain}`,
       type: "CNAME",
       content: $interpolate`${tunnel.id}.cfargotunnel.com`,
       proxied: true,
@@ -107,7 +113,7 @@ function cloudflareTunnel() {
     rules: [
       {
         ref: "shop_pages",
-        expression: `http.host eq "shop.${domain}" and not starts_with(http.request.uri.path, "/api/")`,
+        expression: `http.host eq "spice-world.${domain}" and not starts_with(http.request.uri.path, "/api/")`,
         action: "set_cache_settings",
         actionParameters: {
           cache: true,
