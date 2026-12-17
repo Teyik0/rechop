@@ -8,7 +8,7 @@ export function transitionError(
   if (OrderModel.NEXT_STATUSES[from].includes(to)) {
     return;
   }
-  return to === "CANCELLED" && (from === "PAID" || from === "FULFILLED")
+  return to === "CANCELLED" && from === "PAID"
     ? new OrderRequiresRefund()
     : new InvalidStatusTransition(`A ${from} order cannot become ${to}`);
 }

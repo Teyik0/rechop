@@ -7,7 +7,12 @@ import { Page } from "../../../../components/page";
 import { Stats } from "../../../../components/stats";
 import { api, authClient } from "../../../../lib/api";
 import { formatAgo, formatAmounts, formatCount } from "../../../../lib/format";
-import { countAll } from "../../orders/components/order-status";
+import { countOf } from "../../orders/components/order-status";
+import {
+  PAID_STATUSES,
+  STATUSES,
+  UNPAID_STATUSES,
+} from "../../orders/constants";
 import {
   UserDanger,
   UserDetails,
@@ -106,7 +111,11 @@ export const route = defineRoute("/(dashboard)/users/$id/")
             resolve={orderFacets}
           >
             {(facets) => (
-              <UserOrders total={countAll(facets)} userId={profile.id} />
+              <UserOrders
+                total={countOf(facets, PAID_STATUSES)}
+                unpaid={countOf(facets, UNPAID_STATUSES)}
+                userId={profile.id}
+              />
             )}
           </Await>
           <div className="flex flex-col gap-6">
@@ -119,7 +128,7 @@ export const route = defineRoute("/(dashboard)/users/$id/")
             >
               {(facets) => (
                 <UserDanger
-                  ordersTotal={countAll(facets)}
+                  ordersTotal={countOf(facets, STATUSES)}
                   profile={profile}
                   self={self}
                 />

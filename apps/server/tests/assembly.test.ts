@@ -593,10 +593,15 @@ describe.concurrent("Checkout of ready-made packs", () => {
       });
     expect(after?.lines).toEqual([]);
 
-    const { error: shipped } = await ordersApi
+    const [parcel] = order.fulfillments;
+    expectDefined(parcel);
+    const { error: prepared } = await ordersApi
       .orders({ id: order.id })
-      .status.patch({ status: "FULFILLED" });
-    expect(shipped).toBeNull();
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "PREPARED",
+      });
+    expect(prepared).toBeNull();
     expect(await inventory(ready.id)).toEqual({ onHand: 0, reserved: 0 });
     expect(await inventory(box.spiceA.inventoryId)).toEqual({
       onHand: 10,

@@ -319,17 +319,25 @@ describe.concurrent("Checkout of a pack", () => {
     await expectNoDrift(testDb);
   });
 
-  test("takes the stock of a fulfilled pack order off the shelf", async () => {
+  test("takes the stock of a prepared pack order off the shelf", async () => {
     const { a, b, box, variant } = await setup();
     const order = await placed([{ variantId: variant.id, quantity: 1 }]);
     expect(await send("checkout.session.completed", sessionOf(order))).toBe(
       200,
     );
+    const [parcel] = order.fulfillments;
+    expectDefined(parcel);
     const { data, error } = await ordersApi
       .orders({ id: order.id })
-      .status.patch({ status: "FULFILLED" });
+      .fulfillments({ fulfillmentId: parcel.id })
+      .patch({
+        status: "PREPARED",
+      });
     expect(error).toBeNull();
-    expect(data).toMatchObject({ status: "FULFILLED" });
+    expect(data).toMatchObject({
+      shipping: "PREPARED",
+      fulfillments: [{ status: "PREPARED" }],
+    });
     expect(await inventory(a.inventoryId)).toEqual({ onHand: 8, reserved: 0 });
     expect(await inventory(b.inventoryId)).toEqual({ onHand: 7, reserved: 0 });
     expect(await inventory(box.id)).toEqual({ onHand: 4, reserved: 0 });

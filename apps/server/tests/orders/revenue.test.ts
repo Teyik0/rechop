@@ -54,9 +54,9 @@ describe.concurrent("orders revenue", () => {
     const windowStart = shopMidnight(daysAgo(29));
     await Promise.all([
       order("PAID", 1000, 0),
-      order("FULFILLED", 2000, 1),
+      order("PAID", 2000, 1),
       order("PAID", 4000, 10),
-      order("FULFILLED", 8000, 40),
+      order("PAID", 8000, 40),
       order("PAID", 16_000, 70),
       order("REFUNDED", 99, 0),
       order("CANCELLED", 99, 0),

@@ -110,7 +110,7 @@ export function RevenuePanel({ revenue }: { revenue: revenueByPeriod }) {
       action={
         <>
           <span className="text-muted-foreground hidden text-xs sm:inline">
-            Paid &amp; fulfilled orders
+            Paid orders
           </span>
           {currencies.length > 1 ? (
             <ToggleGroup

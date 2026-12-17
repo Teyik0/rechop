@@ -11,7 +11,6 @@ export const OrderStatus = t.Union(
   [
     t.Literal("PENDING"),
     t.Literal("PAID"),
-    t.Literal("FULFILLED"),
     t.Literal("CANCELLED"),
     t.Literal("REFUNDED"),
   ],
@@ -20,10 +19,21 @@ export const OrderStatus = t.Union(
 export type OrderStatus = UnwrapSchema<typeof OrderStatus>;
 
 export const ShippingStatus = t.Union(
-  [t.Literal("PENDING"), t.Literal("SHIPPED"), t.Literal("DELIVERED")],
+  [
+    t.Literal("PENDING"),
+    t.Literal("PREPARED"),
+    t.Literal("SHIPPED"),
+    t.Literal("DELIVERED"),
+  ],
   { additionalProperties: false },
 );
 export type ShippingStatus = UnwrapSchema<typeof ShippingStatus>;
+
+export const FulfillmentStatus = t.Union(
+  [...ShippingStatus.anyOf, t.Literal("CANCELLED")],
+  { additionalProperties: false },
+);
+export type FulfillmentStatus = UnwrapSchema<typeof FulfillmentStatus>;
 
 export const OrderPeriod = t.Union([
   t.Literal("1d"),
@@ -36,8 +46,7 @@ export type OrderPeriod = UnwrapSchema<typeof OrderPeriod>;
 
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ["CANCELLED"],
-  PAID: ["FULFILLED", "REFUNDED"],
-  FULFILLED: ["REFUNDED"],
+  PAID: ["REFUNDED"],
   CANCELLED: [],
   REFUNDED: [],
 };
@@ -134,6 +143,16 @@ export const getQuery = t.ObjectClosed({
       minItems: 1,
       maxItems: ShippingStatus.anyOf.length,
       uniqueItems: true,
+      description:
+        "Orders by their least advanced parcel, or the least advanced one that leaves from locationId and holds inventoryId when they are sent, among PAID orders unless status is sent: with status PENDING, unpaid orders count as to prepare.",
+    }),
+  ),
+  storeId: t.Optional(uuid),
+  locationId: t.Optional(
+    t.String({
+      format: "uuid",
+      description:
+        "Orders with a parcel that leaves from this location. Members only: ignored for a customer, who is never told where an order leaves from.",
     }),
   ),
   period: t.Optional(OrderPeriod),
@@ -150,7 +169,17 @@ export type getQuery = UnwrapSchema<typeof getQuery>;
 
 export const facetsQuery = t.Pick(
   getQuery,
-  ["q", "status", "shipping", "period", "userId", "inventoryId", "discountId"],
+  [
+    "q",
+    "status",
+    "shipping",
+    "period",
+    "userId",
+    "storeId",
+    "locationId",
+    "inventoryId",
+    "discountId",
+  ],
   { additionalProperties: false },
 );
 export type facetsQuery = UnwrapSchema<typeof facetsQuery>;
@@ -161,10 +190,9 @@ export const facets = t.ObjectClosed({
   revenue: sales,
   previousRevenue: sales,
   paidOrders: t.Integer(),
-  toFulfil: t.Integer(),
-  oldestToFulfil: t.Nullable(t.Date()),
+  toPrepare: t.Integer(),
+  oldestToPrepare: t.Nullable(t.Date()),
   toShip: t.Integer(),
-  toShipInPeriod: t.Integer(),
   inTransit: t.Integer(),
 });
 export type facets = UnwrapSchema<typeof facets>;
@@ -204,38 +232,58 @@ export const revenue = t.ObjectClosed({
 export type revenue = UnwrapSchema<typeof revenue>;
 
 export const updateStatusBody = t.ObjectClosed({
-  status: t.Union([
-    t.Literal("FULFILLED"),
-    t.Literal("CANCELLED"),
-    t.Literal("REFUNDED"),
-  ]),
+  status: t.Union([t.Literal("CANCELLED"), t.Literal("REFUNDED")]),
 });
 export type updateStatusBody = UnwrapSchema<typeof updateStatusBody>;
 
-export const updateShippingBody = t.Union([
-  t.ObjectClosed({
-    shippingStatus: t.Literal("SHIPPED"),
-    trackingNumber: t.String({ minLength: 1 }),
-  }),
-  t.ObjectClosed({ shippingStatus: t.Literal("DELIVERED") }),
-]);
-export type updateShippingBody = UnwrapSchema<typeof updateShippingBody>;
+export const fulfillmentParams = t.ObjectClosed({
+  id: uuid,
+  fulfillmentId: uuid,
+});
+export type fulfillmentParams = UnwrapSchema<typeof fulfillmentParams>;
 
-export const shipsFrom = t.ArrayUnbounded(
+export const fulfillmentStep = t.Union([
+  t.ObjectClosed({ status: t.Literal("PREPARED") }),
   t.ObjectClosed({
-    locationId: uuid,
-    name: t.String({ description: "The location's name." }),
-    inventoryId: t.Nullable(uuid),
-    quantity: t.Integer({
-      description: "What the line took there, in the stock's own unit.",
-    }),
+    status: t.Literal("SHIPPED"),
+    trackingNumber: t.String({ pattern: "\\S", maxLength: 100 }),
   }),
-  {
+  t.ObjectClosed({ status: t.Literal("DELIVERED") }),
+]);
+export type fulfillmentStep = UnwrapSchema<typeof fulfillmentStep>;
+
+const parcelItem = t.ObjectClosed({
+  orderItemId: uuid,
+  productName: t.String(),
+  variantName: t.Nullable(t.String()),
+  variantSku: t.Nullable(t.String()),
+  quantity: t.Nullable(
+    t.Integer({
+      description:
+        "How many units of the order line the parcel holds; null when it holds only a part of what each unit is made of.",
+    }),
+  ),
+});
+export type parcelItem = UnwrapSchema<typeof parcelItem>;
+
+const fulfillment = t.ObjectClosed({
+  id: uuid,
+  status: FulfillmentStatus,
+  location: t.Nullable(t.ObjectClosed({ id: uuid, name: t.String() }), {
     description:
-      "Where the line's stock was reserved, one entry per stock and location. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across locations when none still holds it whole once the other lines are served. Empty for a line that tracks no stock, and for a customer reading their own order.",
-  },
-);
-export type shipsFrom = UnwrapSchema<typeof shipsFrom>;
+      "Where the parcel is prepared and leaves from; null for a customer reading their own order.",
+  }),
+  trackingNumber: t.Nullable(t.String()),
+  items: t.ArrayUnbounded(parcelItem, {
+    description:
+      "What the parcel holds, by order line. A pack is one entry while the parcel holds it whole, otherwise the items of the pack it holds.",
+  }),
+  preparedAt: t.Nullable(t.Date()),
+  shippedAt: t.Nullable(t.Date()),
+  deliveredAt: t.Nullable(t.Date()),
+  createdAt: t.Date(),
+  updatedAt: t.Date(),
+});
 
 const orderLine = {
   id: uuid,
@@ -254,7 +302,6 @@ const orderLine = {
   quantity: t.Integer(),
   totalPrice: t.Integer(),
   discountAmount: t.Integer(),
-  shipsFrom,
   createdAt: t.Date(),
   updatedAt: t.Date(),
 };
@@ -315,7 +362,14 @@ export const orderResult = t.ObjectClosed({
     }),
   ),
   shippingAmount: t.Integer(),
-  shippingStatus: ShippingStatus,
+  shipping: t.Nullable(ShippingStatus, {
+    description:
+      "How far a paid order is, read from its least advanced parcel: PENDING while one is still to prepare, PREPARED, SHIPPED, then DELIVERED once all are. Null for an order that is not PAID.",
+  }),
+  fulfillments: t.ArrayUnbounded(fulfillment, {
+    description:
+      "The parcels of the order, one per stock location it leaves from. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across parcels when no location still holds it whole once the other lines are served. Lines that track no stock join the first parcel.",
+  }),
   subtotalAmount: t.Integer(),
   taxAmount: t.Integer(),
   totalAmount: t.Integer(),
@@ -336,14 +390,10 @@ export const orderResult = t.ObjectClosed({
       },
     ),
   ),
-  trackingNumber: t.Nullable(t.String()),
   expiresAt: t.Date(),
   createdAt: t.Date(),
   updatedAt: t.Date(),
   paidAt: t.Nullable(t.Date()),
-  fulfilledAt: t.Nullable(t.Date()),
-  shippedAt: t.Nullable(t.Date()),
-  deliveredAt: t.Nullable(t.Date()),
   closedAt: t.Nullable(t.Date()),
 });
 export type orderResult = UnwrapSchema<typeof orderResult>;

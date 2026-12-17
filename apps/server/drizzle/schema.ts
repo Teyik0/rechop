@@ -146,10 +146,12 @@ export const productStatus = pgEnum("ProductStatus", [
   "PUBLISHED",
   "ARCHIVED",
 ]);
-export const shippingStatus = pgEnum("ShippingStatus", [
+export const fulfillmentStatus = pgEnum("FulfillmentStatus", [
   "PENDING",
+  "PREPARED",
   "SHIPPED",
   "DELIVERED",
+  "CANCELLED",
 ]);
 /** What a stock counts, each in a fixed integer base unit: piece, mg, ml, mm, mm². */
 export const stockDimension = pgEnum("StockDimension", [
@@ -166,7 +168,6 @@ export const assortment = pgEnum("Assortment", ASSORTMENTS);
 export const orderStatus = pgEnum("OrderStatus", [
   "PENDING",
   "PAID",
-  "FULFILLED",
   "CANCELLED",
   "REFUNDED",
 ]);
@@ -445,9 +446,6 @@ export const orderTable = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     paidAt: timestamp({ precision: 3, withTimezone: true }),
-    fulfilledAt: timestamp({ precision: 3, withTimezone: true }),
-    shippedAt: timestamp({ precision: 3, withTimezone: true }),
-    deliveredAt: timestamp({ precision: 3, withTimezone: true }),
     closedAt: timestamp({ precision: 3, withTimezone: true }),
     metadata: jsonb(),
     stripeSessionId: text().notNull(),
@@ -455,11 +453,9 @@ export const orderTable = pgTable(
     shippingAddress:
       jsonb().$type<NonNullable<orderResult["shippingAddress"]>>(),
     shippingAmount: integer().default(0).notNull(),
-    shippingStatus: shippingStatus().default("PENDING").notNull(),
     subtotalAmount: integer().notNull(),
     taxAmount: integer().default(0).notNull(),
     totalAmount: integer().notNull(),
-    trackingNumber: text(),
     expiresAt: timestamp({ precision: 3, withTimezone: true }).notNull(),
     discountCodeId: uuid(),
     discountCode: text(),
@@ -1260,6 +1256,52 @@ export const bundleSlotOptionTable = pgTable(
   ],
 );
 
+export const fulfillmentTable = pgTable(
+  "Fulfillment",
+  {
+    id: uuid().primaryKey(),
+    organizationId: tenant(),
+    orderId: uuid().notNull(),
+    locationId: uuid().notNull(),
+    status: fulfillmentStatus().default("PENDING").notNull(),
+    trackingNumber: text(),
+    preparedAt: timestamp({ precision: 3, withTimezone: true }),
+    shippedAt: timestamp({ precision: 3, withTimezone: true }),
+    deliveredAt: timestamp({ precision: 3, withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.orderId, table.organizationId],
+      foreignColumns: [orderTable.id, orderTable.organizationId],
+      name: "Fulfillment_orderId_fkey",
+    })
+      .onUpdate("cascade")
+      .onDelete("cascade"),
+    foreignKey({
+      columns: [table.locationId, table.organizationId],
+      foreignColumns: [locationTable.id, locationTable.organizationId],
+      name: "Fulfillment_locationId_fkey",
+    }).onDelete("restrict"),
+    uniqueIndex("Fulfillment_id_organizationId_key").on(
+      table.id,
+      table.organizationId,
+    ),
+    uniqueIndex("Fulfillment_orderId_locationId_pending_key")
+      .on(table.orderId, table.locationId)
+      .where(sql`${table.status} = 'PENDING'`),
+    index("Fulfillment_orderId_status_idx").on(table.orderId, table.status),
+    index("Fulfillment_organizationId_locationId_status_orderId_idx").on(
+      table.organizationId,
+      table.locationId,
+      table.status,
+      table.orderId,
+    ),
+    tenantRows(table),
+  ],
+);
+
 export const orderItemInventoryTable = pgTable(
   "OrderItemInventory",
   {
@@ -1267,7 +1309,7 @@ export const orderItemInventoryTable = pgTable(
     orderItemId: uuid().notNull(),
     organizationId: tenant(),
     inventoryId: uuid(),
-    locationId: uuid().notNull(),
+    fulfillmentId: uuid().notNull(),
     quantity: bigint({ mode: "number" }).notNull(),
   },
   (table) => [
@@ -1279,10 +1321,10 @@ export const orderItemInventoryTable = pgTable(
       .onUpdate("cascade")
       .onDelete("cascade"),
     foreignKey({
-      columns: [table.locationId, table.organizationId],
-      foreignColumns: [locationTable.id, locationTable.organizationId],
-      name: "OrderItemInventory_locationId_fkey",
-    }).onDelete("restrict"),
+      columns: [table.fulfillmentId, table.organizationId],
+      foreignColumns: [fulfillmentTable.id, fulfillmentTable.organizationId],
+      name: "OrderItemInventory_fulfillmentId_fkey",
+    }).onDelete("cascade"),
     foreignKey({
       columns: [table.inventoryId, table.organizationId],
       foreignColumns: [inventoryTable.id, inventoryTable.organizationId],
@@ -1290,12 +1332,12 @@ export const orderItemInventoryTable = pgTable(
     })
       .onUpdate("cascade")
       .onDelete("set null"),
-    unique("OrderItemInventory_orderItemId_inventoryId_locationId_key").on(
+    unique("OrderItemInventory_orderItemId_inventoryId_fulfillmentId_key").on(
       table.orderItemId,
       table.inventoryId,
-      table.locationId,
+      table.fulfillmentId,
     ),
-    index("OrderItemInventory_locationId_idx").on(table.locationId),
+    index("OrderItemInventory_fulfillmentId_idx").on(table.fulfillmentId),
     check("OrderItemInventory_quantity_check", sql`${table.quantity} >= 1`),
     index("OrderItemInventory_inventoryId_idx").using(
       "btree",

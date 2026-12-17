@@ -1,7 +1,9 @@
 import type * as InventoryModel from "@rechop/server/modules/inventories/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 
-export const RECENT_ORDERS = { take: 5 };
+import { PAID_STATUSES } from "./orders/constants";
+
+export const RECENT_ORDERS = { status: PAID_STATUSES, take: 5 };
 
 export const LOW_STOCK = {
   state: "low",

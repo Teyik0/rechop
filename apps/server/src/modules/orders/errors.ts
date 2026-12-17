@@ -1,10 +1,39 @@
 import { HTTPError } from "elysia";
 
+import { PREVIOUS_STEP } from "./constants";
+import type * as OrderModel from "./model";
+
 export class OrderNotFound extends HTTPError.id(
   "ORDER_NOT_FOUND",
   "Not Found",
 ) {
   override readonly detail = "Order not found";
+}
+
+export class FulfillmentNotFound extends HTTPError.id(
+  "FULFILLMENT_NOT_FOUND",
+  "Not Found",
+) {
+  override readonly detail = "This order has no such fulfillment";
+}
+
+export class OrderNotPaid extends HTTPError.id("ORDER_NOT_PAID", "Conflict") {
+  override readonly detail =
+    "Only a paid order is prepared and shipped: this one is unpaid, cancelled or refunded";
+}
+
+export class InvalidFulfillmentTransition extends HTTPError.id(
+  "INVALID_FULFILLMENT_TRANSITION",
+  "Conflict",
+) {
+  constructor(
+    from: OrderModel.FulfillmentStatus,
+    to: OrderModel.fulfillmentStep["status"],
+  ) {
+    super(
+      `A ${from} fulfillment cannot become ${to}: only a ${PREVIOUS_STEP[to]} one can`,
+    );
+  }
 }
 
 export class AddressNotFound extends HTTPError.id(
@@ -72,13 +101,6 @@ export class OrderAlreadyPaid extends HTTPError.id(
   override readonly detail = "The checkout session is already completed";
 }
 
-export class OrderStatusChanged extends HTTPError.id(
-  "ORDER_STATUS_CHANGED",
-  "Conflict",
-) {
-  override readonly detail = "The order changed meanwhile. Reload and retry.";
-}
-
 export class OrderRequiresRefund extends HTTPError.id(
   "ORDER_REQUIRES_REFUND",
   "Conflict",
@@ -98,11 +120,6 @@ export class OrderAmountTooLarge extends HTTPError.id(
   override readonly detail =
     "A single payment cannot exceed 999,999.99: split the order";
 }
-
-export class InvalidShippingTransition extends HTTPError.id(
-  "INVALID_SHIPPING_TRANSITION",
-  "Conflict",
-) {}
 
 export class NoPaymentToRefund extends HTTPError.id(
   "NO_PAYMENT_TO_REFUND",

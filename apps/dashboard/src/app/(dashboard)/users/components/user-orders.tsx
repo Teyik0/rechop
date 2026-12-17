@@ -1,5 +1,3 @@
-import type * as OrderModel from "@rechop/server/modules/orders/model";
-import { Badge } from "@rechop/ui/components/badge";
 import {
   Table,
   TableBody,
@@ -15,35 +13,21 @@ import { LoadMore } from "../../../../components/load-more";
 import { ROW_LINK } from "../../../../components/row-link";
 import { api } from "../../../../lib/api";
 import { formatCount, formatDate, formatPrice } from "../../../../lib/format";
+import {
+  OrderStatusBadge,
+  ShippingState,
+} from "../../orders/components/order-status";
+import { PAID_STATUSES, UNPAID_STATUSES } from "../../orders/constants";
 
 export const ORDERS_PAGE_SIZE = 10;
 
-const SUCCESS = "bg-success/10 text-success dark:bg-success/20";
-const WARNING = "bg-warning/10 text-warning dark:bg-warning/20";
-const MUTED = "bg-muted text-muted-foreground";
-
-const PAYMENT = {
-  PENDING: [WARNING, "Pending"],
-  PAID: [SUCCESS, "Paid"],
-  FULFILLED: [SUCCESS, "Fulfilled"],
-  CANCELLED: [MUTED, "Cancelled"],
-  REFUNDED: [MUTED, "Refunded"],
-} as const satisfies Record<OrderModel.OrderStatus, readonly [string, string]>;
-
-const SHIPPING = {
-  PENDING: [WARNING, "Pending"],
-  SHIPPED: ["bg-primary/15 text-foreground", "Shipped"],
-  DELIVERED: [SUCCESS, "Delivered"],
-} as const satisfies Record<
-  OrderModel.ShippingStatus,
-  readonly [string, string]
->;
-
 export function UserOrders({
   total,
+  unpaid,
   userId,
 }: {
   total: number;
+  unpaid: number;
   userId: string;
 }) {
   const infinite = useInfiniteQuery(
@@ -51,6 +35,7 @@ export function UserOrders({
       api.orders.get.live({
         query: {
           userId,
+          status: PAID_STATUSES,
           skip: index * ORDERS_PAGE_SIZE,
           take: ORDERS_PAGE_SIZE,
         },
@@ -67,6 +52,15 @@ export function UserOrders({
           <span className="text-muted-foreground text-xs font-normal tabular-nums">
             {formatCount(total)}
           </span>
+          {unpaid ? (
+            <Link
+              className="text-muted-foreground hover:text-foreground ml-auto text-xs font-normal underline-offset-2 hover:underline"
+              search={{ userId, status: UNPAID_STATUSES }}
+              to="/orders"
+            >
+              {formatCount(unpaid)} unpaid
+            </Link>
+          ) : null}
         </h2>
         {orders.length === 0 && !infinite.error ? (
           <p className="text-muted-foreground px-4 py-10 text-center text-sm">
@@ -85,60 +79,47 @@ export function UserOrders({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {orders.map((order) => {
-                const [paymentTone, paymentLabel] = PAYMENT[order.status];
-                const [shippingTone, shippingLabel] =
-                  SHIPPING[order.shippingStatus];
-                return (
-                  <TableRow
-                    className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative"
-                    key={order.id}
-                  >
-                    <TableCell className="pl-4">
-                      <Link
-                        className={`font-mono text-xs font-semibold tabular-nums ${ROW_LINK}`}
-                        params={{ id: order.id }}
-                        to="/orders/:id"
-                      >
-                        #{order.number}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground tabular-nums">
-                      <time
-                        dateTime={new Date(order.createdAt).toISOString()}
-                        suppressHydrationWarning
-                      >
-                        {formatDate(order.createdAt)}
-                      </time>
-                    </TableCell>
-                    <TableCell>
-                      <Badge className={`rounded-md ${paymentTone}`}>
-                        {paymentLabel}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {order.status === "CANCELLED" ? (
-                        <span className="text-muted-foreground">—</span>
-                      ) : (
-                        <Badge className={`rounded-md ${shippingTone}`}>
-                          {shippingLabel}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {formatCount(
-                        order.items.reduce(
-                          (sum, { quantity }) => sum + quantity,
-                          0,
-                        ),
-                      )}
-                    </TableCell>
-                    <TableCell className="pr-4 text-right font-medium tabular-nums">
-                      {formatPrice(order.totalAmount, order.currency)}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+              {orders.map((order) => (
+                <TableRow
+                  className="hover:bg-primary/5 has-[a:focus-visible]:bg-primary/5 relative"
+                  key={order.id}
+                >
+                  <TableCell className="pl-4">
+                    <Link
+                      className={`font-mono text-xs font-semibold tabular-nums ${ROW_LINK}`}
+                      params={{ id: order.id }}
+                      to="/orders/:id"
+                    >
+                      #{order.number}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground tabular-nums">
+                    <time
+                      dateTime={new Date(order.createdAt).toISOString()}
+                      suppressHydrationWarning
+                    >
+                      {formatDate(order.createdAt)}
+                    </time>
+                  </TableCell>
+                  <TableCell>
+                    <OrderStatusBadge status={order.status} />
+                  </TableCell>
+                  <TableCell>
+                    <ShippingState {...order} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatCount(
+                      order.items.reduce(
+                        (sum, { quantity }) => sum + quantity,
+                        0,
+                      ),
+                    )}
+                  </TableCell>
+                  <TableCell className="pr-4 text-right font-medium tabular-nums">
+                    {formatPrice(order.totalAmount, order.currency)}
+                  </TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
         )}

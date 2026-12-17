@@ -230,8 +230,8 @@ describe.concurrent("MCP", () => {
       "search_pack_components",
       "update_category",
       "update_discount",
+      "update_fulfillment",
       "update_language",
-      "update_order_shipping",
       "update_order_status",
       "update_product",
       "update_products",
@@ -279,10 +279,10 @@ describe.concurrent("MCP", () => {
     expect(tools.get("update_product")).not.toMatchObject({
       inputSchema: { properties: { images: { properties: { create: {} } } } },
     });
-    expect(tools.get("update_order_shipping")).toMatchObject({
+    expect(tools.get("update_fulfillment")).toMatchObject({
       inputSchema: {
-        properties: { shippingStatus: { anyOf: [{}, {}] } },
-        required: ["shippingStatus", "id"],
+        properties: { status: { anyOf: [{}, {}, {}] } },
+        required: ["id", "fulfillmentId", "status"],
       },
     });
     expect(tools.get("update_category")).not.toMatchObject({
@@ -396,7 +396,9 @@ describe.concurrent("MCP", () => {
       createTestVariant(testDb),
       createTestCategory({ testDb }),
     ]);
-    const order = await createTestOrder(testDb, userId, "FULFILLED");
+    const order = await createTestOrder(testDb, userId, "PAID", {
+      shipping: "PREPARED",
+    });
     const { body: product } = await callTool(token, "get_product", {
       id: variant.productId,
       locale: LOCALE,
@@ -415,13 +417,15 @@ describe.concurrent("MCP", () => {
             update: [{ locale: LOCALE, name: "renamed spice" }],
           },
         }),
-        callTool(token, "update_order_shipping", {
+        callTool(token, "update_fulfillment", {
           id: order.id,
-          shippingStatus: "SHIPPED",
+          fulfillmentId: order.fulfillmentId,
+          status: "SHIPPED",
         }),
-        callTool(token, "update_order_shipping", {
+        callTool(token, "update_fulfillment", {
           id: order.id,
-          shippingStatus: "SHIPPED",
+          fulfillmentId: order.fulfillmentId,
+          status: "SHIPPED",
           trackingNumber: "TRACK-42",
         }),
         callTool(token, "update_category", {
@@ -454,7 +458,11 @@ describe.concurrent("MCP", () => {
     });
     expect(shipped).toMatchObject({
       isError: false,
-      body: { shippingStatus: "SHIPPED", trackingNumber: "TRACK-42" },
+      body: {
+        id: order.id,
+        shipping: "SHIPPED",
+        fulfillments: [{ status: "SHIPPED", trackingNumber: "TRACK-42" }],
+      },
     });
     expect(recategorized).toMatchObject({
       isError: false,

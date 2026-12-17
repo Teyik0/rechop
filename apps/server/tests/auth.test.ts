@@ -327,7 +327,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
 
     describe("Orders Member Access", () => {
       test("a member can update order status", async () => {
-        const order = await createTestOrder(testDb, normalUser.user.id, "PAID");
+        const order = await createTestOrder(testDb, normalUser.user.id);
 
         const { data, status } = await ordersApi
           .orders({
@@ -335,7 +335,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
           })
           .status.patch(
             {
-              status: "FULFILLED",
+              status: "CANCELLED",
             },
             {
               headers: {
@@ -347,7 +347,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
         expect(status).toBe(200);
         expect(data).toMatchObject({
           id: order.id,
-          status: "FULFILLED",
+          status: "CANCELLED",
           user: { id: normalUser.user.id, email: normalUser.user.email },
           items: [{ quantity: 1 }],
         });
@@ -363,7 +363,7 @@ describe.concurrent("BetterAuth Plugin Tests", () => {
           })
           .status.patch(
             {
-              status: "FULFILLED",
+              status: "CANCELLED",
             },
             {
               headers: {

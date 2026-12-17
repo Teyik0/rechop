@@ -1412,9 +1412,8 @@ function ReplaceStockDialog({
           <AlertDialogTitle>Replace the stock?</AlertDialogTitle>
           <AlertDialogDescription>
             Saving deletes {replaced}; the variants draw from the new stocks
-            instead. The change is refused while pending orders reserve a
-            deleted stock or fulfilled orders that drew from it await shipment;
-            paid orders keep what they took.
+            instead. The change is refused while a deleted stock is held by
+            orders not shipped yet; shipped orders keep what they took.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

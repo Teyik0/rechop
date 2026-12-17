@@ -674,7 +674,11 @@ function Reserved({ located, stock }: { located: boolean; stock: Stock }) {
   ) : (
     <Link
       className="text-muted-foreground hover:text-foreground text-xs font-normal underline-offset-2 hover:underline"
-      search={{ inventoryId: stock.id, status: ["PENDING", "PAID"] }}
+      search={{
+        inventoryId: stock.id,
+        status: ["PENDING", "PAID"],
+        shipping: ["PENDING"],
+      }}
       to="/orders"
     >
       {text}

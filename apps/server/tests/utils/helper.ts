@@ -26,6 +26,7 @@ import {
   attributeValueTranslationTable,
   categoryTable,
   categoryTranslationTable,
+  fulfillmentTable,
   imageDeletionTable,
   imageTable,
   inventoryLevelTable,
@@ -54,6 +55,7 @@ import {
   bundleStockDrift,
   cartKeyDrift,
   discountUsedDrift,
+  fulfillmentDrift,
   levelDrift,
   listingDrift,
   orderDiscountDrift,
@@ -971,23 +973,13 @@ export const createSharedVariants = async (
   });
 };
 
-interface Line {
-  shipsFrom: unknown[];
-}
-
-export const seenByStaff = <
-  Order extends { items: (Line & { children: Line[] })[] },
->(
+export const seenByStaff = <Order extends { fulfillments: object[] }>(
   order: Order,
 ): Order => ({
   ...order,
-  items: order.items.map((item) => ({
-    ...item,
-    shipsFrom: expect.any(Array),
-    children: item.children.map((child) => ({
-      ...child,
-      shipsFrom: expect.any(Array),
-    })),
+  fulfillments: order.fulfillments.map((parcel) => ({
+    ...parcel,
+    location: { id: expect.any(String), name: expect.any(String) },
   })),
 });
 
@@ -1082,6 +1074,7 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await levelDrift(testDb)).toEqual([]);
   expect(await usageDrift(testDb)).toEqual([]);
   expect(await reservedDrift(testDb)).toEqual([]);
+  expect(await fulfillmentDrift(testDb)).toEqual([]);
   expect(await discountUsedDrift(testDb)).toEqual([]);
   expect(await bundleStockDrift(testDb)).toEqual([]);
   expect(await allocationDrift(testDb)).toEqual([]);
@@ -1145,12 +1138,55 @@ export const merchantStoreId = async (tx: TenantTx) => {
   return created.id;
 };
 
+const PARCEL_OF = {
+  PENDING: "PENDING",
+  PAID: "PENDING",
+  CANCELLED: "CANCELLED",
+  REFUNDED: "CANCELLED",
+} as const;
+
+const insertParcel = async (
+  tx: TestTx,
+  {
+    inventoryId,
+    orderId,
+    orderItemId,
+    status = "PENDING",
+  }: {
+    inventoryId: string;
+    orderId: string;
+    orderItemId: string;
+    status?: OrderModel.FulfillmentStatus;
+  },
+) => {
+  const fulfillmentId = Bun.randomUUIDv7();
+  await tx.insert(fulfillmentTable).values({
+    id: fulfillmentId,
+    orderId,
+    locationId: await tenantLocation(tx),
+    status,
+  });
+  await tx.insert(orderItemInventoryTable).values({
+    id: Bun.randomUUIDv7(),
+    orderItemId,
+    inventoryId,
+    fulfillmentId,
+    quantity: 1,
+  });
+  return fulfillmentId;
+};
+
 /** Inserts an order of one variant, without Stripe. */
 export const createTestOrder = async (
   testDb: TestDatabase,
   userId: string,
   status: OrderModel.OrderStatus = "PENDING",
-  values: Partial<typeof orderTable.$inferInsert> = {},
+  {
+    shipping = PARCEL_OF[status],
+    ...values
+  }: Partial<typeof orderTable.$inferInsert> & {
+    shipping?: OrderModel.FulfillmentStatus;
+  } = {},
   stock = 10,
 ) => {
   const variant = await createTestVariant(testDb, { stock });
@@ -1172,6 +1208,10 @@ export const createTestOrder = async (
         shippingAmount: 500,
         totalAmount: variant.price + 500,
         shippingAddress,
+        paidAt:
+          status === "PAID" || status === "REFUNDED"
+            ? (values.createdAt ?? new Date())
+            : null,
         ...values,
       })
       .returning();
@@ -1188,18 +1228,17 @@ export const createTestOrder = async (
       quantity: 1,
       totalPrice: variant.price,
     });
-    await tx.insert(orderItemInventoryTable).values({
-      id: Bun.randomUUIDv7(),
-      orderItemId,
+    const fulfillmentId = await insertParcel(tx, {
       inventoryId: variant.inventoryId,
-      locationId: await tenantLocation(tx),
-      quantity: 1,
+      orderId: order.id,
+      orderItemId,
+      status: shipping,
     });
-    if (status === "PENDING" || status === "PAID") {
+    if (shipping === "PENDING") {
       await holdStock(tx, variant.inventoryId, 1);
       await refreshListing(tx, [variant.productId]);
     }
-    return order;
+    return { ...order, fulfillmentId };
   });
 };
 
@@ -1362,16 +1401,14 @@ export const createMerchantOrder = async (
       quantity: 1,
       totalPrice: variant.price,
     });
-    await tx.insert(orderItemInventoryTable).values({
-      id: Bun.randomUUIDv7(),
-      orderItemId,
+    const fulfillmentId = await insertParcel(tx, {
       inventoryId: variant.inventoryId,
-      locationId: await tenantLocation(tx),
-      quantity: 1,
+      orderId: order.id,
+      orderItemId,
     });
     await holdStock(tx, variant.inventoryId, 1);
     await refreshListing(tx, [variant.productId]);
-    return order;
+    return { ...order, fulfillmentId };
   });
 
 export const createShop = async (
@@ -1397,3 +1434,84 @@ export const createShop = async (
   expectDefined(data);
   return data;
 };
+
+export const payOrder = async (order: {
+  id: string;
+  stripeSessionId: string | null;
+  totalAmount: number;
+}) => {
+  const [{ stripeClient }, { auth }] = await Promise.all([
+    import("@rechop/server/lib/stripe"),
+    import("@rechop/server/plugins/auth.plugin"),
+  ]);
+  const payload = JSON.stringify({
+    id: `evt_${crypto.randomUUID()}`,
+    object: "event",
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        mode: "payment",
+        id: order.stripeSessionId,
+        metadata: { orderId: order.id },
+        payment_status: "paid",
+        payment_intent: `pi_${order.id}`,
+        amount_total: order.totalAmount,
+      },
+    },
+  });
+  const response = await auth.handler(
+    new Request("http://localhost:3000/api/auth/stripe/webhook", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature":
+          await stripeClient.webhooks.generateTestHeaderStringAsync({
+            payload,
+            secret: Bun.env.STRIPE_WEBHOOK_SECRET as string,
+          }),
+      },
+      body: payload,
+    }),
+  );
+  expect(response.status).toBe(200);
+};
+
+type Lockable =
+  | typeof inventoryTable
+  | typeof locationTable
+  | typeof stockPoolTable
+  | typeof storeTable;
+
+export const race = async <A, B>(
+  testDb: TestDatabase,
+  table: Lockable,
+  id: string,
+  first: () => PromiseLike<A>,
+  second: () => PromiseLike<B>,
+) =>
+  await runBlocked(
+    testDb,
+    (tx) =>
+      tx
+        .select({ id: table.id })
+        .from(table)
+        .where(eq(table.id, id))
+        .for("update"),
+    () => Promise.all([first(), second()]),
+    async (tx) => {
+      const [session] = await tx.execute<{ pid: number }>(
+        sql`select pg_backend_pid() as pid`,
+      );
+      await waitFor(async () => {
+        const waiting = await testDb.db.execute(
+          sql`with recursive waiting as (
+            select pid from pg_stat_activity where ${session?.pid}::int = any(pg_blocking_pids(pid))
+            union
+            select blocked.pid from pg_stat_activity blocked
+              join waiting on waiting.pid = any(pg_blocking_pids(blocked.pid))
+          ) select pid from waiting`,
+        );
+        expect(waiting.length).toBeGreaterThanOrEqual(2);
+      });
+    },
+  );

@@ -68,7 +68,7 @@
     "masking_value": "NULL"
   },
   {
-    "table_name": "Order",
+    "table_name": "Fulfillment",
     "column_name": "trackingNumber",
     "masking_value": "NULL"
   },

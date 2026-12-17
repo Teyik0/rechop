@@ -29,7 +29,6 @@ import {
   orderTable,
 } from "../../../../drizzle/schema";
 import type { Texts } from "../../locales/helpers/translations";
-import { PAID_STATUSES } from "../../orders/constants";
 import { perCurrencyTotals } from "../../orders/helpers/sales";
 import type { uuidGuard } from "../../shared";
 import { likePattern } from "../../shared";
@@ -187,7 +186,7 @@ export async function find(id: string, tx: Tx) {
     .from(eligibleVariants(tx, id))
     .limit(REACH_CAP + 1)
     .as("reached");
-  const paid = inArray(orderTable.status, PAID_STATUSES);
+  const paid = eq(orderTable.status, "PAID");
   const [targets, codes, codeCount, [reach], [stats], byCurrency] =
     await Promise.all([
       labeledTargets(tx, [id]),
