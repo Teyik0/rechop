@@ -5,6 +5,7 @@ import { cartItemTable, cartTable } from "../../../drizzle/schema";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { readOffers } from "../discounts/helpers/redeem";
 import type * as LocaleModel from "../locales/model";
+import { replaceable } from "../orders/helpers/holds";
 import { orderService } from "../orders/service";
 import { storePricing } from "../price-lists/helpers/queries";
 import { CartEmpty, CartFull } from "./errors";
@@ -109,7 +110,7 @@ export const cartService = {
               locale,
               userId,
               variantIds: next.map(({ variantId }) => variantId),
-              releasable: true,
+              releasing: replaceable(userId),
             })
           : undefined;
         if (discount instanceof Error) {

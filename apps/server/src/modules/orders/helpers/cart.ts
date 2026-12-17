@@ -131,6 +131,7 @@ export async function readLines(
   items: CartItem[],
   locale: languageCode,
   store: StorePricing,
+  held?: Map<string, number>,
 ) {
   const { priceListId, currency: sold, stockPoolId: pool } = store;
   const variantIds = [...new Set(items.map(({ variantId }) => variantId))];
@@ -153,10 +154,17 @@ export async function readLines(
       ),
     ),
   ];
-  const links = await readStock(
-    tx,
-    [...variantIds, ...planVariants(plans)],
-    pool,
+  const withHeld = <Row extends { inventoryId: string; left: number }>(
+    rows: Row[],
+  ) =>
+    held?.size
+      ? rows.map((row) => ({
+          ...row,
+          left: row.left + (held.get(row.inventoryId) ?? 0),
+        }))
+      : rows;
+  const links = withHeld(
+    await readStock(tx, [...variantIds, ...planVariants(plans)], pool),
   );
   const packs = [
     ...new Set(
@@ -165,20 +173,22 @@ export async function readLines(
       ),
     ),
   ];
-  const ready = await readyStocksOf(tx, packs, pool);
+  const ready = withHeld(await readyStocksOf(tx, packs, pool));
   return {
     currency: sold,
     rows: await readCart(tx, variantIds, locale, store),
     links,
     linksOf: Map.groupBy(links, (link) => link.variantId),
     levels: direct.length
-      ? await tx
-          .select({
-            inventoryId: inventoryTable.id,
-            left: leftIn(pool, inventoryTable.id).mapWith(Number),
-          })
-          .from(inventoryTable)
-          .where(inArray(inventoryTable.id, direct))
+      ? withHeld(
+          await tx
+            .select({
+              inventoryId: inventoryTable.id,
+              left: leftIn(pool, inventoryTable.id).mapWith(Number),
+            })
+            .from(inventoryTable)
+            .where(inArray(inventoryTable.id, direct)),
+        )
       : [],
     ready: new Map(
       ready.map(
@@ -508,7 +518,9 @@ export const readOffered = (
   offers: Offers,
   locale: languageCode,
   pricing: StorePricing,
-) => readLines(tx, [...items, ...giftItems(offers.list)], locale, pricing);
+  held?: Map<string, number>,
+) =>
+  readLines(tx, [...items, ...giftItems(offers.list)], locale, pricing, held);
 
 export function quoteLines(items: CartItem[], read: ReadLines, offers: Offers) {
   const { lines, issues } = checkGifted(items, read, offers.list);

@@ -410,6 +410,7 @@ export function allocate(total: number, weights: number[]) {
 interface Taken {
   inventoryId: string;
   quantity: number;
+  units: number;
 }
 
 export type ChildLine = Omit<
@@ -468,10 +469,17 @@ const parentStock = (line: CartLine, packed: boolean): Taken[] => {
     return line.stock.map(({ inventoryId, quantityPerUnit }) => ({
       inventoryId,
       quantity: quantityPerUnit * line.quantity,
+      units: line.quantity,
     }));
   }
   return line.ready?.quantity
-    ? [{ inventoryId: line.ready.inventoryId, quantity: line.ready.quantity }]
+    ? [
+        {
+          inventoryId: line.ready.inventoryId,
+          quantity: line.ready.quantity,
+          units: line.ready.quantity,
+        },
+      ]
     : [];
 };
 
@@ -492,6 +500,7 @@ export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
         ? stockOf(child, links).map(({ inventoryId, quantityPerUnit }) => ({
             inventoryId,
             quantity: quantityPerUnit * child.perPack * assembled,
+            units: child.perPack * assembled,
           }))
         : [],
     };
@@ -533,11 +542,12 @@ export function orderRows(
   const taken = [
     ...lines.map((line) => ({
       id: line.id,
+      parentId: line.id,
       stock: parentStock(line, plans.has(line.key)),
     })),
     ...children,
-  ].flatMap(({ id: orderItemId, stock }) =>
-    stock.map((link) => ({ ...link, id: newId(), orderItemId })),
+  ].flatMap(({ id: orderItemId, parentId: lineId, stock }) =>
+    stock.map((link) => ({ ...link, id: newId(), lineId, orderItemId })),
   );
   return {
     items: lines.map(({ stock, currency, key, ready, ...line }) => line),

@@ -24,7 +24,7 @@ export const refundStockChange = (
   }
 };
 
-const shippedFrom = (tx: Pick<Tx, "select">, orderId: string) =>
+export const orderStock = (tx: Pick<Tx, "select">, orderIds: string[]) =>
   tx
     .select({
       inventoryId: orderItemInventoryTable.inventoryId,
@@ -36,10 +36,10 @@ const shippedFrom = (tx: Pick<Tx, "select">, orderId: string) =>
       orderItemTable,
       eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
     )
-    .where(eq(orderItemTable.orderId, orderId));
+    .where(inArray(orderItemTable.orderId, orderIds));
 
 export async function lockOrderStock(tx: Tx, orderId: string) {
-  const taken = await shippedFrom(tx, orderId);
+  const taken = await orderStock(tx, [orderId]);
   await lockLocations(
     tx,
     taken.map(({ locationId }) => locationId),
@@ -55,16 +55,19 @@ export async function lockOrderStock(tx: Tx, orderId: string) {
   }
 }
 
-export const orderStock = shippedFrom;
+type Taken = {
+  inventoryId: string | null;
+  locationId: string;
+  quantity: number;
+}[];
 
-export async function moveStock(
+export async function shiftStock(
   tx: Tx,
-  taken: { inventoryId: string | null; locationId: string; quantity: number }[],
+  taken: Taken,
   change: keyof typeof STOCK_CHANGES,
-  organizationId: string,
 ) {
   const { onHand, reserved } = STOCK_CHANGES[change];
-  const moves = await moveLevels(
+  return await moveLevels(
     tx,
     taken.flatMap(({ inventoryId, locationId, quantity }) =>
       inventoryId
@@ -79,6 +82,16 @@ export async function moveStock(
         : [],
     ),
   );
+}
+
+export async function moveStock(
+  tx: Tx,
+  taken: Taken,
+  change: keyof typeof STOCK_CHANGES,
+  organizationId: string,
+) {
+  const { onHand, reserved } = STOCK_CHANGES[change];
+  const moves = await shiftStock(tx, taken, change);
   return onHand === reserved
     ? {}
     : await refreshMoved(tx, moves, organizationId);
