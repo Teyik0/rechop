@@ -207,14 +207,11 @@ export async function giftProblem(
     );
   const [variant] = await tx
     .select({
-      bundleOnly: productVariantTable.bundleOnly,
       choice: sql<boolean>`${exists(choiceSlots)}`,
     })
     .from(productVariantTable)
     .where(eq(productVariantTable.id, get.variantId));
-  return variant?.bundleOnly || variant?.choice
-    ? new DiscountGiftInvalid()
-    : undefined;
+  return variant?.choice ? new DiscountGiftInvalid() : undefined;
 }
 
 export async function setTargets(

@@ -336,7 +336,7 @@ function ProductHeader({
         </div>
         {packOnly(product) ? (
           <p className="text-sm font-medium">
-            Pack only: not sold on its own in the store
+            Sold only inside packs: no store prices it on its own
           </p>
         ) : null}
         <p className="text-muted-foreground flex flex-wrap gap-x-4 text-sm">
@@ -441,19 +441,16 @@ function ListingSummary({ product }: { product: Product }) {
   );
 }
 
-function packChecks(
+function priceCheck(
   product: Product | undefined,
   stock: StockDraft,
   locale: languageCode,
 ) {
-  const rows = stock.variants.filter(
-    ({ deleted, bundleOnly }) => bundleOnly && !deleted,
+  const unpriced = stock.variants.filter(
+    ({ deleted, prices }) => !(deleted || Object.keys(prices).length),
   );
-  if (!rows.length) {
-    return [];
-  }
   const saved = new Map(product?.variants.map((v) => [v.id, v]));
-  const unsold = rows.flatMap((row, index) => {
+  const unsold = unpriced.flatMap((row, index) => {
     const variant = row.id ? saved.get(row.id) : undefined;
     return soldInPack(variant?.bundles ?? [])
       ? []
@@ -465,13 +462,15 @@ function packChecks(
         ];
   });
   const [only] = unsold;
-  let detail = "Every pack-only variant sits in a published pack";
+  let detail = unpriced.length
+    ? "Variants without a price sell inside packs"
+    : "Every variant has one in at least one store";
   if (only && unsold.length === 1) {
     detail = unsoldText(only.name, only.bundles, locale);
   } else if (unsold.length) {
-    detail = `${formatList(unsold.map(({ name }) => name))} are pack only but no published pack holds them: nobody can buy them.`;
+    detail = `${formatList(unsold.map(({ name }) => name))} have no price in a store and no published pack holds them: nobody can buy them.`;
   }
-  return [{ label: "Packs", ok: unsold.length === 0, detail }];
+  return { label: "Prices", ok: unsold.length === 0, detail };
 }
 
 function Readiness({
@@ -494,13 +493,7 @@ function Readiness({
       ok: images.length > 0,
       detail: "Shown in listings and search",
     },
-    {
-      label: "Prices",
-      ok: stock.variants.every(
-        (row) => row.deleted || Object.keys(row.prices).length > 0,
-      ),
-      detail: "Every variant needs one in at least one store",
-    },
+    priceCheck(product, stock, locale),
     {
       label: "Stock",
       ok: product?.stockState === "in",
@@ -508,7 +501,6 @@ function Readiness({
         ? STOCK_STATE[product.stockState][1]
         : "Checked on first save",
     },
-    ...packChecks(product, stock, locale),
   ];
   return <ReadinessCard checks={checks} />;
 }

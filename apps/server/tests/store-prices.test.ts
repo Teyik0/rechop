@@ -1017,7 +1017,7 @@ describe.concurrent("Store prices", () => {
     await expectNoDrift(testDb);
   });
 
-  test("waits for a store dropping its prices before it locks a product to sell alone", async () => {
+  test("waits for a store dropping its prices before it locks a product it prices", async () => {
     const [store, category] = await Promise.all([
       createStore(),
       createTestCategory({ testDb }),
@@ -1032,7 +1032,6 @@ describe.concurrent("Store prices", () => {
           prices: [{ storeId: store.id, amount: 400 }],
           inventory: { quantity: 10 },
           attributeValueIds: [],
-          bundleOnly: true,
         },
       ]),
     });
@@ -1057,7 +1056,13 @@ describe.concurrent("Store prices", () => {
       },
       () =>
         products({ id: product.id }).patch(
-          { variants: { update: [{ id: variant.id, bundleOnly: false }] } },
+          {
+            variants: {
+              update: [
+                { id: variant.id, sku: randomLowerString(8).toUpperCase() },
+              ],
+            },
+          },
           { headers: { "x-version": product.version } },
         ),
       (tx) =>
@@ -1145,212 +1150,6 @@ describe.concurrent("Store prices", () => {
       made.map((_, index) => 500 + index),
     );
     await expectNoDrift(testDb);
-  });
-
-  test("refuses a pack surcharge when the pack is priced in two currencies", async () => {
-    const dollars = await createStore({ currency: "USD" });
-    const [{ variant: salt }, { variant: pepper }] = await Promise.all([
-      createProduct([{ storeId: spiceWorldStoreId, amount: 400 }]),
-      createProduct([{ storeId: spiceWorldStoreId, amount: 600 }]),
-    ]);
-    const pack = (prices: PriceListModel.priceEntry[]) =>
-      products.post({
-        kind: "BUNDLE",
-        translations: translated(`duo ${randomLowerString(8)}`),
-        status: "DRAFT",
-        images: [{ position: 0, file: file(image) }],
-        variants: [
-          {
-            prices,
-            names: named("duo"),
-            slots: [
-              {
-                quantity: 1,
-                options: [
-                  { variantId: salt.id },
-                  { variantId: pepper.id, priceDelta: 200 },
-                ],
-              },
-            ],
-          },
-        ],
-      });
-    const mixed = await pack([
-      { storeId: spiceWorldStoreId, amount: 1000 },
-      { storeId: dollars.id, amount: 1200 },
-    ]);
-    expect(mixed.error).toMatchObject({
-      status: 400,
-      value: { code: "INVALID_BUNDLE", field: "variants" },
-    });
-
-    const { data: euros, error } = await pack([
-      { storeId: spiceWorldStoreId, amount: 1000 },
-    ]);
-    expect(error).toBeNull();
-    expectDefined(euros);
-    const [variant] = euros.variants;
-    expectDefined(variant);
-    const added = await products({ id: euros.id }).patch(
-      {
-        variants: {
-          update: [
-            {
-              id: variant.id,
-              prices: { create: [{ storeId: dollars.id, amount: 1200 }] },
-            },
-          ],
-        },
-      },
-      { headers: { "x-version": euros.version } },
-    );
-    expect(added.error).toMatchObject({
-      status: 400,
-      value: { code: "INVALID_BUNDLE", field: "variants" },
-    });
-    await expectNoDrift(testDb);
-  });
-
-  test("re-checks a pack surcharge's currencies under the write lock", async () => {
-    const [euros, other, dollars] = await Promise.all([
-      createStore(),
-      createStore(),
-      createStore({ currency: "USD" }),
-    ]);
-    const { variant } = await createProduct([
-      { storeId: spiceWorldStoreId, amount: 400 },
-    ]);
-    const [usdList] = await testDb.db
-      .select({ priceListId: storeTable.priceListId })
-      .from(storeTable)
-      .where(eq(storeTable.id, dollars.id));
-    const [eurStore] = await testDb.db
-      .select({ priceListId: storeTable.priceListId })
-      .from(storeTable)
-      .where(eq(storeTable.id, euros.id));
-    expectDefined(usdList);
-    expectDefined(eurStore);
-    const outcome = await runBlocked(
-      testDb,
-      (tx) =>
-        tx
-          .select({ id: storeTable.id })
-          .from(storeTable)
-          .where(eq(storeTable.id, euros.id))
-          .for("update"),
-      () =>
-        products.post({
-          kind: "BUNDLE",
-          translations: translated(`duo ${randomLowerString(8)}`),
-          status: "DRAFT",
-          images: [{ position: 0, file: file(image) }],
-          variants: [
-            {
-              prices: [
-                { storeId: euros.id, amount: 1000 },
-                { storeId: other.id, amount: 1100 },
-              ],
-              names: named("duo"),
-              slots: [
-                {
-                  quantity: 1,
-                  options: [{ variantId: variant.id, priceDelta: 200 }],
-                },
-              ],
-            },
-          ],
-        }),
-      async (tx) => {
-        await tx
-          .update(storeTable)
-          .set({ currency: "USD", priceListId: usdList.priceListId })
-          .where(eq(storeTable.id, euros.id));
-        await tx
-          .delete(priceListTable)
-          .where(eq(priceListTable.id, eurStore.priceListId));
-      },
-    );
-    expect(outcome.error).toMatchObject({
-      status: 400,
-      value: { code: "INVALID_BUNDLE", field: "variants" },
-    });
-    await expectNoDrift(testDb);
-  });
-
-  test("re-checks the currencies of every store a pack is priced in when an edit adds a surcharge", async () => {
-    const [euros, other, dollars, { variant: salt }, { variant: pepper }] =
-      await Promise.all([
-        createStore(),
-        createStore(),
-        createStore({ currency: "USD" }),
-        createProduct([{ storeId: spiceWorldStoreId, amount: 400 }]),
-        createProduct([{ storeId: spiceWorldStoreId, amount: 600 }]),
-      ]);
-    const { data: pack, error } = await products.post({
-      kind: "BUNDLE",
-      translations: translated(`duo ${randomLowerString(8)}`),
-      status: "DRAFT",
-      images: [{ position: 0, file: file(image) }],
-      variants: [
-        {
-          prices: [
-            { storeId: euros.id, amount: 1000 },
-            { storeId: other.id, amount: 1100 },
-          ],
-          names: named("duo"),
-          slots: [{ quantity: 1, options: [{ variantId: salt.id }] }],
-        },
-      ],
-    });
-    expect(error).toBeNull();
-    expectDefined(pack);
-    const [variant] = pack.variants;
-    expectDefined(variant);
-    const [euroList, dollarList] = await Promise.all([
-      shopPriceListId(testDb, euros.id),
-      shopPriceListId(testDb, dollars.id),
-    ]);
-    const outcome = await runBlocked(
-      testDb,
-      (tx) =>
-        tx
-          .select({ id: storeTable.id })
-          .from(storeTable)
-          .where(eq(storeTable.id, euros.id))
-          .for("update"),
-      () =>
-        products({ id: pack.id }).patch(
-          {
-            variants: {
-              update: [
-                {
-                  id: variant.id,
-                  slots: {
-                    create: [
-                      {
-                        quantity: 1,
-                        options: [{ variantId: pepper.id, priceDelta: 200 }],
-                      },
-                    ],
-                  },
-                },
-              ],
-            },
-          },
-          { headers: { "x-version": pack.version } },
-        ),
-      async (tx) => {
-        await tx
-          .update(storeTable)
-          .set({ currency: "USD", priceListId: dollarList })
-          .where(eq(storeTable.id, euros.id));
-        await tx.delete(priceListTable).where(eq(priceListTable.id, euroList));
-      },
-    );
-    expect(outcome.error).toMatchObject({
-      status: 400,
-      value: { code: "INVALID_BUNDLE", field: "variants" },
-    });
   });
 
   test("copies prices and removes a product in one call, and puts one back while dropping them", async () => {

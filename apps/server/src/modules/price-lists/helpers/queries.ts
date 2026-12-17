@@ -7,14 +7,20 @@ import {
   exists,
   gt,
   inArray,
+  isNotNull,
+  lte,
   ne,
   not,
+  notInArray,
   sql,
 } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { alias } from "drizzle-orm/pg-core";
 import type { HTTPError } from "elysia";
 
 import {
+  bundleSlotOptionTable,
+  collectionProductTable,
   priceListTable,
   priceTable,
   productTable,
@@ -23,7 +29,7 @@ import {
 } from "../../../../drizzle/schema";
 import { patchProblem } from "../../errors";
 import { StoreNotFound, StoreUnknown } from "../../stores/errors";
-import { PUBLISHED_SAMPLE } from "../constants";
+import { PRICE_BATCH, PUBLISHED_SAMPLE } from "../constants";
 import type * as PriceListModel from "../model";
 import type { PricedVariants, StoreLists } from "./prices";
 import { pricedStores, priceEditProblems, sharedPriceProblems } from "./prices";
@@ -125,13 +131,6 @@ async function savedPriceProblems(
   );
 }
 
-export async function storeCurrencies(tx: Pick<Tx, "select">) {
-  const stores = await tx
-    .select({ id: storeTable.id, currency: storeTable.currency })
-    .from(storeTable);
-  return new Map(stores.map(({ id, currency }) => [id, currency]));
-}
-
 export async function missingStores(
   tx: Pick<Tx, "select">,
   variants: PricedVariants = {},
@@ -177,31 +176,70 @@ export async function storePricing(
   return store;
 }
 
+export async function variantRanges(
+  tx: Pick<Tx, "select" | "selectDistinct">,
+  priceListIds: string[],
+) {
+  const ranked = tx
+    .select({
+      variantId: priceTable.variantId,
+      rank: sql<number>`row_number() over (partition by ${priceTable.priceListId} order by ${priceTable.variantId})`.as(
+        "rank",
+      ),
+    })
+    .from(priceTable)
+    .where(inArray(priceTable.priceListId, priceListIds))
+    .as("ranked");
+  const bounds = await tx
+    .selectDistinct({ variantId: ranked.variantId })
+    .from(ranked)
+    .where(sql`${ranked.rank} % ${PRICE_BATCH} = 0`)
+    .orderBy(asc(ranked.variantId));
+  const edges = [undefined, ...bounds.map(({ variantId }) => variantId)];
+  return edges.map((after, index) => ({ after, upTo: edges[index + 1] }));
+}
+
+export const inRange = (
+  column: AnyPgColumn,
+  { after, upTo }: { after?: string; upTo?: string },
+) =>
+  and(
+    after ? gt(column, after) : undefined,
+    upTo ? lte(column, upTo) : undefined,
+  );
+
 export async function lockPricedVariants(
-  tx: Pick<Tx, "select">,
+  tx: Pick<Tx, "select" | "selectDistinct">,
   priceListIds: string[],
 ) {
   if (!priceListIds.length) {
     return;
   }
-  await tx
-    .select({ id: productVariantTable.id })
-    .from(productVariantTable)
-    .where(
-      exists(
-        tx
-          .select({ variantId: priceTable.variantId })
-          .from(priceTable)
-          .where(
-            and(
-              eq(priceTable.variantId, productVariantTable.id),
-              inArray(priceTable.priceListId, priceListIds),
-            ),
+  for (const range of await variantRanges(tx, priceListIds)) {
+    // biome-ignore lint/performance/noAwaitInLoops: each batch locks its variants by id in one statement, kept under the statement timeout
+    await tx
+      .select({ id: productVariantTable.id })
+      .from(productVariantTable)
+      .where(
+        and(
+          inRange(productVariantTable.id, range),
+          exists(
+            tx
+              .select({ variantId: priceTable.variantId })
+              .from(priceTable)
+              .where(
+                and(
+                  eq(priceTable.variantId, productVariantTable.id),
+                  inArray(priceTable.priceListId, priceListIds),
+                  inRange(priceTable.variantId, range),
+                ),
+              ),
           ),
-      ),
-    )
-    .orderBy(asc(productVariantTable.id))
-    .for("key share");
+        ),
+      )
+      .orderBy(asc(productVariantTable.id))
+      .for("key share");
+  }
 }
 
 const pricedProducts = (
@@ -276,9 +314,27 @@ export async function publishedOnlyIn(
 ) {
   const other = alias(priceTable, "other");
   const sibling = alias(productVariantTable, "sibling");
+  const { componentProductId, collectionId } = bundleSlotOptionTable;
   const alone = and(
     eq(productTable.status, "PUBLISHED"),
     inArray(productTable.id, pricedProducts(tx, [priceListId])),
+    notInArray(
+      productTable.id,
+      tx
+        .select({ id: sql<string>`${componentProductId}` })
+        .from(bundleSlotOptionTable)
+        .where(isNotNull(componentProductId)),
+    ),
+    notInArray(
+      productTable.id,
+      tx
+        .select({ id: collectionProductTable.productId })
+        .from(collectionProductTable)
+        .innerJoin(
+          bundleSlotOptionTable,
+          eq(collectionId, collectionProductTable.collectionId),
+        ),
+    ),
     not(
       exists(
         tx

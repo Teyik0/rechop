@@ -21,6 +21,7 @@ import {
   mockUtapi,
   named,
   randomLowerString,
+  sentSlots,
   translated,
 } from "../utils/helper";
 
@@ -94,12 +95,12 @@ describe.concurrent("Packs with choices", () => {
             quantity: 2,
             options: [
               { variantId: a.id },
-              { variantId: b.id, priceDelta: 150 },
+              { variantId: b.id, surcharges: priced(150) },
             ],
           },
           {
             quantity: 1,
-            options: [{ collectionId: collection.id, priceDelta: 50 }],
+            options: [{ collectionId: collection.id, surcharges: priced(50) }],
           },
           { quantity: 1, options: [{ inventoryId: box.id }] },
         ]),
@@ -124,8 +125,8 @@ describe.concurrent("Packs with choices", () => {
         {
           quantity: 2,
           options: [
-            { variantId: a.id, priceDelta: 0, stockState: "in" },
-            { variantId: b.id, priceDelta: 150, stockState: "in" },
+            { variantId: a.id, surcharges: {}, stockState: "in" },
+            { variantId: b.id, surcharges: inList(150), stockState: "in" },
           ],
         },
         {
@@ -133,7 +134,7 @@ describe.concurrent("Packs with choices", () => {
             {
               collectionId: collection.id,
               collectionName: { [LOCALE]: "picks" },
-              priceDelta: 50,
+              surcharges: inList(50),
               variants: [
                 {
                   variantId: member.id,
@@ -146,7 +147,7 @@ describe.concurrent("Packs with choices", () => {
           ],
         },
         {
-          options: [{ inventoryId: box.id, priceDelta: 0, stockState: "in" }],
+          options: [{ inventoryId: box.id, surcharges: {}, stockState: "in" }],
         },
       ],
     });
@@ -163,8 +164,8 @@ describe.concurrent("Packs with choices", () => {
           slots: [
             {
               options: [
-                { variantId: a.id, priceDelta: 0 },
-                { variantId: b.id, priceDelta: 150 },
+                { variantId: a.id, surcharge: 0 },
+                { variantId: b.id, surcharge: 150 },
               ],
             },
             {
@@ -191,7 +192,7 @@ describe.concurrent("Packs with choices", () => {
     await expectNoDrift(testDb);
   });
 
-  it("changes an option's priceDelta, and refuses to change its target", async () => {
+  it("changes an option's surcharge, keeping the option that still holds the same item", async () => {
     const [a, b, c] = await Promise.all([
       component(400, 10),
       component(700, 8),
@@ -215,33 +216,8 @@ describe.concurrent("Packs with choices", () => {
     const variant = firstVariant(pack);
     const [slot] = variant.slots;
     expectDefined(slot);
-    const [first, second] = slot.options;
+    const [first] = slot.options;
     expectDefined(first);
-    expectDefined(second);
-
-    const retarget = {
-      variants: {
-        update: [
-          {
-            id: variant.id,
-            slots: {
-              update: [
-                {
-                  id: slot.id,
-                  options: {
-                    update: [{ id: first.id, variantId: c.id }],
-                  },
-                },
-              ],
-            },
-          },
-        ],
-      },
-    } as unknown as ProductModel.patchBody;
-    const { error: retargeted } = await api
-      .products({ id: pack.id })
-      .patch(retarget, { headers: { "x-version": pack.version } });
-    expect(retargeted?.status).toBe(422);
 
     const { data, error } = await api.products({ id: pack.id }).patch(
       {
@@ -249,19 +225,16 @@ describe.concurrent("Packs with choices", () => {
           update: [
             {
               id: variant.id,
-              slots: {
-                update: [
-                  {
-                    id: slot.id,
-                    options: {
-                      update: [
-                        { id: first.id, priceDelta: 100 },
-                        { id: second.id, priceDelta: 30 },
-                      ],
-                    },
-                  },
-                ],
-              },
+              slots: [
+                {
+                  id: slot.id,
+                  quantity: slot.quantity,
+                  options: [
+                    { variantId: c.id, surcharges: priced(30) },
+                    { variantId: a.id, surcharges: priced(100) },
+                  ],
+                },
+              ],
             },
           ],
         },
@@ -277,8 +250,8 @@ describe.concurrent("Packs with choices", () => {
         {
           id: slot.id,
           options: [
-            { id: first.id, variantId: a.id, priceDelta: 100 },
-            { id: second.id, variantId: b.id, priceDelta: 30 },
+            { id: first.id, variantId: a.id, surcharges: inList(100) },
+            { variantId: c.id, surcharges: inList(30) },
           ],
         },
       ],
@@ -310,22 +283,22 @@ describe.concurrent("Packs with choices", () => {
           update: [
             {
               id: variant.id,
-              slots: {
-                create: [
-                  {
-                    quantity: 1,
-                    options: [
-                      { collectionId: missingCollection },
-                      { variantId: missingVariant },
-                      { variantId: b.id },
-                      { variantId: b.id, priceDelta: 10 },
-                    ],
-                  },
-                ],
-                update: [
-                  { id: slot.id, options: { create: [{ variantId: a.id }] } },
-                ],
-              },
+              slots: [
+                {
+                  id: slot.id,
+                  quantity: 1,
+                  options: [{ variantId: a.id }, { variantId: a.id }],
+                },
+                {
+                  quantity: 1,
+                  options: [
+                    { collectionId: missingCollection },
+                    { variantId: missingVariant },
+                    { variantId: b.id },
+                    { variantId: b.id, surcharges: priced(10) },
+                  ],
+                },
+              ],
             },
           ],
         },
@@ -392,26 +365,20 @@ describe.concurrent("Packs with choices", () => {
 
     const variant = firstVariant(pack);
     const [slot] = variant.slots;
-    const [option] = slot?.options ?? [];
     expectDefined(slot);
-    expectDefined(option);
     const { error } = await api.products({ id: pack.id }).patch(
       {
         variants: {
           update: [
             {
               id: variant.id,
-              slots: {
-                update: [
-                  {
-                    id: slot.id,
-                    options: {
-                      delete: [option.id],
-                      create: [{ variantId: member.id }],
-                    },
-                  },
-                ],
-              },
+              slots: [
+                {
+                  id: slot.id,
+                  quantity: 1,
+                  options: [{ variantId: member.id }],
+                },
+              ],
             },
           ],
         },
@@ -482,25 +449,19 @@ describe.concurrent("Packs with choices", () => {
     const [boxed, tinned] = pack.variants;
     expectDefined(boxed);
     expectDefined(tinned);
-    const [, packaging, ribbons] = boxed.slots;
+    const [first, packaging] = sentSlots(boxed);
+    expectDefined(first);
     expectDefined(packaging);
-    expectDefined(ribbons);
-    const metalOption = packaging.options.find(
-      (option) => "inventoryId" in option && option.inventoryId === metal.id,
-    );
-    expectDefined(metalOption);
     const { error } = await api.products({ id: pack.id }).patch(
       {
         variants: {
           update: [
             {
               id: boxed.id,
-              slots: {
-                update: [
-                  { id: packaging.id, options: { delete: [metalOption.id] } },
-                ],
-                delete: [ribbons.id],
-              },
+              slots: [
+                first,
+                { ...packaging, options: [{ inventoryId: kraft.id }] },
+              ],
             },
           ],
           delete: [tinned.id],
@@ -552,11 +513,13 @@ describe.concurrent("Packs with choices", () => {
           update: [
             {
               id: variant.id,
-              slots: {
-                update: [
-                  { id: slot.id, options: { create: [{ variantId: b.id }] } },
-                ],
-              },
+              slots: [
+                {
+                  id: slot.id,
+                  quantity: 2,
+                  options: [{ variantId: a.id }, { variantId: b.id }],
+                },
+              ],
             },
           ],
         },
@@ -586,19 +549,15 @@ describe.concurrent("Packs with choices", () => {
     ).not.toContain(pack.id);
     await expectNoDrift(testDb);
 
-    const added = firstVariant(choice).slots[0]?.options.find(
-      (option) => "variantId" in option && option.variantId === b.id,
-    );
-    expectDefined(added);
     const { error: back } = await api.products({ id: pack.id }).patch(
       {
         variants: {
           update: [
             {
               id: variant.id,
-              slots: {
-                update: [{ id: slot.id, options: { delete: [added.id] } }],
-              },
+              slots: [
+                { id: slot.id, quantity: 2, options: [{ variantId: a.id }] },
+              ],
             },
           ],
         },
@@ -867,7 +826,7 @@ describe.concurrent("Packs with choices", () => {
           {
             quantity: 1,
             options: [
-              { variantId: fixed.id, priceDelta: 100 },
+              { variantId: fixed.id, surcharges: priced(100) },
               { collectionId: collection.id },
             ],
           },
@@ -1278,31 +1237,8 @@ describe.concurrent("Packs with choices", () => {
     await expectNoDrift(testDb);
   });
 
-  it("sells a bundleOnly variant through a published pack offering its collection", async () => {
+  it("sells a variant no store prices through a published pack offering its collection", async () => {
     const member = await component(300, 4);
-    const { data: owner, error: ownerError } = await api
-      .products({ id: member.productId })
-      .get({ query });
-    expect(ownerError).toBeNull();
-    expectDefined(owner);
-    const { error } = await api
-      .products({ id: member.productId })
-      .patch(
-        { variants: { update: [{ id: member.id, bundleOnly: true }] } },
-        { headers: { "x-version": owner.version } },
-      );
-    expect(error).toBeNull();
-    const unsoldQuery = {
-      locale: LOCALE,
-      bundleOnly: "unsold" as const,
-      take: 100,
-    };
-    const { data: unsold, error: unsoldError } = await api.products.get({
-      query: unsoldQuery,
-    });
-    expect(unsoldError).toBeNull();
-    expect((unsold ?? []).some(({ id }) => id === member.productId)).toBe(true);
-
     const { data: collection, error: collectionError } =
       await collectionsApi.collections.post(collectionBody([member.productId]));
     expect(collectionError).toBeNull();
@@ -1316,16 +1252,25 @@ describe.concurrent("Packs with choices", () => {
     );
     expect(postError).toBeNull();
     expectDefined(posted);
+    const { data: owner, error: ownerError } = await api
+      .products({ id: member.productId })
+      .get({ query });
+    expect(ownerError).toBeNull();
+    expectDefined(owner);
+    const { error } = await api.products({ id: member.productId }).patch(
+      {
+        variants: {
+          update: [{ id: member.id, prices: { delete: [spiceWorldStoreId] } }],
+        },
+      },
+      { headers: { "x-version": owner.version } },
+    );
+    expect(error).toBeNull();
     const { data: read, error: readError } = await api
       .products({ id: posted.id })
       .get({ query });
     expect(readError).toBeNull();
     expectDefined(read);
-    const { data: sold, error: soldError } = await api.products.get({
-      query: unsoldQuery,
-    });
-    expect(soldError).toBeNull();
-    expect((sold ?? []).some(({ id }) => id === member.productId)).toBe(false);
     expect(firstVariant(read as Bundle).slots[0]?.options[0]).toMatchObject({
       variants: [{ variantId: member.id }],
     });
@@ -1400,7 +1345,7 @@ describe.concurrent("Packs with choices", () => {
               quantity: 100,
               options: [
                 { variantId: a.id },
-                { variantId: b.id, priceDelta: 1_000_000 },
+                { variantId: b.id, surcharges: priced(1_000_000) },
               ],
             },
           ],

@@ -29,21 +29,15 @@ import {
   FieldLabel,
 } from "@rechop/ui/components/field";
 import { Input } from "@rechop/ui/components/input";
-import { Switch } from "@rechop/ui/components/switch";
 import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@rechop/ui/components/toggle-group";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@rechop/ui/components/tooltip";
-import {
   ChevronDownIcon,
   CircleAlertIcon,
   EllipsisIcon,
-  InfoIcon,
+  PackageIcon,
   PackageOpenIcon,
   PlusIcon,
   Trash2Icon,
@@ -65,7 +59,7 @@ import {
 } from "../../../../lib/format";
 import { useLocales } from "../../../../lib/locales";
 import type { PriceList } from "../../../../lib/prices";
-import { pricesValid, usePriceLists } from "../../../../lib/prices";
+import { usePriceLists, validAmount } from "../../../../lib/prices";
 import { soldInPack, unsoldText } from "./pack-only";
 import { PriceHeads, PriceInputs } from "./price-inputs";
 import { variantName } from "./product-quick-edit";
@@ -148,7 +142,7 @@ const incomplete = (draft: StockDraft) => {
     links.some(({ stock }) => stock === key),
   );
   return !(
-    rows.every((row) => pricesValid(row.prices)) &&
+    rows.every((row) => Object.values(row.prices).every(validAmount)) &&
     fits(
       PER_UNIT,
       links.map(({ quantityPerUnit }) => quantityPerUnit),
@@ -602,12 +596,9 @@ function VariantRow({
   stocks: Stock[];
   taken: string[][];
 }) {
-  const { locale } = useLocales();
   const name = saved ? variantName(saved) : `New variant ${index + 1}`;
   const path = `stock.variants[${index}]`;
   const { deleted } = row;
-  const unsold =
-    row.bundleOnly && !deleted && !soldInPack(saved?.bundles ?? []);
   return (
     <div
       className={`${cols} ${deleted ? "opacity-50" : ""} ${saved ? "" : "bg-muted/60 -mx-2 rounded-lg px-2 py-2"}`}
@@ -659,14 +650,6 @@ function VariantRow({
         row={row}
         stocks={stocks}
       />
-      <span className="justify-center">
-        <Switch
-          aria-label={`${name} pack only`}
-          checked={row.bundleOnly}
-          disabled={deleted}
-          onCheckedChange={(bundleOnly) => onChange({ bundleOnly })}
-        />
-      </span>
       <Button
         aria-label={deleted ? `Keep ${name}` : `Delete ${name}`}
         disabled={last}
@@ -678,18 +661,36 @@ function VariantRow({
       >
         {deleted ? <Undo2Icon /> : <Trash2Icon />}
       </Button>
-      {unsold ? (
-        <p className="bg-warning/10 text-warning col-span-full flex min-h-0! gap-2 rounded-lg px-3 py-2 text-sm text-pretty">
-          <CircleAlertIcon
-            aria-hidden="true"
-            className="mt-0.5 size-4 shrink-0"
-          />
-          {saved
-            ? unsoldText(name, saved.bundles, locale)
-            : `${name} is pack only: put it in a published pack once saved, or nobody can buy it.`}
-        </p>
-      ) : null}
+      {deleted || Object.keys(row.prices).length ? null : (
+        <UnpricedNote name={name} saved={saved} />
+      )}
     </div>
+  );
+}
+
+function UnpricedNote({
+  name,
+  saved,
+}: {
+  name: string;
+  saved?: Product["variants"][number];
+}) {
+  const { locale } = useLocales();
+  const packed = soldInPack(saved?.bundles ?? []);
+  const Icon = packed ? PackageIcon : CircleAlertIcon;
+  let text = `${name} has no price: set one, or put it in a published pack once saved.`;
+  if (packed) {
+    text = `${name} has no price: customers buy it only inside packs.`;
+  } else if (saved) {
+    text = unsoldText(name, saved.bundles, locale);
+  }
+  return (
+    <p
+      className={`col-span-full flex min-h-0! gap-2 rounded-lg px-3 py-2 text-sm text-pretty ${packed ? "bg-muted/60" : "bg-warning/10 text-warning"}`}
+    >
+      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      {text}
+    </p>
   );
 }
 
@@ -1724,7 +1725,7 @@ export function ProductVariants({
   const full =
     active.length >= shape.reduce((n, { values }) => n * values.length, 1);
   const cols =
-    "grid grid-cols-[minmax(9rem,1fr)_max-content_7rem_minmax(7rem,13rem)_4.5rem_2rem] items-start gap-x-3 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
+    "grid grid-cols-[minmax(9rem,1fr)_max-content_7rem_minmax(7rem,13rem)_2rem] items-start gap-x-3 gap-y-2 [&>*]:min-h-8 [&>span]:flex [&>span]:items-center";
   const [third, fourth] = HEADS[value.layout];
 
   return (
@@ -1773,25 +1774,6 @@ export function ProductVariants({
               }
             >
               {fourth}
-            </span>
-            <span className="justify-center">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      className="focus-visible:ring-ring/50 inline-flex items-center gap-1 rounded-sm whitespace-nowrap outline-none focus-visible:ring-3"
-                      type="button"
-                    />
-                  }
-                >
-                  Pack Only
-                  <InfoIcon aria-hidden="true" className="size-3" />
-                </TooltipTrigger>
-                <TooltipContent>
-                  Hidden from the store. Customers can only buy it inside a
-                  pack.
-                </TooltipContent>
-              </Tooltip>
             </span>
             <span className="sr-only">Actions</span>
           </div>

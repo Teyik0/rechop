@@ -21,13 +21,13 @@ export const unsoldText = (
   const drafts = bundles.flatMap((pack) =>
     pack.status === "DRAFT" ? [packName(pack, locale)] : [],
   );
-  return `${name} is pack only but no published pack holds it: nobody can buy it.${
+  return `${name} has no price in a store and no published pack holds it: nobody can buy it.${
     drafts.length
-      ? ` Publish ${drafts.length > 1 ? "one of the draft packs" : "the draft pack"} ${formatList(drafts)}, or sell it on its own.`
-      : " Put it in a published pack, or sell it on its own."
+      ? ` Publish ${drafts.length > 1 ? "one of the draft packs" : "the draft pack"} ${formatList(drafts)}, or give it a price.`
+      : " Put it in a published pack, or give it a price."
   }`;
 };
 
 export const packOnly = (product: Pick<Product, "variants">) =>
   product.variants.length > 0 &&
-  product.variants.every(({ bundleOnly }) => bundleOnly);
+  product.variants.every(({ prices }) => !Object.keys(prices).length);

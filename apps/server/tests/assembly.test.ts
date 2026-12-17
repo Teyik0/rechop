@@ -26,6 +26,7 @@ import {
   mockUtapi,
   named,
   randomLowerString,
+  sentSlots,
   shippingAddress,
   shopOrigin,
   translated,
@@ -206,8 +207,8 @@ describe.concurrent("Pack assembly", () => {
       .post({ quantity: 4 });
     expectDefined(ready);
     const { data: apart, error } = await api.inventories
-      .disassembly({ variantId: box.variantId })
-      .post({ quantity: 3 });
+      .assembly({ variantId: box.variantId })
+      .post({ quantity: -3 });
     expect(error).toBeNull();
     expect(apart).toMatchObject({ id: ready.id, quantity: 1 });
     expect(await inventory(box.spiceA.inventoryId)).toEqual({
@@ -217,8 +218,8 @@ describe.concurrent("Pack assembly", () => {
     expect(await inventory(box.boxes.id)).toEqual({ onHand: 9, reserved: 0 });
 
     const { error: short } = await api.inventories
-      .disassembly({ variantId: box.variantId })
-      .post({ quantity: 2 });
+      .assembly({ variantId: box.variantId })
+      .post({ quantity: -2 });
     expect(short?.status).toBe(409);
     expect(short?.value).toMatchObject({ code: "READY_SHORT", available: 1 });
     expect(await inventory(ready.id)).toEqual({ onHand: 1, reserved: 0 });
@@ -228,8 +229,8 @@ describe.concurrent("Pack assembly", () => {
   it("refuses to take apart a pack never assembled", async () => {
     const box = await twoSpicesAndABox();
     const { error } = await api.inventories
-      .disassembly({ variantId: box.variantId })
-      .post({ quantity: 1 });
+      .assembly({ variantId: box.variantId })
+      .post({ quantity: -1 });
     expect(error?.status).toBe(409);
     expect(error?.value).toMatchObject({ code: "READY_SHORT", available: 0 });
   });
@@ -241,7 +242,8 @@ describe.concurrent("Pack assembly", () => {
       .post({ quantity: 2 });
     expectDefined(ready);
     const { version, variant } = await packVariant(box.productId);
-    const [slot] = "slots" in variant ? variant.slots : [];
+    const slots = sentSlots(variant);
+    const [slot] = slots;
     expectDefined(slot);
     const patch = (
       variants: ProductModel.bundleVariantOperations,
@@ -254,7 +256,7 @@ describe.concurrent("Pack assembly", () => {
       update: [
         {
           id: box.variantId,
-          slots: { update: [{ id: slot.id, quantity: 3 }] },
+          slots: slots.with(0, { ...slot, quantity: 3 }),
         },
       ],
     };
@@ -279,7 +281,7 @@ describe.concurrent("Pack assembly", () => {
           {
             id: box.variantId,
             prices: { update: priced(2100) },
-            slots: { update: [{ id: slot.id, quantity: slot.quantity }] },
+            slots,
           },
         ],
       },
@@ -288,8 +290,8 @@ describe.concurrent("Pack assembly", () => {
     expect(repriced).toBeNull();
 
     const { error: apart } = await api.inventories
-      .disassembly({ variantId: box.variantId })
-      .post({ quantity: 2 });
+      .assembly({ variantId: box.variantId })
+      .post({ quantity: -2 });
     expect(apart).toBeNull();
     const { error: changed } = await patch(resize, version + 1);
     expect(changed).toBeNull();
@@ -310,8 +312,8 @@ describe.concurrent("Pack assembly", () => {
       .post({ quantity: 1 });
     expectDefined(ready);
     const { error: apart } = await api.inventories
-      .disassembly({ variantId: box.variantId })
-      .post({ quantity: 1 });
+      .assembly({ variantId: box.variantId })
+      .post({ quantity: -1 });
     expect(apart).toBeNull();
     const { version } = await packVariant(box.productId);
     const { error } = await productsApi.products({ id: box.productId }).patch(
@@ -343,8 +345,8 @@ describe.concurrent("Pack assembly", () => {
       value: { code: "PACK_READY_LEFT" },
     });
     const { error: apart } = await api.inventories
-      .disassembly({ variantId: box.variantId })
-      .post({ quantity: 1 });
+      .assembly({ variantId: box.variantId })
+      .post({ quantity: -1 });
     expect(apart).toBeNull();
     const { error: removed } = await remove();
     expect(removed).toBeNull();
@@ -389,8 +391,8 @@ describe.concurrent("Pack assembly", () => {
       .post({ quantity: 1 });
     expectDefined(ready);
     const { error: apart } = await api.inventories
-      .disassembly({ variantId: box.variantId })
-      .post({ quantity: 1 });
+      .assembly({ variantId: box.variantId })
+      .post({ quantity: -1 });
     expect(apart).toBeNull();
     const { data: facets } = await api.inventories.facets.get({
       query: { name: ready.name },
@@ -756,12 +758,12 @@ describe.concurrent("Checkout of ready-made packs", () => {
     });
     expect((await pack.get()).data).toMatchObject({ ready: 0, available: 3 });
 
-    const apart = api.inventories.disassembly({ variantId: box.variantId });
-    expect((await apart.post({ quantity: 1 })).error).toMatchObject({
+    const apart = api.inventories.assembly({ variantId: box.variantId });
+    expect((await apart.post({ quantity: -1 })).error).toMatchObject({
       status: 409,
       value: { code: "READY_SHORT", available: 0 },
     });
-    expect((await apart.post({ quantity: 1, ...at })).error).toBeNull();
+    expect((await apart.post({ quantity: -1, ...at })).error).toBeNull();
     expect(await levels(box.spiceA.inventoryId)).toMatchObject({
       [place.id]: 2,
     });

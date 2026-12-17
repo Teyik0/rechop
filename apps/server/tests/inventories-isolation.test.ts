@@ -101,7 +101,7 @@ describe.concurrent("Inventory isolation", () => {
     const [recipe, assembled, taken] = await Promise.all([
       mine.inventories.assembly({ variantId }).get(),
       mine.inventories.assembly({ variantId }).post({ quantity: 1 }),
-      mine.inventories.disassembly({ variantId }).post({ quantity: 1 }),
+      mine.inventories.assembly({ variantId }).post({ quantity: -1 }),
     ]);
     for (const { error } of [recipe, assembled, taken]) {
       expect(error).toMatchObject({

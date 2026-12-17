@@ -259,24 +259,4 @@ describe.concurrent("Statuses of packs and the products they hold", () => {
     expect(await read(held.productId)).toMatchObject({ status: "PUBLISHED" });
     await expectNoDrift(testDb);
   });
-
-  it("switches bundleOnly while a published pack holds the variant", async () => {
-    const held = await component();
-    await pack([held.id], "PUBLISHED");
-    for (const bundleOnly of [true, false]) {
-      // biome-ignore lint/performance/noAwaitInLoops: each switch reads the version the last one wrote
-      const product = await read(held.productId);
-      const { data, error } = await api
-        .products({ id: held.productId })
-        .patch(
-          { variants: { update: [{ id: held.id, bundleOnly }] } },
-          { headers: { "x-version": product.version } },
-        );
-      expect(error).toBeNull();
-      expect(data?.kind === "SINGLE" && data.variants[0]?.bundleOnly).toBe(
-        bundleOnly,
-      );
-    }
-    await expectNoDrift(testDb);
-  });
 });

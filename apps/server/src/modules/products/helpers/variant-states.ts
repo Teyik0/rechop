@@ -82,10 +82,6 @@ export function variantStates(
       ),
       variantId: productVariantTable.id,
       productId: productVariantTable.productId,
-      surcharge: sql<number>`coalesce(max(${packs.surcharge}), 0)`.as(
-        "surcharge",
-      ),
-      alone: sql<boolean>`not ${productVariantTable.bundleOnly}`.as("alone"),
       sellable:
         sql<boolean>`case when ${choice} then ${filled.sellable} else coalesce(bool_and(${drawnLeft} >= ${quantityPerUnit}), true) or coalesce(${readyLeft} >= 1, false) end`.as(
           "sellable",
@@ -132,10 +128,7 @@ export function variantStates(
   return variants.as("variants");
 }
 
-export const shelfState = (
-  variants: ReturnType<typeof variantStates>,
-  scope = sql``,
-) =>
-  sql`case when not bool_or(${variants.sellable}) ${scope} then 'out'
-        when bool_or(not ${variants.sellable} or ${variants.low}) ${scope} then 'low'
+export const shelfState = (variants: ReturnType<typeof variantStates>) =>
+  sql`case when not bool_or(${variants.sellable}) then 'out'
+        when bool_or(not ${variants.sellable} or ${variants.low}) then 'low'
         else 'in' end`;
