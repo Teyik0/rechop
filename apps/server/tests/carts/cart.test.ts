@@ -857,6 +857,50 @@ describe.concurrent("cart", () => {
     expect(placed.status).toBe(201);
   });
 
+  test("a customer back from Stripe finds the last unit in their cart and buys it, nobody else does", async () => {
+    const [back, other] = await Promise.all([shopper(), shopper()]);
+    const variant = await createTestVariant(testDb, { stock: 1 });
+    const query = { query: { locale: LOCALE } };
+    const fill = ({ stores }: typeof back) =>
+      stores({ storeId: spiceWorldStoreId }).cart.patch(
+        { items: { add: [{ variantId: variant.id, quantity: 1 }] } },
+        query,
+      );
+    const cartOf = async ({ stores }: typeof back) =>
+      (await stores({ storeId: spiceWorldStoreId }).cart.get(query)).data;
+    const checkout = ({ account }: typeof back) =>
+      account.cart.checkout.post({ locale: LOCALE, shippingAddress });
+    await Promise.all([fill(back), fill(other)]);
+    const { data: left } = await checkout(back);
+    expectDefined(left);
+    await testDb.db
+      .update(orderTable)
+      .set({ createdAt: sql`now() - interval '1 minute'` })
+      .where(eq(orderTable.id, left.order.id));
+
+    expect(await cartOf(back)).toMatchObject({
+      lines: [{ variantId: variant.id, issue: null }],
+      blockedBy: null,
+    });
+    expect(await cartOf(other)).toMatchObject({
+      lines: [{ issue: "INSUFFICIENT_STOCK", available: 0 }],
+    });
+    expect((await fill(back)).error).toMatchObject({
+      status: 409,
+      value: { code: "INSUFFICIENT_STOCK", available: 1 },
+    });
+
+    const { data: again, error } = await checkout(back);
+    expect(error).toBeNull();
+    expectDefined(again);
+    expect(stripe.statuses.get(left.order.stripeSessionId ?? "")).toBe(
+      "expired",
+    );
+    expect((await checkout(other)).error).toMatchObject({
+      value: { code: "INSUFFICIENT_STOCK" },
+    });
+  });
+
   test("sends Stripe back to the calling shop and refuses other origins", async () => {
     const shop = "http://localhost:4173";
     const api = treaty(cartRouter, {

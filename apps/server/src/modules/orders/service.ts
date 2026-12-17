@@ -41,19 +41,15 @@ import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
 import { availableLocale } from "../locales/helpers/queries";
-import { allocate } from "../locations/helpers/levels";
+import { allocate } from "../locations/helpers/allocation";
 import { lockSelling } from "../locations/helpers/queries";
 import { storePricing } from "../price-lists/helpers/queries";
 import { RELINKED } from "../products/constants";
 import { InsufficientStock } from "../products/errors";
+import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
-import {
-  CHECKOUT_HOLD_MS,
-  HOLD_REPLACEABLE_AFTER,
-  PAID_STATUSES,
-  STALE_BATCH,
-} from "./constants";
+import { CHECKOUT_HOLD_MS, PAID_STATUSES, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
   AddressUnconfirmed,
@@ -89,6 +85,13 @@ import {
 } from "./helpers/cart";
 import { couponName, moveUses } from "./helpers/discounts";
 import { resend } from "./helpers/email";
+import {
+  heldBy,
+  lockReplaced,
+  releaseReplaced,
+  replaceable,
+  stockIn,
+} from "./helpers/holds";
 import { nextOrderNumber } from "./helpers/number";
 import type { OrderScope } from "./helpers/queries";
 import {
@@ -110,6 +113,7 @@ import {
   moveStock,
   orderStock,
   refundStockChange,
+  shiftStock,
 } from "./helpers/stock";
 import { findOwnOrder } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
@@ -166,7 +170,7 @@ export const orderService = {
       ...item,
       key: String(index),
     }));
-    const readCode = (tx: Tx, lock = false) =>
+    const readCode = (tx: Tx, releasing?: SQL, lock = false) =>
       readOffers(
         tx,
         {
@@ -174,7 +178,7 @@ export const orderService = {
           locale,
           userId,
           variantIds: items.map(({ variantId }) => variantId),
-          releasable: !lock,
+          releasing,
         },
         lock,
       );
@@ -187,13 +191,20 @@ export const orderService = {
           if (pricing instanceof Error) {
             return pricing;
           }
-          const offers = await readCode(tx);
+          const offers = await readCode(tx, replaceable(userId));
           if (offers instanceof Error) {
             return offers;
           }
           const priced = priceCart(
             lineItems,
-            await readOffered(tx, lineItems, offers, locale, pricing),
+            await readOffered(
+              tx,
+              lineItems,
+              offers,
+              locale,
+              pricing,
+              await heldBy(tx, { storeId, userId }, pricing.stockPoolId),
+            ),
             offers,
           );
           return priced instanceof Error
@@ -218,7 +229,6 @@ export const orderService = {
         return limited;
       }
     }
-    await this.releaseHolds(organizationId, userId, { discountCode });
     let quote = await quoteCart();
     if (
       quote instanceof InsufficientStock ||
@@ -238,13 +248,6 @@ export const orderService = {
     if (unseen) {
       return unseen;
     }
-    await this.releaseHolds(organizationId, userId, {
-      automaticIds: quote.promotions.flatMap((promotion) =>
-        promotion.code === null && promotion.status === "applied"
-          ? [promotion.discountId]
-          : [],
-      ),
-    });
     const orderId = Bun.randomUUIDv7();
     const expiresAt = new Date(Date.now() + CHECKOUT_HOLD_MS);
     const checkout = await createStripeCheckout({
@@ -272,19 +275,37 @@ export const orderService = {
     }
 
     let restocked: Purge = {};
+    let replacedCoupons: string[] = [];
     let placed = false;
     try {
+      const closed = await this.closeHolds(organizationId, userId, {
+        storeId,
+        discountCode,
+        automaticIds: quote.promotions.flatMap((promotion) =>
+          promotion.code === null && promotion.status === "applied"
+            ? [promotion.discountId]
+            : [],
+        ),
+      });
       const result = await settle(() =>
         catchConstraints(
           [DiscountExhausted, DiscountHeld],
           withTenant(organizationId, async (tx) => {
+            const replaced = await lockReplaced(tx, closed);
             const pricing = await storePricing(tx, storeId, true);
             if (pricing instanceof Error) {
               return pricing;
             }
-            await lockSelling(tx, pricing.stockPoolId);
+            const pool = await lockSelling(
+              tx,
+              pricing.stockPoolId,
+              replaced.stock.map(({ locationId }) => locationId),
+            );
             const seen = await readLines(tx, quoteItems, locale, pricing);
-            const locked = await lockStock(tx, lineInventories(seen));
+            const locked = await lockStock(tx, [
+              ...lineInventories(seen),
+              ...replaced.stock.flatMap(({ inventoryId }) => inventoryId ?? []),
+            ]);
             await tx
               .select({ id: productVariantTable.id })
               .from(productVariantTable)
@@ -301,11 +322,17 @@ export const orderService = {
             await lockPicked(tx, pickedProducts(seen.plans), {
               memberships: false,
             });
-            const offers = await readCode(tx, true);
+            const offers = await readCode(tx, replaced.releasing, true);
             if (offers instanceof Error) {
               return offers;
             }
-            const read = await readLines(tx, quoteItems, locale, pricing);
+            const read = await readLines(
+              tx,
+              quoteItems,
+              locale,
+              pricing,
+              stockIn(replaced.stock, pool),
+            );
             if (lineInventories(read).some((id) => !locked.has(id))) {
               return RELINKED;
             }
@@ -320,13 +347,19 @@ export const orderService = {
               orderId,
               newId: Bun.randomUUIDv7,
             });
+            const freed = await releaseReplaced(tx, replaced);
             const taken = await allocate(
               tx,
               pricing.stockPoolId,
               rows.stock,
               Bun.randomUUIDv7,
             );
-            restocked = await moveStock(tx, taken, "reserve", organizationId);
+            restocked = await refreshMoved(
+              tx,
+              [...freed, ...(await shiftStock(tx, taken, "reserve"))],
+              organizationId,
+            );
+            replacedCoupons = replaced.couponIds;
             await moveUses(tx, cart.code?.codeId, 1);
             await tx.insert(orderTable).values({
               id: orderId,
@@ -370,6 +403,7 @@ export const orderService = {
         return result;
       }
       await purge(restocked);
+      await Promise.all(replacedCoupons.map(deleteStripeCoupon));
       return status("Created", {
         order: forShopper(
           (await findOwnOrder(organizationId, {
@@ -388,13 +422,14 @@ export const orderService = {
     }
   },
 
-  async releaseHolds(
+  async closeHolds(
     organizationId: string,
     userId: string,
     {
+      storeId,
       discountCode,
-      automaticIds = [],
-    }: { discountCode?: string; automaticIds?: string[] },
+      automaticIds,
+    }: { storeId: string; discountCode?: string; automaticIds: string[] },
   ) {
     const ofCode = discountCode
       ? inArray(
@@ -442,36 +477,28 @@ export const orderService = {
             ),
         )
       : undefined;
-    if (!(ofCode || ofAutomatic)) {
-      return;
-    }
     const held = await withTenant(organizationId, (tx) =>
       tx
         .select({ id: orderTable.id, sessionId: orderTable.stripeSessionId })
         .from(orderTable)
         .where(
           and(
-            eq(orderTable.userId, userId),
-            eq(orderTable.status, "PENDING"),
-            lt(
-              orderTable.createdAt,
-              sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`,
-            ),
-            or(ofCode, ofAutomatic),
+            replaceable(userId),
+            or(eq(orderTable.storeId, storeId), ofCode, ofAutomatic),
           ),
         ),
     );
-    await Promise.all(
+    const closed = await Promise.all(
       held.map(async ({ id, sessionId }) => {
         try {
-          if (await closeStripeCheckout(sessionId)) {
-            await this.cancelPending(sessionId, id, organizationId);
-          }
+          return (await closeStripeCheckout(sessionId)) ? [id] : [];
         } catch (error) {
           log.warn({ message: "Held order not released", id, error });
+          return [];
         }
       }),
     );
+    return closed.flat();
   },
 
   async reconcileExpired(organizationId: string, discountCode?: string) {
@@ -612,13 +639,13 @@ export const orderService = {
           return { restocked: {}, couponId: null };
         }
         await lockOrderStock(tx, id);
+        await moveUses(tx, cancelled.codeId, -1);
         const released = await moveStock(
           tx,
-          await orderStock(tx, id),
+          await orderStock(tx, [id]),
           "release",
           organizationId,
         );
-        await moveUses(tx, cancelled.codeId, -1);
         return { restocked: released, couponId: cancelled.couponId };
       },
     );
@@ -897,7 +924,7 @@ export const orderService = {
       await lockOrderStock(tx, id);
       return await moveStock(
         tx,
-        await orderStock(tx, id),
+        await orderStock(tx, [id]),
         "fulfil",
         organizationId,
       );
@@ -941,7 +968,7 @@ export const orderService = {
           moved: true,
           ...(await moveStock(
             tx,
-            await orderStock(tx, refunded.id),
+            await orderStock(tx, [refunded.id]),
             change,
             organizationId,
           )),
