@@ -8,6 +8,7 @@ import { furin, notFound, revalidateTag } from "@teyik0/furin";
 import { Elysia } from "elysia";
 
 import { api } from "./lib/api";
+import { purgeEdge } from "./lib/edge";
 import { env } from "./lib/env";
 import { shopLocales } from "./lib/locales";
 import { shopSite } from "./lib/site";
@@ -30,6 +31,7 @@ const app = new Elysia()
     await furin({
       style: "nextjs",
       site: shopSite,
+      cacheTagPurger: purgeEdge,
       i18n: {
         locales: LANGUAGE_CODES,
         resolve: async ({ site }) => {

@@ -61,6 +61,8 @@ export default $config({
   },
 });
 
+const CACHE_PURGE = "e17beae8b8cb423a99b1730f21238bed";
+
 function cloudflareTunnel() {
   const accountId = process.env.CLOUDFLARE_DEFAULT_ACCOUNT_ID as string;
   const domain = "rechop.app";
@@ -97,6 +99,37 @@ function cloudflareTunnel() {
       ttl: 1,
     });
   }
+  new cloudflare.Ruleset("rechop-shop-cache", {
+    zoneId,
+    name: "rechop-shop-cache",
+    kind: "zone",
+    phase: "http_request_cache_settings",
+    rules: [
+      {
+        ref: "shop_pages",
+        expression: `http.host eq "shop.${domain}" and not starts_with(http.request.uri.path, "/api/")`,
+        action: "set_cache_settings",
+        actionParameters: {
+          cache: true,
+          edgeTtl: { mode: "bypass_by_default" },
+          browserTtl: { mode: "respect_origin" },
+        },
+      },
+    ],
+  });
+  const purge = new cloudflare.AccountToken("rechop-purge", {
+    accountId,
+    name: "rechop-purge",
+    policies: [
+      {
+        effect: "allow",
+        permissionGroups: [{ id: CACHE_PURGE }],
+        resources: zoneId.apply((id) =>
+          JSON.stringify({ [`com.cloudflare.api.account.zone.${id}`]: "*" }),
+        ),
+      },
+    ],
+  });
   const ci = new cloudflare.ZeroTrustAccessServiceToken("rechop-ci", {
     accountId,
     name: "rechop-ci",
@@ -120,6 +153,8 @@ function cloudflareTunnel() {
       accountId,
       tunnelId: tunnel.id,
     }).token,
+    EDGE_ZONE_ID: zoneId,
+    EDGE_PURGE_TOKEN: purge.value,
     TUNNEL_SERVICE_TOKEN_ID: ci.clientId,
     TUNNEL_SERVICE_TOKEN_SECRET: ci.clientSecret,
   };

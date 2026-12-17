@@ -66,6 +66,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
    | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
    | Secret `SERVER_SSH_KEY`                                          | `infra/deploy-production` or `infra/deploy-preview`; then delete the files from your disk   |
    | Secrets `TUNNEL_SERVICE_TOKEN_ID`, `TUNNEL_SERVICE_TOKEN_SECRET` | Printed by `sst deploy`                                                                     |
+   | `Production` only: secret `EDGE_PURGE_TOKEN`, variable `EDGE_ZONE_ID` | Printed by `sst deploy`; the token can only empty the zone's cache |
    | Application secrets                                              | Those the workflow names under `Pack the release`; `APP_DATABASE_PASSWORD` in production    |
    | Secret `BETTER_AUTH_SECRET`                                      | One value per environment: with production's, a preview could forge its sessions and tokens |
    | Secret `OAUTH_PROXY_SECRET`                                      | `openssl rand -hex 32`, the same in both: previews sign in with Google through production   |
@@ -84,6 +85,7 @@ To run more API processes, add a name to `SCOPES.production.apis` in `deploy.ts`
 
 ## To know
 
+- **Cloudflare keeps the shop's public pages.** The rule `rechop-shop-cache` in `sst.config.ts` covers `shop.<domain>` and only keeps what the storefront declares public: carts and accounts are `no-store`. Each write empties the shop's pages through `cacheTagPurger` (`apps/storefront/src/lib/edge.ts`), and each deploy empties everything. The free plan gives back five purges a minute after the first 25: past that, changes leave together and may show up to 12 seconds later, and a purge that keeps failing is logged while pages expire by themselves. Previews are not cached. A merchant's own domain on this zone must be added to the rule.
 - **The tunnel's service token lasts one year.** After that the CI can no longer deploy nor roll back; what runs keeps running. Before its expiry, press "Refresh" on `rechop-ci` in Cloudflare (Zero Trust, Access, Service credentials): the value stays the same.
 - **A new `APP_DATABASE_PASSWORD` takes effect before the release that knows it.** The deploy that brings it changes the database role first: until the new release runs, about a minute later, the old one can no longer open a connection, and no release from before can be rolled back to. Change it only if it leaked, then run the "Production" workflow at a quiet time.
 - **Previews trust each other.** They share one system user, so the code of one can reach the sockets and settings of another. They cannot reach production's. Only open pull requests to people you trust with the preview secrets.
