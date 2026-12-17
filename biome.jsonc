@@ -55,4 +55,26 @@
       },
     },
   },
+  "overrides": [
+    {
+      "includes": ["**/*.tear.ts"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noBannedTypes": "off",
+            "noExcessiveCognitiveComplexity": "off",
+          },
+          "style": {
+            "noNestedTernary": "off",
+            "useConsistentTypeDefinitions": "off",
+            "useDefaultSwitchClause": "off",
+            "useDestructuring": "off",
+          },
+          "suspicious": {
+            "noEmptyBlockStatements": "off",
+          },
+        },
+      },
+    },
+  ],
 }

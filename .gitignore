@@ -5,6 +5,7 @@
 
 # Testing
 **/coverage
+**/.tear-failures
 
 # Build outputs
 **/.next/

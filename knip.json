@@ -4,7 +4,7 @@
   "ignoreBinaries": ["bombardier", "brew", "stripe"],
   "workspaces": {
     "apps/server": {
-      "entry": ["tests/**/*.test.ts", "load/*.ts"],
+      "entry": ["tests/**/*.test.ts", "tests/**/*.tear.ts", "load/*.ts"],
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "load/*.ts"]
     },
     "apps/dashboard": {
