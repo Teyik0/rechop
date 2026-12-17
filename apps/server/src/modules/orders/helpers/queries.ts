@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import type { SQLWrapper } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
 import { and, eq, gt, ilike, inArray, or, sql } from "drizzle-orm";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
@@ -16,7 +16,7 @@ import { likePattern } from "../../shared";
 import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
 import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
-import { shippingOf, shownShipping, withParcels } from "./shipping";
+import { leastAdvancedIn, shownShipping, withParcels } from "./shipping";
 
 export const now = sql`CURRENT_TIMESTAMP`;
 
@@ -182,23 +182,26 @@ export async function findMany(ids: string[], tx: Tx) {
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-export const listConditions = (
-  {
-    storeId,
-    userId,
-    status: orderStatus,
-    shipping,
-    period,
-    inventoryId,
-    discountId,
-    locationId,
-    q,
-  }: OrderModel.facetsQuery,
-  progress: SQLWrapper = shippingOf(orderTable, {
-    inventoryId,
-    locationId,
-  }),
-) => ({
+export const shippingIn = (
+  reached: SQL | undefined,
+  orderStatus: OrderModel.OrderStatus[] | undefined,
+) =>
+  and(
+    inArray(orderTable.status, orderStatus ? ["PENDING", "PAID"] : ["PAID"]),
+    reached,
+  );
+
+export const listConditions = ({
+  storeId,
+  userId,
+  status: orderStatus,
+  shipping,
+  period,
+  inventoryId,
+  discountId,
+  locationId,
+  q,
+}: OrderModel.facetsQuery) => ({
   discountId: discountId
     ? inArray(
         orderTable.id,
@@ -209,17 +212,17 @@ export const listConditions = (
       )
     : undefined,
   parcels:
-    inventoryId || locationId || shipping
-      ? withParcels({ inventoryId, locationId, shipping })
+    !shipping && (inventoryId || locationId)
+      ? withParcels({ inventoryId, locationId })
       : undefined,
   storeId: storeId ? eq(orderTable.storeId, storeId) : undefined,
   userId: userId ? eq(orderTable.userId, userId) : undefined,
   status: orderStatus && inArray(orderTable.status, orderStatus),
   shipping:
     shipping &&
-    and(
-      inArray(orderTable.status, orderStatus ? ["PENDING", "PAID"] : ["PAID"]),
-      inArray(progress, shipping),
+    shippingIn(
+      leastAdvancedIn({ inventoryId, locationId }, shipping),
+      orderStatus,
     ),
   period:
     period &&

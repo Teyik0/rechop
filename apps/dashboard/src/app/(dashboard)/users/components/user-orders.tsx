@@ -22,12 +22,10 @@ import { PAID_STATUSES, UNPAID_STATUSES } from "../../orders/constants";
 export const ORDERS_PAGE_SIZE = 10;
 
 export function UserOrders({
-  email,
   total,
   unpaid,
   userId,
 }: {
-  email: string;
   total: number;
   unpaid: number;
   userId: string;
@@ -57,7 +55,7 @@ export function UserOrders({
           {unpaid ? (
             <Link
               className="text-muted-foreground hover:text-foreground ml-auto text-xs font-normal underline-offset-2 hover:underline"
-              search={{ q: email, status: UNPAID_STATUSES }}
+              search={{ userId, status: UNPAID_STATUSES }}
               to="/orders"
             >
               {formatCount(unpaid)} unpaid

@@ -9,7 +9,7 @@ import {
 } from "../../../../drizzle/schema";
 import { HOLD_REPLACEABLE_AFTER } from "../constants";
 import { moveUses } from "./discounts";
-import { cancelParcels, lockParcels, ofOrders, shiftStock } from "./parcels";
+import { cancelParcels, lockParcels, shiftStock, unshippedOf } from "./parcels";
 import { now } from "./queries";
 
 export interface Holder {
@@ -84,7 +84,7 @@ export async function lockReplaced(tx: Tx, ids: string[]) {
     codeIds: orders.flatMap(({ codeId }) => codeId ?? []),
     couponIds: orders.flatMap(({ couponId }) => couponId ?? []),
     releasing: orderIds.length ? inArray(orderTable.id, orderIds) : undefined,
-    stock: orderIds.length ? await lockParcels(tx, ofOrders(orderIds)) : [],
+    stock: orderIds.length ? await lockParcels(tx, unshippedOf(orderIds)) : [],
   };
 }
 

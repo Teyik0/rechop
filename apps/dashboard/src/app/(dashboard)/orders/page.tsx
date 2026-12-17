@@ -82,9 +82,11 @@ import {
 export const route = defineRoute("/(dashboard)/orders/")
   .config({
     mode: "ssr",
-    query: t.Omit(OrderModel.getQuery, ["skip", "take"], {
-      additionalProperties: false,
-    }),
+    query: t.Omit(
+      OrderModel.getQuery,
+      ["skip", "take", "storeId", "locationId"],
+      { additionalProperties: false },
+    ),
   })
   .loader(({ headers: { cookie }, locale, query }) => {
     const listed = { ...query, status: shownStatuses(query) };
@@ -133,6 +135,7 @@ export const route = defineRoute("/(dashboard)/orders/")
         facets: facets.data,
         listed,
         names: {
+          customer: orders.data[0]?.user.name,
           stock: stock?.data?.name,
           discount: discount?.data?.name[await locale],
         },
@@ -213,6 +216,7 @@ interface OrdersState {
 }
 
 interface FilterNames {
+  customer?: string;
   discount?: string;
   stock?: string;
 }
@@ -403,6 +407,15 @@ function OrdersToolbar({
       </div>
       <ActiveFilters
         chips={[
+          ...(current.userId
+            ? [
+                {
+                  key: "userId",
+                  text: `Customer: ${names.customer || "no match"}`,
+                  onRemove: () => update({ userId: undefined }),
+                },
+              ]
+            : []),
           ...(current.inventoryId
             ? [
                 {
@@ -453,6 +466,7 @@ function OrdersToolbar({
             q: undefined,
             shipping: undefined,
             period: undefined,
+            userId: undefined,
             inventoryId: undefined,
             discountId: undefined,
           })
@@ -516,6 +530,7 @@ function OrdersTable({
             current.status ||
             listed.shipping ||
             listed.period ||
+            listed.userId ||
             listed.inventoryId ||
             listed.discountId
               ? "Try another search, or clear the filters."

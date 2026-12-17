@@ -111,7 +111,6 @@ export const route = defineRoute("/(dashboard)/users/$id/")
           >
             {(facets) => (
               <UserOrders
-                email={profile.email}
                 total={countOf(facets, PAID_STATUSES)}
                 unpaid={countOf(facets, UNPAID_STATUSES)}
                 userId={profile.id}

@@ -4,12 +4,12 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 
 import {
   fulfillmentTable,
-  inventoryTable,
   orderItemInventoryTable,
 } from "../../../../drizzle/schema";
 import { moveLevels } from "../../locations/helpers/levels";
 import { lockLocations } from "../../locations/helpers/queries";
 import { refreshMoved } from "../../products/helpers/listing";
+import { lockStock } from "../../products/helpers/stock";
 import { STOCK_CHANGES } from "../constants";
 
 interface Taken {
@@ -18,10 +18,11 @@ interface Taken {
   quantity: number;
 }
 
-export const ofOrders = (orderIds: string[]) =>
-  inArray(fulfillmentTable.orderId, orderIds);
-
-const unshipped = inArray(fulfillmentTable.status, ["PENDING", "PREPARED"]);
+export const unshippedOf = (orderIds: string[]) =>
+  and(
+    inArray(fulfillmentTable.orderId, orderIds),
+    inArray(fulfillmentTable.status, ["PENDING", "PREPARED"]),
+  );
 
 const takenBy = (tx: Pick<Tx, "select">, parcels: SQL | undefined) =>
   tx
@@ -51,27 +52,21 @@ export async function lockParcels(
   return await takenBy(tx, parcels);
 }
 
-async function lockStock(tx: Tx, parcels: SQL | undefined) {
-  const seen = await lockParcels(tx, parcels);
+async function lockHeld(tx: Tx, parcels: SQL | undefined) {
+  const held = await lockParcels(tx, parcels);
   await lockLocations(
     tx,
-    seen.map(({ locationId }) => locationId),
+    held.map(({ locationId }) => locationId),
   );
-  const inventoryIds = seen.flatMap(({ inventoryId }) => inventoryId ?? []);
-  if (!inventoryIds.length) {
-    return seen;
-  }
-  await tx
-    .select({ id: inventoryTable.id })
-    .from(inventoryTable)
-    .where(inArray(inventoryTable.id, inventoryIds))
-    .orderBy(asc(inventoryTable.id))
-    .for("update");
-  return await takenBy(tx, parcels);
+  await lockStock(
+    tx,
+    held.flatMap(({ inventoryId }) => inventoryId ?? []),
+  );
+  return held;
 }
 
 export const lockUnshipped = (tx: Tx, orderId: string) =>
-  lockStock(tx, and(ofOrders([orderId]), unshipped));
+  lockHeld(tx, unshippedOf([orderId]));
 
 export const shiftStock = (
   tx: Tx,
@@ -104,7 +99,7 @@ const shiftEach = <Row extends Taken>(
 export async function prepareStock(tx: Tx, fulfillmentId: string) {
   await shiftStock(
     tx,
-    await lockStock(tx, eq(fulfillmentTable.id, fulfillmentId)),
+    await lockHeld(tx, eq(fulfillmentTable.id, fulfillmentId)),
     "fulfil",
   );
 }
@@ -113,7 +108,7 @@ export async function cancelParcels(tx: Tx, orderIds: string[]) {
   await tx
     .update(fulfillmentTable)
     .set({ status: "CANCELLED" })
-    .where(and(ofOrders(orderIds), unshipped));
+    .where(unshippedOf(orderIds));
 }
 
 export async function putBack(

@@ -481,12 +481,18 @@ export const fulfillmentDrift = async ({ db }: Reader) => {
         where s."fulfillmentId" = f.id and i."orderId" = f."orderId"
       )
     union all
+    select s.id from ${orderItemInventoryTable} s
+    join ${orderItemTable} i on i.id = s."orderItemId"
+    join ${fulfillmentTable} f on f.id = s."fulfillmentId"
+    where f."orderId" <> i."orderId"
+    union all
     select i.id from ${orderItemTable} i
-    where i."parentId" is null and not exists (
-      select 1 from ${orderItemInventoryTable} s
-      join ${orderItemTable} line on line.id = s."orderItemId"
-      where line.id = i.id or line."parentId" = i.id
-    )) as drift`);
+    left join ${orderItemTable} pack on pack.id = i."parentId"
+    where not exists (select 1 from ${orderItemInventoryTable} s where s."orderItemId" = i.id)
+      and not exists (select 1 from ${orderItemTable} child where child."parentId" = i.id)
+      and (pack.id is null or pack.quantity > (
+        select coalesce(sum(s.quantity), 0) from ${orderItemInventoryTable} s where s."orderItemId" = pack.id
+      ))) as drift`);
   return rows.map(({ id }) => id);
 };
 

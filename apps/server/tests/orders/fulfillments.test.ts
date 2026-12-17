@@ -301,6 +301,61 @@ describe.concurrent("Parcels of an order", () => {
     expect(parcelAt(order, shop.far).items).toMatchObject([{ quantity: 1 }]);
   });
 
+  test("counts the units of a line exactly, however large its stock", async () => {
+    const shop = await openShop();
+    const perUnit = 100_000_001;
+    const { inventoryId } = await shop.stockAt({ near: 10 });
+    const added = await inventories({ id: inventoryId }).patch({
+      adjust: 9999 * perUnit,
+      locationId: shop.near.id,
+    });
+    expect(added.error).toBeNull();
+    const sack = await createLinkedVariant(testDb, [
+      { inventoryId, quantityPerUnit: perUnit },
+    ]);
+    const order = await shop.place([{ variantId: sack.id, quantity: 9999 }]);
+    expect(order.fulfillments).toMatchObject([{ items: [{ quantity: 9999 }] }]);
+  });
+
+  test("never counts units in the parcels of a line whose stocks are deleted", async () => {
+    const shop = await openShop();
+    const [jar, lid] = await Promise.all([
+      shop.stockAt({ near: 3 }),
+      shop.stockAt({ far: 6 }),
+    ]);
+    const set = await createLinkedVariant(testDb, [
+      { inventoryId: jar.inventoryId, quantityPerUnit: 1 },
+      { inventoryId: lid.inventoryId, quantityPerUnit: 2 },
+    ]);
+    const order = await shop.place([{ variantId: set.id, quantity: 3 }]);
+    const parts = [{ quantity: null }];
+    expect(order.fulfillments).toMatchObject([
+      { items: parts },
+      { items: parts },
+    ]);
+    for (const { id } of order.fulfillments) {
+      for (const step of [{ status: "PREPARED" }, SHIPPED] as const) {
+        // biome-ignore lint/performance/noAwaitInLoops: a parcel takes its steps one after the other
+        expect((await advance(order, id, step)).error).toBeNull();
+      }
+    }
+    for (const { productId } of [set, jar, lid]) {
+      // biome-ignore lint/performance/noAwaitInLoops: one product after the other, as a merchant does
+      expect((await products({ id: productId }).delete()).error).toBeNull();
+    }
+    const gone = await Promise.all(
+      [jar, lid].map(({ inventoryId }) =>
+        inventories({ id: inventoryId }).get(),
+      ),
+    );
+    expect(gone.map(({ status }) => status)).toEqual([404, 404]);
+    const { data: later } = await orders({ id: order.id }).get();
+    expect(later?.fulfillments).toMatchObject([
+      { items: parts },
+      { items: parts },
+    ]);
+  });
+
   test("an item without a stock joins the first parcel, or makes one at the first location of the pool", async () => {
     const shop = await openShop();
     const [pepper, card] = await Promise.all([
@@ -556,11 +611,12 @@ describe.concurrent("Parcels of an order", () => {
         { status: "CANCELLED" },
         { status: "SHIPPED" },
         { status: "SHIPPED", trackingNumber: "" },
+        { status: "SHIPPED", trackingNumber: "  " },
         { status: "DELIVERED", trackingNumber: "X" },
         { status: "PREPARED", locationId: id },
       ].map((body) => advance(order, order.fulfillmentId, body as never)),
     );
-    expect(results.map(({ status }) => status)).toEqual(new Array(7).fill(422));
+    expect(results.map(({ status }) => status)).toEqual(new Array(8).fill(422));
     const missing = await Promise.all([
       advance({ id }, order.fulfillmentId, { status: "PREPARED" }),
       advance(order, id, { status: "PREPARED" }),
@@ -681,6 +737,17 @@ describe.concurrent("Parcels of an order", () => {
         return data;
       }),
     );
+    const { data: counted } = await orders.facets.get({
+      query: { storeId, shipping: ["PENDING"] },
+    });
+    expect(counted?.status).toMatchObject({ PENDING: 1, PAID: 2 });
+    expect(
+      await ids({ storeId, shipping: ["PENDING"], status: ["PENDING"] }),
+    ).toEqual([unpaid.id]);
+    expect(await ids({ storeId, shipping: ["PENDING", "DELIVERED"] })).toEqual([
+      later.id,
+      order.id,
+    ]);
     const none = { PENDING: 0, PREPARED: 0, SHIPPED: 0, DELIVERED: 0 };
     for (const facets of [whole, nearby]) {
       expect(facets).toMatchObject({

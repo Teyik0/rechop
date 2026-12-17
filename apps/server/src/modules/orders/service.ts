@@ -100,6 +100,7 @@ import {
   listFilter,
   now,
   paidStatus,
+  shippingIn,
   shopDay,
   shopToday,
   sinceShopDay,
@@ -690,18 +691,17 @@ export const orderService = {
   }: OrderModel.facetsQuery & { organizationId: string }) {
     const { totalAmount, createdAt } = orderTable;
     const progress = shippingPerOrder({ inventoryId, locationId });
-    const {
-      status: byStatus,
-      shipping: byShipping,
-      period,
-    } = listConditions(filters, progress.shipping);
+    const { status: byStatus, period } = listConditions(filters);
     const is = (orderStatus: OrderModel.OrderStatus) =>
-      eq(orderTable.status, orderStatus);
+      and(
+        eq(orderTable.status, orderStatus),
+        filters.shipping &&
+          shippingIn(inArray(progress.shipping, filters.shipping), [
+            orderStatus,
+          ]),
+      );
     const ships = (shipping: OrderModel.ShippingStatus) =>
-      listConditions(
-        { status: filters.status, shipping: [shipping] },
-        progress.shipping,
-      ).shipping;
+      shippingIn(eq(progress.shipping, shipping), filters.status);
     const paidAnd = (shipping: OrderModel.ShippingStatus) =>
       and(paidStatus, eq(progress.shipping, shipping));
     const counted = (...where: (SQL | undefined)[]) =>
@@ -731,10 +731,10 @@ export const orderService = {
           tx
             .select({
               status: {
-                PENDING: counted(is("PENDING"), byShipping, period),
-                PAID: counted(is("PAID"), byShipping, period),
-                CANCELLED: counted(is("CANCELLED"), byShipping, period),
-                REFUNDED: counted(is("REFUNDED"), byShipping, period),
+                PENDING: counted(is("PENDING"), period),
+                PAID: counted(is("PAID"), period),
+                CANCELLED: counted(is("CANCELLED"), period),
+                REFUNDED: counted(is("REFUNDED"), period),
               },
               shipping: {
                 PENDING: counted(ships("PENDING"), byStatus, period),

@@ -246,7 +246,7 @@ export const fulfillmentStep = t.Union([
   t.ObjectClosed({ status: t.Literal("PREPARED") }),
   t.ObjectClosed({
     status: t.Literal("SHIPPED"),
-    trackingNumber: t.String({ minLength: 1, maxLength: 100 }),
+    trackingNumber: t.String({ pattern: "\\S", maxLength: 100 }),
   }),
   t.ObjectClosed({ status: t.Literal("DELIVERED") }),
 ]);

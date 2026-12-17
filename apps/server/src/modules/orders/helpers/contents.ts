@@ -24,15 +24,20 @@ function unitsPerParcel(stock: Line["stock"], ordered: number): Units {
     ...Map.groupBy(stock, ({ inventoryId }) => inventoryId).values(),
   ];
   const parcels = new Set(stock.map(({ fulfillmentId }) => fulfillmentId));
+  const untold = new Set(
+    stock
+      .filter(({ inventoryId }) => !inventoryId)
+      .map(({ fulfillmentId }) => fulfillmentId),
+  );
   return new Map(
     [...parcels].map((parcel) => {
       const [units = 0, ...others] = perStock.map(
         (rows) =>
-          (taken(rows.filter((row) => row.fulfillmentId === parcel)) *
-            ordered) /
-          taken(rows),
+          taken(rows.filter((row) => row.fulfillmentId === parcel)) /
+          (taken(rows) / ordered),
       );
       const whole =
+        untold.size < 2 &&
         units >= 1 &&
         Number.isInteger(units) &&
         others.every((other) => other === units);
@@ -42,7 +47,11 @@ function unitsPerParcel(stock: Line["stock"], ordered: number): Units {
 }
 
 function packsPerParcel(pack: Line, children: Line[]) {
-  const ready = unitsPerParcel(pack.stock, taken(pack.stock));
+  const ready = new Map(
+    [...Map.groupBy(pack.stock, ({ fulfillmentId }) => fulfillmentId)].map(
+      ([parcel, rows]) => [parcel, taken(rows)],
+    ),
+  );
   const assembled = pack.quantity - taken(pack.stock);
   const parts = children
     .filter(({ stock }) => stock.length)
