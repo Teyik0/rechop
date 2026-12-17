@@ -50,6 +50,7 @@ apps/dashboard/src/lib/stores.ts
   s_58828ac048a6fa::t_97849427ee12c9 1-8
 AGENTS.md
   s_58828ac048a6fa::t_6549586c32b5c8 21
+  s_58828ac048a6fa::t_10335885fbcc85 18
 apps/server/tests/setup.ts
   s_58828ac048a6fa::t_35f57034a21218 15,74,90
 apps/server/src/modules/discounts/errors.ts
@@ -80,6 +81,7 @@ apps/server/tests/orders/cart-wide-promotions.test.ts
   s_58828ac048a6fa::t_3eca074fe2a931 47,56
 apps/server/drizzle/20261217202113_discount_stores/snapshot.json
   s_58828ac048a6fa::t_c1647dc2fe0312 1-4,6,8-813
+  s_58828ac048a6fa::t_86799463796d0e 5,7
 apps/storefront/messages/en/cart.json
   s_58828ac048a6fa::t_faa2ca38e15968 80
 apps/server/src/modules/discounts/helpers/engine.ts
