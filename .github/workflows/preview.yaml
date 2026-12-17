@@ -51,11 +51,14 @@ jobs:
           }
           drop
           trap 'test $? = 0 || drop' EXIT
+          # The branch is cut from production, before this PR's migration: main's rules match its schema.
+          git fetch -q --depth=1 origin main
+          git show FETCH_HEAD:.github/neon/masking-rules.json > "$RUNNER_TEMP/masking-rules.json"
           id=$(jq --arg n "$STAGE" --arg admin "$ADMIN_EMAIL" --arg q "'" '{ branch_create: { branch: { name: $n } }, start_anonymization: true,
                  masking_rules: map({ database_name: "neondb", schema_name: "public" } + .
                    | if .table_name == "user" and .column_name == "email" and $admin != ""
                      then .masking_function = "pg_catalog.regexp_replace(email, \($q)^(?!\($admin | gsub("(?<c>[.+*?^$()\\[\\]{}|\\\\])"; "\\\(.c)") | gsub($q; $q + $q))$).*$\($q), \(.masking_function))"
-                     else . end) }' .github/neon/masking-rules.json \
+                     else . end) }' "$RUNNER_TEMP/masking-rules.json" \
             | neon -X POST "$NEON_API/branch_anonymized" -d @- | jq -r .branch.id)
           for _ in $(seq 60); do
             state=$(neon "$NEON_API/branches/$id/anonymized_status" | jq -r .state)
