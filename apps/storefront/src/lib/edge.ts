@@ -64,7 +64,9 @@ export const purgeEdge = EDGE_PURGE_TOKEN
       for (const shop of tags.filter((name) => name.startsWith(SHOP))) {
         waiting.add(shop);
       }
-      flushing ??= flush();
-      return flushing;
+      if (waiting.size > 0) {
+        flushing ??= flush();
+      }
+      return flushing ?? Promise.resolve();
     }
   : undefined;
