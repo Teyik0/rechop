@@ -1,7 +1,7 @@
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
-import { api } from "../../lib/api";
+import { api, shopHeaders } from "../../lib/api";
 import { authClient } from "../../lib/auth";
 import { countOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
@@ -43,7 +43,7 @@ export const route = defineRoute("/checkout/")
     }
     const last = await api.orders.get({
       query: { status: LISTED, take: 1, userId: session.data?.user.id ?? "" },
-      headers: cookie,
+      headers: { ...cookie, ...shopHeaders(site) },
     });
     return {
       cart: cart.data,

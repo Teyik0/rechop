@@ -4,7 +4,7 @@ import { useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useActionState, useEffect, useState } from "react";
 
-import { api } from "../../lib/api";
+import { api, shopHeaders } from "../../lib/api";
 import { authClient } from "../../lib/auth";
 import { formatMonth } from "../../lib/format";
 import { btn } from "../../lib/styles";
@@ -17,7 +17,7 @@ import { Security } from "./components/security";
 
 export const route = defineRoute("/account/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers, locale, redirect, request }) => {
+  .loader(async ({ headers, locale, redirect, request, site }) => {
     const cookie = { cookie: headers.cookie ?? "" };
     const session = await authClient.getSession({
       query: { disableCookieCache: true },
@@ -33,7 +33,7 @@ export const route = defineRoute("/account/")
     const orders = (async () => {
       const { data, error } = await api.orders.get({
         query: { status: LISTED, take: PAGE, userId: user.id },
-        headers: cookie,
+        headers: { ...cookie, ...shopHeaders(site) },
       });
       if (error) {
         throw error;
