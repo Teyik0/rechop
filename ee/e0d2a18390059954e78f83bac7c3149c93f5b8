@@ -1,0 +1,19 @@
+apps/server/src/modules/stores/service.ts
+  s_d2b00e285c1ff3::t_b5d5e0c7d09030 178,186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eee0d2a18390059954e78f83bac7c3149c93f5b8",
+  "prompts": {},
+  "sessions": {
+    "s_d2b00e285c1ff3": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7d60f61cffejrbrqMOBjZaxf2",
+        "model": "deepseek-v4.1-flash"
+      },
+      "human_author": "teyik0 <teyik0.fr@icloud.com>"
+    }
+  }
+}
