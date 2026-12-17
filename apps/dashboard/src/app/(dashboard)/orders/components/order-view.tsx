@@ -33,6 +33,7 @@ import {
 } from "../../../../lib/format";
 import { SHIPPING_STATUSES } from "../constants";
 import { Copyable } from "./copyable";
+import type { Refusal } from "./move-parcel";
 import { Parcels } from "./order-parcels";
 import { OrderStatusBadge, ShippingState } from "./order-status";
 
@@ -49,6 +50,11 @@ const lastChange = ({ fulfillments, updatedAt }: Order) =>
       (date) => new Date(date).getTime(),
     ),
   );
+
+const aboutOf = ({ fulfillments, number }: Order, fulfillmentId: string) =>
+  fulfillments.length > 1
+    ? `Parcel ${fulfillments.findIndex(({ id }) => id === fulfillmentId) + 1} of order #${number}`
+    : `Order #${number}`;
 
 function useLatestOrder(initial: Order) {
   const [order, setOrder] = useState(initial);
@@ -83,6 +89,22 @@ export function OrderView({ initial }: { initial: Order }) {
       toast.success(done);
     });
 
+  const refused = ({ status, value }: Refusal) => {
+    if (status === 404) {
+      toast.error(
+        "This parcel has changed since you opened it. Here is the order now.",
+      );
+    } else {
+      toastProblem(value);
+    }
+    startTransition(async () => {
+      const { data } = await api.orders({ id: order.id }).get();
+      if (data) {
+        setOrder(data);
+      }
+    });
+  };
+
   const advance = (
     fulfillmentId: string,
     body: OrderModel.fulfillmentStep,
@@ -94,11 +116,11 @@ export function OrderView({ initial }: { initial: Order }) {
         .fulfillments({ fulfillmentId })
         .patch(body);
       if (error) {
-        toastProblem(error.value);
+        refused(error);
         return;
       }
       setOrder(data);
-      toast.success(done);
+      toast.success(`${aboutOf(data, fulfillmentId)} ${done}`);
     });
 
   return (
@@ -161,7 +183,13 @@ export function OrderView({ initial }: { initial: Order }) {
       <div className="grid grid-cols-1 items-start gap-6 @3xl/main:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-6">
           {order.status === "CANCELLED" ? null : (
-            <Parcels onAdvance={advance} order={order} pending={pending} />
+            <Parcels
+              onAdvance={advance}
+              onMoved={setOrder}
+              onRefused={refused}
+              order={order}
+              pending={pending}
+            />
           )}
           <Items order={order} />
         </div>

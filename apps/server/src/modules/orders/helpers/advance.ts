@@ -1,5 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, max, sql } from "drizzle-orm";
+import { alias, QueryBuilder } from "drizzle-orm/pg-core";
 
 import { fulfillmentTable, orderTable } from "../../../../drizzle/schema";
 import { PREVIOUS_STEP } from "../constants";
@@ -11,12 +12,21 @@ import {
 } from "../errors";
 import type * as OrderModel from "../model";
 import { prepareStock } from "./parcels";
+import { now } from "./queries";
 
 const REACHED_AT = {
   PREPARED: "preparedAt",
   SHIPPED: "shippedAt",
   DELIVERED: "deliveredAt",
 } as const;
+
+const sibling = alias(fulfillmentTable, "sibling");
+
+const afterShipped = (orderId: string) =>
+  sql`greatest(clock_timestamp(), (${new QueryBuilder()
+    .select({ last: max(sibling.shippedAt) })
+    .from(sibling)
+    .where(eq(sibling.orderId, orderId))}) + interval '1 millisecond')`;
 
 export async function advanceFulfillment(
   tx: Tx,
@@ -27,7 +37,7 @@ export async function advanceFulfillment(
     .select({ status: orderTable.status })
     .from(orderTable)
     .where(eq(orderTable.id, id))
-    .for("share");
+    .for(step.status === "SHIPPED" ? "no key update" : "share");
   if (!order) {
     return new OrderNotFound();
   }
@@ -51,7 +61,11 @@ export async function advanceFulfillment(
   }
   await tx
     .update(fulfillmentTable)
-    .set({ ...step, [REACHED_AT[step.status]]: sql`CURRENT_TIMESTAMP` })
+    .set({
+      ...step,
+      [REACHED_AT[step.status]]:
+        step.status === "SHIPPED" ? afterShipped(id) : now,
+    })
     .where(parcel);
   if (step.status === "PREPARED") {
     await prepareStock(tx, fulfillmentId);

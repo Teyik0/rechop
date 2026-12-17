@@ -1,53 +1,43 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
-import { originOf } from "@rechop/server/lib/hosts/origins";
-import { inventoryRouter } from "@rechop/server/modules/inventories";
 import { localeRouter } from "@rechop/server/modules/locales";
-import {
-  locationRouter,
-  stockPoolRouter,
-} from "@rechop/server/modules/locations";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
-import { productsRouter } from "@rechop/server/modules/products";
-import { storeRouter } from "@rechop/server/modules/stores";
 
 import { inventoryTable } from "../../drizzle/schema";
-import { priced, spiceWorldStoreId, testDb } from "../setup";
+import { spiceWorldStoreId, testDb } from "../setup";
 import { lastEmailTo, sentEmails } from "../utils/auth-services";
 import {
   createLinkedVariant,
   createSession,
   createSessionCookie,
-  createShopper,
   createTestOrder,
   createTestUser,
-  createTestVariant,
   expectDefined,
   expectNoDrift,
-  file,
-  LOCALE,
   mockStripe,
   mockUtapi,
-  named,
-  payOrder,
   race,
-  randomLowerString,
-  shippingAddress,
-  translated,
 } from "../utils/helper";
-import { serveDomains } from "../utils/stores";
+import type { Order } from "../utils/parcels";
+import {
+  advance,
+  inventories,
+  levelsOf,
+  openShop,
+  orders,
+  parcelAt,
+  postPack,
+  products,
+  send,
+  SHIPPED,
+  splitOrder,
+} from "../utils/parcels";
 
 await mockUtapi();
 const member = { headers: { cookie: await createSessionCookie(testDb) } };
-const { inventories } = treaty(inventoryRouter, member);
-const { locations } = treaty(locationRouter, member);
 const { locales } = treaty(localeRouter, member);
-const { orders } = treaty(ordersRouter, member);
-const pools = treaty(stockPoolRouter, member)["stock-pools"];
-const { products } = treaty(productsRouter, member);
-const { stores } = treaty(storeRouter, member);
 
 let stripe: Awaited<ReturnType<typeof mockStripe>>;
 
@@ -59,129 +49,6 @@ afterAll(async () => {
   stripe.restore();
   await expectNoDrift(testDb);
 });
-
-const { data: startLocations } = await locations.get();
-const [main] = startLocations ?? [];
-expectDefined(main);
-
-const openShop = async () => {
-  const [near, far] = await Promise.all(
-    ["Proche", "Loin"].map(async (name) => {
-      const { data } = await locations.post({
-        name: `${name} ${randomLowerString(10)}`,
-      });
-      expectDefined(data);
-      return data;
-    }),
-  );
-  expectDefined(near);
-  expectDefined(far);
-  const { data: pool } = await pools.post({
-    name: `Groupe ${randomLowerString(10)}`,
-    locations: [near.id, far.id],
-  });
-  expectDefined(pool);
-  const handle = `shop-${randomLowerString(10)}`;
-  const { data: store } = await stores.post({
-    name: `Shop ${handle}`,
-    handle,
-    locales: [LOCALE],
-    defaultLocale: LOCALE,
-    currency: "EUR",
-    prices: { shareWith: spiceWorldStoreId },
-    stockPoolId: pool.id,
-  });
-  expectDefined(store);
-  await serveDomains(testDb, store.id, { add: [`${handle}.example.com`] });
-  const shopper = await createShopper(testDb);
-  const customer = shopper.shopAt(originOf(`${handle}.example.com`));
-  const place = async (
-    items: { quantity: number; variantId: string }[],
-    paid = true,
-  ) => {
-    const { data, error } = await customer.orders.checkout.post({
-      items,
-      shippingAddress,
-      locale: LOCALE,
-    });
-    expect(error).toBeNull();
-    expectDefined(data);
-    if (paid) {
-      await payOrder(data.order);
-    }
-    const { data: order } = await orders({ id: data.order.id }).get();
-    expectDefined(order);
-    return order;
-  };
-  const stockAt = async (
-    quantities: { far?: number; near?: number },
-    price = 500,
-  ) => {
-    const variant = await createTestVariant(testDb, { price, stock: 10 });
-    for (const [to, quantity] of [
-      [near.id, quantities.near],
-      [far.id, quantities.far],
-    ] as const) {
-      if (quantity) {
-        // biome-ignore lint/performance/noAwaitInLoops: two transfers of one stock wait for each other
-        const { error } = await inventories({
-          id: variant.inventoryId,
-        }).transfers.post({ from: main.id, to, quantity });
-        expect(error).toBeNull();
-      }
-    }
-    return variant;
-  };
-  return { customer, far, near, place, stockAt, store };
-};
-
-const levelsOf = async (inventoryId: string) => {
-  const { data } = await inventories({ id: inventoryId }).levels.get();
-  return Object.fromEntries(
-    (data ?? []).map(({ locationId, onHand, reserved }) => [
-      locationId,
-      { onHand, reserved },
-    ]),
-  );
-};
-
-type Order = Awaited<ReturnType<Awaited<ReturnType<typeof openShop>>["place"]>>;
-
-const parcelAt = (order: Order | null, location: { id: string }) => {
-  const parcel = order?.fulfillments.find(
-    (one) => one.location?.id === location.id,
-  );
-  expectDefined(parcel);
-  return parcel;
-};
-
-const advance = (
-  { id }: { id: string },
-  fulfillmentId: string,
-  body: OrderModel.fulfillmentStep,
-) => orders({ id }).fulfillments({ fulfillmentId }).patch(body);
-
-const SHIPPED = { status: "SHIPPED", trackingNumber: "6A123" } as const;
-
-const splitOrder = async () => {
-  const shop = await openShop();
-  const [pepper, salt] = await Promise.all([
-    shop.stockAt({ near: 3 }),
-    shop.stockAt({ far: 3 }),
-  ]);
-  const order = await shop.place([
-    { variantId: pepper.id, quantity: 2 },
-    { variantId: salt.id, quantity: 1 },
-  ]);
-  return {
-    ...shop,
-    order,
-    pepper,
-    salt,
-    nearParcel: parcelAt(order, shop.near),
-    farParcel: parcelAt(order, shop.far),
-  };
-};
 
 describe.concurrent("Parcels of an order", () => {
   test("an order served by one location is one parcel, prepared then shipped then delivered", async () => {
@@ -389,28 +256,10 @@ describe.concurrent("Parcels of an order", () => {
       shop.stockAt({ near: 2, far: 1 }),
       shop.stockAt({ near: 1, far: 1 }),
     ]);
-    const { data: pack, error } = await products.post({
-      kind: "BUNDLE",
-      translations: translated(`coffret ${randomLowerString(8)}`),
-      status: "PUBLISHED",
-      images: [
-        { position: 0, file: file(`${import.meta.dir}/../public/cumin.webp`) },
-      ],
-      variants: [
-        {
-          prices: priced(900),
-          names: named("duo"),
-          slots: [
-            { quantity: 2, options: [{ variantId: pepper.id }] },
-            { quantity: 1, options: [{ variantId: salt.id }] },
-          ],
-        },
-      ],
-    });
-    expect(error).toBeNull();
-    expectDefined(pack);
-    const [variant] = pack.variants;
-    expectDefined(variant);
+    const variant = await postPack([
+      { quantity: 2, options: [{ variantId: pepper.id }] },
+      { quantity: 1, options: [{ variantId: salt.id }] },
+    ]);
 
     const whole = await shop.place([{ variantId: variant.id, quantity: 1 }]);
     expect(whole.fulfillments).toHaveLength(1);
@@ -418,12 +267,7 @@ describe.concurrent("Parcels of an order", () => {
       { orderItemId: whole.items[0]?.id, quantity: 1 },
     ]);
 
-    const moved = await inventories({ id: pepper.inventoryId }).transfers.post({
-      from: main.id,
-      to: shop.near.id,
-      quantity: 1,
-    });
-    expect(moved.error).toBeNull();
+    await send(pepper, shop.near, 1);
     const split = await shop.place([{ variantId: variant.id, quantity: 1 }]);
     const children = new Set(
       split.items.flatMap((item) => item.children.map(({ id }) => id)),

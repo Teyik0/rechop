@@ -82,7 +82,15 @@ const runsOf = (steps: OrderModel.ShippingStatus[]) =>
     ];
   });
 
-export const leastAdvancedIn = (
+export const shippingAt = (
+  scope: ParcelScope,
+  steps: OrderModel.ShippingStatus[],
+) =>
+  scope.locationId
+    ? hasParcel(scope, inArray(fulfillmentTable.status, steps))
+    : leastAdvancedIn(scope, steps);
+
+const leastAdvancedIn = (
   scope: ParcelScope,
   steps: OrderModel.ShippingStatus[],
 ) =>
@@ -95,16 +103,30 @@ export const leastAdvancedIn = (
     ),
   );
 
-export const shippingPerOrder = (scope: ParcelScope) =>
-  new QueryBuilder()
+export const shippingPerOrder = (scope: ParcelScope) => {
+  const reached = (step: OrderModel.ShippingStatus) =>
+    (scope.locationId
+      ? sql<boolean>`bool_or(${fulfillmentTable.status} = ${step})`
+      : sql<boolean>`${leastAdvanced} = ${step}`
+    ).as(step);
+  return new QueryBuilder()
     .select({
       orderId: fulfillmentTable.orderId,
-      shipping: leastAdvanced.as("shipping"),
+      PENDING: reached("PENDING"),
+      PREPARED: reached("PREPARED"),
+      SHIPPED: reached("SHIPPED"),
+      DELIVERED: reached("DELIVERED"),
     })
     .from(fulfillmentTable)
     .where(active(scope))
     .groupBy(fulfillmentTable.orderId)
     .as("shippingPerOrder");
+};
+
+export const reachedIn = (
+  progress: ReturnType<typeof shippingPerOrder>,
+  steps: OrderModel.ShippingStatus[],
+) => or(...steps.map((step) => sql`${progress[step]}`));
 
 export const shownShipping = (order: typeof orderTable) =>
   sql<OrderModel.ShippingStatus | null>`case when ${order.status} = 'PAID' then (${new QueryBuilder()

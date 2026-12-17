@@ -1,0 +1,262 @@
+import type * as LocationModel from "@rechop/server/modules/locations/model";
+import type * as OrderModel from "@rechop/server/modules/orders/model";
+import { Button } from "@rechop/ui/components/button";
+import { Checkbox } from "@rechop/ui/components/checkbox";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@rechop/ui/components/dialog";
+import {
+  Field,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@rechop/ui/components/field";
+import {
+  SubmitButton,
+  submitOnce,
+  useAppForm,
+} from "@rechop/ui/components/form";
+import { ArrowLeftRightIcon } from "lucide-react";
+import type { ComponentProps } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import type { toastProblem } from "../../../../components/toaster";
+import { api } from "../../../../lib/api";
+import { formatStock } from "../../../../lib/format";
+import { ParcelItem } from "./parcel-item";
+
+type Order = OrderModel.orderResult;
+type Parcel = Order["fulfillments"][number];
+type Locations = LocationModel.locationResult[];
+
+export interface Refusal {
+  status: number;
+  value: Parameters<typeof toastProblem>[0];
+}
+
+interface Short {
+  available: number;
+  dimension: Parameters<typeof formatStock>[1];
+  inventoryId: string;
+  name: string;
+  needed: number;
+}
+
+export function MoveParcel({
+  disabled,
+  locations,
+  onMoved,
+  onRefused,
+  order,
+  parcel,
+}: Omit<ComponentProps<typeof MoveForm>, "onDone"> & { disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog onOpenChange={setOpen} open={open}>
+      <DialogTrigger
+        render={<Button disabled={disabled} type="button" variant="outline" />}
+      >
+        <ArrowLeftRightIcon data-icon="inline-start" />
+        Change Location
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-md">
+        {open ? (
+          <MoveForm
+            locations={locations}
+            onDone={() => setOpen(false)}
+            onMoved={onMoved}
+            onRefused={onRefused}
+            order={order}
+            parcel={parcel}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function MoveForm({
+  locations,
+  onDone,
+  onMoved,
+  onRefused,
+  order,
+  parcel,
+}: {
+  locations: Locations;
+  onDone: () => void;
+  onMoved: (order: Order) => void;
+  onRefused: (error: Refusal) => void;
+  order: Order;
+  parcel: Parcel;
+}) {
+  const [missing, setMissing] = useState<Short[]>([]);
+  const nameOf = (id: string) =>
+    locations.find((location) => location.id === id)?.name ??
+    "the new location";
+  const here = parcel.location?.name ?? "this location";
+  const several = parcel.items.length > 1;
+  const form = useAppForm({
+    defaultValues: {
+      locationId: "",
+      items: parcel.items.map(({ orderItemId }) => orderItemId),
+    },
+    listeners: { onChange: () => setMissing([]) },
+    onSubmit: async ({ value: { items, locationId } }) => {
+      const { data, error } = await api
+        .orders({ id: order.id })
+        .fulfillments({ fulfillmentId: parcel.id })
+        .move.post({
+          locationId,
+          ...(items.length < parcel.items.length && { items }),
+        });
+      if (error) {
+        if (error.status === 409 && "missing" in error.value) {
+          setMissing(error.value.missing);
+          return;
+        }
+        onDone();
+        onRefused(error);
+        return;
+      }
+      onDone();
+      onMoved(data);
+      toast.success(
+        `Order #${order.number}: to prepare at ${nameOf(locationId)}.`,
+      );
+    },
+  });
+
+  return (
+    <form
+      action={submitOnce(form)}
+      className="grid min-w-0 grid-cols-1 gap-5"
+      noValidate
+    >
+      <DialogHeader>
+        <DialogTitle>Change Location</DialogTitle>
+        <DialogDescription>
+          {parcel.status === "PREPARED"
+            ? `This parcel is ready. What you move goes back on the shelf at ${here}, and is to prepare again at the new location.`
+            : `The new location reserves the stock and prepares it. ${here} gets its own back.`}
+        </DialogDescription>
+      </DialogHeader>
+
+      <form.AppField name="locationId">
+        {(field) => (
+          <field.SelectField
+            items={locations.flatMap(({ id, name }) =>
+              id === parcel.location?.id ? [] : [{ label: name, value: id }],
+            )}
+            label="New Location"
+            placeholder="Pick a location"
+          />
+        )}
+      </form.AppField>
+
+      {several ? (
+        <form.Field name="items">
+          {(field) => (
+            <FieldSet>
+              <FieldLegend variant="label">Items to Move</FieldLegend>
+              <div
+                className="grid max-h-64 gap-3 overflow-y-auto"
+                data-slot="checkbox-group"
+              >
+                {parcel.items.map((item) => {
+                  const id = `move-${parcel.id}-${item.orderItemId}`;
+                  return (
+                    <Field key={item.orderItemId} orientation="horizontal">
+                      <Checkbox
+                        checked={field.state.value.includes(item.orderItemId)}
+                        id={id}
+                        onCheckedChange={(checked) =>
+                          field.handleChange((picked) =>
+                            checked
+                              ? [...picked, item.orderItemId]
+                              : picked.filter(
+                                  (one) => one !== item.orderItemId,
+                                ),
+                          )
+                        }
+                      />
+                      <FieldLabel className="font-normal" htmlFor={id}>
+                        <ParcelItem item={item} />
+                      </FieldLabel>
+                    </Field>
+                  );
+                })}
+              </div>
+            </FieldSet>
+          )}
+        </form.Field>
+      ) : null}
+
+      <form.Subscribe selector={(state) => state.values}>
+        {({ items, locationId }) => {
+          const joins = order.fulfillments.some(
+            ({ location, status }) =>
+              status === "PENDING" && location?.id === locationId,
+          );
+          return (
+            <>
+              <div aria-live="polite" className="empty:hidden">
+                {missing.length ? (
+                  <div className="bg-destructive/10 grid grid-cols-1 gap-1.5 rounded-md px-3 py-2.5">
+                    <p className="text-destructive font-medium">
+                      {nameOf(locationId)} is short of stock. Nothing moved.
+                    </p>
+                    <ul className="grid grid-cols-1 gap-1 tabular-nums">
+                      {missing.map((stock) => (
+                        <li
+                          className="flex justify-between gap-3"
+                          key={stock.inventoryId}
+                        >
+                          <span className="min-w-0 first-letter:uppercase">
+                            {stock.name}
+                          </span>
+                          <span className="text-muted-foreground shrink-0">
+                            {formatStock(stock.needed, stock.dimension)} needed,{" "}
+                            {formatStock(stock.available, stock.dimension)} free
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                {joins && !missing.length ? (
+                  <p className="bg-muted rounded-md px-3 py-2.5">
+                    {nameOf(locationId)} already prepares a parcel of this
+                    order: these items join it.
+                  </p>
+                ) : null}
+              </div>
+              <DialogFooter>
+                <DialogClose
+                  render={<Button type="button" variant="outline" />}
+                >
+                  Cancel
+                </DialogClose>
+                <SubmitButton
+                  disabled={!(locationId && items.length) || missing.length > 0}
+                >
+                  {items.length < parcel.items.length && items.length
+                    ? `Move ${items.length} of ${parcel.items.length} Items`
+                    : "Move Parcel"}
+                </SubmitButton>
+              </DialogFooter>
+            </>
+          );
+        }}
+      </form.Subscribe>
+    </form>
+  );
+}

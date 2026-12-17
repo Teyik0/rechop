@@ -16,7 +16,7 @@ import { likePattern } from "../../shared";
 import { MAX_ORDER_NUMBER, ORDER_NUMBER, PERIODS } from "../constants";
 import * as OrderModel from "../model";
 import { contentsOf } from "./contents";
-import { leastAdvancedIn, shownShipping, withParcels } from "./shipping";
+import { shippingAt, shownShipping, withParcels } from "./shipping";
 
 export const now = sql`CURRENT_TIMESTAMP`;
 
@@ -69,7 +69,7 @@ const findOptions = {
       with: {
         location: { columns: { id: true as const, name: true as const } },
       },
-      orderBy: { id: "asc" as const },
+      orderBy: { shippedAt: "asc" as const, id: "asc" as const },
     },
     discounts: {
       columns: { orderId: false as const, organizationId: false as const },
@@ -220,10 +220,7 @@ export const listConditions = ({
   status: orderStatus && inArray(orderTable.status, orderStatus),
   shipping:
     shipping &&
-    shippingIn(
-      leastAdvancedIn({ inventoryId, locationId }, shipping),
-      orderStatus,
-    ),
+    shippingIn(shippingAt({ inventoryId, locationId }, shipping), orderStatus),
   period:
     period &&
     gt(orderTable.createdAt, sql`now() - ${PERIODS[period]}::interval`),

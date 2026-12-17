@@ -89,6 +89,7 @@ import {
   replaceable,
   stockIn,
 } from "./helpers/holds";
+import { moveParcel } from "./helpers/move";
 import { nextOrderNumber } from "./helpers/number";
 import { lockUnshipped, putBack, shiftStock } from "./helpers/parcels";
 import type { OrderScope } from "./helpers/queries";
@@ -108,7 +109,7 @@ import {
 } from "./helpers/queries";
 import { largestFirst } from "./helpers/sales";
 import { readStoreName, sendShipped } from "./helpers/shipped-email";
-import { shippingPerOrder } from "./helpers/shipping";
+import { reachedIn, shippingPerOrder } from "./helpers/shipping";
 import { splitParcels } from "./helpers/split";
 import { findOwnOrder } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
@@ -696,14 +697,12 @@ export const orderService = {
       and(
         eq(orderTable.status, orderStatus),
         filters.shipping &&
-          shippingIn(inArray(progress.shipping, filters.shipping), [
-            orderStatus,
-          ]),
+          shippingIn(reachedIn(progress, filters.shipping), [orderStatus]),
       );
     const ships = (shipping: OrderModel.ShippingStatus) =>
-      shippingIn(eq(progress.shipping, shipping), filters.status);
+      shippingIn(reachedIn(progress, [shipping]), filters.status);
     const paidAnd = (shipping: OrderModel.ShippingStatus) =>
-      and(paidStatus, eq(progress.shipping, shipping));
+      and(paidStatus, reachedIn(progress, [shipping]));
     const counted = (...where: (SQL | undefined)[]) =>
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
@@ -947,6 +946,33 @@ export const orderService = {
       await sendShipped(order, fulfillmentId, storeName);
     }
     return order;
+  },
+
+  async moveFulfillment({
+    id,
+    fulfillmentId,
+    organizationId,
+    to,
+  }: OrderModel.fulfillmentParams & {
+    organizationId: string;
+    to: OrderModel.moveBody;
+  }) {
+    const moved = await withTenant(organizationId, async (tx) => {
+      const restocked = await moveParcel(
+        tx,
+        { id, fulfillmentId },
+        to,
+        organizationId,
+      );
+      return restocked instanceof Error
+        ? restocked
+        : { order: (await find({ id }, tx)) ?? new OrderNotFound(), restocked };
+    });
+    if (moved instanceof Error) {
+      return moved;
+    }
+    await purge(moved.restocked);
+    return moved.order;
   },
 
   async handleOrderRefunded(stripePaymentIntentId: string, known?: string) {
