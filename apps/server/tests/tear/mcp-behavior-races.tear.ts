@@ -250,9 +250,11 @@ const openTrial = async (base: Ready, suffix: string) => {
   if (!(productRow && foreignProductRow && keyTargetRow)) {
     throw new Error("missing fixture product");
   }
-  const [pendingOrder, fulfilledOrder] = await Promise.all([
+  const [pendingOrder, paidOrder] = await Promise.all([
     createTestOrder(testDb, base.adminA.userId, "PENDING"),
-    createTestOrder(testDb, base.adminA.userId, "FULFILLED"),
+    createTestOrder(testDb, base.adminA.userId, "PAID", {
+      shipping: "PREPARED",
+    }),
   ]);
   const productRead = await a
     .products({ id: productRow.id })
@@ -298,8 +300,9 @@ const openTrial = async (base: Ready, suffix: string) => {
     },
     foreignProductId: foreignProductRow.id,
     orderShip: {
-      id: fulfilledOrder.id,
-      shippingStatus: "PENDING",
+      id: paidOrder.id,
+      fulfillmentId: paidOrder.fulfillmentId,
+      shippingStatus: "PREPARED",
       trackingNumber: null as string | null,
     },
     orderCancel: {
@@ -396,13 +399,19 @@ interface McpProductSnap {
   version: number | null;
 }
 
+interface ParcelView {
+  id: string | null;
+  status: string | null;
+  trackingNumber: string | null;
+}
+
 interface OrderViewSnap {
   http: {
     number: number | null;
     orderStatus: string | null;
-    shippingStatus: string | null;
+    parcel: ParcelView;
+    shipping: string | null;
     status: number;
-    trackingNumber: string | null;
   };
   mcp: {
     errorStatus: number | null;
@@ -410,8 +419,8 @@ interface OrderViewSnap {
     isError: boolean;
     number: number | null;
     orderStatus: string | null;
-    shippingStatus: string | null;
-    trackingNumber: string | null;
+    parcel: ParcelView;
+    shipping: string | null;
   };
 }
 
@@ -1424,7 +1433,7 @@ const actCancelOrder = async (trial: Trial): Promise<Reply> => {
   const { base, failures, orderCancel } = trial;
   const invalid = await callTool(base.tokenAWrite, "update_order_status", {
     id: orderCancel.id,
-    status: "FULFILLED",
+    status: "REFUNDED",
   });
   if (
     !(
@@ -1485,6 +1494,18 @@ const actCancelOrder = async (trial: Trial): Promise<Reply> => {
   return { op: "cancelOrder", status: 200, outcome: "ok" };
 };
 
+const parcelOf = (body: Rec | null): ParcelView => {
+  const fulfillments = Array.isArray(body?.fulfillments)
+    ? body.fulfillments
+    : [];
+  const parcel = asRecord(fulfillments[0]);
+  return {
+    id: stringField(parcel, "id"),
+    status: stringField(parcel, "status"),
+    trackingNumber: stringField(parcel, "trackingNumber"),
+  };
+};
+
 const actRaceShip = async (
   trial: Trial,
   action: Extract<Act, { op: "raceMcpShip" | "raceHttpShip" }>,
@@ -1495,19 +1516,22 @@ const actRaceShip = async (
       ? `TRACK-${trial.suffix}-M`
       : `TRACK-${trial.suffix}-H`;
   if (action.op === "raceMcpShip") {
-    const result = await callTool(base.tokenAWrite, "update_order_shipping", {
+    const result = await callTool(base.tokenAWrite, "update_fulfillment", {
       id: orderShip.id,
-      shippingStatus: "SHIPPED",
+      fulfillmentId: orderShip.fulfillmentId,
+      status: "SHIPPED",
       trackingNumber,
     });
     if (!result.isError && result.httpStatus === 200) {
-      const shippingStatus = stringField(result.body, "shippingStatus");
       const orderStatus = stringField(result.body, "status");
-      const tracking = stringField(result.body, "trackingNumber");
+      const shipping = stringField(result.body, "shipping");
+      const parcel = parcelOf(result.body);
       if (
-        shippingStatus !== "SHIPPED" ||
-        orderStatus !== "FULFILLED" ||
-        tracking !== trackingNumber
+        shipping !== "SHIPPED" ||
+        orderStatus !== "PAID" ||
+        parcel.id !== orderShip.fulfillmentId ||
+        parcel.status !== "SHIPPED" ||
+        parcel.trackingNumber !== trackingNumber
       ) {
         pushFailure(
           failures,
@@ -1517,13 +1541,13 @@ const actRaceShip = async (
         );
         return { op: action.op, status: 200, outcome: "other" };
       }
-      orderShip.shippingStatus = shippingStatus;
-      orderShip.trackingNumber = tracking;
+      orderShip.shippingStatus = "SHIPPED";
+      orderShip.trackingNumber = parcel.trackingNumber;
       return { op: action.op, status: 200, outcome: "ok" };
     }
     if (result.isError && toolErrorStatus(result) === 409) {
       const code = toolErrorCode(result);
-      if (code !== "INVALID_SHIPPING_TRANSITION") {
+      if (code !== "INVALID_FULFILLMENT_TRANSITION") {
         pushFailure(
           failures,
           "mutation",
@@ -1545,35 +1569,42 @@ const actRaceShip = async (
       outcome: "other",
     };
   }
-  const result = await trial.clients.a.orders({ id: orderShip.id }).shipping.patch({
-    shippingStatus: "SHIPPED",
-    trackingNumber,
-  });
+  const result = await trial.clients.a
+    .orders({ id: orderShip.id })
+    .fulfillments({ fulfillmentId: orderShip.fulfillmentId })
+    .patch({
+      status: "SHIPPED",
+      trackingNumber,
+    });
   if (result.status === 200 && result.data) {
+    const parcel = result.data.fulfillments[0];
     if (
-      result.data.shippingStatus !== "SHIPPED" ||
-      result.data.status !== "FULFILLED" ||
-      result.data.trackingNumber !== trackingNumber
+      !parcel ||
+      result.data.shipping !== "SHIPPED" ||
+      result.data.status !== "PAID" ||
+      parcel.id !== orderShip.fulfillmentId ||
+      parcel.status !== "SHIPPED" ||
+      parcel.trackingNumber !== trackingNumber
     ) {
       pushFailure(
         failures,
         "mutation",
         "http-ship-order-shape",
         JSON.stringify({
-          shippingStatus: result.data.shippingStatus,
+          shipping: result.data.shipping,
           status: result.data.status,
-          trackingNumber: result.data.trackingNumber,
+          parcel,
         }),
       );
       return { op: action.op, status: 200, outcome: "other" };
     }
-    orderShip.shippingStatus = result.data.shippingStatus;
-    orderShip.trackingNumber = result.data.trackingNumber;
+    orderShip.shippingStatus = "SHIPPED";
+    orderShip.trackingNumber = parcel.trackingNumber;
     return { op: action.op, status: 200, outcome: "ok" };
   }
   if (result.status === 409) {
     const code = errorCode(result.error);
-    if (code !== "INVALID_SHIPPING_TRANSITION") {
+    if (code !== "INVALID_FULFILLMENT_TRANSITION") {
       pushFailure(
         failures,
         "mutation",
@@ -1689,12 +1720,17 @@ const orderView = async (
     trial.clients.a.orders({ id }).get(),
     callTool(trial.base.tokenAWrite, "get_order", { id }),
   ]);
+  const parcel = httpResult.data?.fulfillments[0];
   return {
     http: {
       status: httpResult.status,
       orderStatus: httpResult.data?.status ?? null,
-      shippingStatus: httpResult.data?.shippingStatus ?? null,
-      trackingNumber: httpResult.data?.trackingNumber ?? null,
+      shipping: httpResult.data?.shipping ?? null,
+      parcel: {
+        id: parcel?.id ?? null,
+        status: parcel?.status ?? null,
+        trackingNumber: parcel?.trackingNumber ?? null,
+      },
       number: httpResult.data?.number ?? null,
     },
     mcp: {
@@ -1702,8 +1738,8 @@ const orderView = async (
       isError: mcpResult.isError,
       errorStatus: toolErrorStatus(mcpResult),
       orderStatus: stringField(mcpResult.body, "status"),
-      shippingStatus: stringField(mcpResult.body, "shippingStatus"),
-      trackingNumber: stringField(mcpResult.body, "trackingNumber"),
+      shipping: stringField(mcpResult.body, "shipping"),
+      parcel: parcelOf(mcpResult.body),
       number: numberField(mcpResult.body, "number"),
     },
   };
@@ -2195,16 +2231,19 @@ export default test<Act, State, { world: typeof world }>({
     );
     assert(
       ship.http.orderStatus === ship.mcp.orderStatus &&
-        ship.http.shippingStatus === ship.mcp.shippingStatus &&
-        ship.http.trackingNumber === ship.mcp.trackingNumber &&
+        ship.http.shipping === ship.mcp.shipping &&
+        ship.http.parcel.id === ship.mcp.parcel.id &&
+        ship.http.parcel.status === ship.mcp.parcel.status &&
+        ship.http.parcel.trackingNumber === ship.mcp.parcel.trackingNumber &&
         ship.http.number === ship.mcp.number &&
-        ship.http.orderStatus === "FULFILLED",
+        ship.http.orderStatus === "PAID",
       "mcp-ship-order-parity",
       JSON.stringify(ship),
     );
     assert(
-      ship.http.shippingStatus === ship.model.shippingStatus &&
-        ship.http.trackingNumber === ship.model.trackingNumber,
+      ship.http.shipping === ship.model.shippingStatus &&
+        ship.http.parcel.status === ship.model.shippingStatus &&
+        ship.http.parcel.trackingNumber === ship.model.trackingNumber,
       "mcp-ship-order-model-matches",
       JSON.stringify(ship),
     );
@@ -2218,7 +2257,11 @@ export default test<Act, State, { world: typeof world }>({
     );
     assert(
       cancel.http.orderStatus === cancel.mcp.orderStatus &&
-        cancel.http.shippingStatus === cancel.mcp.shippingStatus &&
+        cancel.http.shipping === cancel.mcp.shipping &&
+        cancel.http.parcel.id === cancel.mcp.parcel.id &&
+        cancel.http.parcel.status === cancel.mcp.parcel.status &&
+        cancel.http.parcel.trackingNumber ===
+          cancel.mcp.parcel.trackingNumber &&
         cancel.http.number === cancel.mcp.number &&
         cancel.http.orderStatus === cancel.model.status,
       "mcp-cancel-order-parity",

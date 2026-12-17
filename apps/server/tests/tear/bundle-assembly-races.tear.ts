@@ -45,6 +45,10 @@ const cumin = `${import.meta.dir}/../public/cumin.webp`;
 type ComponentKey = "a" | "b" | "box";
 type ComponentProductKey = "a" | "b";
 
+type S1SlotOption =
+  | { inventoryId: string }
+  | { variantId: string };
+
 interface S1Act {
   buyer?: 0 | 1;
   component?: ComponentKey | ComponentProductKey;
@@ -60,6 +64,11 @@ interface S1Act {
   quantity?: number;
   slot?: ComponentProductKey;
   slotId?: string;
+  slots?: {
+    id: string;
+    options: S1SlotOption[];
+    quantity: number;
+  }[];
   version?: number;
 }
 
@@ -142,6 +151,7 @@ interface S3OrderSnap extends OrderSnap {
 interface SlotSnap {
   component: string;
   id: string;
+  options: S1SlotOption[];
   quantity: number;
 }
 
@@ -334,8 +344,6 @@ const actS1 = async (
   c: Ready,
 ): Promise<Reply> => {
   if (a.op === "setSlot") {
-    const slotId = a.slotId as string;
-    const quantity = a.quantity as number;
     const version = a.version as number;
     const { data, error, status } = await c.productsApi
       .products({ id: trial.packId })
@@ -345,7 +353,7 @@ const actS1 = async (
             update: [
               {
                 id: trial.packVariantId,
-                slots: { update: [{ id: slotId, quantity }] },
+                slots: a.slots ?? [],
               },
             ],
           },
@@ -416,8 +424,8 @@ const actS2 = async (
   }
   if (a.op === "disassemble") {
     const { error, status } = await c.inventoriesApi.inventories
-      .disassembly({ variantId: trial.packVariantId })
-      .post({ quantity: a.quantity as number });
+      .assembly({ variantId: trial.packVariantId })
+      .post({ quantity: -(a.quantity as number) });
     return replyOf(status, error);
   }
   if (a.op === "sale") {
@@ -500,7 +508,11 @@ const actS3 = async (
 
 interface RawSlot {
   id: string;
-  options?: { variantId?: string | null; inventoryId?: string | null }[];
+  options?: {
+    collectionId?: string | null;
+    variantId?: string | null;
+    inventoryId?: string | null;
+  }[];
   quantity: number;
 }
 
@@ -559,7 +571,18 @@ const observeS1 = async (trial: S1Trial, c: Ready): Promise<S1Snap> => {
           : option?.variantId === trial.componentVariants.b
             ? "b"
             : "unknown";
-    return { id: slot.id, quantity: slot.quantity, component };
+    return {
+      id: slot.id,
+      options: (slot.options ?? []).flatMap(({ inventoryId, variantId }): S1SlotOption[] =>
+        inventoryId
+          ? [{ inventoryId }]
+          : variantId
+            ? [{ variantId }]
+            : [],
+      ),
+      quantity: slot.quantity,
+      component,
+    };
   });
   return {
     scenario: 0,
@@ -890,17 +913,34 @@ const shop = host<Trial, Act, Reply, Snap>({
   close: () => {},
 });
 
+const slotsWith = (
+  s: S1Snap,
+  slotId: string,
+  quantity: number,
+): {
+  id: string;
+  options: S1SlotOption[];
+  quantity: number;
+}[] =>
+  s.pack.slots.map((slot) => ({
+    id: slot.id,
+    options: slot.options,
+    quantity: slot.id === slotId ? quantity : slot.quantity,
+  }));
+
 const choicesS1 = (s: S1Snap): Choice<S1Act>[] => {
   const acts: Choice<S1Act>[] = [];
   const slotA = s.pack.slots.find((slot) => slot.component === "a");
   if (slotA) {
+    const quantity = slotA.quantity === 1 ? 2 : 1;
     acts.push(
       choice<S1Act>(
         {
           op: "setSlot",
           slot: "a",
           slotId: slotA.id,
-          quantity: slotA.quantity === 1 ? 2 : 1,
+          slots: slotsWith(s, slotA.id, quantity),
+          quantity,
           version: s.pack.version,
         },
         3,
@@ -909,13 +949,15 @@ const choicesS1 = (s: S1Snap): Choice<S1Act>[] => {
   }
   const slotB = s.pack.slots.find((slot) => slot.component === "b");
   if (slotB) {
+    const quantity = slotB.quantity === 1 ? 2 : 1;
     acts.push(
       choice<S1Act>(
         {
           op: "setSlot",
           slot: "b",
           slotId: slotB.id,
-          quantity: slotB.quantity === 1 ? 2 : 1,
+          slots: slotsWith(s, slotB.id, quantity),
+          quantity,
           version: s.pack.version,
         },
         3,

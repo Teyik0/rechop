@@ -155,9 +155,31 @@ interface S2Snap {
 
 type ComponentKey = "a" | "b" | "box";
 
+type S3SlotOption =
+  | { inventoryId: string }
+  | { variantId: string }
+  | { collectionId: string };
+
+type S3SlotSnapOption = {
+  inventoryId?: string | null;
+  variantId?: string | null;
+};
+
+type S3SlotBody = {
+  id: string;
+  options: S3SlotOption[];
+  quantity: number;
+};
+
 type S3Act =
   | { op: "sale"; buyer: 0 | 1 }
-  | { op: "setSlot"; slotId: string; quantity: number; version: number }
+  | {
+      op: "setSlot";
+      slotId: string;
+      quantity: number;
+      slots: S3SlotBody[];
+      version: number;
+    }
   | { op: "adjust"; component: ComponentKey; delta: -1 | 1 }
   | { op: "cancel"; orderId: string };
 
@@ -184,7 +206,12 @@ interface S3Snap {
     version: number;
     available: number | null;
     stockState: string;
-    slots: { id: string; quantity: number; component: string }[];
+    slots: {
+      id: string;
+      options: S3SlotSnapOption[];
+      quantity: number;
+      component: string;
+    }[];
   };
   scenario: 2;
 }
@@ -443,7 +470,7 @@ const shop = host<RaceTrial, RaceAct, RaceReply, RaceSnap>({
               update: [
                 {
                   id: trial.packVariantId,
-                  slots: { update: [{ id: a.slotId, quantity: a.quantity }] },
+                  slots: a.slots,
                 },
               ],
             },
@@ -583,7 +610,12 @@ const shop = host<RaceTrial, RaceAct, RaceReply, RaceSnap>({
             : option?.variantId === trial.componentVariants.b
               ? "b"
               : "unknown";
-      return { id: slot.id, quantity: slot.quantity, component };
+      return {
+        id: slot.id,
+        options: slot.options ?? [],
+        quantity: slot.quantity,
+        component,
+      };
     });
     return {
       scenario: 2,
@@ -666,6 +698,22 @@ const choicesS3 = (s: S3Snap, step: number): Choice<S3Act>[] => {
         op: "setSlot",
         slotId: slot.id,
         quantity: slot.quantity === 1 ? 2 : 1,
+        slots: s.pack.slots.map((candidate) => ({
+          id: candidate.id,
+          options: candidate.options.flatMap<S3SlotOption>((option) =>
+            option.variantId
+              ? [{ variantId: option.variantId }]
+              : option.inventoryId
+                ? [{ inventoryId: option.inventoryId }]
+                : [],
+          ),
+          quantity:
+            candidate.id === slot.id
+              ? slot.quantity === 1
+                ? 2
+                : 1
+              : candidate.quantity,
+        })),
         version: s.pack.version,
       }),
     );

@@ -102,9 +102,9 @@ const hashOf = (entries: string[]) =>
 
 interface SelectionSnap {
   optionId: string;
-  priceDelta: number;
   quantity: number;
   slotId: string;
+  surcharge: number;
   variantId: string | null;
 }
 
@@ -145,9 +145,9 @@ interface CartSnap {
 
 interface RawSelection {
   optionId: string;
-  priceDelta: number;
   quantity: number;
   slotId: string;
+  surcharge: number;
   variantId: string | null;
 }
 
@@ -204,9 +204,9 @@ const summarizeCart = (
           quantity: line.quantity,
           selections: line.selections.map((selection) => ({
             optionId: selection.optionId,
-            priceDelta: selection.priceDelta,
             quantity: selection.quantity,
             slotId: selection.slotId,
+            surcharge: selection.surcharge,
             variantId: selection.variantId ?? null,
           })),
           totalPrice: line.totalPrice,
@@ -584,7 +584,21 @@ interface PackFixture {
   secondSlotId: string;
   sigX: string;
   sigY: string;
+  slots: PackSlotWrite[];
   variantId: string;
+}
+
+type SlotSurcharge = { amount: number; storeId: string };
+
+type SlotOptionWrite =
+  | { collectionId: string; surcharges?: SlotSurcharge[] }
+  | { inventoryId: string; surcharges?: SlotSurcharge[] }
+  | { surcharges?: SlotSurcharge[]; variantId: string };
+
+interface PackSlotWrite {
+  id: string;
+  options: { id: string; write: SlotOptionWrite }[];
+  quantity: number;
 }
 
 interface PackViewOption {
@@ -643,12 +657,24 @@ const createPackFixture = async (suffix: string): Promise<PackFixture> => {
             quantity: 2,
             options: [
               { variantId: a.id },
-              { variantId: b.id, priceDelta: 150 },
+              {
+                variantId: b.id,
+                surcharges: [
+                  { storeId: spiceWorldStoreId, amount: 150 },
+                ],
+              },
             ],
           },
           {
             quantity: 1,
-            options: [{ collectionId: collection.id, priceDelta: 50 }],
+            options: [
+              {
+                collectionId: collection.id,
+                surcharges: [
+                  { storeId: spiceWorldStoreId, amount: 50 },
+                ],
+              },
+            ],
           },
           { quantity: 1, options: [{ inventoryId: box.id }] },
         ],
@@ -732,9 +758,61 @@ const createPackFixture = async (suffix: string): Promise<PackFixture> => {
     secondSlotId: second.id,
     sigX,
     sigY,
+    slots: [
+      {
+        id: first.id,
+        quantity: first.quantity,
+        options: [
+          { id: optionA, write: { variantId: a.id } },
+          {
+            id: optionB,
+            write: {
+              variantId: b.id,
+              surcharges: [{ storeId: spiceWorldStoreId, amount: 150 }],
+            },
+          },
+        ],
+      },
+      {
+        id: second.id,
+        quantity: second.quantity,
+        options: [
+          {
+            id: optionPicks,
+            write: {
+              collectionId: collection.id,
+              surcharges: [{ storeId: spiceWorldStoreId, amount: 50 }],
+            },
+          },
+        ],
+      },
+      {
+        id: boxed.id,
+        quantity: boxed.quantity,
+        options: [
+          {
+            id: boxed.options[0]?.id ?? "",
+            write: { inventoryId: box.id },
+          },
+        ],
+      },
+    ],
     variantId: variant.id,
   };
 };
+
+const slotsBody = (
+  pack: PackFixture,
+  change: { dropOption?: string; quantity?: number; slotId?: string } = {},
+) =>
+  pack.slots.map((slot) => ({
+    id: slot.id,
+    quantity:
+      slot.id === change.slotId ? (change.quantity ?? slot.quantity) : slot.quantity,
+    options: slot.options
+      .filter((option) => option.id !== change.dropOption)
+      .map((option) => option.write),
+  }));
 
 const packSelections = (
   pack: PackFixture,
@@ -1305,14 +1383,9 @@ const runS0Action = async (trial: S0Trial, a: S0Act): Promise<Reply> => {
             update: [
               {
                 id: trial.pack.variantId,
-                slots: {
-                  update: [
-                    {
-                      id: trial.pack.firstSlotId,
-                      options: { delete: [trial.pack.optionB] },
-                    },
-                  ],
-                },
+                slots: slotsBody(trial.pack, {
+                  dropOption: trial.pack.optionB,
+                }),
               },
             ],
           },
@@ -1330,9 +1403,10 @@ const runS0Action = async (trial: S0Trial, a: S0Act): Promise<Reply> => {
             update: [
               {
                 id: trial.pack.variantId,
-                slots: {
-                  update: [{ id: a.slotId, quantity: a.quantity }],
-                },
+                slots: slotsBody(trial.pack, {
+                  slotId: a.slotId,
+                  quantity: a.quantity,
+                }),
               },
             ],
           },
@@ -1544,9 +1618,10 @@ const runS2Action = async (trial: S2Trial, a: S2Act): Promise<Reply> => {
             update: [
               {
                 id: trial.pack.variantId,
-                slots: {
-                  update: [{ id: a.slotId, quantity: a.quantity }],
-                },
+                slots: slotsBody(trial.pack, {
+                  slotId: a.slotId,
+                  quantity: a.quantity,
+                }),
               },
             ],
           },
@@ -2902,7 +2977,7 @@ const checkScenario0 = (s: S0Snap, step: number, state: State) => {
         lineSignature(line) !== s.ids.sigX &&
         line.unitPrice ===
           s.pack.price +
-            sumBy(line.selections, (selection) => selection.priceDelta * selection.quantity) &&
+            sumBy(line.selections, (selection) => selection.surcharge * selection.quantity) &&
         line.totalPrice === line.unitPrice * line.quantity,
       "s0-step14-cart",
       JSON.stringify(s.cart),

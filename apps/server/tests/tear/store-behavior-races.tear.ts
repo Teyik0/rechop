@@ -42,6 +42,7 @@ const {
   unusedPriceListDrift,
 } = await import("../utils/drift");
 const {
+  fulfillmentTable,
   inventoryLevelTable,
   orderItemInventoryTable,
   orderItemTable,
@@ -1087,7 +1088,7 @@ const world = host<Trial, Action, Reply, Snap>({
           ? await testDb.db
               .select({
                 locale: orderTable.locale,
-                locationId: orderItemInventoryTable.locationId,
+                locationId: fulfillmentTable.locationId,
                 orderId: orderTable.id,
                 quantity: orderItemInventoryTable.quantity,
                 status: orderTable.status,
@@ -1098,6 +1099,10 @@ const world = host<Trial, Action, Reply, Snap>({
               .innerJoin(
                 orderItemInventoryTable,
                 eq(orderItemInventoryTable.orderItemId, orderItemTable.id),
+              )
+              .innerJoin(
+                fulfillmentTable,
+                eq(fulfillmentTable.id, orderItemInventoryTable.fulfillmentId),
               )
               .where(inArray(orderTable.id, fx.orderIds))
           : [];

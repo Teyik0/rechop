@@ -24,6 +24,7 @@ const {
   orderNumberDrift,
   orderDiscountDrift,
   listingDrift,
+  fulfillmentDrift,
 } = await import("../utils/drift");
 
 const PRICE = 1000;
@@ -52,7 +53,13 @@ type Act =
   | {
       op: "transition";
       orderId: string;
-      status: "FULFILLED" | "CANCELLED" | "REFUNDED";
+      status: "CANCELLED" | "REFUNDED";
+    }
+  | {
+      op: "advance";
+      fulfillmentId: string;
+      orderId: string;
+      step: "PREPARED" | "SHIPPED" | "DELIVERED";
     };
 
 interface Reply {
@@ -62,12 +69,13 @@ interface Reply {
 
 interface OrderSnap {
   closedAt: boolean;
-  fulfilledAt: boolean;
   id: string;
   number: number;
   paidAt: boolean;
+  parcelId: string;
+  parcelStatus: string;
+  shipping: string | null;
   shippingAmount: number;
-  shippingStatus: string;
   status: string;
   subtotalAmount: number;
   totalAmount: number;
@@ -89,6 +97,7 @@ interface Snap {
     orderNumber: number;
     orderDiscount: number;
     listing: number;
+    fulfillment: number;
   };
   listed: ListedOrder[];
   orders: OrderSnap[];
@@ -160,6 +169,21 @@ const shop = host<Trial, Act, Reply, Snap>({
       );
       return { status: response.status, code: null };
     }
+    if (a.op === "advance") {
+      const body =
+        a.step === "SHIPPED"
+          ? { status: "SHIPPED" as const, trackingNumber: `TRACK-${a.orderId}` }
+          : { status: a.step };
+      const { error, status } = await admin
+        .orders({ id: a.orderId })
+        .fulfillments({ fulfillmentId: a.fulfillmentId })
+        .patch(body);
+      const code =
+        error && typeof error === "object" && "value" in error
+          ? ((error.value as { code?: string } | null)?.code ?? null)
+          : null;
+      return { status: Number(status), code };
+    }
     const { error, status } = await admin
       .orders({ id: a.orderId })
       .status.patch({ status: a.status });
@@ -184,6 +208,7 @@ const shop = host<Trial, Act, Reply, Snap>({
         const { data: view, error: viewError } = await admin
           .orders({ id })
           .get();
+        const parcel = viewError ? undefined : view?.fulfillments[0];
         return {
           id,
           number: row?.number ?? -1,
@@ -195,9 +220,10 @@ const shop = host<Trial, Act, Reply, Snap>({
           shippingAmount: row?.shippingAmount ?? -1,
           totalAmount: row?.totalAmount ?? -1,
           paidAt: Boolean(row?.paidAt),
-          fulfilledAt: Boolean(row?.fulfilledAt),
           closedAt: Boolean(row?.closedAt),
-          shippingStatus: row?.shippingStatus ?? "MISSING",
+          parcelId: parcel?.id ?? "MISSING",
+          parcelStatus: parcel?.status ?? "MISSING",
+          shipping: viewError ? null : (view?.shipping ?? null),
         };
       }),
     );
@@ -220,13 +246,14 @@ const shop = host<Trial, Act, Reply, Snap>({
     if (!link) {
       throw new Error("variant without inventory");
     }
-    const [level, reserved, orderNumber, orderDiscount, listing] =
+    const [level, reserved, orderNumber, orderDiscount, listing, fulfillment] =
       await Promise.all([
         levelDrift(testDb),
         reservedDrift(testDb),
         orderNumberDrift(testDb),
         orderDiscountDrift(testDb),
         listingDrift(testDb),
+        fulfillmentDrift(testDb),
       ]);
     return {
       stock: {
@@ -241,6 +268,7 @@ const shop = host<Trial, Act, Reply, Snap>({
         orderNumber: orderNumber.length,
         orderDiscount: orderDiscount.length,
         listing: listing.length,
+        fulfillment: fulfillment.length,
       },
     };
   },
@@ -267,25 +295,26 @@ export default test<Act, {}, { shop: typeof shop }>({
           choice<Act>({ op: "paid", orderId: order.id }, 1),
         );
       } else if (order.status === "PAID") {
-        acts.push(
-          choice<Act>(
-            { op: "transition", orderId: order.id, status: "FULFILLED" },
-            1,
-          ),
-          choice<Act>(
-            { op: "transition", orderId: order.id, status: "FULFILLED" },
-            1,
-          ),
-          choice<Act>(
-            { op: "transition", orderId: order.id, status: "REFUNDED" },
-            1,
-          ),
-          choice<Act>(
-            { op: "transition", orderId: order.id, status: "REFUNDED" },
-            1,
-          ),
-        );
-      } else if (order.status === "FULFILLED") {
+        const next =
+          order.parcelStatus === "PENDING"
+            ? "PREPARED"
+            : order.parcelStatus === "PREPARED"
+              ? "SHIPPED"
+              : order.parcelStatus === "SHIPPED"
+                ? "DELIVERED"
+                : null;
+        if (next) {
+          const advance: Act = {
+            op: "advance",
+            orderId: order.id,
+            fulfillmentId: order.parcelId,
+            step: next,
+          };
+          acts.push(
+            choice<Act>(advance, 1),
+            choice<Act>(advance, 1),
+          );
+        }
         acts.push(
           choice<Act>(
             { op: "transition", orderId: order.id, status: "REFUNDED" },
@@ -322,6 +351,19 @@ export default test<Act, {}, { shop: typeof shop }>({
       );
       return;
     }
+    if (action.op === "advance") {
+      if (reply.status === 200) {
+        return;
+      }
+      assert(
+        reply.status === 409 &&
+          (reply.code === "ORDER_NOT_PAID" ||
+            reply.code === "INVALID_FULFILLMENT_TRANSITION"),
+        "advance-conflict-code",
+        `advance ${action.step} conflict code ${String(reply.code)}`,
+      );
+      return;
+    }
     if (reply.status === 200) {
       return;
     }
@@ -332,8 +374,8 @@ export default test<Act, {}, { shop: typeof shop }>({
     );
     assert(
       reply.code === "INVALID_STATUS_TRANSITION" ||
-        reply.code === "ORDER_STATUS_CHANGED" ||
-        reply.code === "ORDER_REQUIRES_REFUND",
+        reply.code === "ORDER_REQUIRES_REFUND" ||
+        reply.code === "ORDER_ALREADY_PAID",
       "transition-conflict-code",
       `transition ${action.status} conflict code ${String(reply.code)}`,
     );
@@ -347,22 +389,25 @@ export default test<Act, {}, { shop: typeof shop }>({
     assert(s.stock.onHand >= s.stock.reserved, "reserved-within-on-hand");
     assert(s.stock.onHand <= INITIAL_STOCK, "on-hand-never-above-initial");
 
-    const open = orders.filter(
-      (order) => order.status === "PENDING" || order.status === "PAID",
+    const openParcels = orders.filter(
+      (order) => order.parcelStatus === "PENDING",
     ).length;
     assert(
-      s.stock.reserved === open * QUANTITY,
-      "reserved-matches-open-orders",
-      `reserved ${s.stock.reserved} vs open ${open}`,
+      s.stock.reserved === openParcels * QUANTITY,
+      "reserved-matches-pending-parcels",
+      `reserved ${s.stock.reserved} vs pending ${openParcels}`,
     );
 
-    const fulfilledNow = orders.filter(
-      (order) => order.status === "FULFILLED" && order.fulfilledAt,
+    const takenNow = orders.filter(
+      (order) =>
+        order.parcelStatus === "PREPARED" ||
+        order.parcelStatus === "SHIPPED" ||
+        order.parcelStatus === "DELIVERED",
     ).length;
-    const expectedOnHand = INITIAL_STOCK - fulfilledNow * QUANTITY;
+    const expectedOnHand = INITIAL_STOCK - takenNow * QUANTITY;
     assert(
       s.stock.onHand === expectedOnHand,
-      "on-hand-matches-fulfilled-orders",
+      "on-hand-matches-prepared-parcels",
       `onHand ${s.stock.onHand} vs expected ${expectedOnHand}`,
     );
 
@@ -372,14 +417,20 @@ export default test<Act, {}, { shop: typeof shop }>({
       orderNumber: 0,
       orderDiscount: 0,
       listing: 0,
+      fulfillment: 0,
     });
 
+    const allowedParcels: Record<string, string[]> = {
+      PENDING: ["PENDING"],
+      PAID: ["PENDING", "PREPARED", "SHIPPED", "DELIVERED"],
+      CANCELLED: ["CANCELLED"],
+      REFUNDED: ["SHIPPED", "DELIVERED", "CANCELLED"],
+    };
     for (const order of orders) {
       assert(order.status !== "MISSING", "order-row-present", order.id);
       assert(
         order.status === "PENDING" ||
           order.status === "PAID" ||
-          order.status === "FULFILLED" ||
           order.status === "CANCELLED" ||
           order.status === "REFUNDED",
         "order-status-known",
@@ -401,9 +452,19 @@ export default test<Act, {}, { shop: typeof shop }>({
         `${order.viewTotalAmount} vs ${order.totalAmount}`,
       );
       assert(
-        order.shippingStatus === "PENDING",
-        "shipping-untouched",
-        order.shippingStatus,
+        (allowedParcels[order.status] ?? []).includes(order.parcelStatus),
+        "parcel-status-matches-order",
+        `${order.status} parcel=${order.parcelStatus}`,
+      );
+      assert(
+        order.parcelId !== "MISSING",
+        "parcel-present",
+        `${order.id} has no parcel`,
+      );
+      assert(
+        order.shipping === (order.status === "PAID" ? order.parcelStatus : null),
+        "order-shipping-matches-parcel",
+        `${order.status} parcel=${order.parcelStatus} shipping=${String(order.shipping)}`,
       );
       assert(
         order.subtotalAmount === PRICE,
@@ -428,21 +489,11 @@ export default test<Act, {}, { shop: typeof shop }>({
         "closed-at-matches-status",
         `${order.status} closedAt=${order.closedAt}`,
       );
-      const paid =
-        order.status === "PAID" ||
-        order.status === "FULFILLED" ||
-        order.status === "REFUNDED";
+      const paid = order.status === "PAID" || order.status === "REFUNDED";
       assert(
         order.paidAt === paid,
         "paid-at-matches-status",
         `${order.status} paidAt=${order.paidAt}`,
-      );
-      assert(
-        !order.fulfilledAt ||
-          order.status === "FULFILLED" ||
-          order.status === "REFUNDED",
-        "fulfilled-at-matches-status",
-        `${order.status} fulfilledAt=${order.fulfilledAt}`,
       );
     }
 

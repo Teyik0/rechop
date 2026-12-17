@@ -174,10 +174,17 @@ interface Reply {
   status: number;
 }
 
+interface ParcelSnap {
+  id: string;
+  locationId: string | null;
+  quantity: number;
+  status: string;
+}
+
 interface OrderSnap {
   id: string;
+  parcels: ParcelSnap[];
   quantity: number;
-  shipsFrom: { locationId: string; quantity: number }[];
   status: string;
 }
 
@@ -377,13 +384,64 @@ const shop = host<Trial, Act, Reply, Snap>({
       );
       return { status: response.status, code: null };
     }
-    if (a.op === "cancel" || a.op === "fulfil") {
+    if (a.op === "cancel") {
       const { error, status } = await c.ordersApi
         .orders({ id: a.orderId })
-        .status.patch({
-          status: a.op === "cancel" ? "CANCELLED" : "FULFILLED",
-        });
+        .status.patch({ status: "CANCELLED" });
       return { status: Number(status), code: problemCode(error) };
+    }
+    if (a.op === "fulfil") {
+      const read = await c.ordersApi.orders({ id: a.orderId }).get();
+      if (read.error || !read.data) {
+        return { status: Number(read.status), code: problemCode(read.error) };
+      }
+      const order = read.data;
+      const advance = async (
+        fulfillmentId: string,
+        body:
+          | { status: "PREPARED" }
+          | { status: "SHIPPED"; trackingNumber: string }
+          | { status: "DELIVERED" },
+      ): Promise<Reply | null> => {
+        const { error, status } = await c.ordersApi
+          .orders({ id: a.orderId })
+          .fulfillments({ fulfillmentId })
+          .patch(body);
+        return status === 200
+          ? null
+          : { status: Number(status), code: problemCode(error) };
+      };
+      const advanceFrom = async (index: number): Promise<Reply | null> => {
+        const parcel = order.fulfillments[index];
+        if (!parcel) {
+          return null;
+        }
+        if (parcel.status === "CANCELLED" || parcel.status === "DELIVERED") {
+          return await advanceFrom(index + 1);
+        }
+        if (parcel.status === "PENDING") {
+          const refused = await advance(parcel.id, { status: "PREPARED" });
+          if (refused) {
+            return refused;
+          }
+        }
+        if (parcel.status === "PENDING" || parcel.status === "PREPARED") {
+          const refused = await advance(parcel.id, {
+            status: "SHIPPED",
+            trackingNumber: `TRACK-${parcel.id}`,
+          });
+          if (refused) {
+            return refused;
+          }
+        }
+        const refused = await advance(parcel.id, { status: "DELIVERED" });
+        if (refused) {
+          return refused;
+        }
+        return await advanceFrom(index + 1);
+      };
+      const refused = await advanceFrom(0);
+      return refused ?? { status: 200, code: null };
     }
     if (a.op === "patchPool") {
       const { error, status } = await c.poolsApi({ stockPoolId: a.poolId }).patch(
@@ -503,19 +561,22 @@ const shop = host<Trial, Act, Reply, Snap>({
     const orders = orderResults.map((result, index): OrderSnap => {
       const id = trial.orders[index]?.id ?? "MISSING";
       if (result.error || !result.data) {
-        return { id, status: "MISSING", quantity: 0, shipsFrom: [] };
+        return { id, status: "MISSING", quantity: 0, parcels: [] };
       }
-      const { status, items } = result.data;
+      const { status, items, fulfillments } = result.data;
       return {
         id,
         status,
         quantity: items.reduce((sum, item) => sum + item.quantity, 0),
-        shipsFrom: items.flatMap((item) =>
-          item.shipsFrom.map(({ locationId, quantity }) => ({
-            locationId,
-            quantity,
-          })),
-        ),
+        parcels: fulfillments.map((parcel) => ({
+          id: parcel.id,
+          status: parcel.status,
+          locationId: parcel.location?.id ?? null,
+          quantity: parcel.items.reduce(
+            (sum, item) => sum + (item.quantity ?? 0),
+            0,
+          ),
+        })),
       };
     });
     return {
@@ -594,7 +655,12 @@ const pushOrderChoices = (s: Snap, acts: Choice<Act>[]) => {
     if (order.status === "PENDING") {
       acts.push(choice<Act>({ op: "pay", orderId: order.id }, 2));
       acts.push(choice<Act>({ op: "cancel", orderId: order.id }, 1));
-    } else if (order.status === "PAID") {
+    } else if (
+      order.status === "PAID" &&
+      order.parcels.some(
+        ({ status }) => status !== "DELIVERED" && status !== "CANCELLED",
+      )
+    ) {
       acts.push(choice<Act>({ op: "fulfil", orderId: order.id }, 2));
     }
   }
@@ -863,47 +929,82 @@ const checkSnap = (s: Snap) => {
     `inventory ${s.inventory.available}+${s.inventory.reserved}, levels ${totalOnHand}`,
   );
 
-  const allowedStatuses = new Set([
+  const allowedStatuses = new Set(["PENDING", "PAID", "CANCELLED"]);
+  const parcelStatuses = new Set([
     "PENDING",
-    "PAID",
-    "FULFILLED",
+    "PREPARED",
+    "SHIPPED",
+    "DELIVERED",
     "CANCELLED",
   ]);
+  const allowedParcels: Record<string, string[]> = {
+    PENDING: ["PENDING"],
+    PAID: ["PENDING", "PREPARED", "SHIPPED", "DELIVERED"],
+    CANCELLED: ["CANCELLED"],
+  };
   for (const order of s.orders) {
     assert(
       allowedStatuses.has(order.status),
       name("order-status-known"),
       `${order.id} ${order.status}`,
     );
-    const shipped = order.shipsFrom.reduce(
+    assert(
+      order.parcels.length > 0,
+      name("order-has-parcels"),
+      `${order.id} has no parcel`,
+    );
+    const shipped = order.parcels.reduce(
       (sum, { quantity }) => sum + quantity,
       0,
     );
     assert(
       shipped === order.quantity,
-      name("order-ships-from-matches-quantity"),
-      `${order.id} ships ${shipped}, ordered ${order.quantity}`,
+      name("order-parcels-match-quantity"),
+      `${order.id} parcels hold ${shipped}, ordered ${order.quantity}`,
     );
-    assert(
-      order.shipsFrom.every(({ quantity }) => quantity > 0),
-      name("order-ships-from-positive"),
-      `${order.id} ${JSON.stringify(order.shipsFrom)}`,
-    );
-    assert(
-      order.shipsFrom.every(({ locationId }) => locationSet.has(locationId)),
-      name("order-ships-from-alive-location"),
-      `${order.id} ${JSON.stringify(order.shipsFrom)}`,
-    );
+    for (const parcel of order.parcels) {
+      assert(
+        parcelStatuses.has(parcel.status),
+        name("parcel-status-known"),
+        `${order.id} parcel ${parcel.id} ${parcel.status}`,
+      );
+      assert(
+        (allowedParcels[order.status] ?? []).includes(parcel.status),
+        name("parcel-status-matches-order"),
+        `${order.id} ${order.status} parcel ${parcel.status}`,
+      );
+      assert(
+        parcel.quantity > 0,
+        name("order-parcels-positive"),
+        `${order.id} ${JSON.stringify(parcel)}`,
+      );
+      assert(
+        parcel.locationId !== null && locationSet.has(parcel.locationId),
+        name("order-parcels-alive-location"),
+        `${order.id} ${JSON.stringify(parcel)}`,
+      );
+    }
   }
 
   const expectedReserved = new Map<string, number>();
+  let pendingQuantity = 0;
+  let takenQuantity = 0;
   for (const order of s.orders) {
-    if (order.status === "PENDING" || order.status === "PAID") {
-      for (const { locationId, quantity } of order.shipsFrom) {
+    for (const parcel of order.parcels) {
+      const locationId = parcel.locationId ?? "MISSING";
+      if (parcel.status === "PENDING") {
         expectedReserved.set(
           locationId,
-          (expectedReserved.get(locationId) ?? 0) + quantity,
+          (expectedReserved.get(locationId) ?? 0) + parcel.quantity,
         );
+        pendingQuantity += parcel.quantity;
+      }
+      if (
+        parcel.status === "PREPARED" ||
+        parcel.status === "SHIPPED" ||
+        parcel.status === "DELIVERED"
+      ) {
+        takenQuantity += parcel.quantity;
       }
     }
   }
@@ -911,27 +1012,21 @@ const checkSnap = (s: Snap) => {
     const expected = expectedReserved.get(level.locationId) ?? 0;
     assert(
       level.reserved === expected,
-      name("reserved-matches-open-orders"),
-      `${level.locationId} level reserved ${level.reserved}, orders ${expected}`,
+      name("reserved-matches-pending-parcels"),
+      `${level.locationId} level reserved ${level.reserved}, parcels ${expected}`,
     );
   }
-  const openQuantity = s.orders
-    .filter(({ status }) => status === "PENDING" || status === "PAID")
-    .reduce((sum, { quantity }) => sum + quantity, 0);
   assert(
-    totalReserved === openQuantity,
-    name("total-reserved-matches-open-orders"),
-    `reserved ${totalReserved}, open ${openQuantity}`,
+    totalReserved === pendingQuantity,
+    name("total-reserved-matches-pending-parcels"),
+    `reserved ${totalReserved}, pending ${pendingQuantity}`,
   );
 
   if (s.scenario !== 2) {
-    const fulfilled = s.orders
-      .filter(({ status }) => status === "FULFILLED")
-      .reduce((sum, { quantity }) => sum + quantity, 0);
     assert(
-      totalOnHand === INITIAL_STOCK - fulfilled,
-      name("onhand-equals-initial-minus-fulfilled"),
-      `on hand ${totalOnHand}, initial ${INITIAL_STOCK}, fulfilled ${fulfilled}`,
+      totalOnHand === INITIAL_STOCK - takenQuantity,
+      name("onhand-equals-initial-minus-taken"),
+      `on hand ${totalOnHand}, initial ${INITIAL_STOCK}, taken ${takenQuantity}`,
     );
   }
 
@@ -1000,7 +1095,7 @@ const checkReply = (action: Act, reply: Reply) => {
       status === 409 &&
         (code === "INVALID_STATUS_TRANSITION" ||
           code === "ORDER_REQUIRES_REFUND" ||
-          code === "ORDER_STATUS_CHANGED"),
+          code === "ORDER_ALREADY_PAID"),
       "cancel-conflict-code",
       `cancel ${status} ${code ?? ""}`,
     );
@@ -1012,8 +1107,8 @@ const checkReply = (action: Act, reply: Reply) => {
     }
     assert(
       status === 409 &&
-        (code === "ORDER_STATUS_CHANGED" ||
-          code === "INVALID_STATUS_TRANSITION"),
+        (code === "ORDER_NOT_PAID" ||
+          code === "INVALID_FULFILLMENT_TRANSITION"),
       "fulfil-conflict-code",
       `fulfil ${status} ${code ?? ""}`,
     );

@@ -69,7 +69,6 @@ const MISSING_IMAGE = "00000000-0000-4000-8000-000000000004";
 const MISSING_VARIANT = "00000000-0000-4000-8000-000000000005";
 const PHASE_COUNT = 15;
 const PACK_PRICE = 1500;
-const PACK_DELTA = 100;
 const PACK_QTY = 2;
 const VARIANT_A_PRICE = 1000;
 const UNRESOLVED_CODES = [
@@ -832,7 +831,7 @@ const productsHost = host<Trial, Act, Reply, Snap>({
           slots: [
             {
               quantity: PACK_QTY,
-              options: [{ variantId: variantA.id, priceDelta: PACK_DELTA }],
+              options: [{ variantId: variantA.id }],
             },
           ],
         },
@@ -845,7 +844,7 @@ const productsHost = host<Trial, Act, Reply, Snap>({
     const pack = packFromRoute(packData);
     if (
       pack.price !== PACK_PRICE ||
-      pack.fromPrice !== PACK_PRICE + PACK_QTY * PACK_DELTA ||
+      pack.fromPrice !== PACK_PRICE ||
       pack.value !== PACK_QTY * VARIANT_A_PRICE ||
       packData.variants[0]?.available !== Math.floor(7 / PACK_QTY)
     ) {
@@ -2035,7 +2034,7 @@ const checkPack = (s: Snap) => {
   assert(
     model.status === "PUBLISHED" &&
       model.price === PACK_PRICE &&
-      model.fromPrice === PACK_PRICE + PACK_QTY * PACK_DELTA &&
+      model.fromPrice === PACK_PRICE &&
       model.value === PACK_QTY * VARIANT_A_PRICE,
     "pack-model-exact",
     `pack model ${JSON.stringify(model)}`,
@@ -2345,10 +2344,19 @@ export default test<Act, State, { products: typeof productsHost }>({
         );
         return;
       case "zeroPublishedPrices":
+        if (reply.status === 409) {
+          expectConflict(reply, action.version, "zero-published-prices");
+          return;
+        }
         assert(
-          reply.status === 400 && reply.code === "PUBLISH_PRICE_REQUIRED",
-          "zero-published-prices-400",
+          reply.status === 200 && reply.code === undefined,
+          "zero-published-prices-200",
           `status ${reply.status} code ${reply.code ?? ""}`,
+        );
+        assert(
+          reply.version === action.version + 1,
+          "zero-published-prices-version",
+          `version ${reply.version ?? -1}`,
         );
         return;
       case "patchVariantsExtend":
@@ -2572,12 +2580,29 @@ export default test<Act, State, { products: typeof productsHost }>({
         `round ${JSON.stringify(entries)}`,
       );
     } else if (phase === 4) {
+      const zeroEntries = entries.filter(
+        ({ op }) => op === "zeroPublishedPrices",
+      );
+      const zeroOk = zeroEntries.filter(({ status }) => status === 200).length;
+      const zeroConflicts = zeroEntries.filter(
+        ({ status, code }) =>
+          status === 409 && code === "VERSION_CONFLICT",
+      ).length;
       assert(
         entries.every(
-          ({ status, code }) =>
-            status === 400 && code === "PUBLISH_PRICE_REQUIRED",
+          ({ op, status, code }) =>
+            (op === "publishDraftZero" &&
+              status === 400 &&
+              code === "PUBLISH_PRICE_REQUIRED") ||
+            op === "zeroPublishedPrices",
         ),
-        "phase-4-publish-rejected",
+        "phase-4-publish-outcomes",
+        `round ${JSON.stringify(entries)}`,
+      );
+      assert(
+        zeroEntries.length === 0 ||
+          (zeroOk === 1 && zeroConflicts === zeroEntries.length - 1),
+        "phase-4-zero-prices-single-winner",
         `round ${JSON.stringify(entries)}`,
       );
     } else if (phase === 8) {
