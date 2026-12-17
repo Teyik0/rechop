@@ -3,7 +3,6 @@ import {
   and,
   count,
   eq,
-  inArray,
   isNotNull,
   isNull,
   max,
@@ -22,6 +21,7 @@ import {
   cartItemTable,
   collectionProductTable,
   discountCodeTable,
+  fulfillmentTable,
   inventoryLevelTable,
   inventoryTable,
   orderDiscountTable,
@@ -415,25 +415,21 @@ export const reservedDrift = async ({ db }: Reader) => {
   const held = db
     .select({
       inventoryId: orderItemInventoryTable.inventoryId,
-      locationId: orderItemInventoryTable.locationId,
+      locationId: fulfillmentTable.locationId,
       total: sql<number>`sum(${orderItemInventoryTable.quantity})`.as("total"),
     })
     .from(orderItemInventoryTable)
     .innerJoin(
-      orderItemTable,
-      eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
+      fulfillmentTable,
+      eq(fulfillmentTable.id, orderItemInventoryTable.fulfillmentId),
     )
-    .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
     .where(
       and(
-        inArray(orderTable.status, ["PENDING", "PAID"]),
+        eq(fulfillmentTable.status, "PENDING"),
         isNotNull(orderItemInventoryTable.inventoryId),
       ),
     )
-    .groupBy(
-      orderItemInventoryTable.inventoryId,
-      orderItemInventoryTable.locationId,
-    )
+    .groupBy(orderItemInventoryTable.inventoryId, fulfillmentTable.locationId)
     .as("held");
   const rows = await db
     .select({
@@ -453,6 +449,41 @@ export const reservedDrift = async ({ db }: Reader) => {
         sql`coalesce(${held.total}, 0)`,
       ),
     );
+  return rows.map(({ id }) => id);
+};
+
+const PARCELS_OF = {
+  PENDING: ["PENDING"],
+  PAID: ["PENDING", "PREPARED", "SHIPPED", "DELIVERED"],
+  CANCELLED: ["CANCELLED"],
+  REFUNDED: ["SHIPPED", "DELIVERED", "CANCELLED"],
+};
+
+export const fulfillmentDrift = async ({ db }: Reader) => {
+  const allowed = sql.join(
+    Object.entries(PARCELS_OF).flatMap(([order, parcels]) =>
+      parcels.map((parcel) => sql`(${order}, ${parcel})`),
+    ),
+    sql`, `,
+  );
+  const rows = await db.select({ id: sql<string>`drift.id` }).from(sql`(
+    select o.id from ${orderTable} o
+    where not exists (select 1 from ${fulfillmentTable} f where f."orderId" = o.id)
+    union all
+    select f.id from ${fulfillmentTable} f join ${orderTable} o on o.id = f."orderId"
+    where (o.status::text, f.status::text) not in (${allowed})
+      or not exists (
+        select 1 from ${orderItemInventoryTable} s
+        join ${orderItemTable} i on i.id = s."orderItemId"
+        where s."fulfillmentId" = f.id and i."orderId" = f."orderId"
+      )
+    union all
+    select i.id from ${orderItemTable} i
+    where i."parentId" is null and not exists (
+      select 1 from ${orderItemInventoryTable} s
+      join ${orderItemTable} line on line.id = s."orderItemId"
+      where line.id = i.id or line."parentId" = i.id
+    )) as drift`);
   return rows.map(({ id }) => id);
 };
 

@@ -6,6 +6,7 @@ import { authClient } from "../../lib/auth";
 import { countOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
 import { readMapsKey } from "../../lib/maps";
+import { shopperHeaders } from "../../lib/shopper";
 import { textLink } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { LISTED } from "../account/components/orders";
@@ -43,7 +44,7 @@ export const route = defineRoute("/checkout/")
     }
     const last = await api.orders.get({
       query: { status: LISTED, take: 1, userId: session.data?.user.id ?? "" },
-      headers: cookie,
+      headers: shopperHeaders(site, headers.cookie),
     });
     return {
       cart: cart.data,

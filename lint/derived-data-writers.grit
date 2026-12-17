@@ -32,6 +32,13 @@ or {
     },
     register_diagnostic(span=$call, message="InventoryLevel moves with the totals Inventory.c_onHand and c_reserved: only moveLevels writes it, and dropEmptyLevels removes the empty levels of a location being deleted")
   },
+  `$db.update(fulfillmentTable)` as $call where {
+    $call <: not within or {
+      JsFunctionDeclaration(id = `advanceFulfillment`),
+      JsFunctionDeclaration(id = `cancelParcels`)
+    },
+    register_diagnostic(span=$call, message="A parcel's status moves with its stock: only advanceFulfillment and cancelParcels update Fulfillment")
+  },
   `$db.$write(variantInventoryTable)` as $call where {
     $write <: or { `insert`, `update`, `delete` },
     $call <: not within or {

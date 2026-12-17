@@ -1,6 +1,11 @@
 import type { UnwrapSchema } from "elysia";
 
 import { discountCode } from "../discounts/model";
+import {
+  orderFulfillment,
+  shipping,
+  ShippingStatus,
+} from "../fulfillments/model";
 import { localeCode } from "../locales/model";
 import { CURRENCIES, MAX_PRICE } from "../price-lists/constants";
 import { currency, sales } from "../price-lists/model";
@@ -11,19 +16,12 @@ export const OrderStatus = t.Union(
   [
     t.Literal("PENDING"),
     t.Literal("PAID"),
-    t.Literal("FULFILLED"),
     t.Literal("CANCELLED"),
     t.Literal("REFUNDED"),
   ],
   { additionalProperties: false },
 );
 export type OrderStatus = UnwrapSchema<typeof OrderStatus>;
-
-export const ShippingStatus = t.Union(
-  [t.Literal("PENDING"), t.Literal("SHIPPED"), t.Literal("DELIVERED")],
-  { additionalProperties: false },
-);
-export type ShippingStatus = UnwrapSchema<typeof ShippingStatus>;
 
 export const OrderPeriod = t.Union([
   t.Literal("1d"),
@@ -36,8 +34,7 @@ export type OrderPeriod = UnwrapSchema<typeof OrderPeriod>;
 
 export const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   PENDING: ["CANCELLED"],
-  PAID: ["FULFILLED", "REFUNDED"],
-  FULFILLED: ["REFUNDED"],
+  PAID: ["REFUNDED"],
   CANCELLED: [],
   REFUNDED: [],
 };
@@ -134,6 +131,8 @@ export const getQuery = t.ObjectClosed({
       minItems: 1,
       maxItems: ShippingStatus.anyOf.length,
       uniqueItems: true,
+      description:
+        "Orders by their least advanced parcel, among PAID orders unless status is sent: with status PENDING, unpaid orders count as to prepare.",
     }),
   ),
   period: t.Optional(OrderPeriod),
@@ -161,10 +160,9 @@ export const facets = t.ObjectClosed({
   revenue: sales,
   previousRevenue: sales,
   paidOrders: t.Integer(),
-  toFulfil: t.Integer(),
-  oldestToFulfil: t.Nullable(t.Date()),
+  toPrepare: t.Integer(),
+  oldestToPrepare: t.Nullable(t.Date()),
   toShip: t.Integer(),
-  toShipInPeriod: t.Integer(),
   inTransit: t.Integer(),
 });
 export type facets = UnwrapSchema<typeof facets>;
@@ -204,38 +202,9 @@ export const revenue = t.ObjectClosed({
 export type revenue = UnwrapSchema<typeof revenue>;
 
 export const updateStatusBody = t.ObjectClosed({
-  status: t.Union([
-    t.Literal("FULFILLED"),
-    t.Literal("CANCELLED"),
-    t.Literal("REFUNDED"),
-  ]),
+  status: t.Union([t.Literal("CANCELLED"), t.Literal("REFUNDED")]),
 });
 export type updateStatusBody = UnwrapSchema<typeof updateStatusBody>;
-
-export const updateShippingBody = t.Union([
-  t.ObjectClosed({
-    shippingStatus: t.Literal("SHIPPED"),
-    trackingNumber: t.String({ minLength: 1 }),
-  }),
-  t.ObjectClosed({ shippingStatus: t.Literal("DELIVERED") }),
-]);
-export type updateShippingBody = UnwrapSchema<typeof updateShippingBody>;
-
-export const shipsFrom = t.ArrayUnbounded(
-  t.ObjectClosed({
-    locationId: uuid,
-    name: t.String({ description: "The location's name." }),
-    inventoryId: t.Nullable(uuid),
-    quantity: t.Integer({
-      description: "What the line took there, in the stock's own unit.",
-    }),
-  }),
-  {
-    description:
-      "Where the line's stock was reserved, one entry per stock and location. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across locations when none still holds it whole once the other lines are served. Empty for a line that tracks no stock, and for a customer reading their own order.",
-  },
-);
-export type shipsFrom = UnwrapSchema<typeof shipsFrom>;
 
 const orderLine = {
   id: uuid,
@@ -251,7 +220,6 @@ const orderLine = {
   quantity: t.Integer(),
   totalPrice: t.Integer(),
   discountAmount: t.Integer(),
-  shipsFrom,
   createdAt: t.Date(),
   updatedAt: t.Date(),
 };
@@ -312,7 +280,11 @@ export const orderResult = t.ObjectClosed({
     }),
   ),
   shippingAmount: t.Integer(),
-  shippingStatus: ShippingStatus,
+  shipping,
+  fulfillments: t.ArrayUnbounded(orderFulfillment, {
+    description:
+      "The parcels of the order, one per stock location it leaves from. The order leaves from the first location of its store's pool that holds all of it, otherwise from a few of them, and a line splits across parcels when no location still holds it whole once the other lines are served. Lines that track no stock join the first parcel.",
+  }),
   subtotalAmount: t.Integer(),
   taxAmount: t.Integer(),
   totalAmount: t.Integer(),
@@ -333,14 +305,10 @@ export const orderResult = t.ObjectClosed({
       },
     ),
   ),
-  trackingNumber: t.Nullable(t.String()),
   expiresAt: t.Date(),
   createdAt: t.Date(),
   updatedAt: t.Date(),
   paidAt: t.Nullable(t.Date()),
-  fulfilledAt: t.Nullable(t.Date()),
-  shippedAt: t.Nullable(t.Date()),
-  deliveredAt: t.Nullable(t.Date()),
   closedAt: t.Nullable(t.Date()),
 });
 export type orderResult = UnwrapSchema<typeof orderResult>;

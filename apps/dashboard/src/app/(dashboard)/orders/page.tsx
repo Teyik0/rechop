@@ -56,13 +56,11 @@ import {
   formatAgo,
   formatAmounts,
   formatCount,
-  label,
 } from "../../../lib/format";
 import { OrderRow } from "./components/order-row";
 import {
-  countAll,
+  countOf,
   isOverdue,
-  isShippable,
   OrderStatusBadge,
   ShippingState,
 } from "./components/order-status";
@@ -70,11 +68,13 @@ import {
   DATE_SORTS,
   NUMBER_SIGN,
   PAGE_SIZE,
+  PAID_STATUSES,
   PERIOD_KEYS,
   PERIODS,
   SHIPPING,
   SHIPPING_STATUSES,
   SORTS,
+  STATUS,
   STATUSES,
   TOTAL_SORTS,
 } from "./constants";
@@ -87,7 +87,7 @@ export const route = defineRoute("/(dashboard)/orders/")
     }),
   })
   .loader(({ headers: { cookie }, locale, query }) => {
-    const listed = { ...query };
+    const listed = { ...query, status: shownStatuses(query) };
     const list = (async () => {
       const [orders, facets, stock, discount] = await Promise.all([
         api.orders.get.live({
@@ -151,10 +151,13 @@ const toQ = (value: string) =>
   value.trim().replace(NUMBER_SIGN, "") || undefined;
 type OrdersQuery = Omit<OrderModel.getQuery, "skip" | "take">;
 
+const shownStatuses = ({ q, status }: OrdersQuery) =>
+  status ?? (q ? undefined : PAID_STATUSES);
+
 function statsOf(
   facets: OrderModel.facets,
 ): ComponentProps<typeof Stats>["items"] {
-  const oldest = facets.oldestToFulfil;
+  const oldest = facets.oldestToPrepare;
   const [only, ...others] = facets.revenue;
   const before = facets.previousRevenue.find(
     ({ currency }) => currency === only?.currency,
@@ -176,8 +179,8 @@ function statsOf(
       hint: `${formatCount(facets.paidOrders)} paid`,
     },
     {
-      label: "To Fulfil",
-      value: formatCount(facets.toFulfil),
+      label: "To Prepare",
+      value: formatCount(facets.toPrepare),
       hint: oldest ? `oldest ${formatAgo(oldest)}` : undefined,
       tone: isOverdue(oldest) ? "warning" : undefined,
     },
@@ -203,11 +206,6 @@ const statusesOf = (values: string[]) => {
   const picked = STATUSES.filter((status) => values.includes(status));
   return picked.length ? picked : undefined;
 };
-
-const countOf = (facets: OrderModel.facets, status: OrdersQuery["status"]) =>
-  status
-    ? status.reduce((sum, picked) => sum + facets.status[picked], 0)
-    : countAll(facets);
 
 interface OrdersState {
   facets: OrderModel.facets;
@@ -264,7 +262,7 @@ function StatusFilter({ facets, state: [current, update] }: OrdersState) {
             update({ status: toggled(current.status, status, checked) })
           }
         >
-          {label(status)}
+          {STATUS[status]}
           <MenuCount value={facets.status[status]} />
         </DropdownMenuCheckboxItem>
       ))}
@@ -328,13 +326,10 @@ function OrdersToolbar({
   state,
 }: OrdersState & { names: FilterNames }) {
   const [current, update] = state;
-  const all = countAll(facets);
-  const shown = countOf(facets, current.status);
-  const toShip =
-    current.status?.length === 1 &&
-    current.status[0] === "FULFILLED" &&
-    current.shipping?.length === 1 &&
-    current.shipping[0] === "PENDING";
+  const all = countOf(facets, shownStatuses({ q: current.q }) ?? STATUSES);
+  const shown = countOf(facets, shownStatuses(current) ?? STATUSES);
+  const toPrepare =
+    current.shipping?.length === 1 && current.shipping[0] === "PENDING";
 
   return (
     <div className="flex flex-col gap-3">
@@ -369,7 +364,7 @@ function OrdersToolbar({
               key={status}
               value={status}
             >
-              {label(status)}
+              {status === "ALL" ? "All" : STATUS[status]}
               <span className="text-muted-foreground text-xs tabular-nums">
                 {formatCount(status === "ALL" ? all : facets.status[status])}
               </span>
@@ -465,21 +460,17 @@ function OrdersToolbar({
       >
         <span className="tabular-nums">{formatCount(shown)}</span>{" "}
         {shown === 1 ? "order" : "orders"}
-        {facets.toShipInPeriod ? (
+        {facets.shipping.PENDING && !current.status?.includes("PENDING") ? (
           <>
             {" · "}
             <Shortcut
-              active={toShip}
+              active={toPrepare}
               className="text-warning"
               onClick={() =>
-                update(
-                  toShip
-                    ? { status: undefined, shipping: undefined }
-                    : { status: ["FULFILLED"], shipping: ["PENDING"] },
-                )
+                update({ shipping: toPrepare ? undefined : ["PENDING"] })
               }
             >
-              {formatCount(facets.toShipInPeriod)} to ship
+              {formatCount(facets.shipping.PENDING)} to prepare
             </Shortcut>
           </>
         ) : null}
@@ -513,7 +504,7 @@ function OrdersTable({
       infinite.pages.flat().map((order) => [order.id, order]),
     ).values(),
   ];
-  const total = countOf(facets, listed.status);
+  const total = countOf(facets, listed.status ?? STATUSES);
 
   if (orders.length === 0 && !infinite.error) {
     return (
@@ -522,13 +513,13 @@ function OrdersTable({
           <EmptyTitle>No orders found</EmptyTitle>
           <EmptyDescription>
             {listed.q ||
-            listed.status ||
+            current.status ||
             listed.shipping ||
             listed.period ||
             listed.inventoryId ||
             listed.discountId
               ? "Try another search, or clear the filters."
-              : "Orders appear here once customers check out."}
+              : "Orders appear here once customers pay."}
           </EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -589,11 +580,7 @@ function OrdersTable({
                   <OrderStatusBadge status={order.status} />
                 </TableCell>
                 <TableCell className="hidden sm:table-cell">
-                  {isShippable(order.status) ? (
-                    <ShippingState {...order} />
-                  ) : (
-                    <span className="text-muted-foreground">—</span>
-                  )}
+                  <ShippingState {...order} />
                 </TableCell>
               </OrderRow>
             ))}

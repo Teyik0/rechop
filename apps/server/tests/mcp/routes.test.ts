@@ -6,6 +6,7 @@ import { shopMcpResource } from "@rechop/server/lib/hosts/origins";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { discountRouter } from "@rechop/server/modules/discounts";
+import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { localeRouter } from "@rechop/server/modules/locales";
 import { aiRouter } from "@rechop/server/modules/mcp";
 import { mcpPlugin, routeTools } from "@rechop/server/modules/mcp/tools";
@@ -53,6 +54,7 @@ const api = new Elysia()
   .use(productsRouter)
   .use(storeRouter)
   .use(ordersRouter)
+  .use(fulfillmentRouter)
   .use(discountRouter)
   .use(cartRouter)
   .use(echoRouter);
@@ -208,6 +210,7 @@ describe.concurrent("MCP", () => {
       "delete_product",
       "discount_facets",
       "echo",
+      "fulfillment_facets",
       "get_category",
       "get_discount",
       "get_order",
@@ -216,6 +219,7 @@ describe.concurrent("MCP", () => {
       "list_categories",
       "list_discount_codes",
       "list_discounts",
+      "list_fulfillments",
       "list_languages",
       "list_option_picks",
       "list_orders",
@@ -230,8 +234,8 @@ describe.concurrent("MCP", () => {
       "search_pack_components",
       "update_category",
       "update_discount",
+      "update_fulfillment",
       "update_language",
-      "update_order_shipping",
       "update_order_status",
       "update_product",
       "update_products",
@@ -279,10 +283,10 @@ describe.concurrent("MCP", () => {
     expect(tools.get("update_product")).not.toMatchObject({
       inputSchema: { properties: { images: { properties: { create: {} } } } },
     });
-    expect(tools.get("update_order_shipping")).toMatchObject({
+    expect(tools.get("update_fulfillment")).toMatchObject({
       inputSchema: {
-        properties: { shippingStatus: { anyOf: [{}, {}] } },
-        required: ["shippingStatus", "id"],
+        properties: { status: { anyOf: [{}, {}, {}] } },
+        required: ["id", "status"],
       },
     });
     expect(tools.get("update_category")).not.toMatchObject({
@@ -396,7 +400,9 @@ describe.concurrent("MCP", () => {
       createTestVariant(testDb),
       createTestCategory({ testDb }),
     ]);
-    const order = await createTestOrder(testDb, userId, "FULFILLED");
+    const order = await createTestOrder(testDb, userId, "PAID", {
+      shipping: "PREPARED",
+    });
     const { body: product } = await callTool(token, "get_product", {
       id: variant.productId,
       locale: LOCALE,
@@ -415,13 +421,13 @@ describe.concurrent("MCP", () => {
             update: [{ locale: LOCALE, name: "renamed spice" }],
           },
         }),
-        callTool(token, "update_order_shipping", {
-          id: order.id,
-          shippingStatus: "SHIPPED",
+        callTool(token, "update_fulfillment", {
+          id: order.fulfillmentId,
+          status: "SHIPPED",
         }),
-        callTool(token, "update_order_shipping", {
-          id: order.id,
-          shippingStatus: "SHIPPED",
+        callTool(token, "update_fulfillment", {
+          id: order.fulfillmentId,
+          status: "SHIPPED",
           trackingNumber: "TRACK-42",
         }),
         callTool(token, "update_category", {
@@ -454,7 +460,7 @@ describe.concurrent("MCP", () => {
     });
     expect(shipped).toMatchObject({
       isError: false,
-      body: { shippingStatus: "SHIPPED", trackingNumber: "TRACK-42" },
+      body: { status: "SHIPPED", trackingNumber: "TRACK-42" },
     });
     expect(recategorized).toMatchObject({
       isError: false,

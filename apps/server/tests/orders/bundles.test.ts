@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { treaty } from "@elysia/eden";
 import { stripeClient } from "@rechop/server/lib/stripe";
 import { discountRouter } from "@rechop/server/modules/discounts";
+import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import * as authPlugin from "@rechop/server/plugins/auth.plugin";
@@ -31,6 +32,7 @@ await mockUtapi();
 const headers = { cookie: await createSessionCookie(testDb) };
 const productsApi = treaty(productsRouter, { headers });
 const ordersApi = treaty(ordersRouter, { headers });
+const { fulfillments } = treaty(fulfillmentRouter, { headers });
 const discountsApi = treaty(discountRouter, { headers });
 const cumin = `${import.meta.dir}/../public/cumin.webp`;
 
@@ -320,17 +322,22 @@ describe.concurrent("Checkout of a pack", () => {
     await expectNoDrift(testDb);
   });
 
-  test("takes the stock of a fulfilled pack order off the shelf", async () => {
+  test("takes the stock of a prepared pack order off the shelf", async () => {
     const { a, b, box, variant } = await setup();
     const order = await placed([{ variantId: variant.id, quantity: 1 }]);
     expect(await send("checkout.session.completed", sessionOf(order))).toBe(
       200,
     );
-    const { data, error } = await ordersApi
-      .orders({ id: order.id })
-      .status.patch({ status: "FULFILLED" });
+    const [parcel] = order.fulfillments;
+    expectDefined(parcel);
+    const { data, error } = await fulfillments({ id: parcel.id }).patch({
+      status: "PREPARED",
+    });
     expect(error).toBeNull();
-    expect(data).toMatchObject({ status: "FULFILLED" });
+    expect(data).toMatchObject({
+      status: "PREPARED",
+      order: { shipping: "PREPARED" },
+    });
     expect(await inventory(a.inventoryId)).toEqual({ onHand: 8, reserved: 0 });
     expect(await inventory(b.inventoryId)).toEqual({ onHand: 7, reserved: 0 });
     expect(await inventory(box.id)).toEqual({ onHand: 4, reserved: 0 });

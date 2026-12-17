@@ -1,4 +1,4 @@
-import { and, count, eq, inArray, max, sql, sum } from "drizzle-orm";
+import { and, count, eq, max, sql, sum } from "drizzle-orm";
 import type { SelectedFields } from "drizzle-orm/pg-core";
 import { QueryBuilder } from "drizzle-orm/pg-core";
 
@@ -7,7 +7,6 @@ import {
   sessionTable,
   userTable,
 } from "../../../../drizzle/schema";
-import { PAID_STATUSES } from "../../orders/constants";
 import { perCurrency } from "../../orders/helpers/sales";
 import type { currency, sales } from "../../price-lists/model";
 import { banned } from "./queries";
@@ -17,10 +16,7 @@ const paidOrders = <TSelection extends SelectedFields>(selection: TSelection) =>
     .select(selection)
     .from(orderTable)
     .where(
-      and(
-        eq(orderTable.userId, userTable.id),
-        inArray(orderTable.status, PAID_STATUSES),
-      ),
+      and(eq(orderTable.userId, userTable.id), eq(orderTable.status, "PAID")),
     );
 
 export const listColumns = {
@@ -60,7 +56,7 @@ export const paidStats = new QueryBuilder()
     lastOrderAt: max(orderTable.createdAt).as("lastOrderAt"),
   })
   .from(orderTable)
-  .where(inArray(orderTable.status, PAID_STATUSES))
+  .where(eq(orderTable.status, "PAID"))
   .groupBy(orderTable.userId)
   .as("paidStats");
 
@@ -80,12 +76,7 @@ export const spentIn = (spent: currency) =>
       amount: sum(orderTable.totalAmount).as("amount"),
     })
     .from(orderTable)
-    .where(
-      and(
-        inArray(orderTable.status, PAID_STATUSES),
-        eq(orderTable.currency, spent),
-      ),
-    )
+    .where(and(eq(orderTable.status, "PAID"), eq(orderTable.currency, spent)))
     .groupBy(orderTable.userId)
     .as("spent");
 
@@ -96,7 +87,7 @@ export const spentBy = (spent: currency) =>
     .where(
       and(
         eq(orderTable.userId, userTable.id),
-        inArray(orderTable.status, PAID_STATUSES),
+        eq(orderTable.status, "PAID"),
         eq(orderTable.currency, spent),
       ),
     )}), 0)`;

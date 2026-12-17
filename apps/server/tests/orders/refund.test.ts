@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { fulfillmentRouter } from "@rechop/server/modules/fulfillments";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { orderService } from "@rechop/server/modules/orders/service";
 import { eq } from "drizzle-orm";
@@ -22,9 +23,9 @@ import {
 } from "../utils/helper";
 import { recordPurges } from "../utils/vercel";
 
-const admin = treaty(ordersRouter, {
-  headers: { cookie: await createSessionCookie(testDb) },
-});
+const headers = { cookie: await createSessionCookie(testDb) };
+const admin = treaty(ordersRouter, { headers });
+const { fulfillments } = treaty(fulfillmentRouter, { headers });
 
 describe.concurrent("order refunds", () => {
   let stripe: Awaited<ReturnType<typeof mockStripe>>;
@@ -78,18 +79,39 @@ describe.concurrent("order refunds", () => {
 
   test("keeps the stock of a shipped order out of sale", async () => {
     const { order, variant } = await paidOrder();
-    const fulfilled = await admin
-      .orders({ id: order.id })
-      .status.patch({ status: "FULFILLED" });
-    expect(fulfilled.error).toBeNull();
-    const shipped = await admin
-      .orders({ id: order.id })
-      .shipping.patch({ shippingStatus: "SHIPPED", trackingNumber: "6A123" });
+    const [parcel] = order.fulfillments;
+    expectDefined(parcel);
+    const prepared = await fulfillments({ id: parcel.id }).patch({
+      status: "PREPARED",
+    });
+    expect(prepared.error).toBeNull();
+    const shipped = await fulfillments({ id: parcel.id }).patch({
+      status: "SHIPPED",
+      trackingNumber: "6A123",
+    });
     expect(shipped.error).toBeNull();
     expect((await refund(order.id)).data).toMatchObject({
       status: "REFUNDED",
+      shipping: null,
+      fulfillments: [{ status: "SHIPPED", trackingNumber: "6A123" }],
     });
     expect(await stockOf(testDb, variant.id)).toBe(7);
+  });
+
+  test("puts the stock of a prepared parcel back on the shelf", async () => {
+    const { order, variant } = await paidOrder();
+    const [parcel] = order.fulfillments;
+    expectDefined(parcel);
+    const prepared = await fulfillments({ id: parcel.id }).patch({
+      status: "PREPARED",
+    });
+    expect(prepared.error).toBeNull();
+    expect((await refund(order.id)).data).toMatchObject({
+      status: "REFUNDED",
+      fulfillments: [{ status: "CANCELLED", preparedAt: expect.any(Date) }],
+    });
+    expect(await stockOf(testDb, variant.id)).toBe(10);
+    await expectNoDrift(testDb);
   });
 
   test("puts the stock back once when admins and the webhook refund together", async () => {
@@ -192,18 +214,6 @@ describe.concurrent("order refunds", () => {
     expect(
       await orderService.handleOrderRefunded(`pi_${crypto.randomUUID()}`),
     ).toMatchObject({ status: 404, code: "ORDER_NOT_FOUND" });
-  });
-
-  test("dates the payment and the fulfillment", async () => {
-    const { order } = await paidOrder(1);
-    const fulfilled = await admin.orders({ id: order.id }).status.patch({
-      status: "FULFILLED",
-    });
-    expectDefined(fulfilled.data);
-    const { paidAt, fulfilledAt } = fulfilled.data;
-    expectDefined(paidAt);
-    expectDefined(fulfilledAt);
-    expect(paidAt.getTime()).toBeLessThanOrEqual(fulfilledAt.getTime());
   });
 });
 

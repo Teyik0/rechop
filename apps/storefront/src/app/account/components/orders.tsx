@@ -1,3 +1,4 @@
+import type { FulfillmentStatus } from "@rechop/server/modules/fulfillments/model";
 import type {
   orderResult,
   OrderStatus,
@@ -14,17 +15,18 @@ import { Failure } from "./row";
 
 export const PAGE = 25;
 
-export const LISTED: OrderStatus[] = ["PAID", "FULFILLED", "REFUNDED"];
+export const LISTED: OrderStatus[] = ["PAID", "REFUNDED"];
 
 const STATUS = {
   PENDING: [m.account_status_pending, "text-mute"],
   PAID: [m.account_status_paid, "text-ochre"],
-  FULFILLED: [m.account_status_fulfilled, "text-ochre"],
   CANCELLED: [m.account_status_cancelled, "text-mute"],
   REFUNDED: [m.account_status_refunded, "text-mute"],
 } as const;
 
 const SHIPPING = {
+  PENDING: STATUS.PAID,
+  PREPARED: [m.account_status_prepared, "text-ochre"],
   SHIPPED: [m.account_status_shipped, "text-ochre"],
   DELIVERED: [m.account_status_delivered, "text-leaf"],
 } as const;
@@ -34,14 +36,21 @@ const CLOSED = {
   REFUNDED: m.account_order_refunded_on,
 } as const;
 
-const STEPS = [
-  ["paidAt", m.account_step_paid],
-  ["fulfilledAt", m.account_step_fulfilled],
+const PARCEL_STEPS = [
+  ["preparedAt", m.account_step_prepared],
   ["shippedAt", m.account_step_shipped],
   ["deliveredAt", m.account_step_delivered],
 ] as const;
 
-const SHIPPING_STEPS = ["PENDING", "SHIPPED", "DELIVERED"] as const;
+const PROGRESS = ["PENDING", "PREPARED", "SHIPPED", "DELIVERED"] as const;
+
+const PARCEL = {
+  PENDING: [m.account_parcel_pending, "text-ochre"],
+  PREPARED: [m.account_parcel_prepared, "text-ochre"],
+  SHIPPED: [m.account_parcel_shipped, "text-ochre"],
+  DELIVERED: [m.account_parcel_delivered, "text-leaf"],
+  CANCELLED: [m.account_parcel_cancelled, "text-mute"],
+} as const satisfies Record<FulfillmentStatus, unknown>;
 
 export function Orders({
   orders,
@@ -106,10 +115,9 @@ export function Orders({
 }
 
 function Order({ order }: { order: orderResult }) {
-  const [label, tone] =
-    order.status === "FULFILLED" && order.shippingStatus !== "PENDING"
-      ? SHIPPING[order.shippingStatus]
-      : STATUS[order.status];
+  const [label, tone] = order.shipping
+    ? SHIPPING[order.shipping]
+    : STATUS[order.status];
   const count = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
   return (
     <li className="border-line border-b">
@@ -165,10 +173,6 @@ function Order({ order }: { order: orderResult }) {
 function OrderDetail({ order }: { order: orderResult }) {
   const address = order.shippingAddress;
   const locale = useLocale();
-  const reached =
-    order.status === "FULFILLED"
-      ? 2 + SHIPPING_STEPS.indexOf(order.shippingStatus)
-      : Number(order.status === "PAID");
   return (
     <div className="grid gap-9 pt-2 pb-9">
       {order.status === "CANCELLED" || order.status === "REFUNDED" ? (
@@ -178,26 +182,9 @@ function OrderDetail({ order }: { order: orderResult }) {
           })}
         </p>
       ) : (
-        <ol className="text-label grid uppercase md:grid-cols-4">
-          {STEPS.map(([key, step], index) => {
-            const date = order[key];
-            return (
-              <li
-                className={`border-l-2 pb-3.5 pl-4 md:border-t-2 md:border-l-0 md:pt-3 md:pl-0 ${index < reached ? "border-ink" : "border-line text-mute"}`}
-                key={key}
-              >
-                {step()}
-                <span className="text-mute block text-[13px] font-normal tracking-normal normal-case">
-                  {date
-                    ? formatDate(date)
-                    : index >= reached && m.account_step_upcoming()}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        <Steps order={order} />
       )}
-      {order.trackingNumber ? <Tracking number={order.trackingNumber} /> : null}
+      <Parcels order={order} />
       <div className="grid gap-7 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] md:gap-12">
         <ul className="grid content-start gap-3.5">
           {order.items.map((item) => (
@@ -301,6 +288,95 @@ function OrderDetail({ order }: { order: orderResult }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function Steps({ order }: { order: orderResult }) {
+  const reached = order.shipping ? PROGRESS.indexOf(order.shipping) : -1;
+  const steps = [
+    { label: m.account_step_paid, date: order.paidAt, done: reached >= 0 },
+    ...PARCEL_STEPS.map(([key, label], index) => {
+      const done = index < reached;
+      const dates = order.fulfillments.flatMap((parcel) => parcel[key] ?? []);
+      return {
+        label,
+        date: done ? latest(dates) : null,
+        done,
+      };
+    }),
+  ];
+  return (
+    <ol className="text-label grid uppercase md:grid-cols-4">
+      {steps.map(({ date, done, label }) => (
+        <li
+          className={`border-l-2 pb-3.5 pl-4 md:border-t-2 md:border-l-0 md:pt-3 md:pl-0 ${done ? "border-ink" : "border-line text-mute"}`}
+          key={label()}
+        >
+          {label()}
+          <span className="text-mute block text-[13px] font-normal tracking-normal normal-case">
+            {date ? formatDate(date) : !done && m.account_step_upcoming()}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const latest = (dates: Date[]) =>
+  dates.length
+    ? new Date(Math.max(...dates.map((date) => new Date(date).getTime())))
+    : null;
+
+function Parcels({ order: { fulfillments } }: { order: orderResult }) {
+  const [only, ...others] = fulfillments;
+  if (!others.length) {
+    return only?.trackingNumber ? (
+      <Tracking number={only.trackingNumber} />
+    ) : null;
+  }
+  return (
+    <ul className="border-line grid border-t md:grid-cols-2 md:gap-x-12">
+      {fulfillments.map((parcel, index) => {
+        const [label, tone] = PARCEL[parcel.status];
+        return (
+          <li
+            className="border-line grid content-start gap-2 border-b py-4"
+            key={parcel.id}
+          >
+            <h4 className="flex items-center justify-between gap-4 tracking-[-0.01em]">
+              {m.account_parcel({
+                number: index + 1,
+                total: fulfillments.length,
+              })}
+              <span
+                className={`text-label flex items-center gap-2 uppercase before:size-[7px] before:rounded-full before:bg-current ${tone}`}
+              >
+                {label()}
+              </span>
+            </h4>
+            <ul className="text-mute grid gap-0.5 text-[13px]">
+              {parcel.items.map(
+                ({ orderItemId, productName, quantity, variantName }) => {
+                  const name = [productName, variantName]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <li key={orderItemId}>
+                      {quantity === null
+                        ? m.account_parcel_part({ name })
+                        : `${name} × ${quantity}`}
+                    </li>
+                  );
+                },
+              )}
+            </ul>
+            {parcel.trackingNumber ? (
+              <Tracking number={parcel.trackingNumber} />
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

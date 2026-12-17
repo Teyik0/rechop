@@ -38,6 +38,7 @@ import {
   collectionProductTable,
   collectionTable,
   collectionTranslationTable,
+  fulfillmentTable,
   imageTable,
   inventoryLevelTable,
   inventoryTable,
@@ -72,6 +73,7 @@ import { env } from "../src/lib/env";
 import type { Selection } from "../src/modules/carts/helpers/choices";
 import type { CartLineWrite } from "../src/modules/carts/helpers/selections";
 import { writeCartSelections } from "../src/modules/carts/helpers/selections";
+import { splitParcels } from "../src/modules/fulfillments/helpers/split";
 import { LANGUAGES } from "../src/modules/locales/model";
 import { FIRST_ORDER_NUMBER } from "../src/modules/orders/constants";
 import type { Plans } from "../src/modules/orders/helpers/bundles";
@@ -100,6 +102,7 @@ import {
   allocationDrift,
   bundleStockDrift,
   cartKeyDrift,
+  fulfillmentDrift,
   levelDrift,
   listingDrift,
   orderNumberDrift,
@@ -750,7 +753,7 @@ async function seedUsers(tx: Tx, organizationId: string) {
 }
 
 type OrderStatus = (typeof orderTable.$inferSelect)["status"];
-type ShippingStatus = (typeof orderTable.$inferSelect)["shippingStatus"];
+type FulfillmentStatus = (typeof fulfillmentTable.$inferSelect)["status"];
 const CLOSED_AFTER: Partial<Record<OrderStatus, number>> = {
   CANCELLED: 0.03,
   REFUNDED: 1,
@@ -764,12 +767,15 @@ function orderStatus(ageDays: number): OrderStatus {
   if (roll < 0.08) {
     return "CANCELLED";
   }
-  return roll < 0.14 ? "REFUNDED" : "FULFILLED";
+  return roll < 0.14 ? "REFUNDED" : "PAID";
 }
 
-function shippingOf(status: OrderStatus, ageDays: number): ShippingStatus {
-  if (status !== "FULFILLED" || ageDays < 3) {
-    return "PENDING";
+function parcelStatus(status: OrderStatus, ageDays: number): FulfillmentStatus {
+  if (status !== "PAID") {
+    return "CANCELLED";
+  }
+  if (ageDays < 3) {
+    return ageDays < 2 ? "PENDING" : "PREPARED";
   }
   return ageDays < 6 ? "SHIPPED" : "DELIVERED";
 }
@@ -780,19 +786,30 @@ function lifecycle() {
   const at = (days?: number) =>
     days === undefined ? null : new Date(createdAt.getTime() + days * DAY);
   const status = orderStatus(ageDays);
-  const shippingStatus = shippingOf(status, ageDays);
+  const shipping = parcelStatus(status, ageDays);
+  const reached = (...steps: FulfillmentStatus[]) => steps.includes(shipping);
   const paid = status !== "CANCELLED";
+  const shippedAt = at(reached("SHIPPED", "DELIVERED") ? 1.5 : undefined);
   return {
     ageDays,
-    status,
-    shippingStatus,
-    createdAt,
-    expiresAt: new Date(createdAt.getTime() + 35 * 60_000),
-    paidAt: at(paid ? Math.min(0.002, ageDays) : undefined),
-    fulfilledAt: at(status === "FULFILLED" ? 1 : undefined),
-    shippedAt: at(shippingStatus === "PENDING" ? undefined : 1.5),
-    deliveredAt: at(shippingStatus === "DELIVERED" ? 4 : undefined),
-    closedAt: at(CLOSED_AFTER[status]),
+    order: {
+      status,
+      createdAt,
+      expiresAt: new Date(createdAt.getTime() + 35 * 60_000),
+      paidAt: at(paid ? Math.min(0.002, ageDays) : undefined),
+      closedAt: at(CLOSED_AFTER[status]),
+    },
+    parcel: {
+      status: shipping,
+      createdAt,
+      preparedAt: at(
+        reached("PREPARED", "SHIPPED", "DELIVERED") ? 1 : undefined,
+      ),
+      shippedAt,
+      deliveredAt: at(reached("DELIVERED") ? 4 : undefined),
+      trackingNumber:
+        shippedAt && `LP${Math.round(shippedAt.getTime()).toString(36)}FR`,
+    },
   };
 }
 
@@ -927,6 +944,7 @@ async function seedOrders(
     };
     items: (typeof orderItemTable.$inferInsert)[];
     children: (typeof orderItemTable.$inferInsert)[];
+    fulfillments: (typeof fulfillmentTable.$inferInsert)[];
     stock: (typeof orderItemInventoryTable.$inferInsert)[];
   }[] = [];
   for (let n = 0; n < NUM_ORDERS; n += 1) {
@@ -954,7 +972,7 @@ async function seedOrders(
     if (cart instanceof Error) {
       throw cart;
     }
-    const { ageDays, ...order } = lifecycle();
+    const { ageDays, order, parcel } = lifecycle();
     const oldEnough = Math.ceil(
       Math.floor((ageDays / HISTORY_DAYS) * NUM_CUSTOMERS) / BUYER_EVERY,
     );
@@ -962,10 +980,24 @@ async function seedOrders(
       oldEnough + Math.floor(random() * (buyers.length - oldEnough))
     ] as (typeof customers)[number];
     const id = nextId();
-    const rows = orderRows(cart.lines, plans, read.linksOf, {
+    const {
+      items: lines,
+      children,
+      stock: taken,
+      untracked,
+    } = orderRows(cart.lines, plans, read.linksOf, {
       orderId: id,
       newId: nextId,
     });
+    const { fulfillments, stock } = splitParcels(
+      id,
+      {
+        taken: taken.map((link) => ({ ...link, locationId: STOCK.locationId })),
+        untracked,
+      },
+      STOCK.locationId,
+      nextId,
+    );
     orders.push({
       order: {
         ...order,
@@ -975,17 +1007,15 @@ async function seedOrders(
         currency: PRICING.currency,
         stripeSessionId: `cs_seed_${id}`,
         stripePaymentIntentId: order.paidAt && `pi_seed_${id}`,
-        trackingNumber: order.shippedAt && `LP${id.slice(-10).toUpperCase()}FR`,
         shippingAddress: customer.address,
         subtotalAmount: cart.subtotalAmount,
         shippingAmount: cart.shippingAmount,
         totalAmount: cart.subtotalAmount + cart.shippingAmount,
       },
-      ...rows,
-      stock: rows.stock.map((link) => ({
-        ...link,
-        locationId: STOCK.locationId,
-      })),
+      items: lines,
+      children,
+      fulfillments: fulfillments.map((placed) => ({ ...placed, ...parcel })),
+      stock,
     });
   }
   orders.sort(
@@ -1002,10 +1032,12 @@ async function seedOrders(
     if (children.length) {
       await tx.insert(orderItemTable).values(children);
     }
-    const links = chunk.flatMap(({ stock }) => stock);
-    if (links.length) {
-      await tx.insert(orderItemInventoryTable).values(links);
-    }
+    await tx
+      .insert(fulfillmentTable)
+      .values(chunk.flatMap(({ fulfillments }) => fulfillments));
+    await tx
+      .insert(orderItemInventoryTable)
+      .values(chunk.flatMap(({ stock }) => stock));
   });
   if (numbered.length) {
     await tx.insert(storeOrderCounterTable).values({
@@ -1144,11 +1176,10 @@ function holdOpenOrders(tx: Tx) {
       })
       .from(orderItemInventoryTable)
       .innerJoin(
-        orderItemTable,
-        eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
+        fulfillmentTable,
+        eq(fulfillmentTable.id, orderItemInventoryTable.fulfillmentId),
       )
-      .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
-      .where(inArray(orderTable.status, ["PENDING", "PAID"]))
+      .where(eq(fulfillmentTable.status, "PENDING"))
       .groupBy(orderItemInventoryTable.inventoryId),
   );
   return tx
@@ -2186,6 +2217,7 @@ async function main() {
         priceListListingDrift({ db: tx }),
       ),
       level: await step("level drift", levelDrift({ db: tx })),
+      fulfillment: await step("parcel drift", fulfillmentDrift({ db: tx })),
       usage: await step("usage drift", usageDrift({ db: tx })),
       reserved: await step("reserved drift", reservedDrift({ db: tx })),
       bundleStock: await step("pack stock drift", bundleStockDrift({ db: tx })),

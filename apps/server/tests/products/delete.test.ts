@@ -91,8 +91,8 @@ describe.concurrent("DELETE /products/:id - Integration Tests", () => {
     const order = await createTestOrder(
       testDb,
       await createTestUser(testDb),
-      "FULFILLED",
-      { shippingStatus: "SHIPPED" },
+      "PAID",
+      { shipping: "SHIPPED" },
     );
     const { data: placed, error } = await ordersApi
       .orders({ id: order.id })

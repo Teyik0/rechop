@@ -1,3 +1,4 @@
+import * as FulfillmentModel from "@rechop/server/modules/fulfillments/model";
 import * as OrderModel from "@rechop/server/modules/orders/model";
 
 import type { SortOption } from "../../../components/filters";
@@ -6,17 +7,32 @@ export const PAGE_SIZE = 25;
 
 export const NUMBER_SIGN = /^#/u;
 
-export const STATUSES = OrderModel.OrderStatus.anyOf.map(({ const: s }) => s);
+export const PAID_STATUSES: OrderModel.OrderStatus[] = ["PAID", "REFUNDED"];
 
-export const SHIPPING_STATUSES = OrderModel.ShippingStatus.anyOf.map(
+export const UNPAID_STATUSES: OrderModel.OrderStatus[] = [
+  "PENDING",
+  "CANCELLED",
+];
+
+export const STATUSES = [...PAID_STATUSES, ...UNPAID_STATUSES];
+
+export const STATUS = {
+  PENDING: "Awaiting Payment",
+  PAID: "Paid",
+  CANCELLED: "Not Paid",
+  REFUNDED: "Refunded",
+} satisfies Record<OrderModel.OrderStatus, string>;
+
+export const SHIPPING_STATUSES = FulfillmentModel.ShippingStatus.anyOf.map(
   ({ const: s }) => s,
 );
 
 export const SHIPPING = {
-  PENDING: "Not Shipped",
+  PENDING: "To Prepare",
+  PREPARED: "To Ship",
   SHIPPED: "Shipped",
   DELIVERED: "Delivered",
-} satisfies Record<OrderModel.ShippingStatus, string>;
+} satisfies Record<FulfillmentModel.ShippingStatus, string>;
 
 export const PERIODS = {
   "1d": "Last 24 Hours",

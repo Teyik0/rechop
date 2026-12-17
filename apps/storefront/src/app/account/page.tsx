@@ -7,6 +7,7 @@ import { useActionState, useEffect, useState } from "react";
 import { api } from "../../lib/api";
 import { authClient } from "../../lib/auth";
 import { formatMonth } from "../../lib/format";
+import { shopperHeaders } from "../../lib/shopper";
 import { btn } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { Assistants } from "./components/assistants";
@@ -17,7 +18,7 @@ import { Security } from "./components/security";
 
 export const route = defineRoute("/account/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers, locale, redirect, request }) => {
+  .loader(async ({ headers, locale, redirect, request, site }) => {
     const cookie = { cookie: headers.cookie ?? "" };
     const session = await authClient.getSession({
       query: { disableCookieCache: true },
@@ -33,7 +34,7 @@ export const route = defineRoute("/account/")
     const orders = (async () => {
       const { data, error } = await api.orders.get({
         query: { status: LISTED, take: PAGE, userId: user.id },
-        headers: cookie,
+        headers: shopperHeaders(site, headers.cookie),
       });
       if (error) {
         throw error;

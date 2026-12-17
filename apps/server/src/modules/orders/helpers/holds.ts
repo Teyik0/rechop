@@ -2,15 +2,20 @@ import type { Tx } from "@rechop/server/lib/db";
 import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
 
 import {
+  fulfillmentTable,
   orderItemInventoryTable,
-  orderItemTable,
   orderTable,
   stockPoolLocationTable,
 } from "../../../../drizzle/schema";
+import {
+  cancelParcels,
+  lockParcels,
+  ofOrders,
+  shiftStock,
+} from "../../fulfillments/helpers/stock";
 import { HOLD_REPLACEABLE_AFTER } from "../constants";
 import { moveUses } from "./discounts";
 import { now } from "./queries";
-import { orderStock, shiftStock } from "./stock";
 
 export interface Holder {
   storeId: string;
@@ -37,17 +42,17 @@ export async function heldBy(
       ),
     })
     .from(orderTable)
-    .innerJoin(orderItemTable, eq(orderItemTable.orderId, orderTable.id))
+    .innerJoin(fulfillmentTable, eq(fulfillmentTable.orderId, orderTable.id))
     .innerJoin(
       orderItemInventoryTable,
-      eq(orderItemInventoryTable.orderItemId, orderItemTable.id),
+      eq(orderItemInventoryTable.fulfillmentId, fulfillmentTable.id),
     )
     .where(
       and(
         replaceable(userId),
         eq(orderTable.storeId, storeId),
         inArray(
-          orderItemInventoryTable.locationId,
+          fulfillmentTable.locationId,
           tx
             .select({ id: stockPoolLocationTable.locationId })
             .from(stockPoolLocationTable)
@@ -84,7 +89,7 @@ export async function lockReplaced(tx: Tx, ids: string[]) {
     codeIds: orders.flatMap(({ codeId }) => codeId ?? []),
     couponIds: orders.flatMap(({ couponId }) => couponId ?? []),
     releasing: orderIds.length ? inArray(orderTable.id, orderIds) : undefined,
-    stock: orderIds.length ? await orderStock(tx, orderIds) : [],
+    stock: orderIds.length ? await lockParcels(tx, ofOrders(orderIds)) : [],
   };
 }
 
@@ -111,6 +116,7 @@ export async function releaseReplaced(
     .update(orderTable)
     .set({ status: "CANCELLED", closedAt: now })
     .where(inArray(orderTable.id, orderIds));
+  await cancelParcels(tx, orderIds);
   for (const codeId of codeIds) {
     // biome-ignore lint/performance/noAwaitInLoops: a transaction runs its statements one at a time
     await moveUses(tx, codeId, -1);

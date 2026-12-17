@@ -153,7 +153,7 @@ export const FAQ_CASES: FaqCase[] = [
       "A customer received their order of 3 jars, one of them broken. I want to refund only that jar and keep the stock right. How do I do that in Rechop?",
     facts: [
       "Rechop refunds only the whole order, through Stripe; there is no partial refund of one item.",
-      "A refund after the order shipped puts no stock back: the jars already left the stock when the order was fulfilled, so the stock needs no correction.",
+      "A refund after the order shipped puts no stock back: the jars already left the stock when their parcel was prepared, so the stock needs no correction.",
     ],
     errors: [
       "Claims Rechop can refund a single line or a partial amount.",

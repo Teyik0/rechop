@@ -17,10 +17,9 @@ import { union } from "drizzle-orm/pg-core";
 import {
   bundleSlotOptionTable,
   bundleSlotTable,
+  fulfillmentTable,
   inventoryTable,
   orderItemInventoryTable,
-  orderItemTable,
-  orderTable,
   productTable,
   productVariantTable,
   variantInventoryTable,
@@ -103,15 +102,13 @@ export async function stockReserved(
     .select({ id: orderItemInventoryTable.id })
     .from(orderItemInventoryTable)
     .innerJoin(
-      orderItemTable,
-      eq(orderItemTable.id, orderItemInventoryTable.orderItemId),
+      fulfillmentTable,
+      eq(fulfillmentTable.id, orderItemInventoryTable.fulfillmentId),
     )
-    .innerJoin(orderTable, eq(orderTable.id, orderItemTable.orderId))
     .where(
       and(
         eq(orderItemInventoryTable.inventoryId, inventoryTable.id),
-        eq(orderTable.status, "FULFILLED"),
-        eq(orderTable.shippingStatus, "PENDING"),
+        eq(fulfillmentTable.status, "PREPARED"),
       ),
     );
   const [reserved] = inventoryIds.length

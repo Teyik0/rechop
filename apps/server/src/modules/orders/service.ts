@@ -6,7 +6,6 @@ import {
   catchConstraints,
   orderTenant,
   paymentTenant,
-  rowColumn,
   SNAPSHOT,
   withTenant,
 } from "@rechop/server/lib/db";
@@ -40,6 +39,14 @@ import { DiscountExhausted, DiscountHeld } from "../discounts/errors";
 import { limitAttempts } from "../discounts/helpers/attempts";
 import { isGift } from "../discounts/helpers/engine";
 import { readOffers } from "../discounts/helpers/redeem";
+import { shippingPerOrder } from "../fulfillments/helpers/queries";
+import { splitParcels } from "../fulfillments/helpers/split";
+import {
+  lockUnshipped,
+  putBack,
+  shiftStock,
+} from "../fulfillments/helpers/stock";
+import type { ShippingStatus } from "../fulfillments/model";
 import { availableLocale } from "../locales/helpers/queries";
 import { allocate } from "../locations/helpers/allocation";
 import { lockSelling } from "../locations/helpers/queries";
@@ -49,16 +56,14 @@ import { InsufficientStock } from "../products/errors";
 import { refreshMoved } from "../products/helpers/listing";
 import { lockStock, settle } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
-import { CHECKOUT_HOLD_MS, PAID_STATUSES, STALE_BATCH } from "./constants";
+import { CHECKOUT_HOLD_MS, STALE_BATCH } from "./constants";
 import {
   AddressNotFound,
   AddressUnconfirmed,
   ChoiceOutOfStock,
-  InvalidShippingTransition,
   NoPaymentToRefund,
   OrderAlreadyPaid,
   OrderNotFound,
-  OrderStatusChanged,
   PaymentAmountMismatch,
   PaymentAmountMissing,
   PriceChanged,
@@ -84,7 +89,6 @@ import {
   unseenTotal,
 } from "./helpers/cart";
 import { couponName, moveUses } from "./helpers/discounts";
-import { resend } from "./helpers/email";
 import {
   heldBy,
   lockReplaced,
@@ -95,26 +99,19 @@ import {
 import { nextOrderNumber } from "./helpers/number";
 import type { OrderScope } from "./helpers/queries";
 import {
-  findOptions,
+  find,
+  findMany,
   forShopper,
   listConditions,
   listFilter,
   now,
   paidStatus,
-  shippable,
   shopDay,
   shopToday,
   sinceShopDay,
   zone,
 } from "./helpers/queries";
 import { largestFirst } from "./helpers/sales";
-import {
-  lockOrderStock,
-  moveStock,
-  orderStock,
-  refundStockChange,
-  shiftStock,
-} from "./helpers/stock";
 import { findOwnOrder } from "./helpers/tenants";
 import { transitionError } from "./helpers/transitions";
 import { paidAmount, refundedOrders } from "./metrics";
@@ -130,8 +127,6 @@ import {
 } from "./stripe";
 
 export const orderService = {
-  findOptions,
-
   async createCheckout({
     organizationId,
     storeId,
@@ -393,7 +388,15 @@ export const orderService = {
                 })),
               );
             }
-            await insertOrderRows(tx, { ...rows, stock: taken });
+            await insertOrderRows(tx, {
+              ...rows,
+              ...splitParcels(
+                orderId,
+                { taken, untracked: rows.untracked },
+                pool[0],
+                Bun.randomUUIDv7,
+              ),
+            });
             return orderId;
           }),
         ),
@@ -638,14 +641,9 @@ export const orderService = {
         if (!cancelled) {
           return { restocked: {}, couponId: null };
         }
-        await lockOrderStock(tx, id);
+        const taken = await lockUnshipped(tx, id);
         await moveUses(tx, cancelled.codeId, -1);
-        const released = await moveStock(
-          tx,
-          await orderStock(tx, [id]),
-          "release",
-          organizationId,
-        );
+        const released = await putBack(tx, id, taken, organizationId);
         return { restocked: released, couponId: cancelled.couponId };
       },
     );
@@ -674,12 +672,10 @@ export const orderService = {
           .orderBy(direction(orderTable[sortBy]), direction(orderTable.id))
           .offset(skip)
           .limit(take);
-        const found = await tx.query.order.findMany({
-          where: { id: { in: ids.map(({ id }) => id) } },
-          ...findOptions,
-        });
-        const byId = new Map(found.map((order) => [order.id, order]));
-        return ids.flatMap(({ id }) => byId.get(id) ?? []);
+        return await findMany(
+          ids.map(({ id }) => id),
+          tx,
+        );
       },
       SNAPSHOT,
     );
@@ -693,16 +689,21 @@ export const orderService = {
     discountId,
     ...filters
   }: OrderModel.facetsQuery & { organizationId: string }) {
-    const { shippingStatus, totalAmount, createdAt } = orderTable;
+    const { totalAmount, createdAt } = orderTable;
     const {
       status: byStatus,
       shipping: byShipping,
       period,
-    } = listConditions(filters);
+    } = listConditions(filters, shippingPerOrder.shipping);
     const is = (orderStatus: OrderModel.OrderStatus) =>
       eq(orderTable.status, orderStatus);
-    const ships = (shipping: OrderModel.ShippingStatus) =>
-      and(shippable(), eq(shippingStatus, shipping));
+    const ships = (shipping: ShippingStatus) =>
+      listConditions(
+        { status: filters.status, shipping: [shipping] },
+        shippingPerOrder.shipping,
+      ).shipping;
+    const paidAnd = (shipping: ShippingStatus) =>
+      and(paidStatus, eq(shippingPerOrder.shipping, shipping));
     const counted = (...where: (SQL | undefined)[]) =>
       sql<number>`(count(*) filter (where ${and(sql`true`, ...where)}))::int`;
     const summed = (where: SQL | undefined) =>
@@ -725,30 +726,29 @@ export const orderService = {
               status: {
                 PENDING: counted(is("PENDING"), byShipping, period),
                 PAID: counted(is("PAID"), byShipping, period),
-                FULFILLED: counted(is("FULFILLED"), byShipping, period),
                 CANCELLED: counted(is("CANCELLED"), byShipping, period),
                 REFUNDED: counted(is("REFUNDED"), byShipping, period),
               },
               shipping: {
                 PENDING: counted(ships("PENDING"), byStatus, period),
+                PREPARED: counted(ships("PREPARED"), byStatus, period),
                 SHIPPED: counted(ships("SHIPPED"), byStatus, period),
                 DELIVERED: counted(ships("DELIVERED"), byStatus, period),
               },
               paidOrders: counted(and(paidStatus, recent)),
-              toFulfil: counted(is("PAID")),
-              oldestToFulfil:
-                sql<Date | null>`min(${createdAt}) filter (where ${is("PAID")})`.mapWith(
-                  createdAt,
+              toPrepare: counted(paidAnd("PENDING")),
+              oldestToPrepare:
+                sql<Date | null>`min(${orderTable.paidAt}) filter (where ${paidAnd("PENDING")})`.mapWith(
+                  orderTable.paidAt,
                 ),
-              toShip: counted(is("FULFILLED"), ships("PENDING")),
-              toShipInPeriod: counted(
-                is("FULFILLED"),
-                ships("PENDING"),
-                period,
-              ),
-              inTransit: counted(is("FULFILLED"), ships("SHIPPED")),
+              toShip: counted(paidAnd("PREPARED")),
+              inTransit: counted(paidAnd("SHIPPED")),
             })
             .from(orderTable)
+            .leftJoin(
+              shippingPerOrder,
+              eq(shippingPerOrder.orderId, orderTable.id),
+            )
             .where(searched),
           tx
             .select({
@@ -894,45 +894,20 @@ export const orderService = {
         (await findOwnOrder(organizationId, { id })) ?? new OrderNotFound()
       );
     }
-    if (orderStatus === "REFUNDED") {
-      const { stripePaymentIntentId } = current;
-      if (!stripePaymentIntentId) {
-        return new NoPaymentToRefund();
-      }
-      const refund = await refundStripePayment(stripePaymentIntentId);
-      if (refund === "succeeded") {
-        return await this.handleOrderRefunded(
-          stripePaymentIntentId,
-          organizationId,
-        );
-      }
-      return refund === "pending" || refund === "requires_action"
-        ? new RefundPending()
-        : new RefundFailed();
+    const { stripePaymentIntentId } = current;
+    if (!stripePaymentIntentId) {
+      return new NoPaymentToRefund();
     }
-    const fulfilled = await withTenant(organizationId, async (tx) => {
-      const [updated] = await tx
-        .update(orderTable)
-        .set({ status: orderStatus, fulfilledAt: now })
-        .where(
-          and(eq(orderTable.id, id), eq(orderTable.status, current.status)),
-        )
-        .returning({ id: orderTable.id });
-      if (!updated) {
-        return new OrderStatusChanged();
-      }
-      await lockOrderStock(tx, id);
-      return await moveStock(
-        tx,
-        await orderStock(tx, [id]),
-        "fulfil",
+    const refund = await refundStripePayment(stripePaymentIntentId);
+    if (refund === "succeeded") {
+      return await this.handleOrderRefunded(
+        stripePaymentIntentId,
         organizationId,
       );
-    });
-    if (fulfilled instanceof Error) {
-      return fulfilled;
     }
-    return (await findOwnOrder(organizationId, { id })) ?? new OrderNotFound();
+    return refund === "pending" || refund === "requires_action"
+      ? new RefundPending()
+      : new RefundFailed();
   },
 
   async handleOrderRefunded(stripePaymentIntentId: string, known?: string) {
@@ -950,28 +925,17 @@ export const orderService = {
           .where(
             and(
               eq(orderTable.stripePaymentIntentId, stripePaymentIntentId),
-              inArray(orderTable.status, PAID_STATUSES),
+              paidStatus,
             ),
           )
-          .returning({
-            id: orderTable.id,
-            shippingStatus: orderTable.shippingStatus,
-            from: rowColumn("old", orderTable.status),
-          });
-        const change =
-          refunded && refundStockChange(refunded.from, refunded.shippingStatus);
-        if (!(refunded && change)) {
-          return { moved: Boolean(refunded) };
+          .returning({ id: orderTable.id });
+        if (!refunded) {
+          return { moved: false };
         }
-        await lockOrderStock(tx, refunded.id);
+        const taken = await lockUnshipped(tx, refunded.id);
         return {
           moved: true,
-          ...(await moveStock(
-            tx,
-            await orderStock(tx, [refunded.id]),
-            change,
-            organizationId,
-          )),
+          ...(await putBack(tx, refunded.id, taken, organizationId)),
         };
       },
     );
@@ -982,56 +946,9 @@ export const orderService = {
     return (
       (await withTenant(
         organizationId,
-        async (tx) =>
-          await tx.query.order.findFirst({
-            where: { stripePaymentIntentId },
-            ...this.findOptions,
-          }),
+        async (tx) => await find({ stripePaymentIntentId }, tx),
         SNAPSHOT,
       )) ?? new OrderNotFound()
     );
-  },
-
-  async updateShipping({
-    id,
-    organizationId,
-    ...shipping
-  }: OrderModel.updateShippingBody & uuidGuard & { organizationId: string }) {
-    const shipped = shipping.shippingStatus === "SHIPPED";
-    const from = shipped ? "PENDING" : "SHIPPED";
-    const [updated] = await withTenant(organizationId, (tx) =>
-      tx
-        .update(orderTable)
-        .set({
-          ...shipping,
-          ...(shipped ? { shippedAt: now } : { deliveredAt: now }),
-        })
-        .where(
-          and(
-            eq(orderTable.id, id),
-            eq(orderTable.status, "FULFILLED"),
-            eq(orderTable.shippingStatus, from),
-          ),
-        )
-        .returning({ id: orderTable.id }),
-    );
-    const order = await findOwnOrder(organizationId, { id });
-    if (!order) {
-      return new OrderNotFound();
-    }
-    if (!updated) {
-      return new InvalidShippingTransition(
-        `Only a FULFILLED order with ${from} shipping can become ${shipping.shippingStatus}`,
-      );
-    }
-    if (shipped && resend) {
-      await resend.emails.send({
-        from: "Spice World <orders@spiceworld.com>",
-        to: order.user.email as string,
-        subject: `Votre commande #${order.number} a été expédiée`,
-        html: `<p>Bonne nouvelle ! Votre commande a été expédiée.</p><p>Numéro de suivi : ${Bun.escapeHTML(shipping.trackingNumber)}</p>`,
-      });
-    }
-    return order;
   },
 };

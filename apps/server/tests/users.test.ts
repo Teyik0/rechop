@@ -62,7 +62,9 @@ describe.concurrent("users routes", () => {
     const [user] = await insertUsers(tag, [{}]);
     expectDefined(user);
     const paid = await createTestOrder(testDb, user.id, "PAID");
-    const fulfilled = await createTestOrder(testDb, user.id, "FULFILLED");
+    const delivered = await createTestOrder(testDb, user.id, "PAID", {
+      shipping: "DELIVERED",
+    });
     await createTestOrder(testDb, user.id, "CANCELLED");
     await createTestOrder(testDb, user.id, "REFUNDED");
     const [session] = await testDb.db
@@ -98,11 +100,11 @@ describe.concurrent("users routes", () => {
       totalSpent: [
         {
           currency: "EUR",
-          amount: paid.totalAmount + fulfilled.totalAmount,
+          amount: paid.totalAmount + delivered.totalAmount,
           orders: 2,
         },
       ],
-      lastOrderAt: fulfilled.createdAt,
+      lastOrderAt: delivered.createdAt,
       lastActiveAt: session.updatedAt,
       providers: [],
       lastLoginMethod: null,
@@ -164,7 +166,7 @@ describe.concurrent("users routes", () => {
     expectDefined(oldBuyer);
     await Promise.all([
       createTestOrder(testDb, buyer.id, "PAID"),
-      createTestOrder(testDb, oldBuyer.id, "FULFILLED"),
+      createTestOrder(testDb, oldBuyer.id, "PAID"),
       createTestOrder(testDb, idle.id, "CANCELLED"),
     ]);
 

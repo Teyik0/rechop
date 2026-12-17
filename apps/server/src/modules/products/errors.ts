@@ -158,7 +158,7 @@ export class ProductHasComments extends HTTPError.id(
 
 export class StockReserved extends HTTPError.id("STOCK_RESERVED", "Conflict") {
   override readonly detail =
-    "Orders not yet shipped reserve this stock: it can be deleted once they are fulfilled or cancelled";
+    "Orders not yet shipped reserve this stock: it can be deleted once they are shipped or cancelled";
 }
 
 export class StockOwnedByProduct extends HTTPError.id(

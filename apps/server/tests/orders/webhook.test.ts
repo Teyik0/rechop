@@ -204,8 +204,8 @@ describe.concurrent("Stripe webhook", () => {
   });
 
   test("a succeeded refund marks the order REFUNDED, also when delivered twice", async () => {
-    const order = await createTestOrder(testDb, userId, "FULFILLED", {
-      shippingStatus: "SHIPPED",
+    const order = await createTestOrder(testDb, userId, "PAID", {
+      shipping: "SHIPPED",
       stripePaymentIntentId: `pi_${crypto.randomUUID()}`,
     });
     expect(await send("refund.created", refundOf(order))).toBe(200);
