@@ -48,7 +48,7 @@ export function useOrder(
   const refused = ({ status, value }: Refusal) => {
     if (status === 404 || status === 409) {
       toast.error(
-        `Order #${order.number} has changed since you opened it. You now see its latest state.`,
+        `Order #${order.number} has changed since you opened it. Nothing was done.`,
       );
     } else {
       toastProblem(value);

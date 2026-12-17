@@ -1,5 +1,6 @@
 import type * as LocationModel from "@rechop/server/modules/locations/model";
 import type * as OrderModel from "@rechop/server/modules/orders/model";
+import type * as StoreModel from "@rechop/server/modules/stores/model";
 import {
   Empty,
   EmptyDescription,
@@ -12,7 +13,7 @@ import {
 } from "@rechop/ui/components/toggle-group";
 import { useInfiniteQuery, useQuery } from "@teyik0/furin/client";
 import { Link, useNavigate, useRouter } from "@teyik0/furin/link";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { SearchInput, useQueryState } from "../../../../components/filters";
 import { LoadMore } from "../../../../components/load-more";
@@ -37,6 +38,7 @@ import {
 
 type Location = LocationModel.locationResult;
 type Order = OrderModel.orderResult;
+type Store = Pick<StoreModel.storeResult, "id" | "name">;
 
 interface ParcelsQuery {
   locationId?: string;
@@ -58,14 +60,14 @@ const remember = (locationId: string) =>
 
 export function ParcelsList({
   listed,
-  locations,
   query,
   stale,
+  stores,
 }: {
   listed: Listed;
-  locations: Location[];
   query: ParcelsQuery;
   stale: boolean;
+  stores: Store[];
 }) {
   const { locationId, q } = listed;
   const [step] = listed.shipping;
@@ -79,11 +81,16 @@ export function ParcelsList({
     next: (last) => last.length === PAGE_SIZE,
   });
   const { data: facets } = useQuery(countsAt());
+  const { data: locations = [] } = useQuery(api.locations.get.live());
   const orders = [
     ...new Map(pages.flat().map((order) => [order.id, order])).values(),
   ];
   const reload = async () => {
-    await Promise.all([...pages.map((_, index) => pageAt(index)), countsAt()]);
+    await Promise.all([
+      ...pages.map((_, index) => pageAt(index)),
+      countsAt(),
+      api.locations.get.live(),
+    ]);
   };
 
   return (
@@ -105,6 +112,11 @@ export function ParcelsList({
                   locations={locations}
                   reload={reload}
                   step={step}
+                  store={
+                    stores.length > 1
+                      ? stores.find(({ id }) => id === order.storeId)?.name
+                      : undefined
+                  }
                 />
               ))}
             </ul>
@@ -210,35 +222,43 @@ const shownOf = (order: Order, step: Step, locationId: string | undefined) => {
   );
 };
 
-const focusNeighbour = (row: HTMLElement | null) => {
-  const next = row?.nextElementSibling ?? row?.previousElementSibling;
-  const target =
-    next?.querySelector<HTMLElement>("input") ??
-    next?.querySelector<HTMLElement>("a");
-  target?.focus();
-};
-
 function OrderParcels({
   initial,
   locationId,
   locations,
   reload,
   step,
+  store,
 }: {
   initial: Order;
   locationId: string | undefined;
   locations: Location[];
   reload: () => Promise<void>;
   step: Step;
+  store: string | undefined;
 }) {
   const row = useRef<HTMLLIElement>(null);
+  const toFocus = useRef<HTMLElement | null>(null);
+  const changed = (next: Order) => {
+    const item = row.current;
+    if (shownOf(next, step, locationId).length) {
+      toFocus.current = item;
+      return;
+    }
+    const neighbour = (item?.nextElementSibling ??
+      item?.previousElementSibling) as HTMLElement | null | undefined;
+    toFocus.current =
+      neighbour?.querySelector<HTMLElement>("input") ?? neighbour ?? null;
+  };
   const { advance, order, pending, refused, setOrder } = useOrder(initial, {
-    onAdvanced: (next) => {
-      if (!shownOf(next, step, locationId).length) {
-        focusNeighbour(row.current);
-      }
-    },
+    onAdvanced: changed,
     reload,
+  });
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      toFocus.current?.focus();
+    }
+    toFocus.current = null;
   });
   const several = order.fulfillments.length > 1;
   const parcels = shownOf(order, step, locationId);
@@ -250,8 +270,9 @@ function OrderParcels({
   return (
     <li
       aria-label={`Order #${order.number}`}
-      className="grid gap-x-6 gap-y-3 px-4 py-4 text-sm @2xl/main:grid-cols-[6rem_11rem_minmax(0,1fr)]"
+      className="focus-visible:bg-primary/5 grid gap-x-6 gap-y-3 px-4 py-4 text-sm outline-none @2xl/main:grid-cols-[6rem_11rem_minmax(0,1fr)]"
       ref={row}
+      tabIndex={-1}
     >
       <div>
         <Link
@@ -261,6 +282,7 @@ function OrderParcels({
         >
           #{order.number}
         </Link>
+        {store ? <p className="text-xs">{store}</p> : null}
         {order.paidAt ? (
           <p
             className={`text-xs ${late ? "text-warning" : "text-muted-foreground"}`}
@@ -297,7 +319,10 @@ function OrderParcels({
             <ParcelBody
               locations={locations}
               onAdvance={advance}
-              onMoved={setOrder}
+              onMoved={(next) => {
+                changed(next);
+                setOrder(next);
+              }}
               onRefused={refused}
               order={order}
               parcel={parcel}

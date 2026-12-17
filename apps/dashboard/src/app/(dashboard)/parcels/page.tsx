@@ -28,11 +28,15 @@ export const route = defineRoute("/(dashboard)/parcels/")
     ),
   })
   .loader(async ({ cookie: cookies, headers: { cookie }, query, redirect }) => {
-    const { data: locations, error } = await api.locations.get.live({
-      headers: { cookie },
-    });
+    const [{ data: locations, error }, stores] = await Promise.all([
+      api.locations.get.live({ headers: { cookie } }),
+      api.stores.get({ headers: { cookie } }),
+    ]);
     if (error) {
       throw error;
+    }
+    if (stores.error) {
+      throw stores.error;
     }
     const { q, shipping = "PENDING" } = query;
     const wanted =
@@ -70,18 +74,18 @@ export const route = defineRoute("/(dashboard)/parcels/")
       }
       return { facets: facets.data, listed, orders: orders.data };
     })();
-    return { ...defer({ list }), locations };
+    return { ...defer({ list }), locations, stores: stores.data };
   })
   .head(() => ({ meta: [{ title: "Parcels — Rechop" }] }))
-  .page(({ list, locations, query }) => (
+  .page(({ list, query, stores }) => (
     <Page title="Parcels">
       <Await fallback={<TableSkeleton />} resolve={list}>
         {({ listed }, stale) => (
           <ParcelsList
             listed={listed}
-            locations={locations}
             query={query}
             stale={stale}
+            stores={stores}
           />
         )}
       </Await>

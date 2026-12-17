@@ -5,6 +5,7 @@ import { Input } from "@rechop/ui/components/input";
 import { Label } from "@rechop/ui/components/label";
 import { Spinner } from "@rechop/ui/components/spinner";
 import { CheckIcon, PackageCheckIcon, TruckIcon } from "lucide-react";
+import type { MouseEvent } from "react";
 
 import { formatDateTime } from "../../../../lib/format";
 import { Copyable } from "./copyable";
@@ -25,6 +26,12 @@ const reachedAt = ({ deliveredAt, preparedAt, shippedAt }: Parcel) => {
     return ["Shipped", shippedAt] as const;
   }
   return preparedAt && (["Ready", preparedAt] as const);
+};
+
+const onFirstClick = (run: () => void) => (event: MouseEvent) => {
+  if (event.detail < 2) {
+    run();
+  }
 };
 
 export function ParcelBody({
@@ -114,7 +121,9 @@ function NextStep({
       <Button
         className="self-start"
         disabled={pending}
-        onClick={() => onAdvance({ status: "PREPARED" }, "is ready to ship.")}
+        onClick={onFirstClick(() =>
+          onAdvance({ status: "PREPARED" }, "is ready to ship."),
+        )}
       >
         {pending ? (
           <Spinner data-icon="inline-start" />
@@ -167,7 +176,9 @@ function NextStep({
     <Button
       className="self-start"
       disabled={pending}
-      onClick={() => onAdvance({ status: "DELIVERED" }, "delivered.")}
+      onClick={onFirstClick(() =>
+        onAdvance({ status: "DELIVERED" }, "delivered."),
+      )}
       variant="outline"
     >
       <PackageCheckIcon data-icon="inline-start" />
