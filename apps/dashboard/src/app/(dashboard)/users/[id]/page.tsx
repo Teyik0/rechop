@@ -1,3 +1,4 @@
+import { originOf } from "@rechop/server/lib/hosts/origins";
 import { Skeleton } from "@rechop/ui/components/skeleton";
 import { Await, defer, defineRoute, notFound } from "@teyik0/furin";
 import { t } from "elysia";
@@ -38,7 +39,7 @@ export const route = defineRoute("/(dashboard)/users/$id/")
         fetchOptions: {
           headers: {
             cookie: cookie ?? "",
-            origin: new URL(request.url).origin,
+            origin: originOf(new URL(request.url).host),
           },
         },
       }),
