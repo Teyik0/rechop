@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import { and, asc, eq, gt, lte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 
 import {
   bundleOptionPriceTable,
@@ -10,15 +10,14 @@ import {
   storeTable,
 } from "../../../../drizzle/schema";
 import { CatalogBusy } from "../../errors";
-import {
-  PRICE_COPY_BATCH,
-  PRODUCT_WRITE_BATCH,
-} from "../../price-lists/constants";
+import { PRODUCT_WRITE_BATCH } from "../../price-lists/constants";
 import {
   bumpProducts,
+  inRange,
   lockPricedVariants,
   pricedProductIds,
   publishedOnlyIn,
+  variantRanges,
 } from "../../price-lists/helpers/queries";
 import type { currency } from "../../price-lists/model";
 import { refreshListing } from "../../products/helpers/listing";
@@ -95,24 +94,7 @@ export function pricesProblems(
 }
 
 async function copyPrices(tx: Tx, priceListId: string, copyFrom: string) {
-  const ranked = tx
-    .select({
-      variantId: priceTable.variantId,
-      rank: sql<number>`row_number() over (order by ${priceTable.variantId})`.as(
-        "rank",
-      ),
-    })
-    .from(priceTable)
-    .where(eq(priceTable.priceListId, copyFrom))
-    .as("ranked");
-  const bounds = await tx
-    .select({ variantId: ranked.variantId })
-    .from(ranked)
-    .where(sql`${ranked.rank} % ${PRICE_COPY_BATCH} = 0`)
-    .orderBy(asc(ranked.variantId));
-  const edges = [undefined, ...bounds.map(({ variantId }) => variantId)];
-  for (const [index, after] of edges.entries()) {
-    const upTo = edges[index + 1];
+  for (const range of await variantRanges(tx, [copyFrom])) {
     // biome-ignore lint/performance/noAwaitInLoops: each batch is one statement, kept under the statement timeout
     await tx.insert(priceTable).select(
       tx
@@ -125,8 +107,7 @@ async function copyPrices(tx: Tx, priceListId: string, copyFrom: string) {
         .where(
           and(
             eq(priceTable.priceListId, copyFrom),
-            after ? gt(priceTable.variantId, after) : undefined,
-            upTo ? lte(priceTable.variantId, upTo) : undefined,
+            inRange(priceTable.variantId, range),
           ),
         )
         .orderBy(asc(priceTable.variantId)),
