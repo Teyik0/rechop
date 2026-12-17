@@ -30,7 +30,6 @@ import {
   ChoiceUnavailable,
   OrderAmountTooLarge,
   PriceChanged,
-  VariantBundleOnly,
   VariantNotAvailable,
 } from "../errors";
 import type { Chosen, Plan, Plans } from "./bundles";
@@ -78,7 +77,6 @@ export const readCart = (
       productId: productTable.id,
       productName: productTranslationTable.name,
       productStatus: productTable.status,
-      bundleOnly: productVariantTable.bundleOnly,
       carried: sql<boolean>`${carries(store, productTable.id)}`,
     })
     .from(productVariantTable)
@@ -212,7 +210,6 @@ export const lineInventories = ({ links, levels, ready }: ReadLines) => [
 
 type LineIssue =
   | VariantNotAvailable
-  | VariantBundleOnly
   | InsufficientStock
   | ChoiceIncomplete
   | ChoiceUnavailable;
@@ -225,9 +222,6 @@ const unsold = (variantId: string) =>
 function lineIssue(variant: ReadLines["rows"][number], plan: Plan | undefined) {
   if (variant.productStatus !== "PUBLISHED") {
     return unsold(variant.id);
-  }
-  if (variant.bundleOnly) {
-    return new VariantBundleOnly(variant.id);
   }
   if (!variant.carried) {
     return new VariantNotAvailable(

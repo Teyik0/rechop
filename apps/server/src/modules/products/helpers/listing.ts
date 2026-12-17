@@ -16,7 +16,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import type { SQL, SQLWrapper } from "drizzle-orm";
+import type { SQLWrapper } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
@@ -33,6 +33,7 @@ import { LISTED, PRICE_LISTED } from "../constants";
 import {
   choiceDraws,
   crossedChoicePacks,
+  leastSurcharges,
   lowFlipped,
   packStats,
   stockUses,
@@ -77,8 +78,8 @@ export async function refreshListing(
     among,
     packStats(tx, among, fillChoices(draws)),
   );
-  const alone = sql`filter (where ${variants.alone})`;
-  const state = (scope?: SQL) => shelfState(variants, scope);
+  const surcharges = leastSurcharges(tx, among);
+  const price = sql`${priceTable.amount} + coalesce(${surcharges.least}, 0)`;
   const offers = tx
     .select({
       priceListId: sql<string>`${priceTable.priceListId}`.as(
@@ -88,20 +89,20 @@ export async function refreshListing(
       organizationId: sql<string>`min(${priceTable.organizationId})`.as(
         "offerOrganizationId",
       ),
-      variantCount: sql<number>`count(*) ${alone}`.as("offerVariantCount"),
-      priceMin:
-        sql<number>`min(${priceTable.amount} + ${variants.surcharge}) ${alone}`.as(
-          "offerPriceMin",
-        ),
-      priceMax:
-        sql<number>`max(${priceTable.amount} + ${variants.surcharge}) ${alone}`.as(
-          "offerPriceMax",
-        ),
+      variantCount: sql<number>`count(*)`.as("offerVariantCount"),
+      priceMin: sql<number>`min(${price})`.as("offerPriceMin"),
+      priceMax: sql<number>`max(${price})`.as("offerPriceMax"),
     })
     .from(variants)
     .innerJoin(priceTable, eq(priceTable.variantId, variants.variantId))
+    .leftJoin(
+      surcharges,
+      and(
+        eq(surcharges.variantId, variants.variantId),
+        eq(surcharges.priceListId, priceTable.priceListId),
+      ),
+    )
     .groupBy(priceTable.priceListId, variants.productId)
-    .having(sql`count(*) ${alone} > 0`)
     .as("offers");
   const offered = await tx
     .insert(priceListListingTable)
@@ -152,7 +153,6 @@ export async function refreshListing(
                     productVariantTable.productId,
                     priceListListingTable.productId,
                   ),
-                  not(productVariantTable.bundleOnly),
                 ),
               ),
           ),
@@ -164,10 +164,10 @@ export async function refreshListing(
     .select({
       productId: variants.productId,
       stockState:
-        sql<InventoryModel.stockState>`(case when bool_or(${variants.alone}) then ${state(alone)} else ${state()} end)::"StockState"`.as(
+        sql<InventoryModel.stockState>`(${shelfState(variants)})::"StockState"`.as(
           "salesStockState",
         ),
-      variantCount: sql<number>`count(*) ${alone}`.as("salesVariantCount"),
+      variantCount: sql<number>`count(*)`.as("salesVariantCount"),
     })
     .from(variants)
     .groupBy(variants.productId)

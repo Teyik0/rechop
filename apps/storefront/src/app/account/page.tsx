@@ -4,10 +4,9 @@ import { useNavigate } from "@teyik0/furin/link";
 import type { ReactNode } from "react";
 import { useActionState, useEffect, useState } from "react";
 
-import { api } from "../../lib/api";
+import { api, shopHeaders } from "../../lib/api";
 import { authClient } from "../../lib/auth";
 import { formatMonth } from "../../lib/format";
-import { shopperHeaders } from "../../lib/shopper";
 import { btn } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { Assistants } from "./components/assistants";
@@ -34,7 +33,7 @@ export const route = defineRoute("/account/")
     const orders = (async () => {
       const { data, error } = await api.orders.get({
         query: { status: LISTED, take: PAGE, userId: user.id },
-        headers: shopperHeaders(site, headers.cookie),
+        headers: { ...cookie, ...shopHeaders(site) },
       });
       if (error) {
         throw error;

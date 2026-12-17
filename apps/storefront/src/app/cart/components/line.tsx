@@ -11,7 +11,6 @@ import { m } from "../../../paraglide/messages";
 const GONE: Partial<
   Record<NonNullable<cart["lines"][number]["issue"]>, () => string>
 > = {
-  BUNDLE_ONLY: m.cart_line_bundle_only,
   CHOICE_INCOMPLETE: m.cart_line_rebuild,
   CHOICE_UNAVAILABLE: m.cart_line_rebuild,
 };
@@ -185,32 +184,6 @@ function Issue({
   onQuantity: (quantity: number) => void;
   pending: boolean;
 }) {
-  if (line.issue === "BUNDLE_ONLY") {
-    return (
-      <p className={`${dot} before:bg-ember`}>
-        <span>
-          <ParaglideMessage
-            markup={{
-              b: ({ children }) => <b className="font-medium">{children}</b>,
-              link: ({ children }) =>
-                line.productSlug ? (
-                  <Link
-                    className={textLink}
-                    params={{ slug: line.productSlug }}
-                    to="/products/:slug"
-                  >
-                    {children}
-                  </Link>
-                ) : (
-                  children
-                ),
-            }}
-            message={m.cart_issue_bundle_only}
-          />
-        </span>
-      </p>
-    );
-  }
   if (
     line.issue === "CHOICE_INCOMPLETE" ||
     line.issue === "CHOICE_UNAVAILABLE"

@@ -15,12 +15,7 @@ import {
   ToggleGroupItem,
 } from "@rechop/ui/components/toggle-group";
 import { Link } from "@teyik0/furin/link";
-import {
-  ChevronDownIcon,
-  PackageIcon,
-  PlusIcon,
-  StoreIcon,
-} from "lucide-react";
+import { ChevronDownIcon, PlusIcon, StoreIcon } from "lucide-react";
 
 import {
   ActiveFilters,
@@ -43,11 +38,6 @@ const STOCK_LABELS = {
   out: "Out of Stock",
   untracked: "Not Tracked",
 } as const satisfies Record<NonNullable<ProductsQuery["stock"]>, string>;
-const PACK_ONLY_LABELS = {
-  some: "Has Pack-Only Variants",
-  unsold: "Not for Sale",
-} as const satisfies Record<NonNullable<ProductsQuery["bundleOnly"]>, string>;
-
 function StorePicker({
   store,
   stores,
@@ -135,40 +125,6 @@ export function ProductsToolbar({
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" />}>
-            <PackageIcon data-icon="inline-start" />
-            Pack Only
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className={MENU_CONTENT}>
-            <FilterGroup>
-              <DropdownMenuRadioGroup
-                onValueChange={(value) =>
-                  update({
-                    bundleOnly:
-                      value === "some" || value === "unsold"
-                        ? value
-                        : undefined,
-                  })
-                }
-                value={query.bundleOnly ?? "any"}
-              >
-                <DropdownMenuRadioItem className={MENU_ITEM} value="any">
-                  Any Product
-                </DropdownMenuRadioItem>
-                {(["some", "unsold"] as const).map((value) => (
-                  <DropdownMenuRadioItem
-                    className={MENU_ITEM}
-                    key={value}
-                    value={value}
-                  >
-                    {PACK_ONLY_LABELS[value]}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </FilterGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
         {store && stores.length > 1 ? (
           <StorePicker store={store} stores={stores} />
         ) : null}
@@ -245,15 +201,6 @@ export function ProductsToolbar({
                 },
               ]
             : []),
-          ...(query.bundleOnly
-            ? [
-                {
-                  key: "bundleOnly",
-                  text: `Pack only: ${PACK_ONLY_LABELS[query.bundleOnly]}`,
-                  onRemove: () => update({ bundleOnly: undefined }),
-                },
-              ]
-            : []),
           ...(assorted
             ? [
                 {
@@ -271,7 +218,6 @@ export function ProductsToolbar({
             status: undefined,
             categories: undefined,
             stock: undefined,
-            bundleOnly: undefined,
             assortment: undefined,
           })
         }

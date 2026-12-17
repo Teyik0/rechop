@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import {
+  bundleOptionPriceTable,
   bundleSlotOptionTable,
   bundleSlotTable,
   collectionProductTable,
@@ -48,7 +49,10 @@ const readSlots = (
       optionId: bundleSlotOptionTable.id,
       picks: bundleSlotOptionTable.picks,
       collectionId: bundleSlotOptionTable.collectionId,
-      priceDelta: bundleSlotOptionTable.priceDelta,
+      surcharge:
+        sql<number>`coalesce(${bundleOptionPriceTable.amount}, 0)`.mapWith(
+          Number,
+        ),
       variantId: bundleSlotOptionTable.componentVariantId,
       productId: bundleSlotOptionTable.componentProductId,
       inventoryId: bundleSlotOptionTable.inventoryId,
@@ -68,6 +72,15 @@ const readSlots = (
       eq(productVariantTable.id, bundleSlotOptionTable.componentVariantId),
     )
     .leftJoin(priceTable, listPrice(priceListId))
+    .leftJoin(
+      bundleOptionPriceTable,
+      priceListId
+        ? and(
+            eq(bundleOptionPriceTable.optionId, bundleSlotOptionTable.id),
+            eq(bundleOptionPriceTable.priceListId, priceListId),
+          )
+        : sql`false`,
+    )
     .leftJoin(
       componentTranslation,
       and(
@@ -138,12 +151,12 @@ export interface Child {
   label: string | null;
   optionId: string;
   perPack: number;
-  price: number;
-  priceDelta: number;
+  price: number | null;
   productId: string | null;
   productName: string;
   sku: string | null;
   slotId: string;
+  surcharge: number;
   variantId: string | null;
 }
 
@@ -182,8 +195,8 @@ const childOf = (option: SlotRow, perPack: number, pick?: PickRow): Child => ({
     pick?.productName ?? option.productName ?? option.inventoryName ?? "",
   label: pick ? pick.label : option.label,
   sku: pick ? pick.sku : option.sku,
-  price: pick?.price ?? option.price ?? 0,
-  priceDelta: option.priceDelta,
+  price: pick ? pick.price : option.price,
+  surcharge: option.surcharge,
   perPack,
 });
 
@@ -270,7 +283,7 @@ function planOf(
     problems,
     problem: problemOf(problems),
     surcharge: children.reduce(
-      (sum, child) => sum + child.priceDelta * child.perPack,
+      (sum, child) => sum + child.surcharge * child.perPack,
       0,
     ),
   };
@@ -409,6 +422,25 @@ export function allocate(total: number, weights: number[]) {
   return shares.map(Number);
 }
 
+export function weightsOf(
+  children: Pick<Child, "inventoryId" | "perPack" | "price">[],
+) {
+  const priced = children.flatMap(({ price, perPack }) =>
+    price === null ? [] : [{ value: price * perPack, perPack }],
+  );
+  const units = priced.reduce((sum, { perPack }) => sum + perPack, 0);
+  const value = priced.reduce((sum, part) => sum + part.value, 0);
+  return children.map(({ inventoryId, price, perPack }) => {
+    if (inventoryId) {
+      return 0;
+    }
+    if (!value) {
+      return perPack;
+    }
+    return perPack * (price === null ? value : price * units);
+  });
+}
+
 interface Taken {
   inventoryId: string;
   quantity: number;
@@ -497,9 +529,9 @@ export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
       variantId: child.variantId,
       variantName: child.label,
       variantSku: child.sku,
-      unitPrice: child.price,
+      unitPrice: child.price ?? 0,
       quantity,
-      totalPrice: child.price * quantity,
+      totalPrice: (child.price ?? 0) * quantity,
       untracked: drawn.length ? 0 : child.perPack * assembled,
       stock: assembled
         ? drawn.map(({ inventoryId, quantityPerUnit }) => ({
@@ -511,11 +543,11 @@ export function bundleChildren(line: CartLine, plan: Plan, links: StockLinks) {
     };
   });
   const surcharges = plan.children.map(
-    (child) => child.priceDelta * line.quantity * child.perPack,
+    (child) => child.surcharge * line.quantity * child.perPack,
   );
   const base = allocate(
     line.totalPrice - surcharges.reduce((sum, part) => sum + part, 0),
-    children.map(({ totalPrice }) => totalPrice),
+    weightsOf(plan.children),
   );
   const shares = base.map((share, index) => share + (surcharges[index] ?? 0));
   const discounts = allocate(line.discountAmount ?? 0, shares);

@@ -22,6 +22,7 @@ const tables = {
   inventoryLevel: schema.inventoryLevelTable,
   productVariant: schema.productVariantTable,
   price: schema.priceTable,
+  bundleOptionPrice: schema.bundleOptionPriceTable,
   store: schema.storeTable,
   inventory: schema.inventoryTable,
   variantInventory: schema.variantInventoryTable,
@@ -113,6 +114,12 @@ export const relations = defineRelations(tables, (r) => ({
       to: r.store.priceListId,
     }),
   },
+  bundleOptionPrice: {
+    stores: r.many.store({
+      from: r.bundleOptionPrice.priceListId,
+      to: r.store.priceListId,
+    }),
+  },
   bundleSlot: {
     options: r.many.bundleSlotOption({
       from: r.bundleSlot.id,
@@ -141,6 +148,10 @@ export const relations = defineRelations(tables, (r) => ({
     collection: r.one.collection({
       from: r.bundleSlotOption.collectionId,
       to: r.collection.id,
+    }),
+    surcharges: r.many.bundleOptionPrice({
+      from: r.bundleSlotOption.id,
+      to: r.bundleOptionPrice.optionId,
     }),
   },
   variantInventory: {

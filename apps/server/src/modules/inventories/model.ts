@@ -204,7 +204,16 @@ export const assemblyResult = t.ObjectClosed({
 export type assemblyResult = UnwrapSchema<typeof assemblyResult>;
 
 export const assembleBody = t.ObjectClosed({
-  quantity: t.Integer({ minimum: 1, maximum: MAX_ASSEMBLY }),
+  quantity: t.Union(
+    [
+      t.Integer({ minimum: 1, maximum: MAX_ASSEMBLY }),
+      t.Integer({ minimum: -MAX_ASSEMBLY, maximum: -1 }),
+    ],
+    {
+      description:
+        "Packs to assemble, or a negative number to take that many ready-made packs apart.",
+    },
+  ),
   locationId,
 });
 export type assembleBody = UnwrapSchema<typeof assembleBody>;

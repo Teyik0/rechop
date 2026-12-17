@@ -65,7 +65,6 @@ export function PriceInputs({
   path: string;
   value: Prices;
 }) {
-  const missing = invalid && !Object.keys(value).length;
   return (
     <div className="flex gap-2">
       {lists.map((list, index) => {
@@ -73,8 +72,7 @@ export function PriceInputs({
         return (
           <PriceInput
             aria-invalid={
-              missing ||
-              (invalid && !Number.isNaN(cents) && !validAmount(cents))
+              invalid && !Number.isNaN(cents) && !validAmount(cents)
             }
             aria-label={`${name} price in ${listLabel(list)}`}
             className="w-24"

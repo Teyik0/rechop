@@ -295,7 +295,10 @@ const orderLine = {
   variantId: t.Nullable(uuid),
   variantName: t.Nullable(t.String()),
   variantSku: t.Nullable(t.String()),
-  unitPrice: t.Integer(),
+  unitPrice: t.Integer({
+    description:
+      "0 on a pack's item that is not sold alone in the store: packaging, or a variant sold there only inside packs. allocatedAmount is its share of the pack's price.",
+  }),
   quantity: t.Integer(),
   totalPrice: t.Integer(),
   discountAmount: t.Integer(),

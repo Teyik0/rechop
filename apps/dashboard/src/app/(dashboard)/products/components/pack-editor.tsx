@@ -40,6 +40,7 @@ import {
   useLocales,
   useShownLanguage,
 } from "../../../../lib/locales";
+import type { PriceList } from "../../../../lib/prices";
 import { usePriceLists } from "../../../../lib/prices";
 import { DetailsCard } from "./details-card";
 import type { PackForm } from "./pack-chat-form";
@@ -117,7 +118,7 @@ function PackHeader({ pack }: { pack: PackDetails }) {
     ? null
     : Math.max(...(counts as number[]));
   const facts = [
-    ...from,
+    ...new Set(from),
     `${pack.variants.length} variant${pack.variants.length === 1 ? "" : "s"}`,
     assemblable === null
       ? null
@@ -243,7 +244,12 @@ const blankFields = () => ({
   variants: [newVariant()],
 });
 
-const save = async (saved: PackDetails | undefined, value: PackFields) =>
+const save = async (
+  saved: PackDetails | undefined,
+  value: PackFields,
+  lists: PriceList[],
+  locale: languageCode,
+) =>
   saved
     ? await api.products({ id: saved.id }).patch(
         Object.fromEntries(
@@ -255,7 +261,11 @@ const save = async (saved: PackDetails | undefined, value: PackFields) =>
               saved.collectionIds,
               value.collectionIds,
             ),
-            variants: variantOperations(saved.variants, value.variants),
+            variants: variantOperations(
+              variantDraftsOf(saved, locale),
+              value.variants,
+              lists,
+            ),
           }).filter(([, field]) => field !== undefined),
         ),
         { headers: { "x-version": saved.version } },
@@ -269,7 +279,7 @@ const save = async (saved: PackDetails | undefined, value: PackFields) =>
         status: value.status,
         images: imageOperations([], value.images).create,
         collectionIds: value.collectionIds,
-        variants: createdVariants(value.variants),
+        variants: createdVariants(value.variants, lists),
       });
 
 const textErrors = (translations: Translations): FieldErrors => {
@@ -287,10 +297,11 @@ const textErrors = (translations: Translations): FieldErrors => {
 const packErrors = (
   value: PackFields,
   live: languageCode[],
+  lists: PriceList[],
   saved: PackDetails | undefined,
 ): FieldErrors => ({
   ...textErrors(value.translations),
-  ...variantErrors(value.variants, live, saved?.variants),
+  ...variantErrors(value.variants, live, lists, saved?.variants),
 });
 
 const messagesOf = (
@@ -314,6 +325,7 @@ export function PackEditor({
 }) {
   const navigate = useNavigate();
   const { draftOf, locale, locales, withText } = useLocales();
+  const lists = usePriceLists();
   const { shown, setShown, showFirstError } = useShownLanguage();
   const live = [
     ...new Set([
@@ -348,7 +360,7 @@ export function PackEditor({
     validationLogic: validateOnSubmitThenChange,
     validators: {
       onDynamic: ({ value }) => {
-        const fields = packErrors(value, live, saved);
+        const fields = packErrors(value, live, lists, saved);
         return Object.keys(fields).length ? { fields } : undefined;
       },
     },
@@ -362,7 +374,7 @@ export function PackEditor({
       showFirstError(submit);
     },
     onSubmit: async ({ value, formApi }) => {
-      const { data, error } = await save(saved, value);
+      const { data, error } = await save(saved, value, lists, locale);
       if (error) {
         if (isPackProblem(error.value)) {
           setConflict(conflictOf(error.value, linkOf));

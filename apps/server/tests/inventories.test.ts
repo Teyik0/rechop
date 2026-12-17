@@ -140,8 +140,8 @@ describe.concurrent("Inventory routes", () => {
         .assembly({ variantId: variant.id })
         .post({ quantity: 1 }),
       client.inventories
-        .disassembly({ variantId: variant.id })
-        .post({ quantity: 1 }),
+        .assembly({ variantId: variant.id })
+        .post({ quantity: -1 }),
     ]);
     expect(results.map(({ status }) => status)).toEqual(
       new Array(10).fill(expected),

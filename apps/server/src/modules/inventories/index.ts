@@ -100,7 +100,7 @@ export const inventoryRouter = new Elysia({
       mcp: {
         name: "assemble_packs",
         description:
-          "Assemble ready-made packs ahead of orders: take quantity packs' worth of each item out of their stocks and add quantity to the pack variant's own ready-made stock, created on the first assembly. Packs are assembled from the stock of one location, into that location: locationId, or the organization's first location. Orders take ready-made packs first. Only a fixed pack variant can be assembled, and its slots cannot change while ready-made packs are left. Undo with disassemble_packs.",
+          "Assemble ready-made packs ahead of orders: take quantity packs' worth of each item out of their stocks and add quantity to the pack variant's own ready-made stock, created on the first assembly. Packs are assembled from the stock of one location, into that location: locationId, or the organization's first location. Orders take ready-made packs first. Only a fixed pack variant can be assembled, and its slots cannot change while ready-made packs are left. A negative quantity takes ready-made packs no order holds apart: each item goes back into its stock at the same location, as the pack's recipe reads now.",
       },
     },
     async ({ params, body, invalidate, organizationId }) => {
@@ -117,38 +117,6 @@ export const inventoryRouter = new Elysia({
         invalidate("/inventories/facets");
         invalidate("/inventories/:id");
         invalidate("/inventories/:id/products");
-        invalidate("/inventories/:id/levels");
-        invalidate("/inventories/assembly/:variantId");
-      }
-      return outcome;
-    },
-  )
-  .post(
-    "/disassembly/:variantId",
-    {
-      member: true,
-      params: InventoryModel.assemblyParams,
-      body: InventoryModel.assembleBody,
-      response: { 200: InventoryModel.inventoryResult },
-      mcp: {
-        name: "disassemble_packs",
-        description:
-          "Take ready-made packs apart: remove quantity from the pack variant's ready-made stock and put each item back into its stock, at the same location (locationId, or the organization's first location), as the pack's recipe reads now. Only ready-made packs no order holds can be taken apart.",
-      },
-    },
-    async ({ params, body, invalidate, organizationId }) => {
-      const outcome = await inventoryService.disassemble({
-        ...params,
-        ...body,
-        organizationId,
-      });
-      if (!(outcome instanceof Error)) {
-        invalidate("/products");
-        invalidate("/stores/:storeId/products");
-        invalidate("/products/facets");
-        invalidate("/inventories");
-        invalidate("/inventories/facets");
-        invalidate("/inventories/:id");
         invalidate("/inventories/:id/levels");
         invalidate("/inventories/assembly/:variantId");
       }

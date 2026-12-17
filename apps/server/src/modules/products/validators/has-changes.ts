@@ -95,7 +95,6 @@ function hasVariantChanges({
     prices: priceMap;
     sku: string | null;
     stock: { inventoryId: string; quantityPerUnit: number }[] | null;
-    bundleOnly: boolean;
     attributeValues: Array<{ id: string }>;
   }>;
 }): boolean {
@@ -119,7 +118,6 @@ function hasVariantChanges({
         (op.sku !== undefined && op.sku !== current.sku) ||
         (op.stock !== undefined &&
           !arraysEqual(linkKeys(op.stock), linkKeys(current.stock))) ||
-        (op.bundleOnly !== undefined && op.bundleOnly !== current.bundleOnly) ||
         (op.attributeValueIds !== undefined &&
           !arraysEqual(
             op.attributeValueIds,

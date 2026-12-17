@@ -46,12 +46,12 @@ import type { StockMove } from "../products/helpers/listing";
 import { isReadyStock } from "../products/helpers/ready";
 import { settle, stockReserved, updateStock } from "../products/helpers/stock";
 import type { uuidGuard } from "../shared";
-import { AssemblyShort, InventoryNotFound, ReadyShort } from "./errors";
+import { InventoryNotFound } from "./errors";
 import {
+  assemblyProblem,
   lockRecipe,
   readRecipe,
   readyStockOf,
-  shortStocks,
 } from "./helpers/assembly";
 import {
   consumers as consumersOf,
@@ -351,73 +351,27 @@ export const inventoryService = {
           if (recipe === RELINKED || recipe instanceof Error) {
             return recipe;
           }
-          const short = shortStocks(recipe, quantity);
-          if (short.length) {
-            return new AssemblyShort(short, recipe.available);
+          const refused = assemblyProblem(recipe, quantity);
+          if (refused) {
+            return refused;
           }
           const ready = await readyStockOf(tx, recipe);
           const moves: StockMove[] = [];
-          for (const { inventoryId: id, perPack } of recipe.stocks) {
-            const adjust = -perPack * quantity;
+          for (const { id, adjust } of [
+            ...recipe.stocks.map(({ inventoryId, perPack }) => ({
+              id: inventoryId,
+              adjust: -perPack * quantity,
+            })),
+            { id: ready.id, adjust: quantity },
+          ]) {
             // biome-ignore lint/performance/noAwaitInLoops: one transaction runs one statement at a time
             moves.push(...(await updateStock(tx, { id, adjust }, location)));
           }
-          moves.push(
-            ...(await updateStock(
-              tx,
-              { id: ready.id, adjust: quantity },
-              location,
-            )),
-          );
           if (ready.created) {
             await refreshPerUnit(tx, [ready.id]);
           }
           moved = await refreshMoved(tx, moves, organizationId);
           return (await find(ready.id, tx)) as InventoryModel.inventoryResult;
-        }),
-      ),
-    );
-    return purgeOnSuccess(outcome, moved);
-  },
-
-  async disassemble({
-    variantId,
-    quantity,
-    locationId,
-    organizationId,
-  }: InventoryModel.assemblyParams &
-    InventoryModel.assembleBody & { organizationId: string }) {
-    let moved: Purge = {};
-    const outcome = await settle(() =>
-      catchConstraints(
-        [StockLimitExceeded],
-        withTenant(organizationId, async (tx) => {
-          const location = await stockLocation(tx, locationId);
-          if (location instanceof Error) {
-            return location;
-          }
-          const recipe = await lockRecipe(tx, variantId, location);
-          if (recipe === RELINKED || recipe instanceof Error) {
-            return recipe;
-          }
-          if (!recipe.readyStockId || (recipe.ready ?? 0) < quantity) {
-            return new ReadyShort(recipe.ready ?? 0);
-          }
-          const moves = await updateStock(
-            tx,
-            { id: recipe.readyStockId, adjust: -quantity },
-            location,
-          );
-          for (const { inventoryId: id, perPack } of recipe.stocks) {
-            const adjust = perPack * quantity;
-            // biome-ignore lint/performance/noAwaitInLoops: one transaction runs one statement at a time
-            moves.push(...(await updateStock(tx, { id, adjust }, location)));
-          }
-          moved = await refreshMoved(tx, moves, organizationId);
-          return (await find(
-            recipe.readyStockId,
-            tx,
-          )) as InventoryModel.inventoryResult;
         }),
       ),
     );

@@ -1,5 +1,5 @@
 import { CARD_MINIMUM } from "../../orders/constants";
-import { VariantBundleOnly, VariantNotAvailable } from "../../orders/errors";
+import { VariantNotAvailable } from "../../orders/errors";
 import type { CartItem, CartLine } from "../../orders/helpers/cart";
 import { sumLines } from "../../orders/helpers/totals";
 import type * as DiscountModel from "../model";
@@ -245,10 +245,7 @@ function freeUnits(
 function buyGet(offer: Offer, lines: CartLine[], gift?: CartLine | Error) {
   const bought = lines.filter((line) => reaches(offer.buys, line));
   const getQuantity = offer.getQuantity ?? 1;
-  if (
-    gift instanceof VariantNotAvailable ||
-    gift instanceof VariantBundleOnly
-  ) {
+  if (gift instanceof VariantNotAvailable) {
     return refused(
       "none",
       `This store does not sell the gift of this ${noun(offer)}`,

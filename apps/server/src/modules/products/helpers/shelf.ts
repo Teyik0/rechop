@@ -105,20 +105,17 @@ async function listedStates(
   packs: boolean,
 ) {
   const variants = await shelvedStates(tx, among, shelves, packs);
-  const alone = sql`filter (where ${variants.alone})`;
   return tx
     .select({
       priceListId: variants.priceListId,
       productId: variants.productId,
       stockPoolId: variants.stockPoolId,
-      stockState:
-        sql<StockState>`(${shelfState(variants, alone)})::"StockState"`.as(
-          "stockState",
-        ),
+      stockState: sql<StockState>`(${shelfState(variants)})::"StockState"`.as(
+        "stockState",
+      ),
     })
     .from(variants)
     .groupBy(variants.priceListId, variants.productId, variants.stockPoolId)
-    .having(sql`count(*) ${alone} > 0`)
     .as("states");
 }
 

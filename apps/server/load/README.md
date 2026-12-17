@@ -21,10 +21,10 @@ Resets the catalog and orders (identities included), then seeds a fine-food spic
   - cross-product stocks (~2%): each variant draws from the stocks of two other products
   - untracked (~3%): variants without stock
 - packs (`kind` BUNDLE, 3,000 at 100,000): no category, one image, 1 to 3 variants named in English and French (`classic`, `large`, `gift edition`), each with 2 to 4 slots of single variants (quantity 1 to 3, one option per slot) priced at 90% of their content; a fifth of the pack variants add a packaging slot. Strict status rules hold: a published pack only holds published components, no pack holds an archived component
-  - bundleOnly: 1% of the single variants (~4,600), a fifth of them on products sold only inside packs (every variant bundleOnly). Each is held by at least one pack; those of draft products only by draft packs, so `?bundleOnly=unsold` finds them. A picked variant that no pack of the right status takes (a draft one when every pack is published) stays sellable
+  - sold only in packs: 1% of the single variants (~4,600) have no price, a fifth of them on products whose every variant has none. Each is held by at least one pack; those of draft products only by draft packs. A picked variant that no pack of the right status takes (a draft one when every pack is published) keeps its price
   - fan-out: one hot single variant with its own COUNT stock sits in every variant of 500 published packs (~1,000 pack variants), and one ownerless `pack sleeve` stock fills the packaging slot of 1,000 pack variants; the other packaging slots use the kit packaging
   - a pack's stock links (`VariantInventory`) come from `refreshBundleStock`, its listing from `refreshListing`, as in the API
-  - packs au choix: 30% of the pack variants add a choice slot (quantity 2 or 3). Half of them pick from a collection (one option with `picks`, `priceDelta` 0 or 50), the others offer 2 or 3 single variants (`priceDelta` 0, 100, 200). A pack variant with a choice slot has no `VariantInventory` of its own, as in the API
+  - packs au choix: 30% of the pack variants add a choice slot (quantity 2 or 3). Half of them pick from a collection (one option with `picks`, a surcharge of 0 or 50), the others offer 2 or 3 single variants (surcharges of 0, 100 and 200, in `BundleOptionPrice`). A pack variant with a choice slot has no `VariantInventory` of its own, as in the API
 - collections: one per 2,000 products (50 at 100,000), even without packs, each holding 40 published single products (all of them when there are fewer), named in English and French (`smoky picks 1`, `sélection fumée 1`)
 - two live languages: English (`en`, the default) and French (`fr`); every category, attribute, value and product is written in both, stocks and orders use English
 - 1 customer per product (100,000) and a dev admin (`admin@seed.spiceworld.test` / `spice-world-admin`, owner of the Spice World organization, two-factor setup on first sign-in), all under `@seed.spiceworld.test` and recreated on each run; other users are kept
@@ -39,7 +39,7 @@ bun run load/seed.data.ts        # 100,000 products
 bun run load/seed.data.ts 2000   # any count up to 106,886 (103,680 distinct single names), checked before the reset
 ```
 
-Before the commit it checks the derived data with the drifts the tests use (`listingDrift`, `usageDrift`, `reservedDrift`, `fulfillmentDrift`, `bundleStockDrift`, `allocationDrift`, `cartKeyDrift` from `tests/utils/drift.ts`): any drift throws and rolls the whole seed back.
+Before the commit it checks the derived data with the drifts the tests use (`listingDrift`, `surchargeDrift`, `usageDrift`, `reservedDrift`, `fulfillmentDrift`, `bundleStockDrift`, `allocationDrift`, `cartKeyDrift` from `tests/utils/drift.ts`): any drift throws and rolls the whole seed back.
 
 After the commit it runs `VACUUM (ANALYZE)`: without it, the first reads after a bulk load rewrite every page and the dashboard hits the 8s statement timeout. A failure there keeps the seeded data: rerun `VACUUM (ANALYZE)` alone, no new reset needed.
 

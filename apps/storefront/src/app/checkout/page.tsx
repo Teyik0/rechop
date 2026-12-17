@@ -1,12 +1,11 @@
 import { defineRoute, notFound } from "@teyik0/furin";
 import { Link } from "@teyik0/furin/link";
 
-import { api } from "../../lib/api";
+import { api, shopHeaders } from "../../lib/api";
 import { authClient } from "../../lib/auth";
 import { countOf } from "../../lib/cart";
 import { formatPrice } from "../../lib/format";
 import { readMapsKey } from "../../lib/maps";
-import { shopperHeaders } from "../../lib/shopper";
 import { textLink } from "../../lib/styles";
 import { m } from "../../paraglide/messages";
 import { LISTED } from "../account/components/orders";
@@ -15,7 +14,7 @@ import { AddressForm } from "./components/address-form";
 
 export const route = defineRoute("/checkout/")
   .config({ mode: "ssr" })
-  .loader(async ({ headers, locale, redirect, site }) => {
+  .loader(async ({ headers, locale, log, redirect, site }) => {
     const { data: store, error } = await api.stores.host({ host: site }).get();
     if (error) {
       if (error.status === 404) {
@@ -44,8 +43,13 @@ export const route = defineRoute("/checkout/")
     }
     const last = await api.orders.get({
       query: { status: LISTED, take: 1, userId: session.data?.user.id ?? "" },
-      headers: shopperHeaders(site, headers.cookie),
+      headers: { ...cookie, ...shopHeaders(site) },
     });
+    if (last.error) {
+      log.warn("The last address could not be read", {
+        orders: { status: last.error.status },
+      });
+    }
     return {
       cart: cart.data,
       name: session.data?.user.name,

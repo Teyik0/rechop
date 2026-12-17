@@ -34,9 +34,9 @@ import { bundlePublishProblem } from "../validators/bundles";
 import { validateChange } from "../validators/change";
 import type { VariantRename } from "./bundle-variants";
 import type { BundleLink } from "./bundles";
-import { blockingPacks, inBundleProblem } from "./bundles";
+import { blockingPacks, inBundleProblem, packedProducts } from "./bundles";
 import { renamed } from "./purge";
-import { variantPrices } from "./queries";
+import { listPrices } from "./queries";
 import { slugOf } from "./slug";
 import type { TranslationChange } from "./translations";
 import { editedTranslations } from "./translations";
@@ -61,7 +61,7 @@ export async function readBulk(tx: Tx, ids: string[]) {
       variants: {
         columns: { id: true },
         with: {
-          prices: variantPrices,
+          prices: listPrices,
           attributeValues: { columns: { id: true } },
           names: { columns: { locale: true, name: true } },
         },
@@ -168,6 +168,7 @@ function changeProblems(
   found: Found,
   locales: LockedLocales,
   collections: Set<string>,
+  inPack: boolean,
 ) {
   if (found.version !== product.version) {
     return {
@@ -197,10 +198,10 @@ function changeProblems(
         product: found,
         category: found.category,
         categoryChanged: false,
+        inPack,
         requestedStatus: product.status,
       })
-    : product.status === "PUBLISHED" &&
-      bundlePublishProblem(found.variants, {});
+    : product.status === "PUBLISHED" && bundlePublishProblem(found.variants);
   const missing = referenced(product.collections).filter(
     (id) => !collections.has(id),
   );
@@ -372,6 +373,7 @@ export async function reviewBulk(
   );
   const problems: ProductModel.bulkProblem[] = [];
   const collections = await knownCollections(tx, products);
+  const packed = await packedProducts(tx, products);
   const translations: TranslationChange[] = [];
   const memberships: ({ productId: string } & References)[] = [];
   const renames: VariantRename[] = [];
@@ -399,7 +401,13 @@ export async function reviewBulk(
       );
       continue;
     }
-    const checked = changeProblems(product, found, locales, collections);
+    const checked = changeProblems(
+      product,
+      found,
+      locales,
+      collections,
+      packed.has(product.id),
+    );
     const linked =
       found.version === product.version
         ? bundleStatusProblems(product, found, links, next)

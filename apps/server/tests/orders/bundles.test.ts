@@ -22,6 +22,7 @@ import {
   named,
   randomLowerString,
   seenByStaff,
+  sentSlots,
   shippingAddress,
   stockOf,
   translated,
@@ -211,16 +212,14 @@ describe.concurrent("Checkout of a pack", () => {
 
   test("writes the child lines in the pack's slot order", async () => {
     const { a, b, box, pack, variant } = await setup();
-    const [first, second, third] = "slots" in variant ? variant.slots : [];
-    expectDefined(first);
-    expectDefined(second);
-    expectDefined(third);
+    if (!("slots" in variant)) {
+      throw new Error("Expected a pack");
+    }
+    const slots = sentSlots(variant).toReversed();
     const { error } = await productsApi.products({ id: pack.id }).patch(
       {
         variants: {
-          update: [
-            { id: variant.id, slotIds: [third.id, second.id, first.id] },
-          ],
+          update: [{ id: variant.id, slots }],
         },
       },
       { headers: { "x-version": pack.version } },

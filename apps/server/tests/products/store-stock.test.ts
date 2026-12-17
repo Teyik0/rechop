@@ -54,7 +54,6 @@ afterAll(async () => {
 type Options = ProductModel.bundleVariantCreate["slots"][number]["options"];
 
 interface Variant {
-  bundleOnly?: boolean;
   stock: string | null;
   storeIds: string[];
 }
@@ -148,14 +147,11 @@ const openMerchant = async () => {
       status,
       categoryId: category.id,
       images: [{ position: 0, file: file(image) }],
-      variants: variants.map(
-        ({ storeIds, stock: inventoryId, ...rest }, i) => ({
-          ...rest,
-          prices: storeIds.map((storeId) => ({ storeId, amount: 500 })),
-          attributeValueIds: variants.length > 1 ? [values[i]?.id ?? ""] : [],
-          stock: inventoryId ? [{ inventoryId, quantityPerUnit: 1 }] : null,
-        }),
-      ),
+      variants: variants.map(({ storeIds, stock: inventoryId }, i) => ({
+        prices: storeIds.map((storeId) => ({ storeId, amount: 500 })),
+        attributeValueIds: variants.length > 1 ? [values[i]?.id ?? ""] : [],
+        stock: inventoryId ? [{ inventoryId, quantityPerUnit: 1 }] : null,
+      })),
     });
     expect(error).toBeNull();
     expectDefined(data);
@@ -443,7 +439,7 @@ describe.concurrent("Stock of a store on the products list", () => {
       ]),
       await m.sell([
         { stock: full, storeIds: [one.id, all.id] },
-        { stock: gone, storeIds: [one.id, all.id], bundleOnly: true },
+        { stock: gone, storeIds: [] },
       ]),
     ];
     const ids = [priced.id, unpriced.id, hidden.id];
