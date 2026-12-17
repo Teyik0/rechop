@@ -104,10 +104,15 @@ export const cartService = {
           return patched;
         }
         const { next, writes } = patched;
+        const store = await storePricing(tx, storeId);
+        if (store instanceof Error) {
+          return store;
+        }
         const discount = discountCode
           ? await readOffers(tx, {
               code: discountCode,
               locale,
+              store,
               userId,
               variantIds: next.map(({ variantId }) => variantId),
               releasing: replaceable(userId),

@@ -54,6 +54,7 @@ import {
   allocationDrift,
   bundleStockDrift,
   cartKeyDrift,
+  discountAmountDrift,
   discountUsedDrift,
   fulfillmentDrift,
   levelDrift,
@@ -1081,6 +1082,7 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await reservedDrift(testDb)).toEqual([]);
   expect(await fulfillmentDrift(testDb)).toEqual([]);
   expect(await discountUsedDrift(testDb)).toEqual([]);
+  expect(await discountAmountDrift(testDb)).toEqual([]);
   expect(await bundleStockDrift(testDb)).toEqual([]);
   expect(await allocationDrift(testDb)).toEqual([]);
   expect(await cartKeyDrift(testDb)).toEqual([]);

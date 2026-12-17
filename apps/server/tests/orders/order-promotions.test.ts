@@ -23,7 +23,7 @@ describe.concurrent("Stacked order promotions", () => {
     const half = await admin.discounts.post({
       translations: named("Half off"),
       kind: "PERCENT",
-      value: 50,
+      percent: 50,
       appliesTo: "ORDER",
       automatic: true,
       combinable: true,
@@ -32,11 +32,11 @@ describe.concurrent("Stacked order promotions", () => {
     const fifth = await admin.discounts.post({
       translations: named("A fifth off from 50"),
       kind: "PERCENT",
-      value: 20,
+      amounts: [{ currency: "EUR", minSubtotal: 5000 }],
+      percent: 20,
       appliesTo: "ORDER",
       automatic: true,
       combinable: true,
-      minSubtotal: 5000,
     });
     expect(fifth.error).toBeNull();
     const spice = await createTestVariant(testDb, { price: 6000 });

@@ -242,10 +242,12 @@ async function readCartOffers(
   tx: Tx,
   items: CartItem[],
   locale: languageCode,
+  store: StorePricing,
   applied?: Applied,
 ) {
   const query = {
     locale,
+    store,
     userId: applied?.cart.userId,
     variantIds: [...new Set(items.map(({ variantId }) => variantId))],
     releasing: applied && replaceable(applied.cart.userId),
@@ -272,6 +274,7 @@ export async function priceItems(
     tx,
     items,
     locale,
+    pricing,
     applied,
   );
   const read = await readOffered(

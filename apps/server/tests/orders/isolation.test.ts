@@ -5,6 +5,7 @@ import { stripeClient } from "@rechop/server/lib/stripe";
 import { cartRouter } from "@rechop/server/modules/carts";
 import { categoryRouter } from "@rechop/server/modules/categories";
 import { discountRouter } from "@rechop/server/modules/discounts";
+import type * as DiscountModel from "@rechop/server/modules/discounts/model";
 import { ordersRouter } from "@rechop/server/modules/orders";
 import { productsRouter } from "@rechop/server/modules/products";
 import { storeRouter } from "@rechop/server/modules/stores";
@@ -305,7 +306,7 @@ describe.concurrent("Sales isolation", () => {
       treaty(discountRouter, { headers: { cookie } }).discounts.post({
         translations: named(`code ${randomLowerString(8)}`),
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ORDER",
         codes: { code },
       });
@@ -390,7 +391,7 @@ describe.concurrent("Sales isolation", () => {
       discounts.post({
         translations: named(`promo ${randomLowerString(8)}`),
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ITEMS",
         automatic: true,
         targets: [{ productId: product.id, role: "BUY" }],
@@ -485,14 +486,14 @@ describe.concurrent("Sales isolation", () => {
       theirs.discounts.post({
         translations: named(name),
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ORDER",
         automatic: true,
       }),
       theirs.discounts.post({
         translations: named(`code ${randomLowerString(8)}`),
         kind: "PERCENT",
-        value: 10,
+        percent: 10,
         appliesTo: "ORDER",
         codes: { code },
       }),
@@ -518,14 +519,15 @@ describe.concurrent("Sales isolation", () => {
     const discount = discounts({ id: automatic.data.id });
     const edit = {
       kind: "PERCENT",
-      value: 20,
+      percent: 20,
+      amounts: [],
+      storeIds: null,
       appliesTo: "ORDER",
-      minSubtotal: 0,
       oncePerCustomer: false,
       active: true,
       startsAt: automatic.data.startsAt,
       endsAt: null,
-    } as const;
+    } satisfies DiscountModel.patchBody;
     const version = { headers: { "x-version": automatic.data.version } };
     const [one, list, patched, renamed, deleted, own] = await Promise.all([
       discount.get(),
@@ -544,6 +546,6 @@ describe.concurrent("Sales isolation", () => {
     expect(renamed.error).toMatchObject(notFound);
     expect(deleted.error).toMatchObject(notFound);
     expect(list.data).toEqual([]);
-    expect(own.data).toMatchObject({ id: automatic.data.id, value: 10 });
+    expect(own.data).toMatchObject({ id: automatic.data.id, percent: 10 });
   });
 });

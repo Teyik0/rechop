@@ -77,6 +77,7 @@
   "cart_error_discount_exhausted": "Ce code n’est plus disponible.",
   "cart_error_discount_held": "Ce code est réservé par une commande en cours de paiement.",
   "cart_error_discount_not_applicable": "Ce code ne s’applique pas à ce panier.",
+  "cart_error_discount_not_in_store": "Ce code n’est pas valable dans cette boutique.",
   "cart_error_insufficient_stock": "Stock insuffisant pour cette quantité.",
   "cart_error_order_amount_too_large": "Ce panier dépasse le montant maximal d’une commande.",
   "cart_error_patch_rejected": "Votre panier a changé. Rechargez la page.",

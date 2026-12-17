@@ -77,6 +77,7 @@
   "cart_error_discount_exhausted": "This code is no longer available.",
   "cart_error_discount_held": "This code is held by an order awaiting payment.",
   "cart_error_discount_not_applicable": "This code doesn’t apply to this cart.",
+  "cart_error_discount_not_in_store": "This code isn’t valid in this store.",
   "cart_error_insufficient_stock": "Not enough stock for this quantity.",
   "cart_error_order_amount_too_large": "This cart exceeds the maximum order amount.",
   "cart_error_patch_rejected": "Your cart has changed. Reload the page.",

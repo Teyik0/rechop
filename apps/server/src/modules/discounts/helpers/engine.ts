@@ -18,7 +18,6 @@ export interface Offer {
   minQuantity: number;
   minSubtotal: number;
   name: string;
-  type: DiscountModel.discountType;
   value: number | null;
 }
 
@@ -285,7 +284,7 @@ function earnsGift(offer: Offer, paid: CartLine[]) {
 }
 
 const evaluate = (offer: Offer, lines: CartLine[], gift?: CartLine | Error) =>
-  offer.type === "BUY_GET"
+  offer.kind === "BUY_GET"
     ? buyGet(offer, lines, gift)
     : standard(offer, lines);
 
@@ -293,7 +292,7 @@ const classOf = (offer: Offer) => {
   if (offer.kind === "FREE_SHIPPING") {
     return "shipping";
   }
-  return offer.type === "STANDARD" && offer.appliesTo === "ORDER"
+  return offer.kind !== "BUY_GET" && offer.appliesTo === "ORDER"
     ? "order"
     : "item";
 };
