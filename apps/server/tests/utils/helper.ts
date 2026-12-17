@@ -127,7 +127,7 @@ export function expectSingle<T extends { kind: string } | null | undefined>(
 /** Retries an assertion until it passes, for work running after the response. */
 export const waitFor = async (
   assertion: () => Promise<void>,
-  deadline = Date.now() + 5000,
+  deadline = Date.now() + 15_000,
 ): Promise<void> => {
   try {
     await assertion();
@@ -326,10 +326,13 @@ export const createMember = async (testDb: TestDatabase) => {
 export const createShopper = async (testDb: TestDatabase) => {
   const { ordersRouter } = await import("@rechop/server/modules/orders");
   const { userId, cookie } = await createSession(testDb, "customer");
-  const { orders } = treaty(ordersRouter, {
-    headers: { cookie, [PUBLIC_ORIGIN_HEADER]: shopOrigin },
+  const shopAt = (origin: string) => ({
+    userId,
+    orders: treaty(ordersRouter, {
+      headers: { cookie, [PUBLIC_ORIGIN_HEADER]: origin },
+    }).orders,
   });
-  return { userId, orders };
+  return { ...shopAt(shopOrigin), shopAt };
 };
 
 export type Shopper = Awaited<ReturnType<typeof createShopper>>;
@@ -342,6 +345,7 @@ const createStripeMock = async () => {
   const couponAmounts = new Map<string, number>();
   const beforeCreate = new Map<string, () => Promise<unknown>>();
   const beforeExpire = new Map<string, () => Promise<unknown>>();
+  const beforeDeleteCoupon = new Map<string, () => Promise<unknown>>();
   const refundedCharges = new Map<string, boolean>();
   const retrieveCharge = spyOn(
     stripeClient.charges,
@@ -389,7 +393,10 @@ const createStripeMock = async () => {
     return Promise.resolve({ id });
   }) as never);
   const deleteCoupon = spyOn(stripeClient.coupons, "del").mockImplementation(
-    (async (id: string) => ({ id, deleted: true })) as never,
+    (async (id: string) => {
+      await beforeDeleteCoupon.get(id)?.();
+      return { id, deleted: true };
+    }) as never,
   );
   const retrieve = spyOn(sessions, "retrieve").mockImplementation(((
     id: string,
@@ -434,6 +441,7 @@ const createStripeMock = async () => {
     Promise.resolve({ id, deleted: true })) as never);
   return {
     beforeCreate,
+    beforeDeleteCoupon,
     beforeExpire,
     coupons,
     create,

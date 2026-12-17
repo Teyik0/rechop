@@ -116,10 +116,14 @@ export const poolLocations = async (
   return rows.map(({ id }) => id);
 };
 
-export async function lockSelling(tx: Pick<Tx, "select">, stockPoolId: string) {
+export async function lockSelling(
+  tx: Pick<Tx, "select">,
+  stockPoolId: string,
+  also: string[] = [],
+) {
   await lockPool(tx, stockPoolId);
   const locations = await poolLocations(tx, stockPoolId);
-  await lockLocations(tx, locations);
+  await lockLocations(tx, [...locations, ...also]);
   return locations;
 }
 

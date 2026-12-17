@@ -1,5 +1,5 @@
 import type { Tx } from "@rechop/server/lib/db";
-import type { AnyColumn } from "drizzle-orm";
+import type { AnyColumn, SQL } from "drizzle-orm";
 import {
   and,
   asc,
@@ -7,7 +7,6 @@ import {
   eq,
   exists,
   inArray,
-  lt,
   ne,
   not,
   or,
@@ -23,7 +22,6 @@ import {
   userTable,
 } from "../../../../drizzle/schema";
 import type { languageCode } from "../../locales/model";
-import { HOLD_REPLACEABLE_AFTER } from "../../orders/constants";
 import {
   DiscountAlreadyUsed,
   DiscountCodeNotFound,
@@ -41,7 +39,7 @@ export interface Offers {
 interface OfferQuery {
   code?: string;
   locale: languageCode;
-  releasable?: boolean;
+  releasing?: SQL;
   userId?: string;
   variantIds: string[];
 }
@@ -72,16 +70,9 @@ type Rule = Omit<Offer, "buys" | "gets" | "gift" | "code" | "codeId"> & {
   addsGift: boolean;
 };
 
-const replaceable = (userId: string) =>
-  and(
-    eq(orderTable.userId, userId),
-    eq(orderTable.status, "PENDING"),
-    lt(orderTable.createdAt, sql`now() - ${HOLD_REPLACEABLE_AFTER}::interval`),
-  );
-
 function usedByCustomer(
   tx: Tx,
-  { userId, releasable }: OfferQuery,
+  { userId, releasing }: OfferQuery,
   discountId: AnyColumn,
 ) {
   if (!userId) {
@@ -96,13 +87,13 @@ function usedByCustomer(
           eq(orderTable.userId, userId),
           ne(orderTable.status, "CANCELLED"),
           usedBy(discountId),
-          releasable ? not(replaceable(userId) ?? sql`false`) : undefined,
+          releasing ? not(releasing) : undefined,
         ),
       ),
   )}`;
 }
 
-async function lockOffers(tx: Tx, { code, userId }: OfferQuery) {
+async function lockOffers(tx: Tx, { code, releasing, userId }: OfferQuery) {
   const locked = await tx
     .select({ id: discountTable.id })
     .from(discountTable)
@@ -127,11 +118,25 @@ async function lockOffers(tx: Tx, { code, userId }: OfferQuery) {
     )
     .orderBy(asc(discountTable.id))
     .for("share");
-  if (code) {
+  if (code || releasing) {
     await tx
       .select({ id: discountCodeTable.id })
       .from(discountCodeTable)
-      .where(eq(discountCodeTable.code, code))
+      .where(
+        or(
+          code ? eq(discountCodeTable.code, code) : undefined,
+          releasing
+            ? inArray(
+                discountCodeTable.id,
+                tx
+                  .select({ id: orderTable.discountCodeId })
+                  .from(orderTable)
+                  .where(releasing),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(asc(discountCodeTable.id))
       .for("update");
   }
   if (userId) {
@@ -149,19 +154,15 @@ async function readCode(
   query: OfferQuery & { code: string },
   locked?: string[],
 ) {
-  const { userId, releasable } = query;
-  const released =
-    releasable && userId
-      ? sql`(${tx
-          .select({ count: count() })
-          .from(orderTable)
-          .where(
-            and(
-              replaceable(userId),
-              eq(orderTable.discountCodeId, discountCodeTable.id),
-            ),
-          )})`
-      : sql`0`;
+  const { releasing } = query;
+  const released = releasing
+    ? sql`(${tx
+        .select({ count: count() })
+        .from(orderTable)
+        .where(
+          and(releasing, eq(orderTable.discountCodeId, discountCodeTable.id)),
+        )})`
+    : sql`0`;
   const [found] = await tx
     .select({
       ...ruleColumns(tx, query.locale),

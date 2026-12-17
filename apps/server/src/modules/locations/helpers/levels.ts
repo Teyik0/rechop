@@ -1,6 +1,6 @@
 import type { Tx } from "@rechop/server/lib/db";
 import { pgArray } from "@rechop/server/lib/db";
-import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 import {
   inventoryLevelTable,
@@ -175,119 +175,6 @@ export async function moveLevels(
     }
   }
   return moves;
-}
-
-export interface Taken {
-  id: string;
-  inventoryId: string | null;
-  orderItemId: string;
-  quantity: number;
-}
-
-interface Place {
-  left: number;
-  locationId: string;
-}
-
-const wholeLine = (
-  rows: { inventoryId: string; quantity: number }[],
-  held: Map<string, Place[]>,
-  order: string[],
-) => {
-  const needs = new Map<string, number>();
-  for (const { inventoryId, quantity } of rows) {
-    needs.set(inventoryId, (needs.get(inventoryId) ?? 0) + quantity);
-  }
-  return order.find((locationId) =>
-    [...needs].every(([inventoryId, quantity]) =>
-      held
-        .get(inventoryId)
-        ?.some(
-          (place) => place.locationId === locationId && place.left >= quantity,
-        ),
-    ),
-  );
-};
-
-const draw = (
-  row: Taken & { inventoryId: string },
-  places: Place[],
-  newId: () => string,
-) => {
-  const drawn: (typeof row & { locationId: string })[] = [];
-  let missing = row.quantity;
-  for (const place of places) {
-    const quantity = Math.min(place.left, missing);
-    if (!quantity) {
-      continue;
-    }
-    drawn.push({
-      ...row,
-      id: missing === row.quantity ? row.id : newId(),
-      locationId: place.locationId,
-      quantity,
-    });
-    place.left -= quantity;
-    missing -= quantity;
-  }
-  if (missing) {
-    throw new Error("A priced cart no longer fits the stock of its pool");
-  }
-  return drawn;
-};
-
-export async function allocate(
-  tx: Pick<Tx, "select">,
-  stockPoolId: string,
-  taken: Taken[],
-  newId: () => string,
-) {
-  const ids = [
-    ...new Set(taken.flatMap(({ inventoryId }) => inventoryId ?? [])),
-  ];
-  const left = sql<number>`${inventoryLevelTable.onHand} - ${inventoryLevelTable.reserved}`;
-  const levels = ids.length
-    ? await tx
-        .select({
-          inventoryId: inventoryLevelTable.inventoryId,
-          locationId: inventoryLevelTable.locationId,
-          left: left.mapWith(Number),
-        })
-        .from(inventoryLevelTable)
-        .innerJoin(
-          stockPoolLocationTable,
-          eq(stockPoolLocationTable.locationId, inventoryLevelTable.locationId),
-        )
-        .where(
-          and(
-            eq(stockPoolLocationTable.stockPoolId, stockPoolId),
-            inArray(inventoryLevelTable.inventoryId, ids),
-            gt(left, 0),
-          ),
-        )
-        .orderBy(
-          asc(stockPoolLocationTable.priority),
-          asc(stockPoolLocationTable.locationId),
-        )
-    : [];
-  const held = Map.groupBy(levels, ({ inventoryId }) => inventoryId);
-  const placed: (Taken & { inventoryId: string; locationId: string })[] = [];
-  const order = [...new Set(levels.map(({ locationId }) => locationId))];
-  const tracked = taken.flatMap(({ inventoryId, ...row }) =>
-    inventoryId ? [{ ...row, inventoryId }] : [],
-  );
-  const lines = Map.groupBy(tracked, ({ orderItemId }) => orderItemId);
-  for (const rows of lines.values()) {
-    const together = wholeLine(rows, held, order);
-    for (const row of rows) {
-      const places = held.get(row.inventoryId) ?? [];
-      const whole = places.find(({ locationId, left: free }) =>
-        together ? locationId === together : free >= row.quantity,
-      );
-      placed.push(...draw(row, whole ? [whole] : places, newId));
-    }
-  }
-  return placed;
 }
 
 export async function dropEmptyLevels(
