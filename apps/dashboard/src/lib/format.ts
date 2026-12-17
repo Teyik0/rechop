@@ -1,3 +1,4 @@
+import type { inventoryResult } from "@rechop/server/modules/inventories/model";
 import { STOCK_UNITS } from "@rechop/server/modules/inventories/model";
 import { SHOP_TIME_ZONE } from "@rechop/server/modules/orders/model";
 import type { amounts } from "@rechop/server/modules/price-lists/model";
@@ -134,6 +135,29 @@ export const formatStock = (quantity: number, dimension: Dimension) => {
   return dimension === "COUNT" || quantity === 0
     ? count.format(quantity)
     : `${amount.format(quantity / ratio)} ${unit}`;
+};
+
+export const stockAlert = ({
+  dimension,
+  lowStockAt,
+  maxPerUnit,
+  quantity,
+}: Pick<
+  inventoryResult,
+  "dimension" | "lowStockAt" | "maxPerUnit" | "quantity"
+>) => {
+  const needed = maxPerUnit ?? 0;
+  const blocked = quantity > 0 && quantity < needed;
+  if (blocked) {
+    return {
+      blocked,
+      note: `a variant needs ${formatStock(needed, dimension)}`,
+    };
+  }
+  return {
+    blocked,
+    note: lowStockAt ? `alert at ${formatStock(lowStockAt, dimension)}` : "",
+  };
 };
 
 export const formatTotalStock = (

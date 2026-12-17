@@ -151,8 +151,8 @@ export const inventoryService = {
             product: tally(and(byState, bySale, isNotNull(productId))),
             selling: tally(and(byState, byOwner, onSale("selling"))),
             idle: tally(and(byState, byOwner, onSale("idle"))),
-            restockOut: tally(and(toRestock, inState(view, "out"))),
-            restockLow: tally(and(toRestock, inState(view, "low"))),
+            restockOut: tally(and(inState(view, "out"), toRestock)),
+            restockLow: tally(and(inState(view, "low"), toRestock)),
             reserved: tally(and(listed, gt(view.reserved, 0))),
             unused: tally(
               and(listed, isNull(productId), isNull(inventoryTable.minPerUnit)),
