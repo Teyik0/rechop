@@ -10,12 +10,14 @@ Stripe webhook route.
 ## Files
 
 - `harness.ts` — creates an isolated Postgres database with the migrations (the same setup as
-  `tests/setup.ts`), fixes `DATABASE_URL`, and drops the database on process exit.
+  `tests/setup.ts`), fixes `DATABASE_URL`, drops the database on process exit, calls tear's
+  `releaseBoot()` so `Bun.SQL` is not the host-boot proxy when server modules load (otherwise
+  `instanceof SQL.PostgresError` in `catchConstraints` fails and constraint errors surface as 500),
+  and installs the third-party HTTP stubs.
 - `env.ts` — loads `apps/server/.env` when the tear host process does not inherit it.
 - `stubs.ts` — `installStubs()` stands in for third-party HTTP services (Vercel CDN purge, Google
-  address validation, Resend, Pwned Passwords). **Call it at the start of every host `open`**: tear
-  runs host hooks on another thread, where the `globalThis.fetch` overrides from `tests/utils/*`
-  are not active.
+  address validation, Resend, Pwned Passwords). Keep calling it at the start of every host `open`;
+  it is idempotent after the harness call.
 - `../orders/tear-smoke.tear.ts` — minimal working example.
 
 ## Boilerplate
@@ -42,9 +44,14 @@ const {
 
 Why the dynamic imports:
 
-- Import `harness` **first** (static): it sets `DATABASE_URL` and prepares the DB before any server
-  module loads `lib/env` / `lib/db`.
+- Import `harness` **first** (static): it sets `DATABASE_URL`, releases tear's boot hooks and
+  prepares the DB before any server module loads `lib/env` / `lib/db`.
 - Everything else uses top-level `await import(...)` so it is evaluated after the harness.
+- Declare tear's assertion function with an explicit type:
+  `const mbt = await import("@anomaly/tear/mbt"); const assert: typeof mbt.assert = mbt.assert;`
+  (TS2775 otherwise requires every name in an assertion call target to be typed).
+- When calling the Stripe webhook/auth HTTP routes many times, send a unique `x-forwarded-for`
+  header per request (Better Auth rate limit is 100 requests per 10s by IP).
 
 ## tear API gotchas
 
@@ -103,3 +110,16 @@ Files:
 - `tests/tear/tenant-isolation.tear.ts` — cross-tenant route lockout, cross-tenant references, store/shopper isolation.
 - `tests/tear/catalog-patch-races.tear.ts` — category/collection/locale version races, `PATCH_REJECTED`, delete races.
 - `tests/tear/fulfil-refund-races.tear.ts` — fulfil/refund/cancel transitions, duplicate webhooks, order-number invariants.
+- `tests/tear/pricing-totals-races.tear.ts` — totals/shipping/expected total, percent floor, combos/caps, quote-vs-price races.
+- `tests/tear/expiry-reconcile-races.tear.ts` — expired holds, reconcile, late paid webhooks, contiguous order numbers.
+- `tests/tear/bundle-assembly-races.tear.ts` — pack slots/components, bundle stock derivation, assembly/disassembly races.
+- `tests/tear/location-pool-behavior.tear.ts` — locations/pools/transfers/rebalances/delete guards vs orders and stock.
+- `tests/tear/product-behavior-races.tear.ts` — product create/patch/bulk/delete, variants, images, translations, publish validation.
+- `tests/tear/category-behavior-races.tear.ts` — category attributes/values/images/translations, deletes and concurrent PATCHes.
+- `tests/tear/collection-behavior-races.tear.ts` — ordered memberships, references, translations, delete races.
+- `tests/tear/store-behavior-races.tear.ts` — store lifecycle/locales/assortment/pool/price-list races.
+- `tests/tear/discount-behavior-races.tear.ts` — discount CRUD/rules/stacking/gifts/usage/attempts races.
+- `tests/tear/cart-pack-races.tear.ts` — configKey selections, pack/gift cart lines, quote/checkout races.
+- `tests/tear/auth-routes-races.tear.ts` — API keys, scopes, roles, revocation and sign-in rate limits.
+- `tests/tear/isolation-deep-races.tear.ts` — deeper cross-tenant/store isolation across every module.
+- `tests/tear/mcp-behavior-races.tear.ts` — MCP auth/tools parity with HTTP routes and races.
