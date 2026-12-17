@@ -12,7 +12,7 @@ import {
 } from "../../../../drizzle/schema";
 import { writeCartSelections } from "../../carts/helpers/selections";
 import { CollectionFull } from "../../collections/errors";
-import { patchProblem } from "../../errors";
+import { CatalogBusy, patchProblem } from "../../errors";
 import type { LockedLocales } from "../../locales/helpers/queries";
 import { localeColumns, lockLocales } from "../../locales/helpers/queries";
 import {
@@ -20,7 +20,7 @@ import {
   editedTexts,
   translationProblems,
 } from "../../locales/helpers/translations";
-import { storeLists } from "../../price-lists/helpers/prices";
+import { pricedStores, storeLists } from "../../price-lists/helpers/prices";
 import { lockPricedStores } from "../../price-lists/helpers/queries";
 import type { ExpectedVersion } from "../../shared";
 import { referenced } from "../../shared";
@@ -98,19 +98,39 @@ const BUNDLE_FAILURES = [
   BundleOptionTwice,
 ] as const;
 
+const pricing = ({ variants }: ProductModel.bundleResult) =>
+  variants.map(({ prices, slots }) => ({
+    prices,
+    surcharges: slots.map(({ options }) =>
+      options.map(({ surcharges }) => surcharges),
+    ),
+  }));
+
 const lockBundlePrices = async (
   tx: Tx,
   vOps: ProductModel.bundleVariantOperations,
-  current: ProductModel.bundleResult["variants"] = [],
+  current?: ProductModel.bundleResult,
 ) => {
   const refused = await lockPricedStores(
     tx,
     pricedIn(vOps),
-    current.flatMap(({ prices }) => Object.keys(prices)),
+    current?.variants.flatMap(({ prices }) => Object.keys(prices)),
   );
-  return refused instanceof Error
-    ? refused
-    : surchargeProblem(resultingVariants(current, vOps, await storeLists(tx)));
+  if (refused instanceof Error) {
+    return refused;
+  }
+  if (current && pricedStores(pricedIn(vOps)).length) {
+    const held = await find({ id: current.id }, tx);
+    if (held?.kind !== "BUNDLE" || held.version !== current.version) {
+      return await staleProduct(tx, current.id, current.version);
+    }
+    if (!Bun.deepEquals(pricing(held), pricing(current))) {
+      return new CatalogBusy();
+    }
+  }
+  return surchargeProblem(
+    resultingVariants(current?.variants ?? [], vOps, await storeLists(tx)),
+  );
 };
 
 const nameProblems = (
@@ -514,7 +534,7 @@ async function lockBundlePatch(
   if (untranslated) {
     return untranslated;
   }
-  const priceProblem = await lockBundlePrices(tx, vOps, current.variants);
+  const priceProblem = await lockBundlePrices(tx, vOps, current);
   if (priceProblem) {
     return priceProblem;
   }

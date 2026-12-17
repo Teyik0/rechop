@@ -15,6 +15,8 @@ import { written } from "../../locales/model";
 import {
   insertPrices,
   insertSurcharges,
+  sharedSurcharges,
+  storeLists,
   writePrices,
 } from "../../price-lists/helpers/prices";
 import type * as ProductModel from "../model";
@@ -24,6 +26,7 @@ import { recomposed } from "../validators/bundles";
 export type ProductOf = Map<string, string>;
 
 type BundleVariant = ProductModel.bundleResult["variants"][number];
+type SavedOption = BundleVariant["slots"][number]["options"][number];
 
 interface NewOption {
   option: ProductModel.slotOption;
@@ -222,19 +225,24 @@ async function placeSlots(
 
 async function rechargeOptions(
   tx: Tx,
-  kept: { id: string; option: ProductModel.slotOption }[],
+  kept: { option: ProductModel.slotOption; was: SavedOption }[],
 ) {
-  if (kept.length) {
+  const lists = await storeLists(tx);
+  const changed = kept.filter(
+    ({ option: { surcharges = [] }, was }) =>
+      !Bun.deepEquals(sharedSurcharges(surcharges, lists), was.surcharges),
+  );
+  if (changed.length) {
     await tx.delete(bundleOptionPriceTable).where(
       inArray(
         bundleOptionPriceTable.optionId,
-        kept.map(({ id }) => id),
+        changed.map(({ was }) => was.id),
       ),
     );
     await insertSurcharges(
       tx,
-      kept.map(({ id, option }) => ({
-        optionId: id,
+      changed.map(({ was, option }) => ({
+        optionId: was.id,
         surcharges: option.surcharges,
       })),
     );
@@ -296,7 +304,7 @@ async function writeSlots(
   );
   await rechargeOptions(
     tx,
-    held.flatMap(({ option, was }) => (was ? [{ id: was.id, option }] : [])),
+    held.flatMap(({ option, was }) => (was ? [{ was, option }] : [])),
   );
   await insertOptions(
     tx,

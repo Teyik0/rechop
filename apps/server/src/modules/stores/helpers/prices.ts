@@ -3,6 +3,8 @@ import { and, asc, eq, gt, lte, ne, sql } from "drizzle-orm";
 
 import {
   bundleOptionPriceTable,
+  bundleSlotOptionTable,
+  bundleSlotTable,
   priceListTable,
   priceTable,
   storeTable,
@@ -141,6 +143,21 @@ async function copySurcharges(tx: Tx, priceListId: string, copyFrom: string) {
         amount: bundleOptionPriceTable.amount,
       })
       .from(bundleOptionPriceTable)
+      .innerJoin(
+        bundleSlotOptionTable,
+        eq(bundleSlotOptionTable.id, bundleOptionPriceTable.optionId),
+      )
+      .innerJoin(
+        bundleSlotTable,
+        eq(bundleSlotTable.id, bundleSlotOptionTable.slotId),
+      )
+      .innerJoin(
+        priceTable,
+        and(
+          eq(priceTable.variantId, bundleSlotTable.bundleVariantId),
+          eq(priceTable.priceListId, priceListId),
+        ),
+      )
       .where(eq(bundleOptionPriceTable.priceListId, copyFrom))
       .orderBy(asc(bundleOptionPriceTable.optionId)),
   );

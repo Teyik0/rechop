@@ -321,12 +321,12 @@ export const surchargeDrift = async ({ db }: Reader) => {
         join ${bundleOptionPriceTable} op on op."optionId" = o.id
         left join ${priceTable} p on p."variantId" = s."bundleVariantId" and p."priceListId" = op."priceListId"
         group by o.id, s.id
-        having bool_or(p."variantId" is null)
-          or max(op.amount) > 0 and count(*) <> (select count(*) from ${priceTable} sold where sold."variantId" = s."bundleVariantId")
+        having max(op.amount) > 0 and (bool_or(p."variantId" is null)
+          or count(*) <> (select count(*) from ${priceTable} sold where sold."variantId" = s."bundleVariantId")
           or s."bundleVariantId" not in (${choiceIds({ db })})
           or (bool_and(o."collectionId" is null) and not exists (
             select 1 from ${bundleSlotOptionTable} other where other."slotId" = s.id and other.id <> o.id
-          ))
+          )))
       ) as d`,
     );
   return rows.map(({ optionId }) => optionId);

@@ -7,5 +7,6 @@ export const CURRENCIES = ["EUR", "GBP", "USD", "CHF"] as const;
 export const PUBLISHED_SAMPLE = 20;
 
 export const PRICE_COPY_BATCH = 50_000;
+export const SURCHARGE_BATCH = 10_000;
 
 export const PRODUCT_WRITE_BATCH = 2000;

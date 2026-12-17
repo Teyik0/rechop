@@ -228,8 +228,11 @@ describe.concurrent("Variants sold only inside packs", () => {
     await expectNoDrift(testDb);
   });
 
-  it("splits a pack evenly when its store prices none of its items", async () => {
-    const { product } = await spice([{ prices: [] }, { prices: [] }], "DRAFT");
+  it.each([
+    ["prices none of its items", []],
+    ["gives away the only item it prices", priced(0)],
+  ])("splits a pack evenly when its store %s", async (_, prices) => {
+    const { product } = await spice([{ prices: [] }, { prices }], "DRAFT");
     const [small, large] = variantsOf(product);
     const draft = await pack([small.id, large.id], "DRAFT");
     const published = await patched(product, { status: "PUBLISHED" });

@@ -9,7 +9,7 @@ import type { currency } from "@rechop/server/modules/price-lists/model";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
 import { storeRouter } from "@rechop/server/modules/stores";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import { priceListTable, storeTable } from "../drizzle/schema";
 import { testDb } from "./setup";
@@ -386,6 +386,7 @@ describe.concurrent("Pack prices per store", () => {
     const pack = await createPack(
       duo({ [one.id]: 1000 }, spices, { [one.id]: 0 }),
     );
+    expect(await surchargesOf(pack.id)).toEqual([{}, {}]);
     const { error } = await editPack(pack, {
       prices: { create: entries({ [two.id]: 900 }) },
     });
@@ -505,6 +506,68 @@ describe.concurrent("Pack prices per store", () => {
     });
     expect(error).toBeNull();
     expect(data).toMatchObject({ version: pack.version });
+
+    const rows = () =>
+      testDb.db.execute<{ xmin: string }>(
+        sql`select xmin::text from "BundleOptionPrice" where "optionId" = ${pack.slot.options[1]?.id}`,
+      );
+    const before = await rows();
+    const { data: doubled } = await editPack(pack, {
+      slots: sentSlots(pack.variant).map((slot) => ({ ...slot, quantity: 2 })),
+    });
+    expect(doubled).toMatchObject({ version: pack.version + 1 });
+    expect(before).toHaveLength(1);
+    expect(await rows()).toEqual(before);
+  });
+
+  test("refuses surcharges for a store that moves to other prices while they are saved", async () => {
+    const [base, other] = await Promise.all([
+      createShop(cookie),
+      createShop(cookie),
+    ]);
+    const spices = await Promise.all([
+      spice({ [base.id]: 400 }),
+      spice({ [base.id]: 800 }),
+    ]);
+    const sister = await createShop(cookie, { prices: { shareWith: base.id } });
+    const pack = await createPack(
+      duo({ [base.id]: 1000 }, spices, { [base.id]: 200 }),
+    );
+    const elsewhere = await shopPriceListId(testDb, other.id);
+    const outcome = await runBlocked(
+      testDb,
+      (tx) =>
+        tx
+          .select({ id: storeTable.id })
+          .from(storeTable)
+          .where(eq(storeTable.id, sister.id))
+          .for("update"),
+      () =>
+        editPack(pack, {
+          slots: sentSlots(pack.variant).map((slot) => ({
+            ...slot,
+            options: slot.options.map((option) =>
+              option.surcharges?.length
+                ? {
+                    ...option,
+                    surcharges: entries({ [base.id]: 300, [sister.id]: 300 }),
+                  }
+                : option,
+            ),
+          })),
+        }),
+      (tx) =>
+        tx
+          .update(storeTable)
+          .set({ priceListId: elsewhere })
+          .where(eq(storeTable.id, sister.id)),
+    );
+    expect(outcome.error).toMatchObject({
+      status: 409,
+      value: { code: "CATALOG_BUSY" },
+    });
+    expect(await surchargesOf(pack.id)).toEqual([{}, { [base.id]: 200 }]);
+    await expectNoDrift(testDb);
   });
 
   test("re-checks the stores that share their prices under the write lock", async () => {

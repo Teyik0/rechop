@@ -5,7 +5,12 @@ import type {
   PricedVariants,
   StoreLists,
 } from "../../price-lists/helpers/prices";
-import { sharedEdits, sharedPrices } from "../../price-lists/helpers/prices";
+import {
+  costingMore,
+  sharedEdits,
+  sharedPrices,
+  sharedSurcharges,
+} from "../../price-lists/helpers/prices";
 import type { priceMap } from "../../price-lists/model";
 import { applyPriceEdits, pricesChange } from "../../price-lists/model";
 import { repeated } from "../../shared";
@@ -185,9 +190,11 @@ export function componentProblems(
 }
 
 const soldOnly = (surcharges: priceMap, prices: priceMap): priceMap =>
-  Object.fromEntries(
-    Object.entries(surcharges).filter(
-      ([storeId]) => prices[storeId] !== undefined,
+  costingMore(
+    Object.fromEntries(
+      Object.entries(surcharges).filter(
+        ([storeId]) => prices[storeId] !== undefined,
+      ),
     ),
   );
 
@@ -202,7 +209,7 @@ export function resultingVariants(
     was?: SavedOption,
   ): HeldOption => ({
     ...(was ?? target),
-    surcharges: sharedPrices(surcharges, lists),
+    surcharges: sharedSurcharges(surcharges, lists),
   });
   const changes = contentChanges(current, { update });
   const kept = current
@@ -276,12 +283,11 @@ const unchargedOption = (
   }
   for (const option of options) {
     const charges = Object.keys(option.surcharges);
-    const costs = Object.values(option.surcharges).some((amount) => amount > 0);
     const missing = Object.keys(prices).filter(
       (storeId) => option.surcharges[storeId] === undefined,
     );
     const unsold = charges.filter((storeId) => prices[storeId] === undefined);
-    if (costs && missing.length) {
+    if (charges.length && missing.length) {
       return `takes a surcharge on ${targetOf(option)} but none in ${missing.join(", ")}, which sells the pack: send one for every store that sells it, 0 where it is included`;
     }
     if (unsold.length) {
@@ -427,7 +433,7 @@ const sameContent = (
       ...slot,
       options: options.map(({ surcharges = [], ...target }) => ({
         ...target,
-        surcharges: sharedPrices(surcharges, lists),
+        surcharges: sharedSurcharges(surcharges, lists),
       })),
     })),
   );

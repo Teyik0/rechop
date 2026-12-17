@@ -433,7 +433,7 @@ export function weightsOf(
       return 0;
     }
     return price === null
-      ? (value || 1) * perPack
+      ? (units ? value : 1) * perPack
       : price * perPack * (units || 1);
   });
 }

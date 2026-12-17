@@ -6,6 +6,7 @@ import {
   priceTable,
   storeTable,
 } from "../../../../drizzle/schema";
+import { SURCHARGE_BATCH } from "../constants";
 import { PriceExists, PriceNotFound, SharedPriceConflict } from "../errors";
 import type * as PriceListModel from "../model";
 import { createdPriceMap, editedStores } from "../model";
@@ -124,6 +125,16 @@ export const sharedPrices = (
   lists: StoreLists,
 ) => createdPriceMap(spread(entries, lists));
 
+export const costingMore = (
+  surcharges: PriceListModel.priceMap,
+): PriceListModel.priceMap =>
+  Object.values(surcharges).some((amount) => amount > 0) ? surcharges : {};
+
+export const sharedSurcharges = (
+  entries: PriceListModel.priceEntry[],
+  lists: StoreLists,
+) => costingMore(sharedPrices(entries, lists));
+
 export const sharedEdits = (
   { create = [], update = [], delete: removed = [] }: PriceListModel.PriceEdits,
   lists: StoreLists,
@@ -210,10 +221,15 @@ export async function insertSurcharges(
     ),
   );
   const values = rows.flatMap(({ optionId, surcharges = [] }) =>
-    inLists(lists, surcharges).map((price) => ({ ...price, optionId })),
+    surcharges.some(({ amount }) => amount > 0)
+      ? inLists(lists, surcharges).map((price) => ({ ...price, optionId }))
+      : [],
   );
-  if (values.length) {
-    await tx.insert(bundleOptionPriceTable).values(values);
+  for (let start = 0; start < values.length; start += SURCHARGE_BATCH) {
+    // biome-ignore lint/performance/noAwaitInLoops: each batch stays under the number of parameters one statement takes
+    await tx
+      .insert(bundleOptionPriceTable)
+      .values(values.slice(start, start + SURCHARGE_BATCH));
   }
 }
 

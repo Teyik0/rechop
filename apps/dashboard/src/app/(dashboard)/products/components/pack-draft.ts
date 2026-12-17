@@ -11,6 +11,7 @@ import type { Texts } from "../../../../lib/locales";
 import { hasEdits, nameEdits, translationsOf } from "../../../../lib/locales";
 import type { PriceList, Prices } from "../../../../lib/prices";
 import {
+  amountsIn,
   changedPrices,
   listLabel,
   priceEntries,
@@ -349,10 +350,19 @@ function surchargesProblem(
       if (missing.length) {
         return `Set the extra for ${option.name} in ${formatList(missing.map(listLabel))} too: 0 where it is included.`;
       }
-      if (
-        isChoice(slot) &&
-        !Object.values(option.surcharges).every(validAmount)
-      ) {
+      if (!isChoice(slot)) {
+        continue;
+      }
+      const twoAmounts = sold.find(
+        (list) => amountsIn(option.surcharges, list).size > 1,
+      );
+      if (twoAmounts) {
+        return `Set one extra for ${option.name} in ${listLabel(twoAmounts)}: these stores share their prices.`;
+      }
+      const amounts = sold.flatMap(
+        (list) => priceIn(option.surcharges, list) ?? [],
+      );
+      if (!amounts.every(validAmount)) {
         return `The extra for ${option.name} is out of range.`;
       }
     }

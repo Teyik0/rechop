@@ -1,6 +1,7 @@
 import type * as InventoryModel from "../../inventories/model";
 import { textByLocale } from "../../locales/helpers/translations";
 import type { languageCode } from "../../locales/model";
+import { costingMore } from "../../price-lists/helpers/prices";
 import type { LoadedPrice, priceMap } from "../../price-lists/model";
 import { priceMapOf } from "../../price-lists/model";
 import type * as ProductModel from "../model";
@@ -171,7 +172,7 @@ const cheapest = (option: LoadedOption): priceMap => {
 
 function optionView(option: LoadedOption): BundleOption {
   const { id, variant, inventory, collection } = option;
-  const surcharges = priceMapOf(option.surcharges);
+  const surcharges = costingMore(priceMapOf(option.surcharges));
   if (variant) {
     return { id, ...pickView(variant, variant.product), surcharges };
   }
