@@ -149,7 +149,7 @@ export const storeService = {
           const lists = await lockPrices(tx, store, prices, source);
           const pool = await lockPool(tx, stockPoolId ?? store.stockPoolId);
           if (pool instanceof Error) {
-            return pool;
+            return patchProblem([pool]);
           }
           const reshelved = await lockReshelved(tx, store, {
             stockPoolId: pool,
@@ -157,7 +157,7 @@ export const storeService = {
           });
           const placed = await placePrices(tx, sold, lists, products);
           if (placed instanceof Error) {
-            return placed;
+            return patchProblem([placed]);
           }
           const { priceListId, repriced, unpriced } = placed;
           const { released } = lists;
