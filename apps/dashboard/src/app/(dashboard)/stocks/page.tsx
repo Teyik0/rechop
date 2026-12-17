@@ -5,6 +5,7 @@ import { ListSkeleton } from "../../../components/skeletons";
 import { api } from "../../../lib/api";
 import { StockProducts } from "./components/stock-products";
 import {
+  filtersOf,
   listQuery,
   pageQuery,
   stocksQuery,
@@ -22,7 +23,7 @@ export const route = defineRoute("/(dashboard)/stocks/")
           headers: { cookie },
         }),
         api.inventories.facets.get.live({
-          query: listed,
+          query: filtersOf(query),
           headers: { cookie },
         }),
         api.locations.get.live({ headers: { cookie } }),

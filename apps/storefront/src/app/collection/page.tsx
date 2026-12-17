@@ -1,6 +1,7 @@
 import { ParaglideMessage } from "@inlang/paraglide-js-react";
 import type { languageCode } from "@rechop/server/modules/locales/model";
 import { publicQuery } from "@rechop/server/modules/products/model";
+import { SKIP_MAX } from "@rechop/server/modules/shared";
 import type { hostResult } from "@rechop/server/modules/stores/model";
 import { defineRoute, notFound, useLocale } from "@teyik0/furin";
 import { useInfiniteQuery } from "@teyik0/furin/client";
@@ -319,7 +320,7 @@ function Results({
   since: number;
   storeId: string;
 }) {
-  const { pages, fetchNext, hasNext, isFetching, error } = useInfiniteQuery(
+  const infinite = useInfiniteQuery(
     (index) =>
       api.stores({ storeId }).products.get.live({
         query: listQuery(query, locale, categoryIds, index),
@@ -327,15 +328,17 @@ function Results({
     { next: (last) => last.length > PAGE },
   );
   const sentinel = useRef<HTMLDivElement>(null);
+  const { pages, fetchNext, isFetching, error } = infinite;
   const products = pages.flatMap((page) => page.slice(0, PAGE));
+  const hasNext = infinite.hasNext && products.length <= SKIP_MAX;
   useEffect(() => {
     const target = sentinel.current;
     if (!(target && hasNext) || isFetching || error) {
       return;
     }
     const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
+      (entries) => {
+        if (entries.some(({ isIntersecting }) => isIntersecting)) {
           observer.disconnect();
           fetchNext();
         }

@@ -32,7 +32,7 @@ export const inventoryRouter = new Elysia({
       mcp: {
         name: "list_inventories",
         description:
-          "List stock inventories with quantity, reserved and low-stock threshold. Filter by out or low stock, shared or product-owned, selling or idle. Without locationId the figures are totals over every location; with it (list_locations), only the stocks created at that location or that it has held, with its own quantity, reserved and state.",
+          "List stock inventories with quantity, reserved and low-stock threshold. Filter by out or low stock, shared or product-owned, selling or idle. sortBy level lists first, after the stocks that are out, those closest to running out. Without locationId the figures are totals over every location; with it (list_locations), only the stocks created at that location or that it has held, with its own quantity, reserved and state.",
       },
     },
     async ({ query, organizationId }) =>

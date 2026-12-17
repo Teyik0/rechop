@@ -285,6 +285,9 @@ export const shelfColumns = {
   priceMax: priceListListingTable.priceMax,
 };
 
+export const searched = (locale: languageCode, name: string) =>
+  sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${LANGUAGES[locale]}::regconfig, ${name})`;
+
 export const listingFilters = ({
   locale,
   name,
@@ -318,9 +321,7 @@ export const listingFilters = ({
           .from(pack)
           .where(eq(pack.kind, "BUNDLE"))}))`
       : kind && eq(productTable.kind, kind),
-    name
-      ? sql`${productTranslationTable.searchVector} @@ plainto_tsquery(${LANGUAGES[locale]}::regconfig, ${name})`
-      : undefined,
+    name ? searched(locale, name) : undefined,
     categories?.length
       ? inArray(productTable.categoryId, categories)
       : undefined,

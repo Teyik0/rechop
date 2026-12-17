@@ -237,7 +237,7 @@ export function ProductsToolbar({
               </span>
             ) : null}
             {alerts.map(([stock, text, tone]) =>
-              facets.stock[stock] && !facets.preparing ? (
+              facets.stock[stock].count && !facets.preparing ? (
                 <span key={stock}>
                   {" · "}
                   <Shortcut

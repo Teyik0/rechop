@@ -114,7 +114,7 @@ describe.concurrent("Product isolation", () => {
     expect(list.data?.map(({ id }) => id)).toEqual([own.id]);
     expect(list.data?.[0]).not.toHaveProperty("organizationId");
     expect(count.data).toBe(1);
-    expect(facets.data?.status.ALL).toBe(1);
+    expect(facets.data?.status.ALL).toEqual({ count: 1, more: false });
     expect(search.data?.variants.map(({ productId }) => productId)).toEqual([
       own.id,
     ]);

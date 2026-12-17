@@ -330,7 +330,11 @@ function NeedsAttention({
           icon={TriangleAlertIcon}
           tone="warning"
         >
-          <Link className={ROW_LINK} search={{ state: "low" }} to="/stocks">
+          <Link
+            className={ROW_LINK}
+            search={{ state: "low", sortBy: "level" }}
+            to="/stocks"
+          >
             Low stock
           </Link>
         </Attention>
@@ -405,7 +409,11 @@ function LowStock() {
   return (
     <Panel
       action={
-        <Link className={VIEW_ALL} search={{ state: "low" }} to="/stocks">
+        <Link
+          className={VIEW_ALL}
+          search={{ state: "low", sortBy: "level" }}
+          to="/stocks"
+        >
           <ViewAll />
         </Link>
       }
@@ -443,7 +451,7 @@ function LowStockList({ items }: { items: InventoryModel.inventoryResult[] }) {
             <div className="grid min-w-0 flex-1 gap-1.5">
               <Link
                 className={`truncate text-sm font-medium first-letter:uppercase ${ROW_LINK}`}
-                search={{ state: "low", usedBy: stock.id }}
+                search={{ state: "low", sortBy: "level", usedBy: stock.id }}
                 to="/stocks"
               >
                 {stock.name}

@@ -1,20 +1,25 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { treaty } from "@elysia/eden";
+import { pgArray } from "@rechop/server/lib/db";
 import { collectionRouter } from "@rechop/server/modules/collections";
 import { inventoryRouter } from "@rechop/server/modules/inventories";
+import { LANGUAGES } from "@rechop/server/modules/locales/model";
 import {
   locationRouter,
   stockPoolRouter,
 } from "@rechop/server/modules/locations";
 import { productsRouter } from "@rechop/server/modules/products";
 import type * as ProductModel from "@rechop/server/modules/products/model";
+import { SKIP_MAX } from "@rechop/server/modules/shared";
 import { storeRouter } from "@rechop/server/modules/stores";
 import type * as StoreModel from "@rechop/server/modules/stores/model";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import {
+  productListingTable,
   productTable,
+  productTranslationTable,
   shelfListingTable,
   shelfTable,
 } from "../../drizzle/schema";
@@ -22,6 +27,7 @@ import { testDb } from "../setup";
 import {
   createMember,
   createTestCategory,
+  exactly,
   expectDefined,
   expectNoDrift,
   expectSingle,
@@ -272,16 +278,16 @@ const openMerchant = async () => {
     expect(idsOf(out).toSorted()).toEqual(badged("out"));
     expect(low.every(({ stockState }) => stockState === "low")).toBe(true);
     expect(out.every(({ stockState }) => stockState === "out")).toBe(true);
-    expect(counted.data.stock).toEqual({
-      low: low.length,
-      out: out.length,
-      untracked: untracked.length,
-    });
-    expect(counted.data.stats).toMatchObject({
-      all: rows.length,
-      low: low.length,
-      out: out.length,
-    });
+    expect(counted.data.stock).toEqual(
+      exactly({
+        low: low.length,
+        out: out.length,
+        untracked: untracked.length,
+      }),
+    );
+    expect(counted.data.stats).toMatchObject(
+      exactly({ all: rows.length, low: low.length, out: out.length }),
+    );
     const stateOf = new Map(rows.map(({ id, stockState }) => [id, stockState]));
     const sorted = (
       listed: ProductModel.productListItem[],
@@ -315,11 +321,13 @@ const openMerchant = async () => {
   };
 
   return {
+    category,
     collections,
     inventories,
     list,
     lyon,
     openStore,
+    organizationId,
     own: ownProduct,
     pack,
     paris,
@@ -685,7 +693,7 @@ describe.concurrent("Stock of a store on the products list", () => {
     const rows = await m.list({ storeId: store.id });
     expect(figuresOf(rows).get(second.id)?.stockState).toBe("out");
     expect(counted?.preparing).toBe(true);
-    expect(counted?.stock).toMatchObject({ low: 1, out: 0 });
+    expect(counted?.stock).toMatchObject(exactly({ low: 1, out: 0 }));
 
     expect(await m.states(store.id, [first.id, second.id])).toEqual([
       "low",
@@ -813,5 +821,157 @@ describe.concurrent("Stock of a store on the products list", () => {
     const shown = await stranger.shelf(theirs.id);
     expect([...shown.keys()]).toEqual([foreign]);
     expect([...(await m.shelf(store.id)).keys()]).toEqual([product.id]);
+  });
+
+  it("counts what the list shows under every filter, with a search or without", async () => {
+    const m = await openMerchant();
+    const store = await m.openStore([m.paris.id]);
+    const other = await m.openStore([m.lyon.id]);
+    const word = randomLowerString(12);
+    const [plenty, few, none, left] = [
+      await m.own({ paris: 20, lyon: 20 }, [store.id]),
+      await m.own({ paris: 2, lyon: 20 }, [store.id], "DRAFT"),
+      await m.own({ lyon: 20 }, [store.id], "ARCHIVED"),
+      await m.own({ paris: 2 }, [store.id]),
+      await m.own({ paris: 20 }, [other.id]),
+      await m.sell([{ storeIds: [store.id], stock: null }]),
+    ];
+    const [variantId = ""] = plenty.variantIds;
+    const pack = await m.pack([[{ variantId }]], [store.id]);
+    await testDb.db
+      .update(productTranslationTable)
+      .set({ name: sql`${word} || ' ' || ${productTranslationTable.name}` })
+      .where(
+        inArray(
+          productTranslationTable.productId,
+          testDb.db
+            .select({ id: productTable.id })
+            .from(productTable)
+            .where(eq(productTable.organizationId, m.organizationId)),
+        ),
+      );
+    const { error } = await m
+      .stores({ storeId: store.id })
+      .patch({ products: { remove: [left.id] } });
+    expect(error).toBeNull();
+    await m.shelf(store.id);
+
+    const storeId = store.id;
+    const categories = [m.category.id];
+    const filters: Omit<ProductModel.facetsQuery, "locale">[] = [
+      {},
+      { status: "DRAFT" },
+      { kind: "BUNDLE" },
+      { categories },
+      { stock: "low" },
+      { stock: "untracked", status: "PUBLISHED" },
+      { storeId },
+      { storeId, stock: "low" },
+      { storeId, stock: "out", kind: "SINGLE" },
+      { storeId, stock: "untracked" },
+      { storeId, assortment: "in", categories },
+      { storeId, assortment: "in", stock: "low", status: "DRAFT" },
+      { storeId, assortment: "out", status: "PUBLISHED" },
+      { storeId, assortment: "out", stock: "low" },
+    ];
+    const found = async (query: Omit<ProductModel.facetsQuery, "locale">) =>
+      (await m.list(query)).length;
+    await Promise.all(
+      filters.map(async (query) => {
+        const [plain, searched] = await Promise.all([
+          m.products.facets.get({ query: { ...query, locale: LOCALE } }),
+          m.products.facets.get({
+            query: { ...query, name: word, locale: LOCALE },
+          }),
+        ]);
+        expect(plain.error).toBeNull();
+        expect(searched.data).toEqual(plain.data);
+        expect(plain.data).toMatchObject({
+          status: exactly({
+            ALL: await found({ ...query, status: undefined }),
+            PUBLISHED: await found({ ...query, status: "PUBLISHED" }),
+            DRAFT: await found({ ...query, status: "DRAFT" }),
+            ARCHIVED: await found({ ...query, status: "ARCHIVED" }),
+          }),
+          kind: exactly({
+            ALL: await found({ ...query, kind: undefined }),
+            SINGLE: await found({ ...query, kind: "SINGLE" }),
+            BUNDLE: await found({ ...query, kind: "BUNDLE" }),
+          }),
+          stock: exactly({
+            low: await found({ ...query, stock: "low" }),
+            out: await found({ ...query, stock: "out" }),
+            untracked: await found({ ...query, stock: "untracked" }),
+          }),
+          stats: exactly({
+            all: 7,
+            published: 5,
+            draft: 1,
+            low: await found({ storeId: query.storeId, stock: "low" }),
+            out: await found({ storeId: query.storeId, stock: "out" }),
+          }),
+        });
+        const inCategory = await found({ ...query, categories });
+        expect(plain.data?.category).toEqual(
+          inCategory ? exactly({ [m.category.id]: inCategory }) : {},
+        );
+      }),
+    );
+    const shown = await m.list({ storeId, stock: "low" });
+    expect(shown.map(({ id }) => id)).toEqual([few.id]);
+    const gone = await m.list({ storeId, stock: "out" });
+    expect(gone.map(({ id }) => id)).toEqual([none.id]);
+    const packs = await m.list({ kind: "BUNDLE" });
+    expect(packs.map(({ id }) => id)).toEqual([pack.id]);
+  });
+
+  it("stops counting at 10,000 products", async () => {
+    const m = await openMerchant();
+    const word = randomLowerString(12);
+    const add = async (amount: number, status: ProductModel.productStatus) => {
+      const ids = Array.from({ length: amount }, () => Bun.randomUUIDv7());
+      const { organizationId, category } = m;
+      const rows = sql`unnest(${pgArray(ids)}::uuid[]) as added(id)`;
+      await testDb.db.transaction(async (tx) => {
+        await tx.execute(
+          sql`insert into ${productTable} ("id", "organizationId", "status", "categoryId") select id, ${organizationId}, ${status}, ${category.id} from ${rows}`,
+        );
+        await tx.execute(
+          sql`insert into ${productTranslationTable} ("productId", "organizationId", "locale", "name", "slug", "description", "c_searchConfig") select id, ${organizationId}, ${LOCALE}, ${word} || ' ' || id, id, '', ${LANGUAGES[LOCALE]}::regconfig from ${rows}`,
+        );
+        await tx.execute(
+          sql`insert into ${productListingTable} ("productId", "organizationId", "stockState", "stockCount", "variantCount") select id, ${organizationId}, 'out', 0, 0 from ${rows}`,
+        );
+      });
+    };
+    await add(SKIP_MAX, "DRAFT");
+    const read = async () => {
+      const [plain, searched] = await Promise.all([
+        m.products.facets.get({ query: { locale: LOCALE } }),
+        m.products.facets.get({ query: { locale: LOCALE, name: word } }),
+      ]);
+      expect(plain.error).toBeNull();
+      expect(searched.data).toEqual(plain.data);
+      return plain.data;
+    };
+    const full = { count: SKIP_MAX, more: false };
+    const over = { count: SKIP_MAX, more: true };
+    expect(await read()).toMatchObject({
+      status: { ALL: full, DRAFT: full },
+      stats: { all: full, draft: full, out: full },
+    });
+
+    await add(1, "ARCHIVED");
+    expect(await read()).toMatchObject({
+      status: {
+        ALL: over,
+        DRAFT: full,
+        ARCHIVED: { count: 1, more: false },
+      },
+      kind: { ALL: over, SINGLE: over, BUNDLE: { count: 0, more: false } },
+      stock: { low: { count: 0, more: false }, out: over, untracked: over },
+      category: { [m.category.id]: over },
+      stats: { all: over, draft: full, out: over },
+    });
   });
 });
