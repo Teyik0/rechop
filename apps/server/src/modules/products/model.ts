@@ -186,7 +186,7 @@ export const getQuery = t.ObjectClosed({
   stock: t.Optional(
     t.Union([t.Literal("low"), t.Literal("out"), t.Literal("untracked")], {
       description:
-        "low or out keeps the products at that stock level; untracked keeps those that count no stock, always available.",
+        "low or out keeps the products at that stock level: the level of the store in storeId, among the products it sells, or of every location without storeId. untracked keeps those that count no stock, always available.",
     }),
   ),
   bundleOnly: t.Optional(
@@ -199,7 +199,7 @@ export const getQuery = t.ObjectClosed({
     t.String({
       format: "uuid",
       description:
-        "Admins only. Prices each product as this store sells it, in the store's currency: priceMin and priceMax stay null without it. Needed to sort by priceMin or priceMax.",
+        "Admins only. Reads each product as this store sells it: priceMin and priceMax in the store's currency, null without it, and the stock its locations hold. Needed to sort by priceMin or priceMax.",
     }),
   ),
   assortment: t.Optional(
@@ -307,6 +307,10 @@ export const facets = t.ObjectClosed({
     draft: t.Integer(),
     low: t.Integer(),
     out: t.Integer(),
+  }),
+  preparing: t.Boolean({
+    description:
+      "true while the stock of the store in storeId is being recounted, after its locations, stock pool or prices changed: low, out, the stock filter and the stock sort may be late for a few seconds. Badges and quantities are always exact.",
   }),
 });
 export type facets = UnwrapSchema<typeof facets>;
@@ -634,6 +638,10 @@ const productColumns = {
 
 export const productListItem = t.ObjectClosed({
   ...productColumns,
+  stockState: t.Nullable(stockState, {
+    description:
+      "in, low or out, from every location. With storeId, what that store can sell from the locations of its stock pool, over the variants it prices; null when it does not sell the product: not carried, or no price.",
+  }),
   categoryId: t.Nullable(uuid),
   name: t.String(),
   slug: t.String(),
@@ -1016,6 +1024,7 @@ export const publicListItem = t.ObjectClosed({
     "unsoldCount",
     "carried",
   ]).properties,
+  stockState,
   ...shopPrices,
 });
 export type publicListItem = UnwrapSchema<typeof publicListItem>;

@@ -41,6 +41,7 @@ import {
   productTable,
   productTranslationTable,
   productVariantTable,
+  shelfTable,
   stockPoolTable,
   storeLocaleTable,
   storeTable,
@@ -59,6 +60,7 @@ import {
   orderNumberDrift,
   priceListListingDrift,
   reservedDrift,
+  storeStockDrift,
   unusedPriceListDrift,
   usageDrift,
 } from "./drift";
@@ -1065,6 +1067,7 @@ export const expectNoDrift = async (testDb: Pick<TestDatabase, "db">) => {
   expect(await cartKeyDrift(testDb)).toEqual([]);
   expect(await orderDiscountDrift(testDb)).toEqual([]);
   expect(await orderNumberDrift(testDb)).toEqual([]);
+  expect(await storeStockDrift(testDb)).toEqual([]);
 };
 
 /** The quantity left in the inventory a variant draws from. */
@@ -1101,6 +1104,8 @@ export const merchantStoreId = async (tx: TenantTx) => {
   const handle = `shop-${randomLowerString(12)}`;
   const priceListId = Bun.randomUUIDv7();
   await tx.insert(priceListTable).values({ id: priceListId, currency: "EUR" });
+  const stockPoolId = await tenantPool(tx);
+  await tx.insert(shelfTable).values({ stockPoolId, priceListId, ready: true });
   const [created] = await tx
     .insert(storeTable)
     .values({
@@ -1109,7 +1114,7 @@ export const merchantStoreId = async (tx: TenantTx) => {
       name: `Shop ${handle}`,
       priceListId,
       currency: "EUR",
-      stockPoolId: await tenantPool(tx),
+      stockPoolId,
     })
     .returning({ id: storeTable.id });
   expectDefined(created);

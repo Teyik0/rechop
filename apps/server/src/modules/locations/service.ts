@@ -8,6 +8,7 @@ import {
   locationTable,
   stockPoolTable,
 } from "../../../drizzle/schema";
+import { fillShelves, restartShelves } from "../products/helpers/shelf-fill";
 import {
   LastLocation,
   LastPoolLocation,
@@ -195,29 +196,35 @@ export const stockPoolService = {
         if (!pool) {
           return new StockPoolNotFound();
         }
-        const moved = locations
+        const placed = locations
           ? await poolLocationsSet(tx, stockPoolId, locations)
-          : false;
-        if (moved instanceof Error) {
-          return moved;
+          : { changed: false, moved: false };
+        if (placed instanceof Error) {
+          return placed;
         }
-        if (moved || (name !== undefined && name !== pool.name)) {
+        if (placed.changed || (name !== undefined && name !== pool.name)) {
           await tx
             .update(stockPoolTable)
             .set({ name: name ?? pool.name })
             .where(eq(stockPoolTable.id, stockPoolId));
         }
+        if (placed.moved) {
+          await restartShelves(tx, stockPoolId);
+        }
         const [read] = await readPools(tx, stockPoolId);
-        return { moved, pool: read as LocationModel.stockPoolResult };
+        return { ...placed, pool: read as LocationModel.stockPoolResult };
       }),
     );
     if (outcome instanceof Error) {
       return outcome;
     }
-    if (outcome.moved) {
+    if (outcome.changed) {
       await purge(organizationId, {
         stale: outcome.pool.stores.map(tag.store),
       });
+    }
+    if (outcome.moved) {
+      await fillShelves(organizationId);
     }
     return outcome.pool;
   },

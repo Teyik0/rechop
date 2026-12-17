@@ -12,6 +12,12 @@ import {
   unknownPools,
 } from "../locations/helpers/queries";
 import {
+  fillShelves,
+  lockReshelved,
+  lockShelves,
+  openShelf,
+} from "../products/helpers/shelf-fill";
+import {
   StoreCurrencyMismatch,
   StoreHandleReserved,
   StoreHandleTaken,
@@ -89,11 +95,17 @@ export const storeService = {
           if (pool instanceof Error) {
             return pool;
           }
+          if (lists.target) {
+            await lockShelves(tx, [
+              { stockPoolId: pool, priceListId: lists.target },
+            ]);
+          }
           const placed = await placePrices(tx, currency, lists);
           if (placed instanceof Error) {
             return placed;
           }
-          const { priceListId } = placed;
+          const { priceListId, unpriced } = placed;
+          await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
           await tx.insert(storeTable).values({
             id,
             name,
@@ -115,7 +127,11 @@ export const storeService = {
         }),
       ),
     );
-    return store instanceof Error ? store : status("Created", store);
+    if (store instanceof Error) {
+      return store;
+    }
+    await fillShelves(organizationId);
+    return status("Created", store);
   },
 
   async patch({
@@ -157,19 +173,20 @@ export const storeService = {
             return problem;
           }
           const lists = await lockPrices(tx, store, prices, source);
-          const pool = stockPoolId
-            ? await lockPool(tx, stockPoolId)
-            : store.stockPoolId;
+          const pool = await lockPool(tx, stockPoolId ?? store.stockPoolId);
           if (pool instanceof Error) {
             return pool;
           }
+          const reshelved = await lockReshelved(tx, store, {
+            stockPoolId: pool,
+            priceListId: lists.target,
+          });
           const placed = await placePrices(tx, sold, lists, products);
           if (placed instanceof Error) {
             return placed;
           }
-          const { priceListId, repriced } = placed;
+          const { priceListId, repriced, unpriced } = placed;
           const { released } = lists;
-          const restocked = pool !== store.stockPoolId;
           const localesChanged = await writeLocales(tx, storeId, localePlan);
           const mode = assortment ?? store.assortment;
           const reset = mode !== store.assortment;
@@ -184,8 +201,9 @@ export const storeService = {
             repriced ||
             reset ||
             assorted ||
-            restocked ||
+            reshelved ||
             sold !== store.currency;
+          await openShelf(tx, { stockPoolId: pool, priceListId, unpriced });
           if (changed) {
             await tx
               .update(storeTable)
@@ -204,6 +222,7 @@ export const storeService = {
           const result = await readStore(tx, organizationId, storeId);
           return {
             changed,
+            reshelved,
             resold: repriced || reset || assorted,
             removed: localePlan.removed,
             store: result as StoreModel.storeResult,
@@ -214,7 +233,7 @@ export const storeService = {
     if (outcome instanceof Error) {
       return outcome;
     }
-    const { changed, resold, removed, store } = outcome;
+    const { changed, reshelved, resold, removed, store } = outcome;
     if (changed) {
       const pages = [tag.store(storeId)];
       const dropped = removed.map((code) => tag.storeLocale(storeId, code));
@@ -224,6 +243,9 @@ export const storeService = {
           ? { gone: [...pages, ...dropped] }
           : { stale: pages, gone: dropped },
       );
+    }
+    if (reshelved) {
+      await fillShelves(organizationId);
     }
     return store;
   },

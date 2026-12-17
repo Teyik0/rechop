@@ -136,7 +136,7 @@ export async function poolLocationsSet(
     current.length === locations.length &&
     current.every((id, index) => id === locations[index])
   ) {
-    return false;
+    return { changed: false, moved: false };
   }
   await tx
     .delete(stockPoolLocationTable)
@@ -148,5 +148,10 @@ export async function poolLocationsSet(
       priority,
     })),
   );
-  return true;
+  return {
+    changed: true,
+    moved:
+      current.length !== locations.length ||
+      current.some((id) => !locations.includes(id)),
+  };
 }

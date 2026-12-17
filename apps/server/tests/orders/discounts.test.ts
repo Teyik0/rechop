@@ -926,35 +926,41 @@ describe.concurrent("Checkout with a discount code", () => {
     await expectNoDrift(testDb);
   });
 
-  test("an exhausted code settles only its own expired checkouts", async () => {
-    const [shopper, otherShopper] = await Promise.all([
-      createShopper(testDb),
-      createShopper(testDb),
-    ]);
-    const variant = await createTestVariant(testDb, { price: 1000, stock: 50 });
-    const discount = await createDiscount({
-      kind: "PERCENT",
-      value: 10,
-      appliesTo: "ORDER",
-      codes: { code: code(), usageLimit: 1 },
-    });
-    const item = { variantId: variant.id, quantity: 1 };
-    const [unrelated, holder] = await Promise.all([
-      placed(shopper, undefined, item),
-      placed(shopper, discount.code, item),
-    ]);
-    for (const order of [unrelated, holder]) {
-      stripe.statuses.set(order.stripeSessionId, "expired");
-    }
-    await testDb.db
-      .update(orderTable)
-      .set({ expiresAt: sql`now() - interval '1 minute'` })
-      .where(inArray(orderTable.id, [unrelated.id, holder.id]));
-    await placed(otherShopper, discount.code, item);
-    expect(await statusOf(holder.id)).toBe("CANCELLED");
-    expect(await statusOf(unrelated.id)).toBe("PENDING");
-    await expectNoDrift(testDb);
-  });
+  test.serial(
+    "an exhausted code settles only its own expired checkouts",
+    async () => {
+      const [shopper, otherShopper] = await Promise.all([
+        createShopper(testDb),
+        createShopper(testDb),
+      ]);
+      const variant = await createTestVariant(testDb, {
+        price: 1000,
+        stock: 50,
+      });
+      const discount = await createDiscount({
+        kind: "PERCENT",
+        value: 10,
+        appliesTo: "ORDER",
+        codes: { code: code(), usageLimit: 1 },
+      });
+      const item = { variantId: variant.id, quantity: 1 };
+      const [unrelated, holder] = await Promise.all([
+        placed(shopper, undefined, item),
+        placed(shopper, discount.code, item),
+      ]);
+      for (const order of [unrelated, holder]) {
+        stripe.statuses.set(order.stripeSessionId, "expired");
+      }
+      await testDb.db
+        .update(orderTable)
+        .set({ expiresAt: sql`now() - interval '1 minute'` })
+        .where(inArray(orderTable.id, [unrelated.id, holder.id]));
+      await placed(otherShopper, discount.code, item);
+      expect(await statusOf(holder.id)).toBe("CANCELLED");
+      expect(await statusOf(unrelated.id)).toBe("PENDING");
+      await expectNoDrift(testDb);
+    },
+  );
 
   test("a rule changed during the checkout refuses it, a deleted one rejects its code", async () => {
     const [shopper, otherShopper] = await Promise.all([
